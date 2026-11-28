@@ -320,7 +320,7 @@ async function runRestoreJob(request, system) {
     safetyFolder = store.folderOf(safetyId);
     fs.mkdirSync(safetyFolder, { recursive: true, mode: 0o700 });
     store.updateLock(runId, { safety: safetyId });
-    const ident = await identity.readIdentity();
+    const ident = await identity.readIdentity({ forSafety: true }); // an unreadable owner's key is left out (ADR owner-assistant/0002 Amendment 1)
     const adminsBefore = identity.readAdmins();
     writeIdentityFiles(safetyFolder, ident, adminsBefore);
 
@@ -387,7 +387,7 @@ async function runRestoreJob(request, system) {
       assistant.before = ident.assistantPubkey;
       assistant.changed = assistant.before !== assistant.after;
       step = 'putting the owner\'s own Tapestry Assistant\'s key in place';
-      ownerAssistant = await identity.restoreOwnerAssistant(sourceFolder, source);
+      ownerAssistant = await identity.restoreOwnerAssistant(sourceFolder, source, { safetyId });
       step = 'restoring the admins';
       adminsAfter = identity.restoreAdmins(source.admins.pubkeys);
       step = 'starting the paused writers';
@@ -414,7 +414,7 @@ async function runRestoreJob(request, system) {
     }
     if (match === null) warnings.push(`Backup ${id}'s counts weren't exact when it was taken, so the restore can't confirm them; it confirmed the store's transaction instead.`);
     if (source.instance.ownerPubkey !== instanceOwner) warnings.push(`Backup ${id} was taken with owner ${source.instance.ownerPubkey}; this instance's owner stays ${instanceOwner}, as its launch settings name it.`);
-    if (ownerAssistant.warning) warnings.push(ownerAssistant.warning);
+    warnings.push(...ownerAssistant.warnings);
     if (!source.admins.pubkeys.length) warnings.push('The backup has no admins, so this instance\'s admins are whatever its launch settings name.');
     if (process.env.TA_PUBKEY) warnings.push('TA_PUBKEY is set in this instance\'s environment, and it outranks the restored key until it is removed.');
     if (restored.offloadedJsonTags > 0) warnings.push(OFFLOADED_WARNING(restored.offloadedJsonTags));

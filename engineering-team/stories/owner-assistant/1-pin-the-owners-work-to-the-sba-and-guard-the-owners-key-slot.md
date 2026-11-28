@@ -69,6 +69,7 @@ None open. The ADR settled what stays with the SBA. Which code carries the pin i
 - **How Delete Customer learns the slot was kept.** `removeCustomerSecureKeys` returns `'instance-owner'` when it keeps the owner's slot, and `deleteCustomer` sets `secureKeysKept` from that.
 - **The restore compares owners ignoring case,** as `isInstanceOwner` does. It writes the slot under the owner's pubkey in lowercase.
 - **The download's description** now names the optional file and says the archive also holds the owner's key.
+- **Review round 1, Amendment 1's A2.** `restoreOwnerAssistant` now returns a list of warnings rather than one, since an unreadable slot and another owner's backup can each add one. It names the kept bytes with the safety backup's id, which every restore has. The fallback suffix `restore`, for a call with no id, is never reached by the job.
 
 ## Linked artifacts
 
