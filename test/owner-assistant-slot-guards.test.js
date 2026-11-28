@@ -235,6 +235,9 @@ async function run() {
   const failures = [];
   console.log('\nowner-assistant #1 — customer code never writes or removes the owner\'s key slot\n');
   const log = console.log;
+  // useOwner() points the config reader at a temporary conf; the gate requires process.env as it was after run().
+  const hadConf = Object.prototype.hasOwnProperty.call(process.env, 'BRAINSTORM_CONF_PATH');
+  const savedConf = process.env.BRAINSTORM_CONF_PATH;
   for (const t of tests) {
     console.log = () => {}; // the config reader and the customer manager log every step
     try {
@@ -249,6 +252,7 @@ async function run() {
       console.log(`  ✗ ${t.name}\n      ${err.message}`);
     }
   }
+  if (hadConf) process.env.BRAINSTORM_CONF_PATH = savedConf; else delete process.env.BRAINSTORM_CONF_PATH;
   try { fs.rmSync(BASE, { recursive: true, force: true }); } catch { /* a leftover temp folder is harmless */ }
   console.log(`\n  ${pass} passed, ${fail} failed\n`);
   return { pass, fail, skipped: 0, failures };
