@@ -1,6 +1,6 @@
 # ADR 0001: The instance's own assistant is its Second Brain Assistant (SBA), a Tapestry Assistant is always someone's, and living docs stop writing "TA"
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-28
 **Story:** none. This ADR answers Loom decision task G5.8, drafted from proposal P-166. Its plan is [docs/loom/G5.8.md](../../../docs/loom/G5.8.md). Its decider accepts it by merging it.
 
