@@ -63,7 +63,7 @@ module.exports = {
               throw notABackup(`it holds the folder '${meta.name}'`);
             }
             if (meta.type !== '0') throw notABackup(`its member '${meta.name}' isn't a regular file`);
-            if (!store.MEMBERS.includes(name)) throw notABackup(`it holds '${meta.name}', which a backup doesn't`);
+            if (!store.MEMBERS.includes(name) && !store.OPTIONAL_MEMBERS.includes(name)) throw notABackup(`it holds '${meta.name}', which a backup doesn't`);
             if (got.has(name)) throw notABackup(`'${name}' appears in it twice`);
             fs.mkdirSync(path.join(incoming, 'identity'), { recursive: true, mode: 0o700 });
             const fd = fs.openSync(path.join(incoming, name), 'wx', 0o600);
@@ -91,7 +91,11 @@ module.exports = {
       if (!manifest) throw notABackup('its manifest.json is not JSON');
       const problem = store.manifestProblem(manifest);
       if (problem) throw notABackup(problem);
-      for (const m of store.PAYLOAD) {
+      // An optional member is there exactly when the manifest names it (ADR owner-assistant/0002 Decision 3).
+      for (const m of store.OPTIONAL_MEMBERS) {
+        if (!!manifest.files[m] !== got.has(m)) throw notABackup(`its manifest and its members disagree about ${m}`);
+      }
+      for (const m of store.payloadOf(manifest)) {
         const want = manifest.files[m];
         const have = got.get(m);
         if (have.size !== want.size || have.sha256 !== want.sha256) throw notABackup(`its ${m} is not the file its manifest recorded`);
@@ -99,13 +103,18 @@ module.exports = {
       const check = await system.neo4jAdmin(['database', 'load', '--info', '--from-stdin', 'neo4j'], { stdin: fs.createReadStream(path.join(incoming, 'neo4j.dump')) });
       if (check.code !== 0) throw notABackup("its neo4j.dump is not an archive the graph database can load");
       if (!(await identity.checkIdentity(incoming, manifest.instance.assistantPubkey))) throw notABackup("its assistant key doesn't decrypt to the assistant its manifest names");
+      if (got.has(identity.OWNER_KEY_MEMBER) && !(await identity.checkOwnerAssistant(incoming, manifest.instance.ownerAssistantPubkey))) {
+        throw notABackup("its owner's own Tapestry Assistant key doesn't decrypt to the key its manifest names");
+      }
 
       const id = manifest.id;
       const target = store.folderOf(id);
       let alreadyHeld = false;
       if (fs.existsSync(target)) {
         const held = store.readManifest(id);
-        const same = held && store.PAYLOAD.every((m) => held.files[m] && held.files[m].sha256 === manifest.files[m].sha256);
+        const theirs = store.payloadOf(manifest);
+        const same = held && store.payloadOf(held).length === theirs.length
+          && theirs.every((m) => held.files[m] && held.files[m].sha256 === manifest.files[m].sha256);
         if (!same) throw refusal('backup-exists', `This instance holds a different backup under the id ${id}.`);
         alreadyHeld = true;
       } else {

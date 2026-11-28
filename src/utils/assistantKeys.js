@@ -6,11 +6,16 @@
  *   - anyone else   → customer relay key (keyed by their pubkey)
  *
  * Returns { privkey, pubkey, npub, nsec } or null.
+ *
+ * getAssistantKeys is a person's own Tapestry Assistant. getAuthoringKeys is the key that signs what a person makes on
+ * this instance: the SBA's for the owner, their own Tapestry Assistant for anyone else (ADR owner-assistant/0002).
  */
 
 const { SecureKeyStorage } = require('./secureKeyStorage');
 const { getConfigFromFile, getAdminPubkeys } = require('./config');
 const { getCustomerRelayKeys } = require('./customerRelayKeys');
+
+const HEX64 = /^[0-9a-f]{64}$/i;
 
 /**
  * Get assistant keys for any role (owner, admin, or customer).
@@ -23,6 +28,35 @@ async function getAssistantKeys(pubkey) {
     return getOwnerAssistantKeys();
   }
   return getCustomerRelayKeys(pubkey);
+}
+
+/**
+ * Is `pubkey` this instance's owner (ADR owner-assistant/0002 Decision 1)? Only when BRAINSTORM_OWNER_PUBKEY is a
+ * 64-hex pubkey and `pubkey` equals it, ignoring case. A missing, "unassigned" or malformed owner matches no one, so a
+ * missing pubkey can never match a missing owner.
+ * @param {string} pubkey
+ * @param {{getOwnerPubkey?: Function}} [deps]
+ * @returns {boolean}
+ */
+function isInstanceOwner(pubkey, deps = {}) {
+  const owner = deps.getOwnerPubkey ? deps.getOwnerPubkey() : getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
+  if (typeof owner !== 'string' || !HEX64.test(owner)) return false;
+  return typeof pubkey === 'string' && HEX64.test(pubkey) && pubkey.toLowerCase() === owner.toLowerCase();
+}
+
+/**
+ * The key that signs what a person makes on this instance (ADR owner-assistant/0002 Decision 1). For the owner it is
+ * the SBA's key, since the owner's work on their own instance is the instance's (BIBLE §31), whichever key
+ * getAssistantKeys gives the owner. For anyone else it is exactly what getAssistantKeys gives: their own Tapestry
+ * Assistant, or null.
+ * @param {string} pubkey - The signed-in person's hex pubkey
+ * @param {{getOwnerPubkey?: Function, getOwnerAssistantKeys?: Function, getAssistantKeys?: Function}} [deps]
+ * @returns {Promise<{privkey: string, pubkey: string, npub: string, nsec: string}|null>}
+ */
+async function getAuthoringKeys(pubkey, deps = {}) {
+  const d = { getOwnerAssistantKeys, getAssistantKeys, ...deps };
+  if (isInstanceOwner(pubkey, d)) return d.getOwnerAssistantKeys();
+  return d.getAssistantKeys(pubkey);
 }
 
 /**
@@ -206,4 +240,4 @@ async function countInstanceCustomers(deps = {}) {
     return holders.filter((holder) => !notCustomers.has(holder)).length;
 }
 
-module.exports = { getAssistantKeys, getOwnerAssistantKeys, getOwnerAssistantPubkey, getAssistantPubkeyFor, listInstanceAssistants, countInstanceCustomers };
+module.exports = { getAssistantKeys, getOwnerAssistantKeys, getOwnerAssistantPubkey, getAssistantPubkeyFor, listInstanceAssistants, countInstanceCustomers, isInstanceOwner, getAuthoringKeys };

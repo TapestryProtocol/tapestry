@@ -63,6 +63,13 @@ None. No concept, schema or firmware changes, and no wire format changes. The ha
 
 None open. The ADR settled what stays with the SBA. Which code carries the pin is the Architect's.
 
+## Deviations
+
+- **The owner's key is checked before anything changes.** The restore's checks (`verifyForRestore` in `_common.js`) and the upload also check that a carried owner's key decrypts to the pubkey its manifest names, as they already do for the SBA's key. So a bad key is refused as `damaged-backup` or `not-a-backup` before the graph is touched. The ADR put the check only in `restoreOwnerAssistant`, which runs after the load; that check stays too.
+- **How Delete Customer learns the slot was kept.** `removeCustomerSecureKeys` returns `'instance-owner'` when it keeps the owner's slot, and `deleteCustomer` sets `secureKeysKept` from that.
+- **The restore compares owners ignoring case,** as `isInstanceOwner` does. It writes the slot under the owner's pubkey in lowercase.
+- **The download's description** now names the optional file and says the archive also holds the owner's key.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), Implementation notes, story 1
