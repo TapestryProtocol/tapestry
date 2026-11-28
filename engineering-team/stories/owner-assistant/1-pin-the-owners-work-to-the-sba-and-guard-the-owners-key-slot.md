@@ -1,6 +1,6 @@
 # Story 1: Pin the owner's work on their instance to the SBA, and guard the owner's key slot
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-28
 **Type:** Feature
 

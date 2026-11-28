@@ -156,3 +156,138 @@ Back to Phase 3 (Tester) for the two tests in B1 and B2. No change to `src/` is 
 
 - [ ] Story `**Status:**` flipped to `Done` in place (not applicable: CHANGES_REQUESTED).
 - [ ] Completion detection (not applicable).
+
+---
+
+## Round 2 — 2026-11-28 (HEAD 1b29a175e)
+
+**Diff checked:** `git diff 4b66fba05..1b29a175e`. That covers:
+- ADR 0002 Amendment 1 (ea8330cf9);
+- the round-1 tests and the test plan's round-1 section (4269698b3);
+- Amendment 1's A2 in `_identity.js` and `_jobs.js`, and one new line under the story's Deviations (1b29a175e).
+
+Every changed claim was checked against the code, a mutant or a probe. That includes the tests round 1 asked for.
+
+### Gates (re-run by the reviewer at 1b29a175e, clean tree)
+
+- `npm test` was started before anything was written. The record has `git.dirty: false` and commit 1b29a175:
+
+  `20261128T233907Z-50719-768f [owner-assistant-1-review-r2] started 2026-11-28T23:39:07.222Z on 1b29a175 — FAIL, exit 1, 8715 passed, 55 failed, 668 skipped, 474/474 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+
+- **The failures are still round 1's nine suites, and nothing else.**
+  - Each fails with round 1's counts: 23/3, 0/10, 0/1, 6/6, 3/5, 2/4, 3/21, 2/4 and 14/1.
+  - The causes are the same: the log has 51 `Cannot find package 'micromark'` lines and 3 BSD-sed `invalid command code` lines.
+  - None of the nine touches this diff.
+- **Passed went from 8710 to 8715.** The difference is the five new tests: A8, W7, O10, O11 and O11b.
+- **The story's suites pass:** `owner-assistant-authoring` 15/0, `operations/lifecycle/owner-assistant-backup` 12/0 and `owner-assistant-slot-guards` 7/0.
+- **Every other lifecycle suite passes:** restore 23, backup 21, upload-backup 10, download-backup 7, backup-job 17, migrate 27, migrate-job 6, list-backups 6, and the rest.
+- **The routes' suites pass:** dictionary-edit-concept 35, dictionary-resync-concept 21, dlist-curation-header-endpoint 29, curated-dlist-update-publish 69 and list-headers-my-assistant-disposition 49.
+- **Where the mutants and probes ran:** on a `git archive` copy of 1b29a175e in the scratchpad, with the same `node_modules`. Each file was put back from git afterwards. The worktree was never changed while the gate ran, and `git status` is clean.
+
+### Round-1 findings, re-checked
+
+| Round 1 | Disposition | Check |
+|---|---|---|
+| **B1:** the default owner branch was untested | Fixed (A8) | Round 1's mutants:<br>- M1, which drops `getOwnerAssistantKeys` from the defaults: A8 fails.<br>- M2, which sends the owner through `d.getAssistantKeys`: A3, A4 and A8 fail.<br><br>Both pass at HEAD. A8 is what round 1 asked for: only `getAssistantKeys` is injected. The owner comes from a real conf through `BRAINSTORM_CONF_PATH`. The SBA's key comes from the real `getOwnerAssistantKeys`, over a SecureKeyStorage stand-in in `require.cache`. The cache and the environment are put back afterwards.<br><br>One extra mutant sends the owner through the module's own `getAssistantKeys(pubkey)`. It survives A8, since that also gives the SBA today, but A3, A4 and A5 fail. The test plan's verification claims match these runs. |
+| **B2:** the pre-checks were untested | Fixed (O10) | - M3a turns off `_common.js:125`. O10 fails: the wrong-master restore answers 500 "…graph is in place…", the hole round 1 described.<br>- M3b turns off `upload-backup.js:106`. O10 fails: the upload answers 200 and keeps the backup.<br><br>Both pass at HEAD. O10's trace check is not vacuous: it matches the fakes' exact tokens (`stop neo4j`, `load` and `dump`; the archive check is recorded as `check-archive`). |
+| **NB1:** the resync route | Amendment A1, with W7 and W6 | The cited lines are right (`resyncConcept.js:36-37`).<br>- M11 makes resync's defaults name `getAssistantKeys`: W7 and W6 fail.<br>- M12 puts `editConcept`'s default back to `getAssistantKeys`: W3, W7 and W6 fail. |
+| **NB2:** the older ADRs | Amendment A3 | All five records exist under `decisions/done/`, and each says what A3 says it does. None was edited, as ADR assistant-terms/0001 decision 4 requires. One item round 1 listed with them, the message at `test/curated-dlist-update-publish.test.js:1603`, is not in A3. It is a test message, not a record (see R2-5). |
+| **NB3:** a corrupt slot blocks every restore and migration | Amendment A2 | Audited in the next section. |
+| **NB4** (`holds`) and **NB5** (mixed case) | Not taken up | Both were optional. Nothing to check. |
+
+### Amendment 1's A2, audited
+
+- **Requested backups and a migration's backup still fail on an unreadable slot.**
+  - `takeBackup` still calls `readIdentity()` with no option (`_jobs.js:212`). The requested backup (`:267`) and the migration's backup (`:290`) both go through it.
+  - M5 passes `forSafety: true` there, and O3 fails. M9 makes `readOwnerAssistant` never throw, and O3 fails.
+  - No test runs a migration over an unreadable slot. It goes through the same call, though, so O3 covers it.
+- **The safety backup is right.**
+  - Only `_jobs.js:323` passes `forSafety: true`.
+  - With an unreadable slot, the safety backup leaves out the owner's key and records `ownerAssistantPubkey: null`. Its manifest passes `writeManifest`'s schema check. O11 checks both.
+  - M4 drops the option, and O11 and O11b fail with today's 500.
+- **Rename, then write: the code writes first.**
+  - The order is:
+    1. the new key is stored in a scratch folder (`_identity.js:259`);
+    2. the old file is renamed aside (`:261`);
+    3. the new file is renamed into the slot (`:262`).
+  - I probed with each step made to fail:
+    - If the store into scratch fails, the slot is unchanged byte for byte and nothing is renamed.
+    - If the final rename fails, the slot is gone, the old bytes are kept byte for byte as `<owner>.json.unreadable-S1`, and the scratch folder is removed. Nothing is lost, but see R2-1.
+- **No unreadable bytes are deleted on any path the job takes.**
+  - Mutants:
+    - M6 overwrites the slot without renaming it aside: O11 fails.
+    - M7 renames it aside even when nothing is restored: O11 and O11b fail.
+    - M10 uses the wrong suffix, and M13 has the job pass no id: O11 fails on the file's name in both.
+  - The kept file keeps its mode (640 in the probe). `listStoredAccounts` lists only the slot.
+  - The two other readers of the folder, `customerManager.js:857` and `backup-customers.js:102`, keep only `.enc` names.
+  - The one exception is on a path the job never takes (R2-3).
+- **The warnings read correctly, and no key material leaks.**
+  - The new warning names only the safety backup's id.
+  - The other-owner warning is unchanged. It is now pushed onto a list.
+  - M8 removes the warning: O11 and O11b fail.
+  - O8 still passes, and no new string carries key material.
+- **No existing caller breaks.**
+  - `readIdentity` has two callers (`_jobs.js:212` and `:323`). Its new parameter defaults to `{}`.
+  - `restoreOwnerAssistant` has one caller (`_jobs.js:390`). The only reader of its old `warning` field is now `warnings.push(...ownerAssistant.warnings)` (`:417`).
+  - No test and no other module calls either function directly.
+- **The story's new Deviations line is accurate.** The job always passes the safety backup's id, and M13 shows that O11 depends on it.
+
+### A1 and A3
+
+Both are done as written (see the table above). The amendment's list of tests matches what was built:
+- A8;
+- W7, and W6 extended to the sixth route;
+- O10: both restores, and the upload with the wrong master key, as round 1 asked;
+- O11 and O11b.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **R2-1. `_identity.js:261-262`: for a moment there is no owner's slot.**
+   - Between the two renames, the slot file doesn't exist.
+   - If the second rename fails, the restore fails at `_jobs.js:401` with "…putting the owner's own Tapestry Assistant's key in place failed…". The message names the safety backup, but not the kept file.
+   - The slot then stays empty, so a later backup reports no owner's key.
+   - Both renames are within the same filesystem, so this is unlikely.
+   - Optional fix: hard-link the old file (`fs.linkSync`) to its kept name, then rename the new file over the slot. That leaves no gap.
+2. **R2-2. `_identity.js:229`: the answer never says where the bytes went.**
+   - The amendment doesn't ask for this.
+   - Today an operator learns that the old bytes were kept, and under what name, only by listing secure-keys.
+   - Optional: when the bytes are renamed, add "its bytes are kept as <name>" to the warning.
+3. **R2-3. `_identity.js:261`: the fallback suffix can delete bytes.**
+   - Called twice without a safety id, the second call renames over `<owner>.json.unreadable-restore`, and the first kept bytes are gone. The probe confirmed this.
+   - That contradicts the doc comment at `:216-217`.
+   - The job never takes this path: its only caller passes the id, and O11 fails without it. So this is not blocking.
+   - Optional: refuse a call with no id, or use a unique suffix.
+4. **R2-4. Two mutants survive, and one check is looser than round 1 asked.**
+   - **M14** renames the old file aside whenever the slot exists, readable or not, and passes all 12 tests. It would leave a replaced but still readable owner's key in secure-keys, misnamed `.unreadable-`. O5 (`owner-assistant-backup.test.js:187`) doesn't check that a readable slot leaves no such file.
+   - **M15** drops "so the safety backup doesn't hold it" from the warning, and also passes. `warnsUnreadable` (`:370`) checks only for "owner" and "decrypt".
+   - **O10's upload check** is `status !== 200` (`:352`), not the 422 round 1 asked for. The code is still pinned to `not-a-backup`, and the 422 comes from the declaration (`upload-backup.js:36`).
+
+   The code at HEAD is right in all three cases. These are for the Tester the next time the suite is touched.
+5. **R2-5. `test/curated-dlist-update-publish.test.js:1603`: a stale message.**
+   - S9's assertion message still says "the key is getAssistantKeys(session pubkey) only", but `update.js:288`'s default is now `getAuthoringKeys`.
+   - The assertion itself still holds. Only its message is out of date.
+   - Carry it to story 4 with A3's list.
+
+### Verdict (round 2)
+
+**PASS**
+
+- Both round-1 blocking items are closed. The new tests fail on round 1's mutants and pass at HEAD.
+- Amendment 1's A1, A2 and A3 are done as written.
+- A2's code:
+  - keeps requested backups and migrations' backups strict;
+  - leaves an unreadable owner's key out of the safety backup only;
+  - never deletes unreadable bytes on any path the job takes.
+- The tests catch every mutant that matters among those I tried.
+- The five non-blocking items are optional.
+
+### On PASS (for the session to apply; this reviewer doesn't commit)
+
+- [ ] Set the story's `**Status:**` to `Done` in place, in the same commit as this review.
+- [x] Completion detection: the book `owner-assistant` is not complete. This story meets only the first bullet of its acceptance frame, "Nothing moves by accident". The other bullets belong to the stories still to come (Loom G5.9.b, G5.9.c and memo 141), so there is nothing to offer yet.
