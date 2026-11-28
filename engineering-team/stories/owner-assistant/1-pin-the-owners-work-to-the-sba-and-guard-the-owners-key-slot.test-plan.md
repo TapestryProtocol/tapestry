@@ -114,3 +114,19 @@ operations: lifecycle: the owner's own Tapestry Assistant in a backup
 ```
 
 A check before commit: with the three defaults temporarily rewired to `getAuthoringKeys`, W1–W6 passed and the A tests still failed. The rewiring was reverted, and `git status` showed `src/` unchanged. So the W tests fail only because the wiring is missing.
+
+## Review round 1 (2026-11-28)
+
+The review asked for two missing tests, and ADR 0002 Amendment 1 added a sixth route and A2. The new tests:
+
+| Finding | Tests | File | Level |
+|---|---|---|---|
+| Review finding 1: the default owner branch of `getAuthoringKeys` untested | A8 a fresh `assistantKeys` over a key store stood in through `require.cache`, with the owner in a temporary conf and only the routing stood in: the owner gets the `tapestry-assistant` slot (the SBA), routing is never asked for the owner, and a customer still goes through routing | authoring | integration |
+| Amendment 1, A1: the sixth route | W7 Dictionary re-sync asks `getAuthoringKeys(session)` and refuses 403 `no-assistant` as today. W6 also checks that `resyncConcept`'s defaults spread `editConcept`'s and name no lookup of their own. | authoring | integration, sentinel |
+| Review finding 2: the restore and upload pre-checks untested | O10 a backup whose owner's key was encrypted under another master key, and one whose manifest names another pubkey: both restores are refused 422 `damaged-backup`, naming the owner's key, with nothing stopped, dumped or loaded and both keys as they were. The upload is refused `not-a-backup`. | lifecycle | integration |
+| Amendment 1, A2: a restore over an unreadable owner's slot | O11 a backup with a good owner's key: the restore goes ahead, the slot takes the backup's key, and the old bytes are kept as `<owner>.json.unreadable-<safety id>`. The safety backup leaves the key out (`ownerAssistantPubkey: null`), `ownerAssistant.before` is null, and a warning names it. O11b: a pre-story backup, or another owner's, leaves the slot byte for byte, renames nothing, and warns. | lifecycle | integration |
+
+Verification at `ea8330cf9` plus these tests:
+
+- **Authoring suite:** 15/15 pass. Mutant 1, removing `getOwnerAssistantKeys` from `getAuthoringKeys`'s defaults, fails A8. Mutant 2, sending the owner through `getAssistantKeys`, fails A3, A4 and A8. Both were reverted.
+- **Backup suite:** 10/12. O11 and O11b fail with the right reason: today's restore stops on the unreadable slot ("…doesn't decrypt with the instance's master key", 500 `failed`). O10 passes. With both pre-checks disabled, O10 fails: the restore answered 500 "…graph is in place…" instead of 422. Reverted.

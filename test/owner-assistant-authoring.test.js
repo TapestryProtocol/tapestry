@@ -17,14 +17,19 @@
  *   A6      with the owner routed to a key of their own, admins and customers still get their own, and a person
  *           with none gets none (AC-2)
  *   A7      with no owner configured, nobody gets the SBA's key through it (the null-owner guard)
+ *   A8      the owner branch with only the routing stood in: the real getOwnerAssistantKeys, over a key store stood in
+ *           through require.cache, gives the owner the SBA's key (review round 1, finding 1)
  *   W1..W5  each route's default key lookup asks getAuthoringKeys with the session's pubkey, never getAssistantKeys,
  *           and a person it finds no key for gets today's refusal (AC-1, AC-2): the three list-header
  *           dispositions, Dictionary new concept, Dictionary edit concept, DList curation's header, DList curation's
  *           Update
- *   W6      sentinel: the three defaults name getAuthoringKeys, and newConcept and editConcept keep inheriting theirs
+ *   W6      sentinel: the three defaults name getAuthoringKeys, and newConcept, editConcept and resyncConcept keep
+ *           inheriting theirs
+ *   W7      the sixth route, Dictionary re-sync, asks getAuthoringKeys too (ADR 0002 Amendment 1, A1)
  *
  * EXPECTED NOW (pre-implementation): A1–A7 and W1–W6 FAIL (getAuthoringKeys doesn't exist, and the routes ask
- * getAssistantKeys).
+ * getAssistantKeys). A8, W7 and W6's re-sync check were added in review round 1, after the implementation, and pass
+ * on it; they fail on the mutants the review named.
  */
 
 const fs = require('fs');
@@ -37,6 +42,8 @@ const NEW_CONCEPT = path.join(ROOT, 'src/api/adoption/newConcept.js');
 const EDIT_CONCEPT = path.join(ROOT, 'src/api/adoption/editConcept.js');
 const CURATION = path.join(ROOT, 'src/api/dlist-curation/index.js');
 const UPDATE = path.join(ROOT, 'src/api/dlist-curation/update.js');
+const RESYNC = path.join(ROOT, 'src/api/adoption/resyncConcept.js');
+const SKS = path.join(ROOT, 'src/utils/secureKeyStorage.js');
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -160,6 +167,52 @@ test('A7: with no owner configured, nobody gets the SBA\'s key through getAuthor
   }
 });
 
+/**
+ * A fresh copy of assistantKeys, loaded over a stand-in SecureKeyStorage that holds the SBA's key as
+ * 'tapestry-assistant', with the owner named in a temporary conf. Everything is put back afterwards: the module
+ * cache, and BRAINSTORM_CONF_PATH.
+ */
+async function withRealOwnerBranch(fn) {
+  const os = require('os');
+  const asked = [];
+  class StandInKeyStorage {
+    constructor(config = {}) { this.storagePath = config.storagePath; }
+    async getRelayKeys(slot) { asked.push(slot); return slot === 'tapestry-assistant' ? keysOf(SBA) : null; }
+  }
+  const saved = { ak: require.cache[AK], sks: require.cache[SKS] };
+  const hadConf = Object.prototype.hasOwnProperty.call(process.env, 'BRAINSTORM_CONF_PATH');
+  const savedConf = process.env.BRAINSTORM_CONF_PATH;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-assistant-authoring-'));
+  const conf = path.join(dir, 'brainstorm.conf');
+  fs.writeFileSync(conf, `export BRAINSTORM_OWNER_PUBKEY='${OWNER}'\n`);
+  try {
+    process.env.BRAINSTORM_CONF_PATH = conf;
+    require.cache[SKS] = { id: SKS, filename: SKS, loaded: true, exports: { SecureKeyStorage: StandInKeyStorage }, children: [], paths: [] };
+    delete require.cache[AK];
+    const fresh = require(AK);
+    return await fn(fresh, asked);
+  } finally {
+    if (saved.sks) require.cache[SKS] = saved.sks; else delete require.cache[SKS];
+    if (saved.ak) require.cache[AK] = saved.ak; else delete require.cache[AK];
+    if (hadConf) process.env.BRAINSTORM_CONF_PATH = savedConf; else delete process.env.BRAINSTORM_CONF_PATH;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('A8: with only the routing stood in, the owner gets the SBA\'s key from the real getOwnerAssistantKeys — never the key routing gives them (review round 1)', async () => {
+  ak();
+  await withRealOwnerBranch(async (fresh, asked) => {
+    const routing = [];
+    const ownRouting = { getAssistantKeys: async (who) => { routing.push(who); return personal(true)(who); } };
+    const got = await fresh.getAuthoringKeys(OWNER, ownRouting);
+    assert(pk(got) === SBA, `getAuthoringKeys(owner) must come from getOwnerAssistantKeys's 'tapestry-assistant' slot (the SBA), not from routing (the owner's own ${OWN.slice(0, 8)}…); got ${show(pk(got))}`);
+    assert(asked.includes('tapestry-assistant'), `the real getOwnerAssistantKeys read the 'tapestry-assistant' slot; the store was asked ${show(asked)}`);
+    assert(!routing.includes(OWNER), `the owner is never sent through routing; routing was asked ${show(routing)}`);
+    const cust = await fresh.getAuthoringKeys(CUST, ownRouting);
+    assert(pk(cust) === CUST_TA && routing.includes(CUST), `a customer still goes through routing to their own; got ${show(pk(cust))}`);
+  });
+});
+
 // ── W: each route's default lookup ─────────────────────────────────────────────────────────────────────────────────
 
 function load(p) {
@@ -273,7 +326,15 @@ function defaultDepsOf(file) {
   return src.slice(at, end === -1 ? src.length : end);
 }
 
-test('W6: sentinel — the three defaults name getAuthoringKeys and never getAssistantKeys; newConcept and editConcept keep inheriting theirs', () => {
+test('W7: Dictionary re-sync, the sixth route, asks getAuthoringKeys for the session, and refuses as today when it finds none (ADR 0002 Amendment 1, A1)', async () => {
+  const { createResyncConceptHandler } = load(RESYNC);
+  const handler = createResyncConceptHandler(asOwner);
+  const out = await probe((res) => handler(request({ body: { coord: `39998:${SBA}:owls`, copyFrom: 'ab'.repeat(32) } }), res));
+  assertAuthoring('re-sync concept', out, { status: 403, error: /no Tapestry Assistant/i });
+  assert(out.res.body.code === 'no-assistant', `re-sync's refusal keeps its code no-assistant; got ${show(out.res.body)}`);
+});
+
+test('W6: sentinel — the three defaults name getAuthoringKeys and never getAssistantKeys; newConcept, editConcept and resyncConcept keep inheriting theirs', () => {
   for (const file of [DISPOSITION, CURATION, UPDATE]) {
     const body = defaultDepsOf(file);
     assert(/\.getAuthoringKeys\s*\(/.test(body), `${rel(file)}: defaultDeps() must call assistantKeys' getAuthoringKeys (ADR owner-assistant/0002, Implementation notes)`);
@@ -284,6 +345,9 @@ test('W6: sentinel — the three defaults name getAuthoringKeys and never getAss
     assert(!/assistantKeys/.test(body), `${rel(file)}: defaultDeps() takes its key lookup from myAssistantDisposition's, and names no assistantKeys lookup of its own`);
     assert(/getAssistantKeys:\s*d\.getAssistantKeys/.test(body), `${rel(file)}: defaultDeps() still inherits getAssistantKeys from myAssistantDisposition's defaults`);
   }
+  const resync = defaultDepsOf(RESYNC);
+  assert(!/assistantKeys/.test(resync), `${rel(RESYNC)}: defaultDeps() names no assistantKeys lookup of its own`);
+  assert(/\.\.\.\s*edit\.defaultDeps\(\)/.test(resync), `${rel(RESYNC)}: defaultDeps() still spreads editConcept's defaults, so re-sync keeps the authoring lookup (ADR 0002 Amendment 1, A1)`);
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────

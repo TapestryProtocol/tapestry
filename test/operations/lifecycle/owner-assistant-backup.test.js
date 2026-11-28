@@ -21,8 +21,16 @@
  *   O8  no answer, warning or log line carries the owner's private key, its nsec or a master key (AC-5)
  *   O9  download sends the owner's key after identity/master-key; upload keeps a backup that carries it, and refuses
  *       one whose manifest and members disagree about it (ADR Decision 3, "The format")
+ *   O10 a backup whose owner's key doesn't decrypt to what its manifest names (another master key, another pubkey)
+ *       is refused before anything changes: restore damaged-backup with nothing stopped or loaded and both keys as
+ *       they were, upload not-a-backup (review round 1, finding 2; the story's Deviation 1)
+ *   O11 a restore over an owner's slot that doesn't decrypt goes ahead: the safety backup leaves the key out and the
+ *       answer warns; a backup carrying the owner's key replaces it and the old bytes are kept beside it, never
+ *       deleted; a backup carrying none, or another owner's, leaves the slot as it is (ADR 0002 Amendment 1, A2)
  *
  * EXPECTED NOW (pre-implementation): O1, O3–O6 and O9 FAIL; O2, O7 and O8 PASS (what must not change).
+ * Review round 1: O10 passes on the implementation and fails with its checks taken out; O11 FAILS until Amendment 1's
+ * A2 is built.
  */
 
 const fs = require('fs');
@@ -298,6 +306,95 @@ test('O9: download sends the owner\'s key after identity/master-key; upload keep
     const r = F.pick(run, `up-${k}`);
     assert(r.status !== 200 && r.body && r.body.success === false && r.body.code === 'not-a-backup',
       `up-${k}: an upload whose manifest and members disagree about the owner's key is refused not-a-backup; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  }
+});
+
+// ── O10: a bad owner's key is refused before anything changes ──────────────────────────────────────────────────────
+
+const GARBAGE = JSON.stringify({ encrypted: '00', iv: '00', authTag: '00' });
+
+test('O10: a backup whose owner\'s key doesn\'t decrypt to what its manifest names is refused before anything changes — restore damaged-backup, upload not-a-backup', async () => {
+  const { inst, run, extra } = await S.setup('bad-owner-key', {
+    mustExist: DECLS,
+    before: async (i) => {
+      const from = await F.makeInstance(S.base(), { name: 'bad-owner-key-origin', owner: OWNER, admins: [ADMIN] });
+      const fromOwnerKey = await F.addAccountKey(from.keysDir, OWNER);
+      // An owner's key from an instance with another master key: it doesn't decrypt with the backup's.
+      const elsewhere = await F.makeInstance(S.base(), { name: 'bad-owner-key-elsewhere', owner: OWNER, admins: [] });
+      const elsewhereKey = await F.addAccountKey(elsewhere.keysDir, OWNER);
+      const mk = (dir, o = {}) => F.writeBackup(dir, { identityDir: from.keysDir, assistantPubkey: from.identity.pubkey, ownerPubkey: OWNER, admins: [ADMIN], graph: OLD, ...o });
+      const wrongMaster = withOwnerKey(mk(i.backupsDir), elsewhere.keysDir, elsewhereKey.pubkey);
+      const wrongPubkey = withOwnerKey(mk(i.backupsDir, { takenAt: new Date(Date.now() - 3600e3).toISOString() }), from.keysDir, 'ee'.repeat(32));
+      const uploadable = withOwnerKey(mk(path.join(from.dir, 'made')), elsewhere.keysDir, elsewhereKey.pubkey);
+      const mine = await F.addAccountKey(i.keysDir, OWNER);
+      return { wrongMaster, wrongPubkey, tar: F.tarWrite(membersWithOwnerKey(uploadable.folder)), mine, fromOwnerKey, slotBytes: fs.readFileSync(slotFile(i.keysDir)) };
+    },
+    scenario: (i, e) => ({
+      pauseMs: 400,
+      requests: [
+        restorePost('wrong-master', 'owner', e.wrongMaster.id),
+        restorePost('wrong-pubkey', 'owner', e.wrongPubkey.id),
+        { id: 'upload', method: 'POST', url: UPLOAD, caller: 'owner', contentType: TAR, rawBase64: Buffer.from(e.tar).toString('base64') },
+      ],
+    }),
+  });
+  for (const id of ['wrong-master', 'wrong-pubkey']) {
+    const r = F.pick(run, id);
+    assert(r.status === 422 && r.body && r.body.code === 'damaged-backup' && /owner/i.test(String(r.body.error)),
+      `${id}: the restore is refused 422 damaged-backup, naming the owner's key; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  }
+  const t = F.trace(inst.state);
+  assert(!t.includes('stop neo4j') && !t.includes('load') && !t.includes('dump'), `nothing is stopped, dumped or loaded; got ${show(t)}`);
+  const sba = await F.readKey(inst.keysDir);
+  assert(sba && sba.privkey === inst.identity.privkey, 'the SBA\'s key is as it was');
+  assert(fs.readFileSync(slotFile(inst.keysDir)).equals(extra.slotBytes), 'the owner\'s slot is byte for byte as it was');
+  const up = F.pick(run, 'upload');
+  assert(up.status !== 200 && up.body && up.body.code === 'not-a-backup' && /owner/i.test(String(up.body.error)),
+    `an upload whose owner's key doesn't decrypt is refused not-a-backup, naming the owner's key; got ${up.status} ${show(up.body).slice(0, 300)}`);
+});
+
+// ── O11: a restore can repair an owner's key that doesn't decrypt (Amendment 1, A2) ────────────────────────────────
+
+function restoreOverUnreadable(name, which) {
+  return S.setup(name, {
+    mustExist: DECLS,
+    before: async (i) => {
+      const o = await origins(i);
+      fs.writeFileSync(slotFile(i.keysDir), GARBAGE, { mode: 0o640 });
+      return { ...o, slotBytes: fs.readFileSync(slotFile(i.keysDir)) };
+    },
+    scenario: (i, e) => ({ pauseMs: 400, requests: [restorePost('w', 'owner', e[which].id)] }),
+  });
+}
+const unreadableFiles = (keysDir) => fs.readdirSync(keysDir).filter((n) => n.startsWith(`${OWNER}.json.unreadable-`));
+const warnsUnreadable = (d) => (d.warnings || []).some((w) => /owner/i.test(w) && /decrypt/i.test(w));
+
+test('O11: a restore over an owner\'s slot that doesn\'t decrypt goes ahead — the backup\'s owner\'s key replaces it, the old bytes are kept beside it, and the safety backup leaves it out (Amendment 1, A2)', async () => {
+  const { inst, run, extra } = await restoreOverUnreadable('restore-over-unreadable', 'same');
+  const d = S.okData(run, 'w');
+  const got = await F.readKey(inst.keysDir, OWNER);
+  assert(got && got.privkey === extra.fromOwnerKey.privkey, `the owner's slot now holds the backup's owner's key; got ${show(got && got.pubkey)}`);
+  const kept = unreadableFiles(inst.keysDir);
+  assert(show(kept) === show([`${OWNER}.json.unreadable-${d.safetyBackup}`]),
+    `the unreadable bytes are kept as <owner>.json.unreadable-<safety backup id>; secure-keys holds ${show(kept)}`);
+  assert(fs.readFileSync(path.join(inst.keysDir, kept[0])).equals(extra.slotBytes), 'they are the old slot\'s bytes, byte for byte');
+  const safety = path.join(inst.backupsDir, String(d.safetyBackup));
+  assert(!fs.existsSync(path.join(safety, MEMBER)), `the safety backup leaves the unreadable owner's key out; it holds ${show(Object.keys(F.folderFiles(safety)).sort())}`);
+  assert(manifestOf(safety).instance.ownerAssistantPubkey === null, `the safety backup names no owner's key; got ${show(manifestOf(safety).instance.ownerAssistantPubkey)}`);
+  const oa = d.ownerAssistant;
+  assert(oa && oa.before === null && oa.after === extra.fromOwnerKey.pubkey && oa.changed === true && oa.restored === true,
+    `ownerAssistant is { before: null, after: <the backup's key>, changed: true, restored: true }; got ${show(oa)}`);
+  assert(warnsUnreadable(d), `a warning says this instance's owner's key didn't decrypt, so the safety backup doesn't hold it; got ${show(d.warnings)}`);
+});
+
+test('O11b: a restore over an owner\'s slot that doesn\'t decrypt, from a backup carrying no owner\'s key or another owner\'s, leaves the slot as it is', async () => {
+  for (const [name, which] of [['unreadable-old-backup', 'before'], ['unreadable-foreign-backup', 'other']]) {
+    const { inst, run, extra } = await restoreOverUnreadable(name, which);
+    const d = S.okData(run, 'w');
+    assert(fs.readFileSync(slotFile(inst.keysDir)).equals(extra.slotBytes), `${name}: the owner's slot is byte for byte as it was`);
+    assert(unreadableFiles(inst.keysDir).length === 0, `${name}: nothing is renamed; got ${show(unreadableFiles(inst.keysDir))}`);
+    assert(d.ownerAssistant && d.ownerAssistant.restored === false && d.ownerAssistant.before === null, `${name}: nothing restored, and before is null; got ${show(d.ownerAssistant)}`);
+    assert(warnsUnreadable(d), `${name}: the answer warns the owner's key didn't decrypt; got ${show(d.warnings)}`);
   }
 });
 
