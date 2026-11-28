@@ -432,6 +432,10 @@ const suites = [
   // suites of their own (ADR test-gate-speed/0001). Stack-free in every run: it drives the engine in a child over
   // fixture suites in a temp dir (test/helpers/gateFixtures.js).
   { file: 'gate-side-by-side.test.js' },
+  // owner-assistant #1 (Loom G5.9.a, ADR owner-assistant/0002): the owner's work stays the SBA's, and customer code
+  // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
+  { file: 'owner-assistant-authoring.test.js' },
+  { file: 'owner-assistant-slot-guards.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

@@ -68,5 +68,5 @@ None open. The ADR settled what stays with the SBA. Which code carries the pin i
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), Implementation notes, story 1
 - Loom task: G5.9.a
 - ADR: [owner-assistant/0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [1-pin-the-owners-work-to-the-sba-and-guard-the-owners-key-slot.test-plan.md](1-pin-the-owners-work-to-the-sba-and-guard-the-owners-key-slot.test-plan.md)
 - Review: (filled in after Review phase)
