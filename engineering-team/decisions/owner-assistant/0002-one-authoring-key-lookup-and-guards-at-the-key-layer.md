@@ -1,6 +1,6 @@
 # ADR 0002: One lookup for the key that signs a person's work, guards where customer code touches a slot, and an optional owner's key in the backup
 
-**Status:** Accepted (by the owner, 2026-11-28, with admins confirmed able to download the owner's key in a backup)
+**Status:** Accepted (by the owner, 2026-11-28, with admins confirmed able to download the owner's key in a backup); Amendment 1 accepted by the owner, 2026-11-28 (review round 1)
 **Date:** 2026-11-28
 **Story:** `engineering-team/stories/owner-assistant/1-pin-the-owners-work-to-the-sba-and-guard-the-owners-key-slot.md`
 
@@ -169,3 +169,28 @@ We chose **1A, 2B and 3A.**
 - **Who may read keys at all:** `GET /api/get-customer-relay-keys` and customer backups' plaintext nsec manifest (`src/api/customers/commands/backup-customers.js:98-128`). Both are unchanged here.
 - **Admins' and customers' keys in the lifecycle backup.**
 - **A guard in `SecureKeyStorage` itself** (Option 2C).
+
+## Amendment 1: review round 1 (2026-11-28)
+
+The review of story 1 (`engineering-team/reviews/owner-assistant/1-pin-the-owners-work-to-the-sba-and-guard-the-owners-key-slot.md`) found three things this ADR left unsaid. The owner asked for them to be settled in the same round as the review's two missing tests.
+
+**A1. A sixth route.** `src/api/adoption/resyncConcept.js:36-37` builds its defaults from `editConcept.js`'s, so Dictionary re-sync is pinned to the SBA too. That is right under ADR owner-assistant/0001's decision 2, since a re-sync re-signs one of the owner's concepts. The routes are six, not five, and the sentinel test covers the sixth: it keeps inheriting its lookup.
+
+**A2. A restore can repair an owner's key that doesn't decrypt.** Under Decision 3, a backup over an owner's slot that doesn't decrypt fails. That suits a backup someone asked for. But a restore takes a safety backup first, so the same check would block every restore on such an instance, and a restore is how such a slot gets repaired.
+- **Requested backups are unchanged.** One that someone asked for, and the one a migration takes before it runs, still fail on an owner's slot that doesn't decrypt. A migration is not a repair, and it shouldn't run without a full backup.
+- **The safety backup a restore takes leaves the owner's key out** when the slot doesn't decrypt, records `instance.ownerAssistantPubkey: null`, and goes on. The restore's answer warns that this instance's owner's key didn't decrypt, so the safety backup doesn't hold it.
+- **Nothing unreadable is deleted.** When the restore then puts the backup's owner's key in the owner's slot, the old file is first renamed to `<owner hex>.json.unreadable-<safety backup id>` in the same folder. The bytes may be readable under another master key, so they are never deleted (BIBLE §30). The key store's listing ignores that name (`listStoredAccounts` reads only `<64 hex>.json`). When the backup carries no owner's key, or one from another owner, the unreadable slot is left as it is.
+- **`ownerAssistant.before`** is `null` when the slot didn't decrypt, and the warning says why.
+
+**A3. Older records that describe these routes.** These say the routes sign with the caller's own Assistant, or with `getAssistantKeys(session)`:
+- list-headers-disposition/0003 and /0004;
+- dlist-curation/0004;
+- curated-dlist-update/0003 and /0006.
+
+For an admin or a customer that stays true. For the owner, since this ADR, the key is the authoring key, which is the SBA's. Records keep their words (ADR assistant-terms/0001, decision 4), so they are not edited: this list is the pointer. Story 4 (memo 141 on G5.9) carries it into the living docs.
+
+**Tests (Phase 3 of the same round):**
+- the default owner branch of `getAuthoringKeys`, with only the routing stood in: the real `getOwnerAssistantKeys`, over a key store stood in through `require.cache`;
+- the sixth route's lookup, and the sentinel extended to it;
+- the restore and upload pre-checks on a bad owner's key: a wrong master key, a pubkey that doesn't match, refused before anything changes;
+- A2's restore over an unreadable owner's slot, with and without a good owner's key in the backup.
