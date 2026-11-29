@@ -764,10 +764,13 @@ export default function ManageTreasureMapPage() {
     ? { ...read, status: 'found', event: shown }
     : read;
   const phase = mapPanelPhase({ authLoading, user, status: map.status });
-  // The viewer's own Assistant on this instance, from the session (never the instance owner's TA, never a literal).
+  // The viewer's own Assistants on this instance, from the session (never a literal): the key that does their work, and,
+  // for an owner who has asked, their own Tapestry Assistant, which signs their scores (owner-assistant #3).
   const localPubkey = (user && user.assistantPubkey) || null;
+  const ownPubkey = (user && user.ownAssistantPubkey) || null;
+  const localPubkeys = useMemo(() => [localPubkey, ownPubkey].filter(Boolean), [localPubkey, ownPubkey]);
   const edit = useMapEdit({ viewer });
-  const relayFor = useMemo(() => makeRelayFor({ localPubkey, aRelays }), [localPubkey, aRelays]);
+  const relayFor = useMemo(() => makeRelayFor({ localPubkeys, aRelays }), [localPubkeys, aRelays]);
   // The edit as the page shows it, while Edit is on and the Map has been read (found, or none: then a new Map): each
   // switch's count, the pending that takes effect, and the edited Map (ADR treasure-map-edit/0004 sub-decision 2).
   const editable = phase === 'found' || phase === 'none';

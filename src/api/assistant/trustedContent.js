@@ -43,12 +43,16 @@ function loadCategoryRule() {
  * The three actions' answers (ADR 0001 sub-decision 4, as superseded in part by assistant-shared-categories #1). Pure.
  * Done when the Map gives the category to any Assistant; `shared` is null unless done, then null when every one of
  * them is the viewer's here, 'partly' when theirs is among them, 'entirely' when it is not.
- * @param {{ lookup: Object, assistantPubkey: string, assignments: ?{ scores: string[], lists: string[], concepts: string[] } }} input
- *   lookup is lookupNewest's answer; assignments is categoryAssistants(lookup.event), or null when there is no Map
+ * @param {{ lookup: Object, assistantPubkey: string, scoresPubkey?: string, assignments: ?{ scores: string[], lists: string[], concepts: string[] } }} input
+ *   lookup is lookupNewest's answer; assignments is categoryAssistants(lookup.event), or null when there is no Map.
+ *   scoresPubkey is the key the Map's scores are compared with, the person's own Tapestry Assistant (owner-assistant
+ *   #3, ADR owner-assistant/0006 decision 6); lists and concepts are compared with assistantPubkey, the key that does
+ *   the person's work. Without it, every category is compared with assistantPubkey, as before.
  * @returns {Object<string, { category, finished, done, pending, reason, source, shared }>}
  */
-function evaluateTrustedContent({ lookup, assistantPubkey, assignments }) {
-  const assistant = String(assistantPubkey || '').toLowerCase();
+function evaluateTrustedContent({ lookup, assistantPubkey, scoresPubkey, assignments }) {
+  const work = String(assistantPubkey || '').toLowerCase();
+  const scores = String(scoresPubkey || assistantPubkey || '').toLowerCase();
   const out = {};
   for (const [key, category] of Object.entries(TRUSTED_CONTENT_ACTIONS)) {
     if (!lookup || !lookup.finished) {
@@ -65,6 +69,7 @@ function evaluateTrustedContent({ lookup, assistantPubkey, assignments }) {
       out[key] = { category, finished: true, done: false, pending: true, reason: 'not-assigned', source, shared: null };
       continue;
     }
+    const assistant = category === 'scores' ? scores : work;
     const ours = assistant !== '' && assigned.includes(assistant);
     const shared = assigned.every((pubkey) => pubkey === assistant) ? null : ours ? 'partly' : 'entirely';
     out[key] = { category, finished: true, done: true, pending: false, reason: null, source, shared };
@@ -75,17 +80,18 @@ function evaluateTrustedContent({ lookup, assistantPubkey, assignments }) {
 /**
  * The viewer's newest Map, read as /setup reads it, then evaluated. Rejects when the rule cannot be loaded, so the
  * attention handler can answer `check-failed` without losing its other actions (sub-decision 6).
- * @param {{ viewer: string, assistantPubkey: string }} input  the session's viewer and their own Assistant here
+ * @param {{ viewer: string, assistantPubkey: string, scoresPubkey?: string }} input  the session's viewer, the key that does
+ *   their work here, and the key that signs their scores (their own Tapestry Assistant)
  * @param {Object} deps  scanLocal, readRelay, getConfigFromFile, mapDefaultRelays, loadCategoryRule
  */
-async function checkTrustedContent({ viewer, assistantPubkey }, deps) {
+async function checkTrustedContent({ viewer, assistantPubkey, scoresPubkey }, deps) {
   const lookup = await lookupNewest({ kind: 10040, pubkey: viewer, relays: treasureMapRelays(deps) }, deps);
   let assignments = null;
   if (lookup.finished && lookup.event) {
     const rule = await deps.loadCategoryRule();
     assignments = rule.categoryAssistants(lookup.event);
   }
-  return evaluateTrustedContent({ lookup, assistantPubkey, assignments });
+  return evaluateTrustedContent({ lookup, assistantPubkey, scoresPubkey, assignments });
 }
 
 module.exports = {

@@ -536,6 +536,20 @@ function evaluateSelfMap({ mapEvent, offer, assistantPubkey, isOwner, scores, re
   };
 }
 
+/**
+ * The score part of a list of self-entries (owner-assistant #3, ADR owner-assistant/0006 decision 2): the entries whose
+ * key matches a kind-30382 insight of the published metrics, scope keys (`*`, `3038x`, `30382`) included. Pure.
+ * @param {Array<{ key: string, relay: string }>} entries
+ * @returns {Array<{ key: string, relay: string }>} in the order given
+ */
+function scoreSelfEntries(entries) {
+  const probes = PUBLISHED_SCORE_METRICS.map((metric) => ({ kind: SCORE_KIND, scope: { type: 'metric', metric } }));
+  return (Array.isArray(entries) ? entries : []).filter((e) => {
+    const key = e && typeof e.key === 'string' ? parseKey(e.key) : null;
+    return !!key && probes.some((p) => matches(key, p));
+  });
+}
+
 module.exports = {
   SELF_MAP_KIND,
   PUBLISHED_SCORE_METRICS,
@@ -555,4 +569,5 @@ module.exports = {
   ownsTag,
   keptTags,
   buildSelfMapEvent,
+  scoreSelfEntries,
 };

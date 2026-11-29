@@ -204,12 +204,16 @@ export function overrideAllState(duties, pending) {
 /**
  * The relay an edited entry names: for the viewer's own Assistant here, the first relay the instance has set for the
  * category's insights; for any other Assistant, and for the everything entry, ''. Never throws.
- * @param {{ localPubkey: ?string, aRelays: ?object }} input  user.assistantPubkey; useConfig().aRelays
+ * The viewer's Assistants here are `localPubkey`, or each of `localPubkeys`: for an owner who has asked, both the SBA
+ * and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006 decision 6).
+ * @param {{ localPubkey?: ?string, localPubkeys?: ?Iterable<string>, aRelays: ?object }} input  user.assistantPubkey
+ *   (and user.ownAssistantPubkey); useConfig().aRelays
  */
-export function makeRelayFor({ localPubkey, aRelays }) {
+export function makeRelayFor({ localPubkey, localPubkeys, aRelays }) {
+  const locals = new Set([localPubkey, ...(localPubkeys ? [...localPubkeys] : [])].filter(Boolean));
   return (pubkey, category) => {
     const group = RELAY_GROUP[category];
-    if (!localPubkey || pubkey !== localPubkey || !group || !aRelays || typeof aRelays !== 'object') return '';
+    if (!locals.has(pubkey) || !group || !aRelays || typeof aRelays !== 'object') return '';
     const list = aRelays[group];
     return Array.isArray(list) && typeof list[0] === 'string' ? list[0] : '';
   };

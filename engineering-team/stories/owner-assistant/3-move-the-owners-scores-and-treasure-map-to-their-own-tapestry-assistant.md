@@ -124,6 +124,20 @@ None. No concept, schema or firmware change, and no wire-format change. Kinds 30
 - Sentinels that pin today's keys "until G5.9.c": `test/owner-assistant-own-key-wiring.test.js` (V2, V5, X1, X2, X3) and `test/scheduled-search-and-house-scores-refresh.test.js` (AC-11). Re-aim them in Phase 3, on a copy carrying the new shapes, as G5.9.b's lesson says.
 - G5.9.e (story 5, branch `G5.9.e-say-which-assistant`) edits `ui/src/components/AssistantProfileEditor.jsx` (other lines than the ask panel's) and maybe the SBA tab's self-Map panel. It stays out of `src/api/setup/status.js`. Its ADR is 0005, so this story's is 0006 or later.
 
+## Deviations
+
+Small judgement calls made in Implementation. None changes the ADR's design.
+
+- **Their own key unreadable in the publisher: the SBA signs** (test plan G6), whatever the route's `sbaSigns` said. The owner's scores never stop for want of a key, and an SBA that signs with no score self-entry claims nothing.
+- **OpenAPI entries for the two new routes.** `POST /api/owner-scores/hand-over` and `GET /api/owner-scores/status` are in `src/api/openapi.yaml`, as `openapi-coverage` requires (test plan census). The ADR's notes left them out.
+- **`src/api/owner-scores/index.js` converts a private key to bytes itself**, as `identificationTaggings.privkeyBytesOf` does. It never names that module, which `assistant-taggings-publish` S2 forbids (test plan census).
+- **The score publisher imports each key's set in its own `strfry import`.** Each import stays the size it was with one key, inside the import's 60-second timeout. The legacy control-panel publisher builds every key's events and imports them in one go, as it did for one key.
+- **`syncScoreClaims` takes `deps.applySelfMap`** as a stand-in for the press (the test plan's seam). The press's own deps gain `readSelfMapChoice`.
+- **The activate page's two refusal reasons** are words not in § Words: "it would not name your own Tapestry Assistant for your scores yet." and "no relay accepted it.". Each follows the failure line's "Your Treasure Map couldn't be signed: ". They are for memo 140's words pass to replace.
+- **The loader tries every owner delegate before it exits.** A delegate whose load fails throws inside `loadOne`, and `main` exits 1 once, after the others have loaded, rather than at the first failure. A `--delegatedPubkey` call exits as before.
+- **The hand-over route answers 200 with the fallback plan** when the state can't be read (`ownSigns` as asked, `sbaSigns: true`). It answers 500 only when deciding itself throws, and the publishers fall back the same way then.
+- **The status route checks nothing in its handler.** The route table's `OWNER_READ` admits the owner's side, and it reads no private key.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md) (decisions 2 to 4, Implementation notes story 3), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)

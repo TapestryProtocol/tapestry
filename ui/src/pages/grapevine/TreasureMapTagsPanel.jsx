@@ -31,6 +31,8 @@ export default function TreasureMapTagsPanel({ tags }) {
   // (escaped-defect pin, OPEN.md row 188).
   const { user } = useAuth();
   const assistantPubkey = user?.assistantPubkey || null;
+  // For an owner who has asked, their own Tapestry Assistant is theirs too: it signs their scores (owner-assistant #3).
+  const ownAssistantPubkey = user?.ownAssistantPubkey || null;
   const [profiles, setProfiles] = useState({});
   const [headers, setHeaders] = useState({}); // coordinate → { event, checkedRelay } | { missing: true, checkedRelay }
 
@@ -110,6 +112,7 @@ export default function TreasureMapTagsPanel({ tags }) {
           key={i}
           row={row}
           assistantPubkey={assistantPubkey}
+          ownAssistantPubkey={ownAssistantPubkey}
           profile={row.pubkey ? profiles[row.pubkey] : null}
           lookup={row.cls === 'dlist' && !row.duplicate ? headers[`${row.kind}:${row.pubkey}:${row.name}`] : undefined}
         />
@@ -118,10 +121,11 @@ export default function TreasureMapTagsPanel({ tags }) {
   );
 }
 
-function EntryRow({ row, assistantPubkey, profile, lookup }) {
+function EntryRow({ row, assistantPubkey, ownAssistantPubkey, profile, lookup }) {
   // No judgment until the user's assistant has resolved (null ⇒ no badge) —
   // a delegate row must never flash "external" against a missing baseline.
-  const locality = !assistantPubkey || !row.pubkey ? null : row.pubkey === assistantPubkey ? 'local' : 'external';
+  const locality = !assistantPubkey || !row.pubkey ? null
+    : row.pubkey === assistantPubkey || (!!ownAssistantPubkey && row.pubkey === ownAssistantPubkey) ? 'local' : 'external';
   const isDList = row.cls === 'dlist';
   const pillName = row.cls === 'tl' && row.name ? ` · ${row.name}` : isDList ? ` · ${row.name}` : '';
 

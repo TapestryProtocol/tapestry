@@ -14,7 +14,7 @@ const { finalizeEvent, getEventHash } = require('nostr-tools');
 const readline = require('readline');
 const os = require('os');
 
-const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
+const { getOwnerAssistantKeys, hasAskedForOwnAssistant } = require('../../utils/assistantKeys');
 
 // Get environment variables from brainstorm.conf using source command
 function getEnvVar(varName) {
@@ -357,6 +357,13 @@ async function publishEventToRelay(relayUrl, event, pool) {
 // Main function
 async function publishNip85() {
   console.log('Starting Nip85 data publishing...');
+  // Deprecated: it signs only as the SBA. Once the owner has a Tapestry Assistant of their own, their scores are signed
+  // by publishNip85.sh's publisher, which asks which keys sign (owner-assistant #3, ADR owner-assistant/0006).
+  const owner = require('../../utils/config').getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '');
+  if (await hasAskedForOwnAssistant(owner)) {
+    console.error('This deprecated publisher signs only as the Second Brain Assistant, and the owner has a Tapestry Assistant of their own. Use publishNip85.sh.');
+    process.exit(1);
+  }
   execSync(`echo "$(date): Starting publish_nip85_30382.js" >> /var/log/brainstorm/publishNip85.log`)
   
   // Get Nostr keys

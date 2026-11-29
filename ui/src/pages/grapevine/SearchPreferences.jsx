@@ -3,6 +3,9 @@ import Breadcrumbs from '../../components/Breadcrumbs';
 import { useAuth } from '../../context/AuthContext';
 import { useConfig } from '../../context/ConfigContext';
 
+/** Shown once the SBA no longer updates the owner's scores and these defaults still name it (owner-assistant #3 § Words). */
+const HANDED_OVER_NOTICE = "These defaults name this instance's Second Brain Assistant as the delegated signer. It no longer updates the owner's scores: the owner's own Tapestry Assistant does. Save the defaults again to use it.";
+
 /**
  * Search Preferences — configure WoT scoring for profile search.
  *
@@ -213,6 +216,19 @@ export default function SearchPreferences() {
 
   // 10040 result
   const [povPubkey, setPovPubkey] = useState(null);
+  // The saved defaults' delegated signer, and the owner's scores state (owner-assistant #3, ADR owner-assistant/0006
+  // decision 5): once the SBA has handed the owner's scores to their own Tapestry Assistant, defaults that still name
+  // the SBA are shown a notice. Nothing is saved for them.
+  const [savedDelegate, setSavedDelegate] = useState(null);
+  const [ownerScores, setOwnerScores] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/owner-scores/status')
+      .then((r) => r.json())
+      .then((data) => { if (!cancelled && data && data.success === true) setOwnerScores(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [event10040, setEvent10040] = useState(null);
   const [availableMetrics, setAvailableMetrics] = useState([]);
   const [selectedMetrics, setSelectedMetrics] = useState(new Set());
@@ -274,11 +290,12 @@ export default function SearchPreferences() {
   const savePreferences = useCallback(async (prefs) => {
     if (!isOwnerOrAdmin) return;
     try {
-      await fetch('/api/grapevine/preferences', {
+      const resp = await fetch('/api/grapevine/preferences', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(prefs),
       });
+      if (resp.ok && prefs && Object.prototype.hasOwnProperty.call(prefs, 'delegatedPubkey')) setSavedDelegate(prefs.delegatedPubkey || null);
     } catch { /* best effort */ }
   }, [isOwnerOrAdmin]);
 
@@ -290,6 +307,7 @@ export default function SearchPreferences() {
         const data = await resp.json();
         if (data.success && data.preferences?.povPubkey) {
           const prefs = data.preferences;
+          setSavedDelegate(prefs.delegatedPubkey || null);
           setPovInput(prefs.povPubkey);
           setPovPubkey(prefs.povPubkey);
 
@@ -593,6 +611,16 @@ export default function SearchPreferences() {
         }}>
           🔒 <strong>View only.</strong> These are owner/admin-only settings.
           You can browse the current house defaults, but saving requires the owner or admin role.
+        </div>
+      )}
+
+      {ownerScores && ownerScores.handedOver === true && savedDelegate && savedDelegate === ownerScores.sbaPubkey && (
+        <div style={{
+          padding: '0.75rem 1rem', border: '1px solid #d29922', borderRadius: '8px',
+          backgroundColor: 'rgba(210, 153, 34, 0.08)', color: '#d29922',
+          fontSize: '0.85rem', marginBottom: '1rem',
+        }}>
+          {HANDED_OVER_NOTICE}
         </div>
       )}
 

@@ -384,7 +384,9 @@ async function handleAssistantAttention(req, res, deps = {}) {
     const [identificationTags, identity, trustedContent] = await Promise.allSettled([
       checkIdentificationTags({ viewer, assistantPubkey }, d),
       identityActionsFor({ viewer, assistantPubkey }, d),
-      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey: workPubkey }, d)),
+      // The Map's lists and concepts are compared with the work key; its scores with the person's own Tapestry Assistant,
+      // which signs them (owner-assistant #3, ADR owner-assistant/0006 decision 6).
+      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey: workPubkey, scoresPubkey: assistantPubkey }, d)),
     ]);
     if (identificationTags.status === 'rejected') throw identificationTags.reason;
     return res.json({

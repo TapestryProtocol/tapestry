@@ -4,8 +4,10 @@
  * Brainstorm Publish Kind 30382 Events
  * 
  * This script publishes kind 30382 events for the top users by influence.
- * Each event is signed with the relay's private key (from SecureKeyStorage)
- * and imported directly into local strfry for maximum speed.
+ * Each event is signed with the keys ownerScoreSigners gives (owner-assistant #3, ADR owner-assistant/0006
+ * decision 2): the SBA's, and the owner's own Tapestry Assistant's once they have asked, until the SBA hands over.
+ * So this control-panel button never signs the owner's scores as the SBA after the hand-over.
+ * Each key's set is imported directly into local strfry for maximum speed.
  * External relay distribution is handled by strfry's router presets.
  */
 
@@ -13,7 +15,7 @@ const { exec } = require('child_process');
 const neo4j = require('neo4j-driver');
 const nostrTools = require('nostr-tools');
 const { getConfigFromFile } = require('../../utils/config');
-const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
+const { ownerScoreSigners } = require('./ownerScoreSigners');
 
 // Get config
 const neo4jUri = getConfigFromFile('NEO4J_URI', 'bolt://localhost:7687');
@@ -21,10 +23,6 @@ const neo4jUser = getConfigFromFile('NEO4J_USER', 'neo4j');
 const neo4jPassword = getConfigFromFile('NEO4J_PASSWORD', 'neo4j');
 
 console.log(`Neo4j URI: ${neo4jUri}`);
-
-// Relay keys — loaded from SecureKeyStorage in main()
-let relayPrivateKey = null;
-let relayPubkey = '';
 
 // Connect to Neo4j
 const driver = neo4j.driver(
@@ -125,8 +123,16 @@ function processUserRecord(record) {
   };
 }
 
-// Create and sign a kind 30382 event
-function createEvent(userPubkey, personalizedPageRank, hops, influence, average, confidence, input) {
+/** A private key as bytes: a Uint8Array as it is, an nsec decoded, else hex. */
+function secretOf(privkey) {
+  if (privkey instanceof Uint8Array) return privkey;
+  const s = String(privkey);
+  if (s.startsWith('nsec')) return nostrTools.nip19.decode(s).data;
+  return Uint8Array.from(Buffer.from(s, 'hex'));
+}
+
+// Create and sign a kind 30382 event with one signer ({ privkey, pubkey })
+function createEvent(signer, userPubkey, personalizedPageRank, hops, influence, average, confidence, input) {
   // Calculate the rank value (influence * 100, rounded to integer)
   const rankValue = Math.round(parseFloat(influence) * 100).toString();
   
@@ -149,7 +155,7 @@ function createEvent(userPubkey, personalizedPageRank, hops, influence, average,
     kind: 30382,
     created_at: Math.floor(Date.now() / 1000),
     content: "",
-    pubkey: relayPubkey,
+    pubkey: signer.pubkey,
     tags: [
       ["d", userPubkey],
       ["personalizedPageRank", personalizedPageRank],
@@ -162,8 +168,8 @@ function createEvent(userPubkey, personalizedPageRank, hops, influence, average,
     ]
   };
   
-  // Sign the event with the relay's private key
-  return nostrTools.finalizeEvent(event, relayPrivateKey);
+  // Sign the event with the signer's private key
+  return nostrTools.finalizeEvent(event, secretOf(signer.privkey));
 }
 
 /**
@@ -191,19 +197,14 @@ function importToStrfry(events) {
 // Main function
 async function main() {
   try {
-    // Load TA keys from SecureKeyStorage
-    const taKeys = await getOwnerAssistantKeys();
-    if (!taKeys || !taKeys.privkey) {
-      console.error('No relay private key found in SecureKeyStorage. Cannot continue.');
+    // The keys that sign this run (ownerScoreSigners asks POST /api/owner-scores/hand-over, and falls back safe).
+    const signers = await ownerScoreSigners();
+    if (signers.length === 0) {
+      console.error('No key to sign the owner\'s scores with. Cannot continue.');
       process.exit(1);
     }
-    relayPrivateKey = taKeys.privkey;
-    if (typeof relayPrivateKey === 'string' && relayPrivateKey.startsWith('nsec')) {
-      relayPrivateKey = nostrTools.nip19.decode(relayPrivateKey).data;
-    }
-    relayPubkey = nostrTools.getPublicKey(relayPrivateKey);
 
-    console.log(`Using relay pubkey: ${relayPubkey.substring(0, 8)}...`);
+    console.log(`Signing with: ${signers.map((k) => `${k.role} ${k.pubkey.substring(0, 8)}...`).join(', ')}`);
     console.log('Fetching users with personalizedPageRank...');
     const topUsers = await getTopUsers();
     
@@ -222,9 +223,10 @@ async function main() {
     const events = [];
     let createFailures = 0;
 
-    for (const user of topUsers) {
+    for (const signer of signers) for (const user of topUsers) {
       try {
         const event = createEvent(
+          signer,
           user.pubkey,
           user.personalizedPageRank,
           user.hops,

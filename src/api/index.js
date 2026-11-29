@@ -645,6 +645,11 @@ async function register(app) {
     app.post('/api/sba/outbox-relays/publish', adminApi.requireOwnerOnly, sbaApi.handleSbaPublishRelayList);
     app.post('/api/sba/duty-menu/publish', adminApi.requireOwnerOnly, sbaApi.handleSbaPublishDutyMenu);
     app.post('/api/sba/self-map', adminApi.requireOwnerOnly, sbaApi.handleSbaSelfMap);
+    // The owner's scores and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006): the score run
+    // asks the hand-over which keys sign, on loopback; House Search Defaults reads the status.
+    const ownerScoresApi = require('./owner-scores');
+    app.post('/api/owner-scores/hand-over', ownerScoresApi.handleHandOver);
+    app.get('/api/owner-scores/status', ownerScoresApi.handleStatus);
 
     // ── Owner pubkey (public) ──
     const ownerApi = require('./owner');

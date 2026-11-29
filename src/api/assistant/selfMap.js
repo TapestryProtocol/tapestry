@@ -387,8 +387,12 @@ async function gatherSelfMap({ viewer, assistantPubkey, forWrite = false, stored
     const k = Array.isArray(t) ? parseKey(t[0]) : null;
     if (k && k.scope.type === 'd' && k.kinds.includes(CONCEPT_HEADER_KIND)) namedHeaders.push(k.scope.d);
   }
+  // The schedules that re-sign the owner's Scores are the owner's tasks, whichever of the owner's keys signs them: the SBA,
+  // or their own Tapestry Assistant once they have asked (owner-assistant #3, ADR owner-assistant/0006 decision 3).
+  // `isOwner` above still means "this key is the SBA", for the instance's own Map.
+  const ownerScores = !!owner && owner === who;
   const [upkeep, lookup] = await Promise.all([
-    readUpkeep({ viewer: who, assistantPubkey: assistant, isOwner, offer, namedHeaders }, d),
+    readUpkeep({ viewer: who, assistantPubkey: assistant, isOwner: ownerScores, offer, namedHeaders }, d),
     lookupSelfMap({ assistantPubkey: assistant, mapEvent, offer, forWrite, stored }, d),
   ]);
   if (!upkeep.finished) return { answer: unfinished(upkeep.reason, { mapFound: !!mapEvent, isOwner }), lookup };

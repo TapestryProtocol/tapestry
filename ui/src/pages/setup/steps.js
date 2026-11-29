@@ -38,6 +38,18 @@ export const ACTIVATE_STEP = {
   doneText: 'Your Treasure Map names your Tapestry Assistant for your rank and followers scores.',
   // Replaces `text` while the step is not done because the Map names another provider.
   otherProviderText: 'Your Treasure Map names another provider for your scores.',
+  // For an owner who has asked for a Tapestry Assistant of their own, while their Map still names the instance's SBA
+  // for their scores (owner-assistant #3 § Words, ADR owner-assistant/0006 decision 4): /setup's step line, and the
+  // activate page's move.
+  movingText: "Your Treasure Map still names this instance's Second Brain Assistant for your scores. Sign it again to give them to your own Tapestry Assistant.",
+  move: {
+    line: 'Your scores now come from your own Tapestry Assistant. Sign your Treasure Map again so it names your Tapestry Assistant for them. Your other entries stay as they are.',
+    notYetLine: "Your Tapestry Assistant hasn't published your scores yet. Once it has, you can sign your Treasure Map here to give them to it.",
+    scoresLink: 'See your scores',
+    button: 'Sign my Treasure Map',
+    busy: 'Signing…',
+    failure: "Your Treasure Map couldn't be signed: ",
+  },
 };
 
 export const SETUP_STEPS = [CREATE_ACCOUNT_STEP, FOLLOW_STEP, ACTIVATE_STEP];
