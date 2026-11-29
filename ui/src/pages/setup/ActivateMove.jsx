@@ -14,29 +14,15 @@ import { pressMove } from './moveScores';
  *
  * Until their own Tapestry Assistant has landed scores here, it says so and links to the Scores page, where a
  * recalculation can be started; the Map is never pointed at a key with no scores. Then one press, pressMove
- * (./moveScores.js): the server builds the Map, the owner signs it, and it is published. Once signed, the page shows
- * the step's done line, never the button again, while /setup's answer is read again (review round 1, blocking 1).
- * Every word comes from ACTIVATE_STEP (steps.js).
+ * (./moveScores.js): the server builds the Map, the owner signs it, and it is published. A press that succeeded is
+ * reported to the page (onSigned), which shows the step's done line from then on, while /setup's answer is read again
+ * (review rounds 1 and 2). Every word comes from ACTIVATE_STEP (steps.js).
  */
 
-/** Once signed: the step's done line, while /setup's answer is read again. */
-function ActivateDone() {
-  return (
-    <div className="bsp-page">
-      <TopBar />
-      <main className="bsp-content bs-setup-main">
-        <Link to="/setup" className="bs-setup-back">← Back to setup</Link>
-        <h1 className="bs-setup-title">{ACTIVATE_STEP.label}</h1>
-        <p className="bs-assistant-note">{ACTIVATE_STEP.doneText}</p>
-      </main>
-    </div>
-  );
-}
-
-export default function ActivateMove({ activate }) {
+export default function ActivateMove({ activate, onSigned = () => {} }) {
   const { user } = useAuth();
   const { refresh } = useSetupStatus();
-  const [phase, setPhase] = useState('idle'); // idle | working | failed | signed
+  const [phase, setPhase] = useState('idle'); // idle | working | failed
   const [reason, setReason] = useState('');
   const running = useRef(false);
   const words = ACTIVATE_STEP.move;
@@ -57,15 +43,14 @@ export default function ActivateMove({ activate }) {
     });
     running.current = false;
     if (out.ok) {
-      setPhase('signed');
+      setPhase('idle');
+      onSigned();
       refresh();
     } else {
       setReason(out.reason);
       setPhase('failed');
     }
   }
-
-  if (phase === 'signed') return <ActivateDone />;
 
   return (
     <div className="bsp-page">

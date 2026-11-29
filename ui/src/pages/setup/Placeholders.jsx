@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { FOLLOW_STEP, ACTIVATE_STEP } from './steps';
@@ -57,9 +58,13 @@ export function SetupFollow() {
 export function SetupActivate() {
   const { steps } = useSetupStatus();
   const { user } = useAuth();
+  // The page remembers a press that succeeded: the press's own announcement makes /setup read again, and while it
+  // does (or if that read fails) the step reads as not answered. So the done line holds from the press on (review
+  // round 2).
+  const [signed, setSigned] = useState(false);
   const activate = steps && steps.activate;
-  const view = activateView({ activate, user });
-  if (view === 'move') return <ActivateMove activate={activate} />;
+  const view = activateView({ activate, user, signed });
+  if (view === 'move') return <ActivateMove activate={activate} onSigned={() => setSigned(true)} />;
   if (view === 'done') return <SetupActivateDone />;
   return <SetupStepPlaceholder step={ACTIVATE_STEP} />;
 }

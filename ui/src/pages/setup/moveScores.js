@@ -9,14 +9,17 @@ const has = (v) => typeof v === 'string' && v.length > 0;
 /**
  * What the activate page shows:
  *   'move'         an owner who has asked for a Tapestry Assistant of their own, whose Map still names the SBA;
- *   'done'         that owner once their Map names their own Tapestry Assistant: the step's done line, so the page
- *                  says the move worked rather than going back to the placeholder;
+ *   'done'         that owner once their Map names their own Tapestry Assistant, and from the moment a press has
+ *                  succeeded (`signed`), whatever /setup says while it is read again or if that read fails (review
+ *                  round 2): the page says the move worked rather than going back to the placeholder;
  *   'unbuilt'      everyone else: the placeholder page, as before. (Not the string 'placeholder', which the appearance
  *                  suites would read as the stylesheet's .placeholder class.)
- * @param {{ activate: ?Object, user: ?Object }} input  /setup's activate step, and the session's user
+ * @param {{ activate: ?Object, user: ?Object, signed?: boolean }} input  /setup's activate step, the session's user,
+ *   and whether a press on this page has succeeded
  * @returns {'move'|'done'|'unbuilt'}
  */
-export function activateView({ activate, user }) {
+export function activateView({ activate, user, signed = false }) {
+  if (signed === true) return 'done';
   if (!activate || typeof activate !== 'object') return 'unbuilt';
   if (activate.moving === true) return 'move';
   const asked = !!user && has(user.ownAssistantPubkey) && has(user.assistantPubkey) && user.ownAssistantPubkey !== user.assistantPubkey;

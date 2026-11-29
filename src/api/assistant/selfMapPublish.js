@@ -344,7 +344,14 @@ async function syncScoreClaims({ viewer, assistantPubkey, privkeyBytes }, deps =
     const { copy: stored } = await checkedCopy(A, d);
     const gathered = await Promise.resolve().then(() => d.gatherSelfMap({ viewer, assistantPubkey: A, forWrite: true, stored })).catch(() => null);
     const answer = gathered && gathered.answer;
-    const read = !!answer && answer.finished === true && !!gathered.lookup && gathered.lookup.finished === true;
+    // The version decided on must be the Assistant's own validly signed kind 10040, as the press checks its base: local
+    // strfry can hold an unverified event (review round 2). One that isn't is no read, and the claim stands.
+    const latest = gathered && gathered.lookup ? gathered.lookup.latest || null : null;
+    let genuine = true;
+    if (latest) {
+      try { genuine = latest.kind === SELF_MAP_KIND && String(latest.pubkey || '').toLowerCase() === A && d.verifyEvent(latest) === true; } catch { genuine = false; }
+    }
+    const read = !!answer && answer.finished === true && !!gathered.lookup && gathered.lookup.finished === true && genuine;
     const found = answer && answer.published && Array.isArray(answer.published.selfEntries) ? answer.published.selfEntries : [];
     const foundScores = scoreSelfEntries(found);
     // Unread, the newest version is unknown: its claim stands.

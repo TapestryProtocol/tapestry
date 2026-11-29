@@ -141,12 +141,18 @@ Small judgement calls made in Implementation. None changes the ADR's design.
 
 Round 1 (after the first review):
 
-- **The activate page's done view is for an owner who has asked** (`activateView` in `ui/src/pages/setup/moveScores.js`). Once their Map names their own Tapestry Assistant, the page shows the step's done line, `ACTIVATE_STEP.doneText`, and a press that succeeded shows it at once, never the button again. For everyone else, done or not, the page stays the placeholder, as ADR 0006 decision 4 scoped it.
+- **The activate page's done view is for an owner who has asked** (`activateView` in `ui/src/pages/setup/moveScores.js`). Once their Map names their own Tapestry Assistant, the page shows the step's done line, `ACTIVATE_STEP.doneText`. Round 1 meant a successful press to show it at once; round 2 made that true, as below. For everyone else, done or not, the page stays the placeholder, as ADR 0006 decision 4 scoped it.
 - **The hand-over reads the self-Map as strictly as the press** (review blocking 3). It reads with `forWrite: true` and the press's checked copy. A read that doesn't finish leaves the claim standing (`claimsScores: true`). This tightens the code to ADR 0006 decision 2 step 4's own guarantee. It doesn't change the design.
 - **The press's steps live in `pressMove`** (`moveScores.js`), and ActivateMove.jsx hands it the real effects. A third refusal reason, "it was not signed by you.", joins the two above, for the same words pass.
 - **The editor's category cards and details take a set of keys** (`localKeySet` in `manageTreasureMap.js`). `categoryCards` still takes `localPubkey` alone, as its suites call it.
 - **The notice's words and condition live in `ui/src/pages/grapevine/houseSearchNotice.js`**, and `SearchPreferences.jsx` imports them.
 - **`publish_nip85_30382.js` runs `publishNip85()` only as a script, and exports it.** `publishNip85_deprecating.sh` runs it with `node <file>`, as before.
+
+Round 2 (after the second review):
+
+- **The page itself remembers a press that succeeded.** `SetupActivate` holds `signed`, ActivateMove reports a press through `onSigned`, and `activateView` answers `'done'` while `signed`. So the done line holds from the press on: while /setup is read again (the press's own announcement starts that read), if that read fails, and if a Map that only an outside relay took leaves /setup still answering `moving`. The page has one done view.
+- **The hand-over checks the version it decides on**, as the press checks its base: it must be the Assistant's own validly signed kind 10040. One that isn't, such as a forged event that an import with `--no-verify` left in local strfry, counts as no read, and the claim stands.
+- **AC-9's note follows the session, not the check.** It shows when the owner's page acts on the SBA (the SBA tab, or `ownerAssistantState(user)` short of `'after-ask'`, read without the work key, as `owner-assistant-own-key-wiring` V6 asks of a personal reader): My Assistant before the ask, and the SBA tab. It never shows for the owner's own Tapestry Assistant. So a check that threw still doesn't hide it, as assistant-self-map ADR 0002 Amendment 1 item 5 decided, and its D9 sentinel holds unchanged.
 
 ## Linked artifacts
 
