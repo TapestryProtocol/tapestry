@@ -31,6 +31,14 @@
  *   E5, E6 the editor's category cards mark either of the owner's keys (blocking 2).
  *   U13    House Search Defaults' notice condition as behaviour (non-blocking 1, M16).
  *   U5, U6 re-aimed: the press's steps and the notice's words moved into the pure modules U11–U13 run.
+ * Round 2 (review round 2): the page itself remembers the press, so its own refresh never unmounts the done line.
+ *   U9     gains the signed cases. U10 re-aimed: ActivateMove reports a press to its page (onSigned) and has no done
+ *          view of its own.
+ *   U14..U16  the activate page rendered in Node (test/helpers/jsxRender.js) and pressed, with /setup refreshing to
+ *          unanswered and to failed; on load, done and not-yet. They kill round 2's mutant R2-6.
+ *   E6     re-aimed and E7: the category details mark either key, through localKeySet.
+ *   N1     at the owner's request (round 2): My Assistant's Treasure Map says the instance's-own-Map note only when the
+ *          self-Map is the instance's own Map, rendered both ways.
  *   The pure module is ui/src/pages/setup/moveScores.js: a name like activateMove.js collides with ActivateMove.jsx
  *          on a case-insensitive filesystem, where './ActivateMove' resolves to the .js first.
  * They FAIL until round 1 is built.
@@ -440,17 +448,23 @@ test('U9 (round 1, blocking 1): activateView — the move while moving; done for
     [{ moving: false, done: true }, null, 'unbuilt'],
     [null, ASKED, 'unbuilt'],
   ];
+  // Round 2: once a press has succeeded the page shows done, whatever /setup says while it is read again.
+  const UNANSWERED = { done: false, pending: false, finished: false };
+  const signed = [[UNANSWERED, ASKED, 'done'], [null, ASKED, 'done'], [{ moving: true, done: false }, ASKED, 'done']];
+  const wrongSigned = signed.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user, signed: true })]).filter((c) => c[2] !== c[3]);
+  assert(wrongSigned.length === 0, `signed: got ${show(wrongSigned.map(([a, , want, got]) => ({ activate: a, want, got })))}`);
   const wrong = cases.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user })]).filter((c) => c[2] !== c[3]);
   assert(wrong.length === 0, `got ${show(wrong.map(([a, u, want, got]) => ({ activate: a, asked: !!u && u.ownAssistantPubkey !== u.assistantPubkey, want, got })))}`);
 });
 
-test('U10 (round 1, blocking 1): once signed, ActivateMove shows the done line, not the button, while /setup is read again', () => {
+// Re-aimed in round 2: the page holds "signed", so ActivateMove reports a press and keeps no done view of its own
+// (U14 renders what the owner sees).
+test('U10 (re-aimed in round 2): ActivateMove runs the press through pressMove and reports it to its page with onSigned; the one done view is the page\'s', () => {
   const s = code(read(UI('pages/setup/ActivateMove.jsx')));
   const wrong = [];
-  if (!/['"]signed['"]/.test(s)) wrong.push('a "signed" phase after a successful press');
-  if (!/doneText/.test(s)) wrong.push('shows ACTIVATE_STEP.doneText once signed');
-  if (/setPhase\(\s*['"]idle['"]\s*\)\s*;\s*refresh\(/.test(s)) wrong.push('does not go back to idle (the button) before the refresh lands');
   if (!/pressMove\s*\(/.test(s)) wrong.push('runs the press through pressMove');
+  if (!/onSigned\s*\(/.test(s)) wrong.push('calls onSigned once a press has succeeded');
+  if (/doneText/.test(s)) wrong.push('has no done view of its own (the page has the one done view)');
   assert(wrong.length === 0, `ActivateMove.jsx: ${wrong.join('; ')}`);
 });
 
@@ -510,6 +524,9 @@ test('E6 (round 1, blocking 2): the editor page passes both keys to its cards an
   if (!/<CategoryCards[^>]*localPubkeys=\{\s*localPubkeys\s*\}/.test(s)) wrong.push('<CategoryCards … localPubkeys={localPubkeys}>');
   if (/categoryCards\(\s*\{[^}]*\blocalPubkey\b(?!s)[^}]*\}\s*\)/.test(s)) wrong.push('categoryCards is called with localPubkeys, not localPubkey alone');
   if (/tag\.pubkey\s*===\s*localPubkey\b/.test(s)) wrong.push('the category details mark either key, not localPubkey alone');
+  // Re-aimed in round 2 (review round 2, non-blocking 1): the details mark through the whole set.
+  const details = s.slice(s.indexOf('function CategoryDetails'), s.indexOf('function', s.indexOf('function CategoryDetails') + 10));
+  if (!/localKeySet\(\s*\{\s*localPubkeys\s*\}\s*\)/.test(details) || !/\.has\(\s*tag\.pubkey\s*\)/.test(details)) wrong.push('CategoryDetails marks with localKeySet({ localPubkeys }).has(tag.pubkey)');
   assert(wrong.length === 0, `treasure-map/Index.jsx: ${wrong.join('; ')}`);
 });
 
@@ -525,6 +542,130 @@ test('U13 (round 1, non-blocking 1 M16): showsHandedOverNotice — only when han
   assert(wrong.length === 0, `got wrong answers for ${show(wrong)}`);
   const page = code(read(UI('pages/grapevine/SearchPreferences.jsx')));
   assert(/showsHandedOverNotice\s*\(/.test(page) && /HANDED_OVER_NOTICE/.test(page), 'SearchPreferences.jsx shows the notice by showsHandedOverNotice');
+});
+
+// ── round 2 (review round 2) ──────────────────────────────────────────────────────────────────────────────────────
+
+const { jsxEnv, text: jtext, lines: jlines, buttons: jbuttons, press: jpress } = require('./helpers/jsxRender');
+const PLACEHOLDERS = UI('pages/setup/Placeholders.jsx');
+const MOVING = { finished: true, done: false, pending: true, otherProvider: false, moving: true, ownScoresLanded: true };
+const NOT_YET = { ...MOVING, ownScoresLanded: false };
+const DONE = { finished: true, done: true, pending: false, otherProvider: false, moving: false };
+const UNANSWERED_STEP = { done: false, pending: false, finished: false };
+const setupOf = (activate, phase = 'answered') => ({ phase, refresh: () => {}, answered: phase === 'answered', steps: { account: {}, follow: {}, activate } });
+
+/**
+ * Render SetupActivate for `user`, with /setup answering `setup.value`. A press's refresh sets it to `after`, as the
+ * real context does: the announcement of the signed Map makes the step read as not answered, then answered or failed.
+ */
+async function activatePage({ user = ASKED, activate, after = setupOf(UNANSWERED_STEP, 'checking'), builder = { success: true, data: { unsignedEvent: { kind: 10040, tags: [], content: '' }, relayPubkey: OWN } } }) {
+  const holder = { value: setupOf(activate), presses: 0 };
+  holder.value.refresh = () => { holder.value = { ...after, refresh: () => {} }; };
+  const env = jsxEnv({ stubs: (h) => ({
+    'react-router-dom': { __esModule: true, Link: ({ to, children, className }) => h('a', { href: to, className }, children) },
+    'context/AuthContext': { __esModule: true, useAuth: () => ({ user, loading: false, login: async () => {} }) },
+    'context/SetupStatusContext': { __esModule: true, useSetupStatus: () => holder.value },
+    'components/TopBar': { __esModule: true, default: () => null },
+    'utils/signerGuard': { __esModule: true, getActiveSignerOrThrow: async () => OWNER, assertSignerMatches: (a, e) => { if (a && e && a !== e) throw new Error('signer mismatch'); }, setSessionPubkey: () => {} },
+    'utils/nostrPublish': { __esModule: true, publishEverywhere: async () => { holder.presses += 1; return { local: { success: true }, external: { successes: [] } }; } },
+  }) });
+  const mod = env.load(PLACEHOLDERS);
+  assert(typeof mod.SetupActivate === 'function', `${rel(PLACEHOLDERS)} exports SetupActivate`);
+  const savedFetch = globalThis.fetch;
+  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const savedWindow = globalThis.window;
+  globalThis.fetch = async () => ({ ok: builder.success !== false, status: 200, json: async () => builder });
+  globalThis.window = { nostr: { signEvent: async (u) => ({ ...u, pubkey: OWNER, id: 'ee'.repeat(32), sig: '00'.repeat(64) }), getPublicKey: async () => OWNER } };
+  const restore = () => { globalThis.fetch = savedFetch; if (hadWindow) globalThis.window = savedWindow; else delete globalThis.window; };
+  try {
+    await env.mount(env.h(mod.SetupActivate, {}));
+  } catch (err) { restore(); throw err; }
+  return { env, holder, restore, read: () => jlines(env.tree), button: () => jbuttons(env.tree).find((b) => jtext(b).trim() === WORDS.button) };
+}
+const PLACEHOLDER_LINE = 'Placeholder page.';
+
+test('U14 (round 2, blocking 1): pressed, the page shows the step done and no button, while /setup is read again and after a read that fails (R2-6)', async () => {
+  const { ACTIVATE_STEP } = await esm(UI('pages/setup/steps.js'), 'the setup steps');
+  const wrong = [];
+  for (const [label, after] of [['while /setup is read again', setupOf(UNANSWERED_STEP, 'checking')], ['after a read that fails', setupOf(UNANSWERED_STEP, 'failed')]]) {
+    const page = await activatePage({ activate: MOVING, after });
+    try {
+      const b = page.button();
+      if (!b) { wrong.push(`${label}: no "${WORDS.button}" button before the press; lines ${show(page.read())}`); continue; }
+      await jpress(page.env, b);
+      await page.env.settle();
+      const ls = page.read();
+      if (page.holder.presses !== 1) wrong.push(`${label}: one publish (got ${page.holder.presses})`);
+      if (!ls.includes(ACTIVATE_STEP.doneText)) wrong.push(`${label}: the done line; got ${show(ls)}`);
+      if (ls.includes(PLACEHOLDER_LINE)) wrong.push(`${label}: never the placeholder; got ${show(ls)}`);
+      if (page.button()) wrong.push(`${label}: no Sign button`);
+    } finally { page.restore(); }
+  }
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+test('U15 (round 2): a press that fails keeps the button and says why; the page stays the move', async () => {
+  const page = await activatePage({ activate: MOVING, builder: { success: false, message: 'Not regenerating blind: no relay answered' } });
+  try {
+    await jpress(page.env, page.button());
+    await page.env.settle();
+    const ls = page.read();
+    assert(ls.some((l) => l.startsWith(WORDS.failure) && l.includes('Not regenerating blind')), `the failure line with the reason; got ${show(ls)}`);
+    assert(page.button() && page.holder.presses === 0 && !ls.includes(PLACEHOLDER_LINE), `the button stays, nothing published; got ${show(ls)}`);
+  } finally { page.restore(); }
+});
+
+test('U16 (round 2): on load — done for an owner who has asked; the not-yet line and the Scores link before their key has landed scores; the placeholder for an owner who hasn\'t asked', async () => {
+  const { ACTIVATE_STEP } = await esm(UI('pages/setup/steps.js'), 'the setup steps');
+  const wrong = [];
+  const done = await activatePage({ activate: DONE });
+  try { if (!done.read().includes(ACTIVATE_STEP.doneText)) wrong.push(`done: ${show(done.read())}`); } finally { done.restore(); }
+  const notYet = await activatePage({ activate: NOT_YET });
+  try {
+    const ls = notYet.read();
+    const link = (notYet.env.tree && require('./helpers/jsxRender').all(notYet.env.tree, (n) => n.type === 'a' && n.props.href === '/assistant/trusted-assertions')) || [];
+    if (!ls.includes(WORDS.notYetLine) || link.length !== 1 || notYet.button()) wrong.push(`not yet: ${show(ls)}`);
+  } finally { notYet.restore(); }
+  const notAsked = await activatePage({ user: NOT_ASKED, activate: DONE });
+  try { if (!notAsked.read().includes(PLACEHOLDER_LINE)) wrong.push(`not asked: ${show(notAsked.read())}`); } finally { notAsked.restore(); }
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+test('E7 (round 2): localKeySet holds localPubkey and each of localPubkeys, without blanks', async () => {
+  const mod = await esm(UI('pages/treasure-map/manageTreasureMap.js'), 'the editor\'s cards module');
+  assert(typeof mod.localKeySet === 'function', 'manageTreasureMap.js exports localKeySet');
+  const got = [...mod.localKeySet({ localPubkey: SBA, localPubkeys: [OWN, null, SBA] })].sort();
+  assert(show(got) === show([SBA, OWN].sort()) && mod.localKeySet({}).size === 0, `got ${show(got)}`);
+});
+
+const OWNER_NOTE = "Listing or removing your Assistant's duties changes only those entries in this instance's own Treasure Map. Its other entries stay as they are.";
+/** My Assistant's Treasure Map panel, rendered for the owner who has asked, with the self-Map answer's instanceMap. */
+async function mapPanel(instanceMap) {
+  const action = {
+    finished: true, done: false, current: false, selfMapOn: true, instanceMap,
+    duties: [{ key: 'rank', lines: [{ key: '30382:rank', category: 'scores', status: 'offered', reason: 'live-unclaimed', relay: 'wss://r.example' }] }],
+    shouldSay: [{ key: '30382:rank', relay: 'wss://r.example' }],
+    published: { selfEntries: [], otherEntries: 2 },
+  };
+  const user = { pubkey: OWNER, classification: 'owner', assistantPubkey: SBA, ownAssistantPubkey: OWN, profile: null, ownKeyUnreadable: false };
+  const env = jsxEnv({ stubs: (h) => ({
+    'react-router-dom': { __esModule: true, Link: ({ to, children, className }) => h('a', { href: to, className }, children), useNavigate: () => () => {}, useLocation: () => ({ pathname: '/', search: '' }) },
+    'context/AuthContext': { __esModule: true, useAuth: () => ({ user, loading: false, login: async () => {} }) },
+    'context/AssistantAttentionContext': { __esModule: true, useAssistantAttention: () => ({ phase: 'answered', answered: true, actions: { 'treasure-map': action }, refresh: () => {} }) },
+    'context/ConfigContext': { __esModule: true, useConfig: () => ({}) },
+    'components/TopBar': { __esModule: true, default: () => null },
+  }) });
+  const mod = env.load(UI('pages/assistant/AssistantTreasureMap.jsx'));
+  await env.mount(env.h(mod.TreasureMapPanel, {}));
+  if (env.errors.length) throw new Error(`TreasureMapPanel threw: ${env.errors.map((e) => e.message).join('; ')}`);
+  return jlines(env.tree);
+}
+
+test('N1 (round 2, at the owner\'s request): the instance\'s-own-Map note shows only when the self-Map is the instance\'s own Map, not for the owner\'s own Tapestry Assistant', async () => {
+  const sbaMap = await mapPanel(true);
+  const ownMap = await mapPanel(false);
+  assert(sbaMap.includes(OWNER_NOTE), `the SBA's self-Map (instanceMap true) says the note; lines ${show(sbaMap)}`);
+  assert(!ownMap.includes(OWNER_NOTE), `their own Tapestry Assistant's self-Map (instanceMap false) does not; lines ${show(ownMap)}`);
 });
 
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────

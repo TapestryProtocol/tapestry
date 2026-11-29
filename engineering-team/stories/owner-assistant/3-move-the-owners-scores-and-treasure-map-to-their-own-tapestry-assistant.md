@@ -66,6 +66,7 @@ As an instance's owner who has asked for a Tapestry Assistant of my own, I want 
   - The Trusted Lists opt-in card still offers the owner the SBA, the key that signs the lists. It shows an entry naming the SBA as already in place, and never prompts the owner to replace it with their own Tapestry Assistant.
   - In the Treasure Map editor and its tags panel, the owner's own Tapestry Assistant is marked as theirs, as the SBA is today.
 - [ ] **AC-8: the words say what is now true.** The lines in § Words replace today's, as G5.9.e's story left them to this one. Every other line stays.
+- [ ] **AC-9: My Assistant's Treasure Map says its instance's-own-Map note only when that is true.** Added by the owner at the second review gate, on 2026-11-29. The note reads "Listing or removing your Assistant's duties changes only those entries in this instance's own Treasure Map…". It shows when the self-Map is the instance's own Map, the SBA's. It never shows for the owner's own Tapestry Assistant, whose self-Map isn't the instance's Map. It went untrue at the ask (G5.9.b), and G5.9.e's review flagged it.
 
 ## Words
 

@@ -1900,6 +1900,18 @@ test('OA3 (owner-assistant #3 round 1): an older restore — an older version he
   }
 });
 
+// Round 2 (review round 2, non-blocking 2): the hand-over checks the version it decides on, as the press checks its base.
+// Local strfry can hold an unverified event (an import with --no-verify), so a forged newer version claiming nothing must
+// not stop the SBA. FAILS until round 2 is built.
+test('OA4 (owner-assistant #3 round 2): a newer version here that is not the Assistant\'s validly signed kind 10040 is not read: the claim stands', async () => {
+  const key = newAssistant();
+  const copy = version(key, instanceMapTags(key.A), { createdAt: NOW_S - 10 * H, content: PRIVATE_CONTENT });
+  const forged = { ...version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - H }), sig: '00'.repeat(64) };
+  const { out, calls } = await syncIn({ key, base: forged, copy, mapTags: movedMapTags(key.A) });
+  assert(out && !(out.ok === true && out.claimsScores === false), `a forged newest version must not let the SBA stop; got ${show(out)}`);
+  assert(calls.importEvent.length === 0, `and nothing is built on it; imports ${calls.importEvent.length}`);
+});
+
 async function run() {
   console.log(`${NL}=== assistant-self-map-publish (assistant-self-map #2) ===`);
   let pass = 0, fail = 0, skipped = 0;

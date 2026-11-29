@@ -114,6 +114,22 @@ The pure module is `moveScores.js`, not `activateMove.js`: on macOS's case-insen
 
 The two refusal lines on the activate page (§ Deviations) stay as they are; the review left them for the owner.
 
+## Round 2 (review round 2)
+
+The second review found that blocking 1 was only half fixed. A press announces the signed Map, the setup status refreshes, and the step reads as not answered. So the page swapped in the placeholder and unmounted the press, losing its "signed" state. Round 2's tests, rendering the page in Node through `test/helpers/jsxRender.js` (brought by G5.9.e):
+
+| Finding | Tests | File |
+|---|---|---|
+| Blocking 1, AC-3: done from the press on | U9 (signed cases), U14 (pressed, with /setup refreshing to unanswered and to failed; kills R2-6), U15 (a failed press keeps the button), U16 (on load: done, not yet, not asked); U10 re-aimed (ActivateMove reports `onSigned`, and the page has the one done view) | surfaces |
+| Non-blocking 1: the details panel | E6 re-aimed (`localKeySet({ localPubkeys }).has(tag.pubkey)`; kills R2-12), E7 `localKeySet` | surfaces |
+| Non-blocking 2: the hand-over checks what it decides on | OA4 (a forged newer version here is not read; the claim stands) | `assistant-self-map-publish` |
+| The owner's addition, AC-9: the instance's-own-Map note | N1 renders My Assistant's Treasure Map panel with `instanceMap` true and false | surfaces |
+
+**Round 2's seams:**
+- `activateView({ activate, user, signed })`: `'done'` whenever `signed`.
+- `SetupActivate` holds `signed` and passes `onSigned` to ActivateMove.
+- The note on `AssistantTreasureMap.jsx` reads the self-Map answer's `instanceMap`.
+
 ## Census of `test/` for the shapes the ADR moves or adds
 
 The ADR adds these shapes or moves them out of their current homes:
