@@ -1,6 +1,6 @@
 # ADR 0003: The owner's own Tapestry Assistant gets a lookup of its own, and the old lookup keeps naming the SBA for the owner
 
-**Status:** Accepted (by the owner, 2026-11-28, with the story correction to AC-4 and AC-5)
+**Status:** Accepted (by the owner, 2026-11-28, with the story correction to AC-4 and AC-5). Amendment 1 accepted by the owner, 2026-11-28.
 **Date:** 2026-11-28
 **Story:** `engineering-team/stories/owner-assistant/2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.md`
 
@@ -135,3 +135,49 @@ We chose **1B, 2A and 3A.**
 - **Moving the scores readers:** G5.9.c.
 - **The My Assistants list naming both of the owner's keys as this instance's, and the Map editor offering the right one per category.** Not needed while the SBA does all of the owner's duties. G5.9.c is the first time it matters.
 - **Undoing the ask.**
+
+## Amendment 1: asking never writes over a key file the instance can't read
+
+**Status:** Accepted (by the owner, 2026-11-28). The owner chose to refuse, at the review's gate.
+**Why:** Story 2's [first review](../../reviews/owner-assistant/2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.md), blocking 1. `getRelayKeys` answers null both for an empty slot and for a file it can't decrypt (`secureKeyStorage.js` `getFromEncryptedFile`'s catch). So Decision 3 as built treated an unreadable file as empty, minted a key and renamed it over the old bytes. That breaks AC-3, ADR 0002 Amendment 1's "Nothing unreadable is deleted" for this same slot, and invariant 4. It is reachable. An owner who asked, and whose master key later changed, reads as "not asked", is offered the ask again, and pressing it destroys their key.
+
+### Options
+
+- **Refuse (chosen).** The ask writes nothing and says why. The repair is a lifecycle restore, which already handles an unreadable owner's slot: it sets the old file aside and puts the backup's key in place (ADR 0002 A2). The owner's assistant identity never changes behind their back.
+- **Set aside and mint.** Rename the old file to `<owner hex>.json.unreadable-<id>`, as the restore does, then mint. The owner gets an assistant at once, but it is a different key from the one they had, and nothing they signed before follows it.
+
+### Decision
+
+Decision 3 gains a fourth case, checked first:
+
+- **A slot file that exists but doesn't read as a key:** it doesn't parse, doesn't decrypt under this instance's master key, or holds no pubkey and private key. The ask writes nothing: no scratch folder, no rename, no role. The route answers **409** `{ success: false, code: 'owner-key-unreadable', error }`. The error says the slot holds a key this instance can't read, and that restoring a backup repairs it. It names no pubkey, since none was read.
+
+So the four cases are:
+
+| The owner's slot | The ask | The answer |
+|---|---|---|
+| no file | mints, stores with the role | 200 `{ created: true, pubkey, npub }` |
+| a file that doesn't read as a key | writes nothing | 409 `{ code: 'owner-key-unreadable' }` |
+| a key without the role | re-stores that key with the role | 200 `{ created: false, adopted: true, pubkey, npub }` |
+| a key with the role | writes nothing | 409, naming its pubkey, as today |
+
+- **How the ask tells "no file" from "unreadable".** `SecureKeyStorage` gains `hasStoredFile(account)`. It answers whether `<account>.json` exists in the store's folder, and reads nothing. The ask's check is "a file exists, and `getRelayKeys` gave no key with a pubkey and a private key". Changing `getRelayKeys` to throw would move every other caller, so it isn't changed.
+- **The lookups don't change.** An unreadable slot has no readable role, so `hasAskedForOwnAssistant` says no. `getOwnAssistantKeys` then gives the SBA, as before the ask. That is ADR 0003's fail-safe direction. The owner's personal pages show the SBA's state until a restore repairs the slot. Nothing is written under the wrong key.
+- **Adopting keeps the key's `createdAt`** (review non-blocking 5). `storeRelayKeys` takes an optional `createdAt`, an ISO string. The ask passes the adopted record's. A new key, or a call without it, is stamped now, as today.
+
+### Consequences
+
+- **AC-3 holds as written:** "nothing new is made" whenever the slot holds a key, readable or not.
+- **The owner learns of an unreadable slot only by pressing the ask.** The editor offers the ask because the status says "not asked", then shows the refusal's error. Saying so before the press is part of the editor's words, which are G5.9.e's.
+- **No new state, and no firmware.** The record and the lifecycle backup are unchanged.
+
+### Implementation notes
+
+- `src/utils/secureKeyStorage.js`: `hasStoredFile(account)`, and `storeRelayKeys` keeps a valid `keys.createdAt`.
+- `src/utils/assistantKeys.js` `askForOwnAssistant`: the unreadable case first, returning `{ unreadable: true }` with nothing written. The adopt path passes `createdAt`.
+- `src/api/assistant/index.js` provision-key's owner branch answers the 409 above. The ADR's per-pubkey lock wording stays as built: the ask has its own lock (`askLocks`), recorded as a story Deviation.
+- **Tests (Phase 3):**
+  - a slot file stored under another master key survives the ask byte for byte, with no scratch folder left, and the route answers 409 `owner-key-unreadable`;
+  - a file that isn't JSON is treated the same way;
+  - the owner's lookups still give the SBA for that slot;
+  - adopting keeps `createdAt`.
