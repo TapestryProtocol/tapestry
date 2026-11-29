@@ -1,6 +1,6 @@
 # Story 4: Give the SBA's own events an owner-only page in Settings
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-29
 **Type:** Feature
 
@@ -92,4 +92,4 @@ Small judgement calls made in Implementation (none changes the ADR's design):
 - Loom task: G5.9.d (split out in memo 142 on G5.9.b)
 - ADR: [owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)
 - Test plan: [4-give-the-sbas-own-events-an-owner-only-page.test-plan.md](./4-give-the-sbas-own-events-an-owner-only-page.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [4-give-the-sbas-own-events-an-owner-only-page.md](../../reviews/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)
