@@ -32,4 +32,12 @@ export const CREATE_ACCOUNT_COPY = {
   signUpFailedPrefix: "You couldn't be signed up: ",
   // Followed by ": {owner}." when the owner is known, else by ".", as askOwner.
   deactivated: 'Your customer account here is inactive. To use it again, ask the owner of this instance',
+  // Owner-assistant #5 (story 5 § Words): the owner before the ask. "sbaActsLine" is followed by the SBA's name, then
+  // its npub. The unreadable line lives in ../../utils/whichAssistant.js.
+  sbaActsLine: "This instance's Second Brain Assistant acts for you for now:",
+  ownOfferLine: 'You can get a Tapestry Assistant of your own: your profile, relay list, Duty Menu and self-Map then belong to it.',
+  askButton: 'Get a Tapestry Assistant of my own',
+  asking: 'Asking…',
+  // Followed by the reason: "Your Tapestry Assistant couldn't be made: {reason}".
+  askFailedPrefix: "Your Tapestry Assistant couldn't be made: ",
 };

@@ -10,7 +10,7 @@
  *   access  'public'      anyone
  *           'signed-in'   any verified session, and the owner's side
  *           'owner'       the owner's side: the owner, admins and direct-local callers
- *           'owner-only'  the owner and direct-local callers (admins equal the owner, ADR 0005 Decision 4); the
+ *           'owner-only'  the owner and direct-local callers, never an admin (auth.js refuses an admin 403); the
  *                         /api/sba/ routes, whose guard refuses direct-local callers too (ADR owner-assistant/0004)
  *   kind    'read'        changes nothing and starts no heavy work
  *           'action'      changes something the instance keeps, or starts heavy work, whatever the HTTP method

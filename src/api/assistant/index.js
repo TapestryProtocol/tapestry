@@ -52,6 +52,14 @@ const NO_CONTENT =
   `Nothing was published: the request carried no profile. Edit and publish your assistant's profile on ${EDIT_ASSISTANT_PROFILE_PAGE}. ` +
   'Its "Reset to defaults" fills in the default profile.';
 
+// provision-key's refusal when the owner's key slot holds a file this instance can't read (ADR owner-assistant/0003
+// Amendment 1). The words are story 5's, the same line the screens show before the press (ADR owner-assistant/0005
+// decision 2); exported for a pin. It names no key.
+const OWNER_KEY_UNREADABLE =
+  "Your key slot holds a key this instance can't read, so a Tapestry Assistant of your own can't be made here, and " +
+  'nothing was changed. Until it is repaired, your pages act on the Second Brain Assistant. Restoring a backup of ' +
+  "this instance that holds your Tapestry Assistant's key repairs it.";
+
 /**
  * The instance's https website — e.g. "https://tapestry.brainstorm.world" — or '' when the instance is
  * not public, so a dev box never offers https://localhost:7777 (ADR assistant-profile/0003).
@@ -568,7 +576,7 @@ async function handleProvisionAssistantKey(req, res) {
         return res.status(409).json({
           success: false,
           code: 'owner-key-unreadable',
-          error: 'Your assistant\'s key slot holds a key this instance can\'t read, so nothing was changed. Restoring a backup of this instance repairs it.',
+          error: OWNER_KEY_UNREADABLE,
         });
       }
       const k = asked.keys || {};
@@ -621,4 +629,5 @@ module.exports = {
   provisionAssistantKeyOnce,
   handleGetAssistantRoster,
   buildDefaultProfileContent, getInstanceWebsite, isPubliclyReachable, getAssistantPublishRelays,
+  OWNER_KEY_UNREADABLE,
 };

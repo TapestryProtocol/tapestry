@@ -13,6 +13,7 @@ import { ASSISTANT_ACTIONS, ASSISTANT_COPY } from './actions';
 import {
   PROFILE_CHECKLIST_COPY as COPY, panelState, panelLine, fixFor, applyProfileFix, summaryText, describeProfilePublish, fill,
 } from './profileChecklistCopy';
+import { wordsFor } from '../../utils/whichAssistant';
 
 /**
  * /assistant/profile — Your Tapestry Assistant's Profile, as a checklist (assistant-profile-checklist #2, ADR 0002; the
@@ -39,11 +40,11 @@ const TONE_ICON = { success: '✅ ', warning: '⚠️ ', info: 'ℹ️ ', error:
 const MARKED = ['needs-attention', 'checking', 'could-not-check'];
 
 /** One publish result: the summary, then one line per relay. */
-function Result({ report }) {
+function Result({ report, say }) {
   const tone = publishTone(report);
   return (
     <div className={`bs-idtags-result is-${tone}`}>
-      {TONE_ICON[tone] || ''}{report.message}
+      {TONE_ICON[tone] || ''}{say(report.message)}
       {report.rows.length > 0 && (
         <div className="bs-idtags-result-relays">
           {report.rows.map((row) => (
@@ -56,7 +57,7 @@ function Result({ report }) {
 }
 
 /** One panel: its marks, title, description, line, then whatever the page puts in it (a fix, a preview, a result). */
-function Panel({ item, state, line, domain, children }) {
+function Panel({ item, state, line, domain, children, say }) {
   const words = COPY.panels[item.key];
   const marked = MARKED.includes(state);
   const done = state === 'done';
@@ -68,13 +69,13 @@ function Panel({ item, state, line, domain, children }) {
         <div className="bs-idtags-card-head">
           {marked && <span className="bs-sr-only">{ASSISTANT_COPY.needsAttentionSrPrefix}</span>}
           {done && <span className="bs-sr-only">{ASSISTANT_COPY.doneSrPrefix}</span>}
-          <h2 id={headingId} className="bs-idtags-card-title">{words.title}</h2>
+          <h2 id={headingId} className="bs-idtags-card-title">{say(words.title)}</h2>
           {marked && <span className="bs-setup-step-badge" aria-hidden="true">{ASSISTANT_COPY.needsAttention}</span>}
           {done && <span className="bs-setup-step-badge is-done" aria-hidden="true">{ASSISTANT_COPY.done}</span>}
-          {state === 'coming-soon' && <span className="bs-setup-step-badge is-neutral">{COPY.comingSoon}</span>}
+          {state === 'coming-soon' && <span className="bs-setup-step-badge is-neutral">{say(COPY.comingSoon)}</span>}
         </div>
-        <p className="bs-profile-check-text">{fill(words.description, { domain: domain || 'This instance' })}</p>
-        {line && <p className="bs-profile-check-line">{line}</p>}
+        <p className="bs-profile-check-text">{say(fill(words.description, { domain: domain || 'This instance' }))}</p>
+        {line && <p className="bs-profile-check-line">{say(line)}</p>}
         {children}
       </div>
     </section>
@@ -83,11 +84,14 @@ function Panel({ item, state, line, domain, children }) {
 
 /**
  * The summary, the no-profile notice, the seven panels and the editor link, for the page's assistant target (ADR
- * owner-assistant/0004 decision 3): the person's own here, the SBA's on its Settings page.
+ * owner-assistant/0004 decision 3): the person's own here, the SBA's on its Settings page. Every line passes through
+ * `say`, which on the SBA tab says "the Second Brain Assistant" where this page says "your Assistant" (ADR
+ * owner-assistant/0005 decision 3).
  */
 export function ProfileChecklistPanel() {
   const { user, loading } = useAuth();
   const target = useAssistantTarget();
+  const say = wordsFor(target.which);
   const attention = useAssistantAttention();
   const hasAssistant = !loading && !!user && target.hasAssistant;
 
@@ -167,11 +171,11 @@ export function ProfileChecklistPanel() {
   const fixButton = (key, fix, label) => (
     <div className="bs-idtags-actions">
       <button type="button" className="bs-idtags-publish" disabled={fixing !== null} onClick={() => runFix(key, fix)}>
-        {fixing === key ? COPY.publishing : label}
+        {say(fixing === key ? COPY.publishing : label)}
       </button>
     </div>
   );
-  const resultOf = (key) => (results[key] ? <div className="bs-idtags-results" aria-live="polite"><Result report={results[key]} /></div> : null);
+  const resultOf = (key) => (results[key] ? <div className="bs-idtags-results" aria-live="polite"><Result report={results[key]} say={say} /></div> : null);
 
   /** What the avatar panel holds below its line: the fix, the preview and its two buttons, or what went wrong. */
   function avatarControls(row, state) {
@@ -182,22 +186,22 @@ export function ProfileChecklistPanel() {
         {!avatar.preview && (
           <div className="bs-idtags-actions">
             <button type="button" className="bs-idtags-publish" disabled={busy} onClick={makeAvatar}>
-              {stamping ? COPY.avatar.making : COPY.avatar.fix}
+              {say(stamping ? COPY.avatar.making : COPY.avatar.fix)}
             </button>
           </div>
         )}
         {avatar.preview && (
           <div className="bs-profile-check-preview">
-            <img src={avatar.preview.dataUrl} alt={COPY.panels.avatar.title} width="128" height="128" />
+            <img src={avatar.preview.dataUrl} alt={say(COPY.panels.avatar.title)} width="128" height="128" />
             {/* With no public address the publish gives way to the reason — said once: on a dev box the panel's own
                 line already says it (ADR 0003 sub-decision 9). */}
             {avatar.noPublicAddress && row.reason !== 'no-public-address' && (
-              <p className="bs-profile-check-line">{COPY.noPublicAddress}</p>
+              <p className="bs-profile-check-line">{say(COPY.noPublicAddress)}</p>
             )}
             <div className="bs-idtags-actions bs-profile-check-buttons">
               {!avatar.noPublicAddress && (
                 <button type="button" className="bs-idtags-publish" disabled={busy} onClick={publishAvatar}>
-                  {fixing === 'avatar' ? COPY.publishing : COPY.avatar.accept}
+                  {say(fixing === 'avatar' ? COPY.publishing : COPY.avatar.accept)}
                 </button>
               )}
               <button
@@ -206,25 +210,25 @@ export function ProfileChecklistPanel() {
                 disabled={busy}
                 onClick={() => setAvatar({ preview: null, notice: null, noPublicAddress: false })}
               >
-                {COPY.avatar.discard}
+                {say(COPY.avatar.discard)}
               </button>
             </div>
           </div>
         )}
-        {avatar.notice && <p className="bs-profile-check-line" aria-live="polite">{avatar.notice}</p>}
+        {avatar.notice && <p className="bs-profile-check-line" aria-live="polite">{say(avatar.notice)}</p>}
       </>
     );
   }
 
   return (
     <>
-      {hasAssistant && <p className="bs-assistant-hub-count">{summaryText(action, phase)}</p>}
+      {hasAssistant && <p className="bs-assistant-hub-count">{say(summaryText(action, phase))}</p>}
 
       {hasAssistant && action && action.hasProfile === false && (
         <div className="bs-setup-signin bs-profile-check-notice">
-          <p>{COPY.noProfileNotice}</p>
+          <p>{say(COPY.noProfileNotice)}</p>
           <button type="button" className="bs-idtags-publish" disabled={busy} onClick={() => runFix('notice', 'publish-default')}>
-            {fixing === 'notice' ? COPY.publishing : COPY.noProfileFix}
+            {say(fixing === 'notice' ? COPY.publishing : COPY.noProfileFix)}
           </button>
           {resultOf('notice')}
         </div>
@@ -236,7 +240,7 @@ export function ProfileChecklistPanel() {
         const line = panelLine(item, row, phase, action);
         const fix = hasAssistant && state === 'needs-attention' ? fixFor(row, instance) : null;
         return (
-          <Panel key={item.key} item={item} state={state} line={line} domain={instance && instance.domain}>
+          <Panel key={item.key} item={item} state={state} line={line} domain={instance && instance.domain} say={say}>
             {item.key === 'avatar' && avatarControls(row, state)}
             {fix && fixButton(item.key, fix.fix, fix.label)}
             {resultOf(item.key)}
@@ -246,7 +250,7 @@ export function ProfileChecklistPanel() {
 
       {ACTION.editLink && (
         <p className="bs-profile-check-editor">
-          <Link to={target.paths.editProfile} className="bs-assistant-hub-edit-link">{ACTION.editLink.text}</Link>
+          <Link to={target.paths.editProfile} className="bs-assistant-hub-edit-link">{say(ACTION.editLink.text)}</Link>
         </p>
       )}
     </>

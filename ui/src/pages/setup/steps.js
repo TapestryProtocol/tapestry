@@ -19,6 +19,8 @@ export const CREATE_ACCOUNT_STEP = {
   text: 'Your account comes with your own Tapestry Assistant: a nostr identity this instance holds for you, which signs and publishes on your behalf.',
   placeholder: 'This page will set up your account on this Tapestry instance — which means setting up your Tapestry Assistant, the nostr identity this instance holds for you, which signs and publishes on your behalf.',
   doneText: 'This instance holds your Tapestry Assistant.',
+  // The owner before the ask, whom the SBA acts for (owner-assistant #5 § Words).
+  sbaDoneText: "This instance's Second Brain Assistant acts for you, until you get a Tapestry Assistant of your own.",
 };
 
 export const FOLLOW_STEP = {

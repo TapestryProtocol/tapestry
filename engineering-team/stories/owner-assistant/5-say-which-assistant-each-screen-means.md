@@ -152,6 +152,19 @@ None for the owner. The owner settled the offer, the SBA's avatar and the scope 
 - **How the editor and Account Setup learn that the owner's slot is unreadable before the press.**
 - **How the SBA tab's sections get their words without changing the My Assistant pages' words.**
 
+## Deviations
+
+Small judgement calls made in Implementation (none changes the ADR's design):
+
+- **`ownerAssistantState` and `mayCreateAssistant` agree only for sessions AuthContext builds.** ADR decision 2 says `mayCreateAssistant(owner)` is true exactly for `'before-ask'` and `'unreadable'`. The Tester found it holds only when `ownAssistantPubkey` is set, which AuthContext always does (it falls back to `assistantPubkey`). For an owner session with `assistantPubkey` set and `ownAssistantPubkey` unset, the code follows the ADR's order as written: `ownerAssistantState` answers `'before-ask'` and `mayCreateAssistant` answers false. Then /setup's step 1 and Brainstorm Settings' card say the SBA's words, while the Create your account page is `'done'` and the editor offers no ask, since both read `mayCreateAssistant`. No real session reaches this. The function's comment says the two agree "for a session as AuthContext builds it".
+- **The refusal's constant is `OWNER_KEY_UNREADABLE`.** The ADR names no constant. It is exported from `src/api/assistant/index.js` beside the handlers. The server's copy and `WHICH_ASSISTANT_COPY.unreadable` are two homes for one line, kept equal by `owner-assistant-which-server` P2: the CommonJS server doesn't import the UI's ESM module.
+- **`say` is applied where a line is drawn.** On the SBA tab the publish subject handed to `describeServerPublish` isn't rewritten. The report's message is, where the report draws it, and that covers the subject's fallback ("… was not published.") too. The output is the same, because the rule never re-matches its own words. The raw view's marks and labels go through `say` as well. The raw JSON doesn't (ADR decision 3).
+- **`refreshUser()` refreshes the owner's own assistant for everyone.** It calls `refreshOwnerAssistant?.()` after its classification read, awaited and wrapped, whoever is signed in. That is one more `/api/owner/pubkey` read after a customer's or an admin's create, which answers the same.
+- **The editor's no-key branch keys on the case.** Its condition went from `status.isOwner` to `profileEditorCase(…) === 'sba-missing'`. That is the same for the owner's page. On the SBA tab it would also cover a viewer who isn't the owner, which the owner-only route never serves.
+- **Account Setup's done row before the ask always says the SBA sentence.** `OwnerBeforeAsk` passes `sbaDoneText` to `DoneRow` rather than asking `ownerAssistantState` again. Its state is reached only when the owner may create one, which is `'before-ask'` or `'unreadable'` for a real session. The unreadable line on that page is a `bs-assistant-note`, not a `bs-error`: nothing has been pressed yet.
+- **`doneSentence` takes `user` as a third argument** (`doneSentence(key, status, user)`), with no new comment line, so the change stays on the two lines and the one call the ADR names for G5.9.c's merge.
+- **OpenAPI gains only `ownKeyUnreadable`.** `GET /api/owner/pubkey` has no entry in `openapi.yaml`, so its new `ownAssistantPubkey` field isn't documented there. Adding the route would change OpenAPI's known gaps, which the ADR keeps unchanged.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) (and its Amendment 1, the unreadable slot) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md); [ADR assistant-terms/0001](../../decisions/assistant-terms/0001-the-instances-own-assistant-is-its-second-brain-assistant.md) (the words)
