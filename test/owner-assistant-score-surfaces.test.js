@@ -31,6 +31,8 @@
  *   E5, E6 the editor's category cards mark either of the owner's keys (blocking 2).
  *   U13    House Search Defaults' notice condition as behaviour (non-blocking 1, M16).
  *   U5, U6 re-aimed: the press's steps and the notice's words moved into the pure modules U11–U13 run.
+ *   The pure module is ui/src/pages/setup/moveScores.js: a name like activateMove.js collides with ActivateMove.jsx
+ *          on a case-insensitive filesystem, where './ActivateMove' resolves to the .js first.
  * They FAIL until round 1 is built.
  */
 
@@ -371,11 +373,11 @@ test('U4 (re-aimed in round 1): the activate page renders what activateView says
   assert(wrong.length === 0, `SetupActivate: ${wrong.join('; ')}`);
 });
 
-// Re-aimed in round 1: the press's steps moved into pressMove (./activateMove.js), which U11 and U12 run as behaviour.
+// Re-aimed in round 1: the press's steps moved into pressMove (./moveScores.js), which U11 and U12 run as behaviour.
 // ActivateMove.jsx hands it the real effects and the owner's own key, and keeps the not-yet line and the words.
 test('U5 (re-aimed in round 1): ActivateMove hands pressMove the session\'s signer check, NIP-07 signing and publishEverywhere; the builder call and the relayPubkey check are pressMove\'s; neither posts the legacy route (AC-3)', () => {
   const s = code(read(UI('pages/setup/ActivateMove.jsx')));
-  const m = code(read(UI('pages/setup/activateMove.js')));
+  const m = code(read(UI('pages/setup/moveScores.js')));
   const wrong = [];
   if (!/pressMove\s*\(/.test(s)) wrong.push('ActivateMove.jsx presses through pressMove');
   if (!/getActiveSignerOrThrow/.test(s) || !/assertSignerMatches/.test(s)) wrong.push('it hands over the signer check');
@@ -384,7 +386,7 @@ test('U5 (re-aimed in round 1): ActivateMove hands pressMove the session\'s sign
   if (!/ownAssistantPubkey/.test(s)) wrong.push('it hands over user.ownAssistantPubkey');
   if (!/ownScoresLanded/.test(s) || !/\/assistant\/trusted-assertions/.test(s)) wrong.push('it shows the not-yet line and the Scores link until their own key has landed scores');
   if (!/ACTIVATE_STEP/.test(s)) wrong.push('it takes its words from ACTIVATE_STEP');
-  if (!/\/api\/create-unsigned-kind10040/.test(m) || !/relayPubkey/.test(m)) wrong.push('activateMove.js builds through /api/create-unsigned-kind10040 and checks relayPubkey');
+  if (!/\/api\/create-unsigned-kind10040/.test(m) || !/relayPubkey/.test(m)) wrong.push('moveScores.js builds through /api/create-unsigned-kind10040 and checks relayPubkey');
   if (/publish-signed-kind10040/.test(s + m)) wrong.push('neither posts the legacy publish-signed route');
   assert(wrong.length === 0, wrong.join('; '));
 });
@@ -420,7 +422,7 @@ test('U8: no TA or SBA pubkey is typed into the new or changed UI and server fil
 
 // ── round 1 (review round 1) ──────────────────────────────────────────────────────────────────────────────────────
 
-const ACTIVATE_MOVE = UI('pages/setup/activateMove.js');
+const ACTIVATE_MOVE = UI('pages/setup/moveScores.js');
 const moveModule = () => esm(ACTIVATE_MOVE, 'Round 1: the activate page\'s pure logic, activateView and pressMove (test plan § Seams, round 1).');
 const ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: OWN };
 const NOT_ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: SBA };

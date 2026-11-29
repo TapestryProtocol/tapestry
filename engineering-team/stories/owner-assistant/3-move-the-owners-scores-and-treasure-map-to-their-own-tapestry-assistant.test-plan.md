@@ -103,12 +103,14 @@ The first review found three acceptance-criteria sentences that the tests above 
 
 | Seam | Where | Shape |
 |---|---|---|
-| `activateView({ activate, user })` | `ui/src/pages/setup/activateMove.js` (plain ESM, no imports) | `'move'` while moving; `'done'` for an owner who has asked (`ownAssistantPubkey !== assistantPubkey`) whose step is done; `'placeholder'` otherwise |
+| `activateView({ activate, user })` | `ui/src/pages/setup/moveScores.js` (plain ESM, no imports) | `'move'` while moving; `'done'` for an owner who has asked (`ownAssistantPubkey !== assistantPubkey`) whose step is done; `'placeholder'` otherwise |
 | `pressMove(deps)` | same | resolves `{ ok: true, signed }` or `{ ok: false, reason }`. Its deps: `viewer`, `ownAssistantPubkey`, `fetch`, `getActiveSignerOrThrow`, `signEvent`, `assertSignerMatches`, `publishEverywhere`. |
 | `categoryCards({ assistants, profiles, localPubkey?, localPubkeys? })` | `ui/src/pages/treasure-map/manageTreasureMap.js` | marks either |
 | `HANDED_OVER_NOTICE`, `showsHandedOverNotice({ ownerScores, savedDelegate })` | `ui/src/pages/grapevine/houseSearchNotice.js` (plain ESM) | boolean |
 | `publishNip85` exported, run only as a script | `src/algos/nip85/publish_nip85_30382.js` | as before |
 | `syncScoreClaims` reads with `forWrite: true` and the press's checked copy | `src/api/assistant/selfMapPublish.js` | a lookup that doesn't finish answers `{ ok: false, claimsScores: true }` |
+
+The pure module is `moveScores.js`, not `activateMove.js`: on macOS's case-insensitive filesystem `./ActivateMove` resolves to a `.js` of that name before the `.jsx`, which broke the UI build.
 
 The two refusal lines on the activate page (§ Deviations) stay as they are; the review left them for the owner.
 
