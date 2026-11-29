@@ -42,13 +42,13 @@ As an instance's owner who has asked for a Tapestry Assistant of my own, I want 
   - The two sets carry the same scores for the same users. Only the author differs.
   - Their own Tapestry Assistant's self-Map gains score self-entries only once the owner's Map gives it the scores and its first full set has landed at its relay. Never before (Treasure Maps § 9.2, "When it changes"), and never while the owner has its self-Map switched off.
 - [ ] **AC-3: the owner re-signs their Map, and the activate step waits for it.**
-  - Once the owner has asked, the owner's Map builder names their own Tapestry Assistant, with its relay, in every `30382:*` row.
+  - Once the owner has asked, the owner's Map builder names their own Tapestry Assistant, with its relay, in every `30382:*` row, once its scores have landed at its relay. Until then it names the SBA, which still signs them.
   - Every other entry of the owner's newest Map survives the re-signing unchanged. That includes the Trusted Lists entry, the per-DList curation entries, the blanket `39998:dlist-header` entry, and any entry the owner wrote by hand.
-  - The owner can make the move from Account Setup's activate page with one press and one signature. The page then shows the step as done.
+  - The owner can make the move from Account Setup's activate page with one press and one signature. The page then shows the step as done. Until their own Tapestry Assistant's scores have landed, the page says so instead of offering the press.
   - Account Setup's activate step shows as pending for an owner who has asked, until their newest Map names their own Tapestry Assistant for `30382:rank` and `30382:followers`. A Map that still names the SBA reads as "not moved yet", not as "another provider".
 - [ ] **AC-4: the SBA hands over, and only then stops.**
-  - The hand-over starts once the owner's newest Map names their own Tapestry Assistant for `30382:rank` and `30382:followers` and no `30382:*` row names the SBA.
-  - First, the SBA's self-Map is re-signed without its score self-entries. Its other entries stay as they are: its Trusted Lists and concept self-entries, and the instance's own entries. This happens without the owner pressing anything.
+  - The hand-over starts once the owner's newest Map names their own Tapestry Assistant for `30382:rank` and `30382:followers` and gives the SBA none of the owner's scores (a `*`, `3038x` or `30382` row naming the SBA still does), and their own Tapestry Assistant's scores have landed.
+  - First, the SBA's self-Map is re-signed without its score self-entries. Only its score claims are the hand-over's. Its other self-entries come out as a press of its switch would make them now, and every entry that names another key stays as it is. This happens without the owner pressing anything.
   - Only after that version is published does the SBA stop publishing the owner's scores. At no point does the SBA's newest self-Map claim scores it has stopped publishing.
   - Once the hand-over is done, nothing on the instance signs the owner's scores with the SBA, the legacy control-panel buttons included.
   - The rule is read from the owner's newest Map on each run. If the owner later gives the SBA score rows again, the SBA publishes them again. It adds score self-entries again only once a full set has landed.
@@ -77,6 +77,10 @@ Proposed. The owner approves them at this gate.
 - button: "Sign my Treasure Map", "Signing…" while it works;
 - on failure: "Your Treasure Map couldn't be signed: " followed by the reason.
 
+**The activate page**, for an owner who has asked, while their own Tapestry Assistant's scores haven't landed yet
+- "Your Tapestry Assistant hasn't published your scores yet. Once it has, you can sign your Treasure Map here to give them to it."
+- link: "See your scores".
+
 Every other activate line, for every other person, stays as it is.
 
 **The profile editor's ask panel** (the owner, before the ask), replacing "…while your concepts, curated lists and scores stay with the instance's":
@@ -102,6 +106,10 @@ None. No concept, schema or firmware change, and no wire-format change. Kinds 30
 
 ## Open questions
 
+**Corrected by the owner on 2026-11-29, at the architecture gate** (ADR [owner-assistant/0006](../../decisions/owner-assistant/0006-the-score-run-asks-the-control-panel-which-keys-sign-and-the-sba-hands-over-through-its-own-switch.md) § 7):
+- AC-3: the Map builder names their own Tapestry Assistant only once its scores have landed, and the activate page says so until then, with its words in § Words.
+- AC-4: the SBA's other self-entries come out as a press of its switch would make them, rather than staying as they are. Its first bullet now reads the SBA's score duties as the ADR's decision 2 does, and waits for their own Tapestry Assistant's scores to land, as its decision 1 does.
+
 **Settled by the owner on 2026-11-29, at the planning gate:**
 1. **The hand-over runs by itself** (AC-4). Once the owner's newest Map has moved, the next score run re-signs the SBA's self-Map without its score entries, then stops the SBA's score publishing. The owner presses nothing. The other way was to wait for the owner to press the SBA tab's self-Map switch, and the SBA might then have published the owner's scores forever.
 2. **The owner signs their re-built Map on the activate step's page** (AC-3). It offers one press, only to an owner who has asked and whose Map still names the SBA. The page stays a placeholder for everyone else. The other choices were the Scores page, or no new action.
@@ -120,6 +128,6 @@ None. No concept, schema or firmware change, and no wire-format change. Kinds 30
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md) (decisions 2 to 4, Implementation notes story 3), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)
 - Loom task: G5.9.c
-- ADR: (filled in after Architecture phase)
+- ADR: [owner-assistant/0006](../../decisions/owner-assistant/0006-the-score-run-asks-the-control-panel-which-keys-sign-and-the-sba-hands-over-through-its-own-switch.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
