@@ -18,9 +18,9 @@ On every instance today, one key is both the owner's personal assistant and the 
 Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, and so on. On 2026-11-28 the owner narrowed G5.9.b to the server and session, and split the rest into G5.9.d and G5.9.e (memo 142 on G5.9.b). The same day the owner held main until G5.9.c lands. The docs story, which ADR 0001 calls its story 4, waits as memo 141 on G5.9 and takes the number of its Loom letter when it gets one.
 
 1. Pin the owner's work on their instance to the SBA, and guard the owner's key slot (G5.9.a). Done, on staging.
-2. Mint the owner's own Tapestry Assistant when they ask for one, and route the owner to it (G5.9.b).
+2. Mint the owner's own Tapestry Assistant when they ask for one, and route the owner to it (G5.9.b). Done, on staging.
 3. Move the owner's scores and Treasure Map to their own Tapestry Assistant (G5.9.c). It waits on G5.9.b and G5.9.d.
-4. Give the SBA's own events an owner-only page (G5.9.d).
+4. Give the SBA's own events an owner-only page (G5.9.d), in Settings ([story](../stories/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)).
 5. Say which assistant each screen means, and offer the owner their own in Account Setup (G5.9.e). It waits on G5.9.b.
 6. Bring tapestry's docs in line (memo 141; after G5.8.b and story 3).
 
