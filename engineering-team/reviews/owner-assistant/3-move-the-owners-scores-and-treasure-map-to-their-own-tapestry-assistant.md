@@ -226,3 +226,194 @@ All three are small, local fixes. Each needs a Tester addition, since the existi
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not applicable: the verdict is CHANGES_REQUESTED. The story stays `Approved`, and the report is left uncommitted for the session.
 - [ ] Completion detection: not performed, since the verdict is not PASS. The epic's story 5 (G5.9.e) is also still open.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer), a fresh reviewer agent
+**Date:** 2026-11-29
+**Diff:** `git diff f592b2a4e..HEAD` (HEAD 5930a2ca1) for round 1, and `git diff c751c1cfa..HEAD` for the whole change.
+- **The commits:** b02d2a7ec has the round-1 failing tests and the test plan's Round 1 section. 722d61458, f5e6d26c9 and 1e3e04e58 are re-aims. 5930a2ca1 is the implementation.
+- **No mixing:** the implementation commit changes no file under `test/`, and the four test commits change only `test/` and the test plan.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **`npm test`**, run as `GATE_LABEL=g59c-review2 npm test` on the clean committed tree:
+
+  `20261129T192515Z-92654-2f24 [g59c-review2] started 2026-11-29T19:25:15.282Z on 5930a2ca — FAIL, exit 1, 8909 passed, 56 failed, 659 skipped, 481/481 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr, operations/graph/update-node-shared`
+
+  - **Nine of the ten failures are the known environmental ones:** the eight `operations/export/*` suites need `micromark`, and `router-stream-limit-on-connect` fails on every base commit.
+  - **The tenth, `operations/graph/update-node-shared`, is load flake, not this change.**
+    - In the gate, test SN11 failed after 75 s with "the child printed no result". My UI build, browser probe and mutants were running at the same time.
+    - Run alone on a scratch `git archive` export of HEAD, the suite passes 13 of 13 in 9 s.
+    - No file in `git diff c751c1cfa..HEAD` is on its path, and the test plan's census recorded it as flaky on HEAD before this story.
+  - **The run record is clean.** `git.dirty` is `false` on `5930a2ca1`, and `strayErrors` is `[]`.
+  - **The suites this story adds, re-aims or brushes all pass:**
+
+    | Suite | Passed / failed / skipped | Since round 1's review |
+    |---|---|---|
+    | `owner-assistant-score-handover` | 58 / 0 / 0 | +1 (L3) |
+    | `owner-assistant-score-surfaces` | 34 / 0 / 0 | +7 (U9–U13, E5, E6) |
+    | `assistant-self-map-publish` | 95 / 0 / 0 | +3 (OA1–OA3) |
+    | `owner-assistant-own-key-wiring` | 16 / 0 / 0 | |
+    | `assistant-self-map-check` | 95 / 0 / 0 | |
+    | `assistant-shared-categories` | 21 / 0 / 0 | |
+    | `appearance-setting-working` | 14 / 0 / 0 | |
+    | `manage-treasure-map-cards`, `treasure-map-edit-mode`, `treasure-map-card-details` | 31 / 0, 48 / 0, 17 / 0 | |
+    | `openapi-coverage`, `operations`, `setup-status`, `open-ranking-search`, `scheduled-search-and-house-scores-refresh`, `stack-free-npm-test` | all pass | |
+
+- [x] **UI build:** from `ui/`, `npx vite build --outDir <scratchpad>/ui-dist` builds in 2 min 13 s, slow because the gate was running beside it. The only warning is the chunk-size one that was already there.
+- [x] **A browser probe of the activate page.** This is a scratch script, not a Playwright suite, and it is not committed.
+  - **The setup.** It serves the build above to Chromium. Every host but 127.0.0.1 is unresolvable, so nothing left the machine.
+  - **The stand-ins.** Every `/api` call gets a stand-in answer:
+    - an owner who has asked, so `assistantPubkey` is the SBA and `ownAssistantPubkey` their own key;
+    - `/setup`'s activate step `moving` with `ownScoresLanded`;
+    - the builder naming their own key, and `/api/strfry/publish` succeeding;
+    - after the publish, `/setup` answering `done` 800 ms later, or answering 500.
+
+    A stand-in `window.nostr` signs.
+  - **What it records:** a MutationObserver logs every distinct text of `<main>`. The result is under round 2's blocking 1.
+- [ ] `npm run test:playwright`: not run. The local stack serves the main checkout, not this worktree.
+- [ ] _Lint not configured — skipped._
+- [ ] _Typecheck not configured — skipped._
+- [ ] _Build not configured — skipped._
+
+### Round 1's findings
+
+**Blocking 1 (AC-3, the activate page after the press): not resolved.** It is round 2's blocking 1, below.
+- **The button no longer comes back.** That half of the asked change is met.
+- **The page ends on the done line once `/setup` answers.**
+- **But between the press and that answer, the page shows the placeholder.** If the refresh fails, it stays on the placeholder.
+
+**Blocking 2 (AC-7, the editor's cards mark either key): resolved.**
+- **The code.**
+  - `categoryCards` builds its marks from `localKeySet({ localPubkey, localPubkeys })` (`ui/src/pages/treasure-map/manageTreasureMap.js:174-176`, `:185-192`).
+  - The details panel marks `locals.has(tag.pubkey)` (`ui/src/pages/treasure-map/Index.jsx:273`, `:296`).
+  - The page hands the pair to the cards, to both card branches and to the details (`Index.jsx:551-552`, `:617-622`, `:802`).
+- **Where the keys come from.** The pair is the session's `assistantPubkey` and `ownAssistantPubkey` (`Index.jsx:770-772`), never a literal. For a customer the two are the same key, and the set holds it once.
+- **The tests.**
+  - E5 runs `categoryCards` as behaviour. Mutant R2-10 is killed.
+  - E6 checks the page's wiring by source. R2-11 is killed, and R2-12 survives (non-blocking 1 below).
+
+**Blocking 3 (AC-4, the stop after a weak read): resolved.**
+- **The read is the press's read.**
+  - `syncScoreClaims` reads with the press's checked copy and `forWrite: true` (`src/api/assistant/selfMapPublish.js:344-345`).
+  - It counts the self-Map as read only when both the answer and the lookup finished (`:347`).
+- **An unread self-Map leaves the claim standing.** It answers `ok: false, claimsScores: true` (`:351`, `:353`). The route stops the SBA only on `ok === true && claimsScores === false` (`src/api/owner-scores/index.js:175-176`).
+- **`foundScores` is the newest version's.** The `forWrite` lookup takes the newest across this instance's relay, the copy and the outside round (`src/api/assistant/selfMap.js:263-279`). `evaluateSelfMap` takes `published` from that lookup (`src/lib/self-map/index.js:519`).
+- **The tests run the real modules.** OA1–OA3 run the real `gatherSelfMap`, `lookupSelfMap` and `applySelfMap` over an in-memory strfry, relays and copy (`test/assistant-self-map-publish.test.js:295-343`, tests at `:1877`, `:1885`, `:1891`).
+  - OA2 is round 1's probe made a test: nothing here, no copy, no relay answering.
+  - Mutants R2-1, R2-2 and R2-3 are all killed.
+  - Under R2-2, OA1 rightly passes: without the copy the read can't finish, so the claim stands.
+- **Signatures.** Outside reads verify (`src/api/_shared/relaySource.js:285`) and the copy is checked (`selfMapPublish.js:163-171`). One gap is left: this instance's relay can hold unverified events (non-blocking 2 below).
+
+**Non-blocking 1 (three source-only tests): resolved.**
+- M12, the press's `relayPubkey` refusal, is now R2-8, killed by U11 and U5.
+- M15, the deprecated publisher's refusal, is now R2-16, killed by L3. L3 runs `publishNip85()` over stand-in key and config modules. The `require.main === module` guard keeps `publishNip85_deprecating.sh`'s `node <file>` call working.
+- M16, the House Search Defaults notice, is now R2-13, killed by U13. R2-14 (ignoring `handedOver`) and R2-15 (the page never showing it) are killed by U13 too.
+
+**Non-blocking 2–5 and 7:** unchanged. No change was asked.
+
+**Non-blocking 6 (the words):** a third refusal line not in § Words has joined the other two: "it was not signed by you." (`ui/src/pages/setup/moveScores.js:56`). It is recorded under § Deviations. It is the same open question for the owner as the other two.
+
+**Round 1's harness friction 1** is still for the session to file.
+
+### The test re-aims
+
+All four are honest; none weakens what it guarded.
+- **722d61458 (U5, U6).**
+  - **U5.** It now checks that `ActivateMove.jsx` hands `pressMove` the session's signer check, NIP-07 signing, `publishEverywhere` and the owner's own key. It still checks the not-yet line, the Scores link and the words.
+    - The builder call and the `relayPubkey` check are checked in `moveScores.js`.
+    - U11 and U12 now run the press as behaviour. Before, U5 only read its source.
+  - **U6.** It moves the exact-words check to `houseSearchNotice.js` and requires the page to import from it. U13 runs the condition, and checks that the page calls it.
+- **f5e6d26c9.** It changes the path only, `activateMove.js` to `moveScores.js`, and its reason holds. On a case-insensitive filesystem `./ActivateMove` would resolve to the `.js`.
+- **1e3e04e58.** It changes the expected string only, `'placeholder'` to `'unbuilt'`. I checked its reason by mutation: with `'placeholder'` back in a scratch `moveScores.js`, `appearance-setting-working` fails T1 and T2.
+- **U4, re-aimed in b02d2a7ec.** It is honest about what it checks, but it is still a source pattern: R2-6, where `SetupActivate` never renders the done view, survives all 34 surfaces tests. See round 2's blocking 1.
+
+### Mutants (round 2)
+
+Each was applied to a scratch `git archive` export of HEAD, outside the worktree, then run against the named suites and reverted. The worktree was never touched, and `git status` stays clean.
+
+| # | Mutant | Result |
+|---|---|---|
+| R2-1 | `syncScoreClaims` reads as in round 0 (`forWrite: false`, no copy) | killed: OA1, OA2, OA3 |
+| R2-2 | `forWrite: true` without the copy | killed: OA3 |
+| R2-3 | an unread self-Map answers `claimsScores` from what was found | killed: OA2 |
+| R2-4 | `activateView` never answers `'done'` | killed: U9 |
+| R2-5 | `activateView` answers `'done'` for anyone whose step is done | killed: U9 |
+| R2-6 | `SetupActivate` never renders the done view | **survived** (blocking 1) |
+| R2-7 | `ActivateMove` goes back to `idle` after a press | killed: U10 (but see blocking 1: that branch never renders) |
+| R2-8 | `pressMove` skips the `relayPubkey` refusal | killed: U5, U11 |
+| R2-9 | `pressMove` is ok though no relay accepted the Map | killed: U12 |
+| R2-10 | `categoryCards` ignores `localPubkeys` | killed: E5 |
+| R2-11 | the page hands the cards only the SBA | killed: E6 |
+| R2-12 | the category details mark only the first key | **survived** (non-blocking 1) |
+| R2-13 | `showsHandedOverNotice` never shows | killed: U13 |
+| R2-14 | `showsHandedOverNotice` ignores `handedOver` | killed: U13 |
+| R2-15 | House Search Defaults never shows the notice | killed: U13 |
+| R2-16 | the deprecated publisher no longer refuses | killed: L3 |
+
+### Findings (round 2)
+
+#### Blocking
+
+1. **`ui/src/pages/setup/Placeholders.jsx:57-64`, with `ui/src/pages/setup/moveScores.js:19-24` and `ui/src/pages/setup/ActivateMove.jsx:23-34`, `:60-61`, `:68`: after a successful press, the activate page still shows the placeholder.** It shows it until `/setup` answers, and keeps it if that read fails. The done view round 1 built for this never renders.
+   - **AC-3 bullet 3** (story line 47) says: "The page then shows the step as done."
+   - **Round 1's asked change** was: "after a successful press, the activate page shows the step as done … not the placeholder".
+   - **What the browser probe saw.** With `/setup` answering `done` 800 ms after the publish:
+
+     | ms | The page's text |
+     |---|---|
+     | 0 | the move's line, "Sign my Treasure Map" |
+     | 50 | "Signing…" |
+     | 142 | "Placeholder page. This page will set up your Treasure Map — a kind 10040 nostr event — so that your rank and followers scores are managed by your Tapestry Assistant on this instance." |
+     | 999 | "Your Treasure Map names your Tapestry Assistant for your rank and followers scores." |
+
+     With `/setup` answering 500, the placeholder appears at 208 ms and stays. That is round 1's symptom exactly, after a Map that was signed and published. `ActivateMove`'s own done view did not appear in either run.
+   - **Why it happens:**
+     1. As soon as the local write succeeds, `publishEverywhere` announces the signed kind 10040 (`ui/src/utils/nostrPublish.js:229-230`). That happens before `pressMove` returns. With no local success, it announces once an outside relay accepts (`:232`). A press is ok only when one of the two happened, so every successful press announces.
+     2. `SetupStatusContext` calls `refresh()` on any kind-10040 announcement by the viewer (`ui/src/context/SetupStatusContext.jsx:69-73`). `ActivateMove.jsx:61` calls it as well.
+     3. A new attempt makes `phase` `'checking'` and `answer` null (`SetupStatusContext.jsx:61-62`). `summarizeSetup` then gives the activate step `notAnswered()`, `{ done: false, pending: false, finished: false }` (`ui/src/utils/setupStatus.js:12`).
+     4. `activateView` answers `'unbuilt'` for that shape (`moveScores.js:21-24`). So `SetupActivate` renders `SetupStepPlaceholder` and unmounts `ActivateMove`, with its `'signed'` phase. `ActivateDone` (`ActivateMove.jsx:23-34`, `:68`) is therefore unreachable after a successful press.
+   - **The tests pass anyway.**
+     - U10 (`test/owner-assistant-score-surfaces.test.js:447`) reads `ActivateMove`'s source for a `'signed'` phase and `doneText`. Both exist, but neither ever renders.
+     - U4 (`:364`) reads source too: R2-6 survives.
+     - U9 gives `activateView` only steps that have answered, never the in-flight shape.
+   - **The record is wrong.** The story's round-1 Deviation (story line 143) says "a press that succeeded shows it at once, never the button again". The first half is not what happens.
+   - **Asked change:** from a successful press on, the page shows the step's done line. It keeps showing it while `/setup` is read again, and if that read fails. Never the placeholder.
+     - One way: `SetupActivate` holds the "signed" fact, with `ActivateMove` reporting it, for example through an `onSigned` prop. `activateView` then takes it as `activateView({ activate, user, signed })` and answers `'done'` while signed and the step hasn't answered (`finished !== true`). That leaves one done view rather than two: `ActivateDone` at `ActivateMove.jsx:23` duplicates `SetupActivateDone` at `Placeholders.jsx:40`.
+     - **Decide and record one case.** A Map that only an outside relay took is not on this instance's relay, so `/setup`'s local-first read (`src/api/setup/status.js:148-149`) still finds the old Map and answers `moving`, and the button comes back.
+     - **The Tester adds U9 cases** for the in-flight shape: `summarizeSetup(null).steps.activate`, and a failed answer, each with signed and not signed. Also a test that kills R2-6, so the page's choice is checked as behaviour.
+     - **Correct the Deviation** at story line 143.
+
+#### Non-blocking
+
+1. **E6 (`test/owner-assistant-score-surfaces.test.js:507`) checks the details panel against one old spelling.** The regex is `tag.pubkey === localPubkey`. A panel that marks only the first key, `localPubkeys[0] === tag.pubkey`, passes (R2-12). The code at `ui/src/pages/treasure-map/Index.jsx:296` is right. Optional: compute the panel's mark through a pure helper, and test it the way E5 tests the cards.
+2. **`syncScoreClaims` doesn't check the found version's signature, as the press does** (`src/api/assistant/selfMapPublish.js:207-211`).
+   - **What is already verified.** Outside reads verify, and the copy is checked.
+   - **The gap.** This instance's relay can hold unverified events: `src/api/io.js:363` imports with `strfry import --no-verify`. `src/api/list-headers/meDisposition.js:78` and `myAssistantDisposition.js:152` re-verify for that reason.
+   - **What it allows.** Say a crafted, newer kind 10040 under the SBA's key, with no score claims, came in through that import. `syncScoreClaims` would answer `{ ok: true, claimsScores: false }` without a press, and the route would stop the SBA. The press would answer `not-read`.
+   - **Who can do it.** The import routes are `OWNER_ACTION` (`src/middleware/routeAccess.js:261-263`), so only the owner or an admin importing a forged file.
+   - **The Deviation's wording.** "As strictly as the press" is true of the read, not of this check.
+   - Optional: verify `gathered.lookup.latest` as the press does, and treat a failure as unread.
+
+#### Harness friction
+
+1. **A source-pattern test of one React component can't see its parent swap it out.** U10 pinned a state of `ActivateMove` that never renders: a context refresh, set off by the publish's own announcement, unmounts it first. Suggested `meta` row: for an AC about what a page shows after an action, Phase 3 asks for a behaviour check of the in-flight state. That could be a pure decision fed the in-flight shape, or a browser run against mocked `/api` answers, like this review's probe.
+2. **`operations/graph/update-node-shared` SN11 fails under load and passes alone.** The message is "the child printed no result". No `OPEN.md` row tracks it, and it turned a gate run red here. Suggested row: flaky under load.
+
+### Round 2 verdict
+
+**CHANGES_REQUESTED**
+
+Two of round 1's three blocking findings are resolved, each with tests that fail without the fix:
+- **Blocking 3:** the hand-over's read is now the press's read, and an unread self-Map keeps the SBA signing. Killed: R2-1, R2-2, R2-3.
+- **Blocking 2:** the editor's cards and details mark either of the owner's keys. Killed: R2-10, R2-11.
+
+Non-blocking 1's three survivors are now killed, and the four test re-aims are honest. The gate is clean apart from the nine known environmental suites and one load flake that passes alone.
+
+Blocking 1 is only half fixed:
+- **Fixed:** the button no longer comes back after a press.
+- **Not fixed:** in the real composition the page shows "Placeholder page." between the press and `/setup`'s answer, and keeps it if that answer fails. That is the symptom round 1 named.
+- **Why the tests passed:** the done view built for that window is unreachable, and the test that claims it reads only the source of a state that never renders.
+
+The fix is small and local: carry the "signed" fact to where the page decides, with an `activateView` case for the in-flight answer.
