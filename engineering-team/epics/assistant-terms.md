@@ -18,6 +18,6 @@ Numbered as the ADR's Implementation notes number them.
 1. Bring tapestry's core docs in line with the assistant terms (Loom G5.8.b) ([story](../stories/assistant-terms/1-bring-tapestrys-core-docs-in-line-with-the-assistant-terms.md)).
 2. Bring tapestry's protocol drafts in line (Loom G5.8.c).
 3. CONCEPTS.md's definitions and its note retiring "TA" (Loom G5.8.a). It lands in NosFabrica/protocols, not here.
-4. The words people read: UI text, API error messages, the OpenAPI descriptions and setup's log lines.
+4. The words people read: UI text, API error messages, the OpenAPI descriptions and setup's log lines. It also takes docs/GRAPH_RULES.md, which firmware builds its graph-rule elements from, so its rename rebuilds those elements and updates the test that pins its preamble (story 1, settled at implementation).
 
 The owner-assistant book's docs story ([owner-assistant #6](../stories/owner-assistant/), Loom G5.9.g) builds on story 1's words.

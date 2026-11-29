@@ -60,7 +60,7 @@ Actions fall on a spectrum of automation safety:
 | `implicit-only-element` | warning | Element has z-tag (implicit) but no HAS_ELEMENT path from superset (explicit) | Suggest |
 | `explicit-only-element` | info | Element has HAS_ELEMENT but no z-tag | Report (may be intentional) |
 | `stale-z-tag` | error | z-tag references a UUID that doesn't exist in strfry/Neo4j | Report |
-| `wrong-z-tag-pubkey` | error | z-tag UUID contains old pubkey (e.g., Dave's instead of TA's after re-authoring) | Auto-fix (destructive) |
+| `wrong-z-tag-pubkey` | error | z-tag UUID contains old pubkey (e.g., Dave's instead of the SBA's after re-authoring) | Auto-fix (destructive) |
 
 ### Category 3: JSON Data
 
@@ -138,7 +138,7 @@ Both share the same pattern definitions and detection queries.
 {
   patternId: 'missing-json',
   severity: 'warning',
-  nodeUuid: '39999:TA:abc123',
+  nodeUuid: '39999:SBA:abc123',
   nodeName: 'some element',
   context: { concept: 'property', conceptUuid: '...' },
   suggestion: { action: 'add-json-tag', value: {...} },
@@ -147,7 +147,7 @@ Both share the same pattern definitions and detection queries.
 // Fix result
 {
   patternId: 'missing-json',
-  nodeUuid: '39999:TA:abc123',
+  nodeUuid: '39999:SBA:abc123',
   action: 'published-event',  // or 'updated-neo4j', 'added-label', etc.
   eventId: 'newEventId',
   rollback: { /* info to undo */ },
@@ -224,7 +224,7 @@ POST /api/normalize/fix-all/:patternId — auto-fix all violations for a pattern
 
 **Phase 2 — Safe auto-fixes**: Add auto-fix for Neo4j-only operations (labels, names, re-imports). These don't touch strfry events.
 
-**Phase 3 — Event-level fixes**: Add fix actions that publish corrected events to strfry (json tags, z-tag corrections). Requires signing via TA key.
+**Phase 3 — Event-level fixes**: Add fix actions that publish corrected events to strfry (json tags, z-tag corrections). Requires signing via the SBA's key.
 
 **Phase 4 — Continuous monitoring**: Run checks on heartbeat or cron. Alert on new violations. Track fix history.
 

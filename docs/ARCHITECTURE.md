@@ -135,11 +135,11 @@ User roles:
 - **Customer:** registered in the customer database — standard access
 - **Guest:** authenticated but not owner or customer — read-only access
 
-## Tapestry Assistant
+## Second Brain Assistant (SBA)
 
-Each Tapestry instance has a **Tapestry Assistant** — a server-side nostr identity used for automated actions (creating events, signing on behalf of the instance). Its keypair is stored in `/etc/brainstorm.conf` as `BRAINSTORM_RELAY_PRIVKEY`.
+Each Tapestry instance has a **Second Brain Assistant (SBA)**, its own assistant: a server-side nostr identity used for automated actions (creating events, signing on behalf of the instance). Its private key is kept in SecureKeyStorage as `tapestry-assistant`, and `/etc/brainstorm.conf` holds only its pubkey, as `BRAINSTORM_RELAY_PUBKEY` (BIBLE §14). A person's own assistant is their Tapestry Assistant (BIBLE §21).
 
-The Assistant can:
+The SBA can:
 - Publish DList events to strfry
-- Sign events when the user chooses "Tapestry Assistant" as the author in the New DList form
+- Sign events when the user chooses the server-side signer, which the New DList form labels "Tapestry Assistant", as the author
 - Represent the instance on the nostr network

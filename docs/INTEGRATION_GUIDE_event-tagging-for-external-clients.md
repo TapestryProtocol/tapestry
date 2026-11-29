@@ -13,7 +13,7 @@ below; everything about *our* side is concrete.
 
 ## 0. The one rule that will bite you if you skip it
 
-**The Tapestry Assistant (TA) pubkey is per-deployment. Resolve it at runtime; never hardcode it.**
+**The pubkey of this instance's own assistant, its Second Brain Assistant (SBA), is per-deployment. Resolve it at runtime; never hardcode it.**
 On `tags.brainstorm.world` it differs from every other instance. Fetch it once:
 
 ```
@@ -30,7 +30,7 @@ fetch — a hardcoded literal from a different instance will make your tags invi
 | Thing | Value |
 |---|---|
 | Control-panel / API base | `https://tags.brainstorm.world` |
-| TA pubkey | `GET /api/assistant/pubkey` (runtime; see §0) |
+| SBA pubkey | `GET /api/assistant/pubkey` (runtime; see §0) |
 | Relay (Nostr websocket) | **`wss://tags.brainstorm.world/relay`** — where you publish and read raw. |
 | Source code | Public repo `github.com/nous-clawds4/tapestry`, branch **`feat/tags`** — the SDK (`src/lib/event-tagging/`) and the protocol specs (`protocols/drafts/*.md`) are here; grab them directly. |
 | Event kinds | `39999` (tags, taggings, per-tag headers — all parameterized-replaceable), `39998` (concept headers), `1` (the notes you tag) |
@@ -50,13 +50,13 @@ Tagging is **indirect** — this is the part to internalize. Three event shapes,
 1. **Tag-element** — the tag itself (e.g. "psychology"). Addressed by its *a-coordinate*
    `39999:<tagAuthor>:<slug>`.
    - `d` = the slug; `content` = `{ "tag": { "slug", "name", "description" } }`
-   - carries `["z", "39998:<TA>:tag"]` (the concept handle that files it into this instance's tag graph)
+   - carries `["z", "39998:<SBA>:tag"]` (the concept handle that files it into this instance's tag graph)
    - **optionally** `["z", "tag-for-nostr-event"]` — a pubkey-free *hint* that the tag was born for
      tagging events (helps it show up in the "tags for events" list; never required).
 
 2. **Per-tag tagging header** — created **once per tag**, the indirection anchor. Addressed
    `39999:<headerAuthor>:tagging:<slug>-tagging`.
-   - `d` = `tagging:<slug>-tagging`; carries `["z", "39998:<TA>:tagging-with-specific-tag"]` and an
+   - `d` = `tagging:<slug>-tagging`; carries `["z", "39998:<SBA>:tagging-with-specific-tag"]` and an
      `["a", "39999:<tagAuthor>:<slug>"]` pointing at the tag-element it applies.
 
 3. **Tagging assertion** — the actual "this note has this tag" claim.
@@ -230,9 +230,9 @@ event-tags while your feed stays LFO-specific.
 
 ## 8. Optional — the instance's maintained lists (if you don't want to compute)
 
-The instance publishes TA-signed **Trusted Lists** you can read instead of computing:
+The instance publishes SBA-signed **Trusted Lists** you can read instead of computing:
 - **`tag-applicability-nostr-event`** (kind `30394`, `a`-tag members) — "which tags are for events,"
-  **house-POV** (see §6.3): `{ kinds:[30394], authors:[<TA>], "#d":["tag-applicability-nostr-event"] }`.
+  **house-POV** (see §6.3): `{ kinds:[30394], authors:[<SBA>], "#d":["tag-applicability-nostr-event"] }`.
   Broad — for an LFO-specific feed you'll likely prefer your own curated tag DList (§7).
 - **Note Trusted Lists** (kind `30393`, `e`-tag members, `d` = `tl-pin-notes-<obs8>-<tagAuthor8>-<slug>`)
   — "the trusted notes for tag X under an observer's POV." Exist only *after someone pins the tag*.
@@ -247,7 +247,7 @@ For discovery you can also use `GET /api/tags/index` and `GET /api/tags/applicab
 
 ## 9. Gotchas checklist
 
-- [ ] **Resolve the TA pubkey at runtime** (`/api/assistant/pubkey`) — never hardcode (§0).
+- [ ] **Resolve the SBA pubkey at runtime** (`/api/assistant/pubkey`) — never hardcode (§0).
 - [ ] **Confirm relay write + read access** with the operator (§1).
 - [ ] **POV filtering silently no-ops if the POV isn't fully provisioned** — for a members-only feed,
       **filter client-side by your member TL**, don't rely on selecting an LFO POV (§6–7).
@@ -264,7 +264,7 @@ For discovery you can also use `GET /api/tags/index` and `GET /api/tags/applicab
 
 ## Your exact scenario, end to end
 
-1. Fetch the TA pubkey (§0).
+1. Fetch the SBA pubkey (§0).
 2. **Publish your LFO member Trusted List** (kind-30392, `p`-tag per member) to tags.b.w's relay from your
    **LFO House Assistant** (server-side nsec) — and set it to re-publish on a schedule (§7).
 3. **Curate your feed's tags into a DList** (hand-picked tag a-coordinates) (§7).

@@ -4,7 +4,7 @@ This file is for AI agents working on the Tapestry codebase. Read it before doin
 
 ---
 
-## 1. Find the local instance's port and TA pubkey first
+## 1. Find the local instance's port and SBA pubkey first
 
 The control panel API runs on a port set by `CONTROL_PANEL_PORT` in `/etc/brainstorm.conf` (a Tapestry deployment generates this from `config/brainstorm.conf.template` at first container startup). The default in the template is `7778`, but **don't assume it** — different deployments and dev setups override it. Find it before you start:
 
@@ -22,13 +22,13 @@ Set it as an env var for the rest of the session so the examples below work:
 export TAPESTRY_PORT=<the value you found>
 ```
 
-You will also need the **Tapestry Assistant (TA) pubkey** for this instance. Every concept graph handle has the form `kind:pubkey:slug`, and the pubkey is always the local TA. Get it once:
+You will also need the pubkey of this instance's own assistant, its **Second Brain Assistant (SBA)**. Every concept graph handle has the form `kind:pubkey:slug`, and the pubkey is always the local SBA. Get it once:
 
 ```bash
 curl -s http://localhost:$TAPESTRY_PORT/api/assistant/pubkey
 ```
 
-The TA is per-deployment — created at first container startup by `setup/create_nostr_identity.sh` and stored as `tapestry-assistant`. Never hardcode the value.
+The SBA is per-deployment — created at first container startup by `setup/create_nostr_identity.sh` and stored as `tapestry-assistant`. Never hardcode the value.
 
 ---
 
@@ -78,17 +78,17 @@ Full node content including the `json` tag (word-wrapper format with schema, pro
 
 **Don't call `/neighbors` on every node you encounter.** Follow the handle only when a neighbor is relevant to your task.
 
-**Don't hardcode the port or TA pubkey.** Discover both per §1.
+**Don't hardcode the port or SBA pubkey.** Discover both per §1.
 
 ---
 
 ## 5. Handle format
 
 Handles are stable Neo4j node UUIDs in the format `kind:pubkey:slug`:
-- `39998:<TA pubkey>:nostr-relay` — a ConceptHeader (kind 39998)
-- `39999:<TA pubkey>:nostr-relay-schema` — a core node (kind 39999)
+- `39998:<SBA pubkey>:nostr-relay` — a ConceptHeader (kind 39998)
+- `39999:<SBA pubkey>:nostr-relay-schema` — a core node (kind 39999)
 
-The `pubkey` segment is always this instance's TA pubkey (see §1). Once you have it, you can construct handles deterministically from slugs.
+The `pubkey` segment is always this instance's SBA pubkey (see §1). Once you have it, you can construct handles deterministically from slugs.
 
 ---
 
