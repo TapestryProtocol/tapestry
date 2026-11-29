@@ -12,8 +12,9 @@ import { onEventPublished } from '../utils/nostrPublish';
  *
  * It asks /api/setup/status only once something wants the answer (useSetupStatus mounts), only
  * when someone is signed in, and again when the signed-in account changes or gains an assistant:
- * AuthContext.refreshUser() after creating one on /assistant/profile/edit changes
- * (user.ownAssistantPubkey || user.assistantPubkey) for the same account (ADR setup-status-and-alert/0002 Decision 5). It also
+ * AuthContext.refreshUser() after creating one on /assistant/profile/edit changes the person's own
+ * assistant (user.ownAssistantPubkey, falling back to user.assistantPubkey) for the same account
+ * (ADR setup-status-and-alert/0002 Decision 5; owner-assistant/0003). It also
  * asks again once the app has published the viewer's own follow list (kind 3) or Treasure Map
  * (kind 10040), heard through onEventPublished (ADR setup-status-and-alert/0003). The server answers
  * for the session itself, so the request carries no parameters. There is no polling: a step

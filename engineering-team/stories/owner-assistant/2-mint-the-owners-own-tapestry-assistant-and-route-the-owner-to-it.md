@@ -74,6 +74,7 @@ None open. The owner settled the split, the main-branch hold and the adoption on
 - **The self-Map keeps the old reading when the instance names no SBA.** "The instance's own Map" falls back to "the viewer is the owner". A real instance always names its SBA.
 - **Two older sentinels were re-aimed in Phase 4,** in the Tester's lane, as commit `d23726fd3`. `assistant-identification-tags-page` S2 now pins `targetPubkey` to `ownAssistantPubkey`. `assistant-shared-categories` S4 accepts the work key handed to the Trusted Content check. Each pinned the old field name for what now has to mean the owner's own key, or their work key.
 - **The profile editor's ask panel** says only what is needed to ask. Its words are G5.9.e's.
+- **The ask has a lock of its own** (`askLocks` in `src/utils/assistantKeys.js`). ADR 0003 Decision 3 put it "under `provisionAssistantKeyOnce`'s per-pubkey lock". The owner's branch of provision-key returns before `provisionAssistantKeyOnce` is reached, so the two locks never guard the same slot, and the behavior is the one the ADR meant: two asks at once mint one key (Q4). Recorded at the first review's request (non-blocking 1).
 
 ## Linked artifacts
 

@@ -526,12 +526,13 @@ async function provisionAssistantKeyOnce(pubkey, deps = DEFAULT_PROVISION_DEPS) 
  *
  * Auth: any authenticated session whose pubkey is the owner, an admin, or
  * an active customer. Storage scheme matches customer relay keys (slot is
- * the caller's pubkey), so getAssistantKeys(pubkey) will find it without
- * any extra routing.
+ * the caller's pubkey), so getAssistantKeys(pubkey) will find an admin's or a
+ * customer's without any extra routing.
  *
- * What the Edit Assistant Profile page offers is decided separately, by mayCreateAssistant
- * (ui/src/config/avatarMenuLinks.js): these roles less the Owner, whose assistant is the
- * instance TA and cannot be provisioned here (ADR assistant-profile/0004).
+ * The Owner takes a path of their own: they ask for a Tapestry Assistant of their own, in their own slot,
+ * apart from the instance's SBA, which getOwnAssistantKeys then finds (ADR owner-assistant/0003 Decision 3
+ * and Amendment 1). What the Edit
+ * Assistant Profile page offers is decided separately, by mayCreateAssistant (ui/src/config/avatarMenuLinks.js).
  */
 async function handleProvisionAssistantKey(req, res) {
   try {
@@ -560,8 +561,16 @@ async function handleProvisionAssistantKey(req, res) {
 
     // The owner asks for a Tapestry Assistant of their own, in their own slot (ADR owner-assistant/0003 Decision 3):
     // minted into an empty slot, a key already there adopted, refused once they have one. Only the session's pubkey.
+    // A slot file this instance can't read is never written over: refused, naming no key (Amendment 1).
     if (isOwner) {
       const asked = await askForOwnAssistant(sessionPubkey);
+      if (asked.unreadable) {
+        return res.status(409).json({
+          success: false,
+          code: 'owner-key-unreadable',
+          error: 'Your assistant\'s key slot holds a key this instance can\'t read, so nothing was changed. Restoring a backup of this instance repairs it.',
+        });
+      }
       const k = asked.keys || {};
       if (asked.exists) {
         return res.status(409).json({ success: false, error: 'Assistant key already exists for this user', pubkey: k.pubkey, npub: k.npub });
@@ -584,7 +593,7 @@ async function handleProvisionAssistantKey(req, res) {
     }
     const { keys } = outcome;
 
-    console.log(`[assistant] Provisioned new Assistant key for ${sessionPubkey.slice(0, 8)} (role: ${isAdmin ? 'admin' : isCustomer ? 'customer' : 'owner'})`);
+    console.log(`[assistant] Provisioned new Assistant key for ${sessionPubkey.slice(0, 8)} (role: ${isAdmin ? 'admin' : 'customer'})`);
 
     return res.json({
       success: true,

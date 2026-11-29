@@ -28,9 +28,10 @@ async function handleGetUserClassification(req, res) {
         // The person's own Tapestry Assistant: the owner's own once they have asked, else the same key (ADR
         // owner-assistant/0003). assistantPubkey stays the key that does their work and duties, the SBA's for the owner.
         // A failure to read the owner's slot never fails the classification: the answer then names the work key twice.
+        // The work key's pubkey is handed on, so for anyone but an owner who has asked no private key is read again.
         let ownAssistantPubkey = assistantPubkey;
         try {
-            ownAssistantPubkey = (await getOwnAssistantPubkeyFor(userPubkey)) || assistantPubkey;
+            ownAssistantPubkey = (await getOwnAssistantPubkeyFor(userPubkey, { getAssistantPubkeyFor: async () => assistantPubkey || null })) || assistantPubkey;
         } catch {
             ownAssistantPubkey = assistantPubkey;
         }

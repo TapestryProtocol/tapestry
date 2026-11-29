@@ -10,8 +10,8 @@ import { onEventPublished } from '../utils/nostrPublish';
  * Mounted in App.jsx inside SetupStatusProvider, outside the router, so a page change does not ask again.
  *
  * It asks /api/assistant/attention only once something wants the answer (useAssistantAttention mounts), only for a
- * signed-in viewer who has an assistant on this instance ((user.ownAssistantPubkey || user.assistantPubkey) — with none there is nothing to
- * check), again when the signed-in account or its assistant changes, on refresh(), and after the app publishes a
+ * signed-in viewer who has an assistant on this instance (their own, user.ownAssistantPubkey, falling back to
+ * user.assistantPubkey — with none there is nothing to check), again when the signed-in account or its assistant changes, on refresh(), and after the app publishes a
  * tagging by the viewer or their assistant (heard through onEventPublished: a kind 39999 whose d starts with
  * `profile-tag-`), so the hub and the alert catch up on their own after the Identification Tags page publishes —
  * and after the viewer saves their Treasure Map on /treasure-map (a kind 10040 by the viewer; Scores, Lists and Concepts

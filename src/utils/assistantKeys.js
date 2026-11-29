@@ -152,6 +152,9 @@ function underAskLock(key, fn) {
  *   - a key with no role (one from a time the owner was a customer): that same key, re-stored with the role →
  *     { created: false, adopted: true, keys };
  *   - a key with the role: nothing written → { exists: true, keys }.
+ * Checked first (Amendment 1): a slot file that doesn't read as a key — it doesn't parse, doesn't decrypt under this
+ * instance's master key, or holds no pubkey and private key — is never written over: nothing is written, and the
+ * answer is { unreadable: true }, with no key. A lifecycle restore is what repairs it.
  * Each write goes to a scratch folder beside secure-keys and is renamed into place, so the slot is never half written.
  * @param {string} owner - the owner's hex pubkey (refused for anyone else)
  * @param {{getOwnerPubkey?: Function, openStore?: Function}} [deps]
@@ -162,15 +165,25 @@ async function askForOwnAssistant(owner, deps = {}) {
   const slot = ownerSlot(d);
   return underAskLock(slot, async () => {
     const store = d.openStore();
-    const existing = await store.getRelayKeys(slot);
-    if (existing && (await store.getStoredRole(slot)) === OWNER_ASSISTANT_ROLE) return { exists: true, keys: existing };
+    let existing = null;
+    try {
+      existing = await store.getRelayKeys(slot);
+    } catch {
+      existing = null; // a record that decrypts but holds no private key to decrypt
+    }
+    const isKey = !!existing && HEX64.test(String(existing.pubkey || '')) && HEX64.test(String(existing.privkey || ''));
+    if (!isKey && (await store.hasStoredFile(slot))) return { unreadable: true };
+    if (isKey && (await store.getStoredRole(slot)) === OWNER_ASSISTANT_ROLE) return { exists: true, keys: existing };
     const keys = existing || require('./customerRelayKeys').generateRelayKeys();
     const fs = require('fs');
     const path = require('path');
     const scratch = fs.mkdtempSync(path.join(path.dirname(store.storagePath), '.ask-owner-key-'));
     try {
       const scratchStore = new SecureKeyStorage({ storagePath: scratch, masterKey: store.masterKey, storageType: 'encrypted-file' });
-      await scratchStore.storeRelayKeys(slot, { privkey: keys.privkey, nsec: keys.nsec, pubkey: keys.pubkey, npub: keys.npub, role: OWNER_ASSISTANT_ROLE });
+      await scratchStore.storeRelayKeys(slot, {
+        privkey: keys.privkey, nsec: keys.nsec, pubkey: keys.pubkey, npub: keys.npub, role: OWNER_ASSISTANT_ROLE,
+        ...(existing ? { createdAt: existing.createdAt } : {}),
+      });
       fs.renameSync(path.join(scratch, `${slot}.json`), path.join(store.storagePath, `${slot}.json`));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
