@@ -20,6 +20,9 @@
  *           AuthContext carries it, defaulting to assistantPubkey; the profile editor offers the owner the ask (AC-2, AC-4, AC-5)
  *   V5      sentinel: the server's authoring and scores readers still use getAssistantKeys / getAssistantPubkeyFor (AC-5, AC-6)
  *
+ * Round 1 (the review's test gaps): X1 also records the identification-taggings check's lookups; V6 checks each read
+ * of user.assistantPubkey in the personal readers, not just each file. Both pass now and fail under the review's mutants.
+ *
  * EXPECTED NOW (pre-implementation): R1–R7, X1–X3 and V1, V3, V4 FAIL; V2 and V5 PASS (what must not change).
  */
 
@@ -147,11 +150,14 @@ test('X1: the attention hub gives its identity checks the own key and its Truste
   const { handleAssistantAttention } = require(A('assistant/attention.js'));
   const seen = {};
   const record = (name) => async (input) => { seen[name] = input && input.assistantPubkey; return { finished: true, done: true }; };
+  const scans = [];
   const res = response();
   await quiet(() => handleAssistantAttention({ session: signedIn }, res, {
     getOwnAssistantPubkeyFor: async () => OWN,
     getAssistantPubkeyFor: async () => SBA,
-    scanLocal: async () => [],
+    // Every other check is stood in for, so these are the identification-taggings check's own lookups. Their
+    // authors and d-tags carry the assistant's pubkey (taggingDTag keeps its first 8 characters).
+    scanLocal: async (filter) => { scans.push(filter); return []; },
     readRelay: async () => ({ events: [] }),
     readConfiguredRelays: () => [],
     getConfigFromFile: (k, f) => (k === 'BRAINSTORM_OWNER_PUBKEY' ? OWNER : f),
@@ -166,6 +172,9 @@ test('X1: the attention hub gives its identity checks the own key and its Truste
     assert(seen[k] === OWN, `the ${k} check is about the owner's own assistant once they have asked; it got ${show(seen[k])} (answer ${res.statusCode} ${show(res.body).slice(0, 200)})`);
   }
   assert(seen.trustedContent === SBA, `the Trusted Content check (the Map's scores, lists and concepts) still compares with the SBA; it got ${show(seen.trustedContent)}`);
+  const asked = show(scans);
+  assert(scans.length > 0 && asked.includes(OWN.slice(0, 8)) && !asked.includes(SBA.slice(0, 8)),
+    `the identification-taggings check looks for the taggings between the owner and their own assistant, never the SBA; its lookups were ${asked.slice(0, 300)}`);
 });
 
 test('X2: Account Setup\'s "account" step reads the own lookup, and "activate" still compares the Map\'s score rows with the SBA (AC-6)', async () => {
@@ -251,6 +260,24 @@ const NOT_PERSONAL_UI = [
 test('V1: the UI\'s personal readers read user.ownAssistantPubkey (AC-4)', () => {
   const missing = PERSONAL_UI.filter((f) => !/\bownAssistantPubkey\b/.test(src(UI(f))));
   assert(missing.length === 0, `ADR 0003 Decision 4: these personal readers must read ownAssistantPubkey: ${show(missing)}`);
+});
+
+test('V6: in the personal readers, every read of user.assistantPubkey is the fallback after user.ownAssistantPubkey (review non-blocking 3)', () => {
+  // V1 is file-granular: one switched reader in a file passes it for every other. This checks each read.
+  // avatarMenuLinks.js is left out: mayCreateAssistant compares the two keys on purpose, and M1 runs it.
+  const bare = [];
+  for (const f of PERSONAL_UI.filter((x) => x !== 'config/avatarMenuLinks.js')) {
+    const s = src(UI(f));
+    const re = /\buser\s*(\?\.|\.)\s*assistantPubkey\b/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const before = s.slice(Math.max(0, m.index - 60), m.index);
+      if (!/\buser\s*(\?\.|\.)\s*ownAssistantPubkey\s*\|\|\s*$/.test(before)) {
+        bare.push(`${f}:${s.slice(0, m.index).split('\n').length}`);
+      }
+    }
+  }
+  assert(bare.length === 0, `ADR 0003 Decision 4: these personal reads take the work key, not the owner's own: ${show(bare)}`);
 });
 
 test('V2: the UI\'s authoring, scores and mixed readers don\'t read ownAssistantPubkey: they keep assistantPubkey, and so the SBA (AC-5, AC-6)', () => {

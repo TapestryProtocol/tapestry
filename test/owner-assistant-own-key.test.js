@@ -25,6 +25,14 @@
  *   U1      user-classification answers ownAssistantPubkey beside assistantPubkey (AC-4)
  *   M1      mayCreateAssistant offers the ask to an owner who hasn't asked, and not after (AC-2)
  *
+ * Round 1 (the review's blocking 1, and ADR 0003 Amendment 1):
+ *   S4, S5  storeRelayKeys keeps a valid createdAt; hasStoredFile tells a file from an empty slot, decrypting nothing
+ *   K6      a slot that doesn't read as a key reads as "not asked": the own lookups give the SBA
+ *   Q5..Q7  asking over an unreadable slot writes nothing and answers { unreadable: true }; adopting keeps createdAt;
+ *           nobody but the configured owner can ask
+ *   P5      provision-key answers 409 owner-key-unreadable, naming no key
+ *   U2      user-classification gives the own lookup the work key's pubkey (review non-blocking 2)
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS (the role, the lookups, the ask and the new fields don't exist).
  */
 
@@ -138,6 +146,55 @@ test('S3: getStoredRole reads the role from the outer envelope, null when there 
   assert(calls.length === 1, `only the outer envelope is decrypted, never privkey or nsec; decrypt ran ${calls.length} times`);
 });
 
+test('S4: storeRelayKeys keeps a valid createdAt it is given, and stamps now otherwise (ADR 0003 Amendment 1)', async () => {
+  const s = await store();
+  const then = '2025-03-04T05:06:07.000Z';
+  await quiet(() => s.open().storeRelayKeys(OWNER, { ...keypair(), createdAt: then }));
+  const kept = await quiet(() => s.open().getRelayKeys(OWNER));
+  assert(kept && kept.createdAt === then, `a valid ISO createdAt is carried through; got ${show(kept && kept.createdAt)}`);
+  for (const bad of [undefined, 'yesterday', 12345, '']) {
+    const before = Date.now();
+    await quiet(() => s.open().storeRelayKeys(CUST, { ...keypair(), createdAt: bad }));
+    const got = await quiet(() => s.open().getRelayKeys(CUST));
+    const at = Date.parse(got && got.createdAt);
+    assert(Number.isFinite(at) && at >= before - 1000 && at <= Date.now() + 1000, `createdAt ${show(bad)} is stamped now; got ${show(got && got.createdAt)}`);
+  }
+});
+
+test('S5: hasStoredFile says whether the account\'s file exists, readable or not, and decrypts nothing (ADR 0003 Amendment 1)', async () => {
+  const s = await store();
+  const st = s.open();
+  assert(typeof st.hasStoredFile === 'function', 'SecureKeyStorage must have hasStoredFile(account) (ADR 0003 Amendment 1)');
+  await quiet(() => unreadableSlot(s, 'other-master'));
+  const calls = [];
+  st.decrypt = () => { calls.push(1); throw new Error('hasStoredFile must not decrypt'); };
+  assert(await st.hasStoredFile(OWNER) === true, 'a file this master key can\'t read still exists');
+  assert(await st.hasStoredFile(CUST) === false, 'an empty slot has no file');
+  assert(calls.length === 0, `nothing is decrypted; decrypt ran ${calls.length} times`);
+});
+
+/**
+ * Put a file in the owner's slot that doesn't read as a key under the store's master key:
+ *   'other-master'  a key with the role, stored under another master key (the master key changed after the ask)
+ *   'not-json'      bytes that don't parse
+ *   'no-privkey'    a record that decrypts but holds no private key
+ */
+async function unreadableSlot(s, how) {
+  const { SecureKeyStorage } = require(SKS);
+  if (how === 'other-master') {
+    const other = new SecureKeyStorage({ storagePath: s.dir, masterKey: crypto.randomBytes(32).toString('hex'), storageType: 'encrypted-file' });
+    await other.storeRelayKeys(OWNER, { ...keypair(), role: ROLE });
+  } else if (how === 'not-json') {
+    fs.writeFileSync(slotFile(s), 'this is not a key file\n', { mode: 0o640 });
+  } else if (how === 'no-privkey') {
+    const k = keypair();
+    s.open().storeToEncryptedFile(OWNER, { pubkey: k.pubkey, npub: k.npub, createdAt: new Date().toISOString(), role: ROLE });
+  } else {
+    throw new Error(`unknown unreadable slot ${how}`);
+  }
+}
+const UNREADABLE = ['other-master', 'not-json', 'no-privkey'];
+
 // ── K: the lookups ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('K1: until the owner has asked, getOwnAssistantKeys gives the owner the SBA\'s key — even with a key already in the owner\'s slot (AC-1)', async () => {
@@ -195,6 +252,22 @@ test('K5: with no owner configured, nobody gets an own key — not even the pubk
     const got = await quiet(() => getOwnAssistantKeys(OWNER, depsFor(s, { owner })));
     assert(got === null || pk(got) === (await quiet(() => depsFor(s, { owner }).getAssistantKeys(OWNER))).pubkey,
       `owner configured as ${show(owner)}: the own lookup gives what getAssistantKeys gives, never the slot by its role; got ${show(pk(got))}`);
+  }
+});
+
+test('K6: an owner\'s slot that doesn\'t read as a key reads as "not asked", and the own lookups give the SBA (ADR 0003 Amendment 1)', async () => {
+  const { getOwnAssistantKeys, getOwnAssistantPubkeyFor, hasAskedForOwnAssistant } = ak();
+  assert(typeof hasAskedForOwnAssistant === 'function', `${rel(AK)} must export hasAskedForOwnAssistant`);
+  // The two real ways a slot stops reading: the master key changed, or the file broke. Both leave no readable role.
+  // ('no-privkey' keeps a readable role and can only be made by hand; Q5 covers it, where the ask refuses it.)
+  for (const how of ['other-master', 'not-json']) {
+    const s = await store();
+    await quiet(() => unreadableSlot(s, how));
+    const d = depsFor(s);
+    assert(await quiet(() => hasAskedForOwnAssistant(OWNER, d)) === false, `${how}: an unreadable slot is not an ask`);
+    const keys = await quiet(() => getOwnAssistantKeys(OWNER, d));
+    assert(pk(keys) === s.sba.pubkey, `${how}: getOwnAssistantKeys gives the SBA, the fail-safe side; got ${show(pk(keys))}`);
+    assert(await quiet(() => getOwnAssistantPubkeyFor(OWNER, d)) === s.sba.pubkey, `${how}: getOwnAssistantPubkeyFor gives the SBA`);
   }
 });
 
@@ -272,6 +345,59 @@ test('Q4: two asks at once mint one key: one is created, the other finds it', as
   const found = [a, b].filter((x) => x && x.exists);
   assert(created.length === 1 && found.length === 1 && created[0].keys.pubkey === found[0].keys.pubkey,
     `exactly one ask mints, and the other names that same key; got ${show([a, b].map((x) => x && { created: x.created, exists: x.exists, pubkey: x.keys && x.keys.pubkey }))}`);
+});
+
+test('Q5: asking over a slot file that doesn\'t read as a key writes nothing and says so: the old bytes survive (AC-3; ADR 0003 Amendment 1)', async () => {
+  const { askForOwnAssistant } = ak();
+  for (const how of UNREADABLE) {
+    const s = await store();
+    await quiet(() => unreadableSlot(s, how));
+    const before = fs.readFileSync(slotFile(s));
+    const sbaBytes = fs.readFileSync(path.join(s.dir, 'tapestry-assistant.json'));
+    const filesBefore = fs.readdirSync(s.dir).sort();
+    let out;
+    let threw = null;
+    try { out = await quiet(() => askForOwnAssistant(OWNER, depsFor(s))); } catch (err) { threw = err; }
+    assert(!threw, `${how}: the ask answers, it doesn't throw; threw ${threw && threw.message}`);
+    assert(out && out.unreadable === true && !out.created && !out.adopted && !out.exists && !out.keys,
+      `${how}: the answer is { unreadable: true } and names no key; got ${show(out && { unreadable: out.unreadable, created: out.created, adopted: out.adopted, exists: out.exists, keys: !!out.keys })}`);
+    assert(fs.readFileSync(slotFile(s)).equals(before), `${how}: the owner's slot is byte for byte as it was — nothing is minted over it`);
+    assert(fs.readFileSync(path.join(s.dir, 'tapestry-assistant.json')).equals(sbaBytes), `${how}: the SBA's slot is byte for byte as it was`);
+    assert(show(fs.readdirSync(s.dir).sort()) === show(filesBefore), `${how}: no file is added beside the slot, not even one set aside; found ${show(fs.readdirSync(s.dir))}`);
+    const left = fs.readdirSync(path.dirname(s.dir)).filter((f) => f !== 'secure-keys');
+    assert(left.length === 0, `${how}: no scratch folder is made or left; found ${show(left)}`);
+  }
+});
+
+test('Q6: adopting a key keeps the createdAt it was stored with (ADR 0003 Amendment 1)', async () => {
+  const { askForOwnAssistant } = ak();
+  const s = await store();
+  const then = '2024-01-02T03:04:05.000Z';
+  await quiet(() => s.open().storeRelayKeys(OWNER, { ...keypair(), createdAt: then }));
+  const out = await quiet(() => askForOwnAssistant(OWNER, depsFor(s)));
+  assert(out && out.adopted === true, `the key is adopted; got ${show(out && { adopted: out.adopted, created: out.created })}`);
+  const back = await quiet(() => s.open().getRelayKeys(OWNER));
+  assert(back && back.role === ROLE && back.createdAt === then, `the adopted key keeps its createdAt; got ${show(back && { role: back.role, createdAt: back.createdAt })}`);
+});
+
+test('Q7: nobody but the configured owner can ask, and a refused ask writes nothing (AC-2)', async () => {
+  const { askForOwnAssistant } = ak();
+  const cases = [
+    [CUST, OWNER, 'a customer asking with the owner configured'],
+    [OWNER, null, 'the owner\'s pubkey with no owner configured'],
+    [OWNER, 'unassigned', 'the owner\'s pubkey with the owner unassigned'],
+  ];
+  for (const [who, owner, label] of cases) {
+    const s = await store();
+    const filesBefore = fs.readdirSync(s.dir).sort();
+    let out;
+    let threw = null;
+    try { out = await quiet(() => askForOwnAssistant(who, depsFor(s, { owner }))); } catch (err) { threw = err; }
+    assert(threw || (out && !out.created && !out.adopted && !out.keys), `${label}: the ask is refused; got ${show(out && { created: out.created, adopted: out.adopted })}`);
+    assert(show(fs.readdirSync(s.dir).sort()) === show(filesBefore), `${label}: nothing is written; found ${show(fs.readdirSync(s.dir))}`);
+    const left = fs.readdirSync(path.dirname(s.dir)).filter((f) => f !== 'secure-keys');
+    assert(left.length === 0, `${label}: no scratch folder is made; found ${show(left)}`);
+  }
 });
 
 // ── P: the route ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -372,6 +498,20 @@ test('P4: the status route tells the owner whether they have asked for their own
   }
 });
 
+test('P5: provision-key answers 409 owner-key-unreadable when the owner\'s slot holds a key this instance can\'t read, naming no key (ADR 0003 Amendment 1)', async () => {
+  const asked = [];
+  await withAssistantApi({ askForOwnAssistant: async (who) => { asked.push(who); return { unreadable: true }; } }, async (api) => {
+    const res = response();
+    await quiet(() => api.handleProvisionAssistantKey(ownerSession(), res));
+    const b = res.body || {};
+    assert(show(asked) === show([OWNER]), `the owner's ask is asked about the session's pubkey; asked ${show(asked)}`);
+    assert(res.statusCode === 409 && b.success === false && b.code === 'owner-key-unreadable',
+      `an unreadable slot is refused 409 with code owner-key-unreadable; got ${res.statusCode} ${show(b)}`);
+    assert(typeof b.error === 'string' && /backup|restor/i.test(b.error), `the error says a backup restore repairs it; got ${show(b.error)}`);
+    assert(b.pubkey === undefined && b.npub === undefined, `no key is named, since none was read; got ${show(b)}`);
+  });
+});
+
 // ── U: the session ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('U1: user-classification answers ownAssistantPubkey beside assistantPubkey: the owner\'s own once asked, else the same key (AC-4)', async () => {
@@ -400,6 +540,40 @@ test('U1: user-classification answers ownAssistantPubkey beside assistantPubkey:
     assert(a.assistantPubkey === '5e'.repeat(32) && a.ownAssistantPubkey === a.assistantPubkey, `an admin: the two are the same; got ${show(a)}`);
     const v = await ask({});
     assert(v.classification === 'unauthenticated' && v.ownAssistantPubkey === null, `signed out: ownAssistantPubkey is null; got ${show(v)}`);
+  } finally {
+    if (saved.ak) require.cache[AK] = saved.ak; else delete require.cache[AK];
+    if (saved.c) require.cache[CLASSIFY] = saved.c; else delete require.cache[CLASSIFY];
+    if (hadConf) process.env.BRAINSTORM_CONF_PATH = savedConf; else delete process.env.BRAINSTORM_CONF_PATH;
+  }
+});
+
+test('U2: user-classification hands the own lookup the work key\'s pubkey, so it never reads a private key twice (review non-blocking 2)', async () => {
+  const WORK = '5e'.repeat(32);
+  const saved = { ak: require.cache[AK], c: require.cache[CLASSIFY] };
+  const hadConf = Object.prototype.hasOwnProperty.call(process.env, 'BRAINSTORM_CONF_PATH');
+  const savedConf = process.env.BRAINSTORM_CONF_PATH;
+  const conf = path.join(BASE, `conf-${n++}`);
+  fs.writeFileSync(conf, `export BRAINSTORM_OWNER_PUBKEY='${OWNER}'\nexport BRAINSTORM_ADMIN_PUBKEYS='${ADMIN}'\n`);
+  const given = [];
+  try {
+    process.env.BRAINSTORM_CONF_PATH = conf;
+    const real = require(AK);
+    require.cache[AK] = { id: AK, filename: AK, loaded: true, children: [], paths: [], exports: {
+      ...real,
+      getAssistantPubkeyFor: async (who) => (who === ADMIN ? WORK : null),
+      getOwnAssistantPubkeyFor: async (who, deps) => {
+        given.push({ who, fallback: deps && typeof deps.getAssistantPubkeyFor === 'function' ? await deps.getAssistantPubkeyFor(who) : 'none' });
+        return deps && typeof deps.getAssistantPubkeyFor === 'function' ? deps.getAssistantPubkeyFor(who) : null;
+      },
+    } };
+    delete require.cache[CLASSIFY];
+    const { handleGetUserClassification } = require(CLASSIFY);
+    const res = response();
+    await quiet(() => handleGetUserClassification({ session: { authenticated: true, pubkey: ADMIN } }, res));
+    const b = res.body || {};
+    assert(b.assistantPubkey === WORK && b.ownAssistantPubkey === WORK, `an admin: both fields name the work key; got ${show(b)}`);
+    assert(given.length === 1 && given[0].who === ADMIN && given[0].fallback === WORK,
+      `the own lookup is given { getAssistantPubkeyFor } answering the work key already looked up, as attention.js and setup/status.js do; got ${show(given)}`);
   } finally {
     if (saved.ak) require.cache[AK] = saved.ak; else delete require.cache[AK];
     if (saved.c) require.cache[CLASSIFY] = saved.c; else delete require.cache[CLASSIFY];
