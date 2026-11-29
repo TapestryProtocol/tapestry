@@ -446,6 +446,12 @@ const suites = [
   { file: 'owner-assistant-sba-routes.test.js' },
   { file: 'owner-assistant-sba-access.test.js' },
   { file: 'owner-assistant-sba-settings.test.js' },
+  // owner-assistant #5 (Loom G5.9.e, ADR owner-assistant/0005): every screen says which assistant it means — the words
+  // and the pure rules; the owner's public answer, the session's unreadable-slot flag and the refusal; and the screens,
+  // rendered in Node through test/helpers/jsxRender.js. Stack-free.
+  { file: 'owner-assistant-which-words.test.js' },
+  { file: 'owner-assistant-which-server.test.js' },
+  { file: 'owner-assistant-which-screens.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

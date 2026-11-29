@@ -43,6 +43,9 @@
  *       the box's styles wrap and cap its height (D14).                                            [AC-1, AC-2, AC-4]
  *   N3 and D4 are re-aimed: story 4 adds `raw` words and two helpers to the copy module, and the toggle is a fifth
  *   button. These FAIL until the helpers, the words and the toggle exist.
+ *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 3): D10 lets <Entries> carry the say prop, and D11
+ * accepts aria-label={say(….boxLabel)}. Both pass before and after.
  */
 
 const fs = require('fs');
@@ -598,7 +601,8 @@ test('D10 (story 4 AC-1; ADR 0003 sub-decision 5): the toggle sits in the publis
   const wrong = [];
   if (!/\brawTreasureMap\s*\(\s*answer\s*\)/.test(src)) wrong.push('no rawTreasureMap(answer): the toggle shows only for the found event');
   const toggle = card.indexOf('bs-selfmap-raw-toggle');
-  const entries = card.search(/<Entries\s+entries=\{selfEntries\}/);
+  // Re-aimed by owner-assistant #5 (ADR 0005 decision 3): the small parts get say as a prop, so Entries may carry others.
+  const entries = card.search(/<Entries\b[^>]*\bentries=\{selfEntries\}/);
   const state = card.search(/\{\s*stateLine\s*&&/);
   const actions = card.indexOf('bs-selfmap-actions');
   if (toggle < 0) wrong.push('no element with class bs-selfmap-raw-toggle in the published card');
@@ -629,7 +633,7 @@ test('D11 (story 4 AC-2, AC-4; ADR 0003 sub-decisions 4–5): closed on every lo
   else {
     for (const [re, what] of [
       [/id="bs-selfmap-raw-box"/, 'id="bs-selfmap-raw-box"'], [/className="bs-selfmap-raw-pre"/, 'className="bs-selfmap-raw-pre"'],
-      [/tabIndex=\{0\}/, 'tabIndex={0}'], [/role="region"/, 'role="region"'], [/aria-label=\{[^}]*boxLabel\s*\}/, 'aria-label={….boxLabel}'],
+      [/tabIndex=\{0\}/, 'tabIndex={0}'], [/role="region"/, 'role="region"'], [/aria-label=\{[^}]*boxLabel\s*\)?\s*\}/, 'aria-label={….boxLabel}'], // say(….boxLabel) on the SBA tab (owner-assistant #5)
     ]) if (!re.test(pre)) wrong.push(`the box has ${what}`);
   }
   if (!/\brawTreasureMapText\s*\(/.test(card)) wrong.push('the box shows rawTreasureMapText(…)');

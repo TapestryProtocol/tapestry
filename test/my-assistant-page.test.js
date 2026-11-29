@@ -27,6 +27,9 @@
  * that give B1, B11, B12 and B16 a CI-run counterpart. They pass against the code as it is, and each fails
  * against the defect story 4's review planted for its B-test.
  *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 4): W10's Owner half accepts the key-missing words
+ * drawn from WHICH_ASSISTANT_COPY.editor['sba-missing'] through profileEditorCase. It passes before and after.
+ *
  * Re-aimed by assistant-management #1 (ADR assistant-management/0001): /assistant became the Assistant Management
  * page, and this page — now headed "Edit Assistant Profile" — moved to /assistant/profile/edit
  * (ui/src/pages/assistant/EditProfile.jsx, component EditAssistantProfilePage). MY_ASSISTANT_PATH keeps its name at
@@ -609,8 +612,21 @@ test('W10: with no key, only someone who may create an assistant is offered "Cre
   assert(/function\s+AssistantProfileEditor\s*\(\s*\{[^}]*\bcanCreateAssistant\b/.test(src), 'the editor must take a canCreateAssistant prop (ADR 0004 § Implementation notes)');
   const create = renderedOnlyWhen(EDITOR, /Create my Tapestry Assistant key/, ['canCreateAssistant', 'props.canCreateAssistant']);
   assert(create.ok, `AC3/AC4: ${create.why}`);
+  // Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 4): the Owner's key-missing words moved out of the
+  // editor into WHICH_ASSISTANT_COPY.editor['sba-missing'] (ui/src/utils/whichAssistant.js), drawn for
+  // profileEditorCase's 'sba-missing', which only the Owner's page and the SBA tab get. While the words are typed into the
+  // editor they must stay behind status.isOwner, as before; once they have moved, the editor must draw them through the
+  // case. test/owner-assistant-which-words.test.js W4 pins who gets the case, and test/owner-assistant-which-screens.test.js
+  // E4 and E5 render it for the Owner and for an admin and a customer.
   const owner = renderedOnlyWhen(EDITOR, /key is missing/i, ['status.isOwner']);
-  assert(owner.ok, `AC4 (the Owner-copy fix): ${owner.why}`);
+  if (/is not in/.test(owner.why || '')) {
+    const which = codeOnly(safeRead(path.join(path.dirname(EDITOR), '../utils/whichAssistant.js')));
+    const moved = /\bprofileEditorCase\s*\(/.test(src) && /\bWHICH_ASSISTANT_COPY\.editor\b/.test(src)
+      && /['"]sba-missing['"]/.test(src) && /key is missing/i.test(which);
+    assert(moved, `AC4 (the Owner-copy fix): the key-missing words are neither in the editor behind status.isOwner nor drawn from WHICH_ASSISTANT_COPY.editor['sba-missing'] through profileEditorCase (ADR owner-assistant/0005 decision 4)`);
+  } else {
+    assert(owner.ok, `AC4 (the Owner-copy fix): ${owner.why}`);
+  }
 });
 
 test('W11: after creating the key the editor tells its host, so the rest of the app learns about the new assistant', () => {

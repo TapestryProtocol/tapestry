@@ -16,6 +16,7 @@ const { test, expect } = require('@playwright/test');
  *   B1 — signed out: the three steps as links, no marks, no progress, a sign-in line. [AC-1]
  *   B2 — signed in: the sign-in line never flashes while sign-in resolves.            [AC-1]
  *   B3 — all three done: done cards (not links), badges, sentences, 3 of 3, all set.  [AC-2, AC-4]
+ *        Re-aimed by owner-assistant #5 (story 5 AC-5): its owner is before the ask, so step 1 reads the SBA's sentence.
  *   B4 — mixed, and a Map naming another provider.                                   [AC-2, AC-4]
  *   B5 — the check still running, or failed: every step not done, 0 of 3.            [AC-4]
  *   B6 — a viewer with no assistant: steps 1 and 3 not done.                         [AC-2]
@@ -64,6 +65,8 @@ const STEPS = [
 const SIGNED_OUT_LINE = "Sign in to see which steps you've done.";
 const SIGN_IN_BUTTON = 'Sign in with nostr';
 const ACCOUNT_DONE = 'This instance holds your Tapestry Assistant.';
+// owner-assistant #5 (story 5 AC-5): step 1's done sentence for the owner before the ask, while the SBA acts for them.
+const ACCOUNT_DONE_SBA = "This instance's Second Brain Assistant acts for you, until you get a Tapestry Assistant of your own.";
 const ACTIVATE_DONE = 'Your Treasure Map names your Tapestry Assistant for your rank and followers scores.';
 const OTHER_PROVIDER = 'Your Treasure Map names another provider for your scores.';
 const ALL_SET = "You're all set!";
@@ -277,7 +280,9 @@ test.describe('/setup shows where you stand (setup-status-and-alert #1)', () => 
     await expect(main.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3');
     await expect(main.locator('a[href^="/setup/"]'), 'a done step is not a link').toHaveCount(0);
     for (const s of STEPS) await expect(main).toContainText(s.label);
-    for (const sentence of [ACCOUNT_DONE, '27 accounts followed.', ACTIVATE_DONE]) await expect(main).toContainText(sentence);
+    // Re-aimed by owner-assistant #5: OWNER_USER is the owner before the ask, so step 1 says the SBA acts for them.
+    for (const sentence of [ACCOUNT_DONE_SBA, '27 accounts followed.', ACTIVATE_DONE]) await expect(main).toContainText(sentence);
+    await expect(main.getByText(ACCOUNT_DONE, { exact: true }), 'not the sentence for someone holding their own').toHaveCount(0);
     await expect(main.getByText('Done', { exact: true }), 'one "Done" badge per step').toHaveCount(3);
     await expect(main).toContainText(ALL_SET);
     const text = await textOf(main);
