@@ -123,12 +123,27 @@ The second review found that blocking 1 was only half fixed. A press announces t
 | Blocking 1, AC-3: done from the press on | U9 (signed cases), U14 (pressed, with /setup refreshing to unanswered and to failed; kills R2-6), U15 (a failed press keeps the button), U16 (on load: done, not yet, not asked); U10 re-aimed (ActivateMove reports `onSigned`, and the page has the one done view) | surfaces |
 | Non-blocking 1: the details panel | E6 re-aimed (`localKeySet({ localPubkeys }).has(tag.pubkey)`; kills R2-12), E7 `localKeySet` | surfaces |
 | Non-blocking 2: the hand-over checks what it decides on | OA4 (a forged newer version here is not read; the claim stands) | `assistant-self-map-publish` |
-| The owner's addition, AC-9: the instance's-own-Map note | N1 renders My Assistant's Treasure Map panel with `instanceMap` true and false | surfaces |
+| The owner's addition, AC-9: the instance's-own-Map note | N1 renders My Assistant's Treasure Map panel where its assistant is the SBA (before the ask, the SBA tab) and where it is the owner's own; and with a check that threw, which never hides it (assistant-self-map ADR 0002 A1 item 5, its D9) | surfaces |
 
 **Round 2's seams:**
 - `activateView({ activate, user, signed })`: `'done'` whenever `signed`.
 - `SetupActivate` holds `signed` and passes `onSigned` to ActivateMove.
-- The note on `AssistantTreasureMap.jsx` reads the self-Map answer's `instanceMap`.
+- The note on `AssistantTreasureMap.jsx` reads the session, not the check: an owner on the SBA tab, or with `ownerAssistantState(user)` short of `'after-ask'`.
+
+## Round 3 (review round 3)
+
+The third review found where the placeholder still came from. `publishEverywhere` announces the signed Map right after the local write and only then waits for the outside relays. That announcement refreshes /setup while the press is still in flight, before the page knows it succeeded. Round 2's stand-ins held no state and announced nothing, so they couldn't show it. Round 3's stand-ins hold state as the real contexts do: /setup's answer and the session are each a state the page renders again on, and the publish sets /setup before it resolves.
+
+| Finding | Tests | File |
+|---|---|---|
+| Blocking 1: the move view holds while a press is in flight | U9 (in-flight and signed-out cases), U17 (mid-press, /setup refreshed to unanswered, failed and done: "Signing…", never the placeholder; then the done line) | surfaces |
+| Non-blocking 2: `signed` outlives sign-out | U18 | surfaces |
+| Non-blocking 3: the note's unreadable-slot case | N1 (gains it) | surfaces |
+| Non-blocking 1: this plan's stale lines on N1 and the note | corrected above | plan |
+
+**Round 3's seams:**
+- `activateView({ activate, user, signed, pressing })`: with someone signed in, `'done'` while `signed`, else `'move'` while `pressing`.
+- `SetupActivate` holds `pressing` and the last moving step, and ActivateMove reports `onPressing`.
 
 ## Census of `test/` for the shapes the ADR moves or adds
 

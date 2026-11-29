@@ -40,6 +40,13 @@
  *   N1     at the owner's request (round 2): My Assistant's Treasure Map says the instance's-own-Map note only when its
  *          assistant is the SBA, read from the session (so a check that threw doesn't hide it, as assistant-self-map
  *          ADR 0002 A1 item 5 and its D9 keep): before the ask, after it, on the SBA tab, and with a failed check.
+ * Round 3 (review round 3): the press's own publish announces the Map, and so refreshes /setup, while the outside
+ *   relays are still answering. The stand-ins here now hold state, as the real contexts do.
+ *   U9     gains the in-flight and signed-out cases.
+ *   U17    mid-press, with /setup refreshed to unanswered, failed and done before the publish resolves: the move view
+ *          with "Signing…", never the placeholder; then the done line.
+ *   U18    signing out after a press: no done line for nobody.
+ *   N1     gains the unreadable-slot case (their key slot can't be read: the page still acts on the SBA).
  *   The pure module is ui/src/pages/setup/moveScores.js: a name like activateMove.js collides with ActivateMove.jsx
  *          on a case-insensitive filesystem, where './ActivateMove' resolves to the .js first.
  * They FAIL until round 1 is built.
@@ -452,6 +459,13 @@ test('U9 (round 1, blocking 1): activateView — the move while moving; done for
   // Round 2: once a press has succeeded the page shows done, whatever /setup says while it is read again.
   const UNANSWERED = { done: false, pending: false, finished: false };
   const signed = [[UNANSWERED, ASKED, 'done'], [null, ASKED, 'done'], [{ moving: true, done: false }, ASKED, 'done']];
+  // Round 3: while a press is in flight the page stays the move, whatever /setup says; signed or pressing count only
+  // for someone signed in.
+  const pressing = [[UNANSWERED, ASKED, 'move'], [null, ASKED, 'move'], [{ ...UNANSWERED, finished: true, done: true }, ASKED, 'move']];
+  const wrongPressing = pressing.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user, pressing: true })]).filter((c) => c[2] !== c[3]);
+  assert(wrongPressing.length === 0, `pressing: got ${show(wrongPressing.map(([a, , want, got]) => ({ activate: a, want, got })))}`);
+  const signedOut = [activateView({ activate: UNANSWERED, user: null, signed: true }), activateView({ activate: UNANSWERED, user: null, pressing: true })];
+  assert(show(signedOut) === show(['unbuilt', 'unbuilt']), `signed out, neither counts; got ${show(signedOut)}`);
   const wrongSigned = signed.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user, signed: true })]).filter((c) => c[2] !== c[3]);
   assert(wrongSigned.length === 0, `signed: got ${show(wrongSigned.map(([a, , want, got]) => ({ activate: a, want, got })))}`);
   const wrong = cases.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user })]).filter((c) => c[2] !== c[3]);
@@ -644,14 +658,14 @@ const OWNER_NOTE = "Listing or removing your Assistant's duties changes only tho
  * My Assistant's Treasure Map panel for the owner: `own` their own key (SBA before the ask), `sbaTab` under the SBA's
  * target as its Settings tab gives it, and the self-Map answer's `instanceMap` (or a check that failed).
  */
-async function mapPanel({ own, sbaTab = false, instanceMap, failed = false }) {
+async function mapPanel({ own, sbaTab = false, instanceMap, failed = false, unreadable = false }) {
   const action = failed ? { finished: false, done: false, pending: false, reason: 'check-failed', mapFound: false, duties: [], shouldSay: [], published: null, current: null, instanceMap: false, selfMapOn: true } : {
     finished: true, done: false, current: false, selfMapOn: true, instanceMap,
     duties: [{ key: 'rank', lines: [{ key: '30382:rank', category: 'scores', status: 'offered', reason: 'live-unclaimed', relay: 'wss://r.example' }] }],
     shouldSay: [{ key: '30382:rank', relay: 'wss://r.example' }],
     published: { selfEntries: [], otherEntries: 2 },
   };
-  const user = { pubkey: OWNER, classification: 'owner', assistantPubkey: SBA, ownAssistantPubkey: own, profile: null, ownKeyUnreadable: false };
+  const user = { pubkey: OWNER, classification: 'owner', assistantPubkey: SBA, ownAssistantPubkey: own, profile: null, ownKeyUnreadable: unreadable };
   const env = jsxEnv({ stubs: (h) => ({
     'react-router-dom': { __esModule: true, Link: ({ to, children, className }) => h('a', { href: to, className }, children), useNavigate: () => () => {}, useLocation: () => ({ pathname: '/', search: '' }) },
     'context/AuthContext': { __esModule: true, useAuth: () => ({ user, loading: false, login: async () => {} }) },
@@ -686,9 +700,89 @@ test('N1 (round 2, at the owner\'s request, AC-9): the instance\'s-own-Map note 
   // On the SBA tab the panel says "the Second Brain Assistant" where My Assistant says "your Assistant" (G5.9.e).
   const SBA_NOTE = OWNER_NOTE.replace("your Assistant's", "the Second Brain Assistant's");
   if (!sbaTab.lines.includes(SBA_NOTE)) wrong.push(`the SBA tab: the note; lines ${show(sbaTab.lines)}`);
+  // Round 3 (review round 3, non-blocking 3): a key slot that can't be read leaves the owner on the SBA.
+  const unreadable = await mapPanel({ own: SBA, instanceMap: true, unreadable: true });
+  if (!unreadable.lines.includes(OWNER_NOTE)) wrong.push(`their key slot unreadable (still the SBA): the note; lines ${show(unreadable.lines)}`);
   const threw = await mapPanel({ own: SBA, failed: true });
   if (threw.buttons > 0 && !threw.lines.includes(OWNER_NOTE)) wrong.push(`before the ask, a check that threw: the note still shows beside the buttons (ADR assistant-self-map/0002 A1 item 5); lines ${show(threw.lines)}`);
   assert(wrong.length === 0, wrong.join('; '));
+});
+
+// ── round 3 (review round 3) ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The activate page with stand-ins that hold state, as the real contexts do: /setup's answer and the session are each
+ * a state the page renders again on, and the publish announces the signed Map (here: sets /setup to `midPress`) before
+ * it resolves, as publishEverywhere does after the local write while the outside relays answer.
+ */
+async function livePage({ midPress, user = ASKED }) {
+  let React = null;
+  const set = { setup: new Set(), auth: new Set() };
+  const push = (which, v) => { for (const f of set[which]) f(v); };
+  let open;
+  const relays = new Promise((r) => { open = r; });
+  const env = jsxEnv({ stubs: (h) => ({
+    'react-router-dom': { __esModule: true, Link: ({ to, children, className }) => h('a', { href: to, className }, children) },
+    'context/AuthContext': { __esModule: true, useAuth: () => { const [u, setU] = React.useState(user); set.auth.add(setU); return { user: u, loading: false, login: async () => {} }; } },
+    'context/SetupStatusContext': { __esModule: true, useSetupStatus: () => { const [v, setV] = React.useState(setupOf(MOVING)); set.setup.add(setV); return { ...v, refresh: () => {} }; } },
+    'components/TopBar': { __esModule: true, default: () => null },
+    'utils/signerGuard': { __esModule: true, getActiveSignerOrThrow: async () => OWNER, assertSignerMatches: () => {}, setSessionPubkey: () => {} },
+    'utils/nostrPublish': { __esModule: true, publishEverywhere: async () => { push('setup', midPress); await relays; return { local: { success: true }, external: { successes: [] } }; } },
+  }) });
+  React = env.React;
+  const mod = env.load(PLACEHOLDERS);
+  const savedFetch = globalThis.fetch;
+  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const savedWindow = globalThis.window;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { unsignedEvent: { kind: 10040, tags: [], content: '' }, relayPubkey: OWN } }) });
+  globalThis.window = { nostr: { signEvent: async (u) => ({ ...u, pubkey: OWNER, id: 'ee'.repeat(32), sig: '00'.repeat(64) }) } };
+  const restore = () => { globalThis.fetch = savedFetch; if (hadWindow) globalThis.window = savedWindow; else delete globalThis.window; };
+  await env.mount(env.h(mod.SetupActivate, {}));
+  return {
+    env, restore, open: () => open(), push,
+    read: () => jlines(env.tree),
+    signButton: () => jbuttons(env.tree).find((b) => [WORDS.button, WORDS.busy].includes(jtext(b).trim())),
+  };
+}
+
+test('U17 (round 3, blocking 1): mid-press — /setup refreshed by the press\'s own announcement, to unanswered, failed or done — the page stays the move with "Signing…", never the placeholder; then the done line', async () => {
+  const { ACTIVATE_STEP } = await esm(UI('pages/setup/steps.js'), 'the setup steps');
+  const wrong = [];
+  for (const [label, midPress] of [['unanswered', setupOf(UNANSWERED_STEP, 'checking')], ['failed', setupOf(UNANSWERED_STEP, 'failed')], ['done', setupOf(DONE)]]) {
+    const page = await livePage({ midPress });
+    try {
+      const b = page.signButton();
+      if (!b) { wrong.push(`${label}: no Sign button before the press`); continue; }
+      const pressed = b.props.onClick({ preventDefault() {}, stopPropagation() {}, target: {} });
+      await page.env.settle();
+      const during = page.read();
+      const busy = page.signButton();
+      if (during.includes(PLACEHOLDER_LINE)) wrong.push(`${label}, mid-press: never the placeholder; got ${show(during)}`);
+      if (!busy || jtext(busy).trim() !== WORDS.busy) wrong.push(`${label}, mid-press: the button reads "${WORDS.busy}"; got ${show(during)}`);
+      page.open();
+      await pressed;
+      await page.env.settle();
+      const after = page.read();
+      if (!after.includes(ACTIVATE_STEP.doneText) || after.includes(PLACEHOLDER_LINE) || page.signButton()) wrong.push(`${label}, after: the done line, no button; got ${show(after)}`);
+    } finally { page.restore(); }
+  }
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+test('U18 (round 3, non-blocking 2): after a press, signing out leaves no done line for nobody', async () => {
+  const { ACTIVATE_STEP } = await esm(UI('pages/setup/steps.js'), 'the setup steps');
+  const page = await livePage({ midPress: setupOf(UNANSWERED_STEP, 'checking') });
+  try {
+    const pressed = page.signButton().props.onClick({ preventDefault() {}, stopPropagation() {}, target: {} });
+    page.open();
+    await pressed;
+    await page.env.settle();
+    assert(page.read().includes(ACTIVATE_STEP.doneText), `signed: the done line first; got ${show(page.read())}`);
+    page.push('auth', null);
+    await page.env.settle();
+    const ls = page.read();
+    assert(!ls.includes(ACTIVATE_STEP.doneText), `signed out: no done line; got ${show(ls)}`);
+  } finally { page.restore(); }
 });
 
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────
