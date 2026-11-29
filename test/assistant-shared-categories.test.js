@@ -615,7 +615,9 @@ test('S4 (sentinel): this story stays read-only and session-shaped — the check
   if (/publishToRelays|signEvent|finalizeEvent|writeFile|child_process/.test(code)) wrong.push('the check writes, signs or spawns');
   if (/req\.(query|body|params)/.test(code)) wrong.push('the check reads the request');
   const att = codeOnly(safeRead(ATTENTION_MODULE));
-  if (!/checkTrustedContent\(\s*\{\s*viewer\s*,\s*assistantPubkey\s*\}/.test(att)) wrong.push('the handler no longer passes { viewer, assistantPubkey } from the session');
+  // Re-aimed by owner-assistant #2 (ADR owner-assistant/0003): the check is handed the session's viewer and the key that
+  // does their work and duties (`workPubkey`, the SBA's for the owner), never a request field.
+  if (!/checkTrustedContent\(\s*\{\s*viewer\s*,\s*assistantPubkey(\s*:\s*workPubkey)?\s*\}/.test(att)) wrong.push('the handler no longer passes { viewer, assistantPubkey } from the session');
   assert(wrong.length === 0, wrong.join('; '));
 });
 

@@ -246,7 +246,9 @@ test('S2: the first card publishes through the publisher\'s report-returning var
   for (const [re, what] of [
     [/\bpublishProfileTagAssertionWithReport\s*\(/, 'publishProfileTagAssertionWithReport(…)'],
     [/authorPubkey:\s*entry\.author/, "authorPubkey: entry.author (the definition's own author — identification-tags-authorship #1 AC-4)"],
-    [/targetPubkey:\s*user\.assistantPubkey/, "targetPubkey: user.assistantPubkey (the viewer's own Assistant)"],
+    // Re-aimed by owner-assistant #2 (ADR owner-assistant/0003): the viewer's own Assistant is ownAssistantPubkey, which
+    // for the owner who has asked is their own key, not the SBA.
+    [/targetPubkey:\s*\(?\s*user\.ownAssistantPubkey\b/, "targetPubkey: user.ownAssistantPubkey (the viewer's own Assistant)"],
     [/polarity:\s*1\b/, 'polarity: 1 (an apply)'], [/localTaPubkey:\s*taPubkey/, 'localTaPubkey: taPubkey (the runtime local z)'],
     [/\bdescribeTaggingPublish\s*\(/, 'describeTaggingPublish(…)'], [/\bPUBLISH_RELAYS\b/, 'PUBLISH_RELAYS handed to the report (the relays every tagging goes to)'],
     [/\brefresh\s*\(\s*\)/, 'refresh() after the press'], [/window\.nostr/, 'a window.nostr pre-flight (the no-extension line)'],
