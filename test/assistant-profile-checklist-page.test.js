@@ -310,13 +310,15 @@ test('D2: the page reads the one answer and draws the seven panels from the shar
   assert(wrong.length === 0, wrong.join('; '));
 });
 
-test('D3: a press reads /api/assistant/status for the viewer, composes with applyProfileFix, posts the one writer with { customerPubkey, content }, reports with relayLine and publishTone, and re-checks with refresh() (story 2 AC-4 … AC-6; ADR 0002 sub-decision 6)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the fixes read and post through the page's assistant
+// target, whose default is today's two endpoints, so the SBA's Settings page can reuse the panel.
+test('D3: a press reads its assistant target\'s status (/api/assistant/status by default) for the viewer, composes with applyProfileFix, posts the one writer through the target\'s publishProfile (/api/assistant/publish-profile by default) with { customerPubkey, content }, reports with relayLine and publishTone, and re-checks with refresh() (story 2 AC-4 … AC-6; ADR 0002 sub-decision 6)', () => {
   const src = codeOnly(safeRead(PAGE_FILE));
   const wrong = [];
   for (const [re, what] of [
-    [/\/api\/assistant\/status\?customerPubkey=/, 'GET /api/assistant/status?customerPubkey=…'],
+    [/\$\{\s*[\w$.?]*\bstatus\s*\}\?customerPubkey=/, 'GET ${…the target\'s status}?customerPubkey=…'],
     [/\bapplyProfileFix\s*\(/, 'applyProfileFix(…)'],
-    [/fetch\(\s*['"`]\/api\/assistant\/publish-profile['"`]/, "fetch('/api/assistant/publish-profile', …)"],
+    [/fetch\(\s*[^,)]*\bpublishProfile\b/, 'fetch(….publishProfile, …), the target\'s one writer'],
     [/method:\s*['"]POST['"]/, "method: 'POST'"],
     [/customerPubkey/, 'customerPubkey in the body'],
     [/\bdescribeProfilePublish\s*\(/, 'describeProfilePublish(…)'],
@@ -325,6 +327,10 @@ test('D3: a press reads /api/assistant/status for the viewer, composes with appl
     [/publish-default/, "the no-profile notice's publish-default fix"],
   ]) if (!re.test(src)) wrong.push(`no ${what}`);
   if (/\/api\/strfry\/publish|finalizeEvent|window\.nostr/.test(src)) wrong.push('fixes go through the one writer only — no other signer');
+  const target = codeOnly(safeRead(path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx')));
+  if (!/status\s*:\s*['"]\/api\/assistant\/status['"]/.test(target) || !/publishProfile\s*:\s*['"]\/api\/assistant\/publish-profile['"]/.test(target)) {
+    wrong.push('the target\'s default (ui/src/context/AssistantTargetContext.jsx) is today\'s status: \'/api/assistant/status\' and publishProfile: \'/api/assistant/publish-profile\'');
+  }
   assert(wrong.length === 0, wrong.join('; '));
 });
 

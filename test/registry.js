@@ -440,6 +440,12 @@ const suites = [
   // ask; and which readers follow it. Stack-free.
   { file: 'owner-assistant-own-key.test.js' },
   { file: 'owner-assistant-own-key-wiring.test.js' },
+  // owner-assistant #4 (Loom G5.9.d, ADR owner-assistant/0004): the SBA's own owner-only routes under /api/sba/, signing
+  // as the SBA; the route table, guard and document; and its Settings page built from My Assistant's parts. Stack-free;
+  // the access suite runs the real registration in a child (test/helpers/sbaRouteChain.js).
+  { file: 'owner-assistant-sba-routes.test.js' },
+  { file: 'owner-assistant-sba-access.test.js' },
+  { file: 'owner-assistant-sba-settings.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

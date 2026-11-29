@@ -232,12 +232,22 @@ test('D5: the page\'s own words have one home — none of § Copy\'s sentences i
   assert(retyped.length === 0, `retyped in the page: ${retyped.map(show).join('; ')}`);
 });
 
-test('D6 (AC-6 "The three pages, linked"): the page links to the Duty Menu page and to /treasure-map through their path constants, never retyped', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): "Links that lead to another My Assistant page come
+// from the target's paths", so the panel may link to the Duty Menu through paths.dutyMenu; the target's default then
+// takes it from the action entry or the path constant, never typed out.
+test('D6 (AC-6 "The three pages, linked"): the page links to the Duty Menu page and to /treasure-map through their path constants, never retyped — the Duty Menu through its assistant target\'s paths.dutyMenu, whose default is the Duty Menu page\'s own path constant', () => {
   const src = codeOnly(safeRead(PAGE));
   assert(src, `${rel(PAGE)} does not exist`);
   const wrong = [];
   if (!/\bMANAGE_TREASURE_MAP_PATH\b/.test(src)) wrong.push('/treasure-map through MANAGE_TREASURE_MAP_PATH (ui/src/config/avatarMenuLinks.js)');
-  if (!/ASSISTANT_MANAGEMENT_PATH\s*\}\s*\/duty-menu|['"]duty-menu['"]/.test(src)) wrong.push('the Duty Menu page through its action entry or `${ASSISTANT_MANAGEMENT_PATH}/duty-menu`');
+  const viaConstant = /ASSISTANT_MANAGEMENT_PATH\s*\}\s*\/duty-menu|['"]duty-menu['"]/.test(src);
+  const viaTarget = /\bpaths\b[\w$.?]*\.dutyMenu\b/.test(src);
+  if (!viaConstant && !viaTarget) wrong.push('the Duty Menu page through its action entry, `${ASSISTANT_MANAGEMENT_PATH}/duty-menu`, or the target\'s paths.dutyMenu');
+  if (viaTarget) {
+    const target = codeOnly(safeRead(path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx')));
+    if (!/ASSISTANT_MANAGEMENT_PATH\s*\}\s*\/duty-menu|['"]duty-menu['"]/.test(target)) wrong.push('the target\'s default paths.dutyMenu through the Duty Menu\'s action entry or `${ASSISTANT_MANAGEMENT_PATH}/duty-menu` (ui/src/context/AssistantTargetContext.jsx)');
+    if (/['"]\/assistant\/duty-menu['"]/.test(target)) wrong.push('a path typed out in the target\'s default');
+  }
   if (/['"]\/treasure-map['"]|['"]\/assistant\/duty-menu['"]/.test(src)) wrong.push('a path typed out');
   assert(wrong.length === 0, wrong.join('; '));
 });

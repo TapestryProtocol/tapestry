@@ -29,6 +29,12 @@
  * to /assistant/profile/edit and is called "the Edit Assistant Profile page". The refusals must now point there,
  * and the legacy panels must link there; a literal '/assistant' would open the Assistant Management hub. G1, P2,
  * P4, P5 and W4 fail until the refusals and the panels follow the page.
+ *
+ * Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 3 and 5): the one writer has two mounts of one
+ * handler, /api/assistant/publish-profile for the session's own assistant and /api/sba/publish-profile, owner-only, for
+ * the SBA. The editor and the checklist post to their assistant target's publishProfile, so each endpoint's string has
+ * one home: the target's default (ui/src/context/AssistantTargetContext.jsx) and the SBA's page
+ * (ui/src/pages/settings/SbaSettings.jsx). W5 and W6 fail until the two pages read the target.
  */
 
 const fs = require('fs');
@@ -43,6 +49,9 @@ const KEYS_MOD = require.resolve(path.join(REPO, 'src/utils/assistantKeys.js'));
 const BRAIN_MOD = require.resolve(path.join(REPO, 'src/api/strfry/tapestryBrainWrite.js'));
 const DASHBOARD = path.join(REPO, 'ui/src/pages/Dashboard.jsx');
 const EDITOR = path.join(REPO, 'ui/src/components/AssistantProfileEditor.jsx');
+// owner-assistant #4 (ADR owner-assistant/0004 decision 3): the endpoints' homes, the own target's default and the SBA's page.
+const TARGET = path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx');
+const SBA_PAGE = path.join(REPO, 'ui/src/pages/settings/SbaSettings.jsx');
 const UI_SRC = path.join(REPO, 'ui/src');
 const PUBLIC_DIR = path.join(REPO, 'public');
 const LEGACY = {
@@ -639,29 +648,35 @@ function filesUnder(dir, re, skip = []) {
   return out;
 }
 
-test('W5: in the app, two pages post to /api/assistant/publish-profile — the My Assistant page\'s editor and, since assistant-profile-checklist #2 (ADR 0002), the checklist\'s one-click fixes; nothing else under ui/src or public/ does (the April build in public/kg aside: OPEN.md #68, and the server refuses its kind 0)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 3 and 5): the two pages still post a profile, and
+// nothing else does; each now posts to its assistant target's publishProfile, and each endpoint's string has one home.
+test('W5: in the app, two pages post an assistant\'s profile — the editor and the checklist\'s one-click fixes, each to its assistant target\'s publishProfile; /api/assistant/publish-profile is named only by the target\'s default and /api/sba/publish-profile only by the SBA\'s page; nothing else under ui/src or public/ names either (the April build in public/kg aside: OPEN.md #68, and the server refuses its kind 0)', () => {
   const candidates = [
     ...filesUnder(UI_SRC, /\.(jsx?|mjs)$/),
     ...filesUnder(PUBLIC_DIR, /\.(html?|jsx?|mjs)$/, [path.join(PUBLIC_DIR, 'kg')]),
   ];
-  const posters = candidates
-    .filter((f) => {
-      const src = /\.html?$/.test(f) ? safeRead(f).replace(/<!--[\s\S]*?-->/g, '') : codeOnly(safeRead(f));
-      return src.includes('/api/assistant/publish-profile');
-    })
-    .map(rel)
-    .sort();
+  const srcOf = (f) => (/\.html?$/.test(f) ? safeRead(f).replace(/<!--[\s\S]*?-->/g, '') : codeOnly(safeRead(f)));
+  const naming = (route) => candidates.filter((f) => srcOf(f).includes(route)).map(rel).sort();
+  const posters = candidates.filter((f) => /fetch\(\s*[^,)]*\bpublishProfile\b/.test(srcOf(f))).map(rel).sort();
   const allowed = [rel(EDITOR), 'ui/src/pages/assistant/ProfileChecklist.jsx'].sort();
   assert(j(posters) === j(allowed),
-    `AC1 + AC2 + AC3 — one writer: expected only ${j(allowed)} to post publish-profile — got ${j(posters)}`);
+    `AC1 + AC2 + AC3 — one writer: expected only ${j(allowed)} to post a profile, to their target's publishProfile — got ${j(posters)}`);
+  assert(j(naming('/api/assistant/publish-profile')) === j([rel(TARGET)]),
+    `the own target's default is the one home of /api/assistant/publish-profile (ADR owner-assistant/0004 decision 3) — named by ${j(naming('/api/assistant/publish-profile'))}`);
+  assert(j(naming('/api/sba/publish-profile')) === j([rel(SBA_PAGE)]),
+    `the SBA's page is the one home of /api/sba/publish-profile (ADR owner-assistant/0004 decision 5) — named by ${j(naming('/api/sba/publish-profile'))}`);
 });
 
-test('W6: the one writer sends what the server now requires — the signed-in person\'s own pubkey, and the form as content (guard)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): publish() posts to the target's publishProfile,
+// whose default is /api/assistant/publish-profile; what it sends is unchanged.
+test('W6: the one writer sends what the server now requires — the signed-in person\'s own pubkey, and the form as content — to its target\'s publishProfile, which for the person\'s own assistant is /api/assistant/publish-profile', () => {
   const publishFn = declarationOf(parse(EDITOR), 'publish');
   const body = publishFn ? norm(codeOnly(publishFn.getText())) : '';
   assert(body, 'AssistantProfileEditor.jsx has no publish()');
-  assert(body.includes("fetch('/api/assistant/publish-profile'") || body.includes('fetch("/api/assistant/publish-profile"'),
-    'publish() posts /api/assistant/publish-profile');
+  assert(/fetch\([^,)]*\bpublishProfile\b/.test(body),
+    `publish() posts to its assistant target's publishProfile (ADR owner-assistant/0004 decision 3) — got ${body.slice(0, 200)}`);
+  assert(/publishProfile\s*:\s*['"]\/api\/assistant\/publish-profile['"]/.test(codeOnly(safeRead(TARGET))),
+    `the own target's default publishProfile is '/api/assistant/publish-profile' (${rel(TARGET)})`);
   assert(/JSON\.stringify\(\{customerPubkey,content:form\}\)/.test(body),
     `ADR 0005 sub-decision 1: the page's publish is { customerPubkey, content: form } — a publish without content is now refused (400) — got ${body.slice(0, 400)}`);
 });

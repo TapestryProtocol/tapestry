@@ -999,13 +999,21 @@ test('S5 (ADR § Implementation notes 7): src/api/openapi.yaml\'s /api/assistant
   assert(wrong.length === 0, wrong.join('; '));
 });
 
-test('S6 (ADR sub-decision 10; re-aimed by assistant-self-map #2, ADR 0002 sub-decision 5): the answer rides GET /api/assistant/attention, still PUBLIC_READ; the only self-Map route in routeAccess.js is story 2\'s POST /api/assistant/self-map, open to a signed-in person', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 1): the SBA's own press, POST /api/sba/self-map, joins
+// the table, owner-only; story 2's stays the one a signed-in person may use.
+test('S6 (ADR sub-decision 10; re-aimed by assistant-self-map #2, ADR 0002 sub-decision 5, and owner-assistant #4): the answer rides GET /api/assistant/attention, still PUBLIC_READ; the self-Map routes in routeAccess.js are story 2\'s POST /api/assistant/self-map, open to a signed-in person, and the SBA\'s POST /api/sba/self-map, owner-only', () => {
   const src = codeOnly(safeRead(path.join(REPO, 'src/middleware/routeAccess.js')));
+  const SBA_PRESS = 'POST /api/sba/self-map';
   const wrong = [];
   if (!/['"]GET \/api\/assistant\/attention['"]\s*:\s*PUBLIC_READ/.test(src)) wrong.push('GET /api/assistant/attention stays PUBLIC_READ');
   const named = (src.match(/['"](?:GET|POST|PUT|PATCH|DELETE) \/[^'"]*(?:self-?map|treasure-map\/publish)[^'"]*['"]/gi) || []).map((m) => m.slice(1, -1));
-  if (show(named) !== show([SM.PRESS.routeKey])) wrong.push(`the one self-Map route is ${SM.PRESS.routeKey}, got ${show(named)}`);
+  const want = [SM.PRESS.routeKey, SBA_PRESS].sort();
+  if (show(named.slice().sort()) !== show(want)) wrong.push(`the self-Map routes are ${show(want)}, got ${show(named)}`);
   if (!new RegExp(`['"]${SM.PRESS.routeKey.replace(/\//g, '\\/')}['"]\\s*:\\s*allow\\(\\s*['"]signed-in['"]`).test(src)) wrong.push(`${SM.PRESS.routeKey} is allow('signed-in', …)`);
+  const tablePath = path.join(REPO, 'src/middleware/routeAccess.js');
+  delete require.cache[require.resolve(tablePath)];
+  const entry = require(tablePath).ROUTE_ACCESS[SBA_PRESS];
+  if (!entry || entry.access !== 'owner-only' || entry.kind !== 'action') wrong.push(`${SBA_PRESS} is an owner-only action (ADR owner-assistant/0004 decision 1), got ${show(entry)}`);
   assert(wrong.length === 0, wrong.join('; '));
 });
 

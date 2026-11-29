@@ -539,13 +539,17 @@ test('W2: the old address /tapestry/settings/assistant redirects to the editor, 
     'the Settings page\'s own { path: \'assistant\' } child must go: it scores the same as the flat redirect (35), so which one matches would depend on array order');
 });
 
-test('W3: the profile editor has one host — only the My Assistant page imports AssistantProfileEditor; neither Settings area does', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 3 and 4): the one editor gains a second host, the
+// SBA's owner-only Settings page, which edits the SBA's profile through its assistant target. It is still one editor, and
+// the Settings page itself, and every other Settings area, holds none.
+test('W3: the profile editor is one component with two hosts — the My Assistant page, for the person\'s own assistant, and the SBA\'s owner-only Settings page (ADR owner-assistant/0004); no other Settings area imports it', () => {
   const importers = jsFilesUnder(UI_SRC)
     .filter((f) => /import\s+\w+\s+from\s+['"][^'"]*\/AssistantProfileEditor(?:\.jsx)?['"]/.test(codeOnly(safeRead(f))))
     .map(rel)
     .sort();
-  assert(j(importers) === j([rel(PAGE)]),
-    `AC2 ("neither Settings area offers an editor of its own"): expected exactly [${rel(PAGE)}], got ${j(importers)}`);
+  const want = [rel(PAGE), 'ui/src/pages/settings/SbaSettings.jsx'].sort();
+  assert(j(importers) === j(want),
+    `AC2 ("neither Settings area offers an editor of its own"), with the SBA's page the one Settings host of the one editor: expected exactly ${j(want)}, got ${j(importers)}`);
 });
 
 test('W4: the "Edit Assistant profile" banner on the assistant\'s own profile page links to the My Assistant page', () => {

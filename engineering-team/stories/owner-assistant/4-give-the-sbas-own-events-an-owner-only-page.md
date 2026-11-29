@@ -80,5 +80,5 @@ None open for the owner. The owner chose where the page lives and how much it do
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), [0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) and [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)
 - Loom task: G5.9.d (split out in memo 142 on G5.9.b)
 - ADR: [owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [4-give-the-sbas-own-events-an-owner-only-page.test-plan.md](./4-give-the-sbas-own-events-an-owner-only-page.test-plan.md)
 - Review: (filled in after Review phase)
