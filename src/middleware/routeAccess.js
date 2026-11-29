@@ -10,7 +10,8 @@
  *   access  'public'      anyone
  *           'signed-in'   any verified session, and the owner's side
  *           'owner'       the owner's side: the owner, admins and direct-local callers
- *           'owner-only'  the owner and direct-local callers (none today: admins equal the owner, ADR 0005 Decision 4)
+ *           'owner-only'  the owner and direct-local callers (admins equal the owner, ADR 0005 Decision 4); the
+ *                         /api/sba/ routes, whose guard refuses direct-local callers too (ADR owner-assistant/0004)
  *   kind    'read'        changes nothing and starts no heavy work
  *           'action'      changes something the instance keeps, or starts heavy work, whatever the HTTP method
  *   why     required on every action open to 'public' or 'signed-in'. Those entries ARE the allowlist (story AC-4):
@@ -41,6 +42,8 @@ const KEY_RE = /^(GET|HEAD|POST|PUT|PATCH|DELETE|USE) \/\S*$/;
 const PUBLIC_READ = Object.freeze({ access: 'public', kind: 'read' });
 const OWNER_READ = Object.freeze({ access: 'owner', kind: 'read' });
 const OWNER_ACTION = Object.freeze({ access: 'owner', kind: 'action' });
+const OWNER_ONLY_READ = Object.freeze({ access: 'owner-only', kind: 'read' });
+const OWNER_ONLY_ACTION = Object.freeze({ access: 'owner-only', kind: 'action' });
 /** An allowlist entry: an action opened to `access` ('public' or 'signed-in'), with the reason. */
 const allow = (access, why) => Object.freeze({ access, kind: 'action', why });
 
@@ -366,6 +369,13 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/restore/upload': OWNER_ACTION,
   'POST /api/run-script': OWNER_ACTION,
   'POST /api/run-task': OWNER_ACTION,
+  // The SBA's own events, from the owner's Settings: the owner's alone (owner-assistant #4, ADR owner-assistant/0004).
+  'GET /api/sba/attention': OWNER_ONLY_READ,
+  'POST /api/sba/duty-menu/publish': OWNER_ONLY_ACTION,
+  'POST /api/sba/outbox-relays/publish': OWNER_ONLY_ACTION,
+  'POST /api/sba/publish-profile': OWNER_ONLY_ACTION,
+  'POST /api/sba/self-map': OWNER_ONLY_ACTION,
+  'GET /api/sba/status': OWNER_ONLY_READ,
   'POST /api/scheduled-tasks/create': OWNER_ACTION,
   'POST /api/scheduled-tasks/delete': OWNER_ACTION,
   'GET /api/scheduled-tasks/history': PUBLIC_READ,

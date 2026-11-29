@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { stampMyPicture, storeStampedAvatar } from '../utils/stampedAvatar';
+import { useAssistantTarget } from '../context/AssistantTargetContext';
 
 // Story 2's branded image, served from the instance root — for the in-app preview
 // only. The picture VALUE the editor offers is always the server's absolute
@@ -78,8 +79,10 @@ function pickFields(source) {
 }
 
 /**
- * The one assistant profile editor, hosted by the Edit Assistant Profile page only (assistant-profile #4, ADR 0004;
- * that page moved to /assistant/profile/edit with assistant-management #1).
+ * The one assistant profile editor, hosted by the Edit Assistant Profile page (assistant-profile #4, ADR 0004; that
+ * page moved to /assistant/profile/edit with assistant-management #1) and, for the SBA, by its owner-only Settings
+ * page. It reads and publishes through its assistant target (ADR owner-assistant/0004 decision 3), and offers the ask
+ * for a Tapestry Assistant of one's own only for the person's own.
  *
  * @param {object} props
  * @param {string} props.customerPubkey - the signed-in person, whose own assistant this edits
@@ -88,6 +91,8 @@ function pickFields(source) {
  * @param {() => void} [props.onAssistantCreated] - called once a new assistant key exists
  */
 export default function AssistantProfileEditor({ customerPubkey, canCreateAssistant = false, onAssistantCreated }) {
+  const target = useAssistantTarget();
+  const { api } = target;
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -108,7 +113,7 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/assistant/status?customerPubkey=${customerPubkey}`);
+      const res = await fetch(`${api.status}?customerPubkey=${customerPubkey}`);
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to load assistant status');
       setStatus(data);
@@ -120,7 +125,7 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
     } finally {
       setLoading(false);
     }
-  }, [customerPubkey]);
+  }, [customerPubkey, api.status]);
 
   useEffect(() => { loadStatus(); }, [loadStatus]);
 
@@ -239,7 +244,7 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
     setPublishing(true);
     setPublishResult(null);
     try {
-      const res = await fetch('/api/assistant/publish-profile', {
+      const res = await fetch(api.publishProfile, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customerPubkey, content: form }),
@@ -345,8 +350,9 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
       </div>
 
       {/* The Owner may ask for a Tapestry Assistant of their own, apart from the instance's SBA, until they have
-          (ADR owner-assistant/0003). The server mints one in the owner's own slot, or adopts a key already there. */}
-      {status.isOwner && status.ownAssistantAsked === false && canCreateAssistant && (
+          (ADR owner-assistant/0003). The server mints one in the owner's own slot, or adopts a key already there.
+          Never on the SBA's own page: the ask is about the person's own (ADR owner-assistant/0004 decision 3). */}
+      {target.which === 'own' && status.isOwner && status.ownAssistantAsked === false && canCreateAssistant && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '0.75rem', border: '1px solid', borderColor: 'var(--bsp-border, var(--border, #444))', borderRadius: '6px' }}>
           <p style={{ margin: 0, fontSize: '0.85rem' }}>
             This assistant is the instance's own. You can have a Tapestry Assistant of your own as well: your

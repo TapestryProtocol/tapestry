@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { useAuth } from '../../context/AuthContext';
 import { useAssistantAttention } from '../../context/AssistantAttentionContext';
+import { useAssistantTarget } from '../../context/AssistantTargetContext';
 import { ASSISTANT_MANAGEMENT_PATH, MANAGE_TREASURE_MAP_PATH } from '../../config/avatarMenuLinks';
 import { setAssistantSelfMap } from '../../utils/setAssistantSelfMap';
 // publishTone is the report's tone rule, not a publish: named apart, as on the Duty Menu page.
@@ -48,8 +49,6 @@ const ACTION_KEY = 'treasure-map';
 /** The press's refusals: nothing changed, so the answer is not asked for again (ADR 0002 Amendment 1 item 3). */
 const REFUSALS = ['not-signed-in', 'bad-request', 'no-assistant', 'not-read'];
 const ACTION = ASSISTANT_ACTIONS.find((a) => a.key === ACTION_KEY);
-const DUTY_MENU = ASSISTANT_ACTIONS.find((a) => a.key === 'duty-menu');
-const DUTY_MENU_PATH = DUTY_MENU ? DUTY_MENU.path : `${ASSISTANT_MANAGEMENT_PATH}/duty-menu`;
 const NONE = [];
 
 /** What a duties line says after its key: the status word and its relay or reason, or that it is given elsewhere. */
@@ -126,12 +125,16 @@ function Entries({ entries }) {
   );
 }
 
-export default function AssistantTreasureMapPage() {
-  const { user, loading, login } = useAuth();
+/**
+ * The page's three panels and its lines, for its assistant target (ADR owner-assistant/0004 decision 3): the person's
+ * own here, the SBA's on its Settings page, where the Duty Menu link leads to that page's own section. Nothing without
+ * an assistant.
+ */
+export function TreasureMapPanel() {
+  const { user, loading } = useAuth();
+  const target = useAssistantTarget();
   const attention = useAssistantAttention();
-  const signedIn = !loading && !!user;
-  const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
+  const hasAssistant = !loading && !!user && target.hasAssistant;
 
   const answer = attention.answered ? attention.actions[ACTION_KEY] || null : null;
   // An unfinished check shows only its reason: its duties may be part-read, and an empty list would read as "no duties".
@@ -165,7 +168,7 @@ export default function AssistantTreasureMapPage() {
     // Ask again after every press but a refusal: a 500, or a request that never answered, may have changed the choice.
     let changedNothing = false;
     try {
-      const data = await setAssistantSelfMap(on);
+      const data = await setAssistantSelfMap(on, target.api.selfMap);
       if (data.success !== true) {
         changedNothing = REFUSALS.includes(data.code);
         setNotice(data.error || SELF_MAP_COPY.press.requestFailed);
@@ -192,6 +195,121 @@ export default function AssistantTreasureMapPage() {
   else if (!finished) line = couldNotCheckLine(answer.reason);
   else if (selfEntries.length === 0) line = SELF_MAP_COPY.none;
 
+  if (!hasAssistant) return null;
+  return (
+    <>
+      <section className="bs-idtags-card" aria-labelledby="bs-selfmap-duties">
+        <span className="bs-idtags-card-marker" aria-hidden="true" />
+        <div className="bs-idtags-card-body">
+          <div className="bs-idtags-card-head">
+            <h2 id="bs-selfmap-duties" className="bs-idtags-card-title">{SELF_MAP_COPY.dutiesHeading}</h2>
+          </div>
+          <p className="bs-outbox-note">{SELF_MAP_COPY.dutiesExplainer}</p>
+          {finished && (duties.length > 0
+            ? <DutyLines duties={duties} />
+            : (
+              <p className="bs-outbox-note">
+                {SELF_MAP_COPY.noDuties}{' '}
+                <Link to={MANAGE_TREASURE_MAP_PATH}>{SELF_MAP_COPY.yourTreasureMap}</Link>
+              </p>
+            ))}
+        </div>
+      </section>
+
+      <section className="bs-idtags-card" aria-labelledby="bs-selfmap-should">
+        <span className="bs-idtags-card-marker" aria-hidden="true" />
+        <div className="bs-idtags-card-body">
+          <div className="bs-idtags-card-head">
+            <h2 id="bs-selfmap-should" className="bs-idtags-card-title">{SELF_MAP_COPY.shouldHeading}</h2>
+          </div>
+          <p className="bs-outbox-note">{SELF_MAP_COPY.shouldExplainer}</p>
+          {finished && (shouldSay.length > 0
+            ? <Entries entries={shouldSay} />
+            : <p className="bs-outbox-note">{SELF_MAP_COPY.shouldEmpty}</p>)}
+        </div>
+      </section>
+
+      <section className={`bs-idtags-card${marked ? ' is-marked' : ''}${isDone ? ' is-done' : ''}`} aria-labelledby="bs-selfmap-published">
+        <span className="bs-idtags-card-marker" aria-hidden="true">{isDone ? '✓' : marked ? '!' : ''}</span>
+        <div className="bs-idtags-card-body">
+          <div className="bs-idtags-card-head">
+            <h2 id="bs-selfmap-published" className="bs-idtags-card-title">
+              {marked && <span className="bs-sr-only">{ASSISTANT_COPY.needsAttentionSrPrefix}</span>}
+              {isDone && <span className="bs-sr-only">{ASSISTANT_COPY.doneSrPrefix}</span>}
+              {SELF_MAP_COPY.publishedHeading}
+            </h2>
+            {marked && <span className="bs-setup-step-badge" aria-hidden="true">{ASSISTANT_COPY.needsAttention}</span>}
+            {isDone && <span className="bs-setup-step-badge is-done" aria-hidden="true">{ASSISTANT_COPY.done}</span>}
+          </div>
+          {line && <p className="bs-outbox-note">{line}</p>}
+          {selfEntries.length > 0 && <Entries entries={selfEntries} />}
+          {rawEvent && (
+            <div className="bs-selfmap-raw">
+              <button
+                type="button"
+                className="bs-selfmap-raw-toggle"
+                aria-expanded={rawOpen ? 'true' : 'false'}
+                aria-controls="bs-selfmap-raw-box"
+                onClick={() => setRawOpen(!rawOpen)}
+              >
+                <span aria-hidden="true">{rawOpen ? raw.openMark : raw.closedMark}</span>{' '}{rawOpen ? raw.hide : raw.show}
+              </button>
+              {rawOpen && (
+                <pre id="bs-selfmap-raw-box" className="bs-selfmap-raw-pre" tabIndex={0} role="region" aria-label={raw.boxLabel}>
+                  {rawTreasureMapText(rawEvent)}
+                </pre>
+              )}
+            </div>
+          )}
+          {stateLine && <p className="bs-outbox-note">{stateLine}</p>}
+          {anyButton && user.classification === 'owner' && <p className="bs-outbox-note">{SELF_MAP_COPY.ownerNote}</p>}
+          {anyButton && (
+            <div className="bs-idtags-actions bs-selfmap-actions">
+              {buttons.turnOn && (
+                <button type="button" className="bs-idtags-publish" disabled={pressing !== null} onClick={() => onPress('on', true)}>
+                  {label('on', SELF_MAP_COPY.press.turnOn)}
+                </button>
+              )}
+              {buttons.update.shown && (
+                <button type="button" className="bs-idtags-publish" disabled={pressing !== null || !buttons.update.enabled} onClick={() => onPress('update', true)}>
+                  {label('update', SELF_MAP_COPY.press.update)}
+                </button>
+              )}
+              {buttons.turnOff && (
+                <button type="button" className="bs-idtags-publish" disabled={pressing !== null} onClick={() => onPress('off', false)}>
+                  {label('off', SELF_MAP_COPY.press.turnOff)}
+                </button>
+              )}
+            </div>
+          )}
+          {notice && <div className="bs-idtags-result is-error"><span aria-hidden="true">{TONE_ICON.error}</span><span>{notice}</span></div>}
+          {result && result.info && <div className="bs-idtags-result is-info"><span aria-hidden="true">{TONE_ICON.info}</span><span>{result.info}</span></div>}
+          {result && result.report && <Report report={result.report} off={result.off} />}
+        </div>
+      </section>
+
+      {status && <p className="bs-idtags-description">{status}</p>}
+      <p className="bs-outbox-note">
+        {SELF_MAP_COPY.links.dutyMenuLead}{' '}
+        <Link to={target.paths.dutyMenu}>{SELF_MAP_COPY.links.dutyMenu}</Link>
+      </p>
+      <p className="bs-outbox-note">
+        {SELF_MAP_COPY.links.treasureMapLead}{' '}
+        <Link to={MANAGE_TREASURE_MAP_PATH}>{SELF_MAP_COPY.links.treasureMap}</Link>
+      </p>
+      {ownerLine && <p className="bs-outbox-note">{ownerLine}</p>}
+      <p className="bs-outbox-note">{SELF_MAP_COPY.publicLine}</p>
+    </>
+  );
+}
+
+export default function AssistantTreasureMapPage() {
+  const { user, loading, login } = useAuth();
+  const target = useAssistantTarget();
+  const signedIn = !loading && !!user;
+  const signedOut = !loading && !user;
+  const hasAssistant = signedIn && target.hasAssistant;
+
   return (
     <div className="bsp-page">
       <TopBar />
@@ -217,111 +335,7 @@ export default function AssistantTreasureMapPage() {
           </div>
         )}
 
-        {hasAssistant && (
-          <>
-            <section className="bs-idtags-card" aria-labelledby="bs-selfmap-duties">
-              <span className="bs-idtags-card-marker" aria-hidden="true" />
-              <div className="bs-idtags-card-body">
-                <div className="bs-idtags-card-head">
-                  <h2 id="bs-selfmap-duties" className="bs-idtags-card-title">{SELF_MAP_COPY.dutiesHeading}</h2>
-                </div>
-                <p className="bs-outbox-note">{SELF_MAP_COPY.dutiesExplainer}</p>
-                {finished && (duties.length > 0
-                  ? <DutyLines duties={duties} />
-                  : (
-                    <p className="bs-outbox-note">
-                      {SELF_MAP_COPY.noDuties}{' '}
-                      <Link to={MANAGE_TREASURE_MAP_PATH}>{SELF_MAP_COPY.yourTreasureMap}</Link>
-                    </p>
-                  ))}
-              </div>
-            </section>
-
-            <section className="bs-idtags-card" aria-labelledby="bs-selfmap-should">
-              <span className="bs-idtags-card-marker" aria-hidden="true" />
-              <div className="bs-idtags-card-body">
-                <div className="bs-idtags-card-head">
-                  <h2 id="bs-selfmap-should" className="bs-idtags-card-title">{SELF_MAP_COPY.shouldHeading}</h2>
-                </div>
-                <p className="bs-outbox-note">{SELF_MAP_COPY.shouldExplainer}</p>
-                {finished && (shouldSay.length > 0
-                  ? <Entries entries={shouldSay} />
-                  : <p className="bs-outbox-note">{SELF_MAP_COPY.shouldEmpty}</p>)}
-              </div>
-            </section>
-
-            <section className={`bs-idtags-card${marked ? ' is-marked' : ''}${isDone ? ' is-done' : ''}`} aria-labelledby="bs-selfmap-published">
-              <span className="bs-idtags-card-marker" aria-hidden="true">{isDone ? '✓' : marked ? '!' : ''}</span>
-              <div className="bs-idtags-card-body">
-                <div className="bs-idtags-card-head">
-                  <h2 id="bs-selfmap-published" className="bs-idtags-card-title">
-                    {marked && <span className="bs-sr-only">{ASSISTANT_COPY.needsAttentionSrPrefix}</span>}
-                    {isDone && <span className="bs-sr-only">{ASSISTANT_COPY.doneSrPrefix}</span>}
-                    {SELF_MAP_COPY.publishedHeading}
-                  </h2>
-                  {marked && <span className="bs-setup-step-badge" aria-hidden="true">{ASSISTANT_COPY.needsAttention}</span>}
-                  {isDone && <span className="bs-setup-step-badge is-done" aria-hidden="true">{ASSISTANT_COPY.done}</span>}
-                </div>
-                {line && <p className="bs-outbox-note">{line}</p>}
-                {selfEntries.length > 0 && <Entries entries={selfEntries} />}
-                {rawEvent && (
-                  <div className="bs-selfmap-raw">
-                    <button
-                      type="button"
-                      className="bs-selfmap-raw-toggle"
-                      aria-expanded={rawOpen ? 'true' : 'false'}
-                      aria-controls="bs-selfmap-raw-box"
-                      onClick={() => setRawOpen(!rawOpen)}
-                    >
-                      <span aria-hidden="true">{rawOpen ? raw.openMark : raw.closedMark}</span>{' '}{rawOpen ? raw.hide : raw.show}
-                    </button>
-                    {rawOpen && (
-                      <pre id="bs-selfmap-raw-box" className="bs-selfmap-raw-pre" tabIndex={0} role="region" aria-label={raw.boxLabel}>
-                        {rawTreasureMapText(rawEvent)}
-                      </pre>
-                    )}
-                  </div>
-                )}
-                {stateLine && <p className="bs-outbox-note">{stateLine}</p>}
-                {anyButton && user.classification === 'owner' && <p className="bs-outbox-note">{SELF_MAP_COPY.ownerNote}</p>}
-                {anyButton && (
-                  <div className="bs-idtags-actions bs-selfmap-actions">
-                    {buttons.turnOn && (
-                      <button type="button" className="bs-idtags-publish" disabled={pressing !== null} onClick={() => onPress('on', true)}>
-                        {label('on', SELF_MAP_COPY.press.turnOn)}
-                      </button>
-                    )}
-                    {buttons.update.shown && (
-                      <button type="button" className="bs-idtags-publish" disabled={pressing !== null || !buttons.update.enabled} onClick={() => onPress('update', true)}>
-                        {label('update', SELF_MAP_COPY.press.update)}
-                      </button>
-                    )}
-                    {buttons.turnOff && (
-                      <button type="button" className="bs-idtags-publish" disabled={pressing !== null} onClick={() => onPress('off', false)}>
-                        {label('off', SELF_MAP_COPY.press.turnOff)}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {notice && <div className="bs-idtags-result is-error"><span aria-hidden="true">{TONE_ICON.error}</span><span>{notice}</span></div>}
-                {result && result.info && <div className="bs-idtags-result is-info"><span aria-hidden="true">{TONE_ICON.info}</span><span>{result.info}</span></div>}
-                {result && result.report && <Report report={result.report} off={result.off} />}
-              </div>
-            </section>
-
-            {status && <p className="bs-idtags-description">{status}</p>}
-            <p className="bs-outbox-note">
-              {SELF_MAP_COPY.links.dutyMenuLead}{' '}
-              <Link to={DUTY_MENU_PATH}>{SELF_MAP_COPY.links.dutyMenu}</Link>
-            </p>
-            <p className="bs-outbox-note">
-              {SELF_MAP_COPY.links.treasureMapLead}{' '}
-              <Link to={MANAGE_TREASURE_MAP_PATH}>{SELF_MAP_COPY.links.treasureMap}</Link>
-            </p>
-            {ownerLine && <p className="bs-outbox-note">{ownerLine}</p>}
-            <p className="bs-outbox-note">{SELF_MAP_COPY.publicLine}</p>
-          </>
-        )}
+        <TreasureMapPanel />
       </main>
     </div>
   );

@@ -8,10 +8,11 @@
  * did not answer with JSON.
  *
  * @param {string[]} relays - the page's draft, in order
+ * @param {string} [endpoint] - the assistant target's (ADR owner-assistant/0004 decision 3); the viewer's own by default
  * @returns {Promise<{ status: number, success: boolean, result?: Object, code?: string, error?: string }>}
  */
-export async function publishAssistantRelayList(relays) {
-  const res = await fetch('/api/assistant/outbox-relays/publish', {
+export async function publishAssistantRelayList(relays, endpoint = '/api/assistant/outbox-relays/publish') {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ relays }),

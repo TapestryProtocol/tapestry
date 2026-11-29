@@ -75,6 +75,17 @@ None open for the owner. The owner chose where the page lives and how much it do
 - how a second page that writes the SBA's profile sits with ADR assistant-profile/0005's "an assistant's profile has one writer". Before the ask, both this page and the Edit Assistant Profile page write the SBA's profile.
 - the Settings path. A child named `assistant` would collide with the old `settings/assistant` redirect (`ui/src/App.jsx`).
 
+## Deviations
+
+Small judgement calls made in Implementation (none changes the ADR's design):
+
+- **`identityActionsFor` merges the hub's default dependencies itself.** It takes `(input, deps)` and runs `{ ...defaultDeps(), ...deps }`, as `handleAssistantAttention` does. So the SBA module passes only its overrides, and `attention.js` doesn't have to export its defaults. The hub passes its own merged deps, so its answer is unchanged.
+- **The tab's "own sections" are hash links.** The SBA page's target has `paths: { dutyMenu: '#sba-duty-menu', editProfile: '#sba-profile-editor' }`. Those are ids on the page's Duty Menu heading and on the editor's wrapper. The router doesn't scroll to a hash, so `SbaSettings.jsx` has a small effect that scrolls to the element its hash names.
+- **Placeholder words on the SBA page.** The page has a heading, "🧠 Second Brain Assistant", and one line saying whose assistant it is. Each section has a plain heading: Profile, Outbox Relays, Duty Menu, Self-Map. The owner-only line for anyone else is "🔒 The Second Brain Assistant's page is the owner's alone." The panels keep their My Assistant words. All of these are G5.9.e's to replace.
+- **The panels draw nothing without an assistant.** The Outbox Relays, Duty Menu and Treasure Map panels return nothing when their target has no assistant, as their pages' bodies did. The checklist panel still draws its seven panels idle, as its page did. Each page keeps its signed-out and no-assistant lines. The checklist's summary line now comes after those lines in the source. It still renders in the same place, because it shows only when they don't.
+- **The Treasure Map page's `DUTY_MENU_PATH` constant is gone.** Its Duty Menu link reads `paths.dutyMenu`, and the target's default holds `${ASSISTANT_MANAGEMENT_PATH}/duty-menu`.
+- **`GET /api/sba/status` rebuilds `req.query`.** It sets the query to `{ ...req.query, customerPubkey: <session pubkey> }` rather than assigning a field, so a request with no query object can't throw. Other query keys, such as `defaults=0`, are kept.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), [0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) and [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)

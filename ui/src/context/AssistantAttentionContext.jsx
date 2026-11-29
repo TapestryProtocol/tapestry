@@ -21,6 +21,10 @@ import { onEventPublished } from '../utils/nostrPublish';
  *
  * phase: 'idle' (nothing asked, signed out, or no assistant) · 'checking' · 'answered' · 'failed' (a network error,
  * a failure answer, or the server saying the session has expired).
+ *
+ * `endpoint` and `assistantPubkey` are optional (owner-assistant #4, ADR owner-assistant/0004 decision 3): the SBA's
+ * Settings page mounts a second provider at /api/sba/attention with the SBA's pubkey, so inside it the panels read the
+ * SBA's answer. Without them it behaves as described above.
  */
 const AssistantAttentionContext = createContext(null);
 
@@ -30,10 +34,10 @@ const dTagOf = (ev) => {
   return t ? t[1] : null;
 };
 
-export function AssistantAttentionProvider({ children }) {
+export function AssistantAttentionProvider({ children, endpoint = '/api/assistant/attention', assistantPubkey: assistantPubkeyProp }) {
   const { user, loading: authLoading } = useAuth();
   const pubkey = user?.pubkey || null;
-  const assistantPubkey = (user?.ownAssistantPubkey || user?.assistantPubkey) || null;
+  const assistantPubkey = (assistantPubkeyProp || user?.ownAssistantPubkey || user?.assistantPubkey) || null;
   const [wanted, setWanted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Each answer carries the request it answers, so an answer for a previous account or attempt is never shown: the
@@ -50,7 +54,7 @@ export function AssistantAttentionProvider({ children }) {
   useEffect(() => {
     if (!request) return undefined;
     let cancelled = false;
-    fetch('/api/assistant/attention')
+    fetch(endpoint)
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
@@ -61,7 +65,7 @@ export function AssistantAttentionProvider({ children }) {
         if (!cancelled) setResult({ request, phase: 'failed', answer: null });
       });
     return () => { cancelled = true; };
-  }, [request]);
+  }, [request, endpoint]);
 
   const phase = !request ? 'idle' : result.request === request ? result.phase : 'checking';
   const answer = phase === 'answered' ? result.answer : null;

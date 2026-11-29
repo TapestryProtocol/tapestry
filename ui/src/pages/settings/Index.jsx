@@ -9,6 +9,7 @@ import FirmwareExplorer from './FirmwareExplorer';
 import Audit from '../manage/Audit';
 import AssistantDuties from './AssistantDuties';
 import AccountSettings from './AccountSettings';
+import SbaSettings from './SbaSettings';
 import { MY_ASSISTANT_PATH } from '../../config/avatarMenuLinks';
 
 // A tab with `to` opens another page instead of a panel here. The assistant profile moved to the My
@@ -21,6 +22,9 @@ const TABS = [
   { key: 'assistant', to: MY_ASSISTANT_PATH, label: '🤖 Assistant Profile' },
   // The duties every Assistant here offers on its Duty Menu (assistant-duties-settings #1, ADR 0001).
   { key: 'assistant-duties', path: 'assistant-duties', label: '📋 Assistant Duties' },
+  // The instance's own assistant's events, the owner's alone (owner-assistant #4, ADR owner-assistant/0004 decision 4).
+  // Not path 'assistant': the old settings/assistant redirect holds it (App.jsx).
+  { key: 'sba', path: 'sba', label: '🧠 Second Brain Assistant', ownerOnly: true },
   { key: 'auditing', path: 'auditing', label: '🔍 Auditing Tools' },
   // The owner's open sign-up switch (setup-create-account #2, ADR 0002 § 5).
   { key: 'accounts', path: 'accounts', label: '👥 Accounts' },
@@ -39,6 +43,9 @@ export default function SettingsIndex() {
   const [saveMessage, setSaveMessage] = useState(null);
 
   const isOwner = user?.classification === 'owner' || user?.classification === 'admin';
+  // An ownerOnly tab is the owner's alone; isOwner above admits admins too.
+  const ownerSession = user?.classification === 'owner';
+  const shownTabs = TABS.filter((tab) => !tab.ownerOnly || ownerSession);
 
   // Derive active tab from URL path
   const pathSegments = location.pathname.replace(/\/$/, '').split('/');
@@ -180,7 +187,7 @@ export default function SettingsIndex() {
       )}
 
       <div className="tab-bar">
-        {TABS.map(tab => (
+        {shownTabs.map(tab => (
           <button
             key={tab.key}
             className={`tab-btn ${activeTab === tab.key ? 'active' : ''}`}
@@ -219,6 +226,9 @@ export default function SettingsIndex() {
         {activeTab === 'assistant-duties' && (
           <AssistantDuties />
         )}
+        {activeTab === 'sba' && (ownerSession
+          ? <SbaSettings />
+          : <p>🔒 The Second Brain Assistant's page is the owner's alone.</p>)}
         {activeTab === 'accounts' && (
           <AccountSettings settings={settings} onSave={handleSave} />
         )}
