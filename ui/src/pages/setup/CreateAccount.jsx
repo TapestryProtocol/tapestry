@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useConfig } from '../../context/ConfigContext';
 import useProfiles from '../../hooks/useProfiles';
 import useAssistantSetupState from '../../hooks/useAssistantSetupState';
-import { MY_ASSISTANT_PATH, ASSISTANT_MANAGEMENT_PATH } from '../../config/avatarMenuLinks';
+import { MY_ASSISTANT_PATH, ASSISTANT_MANAGEMENT_PATH, ownerAssistantState } from '../../config/avatarMenuLinks';
+import { WHICH_ASSISTANT_COPY } from '../../utils/whichAssistant';
 import { CREATE_ACCOUNT_STEP, SETUP_COPY } from './steps';
 import { CREATE_ACCOUNT_COPY as COPY } from './createAccountCopy';
 import { createAccountState } from './createAccountState';
@@ -18,10 +19,12 @@ import { createAccountState } from './createAccountState';
  * One state per kind of visitor, from sign-in alone (./createAccountState.js): checking, signed out,
  * done (holds an Assistant, whatever the role), may create (an admin or an active customer), a guest,
  * and an owner whose Assistant key is missing. Story 2 (ADR setup-create-account/0002 § 4) adds a
- * deactivated customer and a guest who may sign up while the owner's open sign-up is on.
+ * deactivated customer and a guest who may sign up while the owner's open sign-up is on. Owner-assistant #5 (ADR
+ * owner-assistant/0005 decision 6) adds the owner before the ask: the instance's Second Brain Assistant acts for them,
+ * and the page offers them a Tapestry Assistant of their own; step 1 stays done.
  *
- * Opening the page only reads. The writes are the may-create button, POST /api/assistant/provision-key,
- * and the sign-up button, POST /api/auth/sign-up-new-customer. After either, the person lands on the Edit
+ * Opening the page only reads. The writes are the may-create and ask buttons, POST /api/assistant/provision-key,
+ * and the sign-up button, POST /api/auth/sign-up-new-customer. After any of them, the person lands on the Edit
  * Assistant Profile page; refreshUser() is what makes /setup and the Setup Alert see the new Assistant
  * (SetupStatusContext keys its request on the person's own assistant, user.ownAssistantPubkey).
  *
@@ -42,8 +45,8 @@ const nameOf = (profile) => {
 
 const WRAP = { overflowWrap: 'anywhere' };
 
-/** /setup's done row (pages/setup/Index.jsx DoneStep), for step 1. Not a link. */
-function DoneRow() {
+/** /setup's done row (pages/setup/Index.jsx DoneStep), for step 1, with its sentence. Not a link. */
+function DoneRow({ sentence = CREATE_ACCOUNT_STEP.doneText }) {
   return (
     <div className="bs-setup-step is-done">
       <span className="bs-setup-step-marker is-done" aria-hidden="true">✓</span>
@@ -53,7 +56,7 @@ function DoneRow() {
           <span className="bs-setup-step-label">{CREATE_ACCOUNT_STEP.label}</span>
           <span className="bs-setup-step-badge is-done">{SETUP_COPY.doneBadge}</span>
         </span>
-        <span className="bs-setup-step-text">{CREATE_ACCOUNT_STEP.doneText}</span>
+        <span className="bs-setup-step-text">{sentence}</span>
       </span>
     </div>
   );
@@ -145,6 +148,44 @@ function MayCreate() {
   );
 }
 
+/**
+ * The owner before the ask (ADR owner-assistant/0005 decision 6): step 1 is done with the SBA's sentence, the SBA is
+ * named as acting for them, and they are offered a Tapestry Assistant of their own — or told, before the press, that
+ * their key slot can't be read. `assistantPubkey` is the sign-in answer's, the SBA's for the owner.
+ */
+function OwnerBeforeAsk({ assistantPubkey, unreadable }) {
+  const profiles = useProfiles([assistantPubkey]);
+  const name = nameOf(profiles?.[assistantPubkey]);
+  const { phase, reason, press } = usePressToEditor('/api/assistant/provision-key', {
+    // Another tab's ask is success; the unreadable refusal is a failure, with its reason.
+    lostRace: (res, data) => res.status === 409 && data?.code !== 'owner-key-unreadable',
+    reasonOf: (data) => firstString(data && data.error),
+  });
+
+  return (
+    <>
+      <DoneRow sentence={CREATE_ACCOUNT_STEP.sbaDoneText} />
+      <Card>
+        <p className="bs-assistant-note">{COPY.sbaActsLine}{name ? ` ${name}` : ''}</p>
+        <p className="bs-assistant-note" style={{ ...WRAP, fontFamily: 'monospace' }}>{npubOf(assistantPubkey)}</p>
+        <p className="bs-assistant-note">{COPY.ownOfferLine}</p>
+        {unreadable ? (
+          <p className="bs-assistant-note">{WHICH_ASSISTANT_COPY.unreadable}</p>
+        ) : (
+          <>
+            <button type="button" className="bs-link-btn" onClick={press} disabled={phase === 'working'}>
+              {phase === 'working' ? COPY.asking : COPY.askButton}
+            </button>
+            {phase === 'failed' && (
+              <p className="bs-error" role="alert" style={{ margin: '0.75rem 0 0' }}>{COPY.askFailedPrefix}{reason}</p>
+            )}
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
 /** A guest while the owner's open sign-up is on (ADR 0002 § 4). */
 function MaySignUp() {
   const { phase, reason, press } = usePressToEditor('/api/auth/sign-up-new-customer', {
@@ -213,6 +254,8 @@ export function SetupCreateAccount() {
         </button>
       </Card>
     );
+  } else if (state === 'owner-before-ask') {
+    body = <OwnerBeforeAsk assistantPubkey={user.assistantPubkey} unreadable={ownerAssistantState(user) === 'unreadable'} />;
   } else if (state === 'done') {
     body = <Done assistantPubkey={(user.ownAssistantPubkey || user.assistantPubkey)} />;
   } else if (state === 'may-create') {

@@ -11,6 +11,7 @@ import { describeServerPublish, publishTone, relayLine } from '../../utils/taggi
 import ActionText from './ActionText';
 import { ASSISTANT_ACTIONS, ASSISTANT_COPY, assistantAttention } from './actions';
 import { OUTBOX_RELAYS_COPY, checkLine, inboxLine } from './outboxRelaysCopy';
+import { wordsFor } from '../../utils/whichAssistant';
 
 /**
  * /assistant/outbox-relays — the Outbox Relays page (assistant-outbox-relays #2 and #3, ADRs 0002 and 0003).
@@ -34,12 +35,12 @@ const TONE_ICON = { success: '✅ ', warning: '⚠️ ', info: 'ℹ️ ', error:
 const NONE = [];
 
 /** The publish's report: the summary, the empty-outbox line when it applies, then one line per relay. */
-function Report({ report, emptyOutbox }) {
+function Report({ report, emptyOutbox, say }) {
   const tone = publishTone(report);
   return (
     <div className={`bs-idtags-result is-${tone}`}>
-      {TONE_ICON[tone] || ''}{report.message}
-      {emptyOutbox && <div className="bs-outbox-note">{OUTBOX_RELAYS_COPY.publish.emptyOutbox}</div>}
+      {TONE_ICON[tone] || ''}{say(report.message)}
+      {emptyOutbox && <div className="bs-outbox-note">{say(OUTBOX_RELAYS_COPY.publish.emptyOutbox)}</div>}
       {report.rows.length > 0 && (
         <div className="bs-idtags-result-relays">
           {report.rows.map((row) => (
@@ -53,11 +54,13 @@ function Report({ report, emptyOutbox }) {
 
 /**
  * The page's two panels, for its assistant target (ADR owner-assistant/0004 decision 3): the person's own here, the
- * SBA's on its Settings page. Nothing without an assistant.
+ * SBA's on its Settings page. Nothing without an assistant. Every line passes through `say`, which on the SBA tab says
+ * "the Second Brain Assistant" where this page says "your Assistant" (ADR owner-assistant/0005 decision 3).
  */
 export function OutboxRelaysPanel() {
   const { user, loading } = useAuth();
   const target = useAssistantTarget();
+  const say = wordsFor(target.which);
   const attention = useAssistantAttention();
   const hasAssistant = !loading && !!user && target.hasAssistant;
 
@@ -142,13 +145,13 @@ export function OutboxRelaysPanel() {
             <h2 id="bs-outbox-list" className="bs-idtags-card-title">
               {marked && <span className="bs-sr-only">{ASSISTANT_COPY.needsAttentionSrPrefix}</span>}
               {isDone && <span className="bs-sr-only">{ASSISTANT_COPY.doneSrPrefix}</span>}
-              {OUTBOX_RELAYS_COPY.panelHeading}
+              {say(OUTBOX_RELAYS_COPY.panelHeading)}
             </h2>
             {marked && <span className="bs-setup-step-badge" aria-hidden="true">{ASSISTANT_COPY.needsAttention}</span>}
             {isDone && <span className="bs-setup-step-badge is-done" aria-hidden="true">{ASSISTANT_COPY.done}</span>}
           </div>
 
-          {line && <p className="bs-outbox-note">{line}</p>}
+          {line && <p className="bs-outbox-note">{say(line)}</p>}
           {draft.length > 0 ? (
             <ul className="bs-outbox-relays">
               {draft.map((relay) => (
@@ -157,23 +160,23 @@ export function OutboxRelaysPanel() {
                   <button
                     type="button"
                     className="bs-outbox-relay-remove"
-                    aria-label={OUTBOX_RELAYS_COPY.srRemove(relay)}
+                    aria-label={say(OUTBOX_RELAYS_COPY.srRemove(relay))}
                     onClick={() => onRemove(relay)}
                     disabled={publishing}
                   >
-                    {OUTBOX_RELAYS_COPY.remove}
+                    {say(OUTBOX_RELAYS_COPY.remove)}
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            finished && <p className="bs-outbox-note">{OUTBOX_RELAYS_COPY.noneYet}</p>
+            finished && <p className="bs-outbox-note">{say(OUTBOX_RELAYS_COPY.noneYet)}</p>
           )}
-          {inbox && <p className="bs-outbox-note">{inbox}</p>}
-          {changed && <p className="bs-outbox-note is-unpublished">{OUTBOX_RELAYS_COPY.unpublished}</p>}
+          {inbox && <p className="bs-outbox-note">{say(inbox)}</p>}
+          {changed && <p className="bs-outbox-note is-unpublished">{say(OUTBOX_RELAYS_COPY.unpublished)}</p>}
 
           <form className="bs-outbox-add" onSubmit={onAddByHand}>
-            <label htmlFor="bs-outbox-field" className="bs-outbox-add-label">{OUTBOX_RELAYS_COPY.fieldLabel}</label>
+            <label htmlFor="bs-outbox-field" className="bs-outbox-add-label">{say(OUTBOX_RELAYS_COPY.fieldLabel)}</label>
             <div className="bs-outbox-add-row">
               <input
                 id="bs-outbox-field"
@@ -182,23 +185,23 @@ export function OutboxRelaysPanel() {
                 autoComplete="off"
                 spellCheck={false}
                 value={field}
-                placeholder={OUTBOX_RELAYS_COPY.placeholder}
+                placeholder={say(OUTBOX_RELAYS_COPY.placeholder)}
                 onChange={(e) => { setField(e.target.value); setRefusal(null); }}
                 disabled={publishing}
               />
-              <button type="submit" className="bs-outbox-add-button" disabled={publishing}>{OUTBOX_RELAYS_COPY.add}</button>
+              <button type="submit" className="bs-outbox-add-button" disabled={publishing}>{say(OUTBOX_RELAYS_COPY.add)}</button>
             </div>
-            {refusal && <p className="bs-outbox-refusal" role="alert">{OUTBOX_RELAYS_COPY.refusals[refusal]}</p>}
+            {refusal && <p className="bs-outbox-refusal" role="alert">{say(OUTBOX_RELAYS_COPY.refusals[refusal])}</p>}
           </form>
 
           <div className="bs-idtags-actions">
             <button type="button" className="bs-idtags-publish" onClick={onPublish} disabled={publishing || !changed}>
-              {publishing ? OUTBOX_RELAYS_COPY.publish.publishing : OUTBOX_RELAYS_COPY.publish.button}
+              {say(publishing ? OUTBOX_RELAYS_COPY.publish.publishing : OUTBOX_RELAYS_COPY.publish.button)}
             </button>
           </div>
           <div className="bs-idtags-results" aria-live="polite">
-            {notice && <div className="bs-idtags-result is-error">{TONE_ICON.error}{notice}</div>}
-            {result && <Report report={result.report} emptyOutbox={result.emptyOutbox} />}
+            {notice && <div className="bs-idtags-result is-error">{TONE_ICON.error}{say(notice)}</div>}
+            {result && <Report report={result.report} emptyOutbox={result.emptyOutbox} say={say} />}
           </div>
         </div>
       </section>
@@ -207,11 +210,11 @@ export function OutboxRelaysPanel() {
         <span className="bs-idtags-card-marker" aria-hidden="true" />
         <div className="bs-idtags-card-body">
           <div className="bs-idtags-card-head">
-            <h2 id="bs-outbox-suggestions" className="bs-idtags-card-title">{OUTBOX_RELAYS_COPY.suggestionsHeading}</h2>
+            <h2 id="bs-outbox-suggestions" className="bs-idtags-card-title">{say(OUTBOX_RELAYS_COPY.suggestionsHeading)}</h2>
           </div>
-          <p className="bs-outbox-note">{OUTBOX_RELAYS_COPY.suggestionsExplainer}</p>
+          <p className="bs-outbox-note">{say(OUTBOX_RELAYS_COPY.suggestionsExplainer)}</p>
           {!answer ? (
-            attention.phase === 'checking' && <p className="bs-outbox-note">{OUTBOX_RELAYS_COPY.checking}</p>
+            attention.phase === 'checking' && <p className="bs-outbox-note">{say(OUTBOX_RELAYS_COPY.checking)}</p>
           ) : visible.length > 0 ? (
             <>
               <ul className="bs-outbox-relays">
@@ -221,21 +224,21 @@ export function OutboxRelaysPanel() {
                     <button
                       type="button"
                       className="bs-outbox-relay-add"
-                      aria-label={OUTBOX_RELAYS_COPY.srAdd(relay)}
+                      aria-label={say(OUTBOX_RELAYS_COPY.srAdd(relay))}
                       onClick={() => applyAdd(relay)}
                       disabled={publishing}
                     >
-                      {OUTBOX_RELAYS_COPY.add}
+                      {say(OUTBOX_RELAYS_COPY.add)}
                     </button>
                   </li>
                 ))}
               </ul>
               <div className="bs-idtags-actions">
-                <button type="button" className="bs-outbox-add-all" onClick={onAddAll} disabled={publishing}>{OUTBOX_RELAYS_COPY.addAll}</button>
+                <button type="button" className="bs-outbox-add-all" onClick={onAddAll} disabled={publishing}>{say(OUTBOX_RELAYS_COPY.addAll)}</button>
               </div>
             </>
           ) : (
-            <p className="bs-outbox-note">{suggestions.length > 0 ? OUTBOX_RELAYS_COPY.allListed : OUTBOX_RELAYS_COPY.noneToSuggest}</p>
+            <p className="bs-outbox-note">{say(suggestions.length > 0 ? OUTBOX_RELAYS_COPY.allListed : OUTBOX_RELAYS_COPY.noneToSuggest)}</p>
           )}
         </div>
       </section>

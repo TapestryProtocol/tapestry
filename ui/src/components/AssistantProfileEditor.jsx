@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { stampMyPicture, storeStampedAvatar } from '../utils/stampedAvatar';
 import { useAssistantTarget } from '../context/AssistantTargetContext';
+import { useAuth } from '../context/AuthContext';
+import { ownerAssistantState } from '../config/avatarMenuLinks';
+import { WHICH_ASSISTANT_COPY, profileEditorCase } from '../utils/whichAssistant';
 
 // Story 2's branded image, served from the instance root — for the in-app preview
 // only. The picture VALUE the editor offers is always the server's absolute
@@ -82,17 +85,21 @@ function pickFields(source) {
  * The one assistant profile editor, hosted by the Edit Assistant Profile page (assistant-profile #4, ADR 0004; that
  * page moved to /assistant/profile/edit with assistant-management #1) and, for the SBA, by its owner-only Settings
  * page. It reads and publishes through its assistant target (ADR owner-assistant/0004 decision 3), and offers the ask
- * for a Tapestry Assistant of one's own only for the person's own.
+ * for a Tapestry Assistant of one's own only for the person's own. It edits the assistant its target names: on the
+ * Edit Assistant Profile page the person's own Tapestry Assistant, which for the owner before the ask is the instance's
+ * Second Brain Assistant (SBA) acting for them; on the SBA tab, the SBA. Its heading and line say which (ADR
+ * owner-assistant/0005 decision 4).
  *
  * @param {object} props
- * @param {string} props.customerPubkey - the signed-in person, whose own assistant this edits
- * @param {boolean} [props.canCreateAssistant=false] - may they create an assistant here if they have none
- *   (an Admin or a Customer; never the Owner, whose assistant is the instance TA)
+ * @param {string} props.customerPubkey - the signed-in person
+ * @param {boolean} [props.canCreateAssistant=false] - may they create an assistant here: an Admin or a Customer
+ *   with none, or the Owner before the ask
  * @param {() => void} [props.onAssistantCreated] - called once a new assistant key exists
  */
 export default function AssistantProfileEditor({ customerPubkey, canCreateAssistant = false, onAssistantCreated }) {
   const target = useAssistantTarget();
   const { api } = target;
+  const { user } = useAuth();
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -279,19 +286,19 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
     );
   }
 
+  // Which assistant this editor names (ADR owner-assistant/0005 decision 4); null keeps an Admin's and a Customer's words.
+  const kase = profileEditorCase({ which: target.which, isOwner: status?.isOwner, hasRelayKey: status?.hasRelayKey, ownAssistantAsked: status?.ownAssistantAsked });
+  const words = kase ? WHICH_ASSISTANT_COPY.editor[kase] : null;
+
   if (!status?.hasRelayKey) {
-    // No key behind this person. Only what can succeed is offered (ADR assistant-profile/0004 sub-decision 4):
-    // the Owner's assistant is the instance TA, which provisioning cannot restore, and only someone who may
-    // create an assistant of their own is offered to.
-    if (status?.isOwner) {
+    // No key behind the assistant the target names. Only what can succeed is offered (ADR assistant-profile/0004
+    // sub-decision 4): on the SBA tab, and on the Owner's page before the ask, that is the SBA's key, which
+    // provisioning cannot restore; otherwise only someone who may create an assistant of their own is offered to.
+    if (kase === 'sba-missing') {
       return (
         <div className="settings-group" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <h3 style={{ margin: '0 0 0.25rem' }}>🤖 Tapestry Assistant Profile</h3>
-          <p style={{ margin: 0, opacity: 'var(--bsp-opacity-soft, 0.8)' }}>
-            This instance's Tapestry Assistant key is missing. It is created when the instance is first set up
-            and can't be created from this page; it has to be restored on the server before this assistant's
-            profile can be managed here.
-          </p>
+          <h3 style={{ margin: '0 0 0.25rem' }}>{words.heading}</h3>
+          <p style={{ margin: 0, opacity: 'var(--bsp-opacity-soft, 0.8)' }}>{words.line}</p>
         </div>
       );
     }
@@ -340,11 +347,11 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
     <div className="settings-group" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div>
         <h3 style={{ margin: '0 0 0.25rem' }}>
-          {status.isOwner ? '🤖 Tapestry Assistant Profile' : '🤖 Your Tapestry Assistant Profile'}
+          {words ? words.heading : '🤖 Your Tapestry Assistant Profile'}
         </h3>
         <p style={{ margin: 0, fontSize: '0.85rem', opacity: 'var(--bsp-opacity-soft, 0.75)' }}>
-          {status.isOwner
-            ? 'The kind 0 profile published by this instance\'s Tapestry Assistant — the server-side identity that signs automated events.'
+          {words
+            ? words.line
             : 'The kind 0 profile published by your server-side Tapestry Assistant — the identity that signs your kind 30382 Trust Assertions.'}
         </p>
       </div>
@@ -359,12 +366,19 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
             profile, relay list, Duty Menu and self-Map then belong to it, while your concepts, curated lists and
             scores stay with the instance's.
           </p>
-          <div>
-            <button className="settings-action-btn" onClick={provisionKey} disabled={provisioning}>
-              {provisioning ? 'Asking…' : 'Get a Tapestry Assistant of my own'}
-            </button>
-          </div>
-          {provisionError && <p style={{ margin: 0, color: 'var(--bsp-danger, #ef4444)', fontSize: '0.85rem' }}>{provisionError}</p>}
+          {/* A key slot this instance can't read is told before the press (ADR owner-assistant/0005 decision 2). */}
+          {ownerAssistantState(user) === 'unreadable' ? (
+            <p style={{ margin: 0, fontSize: '0.85rem' }}>{WHICH_ASSISTANT_COPY.unreadable}</p>
+          ) : (
+            <>
+              <div>
+                <button className="settings-action-btn" onClick={provisionKey} disabled={provisioning}>
+                  {provisioning ? 'Asking…' : 'Get a Tapestry Assistant of my own'}
+                </button>
+              </div>
+              {provisionError && <p style={{ margin: 0, color: 'var(--bsp-danger, #ef4444)', fontSize: '0.85rem' }}>{provisionError}</p>}
+            </>
+          )}
         </div>
       )}
 

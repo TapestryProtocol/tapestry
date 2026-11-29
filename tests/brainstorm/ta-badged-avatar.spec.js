@@ -23,6 +23,14 @@ const { test, expect } = require('@playwright/test');
  *   B5 — a NON-TA author with a dead picture URL falls to a letter.             [AC4]
  *   B6 — the TA's own user page header carries the same badged avatar.          [AC5]
  *
+ * Re-aimed by owner-assistant #5 (story 5 AC-1, ADR owner-assistant/0005 decision 1): the instance's assistant is the
+ * Second Brain Assistant, and its avatar says so (B2). Added with it:
+ *   B7 — after the ask, the owner's own Tapestry Assistant is badged and named "Tapestry Assistant of <owner>"; before
+ *        it, the same key is not badged.
+ *   B8 — the SBA's own published picture comes before the owner's.
+ * B2's new label, B7 and B8 fail against a build without story 5; B1 and B3–B6 are unchanged (the TA here has no
+ * kind 0 of its own, so it still shows the owner's picture and letter).
+ *
  * ── Hermetic by construction ─────────────────────────────────────────────
  * Every endpoint these pages touch is route-mocked, including the two avatar
  * images themselves (one fulfilled as a real PNG, one as a 404). Nothing depends
@@ -49,10 +57,14 @@ const TAPESTRY_KIND = 39999;
 const TA = 'aa'.repeat(32);
 const OWNER = 'bb'.repeat(32);
 const STRANGER = 'cc'.repeat(32);
+// owner-assistant #5: the owner's own Tapestry Assistant, once they have asked (/api/owner/pubkey's ownAssistantPubkey).
+const OWN_TA = 'dd'.repeat(32);
 
 const OWNER_NAME = 'Thelonious Greenhouse';
 const GOOD_PIC = '/__fixture__/owner-avatar.png';
 const DEAD_PIC = '/__fixture__/missing-avatar.png';
+const OWN_PIC = '/__fixture__/own-assistant-avatar.png';
+const TA_PIC = '/__fixture__/sba-avatar.png';
 
 // A real 1×1 PNG, so a "loaded" image genuinely decodes.
 const PNG_1x1 = Buffer.from(
@@ -64,6 +76,7 @@ const ROWS = [
   { d: 'owner-authored', title: 'Kitchen Garden', author: OWNER },
   { d: 'ta-authored', title: 'Signed By The Assistant', author: TA },
   { d: 'stranger-authored', title: 'Someone Elses Weaving', author: STRANGER },
+  { d: 'own-ta-authored', title: 'Signed By The Owners Own Assistant', author: OWN_TA },
 ];
 
 function tapestryEvent({ d, title, author }) {
@@ -91,16 +104,19 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
    * Install every route these pages touch. `ownerPicture` is the knob the AC3
    * variants turn; `strangerPicture` is AC4's.
    */
-  async function mock(page, { ownerPicture = GOOD_PIC, strangerPicture = DEAD_PIC } = {}) {
+  async function mock(page, { ownerPicture = GOOD_PIC, strangerPicture = DEAD_PIC, ownAssistant = null, taPicture = null } = {}) {
     const json = (body) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
     // The two fixture images: one that really decodes, one that really 404s.
     await page.route(`**${GOOD_PIC}`, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
     await page.route(`**${DEAD_PIC}`, (r) => r.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' }));
+    await page.route(`**${OWN_PIC}`, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
+    await page.route(`**${TA_PIC}`, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
 
     // ConfigContext plumbing — including the runtime TA/owner lookups the badge keys on.
     await page.route('**/api/assistant/pubkey', (r) => r.fulfill(json({ success: true, pubkey: TA })));
-    await page.route('**/api/owner/pubkey', (r) => r.fulfill(json({ success: true, pubkey: OWNER })));
+    // owner-assistant #5: the owner's public answer also names their own Tapestry Assistant once they have asked.
+    await page.route('**/api/owner/pubkey', (r) => r.fulfill(json({ success: true, pubkey: OWNER, ownAssistantPubkey: ownAssistant })));
     await page.route('**/api/relays', (r) => r.fulfill(json({ success: true, aRelays: {} })));
     await page.route('**/api/status', (r) => r.fulfill(json({ success: true })));
     await page.route('**/api/owner-info', (r) => r.fulfill(json({ success: true, ownerPubkey: OWNER, domainName: 'localhost' })));
@@ -114,7 +130,8 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
     const store = {
       [OWNER]: { name: 'brainstorm', display_name: OWNER_NAME, ...(ownerPicture ? { picture: ownerPicture } : {}) },
       [STRANGER]: { name: 'stranger', display_name: 'Wilhelmina Stranger', ...(strangerPicture ? { picture: strangerPicture } : {}) },
-      [TA]: null, // the TA has published no kind-0 — the common case on a fresh instance
+      [TA]: taPicture ? { name: 'sba', picture: taPicture } : null, // by default the TA has published no kind-0 — the common case on a fresh instance
+      [OWN_TA]: { name: 'robo', display_name: 'Robo Helper', picture: OWN_PIC },
     };
     await page.route('**/api/profiles**', (r) => {
       const asked = (new URL(r.request().url()).searchParams.get('pubkeys') || '').split(',').filter(Boolean);
@@ -227,8 +244,10 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
       .toBeGreaterThanOrEqual(14);
   });
 
-  /* ───────── B2 — who is this the assistant of? ───────── */
-  test('B2: the badged avatar identifies itself as the Tapestry Assistant of the owner, by the owner\'s name', async ({ page }) => {
+  /* ───────── B2 — which assistant is this? ───────── */
+  // Re-aimed by owner-assistant #5 (story 5 AC-1): the instance's assistant is the Second Brain Assistant, for every
+  // viewer; "Tapestry Assistant of <owner>" now names the owner's own (B7). AuthorCell's words are memo 140's.
+  test('B2: the badged avatar identifies itself as the Second Brain Assistant, on hover and to assistive technology', async ({ page }) => {
     await mock(page);
     await gotoTapestries(page);
 
@@ -237,13 +256,11 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
     const aria = (await taAvatar.getAttribute('aria-label')) || '';
     const label = `${title} ${aria}`;
 
-    expect(label,
-      `AC2: the avatar must identify itself as the Tapestry Assistant on hover and to assistive technology. ` +
-      `Read title="${title}" aria-label="${aria}".`).toMatch(/Tapestry Assistant/i);
-    expect(label,
-      `AC2: "using the owner's display name when one is known" — the owner's kind-0 in this fixture is ` +
-      `"${OWNER_NAME}", so a label that names no owner does not satisfy it. Read title="${title}" aria-label="${aria}".`)
-      .toContain(OWNER_NAME);
+    expect(title, `owner-assistant #5 AC-1: the SBA's avatar is labelled "Second Brain Assistant". Read title="${title}".`)
+      .toBe('Second Brain Assistant');
+    expect(aria, `owner-assistant #5 AC-1: and so for assistive technology. Read aria-label="${aria}".`)
+      .toBe('Second Brain Assistant');
+    expect(label, 'the SBA is not named after the owner: that label is the owner\'s own Tapestry Assistant\'s').not.toContain(OWNER_NAME);
 
     // ADR-mandated, alongside the badge: an assistant with no kind-0 of its own —
     // the state of every fresh instance, and of this fixture — currently renders
@@ -253,6 +270,35 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
       'ADR 0001 §Implementation notes: when the TA has published no profile, AuthorCell shows "Tapestry ' +
       `Assistant" rather than a truncated pubkey. Row read: "${rowText.replace(/\s+/g, ' ').trim()}"`)
       .toMatch(/Tapestry Assistant/i);
+  });
+
+  /* ───────── B7 — owner-assistant #5 AC-1: the owner's own Tapestry Assistant ───────── */
+  test('B7: after the ask the owner\'s own Tapestry Assistant is badged and named "Tapestry Assistant of <owner>", with its own picture; before it, unbadged', async ({ page }) => {
+    await mock(page, { ownAssistant: OWN_TA });
+    await gotoTapestries(page);
+    const own = avatar(await row(page, 'Signed By The Owners Own Assistant'));
+    await expect(own, 'the row renders an avatar').toBeVisible({ timeout: 20000 });
+    await expect(own.locator('.avatar-ta-badge'), 'the owner\'s own Tapestry Assistant wears the badge').toHaveCount(1);
+    expect(await own.getAttribute('title')).toBe(`Tapestry Assistant of ${OWNER_NAME}`);
+    expect(await own.getAttribute('aria-label')).toBe(`Tapestry Assistant of ${OWNER_NAME}`);
+    await expect(own.locator('.avatar-img'), 'its own picture, never the owner\'s').toHaveAttribute('src', OWN_PIC);
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await mock(page, { ownAssistant: null });
+    await gotoTapestries(page);
+    const before = avatar(await row(page, 'Signed By The Owners Own Assistant'));
+    await expect(before, 'the row renders an avatar').toBeVisible({ timeout: 20000 });
+    await expect(before.locator('.avatar-ta-badge'), 'before the ask the key is no one\'s assistant here').toHaveCount(0);
+  });
+
+  /* ───────── B8 — owner-assistant #5 AC-1: the SBA's own picture first ───────── */
+  test('B8: when the SBA has published a picture of its own, its avatar shows that picture, still badged and labelled', async ({ page }) => {
+    await mock(page, { taPicture: TA_PIC });
+    await gotoTapestries(page);
+    const ta = avatar(await row(page, 'Signed By The Assistant'));
+    await expect(ta.locator('.avatar-img'), 'the SBA\'s own picture, before the owner\'s').toHaveAttribute('src', TA_PIC, { timeout: 20000 });
+    await expect(ta.locator('.avatar-ta-badge')).toHaveCount(1);
+    expect(await ta.getAttribute('title')).toBe('Second Brain Assistant');
   });
 
   /* ───────── B3 — AC3: the owner has no picture at all ───────── */

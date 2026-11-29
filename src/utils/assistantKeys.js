@@ -100,6 +100,27 @@ async function hasAskedForOwnAssistant(pubkey, deps = {}) {
 }
 
 /**
+ * Does the instance owner's key slot hold a file this instance can't read as a key (ADR owner-assistant/0005 decision
+ * 2)? True only when `pubkey` is the owner's, a file is in their slot, and its envelope gives no 64-hex pubkey. Opens
+ * the envelope only, never the private fields. Any throw answers false.
+ * @param {string} pubkey
+ * @param {{getOwnerPubkey?: Function, openStore?: Function}} [deps]
+ * @returns {Promise<boolean>}
+ */
+async function isOwnKeySlotUnreadable(pubkey, deps = {}) {
+  try {
+    const d = ownDeps(deps);
+    if (!isInstanceOwner(pubkey, d)) return false;
+    const store = d.openStore();
+    const slot = ownerSlot(d);
+    if (!(await store.hasStoredFile(slot))) return false;
+    return !HEX64.test(String((await store.getStoredPubkey(slot)) || ''));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A person's own Tapestry Assistant (ADR owner-assistant/0003 Decision 1): for the owner who has asked, the key in
  * their slot; for everyone else, and for the owner until they ask, exactly what getAssistantKeys gives.
  * @param {string} pubkey - The signed-in person's hex pubkey
@@ -378,4 +399,5 @@ module.exports = {
   getAssistantKeys, getOwnerAssistantKeys, getOwnerAssistantPubkey, getAssistantPubkeyFor, listInstanceAssistants, countInstanceCustomers,
   isInstanceOwner, getAuthoringKeys,
   OWNER_ASSISTANT_ROLE, hasAskedForOwnAssistant, getOwnAssistantKeys, getOwnAssistantPubkeyFor, askForOwnAssistant,
+  isOwnKeySlotUnreadable,
 };

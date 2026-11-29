@@ -22,6 +22,11 @@
  * src/api/assistant/index.js exports no provisionAssistantKeyOnce.
  *
  * Nothing here publishes, signs, writes a key or reaches a stack. Safe to run anywhere.
+ *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 6): the user fixture carries ownAssistantPubkey, as
+ * AuthContext builds it; C2's table gains the owner before the ask ('owner-before-ask'), with an unreadable slot, and
+ * after it ('done'); C3 keeps its assertion under a title that no longer contradicts story 5's AC-5. C2 fails until
+ * story 5 is built.
  */
 
 const fs = require('fs');
@@ -66,7 +71,10 @@ async function stateRule() {
   return mod.createAccountState;
 }
 
-const user = (classification, assistantPubkey, pubkey = VIEWER) => ({ pubkey, classification, assistantPubkey });
+// Shaped as AuthContext builds the user: ownAssistantPubkey is the person's own, else assistantPubkey (ADR owner-assistant/0003).
+// Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 6): without it an owner row no longer looks like a
+// real session.
+const user = (classification, assistantPubkey, pubkey = VIEWER, extra = {}) => ({ pubkey, classification, assistantPubkey, ownAssistantPubkey: assistantPubkey, ...extra });
 
 test('C1: createAccountState is the one exported rule, and it is pure (same answer twice, input untouched)', async () => {
   const rule = await stateRule();
@@ -84,7 +92,11 @@ test('C2: each visitor gets the state in the ADR table (story § The page\'s sta
     ['sign-in still resolving, no user yet', null, true, 'checking'],
     ['sign-in still resolving, with a stale user', user('admin', ASSISTANT), true, 'checking'],
     ['signed out', null, false, 'signed-out'],
-    ['the owner, holding the instance TA', user('owner', TA), false, 'done'],
+    // owner-assistant #5 (ADR owner-assistant/0005 decision 6): before the ask the SBA acts for the owner, and the page
+    // offers them their own; after it they are done as everyone holding one is.
+    ['the owner before the ask, the instance TA acting for them', user('owner', TA), false, 'owner-before-ask'],
+    ['the owner before the ask, their key slot unreadable', user('owner', TA, VIEWER, { ownKeyUnreadable: true }), false, 'owner-before-ask'],
+    ['the owner after the ask, holding their own', user('owner', TA, VIEWER, { ownAssistantPubkey: OTHER }), false, 'done'],
     ['an admin holding an Assistant', user('admin', ASSISTANT), false, 'done'],
     ['a customer holding an Assistant', user('customer', ASSISTANT), false, 'done'],
     ['an admin with no Assistant', user('admin', null), false, 'may-create'],
@@ -100,13 +112,15 @@ test('C2: each visitor gets the state in the ADR table (story § The page\'s sta
   assert(wrong.length === 0, `wrong states:${NL}  ${wrong.join(`${NL}  `)}`);
 });
 
-test('C3: holding an Assistant wins over the role — a guest who kept one is done, and the owner is never offered provisioning', async () => {
+// Re-aimed by owner-assistant #5: the owner before the ask is now offered their own (story 5 AC-5), so the old title
+// contradicted it. What still holds is that an owner whose key is missing is never offered provisioning.
+test('C3: holding an Assistant wins over the role — a guest who kept one is done — and an owner whose Assistant key is missing is never offered provisioning', async () => {
   const rule = await stateRule();
   assert(rule(user('guest', ASSISTANT), false) === 'done',
     `a guest who kept an Assistant (an inactive customer) must be "done" (story AC-2); got ${show(rule(user('guest', ASSISTANT), false))}`);
   const owner = rule(user('owner', null), false);
-  assert(owner !== 'may-create',
-    'the owner must never be offered provisioning: the owner check comes before mayCreateAssistant (ADR 0001 § Decision 1; ADR assistant-profile/0004 sub-decision 4)');
+  assert(owner !== 'may-create' && owner !== 'owner-before-ask',
+    `an owner whose key is missing must never be offered provisioning: the owner check comes before mayCreateAssistant (ADR 0001 § Decision 1; ADR assistant-profile/0004 sub-decision 4); got ${show(owner)}`);
 });
 
 test('C4: a signed-in user with an unknown or missing classification is a guest, never offered the button', async () => {

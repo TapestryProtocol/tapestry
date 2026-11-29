@@ -11,6 +11,7 @@ import { describeServerPublish, publishTone as reportTone, relayLine } from '../
 import ActionText from './ActionText';
 import { ASSISTANT_ACTIONS, ASSISTANT_COPY, assistantAttention } from './actions';
 import { DUTY_MENU_COPY, categoryOf, statusLine } from './dutyMenuCopy';
+import { wordsFor } from '../../utils/whichAssistant';
 
 /**
  * /assistant/duty-menu — the Duty Menu page (assistant-duty-menu #1 and #2, ADRs 0001 and 0002).
@@ -34,12 +35,12 @@ const TONE_ICON = { success: '✅ ', warning: '⚠️ ', info: 'ℹ️ ', error:
 const NONE = [];
 
 /** The publish's report: the summary, the empty-menu line when it applies, then one line per relay. */
-function Report({ report, empty }) {
+function Report({ report, empty, say }) {
   const tone = reportTone(report);
   return (
     <div className={`bs-idtags-result is-${tone}`}>
-      {TONE_ICON[tone] || ''}{report.message}
-      {empty && <div className="bs-outbox-note">{DUTY_MENU_COPY.publish.empty}</div>}
+      {TONE_ICON[tone] || ''}{say(report.message)}
+      {empty && <div className="bs-outbox-note">{say(DUTY_MENU_COPY.publish.empty)}</div>}
       {report.rows.length > 0 && (
         <div className="bs-idtags-result-relays">
           {report.rows.map((row) => (
@@ -52,18 +53,18 @@ function Report({ report, empty }) {
 }
 
 /** A menu's rows, one line each: the category, the key, and the relay or the exception's words. */
-function Rows({ rows }) {
+function Rows({ rows, say }) {
   return (
     <ul className="bs-outbox-relays">
       {rows.map((row) => {
         const category = categoryOf(row.key);
         return (
           <li key={`${row.tag}|${row.key}`} className="bs-dutymenu-row">
-            {category && <span className="bs-dutymenu-row-category">{category}</span>}
+            {category && <span className="bs-dutymenu-row-category">{say(category)}</span>}
             {category && ' · '}
             <code>{row.key}</code>
             {' · '}
-            {row.tag === 'duty' ? <code>{row.relay}</code> : <span className="bs-dutymenu-row-exception">{DUTY_MENU_COPY.notOffered}</span>}
+            {row.tag === 'duty' ? <code>{row.relay}</code> : <span className="bs-dutymenu-row-exception">{say(DUTY_MENU_COPY.notOffered)}</span>}
           </li>
         );
       })}
@@ -73,11 +74,13 @@ function Rows({ rows }) {
 
 /**
  * The page's two panels and its lines, for its assistant target (ADR owner-assistant/0004 decision 3): the person's
- * own here, the SBA's on its Settings page. Nothing without an assistant.
+ * own here, the SBA's on its Settings page. Nothing without an assistant. Every line passes through `say`, which on the
+ * SBA tab says "the Second Brain Assistant" where this page says "your Assistant" (ADR owner-assistant/0005 decision 3).
  */
 export function DutyMenuPanel() {
   const { user, loading } = useAuth();
   const target = useAssistantTarget();
+  const say = wordsFor(target.which);
   const attention = useAssistantAttention();
   const hasAssistant = !loading && !!user && target.hasAssistant;
 
@@ -137,12 +140,12 @@ export function DutyMenuPanel() {
         <span className="bs-idtags-card-marker" aria-hidden="true" />
         <div className="bs-idtags-card-body">
           <div className="bs-idtags-card-head">
-            <h2 id="bs-dutymenu-offer" className="bs-idtags-card-title">{DUTY_MENU_COPY.offerHeading}</h2>
+            <h2 id="bs-dutymenu-offer" className="bs-idtags-card-title">{say(DUTY_MENU_COPY.offerHeading)}</h2>
           </div>
-          <p className="bs-outbox-note">{DUTY_MENU_COPY.offerExplainer}</p>
+          <p className="bs-outbox-note">{say(DUTY_MENU_COPY.offerExplainer)}</p>
           {offerKnown && (offer.length > 0
-            ? <Rows rows={offer} />
-            : <p className="bs-outbox-note">{DUTY_MENU_COPY.offerEmpty}</p>)}
+            ? <Rows rows={offer} say={say} />
+            : <p className="bs-outbox-note">{say(DUTY_MENU_COPY.offerEmpty)}</p>)}
         </div>
       </section>
 
@@ -153,30 +156,30 @@ export function DutyMenuPanel() {
             <h2 id="bs-dutymenu-published" className="bs-idtags-card-title">
               {marked && <span className="bs-sr-only">{ASSISTANT_COPY.needsAttentionSrPrefix}</span>}
               {isDone && <span className="bs-sr-only">{ASSISTANT_COPY.doneSrPrefix}</span>}
-              {DUTY_MENU_COPY.publishedHeading}
+              {say(DUTY_MENU_COPY.publishedHeading)}
             </h2>
             {marked && <span className="bs-setup-step-badge" aria-hidden="true">{ASSISTANT_COPY.needsAttention}</span>}
             {isDone && <span className="bs-setup-step-badge is-done" aria-hidden="true">{ASSISTANT_COPY.done}</span>}
           </div>
-          {line && <p className="bs-outbox-note">{line}</p>}
+          {line && <p className="bs-outbox-note">{say(line)}</p>}
           {published && Array.isArray(published.rows) && (published.rows.length === 0
-            ? <p className="bs-outbox-note">{DUTY_MENU_COPY.emptyMenu}</p>
-            : <Rows rows={published.rows} />)}
+            ? <p className="bs-outbox-note">{say(DUTY_MENU_COPY.emptyMenu)}</p>
+            : <Rows rows={published.rows} say={say} />)}
 
           <div className="bs-idtags-actions">
             <button type="button" className="bs-idtags-publish" disabled={publishing || attention.phase === 'checking' || current} onClick={onPublish}>
-              {publishing ? DUTY_MENU_COPY.publish.publishing : DUTY_MENU_COPY.publish.button}
+              {say(publishing ? DUTY_MENU_COPY.publish.publishing : DUTY_MENU_COPY.publish.button)}
             </button>
           </div>
           <div className="bs-idtags-results" aria-live="polite">
-            {notice && <div className="bs-idtags-result is-error">{TONE_ICON.error}{notice}</div>}
-            {result && <Report report={result.report} empty={result.empty} />}
+            {notice && <div className="bs-idtags-result is-error">{TONE_ICON.error}{say(notice)}</div>}
+            {result && <Report report={result.report} empty={result.empty} say={say} />}
           </div>
         </div>
       </section>
 
-      {status && <p className="bs-idtags-description">{status}</p>}
-      <p className="bs-outbox-note">{DUTY_MENU_COPY.publicLine}</p>
+      {status && <p className="bs-idtags-description">{say(status)}</p>}
+      <p className="bs-outbox-note">{say(DUTY_MENU_COPY.publicLine)}</p>
     </>
   );
 }
