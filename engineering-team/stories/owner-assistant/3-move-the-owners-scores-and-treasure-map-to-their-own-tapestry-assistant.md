@@ -1,6 +1,6 @@
 # Story 3: Move the owner's scores and Treasure Map to their own Tapestry Assistant
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-29
 **Type:** Feature
 
@@ -157,7 +157,7 @@ Round 2 (after the second review):
 Round 3 (after the third review):
 
 - **The page also holds a press in flight.** `publishEverywhere` announces the Map right after the local write, then waits for the outside relays. So /setup reads again while the press is still running. `SetupActivate` now holds `pressing`, which ActivateMove reports through `onPressing`, and the last moving step it had. While pressing, `activateView` answers `'move'` and ActivateMove keeps that step, so "Signing…" shows until the press ends, then the done line.
-- **`signed` and `pressing` count only for someone signed in, and are forgotten when the session's pubkey changes.** A signed-out viewer sees the placeholder, as anyone else does.
+- **`signed` and `pressing` count only for someone signed in, and are forgotten when the session's pubkey changes.** A signed-out viewer sees the placeholder, as anyone else does. One narrow gap is left: a press still in flight when someone else signs in on the same page can still mark their page done when it resolves. It writes nothing. OPEN.md row `2026-11-29-activate-press-crosses-sign-in` holds the fix.
 
 ## Linked artifacts
 

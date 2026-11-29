@@ -640,3 +640,203 @@ The fix is small and local: hold the move while the press is in flight. It also 
 - [ ] Story `**Status:**` flipped to `Done`: not applicable, since the verdict is CHANGES_REQUESTED. The story stays `Approved`.
 - [ ] Completion detection: not performed, since the verdict is not PASS.
 - This section is left uncommitted for the session, as briefed.
+
+## Round 4
+
+**Reviewer:** Claude (acting as Reviewer), a fresh reviewer agent
+**Date:** 2026-11-29
+**Diff:** `git diff 34ceafa61..HEAD` (HEAD d4bb353a4) for round 3's fix, and `git diff origin/staging...HEAD` for the whole change.
+- **The commits:**
+  - 059f85b59 has the round-3 failing tests (U17, U18, and new cases in U9 and N1) and the test plan's Round 3 section.
+  - d4bb353a4 is the implementation and the story's round-3 Deviations.
+- **No mixing:** the implementation commit changes no file under `test/`. The test commit changes only `test/owner-assistant-score-surfaces.test.js` and the test plan (`git show --stat`).
+- **Staging hasn't moved:** `git ls-remote origin staging` answers 5deaa81ab, the merge base.
+- **`src/` is unchanged since round 3's review:** `git diff --stat 161035fa2..HEAD -- src/` is empty. This round's code is three UI files.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **`npm test`**, run as `GATE_LABEL=g59c-review4 npm test` on the clean committed tree:
+
+  `20261129T203335Z-32969-3c84 [g59c-review4] started 2026-11-29T20:33:35.022Z on d4bb353a — FAIL, exit 1, 8981 passed, 55 failed, 659 skipped, 484/484 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+
+  - **Only the nine known environmental suites failed.** No file in the diff is on their paths. `operations/graph/update-node-shared` passed, 13 of 13.
+  - **The run record is clean.** `git.dirty` is `false` on `d4bb353a4`, and `strayErrors` is `[]`. 8 jobs on an Apple M1.
+  - **The suites this story adds, re-aims or shares with story 5 all pass:**
+
+    | Suite | Passed / failed / skipped | Since round 3's review |
+    |---|---|---|
+    | `owner-assistant-score-surfaces` | 41 / 0 / 0 | +2 (U17, U18); U9 and N1 gain cases |
+    | `owner-assistant-score-handover` | 58 / 0 / 0 | |
+    | `assistant-self-map-publish`, `assistant-self-map-page`, `assistant-self-map-check` | 96 / 0, 31 / 0, 95 / 0 | |
+    | `owner-assistant-own-key-wiring`, `assistant-shared-categories` | 16 / 0, 21 / 0 | |
+    | Story 5's `owner-assistant-which-words`, `-which-server`, `-which-screens` | 14 / 0, 18 / 0, 31 / 0 | |
+    | `setup-status`, `appearance-setting-working` | 38 / 0 / 2, 14 / 0 | |
+    | `manage-treasure-map-cards`, `treasure-map-edit-mode`, `treasure-map-card-details` | 31 / 0, 48 / 0, 17 / 0 | |
+    | `openapi-coverage`, `operations`, `open-ranking-search`, `scheduled-search-and-house-scores-refresh`, `stack-free-npm-test` | 13 / 0, 49 / 0, 18 / 0, 12 / 0, 6 / 0 / 1 | |
+
+- [x] **The new tests fail without the fix.** HEAD's surfaces suite, run on a `git archive` export of 059f85b59 (the tree just before the implementation, with the same test file):
+  - it fails U9, U17 and U18, and passes the other 38;
+  - U17's failure reads "unanswered, mid-press: never the placeholder; got [… "Placeholder page." …]", which is round 3's symptom;
+  - N1's new unreadable-slot case passes there, as it should: the code was already right (round 3's R3-11).
+- [x] **Round 3's stack-free check** (scratchpad `r3-announce-check.js`, not committed). Its publish sets `/setup` to unanswered and then waits.
+  - On HEAD the page reads the move line and "Signing…" mid-press, and the done line after.
+  - On 059f85b59 it reads "Placeholder page." mid-press.
+- [x] **UI build:** run from a `git archive` export of HEAD with `npx vite build --outDir <scratchpad>/r4-dist`. It builds in 69 s while the gate ran. The only warning is the chunk-size one that was already there.
+- [x] **A browser probe of the activate page in the real build:** round 3's `probe-relay.js`, unchanged. It is not committed.
+  - **Nothing left the machine.** Chromium ran with every host but 127.0.0.1 unresolvable. A stand-in `WebSocket` inside the page answered each EVENT after a set delay and opened no socket.
+  - **Every `/api` call got a stand-in answer:** an owner who has asked, whose activate step is `moving` with `ownScoresLanded`, and a local write that succeeds. So the publish announces, and `/setup` is read again mid-press. A stand-in `window.nostr` signs.
+  - **The page's texts on HEAD,** in ms from the press:
+
+    | Outside relays | `/setup` after the publish | The page's text |
+    |---|---|---|
+    | OK at once | `done` after 800 ms | 0 the move · 47 "Signing…" · 94 the done line |
+    | OK after 1.5 s | `done` after 800 ms | 0 the move · 31 "Signing…" · 1585 the done line |
+    | OK after 1.5 s | 500 after 800 ms | 0 the move · 31 "Signing…" · 1585 the done line |
+    | OK after 3 s | `done` after 100 ms | 0 the move · 35 "Signing…" · 3090 the done line |
+    | OK after 1.5 s | still `moving` after 800 ms | 0 the move · 24 "Signing…" · 1587 the done line |
+    | all refuse, and the local write fails | not read again | 0 the move · 42 "Signing…" · 1595 the move, with "Your Treasure Map couldn't be signed: no relay accepted it." |
+
+    No run showed "Placeholder page.".
+  - **The negative control:** the same probe on round 3's build (`r3-dist`, built from 161035fa2, whose `ui/src` is identical to 059f85b59's):
+    - relays OK after 1.5 s, `/setup` `done` after 800 ms: 0 the move · 37 "Signing…" · **78 "Placeholder page."** · 886 the done line;
+    - relays OK after 1.5 s, `/setup` 500: 0 the move · 37 "Signing…" · **80 "Placeholder page."** · 1593 the done line.
+
+    So the probe still sees round 3's bug where it exists.
+- [ ] `npm run test:playwright`: not run. The local stack serves the main checkout, not this worktree.
+- [ ] _Lint not configured — skipped._
+- [ ] _Typecheck not configured — skipped._
+- [ ] _Build not configured — skipped._
+
+### Round 3's findings
+
+**Blocking 1 (AC-3, the placeholder mid-press): resolved.**
+- **The code.**
+  - ActivateMove reports a press starting, before its first `await` (`ui/src/pages/setup/ActivateMove.jsx:34`). It reports the press ending in both branches (`:50`, `:55`). On success, `onSigned()` comes first, in the same batch.
+  - `SetupActivate` holds `pressing` and the last moving step (`ui/src/pages/setup/Placeholders.jsx:66-67`, `:71`).
+  - While pressing, `activateView` answers `'move'` (`ui/src/pages/setup/moveScores.js:26`), and ActivateMove gets that last moving step (`Placeholders.jsx:76`). The element keeps its type and place, so React keeps ActivateMove mounted with its `'working'` phase: "Signing…" holds.
+- **Why every successful press is covered.** `publishEverywhere` announces only after a local write succeeds, or once an outside relay accepts (`ui/src/utils/nostrPublish.js:230`, `:232`). In either case `pressMove` answers ok (`moveScores.js:65-68`). So no failed press is ever announced, and every announced press ends in `signed`.
+- **Nothing else resets it mid-press.** `who` is the session's pubkey. `refreshUser` keeps the same pubkey (`ui/src/context/AuthContext.jsx:178`), and `user` goes null only on sign-out or a failed sign-in check (`:85`, `:89`, `:203`).
+- **The tests.** U17 renders the page with stand-ins that hold state: a `useSetupStatus` shared by both readers, and a `publishEverywhere` that sets `/setup` before it resolves and then waits (`test/owner-assistant-score-surfaces.test.js:718-746`). It reads the page mid-press for three `/setup` answers: unanswered, failed and done. Those are the stand-ins round 3 asked for. It kills R4-1 to R4-4.
+- **The record.** The round-2 Deviation is corrected (story line 153). The round-3 one (line 159) matches the code.
+
+**Non-blocking 1 (the plan's stale lines on N1): resolved.** Test plan lines 126 and 131 now say the note reads the session, as the code and N1 do.
+
+**Non-blocking 2 (`signed` outlives sign-out): resolved, with one ordering left** (non-blocking 1 below).
+- **The guards.** `signed` and `pressing` count only with someone signed in (`moveScores.js:25-26`). Both reset when the session's pubkey changes (`Placeholders.jsx:68-69`).
+- **The tests.** U18 checks sign-out. U9 checks both guards (R4-6, R4-7 killed).
+- **What scratch checks show.** Sign-out then a new sign-in leaves no done line on HEAD, and neither does a press that ends while signed out. Each check fails under R4-8.
+
+**Non-blocking 3 (the note's unreadable-slot case): resolved.** N1's fifth case sets `ownKeyUnreadable` with their key the SBA's. That is the shape `ownerAssistantState` reads as `'unreadable'` (`ui/src/config/avatarMenuLinks.js:102`). R3-11 is now killed by N1.
+
+**Non-blocking 4 (the words after the merge), and rounds 1–2's non-blocking 2–7:** unchanged. No change was asked. They are the owner's to note.
+
+**Rounds 1–3's harness friction:** still not in `OPEN.md`. A grep for its terms finds no row. It is for the session to file.
+
+### Mutants (round 4)
+
+Each was applied to a scratch `git archive` export of HEAD, outside the worktree. It was run against the named suites in its own process, then reverted. The worktree was never touched, and `git status` stays clean.
+
+| # | Mutant | Result |
+|---|---|---|
+| R4-1 | `SetupActivate` doesn't pass `pressing` | killed: U17 |
+| R4-2 | `activateView` ignores `pressing` | killed: U9, U17 |
+| R4-3 | ActivateMove never reports a press starting | killed: U17 |
+| R4-4 | mid-press, ActivateMove gets the live step, not the last moving one | killed: U17 |
+| R4-5 | a failed press never reports its end, so `pressing` sticks | **survived** (non-blocking 2) |
+| R4-6 | `signed` counts with nobody signed in | killed: U9 |
+| R4-7 | `pressing` counts with nobody signed in | killed: U9 |
+| R4-8 | no reset when the session's pubkey changes | **survived** (non-blocking 1) |
+| R4-9 | the reset forgets `signed` only | **survived** (non-blocking 1) |
+| R4-10 | on success, `onPressing(false)` before `onSigned()` | survived: equivalent, the same batch |
+| R4-11 | a successful press never reports `onSigned` | killed: U10, U14, U17, U18 |
+| R3-11 | the note only for `'before-ask'`, not `'unreadable'` | killed: N1 (it survived in round 3) |
+
+**Scratch behaviour checks** (added to the scratch copy only, not committed):
+
+| Check | On HEAD | Under R4-8 |
+|---|---|---|
+| U18b: after a press, sign out, then someone else signs in | passes | fails |
+| U18c: sign out mid-press, the press then succeeds, then someone else signs in | passes | fails |
+| U18d: sign out mid-press, someone else signs in, then the press succeeds | **fails: they see the done line** | |
+
+### The whole change against staging
+
+**Every acceptance criterion holds.**
+- AC-3 was the one left open after round 3. The `src/` half of every AC is as round 3 left it, and I re-read its core: `readOwnerScoresState`, `decide()`, `ownerScoreSigners`, `scoresMoved` and `syncScoreClaims`.
+
+| AC | Holds? | Evidence |
+|---|---|---|
+| AC-1: nothing changes before the ask | Yes | Not asked returns before any Map read (`src/api/owner-scores/index.js:73-74`). The surfaces fall back to the work key. S1, P3, H3, D1, G3, T3, Y3, S2 and Q2 pass |
+| AC-2: both keys publish | Yes | `decide()` (`owner-scores/index.js:166-177`), `ownerScoreSigners.js:55-78`, one import per key. With the choice off, their own key gains no score self-entry (`selfMapPublish.js:361`, `:363`). H4, G2, K2, K3, C5, C6 and self-map-check G1 pass |
+| AC-3: the owner re-signs; activate waits | **Yes, from this round** | The builder names their own key only once its scores have landed (`owner-scores/index.js:110`). `moving` and the not-yet line work as before. The page holds the move mid-press and the done line from success on, shown in the real build above. U9–U17 pass |
+| AC-4: the SBA hands over, then stops | Yes | The SBA stops only on `ok === true && claimsScores === false` (`owner-scores/index.js:175`). The read is strict and genuine, and the press takes one lock (`selfMapPublish.js:316`, `:341`). H5–H10, C1–C8, OA1–OA4, G1, G4, G5 and L1–L3 pass |
+| AC-5: nothing is deleted | Yes | No kind 5 and no empty 30382 anywhere in the diff. The SBA's columns stay. N1 (handover), D1 and C3 pass |
+| AC-6: search follows | Yes, with round 1's non-blocking 3 | Open Ranking's suffix comes from `ownerScoresColumnsPubkey`. The loader takes each delegate. The House Search Defaults notice shows. O1–O3, S1, S2, D1, D2 and U13 pass |
+| AC-7: score surfaces follow; Trusted Lists stay | Yes | Resolved in round 2: E5–E7, and the re-aimed V2, V5, X1 and X2. `TlOptInCard.jsx` is untouched |
+| AC-8: the words | Yes, with round 1's non-blocking 6 | § Words verbatim (U2, U6, U7). The three refusal lines are recorded as Deviations for memo 140 |
+| AC-9: the note only when true | Yes | `AssistantTreasureMap.jsx:271` reads the session, never `instanceMap`. N1's five cases pass, and D9 is unchanged |
+
+**ADR 0006: followed,** decisions 1 to 6. Three things go past the letter of decision 4's last line ("For everyone else it stays the placeholder"), and each is recorded under § Deviations:
+- the page's done view (round 1);
+- the `signed` hold (round 2);
+- the `pressing` hold (round 3).
+
+All three serve AC-3's "the page then shows the step as done", for the owner who has asked. No new dependency was added. Assistant-self-map ADR 0002 Amendment 1 item 5 holds: the note reads the session.
+
+**Things tests can't catch** in the whole diff's added `src/` and `ui/` lines:
+- no 64-hex literal;
+- no `TODO`, `FIXME` or `debugger`;
+- no `LEGACY_*` line changed;
+- the `console.log` lines are the scripts' and route's operational logs, with 8-character pubkey prefixes only.
+
+**Concept graph:** not engaged. No concept, schema, firmware or wire-format change.
+
+### Findings (round 4)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **A press still in flight can mark the next person's page done** (`ui/src/pages/setup/Placeholders.jsx:69`, `:78`, with `ActivateMove.jsx:49`).
+   - **The order.** The reset runs when the pubkey changes. A press that resolves after that sets `signed` again for whoever is signed in now.
+   - **U18d shows it.** The owner signs out mid-press and someone else signs in on the same page before the outside relays answer. That person then reads "Your Treasure Map names your Tapestry Assistant for your rank and followers scores." until they leave the page.
+   - **How likely.** It needs a sign-out and a sign-in by another key within the press's few seconds, and it shows one wrong line, with nothing written.
+   - **The record.** It qualifies story line 160's "forgotten when the session's pubkey changes".
+   - **The reset itself is right but unpinned.** R4-8 and R4-9 survive the committed suite, since U18 checks sign-out to nobody only.
+   - Optional: remember which pubkey pressed, as round 3 suggested, for example `setSigned(user.pubkey)` and `signed === who`. Commit U18b and U18d as tests.
+2. **A failed press's end of `pressing` is unpinned** (R4-5; `ActivateMove.jsx:55`).
+   - The code is right.
+   - If that line were lost, the page would keep the move with its failure line, whatever `/setup` later said.
+   - Optional: a U15 case that refreshes `/setup` after a failed press.
+3. **"Signing…" lasts until the slowest outside relay answers, even once `/setup` has answered `done`.**
+   - In the probe, with `/setup` done at about 100 ms and relays at 3 s, "Signing…" showed until 3090 ms.
+   - With real relays, that is up to nostr-tools' `publishTimeout` (4400 ms), plus connecting.
+   - This is what round 3 asked for ("whatever /setup says meanwhile"), and the press is still running. No change asked.
+4. **`lastMoving.current` is written during render** (`Placeholders.jsx:71`). It only ever holds an answered moving step, so a render React throws away does no harm. Style only.
+5. **Still open from earlier rounds, for the owner to know before main:**
+   - round 1's non-blocking 2: the fail-safe paths where the SBA still signs after the hand-over;
+   - round 1's non-blocking 3: Open Ranking switching before their own key's columns load;
+   - round 1's non-blocking 6 and round 3's non-blocking 4: the words;
+   - round 1's non-blocking 7: the staging checks. A real owner run should show both sets in strfry, then only their own key's. Press with a real NIP-07 signer.
+
+#### Harness friction
+
+1. **A Deviation's claim was tested on only one of its cases.** The round-3 Deviation names two behaviours, signed-out and a changed pubkey, and U18 pins only the first (R4-8 survives). This is the same pattern as round 1's friction 1 and round 3's friction 1: the test row doesn't name every claim it carries. File it with them rather than as a new row.
+
+### Round 4 verdict
+
+**PASS**
+
+- **Round 3's blocking finding is resolved, in the real build.**
+  - The activate page keeps the move with "Signing…" for the whole press, whatever `/setup` answers meanwhile, then shows the done line. A press that fails shows its failure line. "Placeholder page." never shows.
+  - Round 3's own probe still reproduces the bug on the pre-fix build, and HEAD's U9, U17 and U18 fail there.
+- **Round 3's non-blocking items are taken up soundly.** The sign-out guard works, the unreadable-slot case is tested and kills R3-11, and the plan's stale lines are corrected.
+- **The gate is clean apart from the nine known environmental suites.** The whole change meets AC-1 to AC-9 and ADR 0006, with every narrowing recorded as a Deviation.
+- **What is left is non-blocking:** a narrow sign-out race that shows one wrong line (non-blocking 1), two unpinned lines in code that is right, and the owner-facing notes from earlier rounds.
+
+### On PASS (same commit)
+
+- [ ] Story `**Status:**` flipped to `Done` in place. This is for the session to do in the review commit, as briefed. The story still reads `Approved`.
+- [x] Completion detection performed for book `owner-assistant`. The result goes to the chat, not this file, per the template.
