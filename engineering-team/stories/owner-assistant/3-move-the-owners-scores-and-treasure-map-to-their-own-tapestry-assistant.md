@@ -144,4 +144,4 @@ Small judgement calls made in Implementation. None changes the ADR's design.
 - Loom task: G5.9.c
 - ADR: [owner-assistant/0006](../../decisions/owner-assistant/0006-the-score-run-asks-the-control-panel-which-keys-sign-and-the-sba-hands-over-through-its-own-switch.md)
 - Test plan: [3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.test-plan.md](./3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [reviews/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.md](../../reviews/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.md)
