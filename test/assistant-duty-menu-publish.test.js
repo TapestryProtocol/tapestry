@@ -723,7 +723,9 @@ test('S1: the route is registered — app.post(\'/api/assistant/duty-menu/publis
     "src/api/index.js does not register app.post('/api/assistant/duty-menu/publish', require('./assistant/dutyMenuPublish').handlePublishDutyMenu)");
 });
 
-test('S2: nothing else signs or publishes a menu — no module but src/api/index.js (and the route table) names dutyMenuPublish or the route, nothing at Assistant creation or on a schedule (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, and the generic signer gains nothing (AC-2)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 1 and 3): src/api/sba/index.js mounts the same handler,
+// owner-only, for the SBA, and the UI's endpoints have two homes: the assistant target's default and the SBA's page.
+test('S2: nothing else signs or publishes a menu — no module but src/api/index.js (and the route table, and the SBA\'s owner-only mount built from the factory) names dutyMenuPublish or the route, nothing at Assistant creation or on a schedule (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, and the generic signer gains nothing (AC-2)', () => {
   assert(fs.existsSync(MODULE), `${rel(MODULE)} does not exist (the refusals below need the module to mean anything)`);
   const offenders = [];
   const walk = (dir, allowed) => {
@@ -737,9 +739,15 @@ test('S2: nothing else signs or publishes a menu — no module but src/api/index
     }
   };
   // Re-aimed by ADR 0002 Amendment 2 item 1: the fail-closed route table names the route to open it (S6 pins its entry).
-  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS]);
-  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL]);
-  assert(offenders.length === 0, `only src/api/index.js (and, in the UI, the client helper) may name the route: ${offenders.join(', ')}`);
+  const SBA_MODULE = path.join(REPO, 'src/api/sba/index.js');
+  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS, SBA_MODULE]);
+  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL, path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx'), path.join(REPO, 'ui/src/pages/settings/SbaSettings.jsx')]);
+  const sba = codeOnly(safeRead(SBA_MODULE));
+  if (/dutyMenuPublish|publishDutyMenuFor|handlePublishDutyMenu/.test(sba)) {
+    assert(/\bcreatePublishDutyMenuHandler\s*\(/.test(sba) && !/\bpublishDutyMenuFor\b/.test(sba),
+      'src/api/sba/index.js may use dutyMenuPublish only through createPublishDutyMenuHandler — the route, never the flow itself');
+  }
+  assert(offenders.length === 0, `only src/api/index.js and the SBA's mount (and, in the UI, the client helper, the assistant target's default and the SBA's page) may name the route: ${offenders.join(', ')}`);
   const mod = codeOnly(safeRead(MODULE));
   assert(!/setInterval|setTimeout\s*\([^)]*publish|cron|schedule/i.test(mod), 'the module schedules nothing');
   assert(!/['"][0-9a-f]{64}['"]/i.test(mod), 'no 64-hex literal in the module (Nous\' key comes from src/lib/nous)');

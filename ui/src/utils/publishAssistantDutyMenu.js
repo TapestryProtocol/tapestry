@@ -7,10 +7,11 @@
  * The one place the Duty Menu page touches the network, so the page itself never fetches. Throws when the instance did
  * not answer with JSON.
  *
+ * @param {string} [endpoint] - the assistant target's (ADR owner-assistant/0004 decision 3); the viewer's own by default
  * @returns {Promise<{ status: number, success: boolean, result?: Object, code?: string, error?: string }>}
  */
-export async function publishAssistantDutyMenu() {
-  const res = await fetch('/api/assistant/duty-menu/publish', { method: 'POST' });
+export async function publishAssistantDutyMenu(endpoint = '/api/assistant/duty-menu/publish') {
+  const res = await fetch(endpoint, { method: 'POST' });
   let data = null;
   try { data = await res.json(); } catch { data = null; }
   if (!data || typeof data !== 'object') throw new Error('This instance did not answer');

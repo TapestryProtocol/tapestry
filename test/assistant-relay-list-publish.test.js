@@ -577,18 +577,26 @@ test('S2: one signing helper — identificationTaggings.js exports privkeyBytesO
 
 // Re-aimed back to strict by assistant-duty-menu #2 (ADR assistant-duty-menu/0002 sub-decision 6): the guard has its own
 // home, so story 1's carve-out for dutyMenu.js is gone.
-test('S3: nothing publishes a relay list at Assistant creation, and the generic signer is untouched — only src/api/index.js requires the new module (AC-2)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 1): src/api/sba/index.js mounts the same handler,
+// owner-only, for the SBA. It may name the module only to build that route, through the factory.
+test('S3: nothing publishes a relay list at Assistant creation, and the generic signer is untouched — only src/api/index.js requires the new module, and src/api/sba/index.js builds the SBA\'s owner-only route from its factory (AC-2)', () => {
+  const SBA_MODULE = path.join(REPO, 'src/api/sba/index.js');
   const offenders = [];
   const walk = (dir) => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) { if (ent.name !== 'node_modules') walk(p); continue; }
-      if (!/\.js$/.test(ent.name) || p === MODULE || p === API_INDEX) continue;
+      if (!/\.js$/.test(ent.name) || p === MODULE || p === API_INDEX || p === SBA_MODULE) continue;
       if (/relayListPublish/.test(safeRead(p))) offenders.push(rel(p));
     }
   };
   walk(path.join(REPO, 'src'));
-  assert(offenders.length === 0, `only src/api/index.js may name relayListPublish: ${offenders.join(', ')}`);
+  assert(offenders.length === 0, `only src/api/index.js (and the SBA's mount, src/api/sba/index.js) may name relayListPublish: ${offenders.join(', ')}`);
+  const sba = codeOnly(safeRead(SBA_MODULE));
+  if (/relayListPublish/.test(sba)) {
+    assert(/\bcreatePublishRelayListHandler\s*\(/.test(sba) && !/\bpublishAssistantRelayListFor\b/.test(sba),
+      'src/api/sba/index.js may use relayListPublish only through createPublishRelayListHandler — the route, never the flow itself');
+  }
   assert(!/10002|relayList/i.test(codeOnly(safeRead(GENERIC_SIGNER))), 'the generic signer does not gain kind 10002');
 });
 

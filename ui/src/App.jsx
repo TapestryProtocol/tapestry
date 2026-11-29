@@ -594,6 +594,8 @@ const router = createBrowserRouter([
           { path: 'firmware', handle: { crumb: 'Firmware' } },
           { path: 'auditing', handle: { crumb: 'Auditing Tools' } },
           { path: 'assistant-duties', handle: { crumb: 'Assistant Duties' } },
+          // The SBA's own events, owner-only (owner-assistant #4, ADR owner-assistant/0004 decision 4).
+          { path: 'sba', handle: { crumb: 'Second Brain Assistant' } },
           { path: 'accounts', handle: { crumb: 'Accounts' } },
           { path: '*', element: <Navigate to="/tapestry/settings/relays" replace /> },
         ],

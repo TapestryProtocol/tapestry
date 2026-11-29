@@ -24,6 +24,9 @@
  * of user.assistantPubkey in the personal readers, not just each file. Both pass now and fail under the review's mutants.
  *
  * EXPECTED NOW (pre-implementation): R1–R7, X1–X3 and V1, V3, V4 FAIL; V2 and V5 PASS (what must not change).
+ *
+ * Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the assistant target joins the personal readers,
+ * and the four My Assistant pages may read whether there is an assistant through it. V1 fails until the target exists.
  */
 
 const fs = require('fs');
@@ -250,23 +253,37 @@ const PERSONAL_UI = [
   'pages/assistant/actions.js', 'pages/assistant/OutboxRelays.jsx', 'pages/assistant/DutyMenu.jsx',
   'pages/assistant/ProfileChecklist.jsx', 'pages/assistant/AssistantTreasureMap.jsx', 'pages/assistant/IdentificationTags.jsx',
   'hooks/useAssistantSetupState.js', 'pages/setup/createAccountState.js', 'pages/setup/CreateAccount.jsx', 'pages/users/UserDetail.jsx',
+  // owner-assistant #4 (ADR owner-assistant/0004 decision 3): the assistant target's default is the person's own.
+  'context/AssistantTargetContext.jsx',
 ];
+/**
+ * Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the four pages' panels read whether there is an
+ * assistant from the assistant target, whose default reads user.ownAssistantPubkey, so each may read either.
+ */
+const TARGET_READERS = ['pages/assistant/OutboxRelays.jsx', 'pages/assistant/DutyMenu.jsx', 'pages/assistant/ProfileChecklist.jsx', 'pages/assistant/AssistantTreasureMap.jsx'];
+const exists = (f) => fs.existsSync(UI(f));
 const NOT_PERSONAL_UI = [
   'utils/viewerAuthorScope.js', 'pages/grapevine/DListCurationPanel.jsx', 'pages/grapevine/CuratedDListDetail.jsx',
   'pages/grapevine/MyCuratedDLists.jsx', 'pages/grapevine/TlOptInCard.jsx', 'pages/grapevine/TreasureMapTagsPanel.jsx',
   'pages/assistant/Scores.jsx', 'pages/treasure-map/Index.jsx', 'utils/treasureMap.js',
 ];
 
-test('V1: the UI\'s personal readers read user.ownAssistantPubkey (AC-4)', () => {
-  const missing = PERSONAL_UI.filter((f) => !/\bownAssistantPubkey\b/.test(src(UI(f))));
-  assert(missing.length === 0, `ADR 0003 Decision 4: these personal readers must read ownAssistantPubkey: ${show(missing)}`);
+test('V1: the UI\'s personal readers read user.ownAssistantPubkey — the four My Assistant pages directly or through the assistant target, whose default reads it (AC-4; re-aimed by owner-assistant #4)', () => {
+  const absent = PERSONAL_UI.filter((f) => !exists(f));
+  assert(absent.length === 0, `these personal readers don't exist yet: ${show(absent)} (ADR owner-assistant/0004 decision 3 adds the assistant target)`);
+  const missing = PERSONAL_UI.filter((f) => {
+    const s = src(UI(f));
+    return !/\bownAssistantPubkey\b/.test(s) && !(TARGET_READERS.includes(f) && /\buseAssistantTarget\s*\(/.test(s));
+  });
+  assert(missing.length === 0, `ADR 0003 Decision 4: these personal readers must read ownAssistantPubkey (or, for the four pages, the assistant target): ${show(missing)}`);
 });
 
 test('V6: in the personal readers, every read of user.assistantPubkey is the fallback after user.ownAssistantPubkey (review non-blocking 3)', () => {
   // V1 is file-granular: one switched reader in a file passes it for every other. This checks each read.
   // avatarMenuLinks.js is left out: mayCreateAssistant compares the two keys on purpose, and M1 runs it.
   const bare = [];
-  for (const f of PERSONAL_UI.filter((x) => x !== 'config/avatarMenuLinks.js')) {
+  // A reader that doesn't exist yet has no read to check; V1 names it.
+  for (const f of PERSONAL_UI.filter((x) => x !== 'config/avatarMenuLinks.js' && exists(x))) {
     const s = src(UI(f));
     const re = /\buser\s*(\?\.|\.)\s*assistantPubkey\b/g;
     let m;

@@ -1052,7 +1052,9 @@ test('S2: the route table opens it to a signed-in person, with its why — \'POS
   assert(entry && entry.access === 'signed-in' && entry.kind === 'action' && typeof entry.why === 'string' && entry.why.trim().length > 0, `want a signed-in action with a why, got ${show(entry)}`);
 });
 
-test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no module but src/api/index.js and the route table names the route or the press (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, the press schedules nothing and holds no 64-hex literal, and the generic signer gains nothing (AC-3)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 1 and 3): src/api/sba/index.js mounts the same handler,
+// owner-only, for the SBA, and the UI's endpoint has a second home, the assistant target's default.
+test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no module but src/api/index.js, the route table and the SBA\'s owner-only mount built from the factory names the route or the press (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, the press schedules nothing and holds no 64-hex literal, and the generic signer gains nothing (AC-3)', () => {
   assert(fs.existsSync(MODULE), `${rel(MODULE)} does not exist (the refusals below need the module to mean anything)`);
   const offenders = [];
   const walk = (dir, allowed, re) => {
@@ -1065,9 +1067,15 @@ test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no m
     }
   };
   const named = /selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler|api\/assistant\/self-map['"`/]/;
-  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS], named);
-  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL], /api\/assistant\/self-map/);
-  assert(offenders.length === 0, `only src/api/index.js, the route table and (in the UI) the client helper may name the press: ${offenders.join(', ')}`);
+  const SBA_MODULE = path.join(REPO, 'src/api/sba/index.js');
+  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS, SBA_MODULE], named);
+  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL, path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx')], /api\/assistant\/self-map/);
+  const sba = codeOnly(safeRead(SBA_MODULE));
+  if (/selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler/.test(sba)) {
+    assert(/\bcreateSelfMapHandler\s*\(/.test(sba) && !/\b(?:applySelfMap|setSelfMapFor)\b/.test(sba),
+      'src/api/sba/index.js may use selfMapPublish only through createSelfMapHandler — the route, never the press itself');
+  }
+  assert(offenders.length === 0, `only src/api/index.js, the route table and the SBA's mount (and, in the UI, the client helper and the assistant target's default) may name the press: ${offenders.join(', ')}`);
   const mod = codeOnly(safeRead(MODULE));
   const wrong = [];
   if (/setInterval|cron|schedule\s*\(/i.test(mod)) wrong.push('the module schedules nothing');

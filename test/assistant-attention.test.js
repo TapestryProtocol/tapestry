@@ -736,14 +736,17 @@ test('S5: BIBLE §11/§14 and the OpenAPI document say what is true — no "two 
 
 /* ───────────────────────── D — the UI, by source (CI runs no browser) ───────────────────────── */
 
-test('D1: the provider exists, exports AssistantAttentionProvider and useAssistantAttention, fetches /api/assistant/attention with no parameters, and re-checks on a published tagging (ADR 0001 sub-decision 7)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the provider takes an optional endpoint (the SBA's
+// Settings page mounts one at /api/sba/attention); without one it asks /api/assistant/attention, as before.
+test('D1: the provider exists, exports AssistantAttentionProvider and useAssistantAttention, fetches its endpoint — /api/assistant/attention unless it is given another — with no parameters, and re-checks on a published tagging (ADR 0001 sub-decision 7)', () => {
   const src = codeOnly(safeRead(PROVIDER));
   assert(src, `${rel(PROVIDER)} does not exist — ADR 0001 § Implementation notes 4 creates it`);
   const wrong = [];
   for (const [re, what] of [
     [/export\s+function\s+AssistantAttentionProvider\s*\(/, 'export function AssistantAttentionProvider'],
     [/export\s+function\s+useAssistantAttention\s*\(/, 'export function useAssistantAttention'],
-    [/fetch\(\s*['"`]\/api\/assistant\/attention['"`]\s*\)/, "fetch('/api/assistant/attention') with no parameters"],
+    [/fetch\(\s*[A-Za-z_$][\w$]*(?:\s*\|\|\s*['"`]\/api\/assistant\/attention['"`])?\s*\)/, 'fetch(endpoint) with no parameters — the optional endpoint prop (ADR owner-assistant/0004 decision 3)'],
+    [/['"`]\/api\/assistant\/attention['"`]/, "'/api/assistant/attention', asked when the provider is given no endpoint"],
     [/\bonEventPublished\s*\(/, 'onEventPublished(…) — re-check after a tagging is published'],
     [/profile-tag-/, 'the tagging d prefix (only a tagging by the viewer or their assistant re-checks)'],
     [/\bsummarizeAttention\s*\(/, 'summarizeAttention(…)'],
