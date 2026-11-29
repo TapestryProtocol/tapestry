@@ -239,6 +239,12 @@ paths:
                     description: >-
                       Guest answers only. True when the owner has turned open sign-up on (settings
                       signUp.open is exactly true), so this guest may make themselves a customer.
+                  ownKeyUnreadable:
+                    type: boolean
+                    description: >-
+                      Owner answers only. True when the owner hasn't asked for a Tapestry Assistant of their
+                      own and their key slot holds a file this instance can't read as a key, so the ask would
+                      be refused; false otherwise, and always false after the ask.
 
   /api/setup/status:
     get:

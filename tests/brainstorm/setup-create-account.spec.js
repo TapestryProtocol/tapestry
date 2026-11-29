@@ -28,6 +28,15 @@ const { nip19 } = require('nostr-tools');
  *   B13 — 375 px wide, long names included: no sideways scroll.                            [AC-6]
  *   B14 — Light and Dark: every state reads, and the page follows the choice.              [AC-6]
  *
+ * Re-aimed by owner-assistant #5 (story 5 AC-5, ADR owner-assistant/0005 decision 6). The mock answers
+ * user-classification as the server does since owner-assistant #2: ownAssistantPubkey beside assistantPubkey, and for
+ * the owner ownKeyUnreadable. B4's owner is the owner after the ask: before it, the SBA acts for them and the page offers
+ * them their own, so STATES gains that state (B12–B14 then cover it). Added with it:
+ *   B15 — the owner before the ask: the SBA named, with its name and npub; the offer; step 1 done in the SBA's words.
+ *   B16 — pressing "Get a Tapestry Assistant of my own": "Asking…", one request, the editor; then the usual done page.
+ *   B17 — an unreadable key slot: the line instead of the button; a press refused owner-key-unreadable says why.
+ * B4's owner row, B15–B17 and the new STATES row fail against a build without story 5.
+ *
  * ── Hermetic by construction ─────────────────────────────────────────────
  * Every /api route is mocked; a catch-all answers `success: false`. WebSockets are closed. This
  * matters: `vite preview` proxies /api to :7778, which on the Mac Studio is a private instance.
@@ -49,7 +58,11 @@ const NEW_ASSISTANT = 'a3'.repeat(32);
 const TA = 'ee'.repeat(32);
 const OWNER = 'bb'.repeat(32);
 
-const OWNER_DONE = { pubkey: OWNER, classification: 'owner', assistantPubkey: TA };
+// owner-assistant #5: the owner after the ask holds their own; before it the SBA (TA) acts for them.
+const OWN_TA = 'a4'.repeat(32);
+const OWNER_DONE = { pubkey: OWNER, classification: 'owner', assistantPubkey: TA, ownAssistantPubkey: OWN_TA };
+const OWNER_BEFORE = { pubkey: OWNER, classification: 'owner', assistantPubkey: TA };
+const OWNER_UNREADABLE = { pubkey: OWNER, classification: 'owner', assistantPubkey: TA, ownKeyUnreadable: true };
 const ADMIN_DONE = { pubkey: VIEWER, classification: 'admin', assistantPubkey: ASSISTANT };
 const CUSTOMER_DONE = { pubkey: VIEWER, classification: 'customer', assistantPubkey: ASSISTANT };
 const GUEST_KEPT = { pubkey: VIEWER, classification: 'guest', assistantPubkey: ASSISTANT };
@@ -83,6 +96,14 @@ const GUEST_LINE = "You don't have a Tapestry Assistant on this instance. This i
 const ASK_PREFIX = 'To become a customer here, ask the owner of this instance';
 const OWNER_KEY_MISSING = "This instance's Tapestry Assistant key is missing. It is created when the instance is first set up and can't be created from this page; it has to be restored on the server.";
 const PLACEHOLDER = 'Placeholder page.';
+// owner-assistant #5 § Words.
+const SBA_ACTS = "This instance's Second Brain Assistant acts for you for now:";
+const OWN_OFFER = 'You can get a Tapestry Assistant of your own: your profile, relay list, Duty Menu and self-Map then belong to it.';
+const ASK = 'Get a Tapestry Assistant of my own';
+const ASKING = 'Asking…';
+const ASK_FAILED = "Your Tapestry Assistant couldn't be made: ";
+const SBA_DONE_TEXT = "This instance's Second Brain Assistant acts for you, until you get a Tapestry Assistant of your own.";
+const UNREADABLE_LINE = "Your key slot holds a key this instance can't read, so a Tapestry Assistant of your own can't be made here, and nothing was changed. Until it is repaired, your pages act on the Second Brain Assistant. Restoring a backup of this instance that holds your Tapestry Assistant's key repairs it.";
 
 const KEY = 'tapestry_appearance';
 const LIGHT_CANVAS = 'rgb(242, 243, 240)';
@@ -128,6 +149,10 @@ async function mock(page, opts = {}) {
     classificationCalls: 0, assistantStatusCalls: 0, ownerCalls: 0, statusCalls: [], nonGet: [],
   };
   const assistantOf = () => (state.session ? (state.provisioned || state.session.assistantPubkey) : null);
+  // owner-assistant #2/#5: for the owner the work key stays the SBA's, and the own key is theirs once they have asked.
+  const isOwner = () => !!state.session && state.session.classification === 'owner';
+  const workOf = () => (isOwner() ? state.session.assistantPubkey : assistantOf());
+  const ownOf = () => (isOwner() ? (state.provisioned || state.session.ownAssistantPubkey || state.session.assistantPubkey || null) : assistantOf());
 
   page.on('request', (req) => {
     if (req.method() === 'GET' || req.method() === 'HEAD' || req.method() === 'OPTIONS') return;
@@ -166,7 +191,10 @@ async function mock(page, opts = {}) {
     state.classificationCalls += 1;
     if (o.authGate) await o.authGate;
     return r.fulfill(json(state.session
-      ? { success: true, classification: state.session.classification, pubkey: state.session.pubkey, assistantPubkey: assistantOf() }
+      ? {
+        success: true, classification: state.session.classification, pubkey: state.session.pubkey, assistantPubkey: workOf(), ownAssistantPubkey: ownOf(),
+        ...(isOwner() ? { ownKeyUnreadable: state.session.ownKeyUnreadable === true && !state.provisioned } : {}),
+      }
       : { success: true, classification: 'unauthenticated', pubkey: null, assistantPubkey: null }));
   });
   await page.route('**/api/auth/verify-user', (r) => r.fulfill(json({ authorized: true, challenge: 'c'.repeat(64) })));
@@ -221,6 +249,7 @@ function evidence(scope, kind) {
     case 'may-create': return createButton(scope);
     case 'guest': return scope.getByText(GUEST_LINE, { exact: true });
     case 'owner-key-missing': return scope.getByText(OWNER_KEY_MISSING, { exact: true });
+    case 'owner-before-ask': return scope.getByText(OWN_OFFER, { exact: true });
     default: throw new Error(`no evidence for ${kind}`);
   }
 }
@@ -232,6 +261,7 @@ const STATES = [
   ['may create (a customer)', CUSTOMER_NONE, 'may-create'],
   ['a guest', GUEST_NONE, 'guest'],
   ['an owner whose key is missing', OWNER_MISSING, 'owner-key-missing'],
+  ['the owner before the ask (owner-assistant #5)', OWNER_BEFORE, 'owner-before-ask'],
 ];
 
 /** Hard-load the page and wait for its finished state. */
@@ -405,9 +435,10 @@ test.describe('The Create your account page (setup-create-account #1)', () => {
   });
 
   /* ───────── B4 — done, for every role ───────── */
-  for (const [label, who] of [['the owner (its Assistant is the instance TA)', OWNER_DONE], ['an admin', ADMIN_DONE], ['a customer', CUSTOMER_DONE], ['a guest who kept an Assistant', GUEST_KEPT]]) {
+  // Re-aimed by owner-assistant #5: the owner is done once they hold their own; before the ask see B15.
+  for (const [label, who] of [['the owner after the ask (their own Tapestry Assistant)', OWNER_DONE], ['an admin', ADMIN_DONE], ['a customer', CUSTOMER_DONE], ['a guest who kept an Assistant', GUEST_KEPT]]) {
     test(`B4: done for ${label}: the done step, the Assistant's name, full npub and links, and no create button (AC-2)`, async ({ page }) => {
-      const pk = who.assistantPubkey;
+      const pk = who.ownAssistantPubkey || who.assistantPubkey;
       const state = await mock(page, { who, profiles: { [pk]: { display_name: 'Ada Assistant', name: 'ada' } }, assistantStatus: 'set-up' });
       const m = await open(page, 'done');
       expect(await m.evaluate((el) => el.textContent), 'a screen reader hears "Done: " as on /setup').toContain('Done: ');
@@ -603,6 +634,62 @@ test.describe('The Create your account page (setup-create-account #1)', () => {
     await expect(m.getByText(GUEST_LINE, { exact: true })).toHaveCount(0);
     await expect(m.getByText(ASK_PREFIX)).toHaveCount(0);
     expect(state.provisionCalls).toBe(0);
+  });
+
+  /* ───────── B15–B17 — owner-assistant #5: the owner before the ask ───────── */
+  test('B15: before the ask the owner\'s page names the SBA as acting for them, with its name and npub, offers them their own, and shows step 1 done in the SBA\'s words (owner-assistant #5 AC-5)', async ({ page }) => {
+    const state = await mock(page, { who: OWNER_BEFORE, profiles: { [TA]: { display_name: 'Instance Helper' } } });
+    const m = await open(page, 'owner-before-ask');
+    expect(await innermostText(m, SBA_ACTS), 'the SBA is named after the line').toContain('Instance Helper');
+    await expect(m, "the SBA's npub in full").toContainText(npub(TA));
+    await expect(m.getByRole('button', { name: ASK, exact: true })).toBeVisible();
+    await expect(m.getByText(SBA_DONE_TEXT, { exact: true }), 'step 1 is done, in the SBA\'s words').toBeVisible();
+    await expect(m.getByText(DONE_TEXT, { exact: true })).toHaveCount(0);
+    await expect(m.getByText(ASSISTANT_LABEL)).toHaveCount(0);
+    expect(state.provisionCalls).toBe(0);
+    await page.evaluate(() => { window.history.pushState({}, '', '/setup'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(main(page).getByText(SBA_DONE_TEXT, { exact: true }), '/setup says the same for step 1, and counts it done').toBeVisible({ timeout: 10000 });
+  });
+
+  test('B16: pressing "Get a Tapestry Assistant of my own" reads "Asking…", sends one request, lands on the editor, and then the page is the usual done page (owner-assistant #5 AC-5)', async ({ page }) => {
+    const release = deferred();
+    const state = await mock(page, {
+      who: OWNER_BEFORE,
+      provision: async (route, s) => {
+        await release.promise;
+        s.provisioned = NEW_ASSISTANT;
+        return route.fulfill(json({ success: true, created: true, pubkey: NEW_ASSISTANT, npub: npub(NEW_ASSISTANT) }));
+      },
+    });
+    const m = await open(page, 'owner-before-ask');
+    await m.getByRole('button', { name: ASK, exact: true }).click();
+    const working = m.getByRole('button', { name: ASKING, exact: true });
+    await expect(working).toBeVisible();
+    await expect(working).toBeDisabled();
+    release.resolve();
+    await expect(page).toHaveURL(new RegExp(`${EDITOR_PATH}$`), { timeout: 10000 });
+    expect(state.provisionCalls).toBe(1);
+    await page.goBack();
+    await expect(evidence(main(page), 'done'), 'after the ask, the owner sees what everyone holding one sees').toBeVisible({ timeout: 10000 });
+    await expect(main(page)).toContainText(npub(NEW_ASSISTANT));
+    await expect(main(page).getByRole('button', { name: ASK, exact: true })).toHaveCount(0);
+  });
+
+  test('B17: with an unreadable key slot the page shows the line instead of the button; a press refused owner-key-unreadable says why and stays (owner-assistant #5 AC-3)', async ({ page }) => {
+    let state = await mock(page, { who: OWNER_UNREADABLE });
+    let m = await open(page);
+    await expect(m.getByText(UNREADABLE_LINE, { exact: true })).toBeVisible({ timeout: 20000 });
+    await expect(m.getByRole('button', { name: ASK, exact: true })).toHaveCount(0);
+    await expect(m.getByText(SBA_DONE_TEXT, { exact: true })).toBeVisible();
+    expect(state.provisionCalls).toBe(0);
+    // The residual case: the check said readable, the ask said not.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    state = await mock(page, { who: OWNER_BEFORE, provision: (route) => route.fulfill(json({ success: false, code: 'owner-key-unreadable', error: UNREADABLE_LINE }, 409)) });
+    m = await open(page, 'owner-before-ask');
+    await m.getByRole('button', { name: ASK, exact: true }).click();
+    await expect(m.getByRole('alert')).toHaveText(`${ASK_FAILED}${UNREADABLE_LINE}`, { timeout: 10000 });
+    await expect(page).toHaveURL(new RegExp(`${PAGE_PATH}$`));
+    await expect(m.getByRole('button', { name: ASK, exact: true }), 'the button is offered again').toBeEnabled();
   });
 
   /* ───────── B12 — read-only until the press ───────── */

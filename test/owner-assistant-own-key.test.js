@@ -33,6 +33,10 @@
  *   P5      provision-key answers 409 owner-key-unreadable, naming no key
  *   U2      user-classification gives the own lookup the work key's pubkey (review non-blocking 2)
  *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 2): P5 pins § Words' unreadable line, which no longer
+ * says any restore repairs the slot; U1 and U2 pin that only the owner's answer carries ownKeyUnreadable. P5 and U1
+ * fail until story 5 is built; U2 passes before and after.
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS (the role, the lookups, the ask and the new fields don't exist).
  */
 
@@ -498,7 +502,10 @@ test('P4: the status route tells the owner whether they have asked for their own
   }
 });
 
-test('P5: provision-key answers 409 owner-key-unreadable when the owner\'s slot holds a key this instance can\'t read, naming no key (ADR 0003 Amendment 1)', async () => {
+/** § Words' unreadable line (owner-assistant #5, ADR owner-assistant/0005 decision 2), word for word. */
+const UNREADABLE_LINE = "Your key slot holds a key this instance can't read, so a Tapestry Assistant of your own can't be made here, and nothing was changed. Until it is repaired, your pages act on the Second Brain Assistant. Restoring a backup of this instance that holds your Tapestry Assistant's key repairs it.";
+
+test('P5: provision-key answers 409 owner-key-unreadable when the owner\'s slot holds a key this instance can\'t read, naming no key, in § Words\' unreadable line (ADR 0003 Amendment 1; re-aimed by owner-assistant #5, ADR 0005 decision 2)', async () => {
   const asked = [];
   await withAssistantApi({ askForOwnAssistant: async (who) => { asked.push(who); return { unreadable: true }; } }, async (api) => {
     const res = response();
@@ -508,6 +515,8 @@ test('P5: provision-key answers 409 owner-key-unreadable when the owner\'s slot 
     assert(res.statusCode === 409 && b.success === false && b.code === 'owner-key-unreadable',
       `an unreadable slot is refused 409 with code owner-key-unreadable; got ${res.statusCode} ${show(b)}`);
     assert(typeof b.error === 'string' && /backup|restor/i.test(b.error), `the error says a backup restore repairs it; got ${show(b.error)}`);
+    // Re-aimed by owner-assistant #5: the line no longer says that any restore repairs the slot (memo 143).
+    assert(b.error === UNREADABLE_LINE, `the error is § Words' unreadable line (story 5); got ${show(b.error)}`);
     assert(b.pubkey === undefined && b.npub === undefined, `no key is named, since none was read; got ${show(b)}`);
   });
 });
@@ -536,10 +545,15 @@ test('U1: user-classification answers ownAssistantPubkey beside assistantPubkey:
     const o = await ask({ authenticated: true, pubkey: OWNER });
     assert(o.classification === 'owner' && o.assistantPubkey === SBA && o.ownAssistantPubkey === OWN,
       `the owner: assistantPubkey stays the SBA, ownAssistantPubkey is their own; got ${show(o)}`);
+    // Re-aimed by owner-assistant #5 (ADR 0005 decision 2): the owner's answer carries ownKeyUnreadable, false once they
+    // have asked; no one else's answer has the field.
+    assert(o.ownKeyUnreadable === false, `the owner after the ask: ownKeyUnreadable false; got ${show(o.ownKeyUnreadable)}`);
     const a = await ask({ authenticated: true, pubkey: ADMIN });
     assert(a.assistantPubkey === '5e'.repeat(32) && a.ownAssistantPubkey === a.assistantPubkey, `an admin: the two are the same; got ${show(a)}`);
+    assert(!('ownKeyUnreadable' in a), `an admin's answer has no ownKeyUnreadable; got ${show(a)}`);
     const v = await ask({});
     assert(v.classification === 'unauthenticated' && v.ownAssistantPubkey === null, `signed out: ownAssistantPubkey is null; got ${show(v)}`);
+    assert(!('ownKeyUnreadable' in v), `signed out: no ownKeyUnreadable; got ${show(v)}`);
   } finally {
     if (saved.ak) require.cache[AK] = saved.ak; else delete require.cache[AK];
     if (saved.c) require.cache[CLASSIFY] = saved.c; else delete require.cache[CLASSIFY];
@@ -572,6 +586,7 @@ test('U2: user-classification hands the own lookup the work key\'s pubkey, so it
     await quiet(() => handleGetUserClassification({ session: { authenticated: true, pubkey: ADMIN } }, res));
     const b = res.body || {};
     assert(b.assistantPubkey === WORK && b.ownAssistantPubkey === WORK, `an admin: both fields name the work key; got ${show(b)}`);
+    assert(!('ownKeyUnreadable' in b), `an admin's answer has no ownKeyUnreadable (re-aimed by owner-assistant #5); got ${show(b)}`);
     assert(given.length === 1 && given[0].who === ADMIN && given[0].fallback === WORK,
       `the own lookup is given { getAssistantPubkeyFor } answering the work key already looked up, as attention.js and setup/status.js do; got ${show(given)}`);
   } finally {

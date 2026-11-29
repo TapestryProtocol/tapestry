@@ -2,7 +2,7 @@ const { getConfigFromFile, getAdminPubkeys } = require('../../utils/config');
 const CustomerManager = require('../../utils/customerManager');
 // One main->delegate mapping for the whole instance (ADR author-scoped-inspection/0001).
 // This file used to carry its own narrowed copy of getAssistantKeys; it now calls the shared one.
-const { getAssistantPubkeyFor, getOwnAssistantPubkeyFor } = require('../../utils/assistantKeys');
+const { getAssistantPubkeyFor, getOwnAssistantPubkeyFor, isOwnKeySlotUnreadable } = require('../../utils/assistantKeys');
 
 /**
  * Get user classification (owner/customer/regular user)
@@ -41,12 +41,23 @@ async function handleGetUserClassification(req, res) {
 
         // Check if user is the owner
         if (ownerPubkey && userPubkey === ownerPubkey) {
+            // Before the ask only: whether the owner's key slot holds a file this instance can't read, so the screens
+            // say so before the press (ADR owner-assistant/0005 decision 2). A failed check never fails the answer.
+            let ownKeyUnreadable = false;
+            if (ownAssistantPubkey === assistantPubkey) {
+                try {
+                    ownKeyUnreadable = (await isOwnKeySlotUnreadable(userPubkey)) === true;
+                } catch {
+                    ownKeyUnreadable = false;
+                }
+            }
             return res.json({
                 success: true,
                 classification: 'owner',
                 pubkey: userPubkey,
                 assistantPubkey,
                 ownAssistantPubkey,
+                ownKeyUnreadable,
             });
         }
 

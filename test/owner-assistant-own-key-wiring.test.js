@@ -25,6 +25,10 @@
  *
  * EXPECTED NOW (pre-implementation): R1–R7, X1–X3 and V1, V3, V4 FAIL; V2 and V5 PASS (what must not change).
  *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 6): V6 lets the Create your account page's
+ * OwnerBeforeAsk read user.assistantPubkey bare — it names the SBA acting for the owner before the ask. It passes before
+ * and after.
+ *
  * Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the assistant target joins the personal readers,
  * and the four My Assistant pages may read whether there is an assistant through it. V1 fails until the target exists.
  *
@@ -296,13 +300,28 @@ test('V6: in the personal readers, every read of user.assistantPubkey is the fal
   // V1 is file-granular: one switched reader in a file passes it for every other. This checks each read.
   // avatarMenuLinks.js is left out: mayCreateAssistant compares the two keys on purpose, and M1 runs it.
   const bare = [];
+  // Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 6): the Create your account page's OwnerBeforeAsk
+  // names the SBA acting for the owner before the ask, and "the pubkey is user.assistantPubkey, the SBA for the owner".
+  // That one part may read it bare: inside function OwnerBeforeAsk, or handed to <OwnerBeforeAsk … /> as a prop.
+  const sbaReads = (f, s) => {
+    if (f !== 'pages/setup/CreateAccount.jsx') return [];
+    const spans = [];
+    const fn = s.search(/\bfunction\s+OwnerBeforeAsk\s*\(/);
+    if (fn >= 0) { const next = s.slice(fn + 1).search(/\n(?:export\s+)?(?:function|const)\s+[A-Z]/); spans.push([fn, next >= 0 ? fn + 1 + next : s.length]); }
+    const tag = /<OwnerBeforeAsk\b[^>]*>/g;
+    let t;
+    while ((t = tag.exec(s))) spans.push([t.index, t.index + t[0].length]);
+    return spans;
+  };
   // A reader that doesn't exist yet has no read to check; V1 names it.
   for (const f of PERSONAL_UI.filter((x) => x !== 'config/avatarMenuLinks.js' && exists(x))) {
     const s = src(UI(f));
+    const allowed = sbaReads(f, s);
     const re = /\buser\s*(\?\.|\.)\s*assistantPubkey\b/g;
     let m;
     while ((m = re.exec(s))) {
       const before = s.slice(Math.max(0, m.index - 60), m.index);
+      if (allowed.some(([a, b]) => m.index >= a && m.index < b)) continue;
       if (!/\buser\s*(\?\.|\.)\s*ownAssistantPubkey\s*\|\|\s*$/.test(before)) {
         bare.push(`${f}:${s.slice(0, m.index).split('\n').length}`);
       }

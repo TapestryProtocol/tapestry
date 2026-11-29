@@ -20,6 +20,9 @@
  *
  * Everything FAILS against the current code: the library, the server module, the copy module and the page do not
  * exist, and /assistant/outbox-relays is not an action yet.
+ *
+ * Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 3): D3 accepts the copy wrapped in say(…), as every line
+ * the panel draws on the SBA tab is. It passes before and after.
  */
 
 const fs = require('fs');
@@ -312,9 +315,11 @@ test('D3: the controls — a labelled field inside a form (so Enter adds), Add a
   for (const [re, what] of [
     [/<form\b[^>]*onSubmit=/, '<form onSubmit=…> around the field'],
     [/<label\b/, 'a <label> for the field'],
-    [/placeholder=\{?\s*OUTBOX_RELAYS_COPY\.placeholder/, 'the field placeholder from the copy'],
-    [/aria-label=\{\s*OUTBOX_RELAYS_COPY\.srRemove\s*\(/, 'aria-label={OUTBOX_RELAYS_COPY.srRemove(relay)} on Remove'],
-    [/aria-label=\{\s*OUTBOX_RELAYS_COPY\.srAdd\s*\(/, 'aria-label={OUTBOX_RELAYS_COPY.srAdd(relay)} on Add'],
+    // Re-aimed by owner-assistant #5 (ADR owner-assistant/0005 decision 3): on the SBA tab every line the panel draws passes
+    // through say(…), so each of these may be wrapped in it.
+    [/placeholder=\{?\s*(?:say\(\s*)?OUTBOX_RELAYS_COPY\.placeholder/, 'the field placeholder from the copy'],
+    [/aria-label=\{\s*(?:say\(\s*)?OUTBOX_RELAYS_COPY\.srRemove\s*\(/, 'aria-label={OUTBOX_RELAYS_COPY.srRemove(relay)} on Remove'],
+    [/aria-label=\{\s*(?:say\(\s*)?OUTBOX_RELAYS_COPY\.srAdd\s*\(/, 'aria-label={OUTBOX_RELAYS_COPY.srAdd(relay)} on Add'],
     [/OUTBOX_RELAYS_COPY\.addAll/, 'the Add all button'],
     [/OUTBOX_RELAYS_COPY\.refusals\s*\[/, 'the refusal line from OUTBOX_RELAYS_COPY.refusals[error]'],
     [/\binboxLine\s*\(/, 'inboxLine(…)'], [/\bcheckLine\s*\(/, 'checkLine(…)'],

@@ -88,6 +88,22 @@ export function mayCreateAssistant(user) {
 }
 
 /**
+ * Where the owner stands with a Tapestry Assistant of their own (ADR owner-assistant/0005 decision 2), or null for
+ * anyone but the owner. In this order: 'after-ask' once their own differs from the SBA; 'missing' when the SBA's key
+ * is missing; 'unreadable' when sign-in says their key slot can't be read; 'before-ask' otherwise. For a session as
+ * AuthContext builds it, mayCreateAssistant is true exactly for 'before-ask' and 'unreadable'.
+ * @param {?{ classification?: string, assistantPubkey?: ?string, ownAssistantPubkey?: ?string, ownKeyUnreadable?: boolean }} user
+ * @returns {'after-ask'|'missing'|'unreadable'|'before-ask'|null}
+ */
+export function ownerAssistantState(user) {
+  if (!user || user.classification !== 'owner') return null;
+  if (user.ownAssistantPubkey && user.ownAssistantPubkey !== user.assistantPubkey) return 'after-ask';
+  if (!user.assistantPubkey) return 'missing';
+  if (user.ownKeyUnreadable === true) return 'unreadable';
+  return 'before-ask';
+}
+
+/**
  * Does the Edit Assistant Profile page have something for this user to manage? Their
  * assistant if they have one; the Owner's even when its key is missing (the page
  * says so); or one they may create there. "My Assistant's Profile" is enabled
