@@ -30,6 +30,7 @@
  *          keeping the button away once signed.
  *   E5, E6 the editor's category cards mark either of the owner's keys (blocking 2).
  *   U13    House Search Defaults' notice condition as behaviour (non-blocking 1, M16).
+ *   U5, U6 re-aimed: the press's steps and the notice's words moved into the pure modules U11–U13 run.
  * They FAIL until round 1 is built.
  */
 
@@ -370,30 +371,35 @@ test('U4 (re-aimed in round 1): the activate page renders what activateView says
   assert(wrong.length === 0, `SetupActivate: ${wrong.join('; ')}`);
 });
 
-test('U5: a press builds the Map on the server, refuses unless it names their own key, signs with the session\'s signer, publishes everywhere and re-reads the status (AC-3)', () => {
+// Re-aimed in round 1: the press's steps moved into pressMove (./activateMove.js), which U11 and U12 run as behaviour.
+// ActivateMove.jsx hands it the real effects and the owner's own key, and keeps the not-yet line and the words.
+test('U5 (re-aimed in round 1): ActivateMove hands pressMove the session\'s signer check, NIP-07 signing and publishEverywhere; the builder call and the relayPubkey check are pressMove\'s; neither posts the legacy route (AC-3)', () => {
   const s = code(read(UI('pages/setup/ActivateMove.jsx')));
+  const m = code(read(UI('pages/setup/activateMove.js')));
   const wrong = [];
-  if (!/\/api\/create-unsigned-kind10040/.test(s)) wrong.push('POSTs /api/create-unsigned-kind10040');
-  if (!/relayPubkey/.test(s) || !/ownAssistantPubkey/.test(s)) wrong.push('compares the answer\'s relayPubkey with user.ownAssistantPubkey');
-  if (!/getActiveSignerOrThrow/.test(s) || !/assertSignerMatches/.test(s)) wrong.push('checks the signer against the session');
-  if (!/window\.nostr\.signEvent/.test(s)) wrong.push('signs with window.nostr.signEvent');
-  if (!/publishEverywhere/.test(s)) wrong.push('publishes with publishEverywhere');
-  if (!/ownScoresLanded/.test(s) || !/\/assistant\/trusted-assertions/.test(s)) wrong.push('shows the not-yet line and the Scores link until their own key has landed scores');
-  if (!/ACTIVATE_STEP/.test(s)) wrong.push('takes its words from ACTIVATE_STEP');
-  if (/publish-signed-kind10040/.test(s)) wrong.push('does not post to the legacy publish-signed route');
-  assert(wrong.length === 0, `ActivateMove.jsx: ${wrong.join('; ')}`);
+  if (!/pressMove\s*\(/.test(s)) wrong.push('ActivateMove.jsx presses through pressMove');
+  if (!/getActiveSignerOrThrow/.test(s) || !/assertSignerMatches/.test(s)) wrong.push('it hands over the signer check');
+  if (!/window\.nostr\.signEvent/.test(s)) wrong.push('it hands over window.nostr.signEvent');
+  if (!/publishEverywhere/.test(s)) wrong.push('it hands over publishEverywhere');
+  if (!/ownAssistantPubkey/.test(s)) wrong.push('it hands over user.ownAssistantPubkey');
+  if (!/ownScoresLanded/.test(s) || !/\/assistant\/trusted-assertions/.test(s)) wrong.push('it shows the not-yet line and the Scores link until their own key has landed scores');
+  if (!/ACTIVATE_STEP/.test(s)) wrong.push('it takes its words from ACTIVATE_STEP');
+  if (!/\/api\/create-unsigned-kind10040/.test(m) || !/relayPubkey/.test(m)) wrong.push('activateMove.js builds through /api/create-unsigned-kind10040 and checks relayPubkey');
+  if (/publish-signed-kind10040/.test(s + m)) wrong.push('neither posts the legacy publish-signed route');
+  assert(wrong.length === 0, wrong.join('; '));
 });
 
 const NOTICE = "These defaults name this instance's Second Brain Assistant as the delegated signer. It no longer updates the owner's scores: the owner's own Tapestry Assistant does. Save the defaults again to use it.";
 
-test('U6: House Search Defaults reads /api/owner-scores/status and shows the notice when handed over and the delegate is the SBA; it saves nothing for them (AC-6)', () => {
-  const raw = read(UI('pages/grapevine/SearchPreferences.jsx'));
-  const s = code(raw);
+// Re-aimed in round 1: the notice's words and its condition moved into houseSearchNotice.js, which U13 runs.
+test('U6 (re-aimed in round 1): House Search Defaults reads /api/owner-scores/status, and its notice words live with the condition; it saves nothing for them (AC-6)', () => {
+  const s = code(read(UI('pages/grapevine/SearchPreferences.jsx')));
+  const notice = read(UI('pages/grapevine/houseSearchNotice.js'));
   const wrong = [];
-  if (!/\/api\/owner-scores\/status/.test(s)) wrong.push('reads /api/owner-scores/status');
-  if (!raw.includes(NOTICE)) wrong.push('carries the notice\'s exact words');
-  if (!/handedOver/.test(s) || !/sbaPubkey/.test(s)) wrong.push('shows it when handedOver and the delegate is sbaPubkey');
-  assert(wrong.length === 0, `SearchPreferences.jsx: ${wrong.join('; ')}`);
+  if (!/\/api\/owner-scores\/status/.test(s)) wrong.push('SearchPreferences.jsx reads /api/owner-scores/status');
+  if (!notice.includes(NOTICE)) wrong.push('houseSearchNotice.js carries the notice\'s exact words');
+  if (!/from\s+['"]\.\/houseSearchNotice['"]/.test(s)) wrong.push('SearchPreferences.jsx imports them from ./houseSearchNotice');
+  assert(wrong.length === 0, wrong.join('; '));
 });
 
 test('U7: the profile editor\'s ask panel says what moves now, scores included (AC-8)', () => {
