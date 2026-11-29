@@ -323,7 +323,9 @@ async function setSelfMapFor({ viewer, on }, deps = {}) {
  *
  * Inside the Assistant's lock, so a press on the same self-Map runs before or after it, never beside it:
  *  1. The remembered choice. When it can't be read, nothing is pressed (`choice-unknown`).
- *  2. The self-Map, gathered as the check gathers it. A read that doesn't finish presses nothing.
+ *  2. The self-Map, read as strictly as the press reads it: forWrite, with the press's checked copy (ADR 0002
+ *     Amendment 3), so a wipe or an older restore here never hides a newer version that claims scores. A read that
+ *     doesn't finish presses nothing, and the claim stands (review round 1, blocking 3).
  *  3. The score part (scoreSelfEntries) of what it says and of what it should say: with the choice off, the part it
  *     should say is empty. When the two are the same, nothing is pressed, whatever else differs.
  *  4. Otherwise one press, applySelfMap with `on` as remembered, exactly as the switch: only the self-entries change,
@@ -339,13 +341,16 @@ async function syncScoreClaims({ viewer, assistantPubkey, privkeyBytes }, deps =
   return withAssistantLock(A, async () => {
     let choice;
     try { choice = await d.readSelfMapChoice(A); } catch { choice = null; }
-    const gathered = await Promise.resolve().then(() => d.gatherSelfMap({ viewer, assistantPubkey: A, forWrite: false })).catch(() => null);
+    const { copy: stored } = await checkedCopy(A, d);
+    const gathered = await Promise.resolve().then(() => d.gatherSelfMap({ viewer, assistantPubkey: A, forWrite: true, stored })).catch(() => null);
     const answer = gathered && gathered.answer;
+    const read = !!answer && answer.finished === true && !!gathered.lookup && gathered.lookup.finished === true;
     const found = answer && answer.published && Array.isArray(answer.published.selfEntries) ? answer.published.selfEntries : [];
     const foundScores = scoreSelfEntries(found);
-    const as = (extra) => ({ published: false, claimsScores: foundScores.length > 0, ...extra });
+    // Unread, the newest version is unknown: its claim stands.
+    const as = (extra) => ({ published: false, claimsScores: !read || foundScores.length > 0, ...extra });
     if (choice !== true && choice !== false) return as({ ok: false, reason: 'choice-unknown' });
-    if (!answer || answer.finished !== true) return as({ ok: false, reason: (answer && answer.reason) || 'not-read' });
+    if (!read) return as({ ok: false, reason: (answer && answer.reason) || (gathered && gathered.lookup && gathered.lookup.reason) || 'not-read' });
     const targetScores = choice ? scoreSelfEntries(Array.isArray(answer.shouldSay) ? answer.shouldSay : []) : [];
     if (sameSelfEntries(targetScores, foundScores)) return as({ ok: true });
     const out = await press({ viewer, assistantPubkey: A, privkeyBytes, on: choice }, d);

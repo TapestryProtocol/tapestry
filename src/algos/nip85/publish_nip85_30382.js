@@ -555,8 +555,12 @@ async function processBatch(batch, primaryPool, relayUrl, keys, additionalPools)
   await Promise.all(promises);
 }
 
-// Run the main function
-publishNip85().catch(error => {
-  console.error('Unhandled error:', error);
-  process.exit(1);
-});
+module.exports = { publishNip85 };
+
+// Run the main function, only as a script (owner-assistant #3: so its refusal can be run in a suite)
+if (require.main === module) {
+  publishNip85().catch(error => {
+    console.error('Unhandled error:', error);
+    process.exit(1);
+  });
+}

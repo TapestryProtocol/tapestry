@@ -2,7 +2,9 @@ import { Link } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { FOLLOW_STEP, ACTIVATE_STEP } from './steps';
 import ActivateMove from './ActivateMove';
+import { activateView } from './moveScores';
 import { useSetupStatus } from '../../context/SetupStatusContext';
+import { useAuth } from '../../context/AuthContext';
 
 /**
  * Placeholder pages for /setup's steps 2 and 3 (setup-page-scaffold #1).
@@ -12,9 +14,10 @@ import { useSetupStatus } from '../../context/SetupStatusContext';
  * Replace an export with a real page file when its step is built, as setup-create-account #1 did for
  * step 1 (./CreateAccount.jsx).
  *
- * The activate page is real for one case only: an owner who has asked for a Tapestry Assistant of their own and whose
- * Map still names the SBA for their scores gets the move (./ActivateMove.jsx; owner-assistant #3, ADR
- * owner-assistant/0006 decision 4). Everyone else still sees the placeholder.
+ * The activate page is real for one owner only: one who has asked for a Tapestry Assistant of their own. While their Map
+ * still names the SBA for their scores they get the move (./ActivateMove.jsx), and once it names their own Tapestry
+ * Assistant, the step's done line (owner-assistant #3, ADR owner-assistant/0006 decision 4; review round 1). Everyone
+ * else still sees the placeholder. activateView (./moveScores.js) decides.
  */
 
 function SetupStepPlaceholder({ step }) {
@@ -33,13 +36,30 @@ function SetupStepPlaceholder({ step }) {
   );
 }
 
+/** The activate step done, for an owner who has asked: their Map names their own Tapestry Assistant (round 1). */
+function SetupActivateDone() {
+  return (
+    <div className="bsp-page">
+      <TopBar />
+      <main className="bsp-content bs-setup-main">
+        <Link to="/setup" className="bs-setup-back">← Back to setup</Link>
+        <h1 className="bs-setup-title">{ACTIVATE_STEP.label}</h1>
+        <p className="bs-assistant-note">{ACTIVATE_STEP.doneText}</p>
+      </main>
+    </div>
+  );
+}
+
 export function SetupFollow() {
   return <SetupStepPlaceholder step={FOLLOW_STEP} />;
 }
 
 export function SetupActivate() {
   const { steps } = useSetupStatus();
+  const { user } = useAuth();
   const activate = steps && steps.activate;
-  if (activate && activate.moving === true) return <ActivateMove activate={activate} />;
+  const view = activateView({ activate, user });
+  if (view === 'move') return <ActivateMove activate={activate} />;
+  if (view === 'done') return <SetupActivateDone />;
   return <SetupStepPlaceholder step={ACTIVATE_STEP} />;
 }

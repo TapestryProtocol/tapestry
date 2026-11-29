@@ -138,6 +138,15 @@ Small judgement calls made in Implementation. None changes the ADR's design.
 - **The hand-over route answers 200 with the fallback plan** when the state can't be read (`ownSigns` as asked, `sbaSigns: true`). It answers 500 only when deciding itself throws, and the publishers fall back the same way then.
 - **The status route checks nothing in its handler.** The route table's `OWNER_READ` admits the owner's side, and it reads no private key.
 
+Round 1 (after the first review):
+
+- **The activate page's done view is for an owner who has asked** (`activateView` in `ui/src/pages/setup/moveScores.js`). Once their Map names their own Tapestry Assistant, the page shows the step's done line, `ACTIVATE_STEP.doneText`, and a press that succeeded shows it at once, never the button again. For everyone else, done or not, the page stays the placeholder, as ADR 0006 decision 4 scoped it.
+- **The hand-over reads the self-Map as strictly as the press** (review blocking 3). It reads with `forWrite: true` and the press's checked copy. A read that doesn't finish leaves the claim standing (`claimsScores: true`). This tightens the code to ADR 0006 decision 2 step 4's own guarantee. It doesn't change the design.
+- **The press's steps live in `pressMove`** (`moveScores.js`), and ActivateMove.jsx hands it the real effects. A third refusal reason, "it was not signed by you.", joins the two above, for the same words pass.
+- **The editor's category cards and details take a set of keys** (`localKeySet` in `manageTreasureMap.js`). `categoryCards` still takes `localPubkey` alone, as its suites call it.
+- **The notice's words and condition live in `ui/src/pages/grapevine/houseSearchNotice.js`**, and `SearchPreferences.jsx` imports them.
+- **`publish_nip85_30382.js` runs `publishNip85()` only as a script, and exports it.** `publishNip85_deprecating.sh` runs it with `node <file>`, as before.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md) (decisions 2 to 4, Implementation notes story 3), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)

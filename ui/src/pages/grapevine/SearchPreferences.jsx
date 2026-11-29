@@ -2,9 +2,7 @@ import { useState, useCallback, useEffect } from 'react';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import { useAuth } from '../../context/AuthContext';
 import { useConfig } from '../../context/ConfigContext';
-
-/** Shown once the SBA no longer updates the owner's scores and these defaults still name it (owner-assistant #3 § Words). */
-const HANDED_OVER_NOTICE = "These defaults name this instance's Second Brain Assistant as the delegated signer. It no longer updates the owner's scores: the owner's own Tapestry Assistant does. Save the defaults again to use it.";
+import { HANDED_OVER_NOTICE, showsHandedOverNotice } from './houseSearchNotice';
 
 /**
  * Search Preferences — configure WoT scoring for profile search.
@@ -614,7 +612,7 @@ export default function SearchPreferences() {
         </div>
       )}
 
-      {ownerScores && ownerScores.handedOver === true && savedDelegate && savedDelegate === ownerScores.sbaPubkey && (
+      {showsHandedOverNotice({ ownerScores, savedDelegate }) && (
         <div style={{
           padding: '0.75rem 1rem', border: '1px solid #d29922', borderRadius: '8px',
           backgroundColor: 'rgba(210, 153, 34, 0.08)', color: '#d29922',

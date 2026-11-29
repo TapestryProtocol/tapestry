@@ -8,7 +8,7 @@ import { MY_ASSISTANTS_PATH, TREASURE_MAP_ADVANCED_PATH } from '../../config/ava
 import { fetchProfilesChunked } from '../../utils/profileBatch';
 import { cardFields } from '../assistants/myAssistants';
 import {
-  COPY, FAQS, mapPanelPhase, rawMapText, categoryAssistants, categoryCards, categoryEntries,
+  COPY, FAQS, mapPanelPhase, rawMapText, categoryAssistants, categoryCards, categoryEntries, localKeySet,
 } from './manageTreasureMap';
 import {
   planEdit, overrideAllState, makeRelayFor, saveNote, currentOf, currentAll, pickerRows, entryRole,
@@ -192,7 +192,7 @@ const ALL_TITLE_ID = 'bsd-tm-edit-all-title';
  * before the title, outside the title span, which the Edit controls' descriptions point at. Edit mode draws the card
  * from the draft, so a pending pick removes the mark and Undo brings it back.
  */
-function CategoryCard({ card, pending, entries, profiles, localPubkey, children }) {
+function CategoryCard({ card, pending, entries, profiles, localPubkeys, children }) {
   const attention = card.state === 'none';
   // Show details (treasure-map-card-details #2): closed at first. The card keeps its place in the list when Edit
   // starts or ends, so an open panel stays open.
@@ -255,7 +255,7 @@ function CategoryCard({ card, pending, entries, profiles, localPubkey, children 
             title={card.title}
             entries={entries || []}
             profiles={profiles || {}}
-            localPubkey={localPubkey}
+            localPubkeys={localPubkeys}
           />
         )}
       </div>
@@ -269,7 +269,8 @@ function CategoryCard({ card, pending, entries, profiles, localPubkey, children 
  * the key's first. A key that is one of the category's individually assigned duties, or the everything entry `*`, says
  * so. `entries` is categoryEntries' list for the category: from the published Map, or in Edit mode from the draft.
  */
-function CategoryDetails({ id, category, title, entries, profiles, localPubkey }) {
+function CategoryDetails({ id, category, title, entries, profiles, localPubkeys }) {
+  const locals = localKeySet({ localPubkeys });
   return (
     <div id={id} className="bsd-tm-cat-details-panel" role="region" aria-label={COPY.detailsLabel(title)}>
       {entries.length === 0 ? (
@@ -292,7 +293,7 @@ function CategoryDetails({ id, category, title, entries, profiles, localPubkey }
                     // A key may name one Assistant twice, so a row's place is its identity.
                     return (
                       <li key={i} className="bsd-tm-cat-details-row">
-                        <Avatar person={{ initial, local: Boolean(localPubkey) && tag.pubkey === localPubkey }} />
+                        <Avatar person={{ initial, local: locals.has(tag.pubkey) }} />
                         <span className="bsd-tm-cat-details-name">{name}</span>
                         <span className="bsd-tm-cat-details-relay">{tag.relay || COPY.noRelay}</span>
                         {i > 0 && <span className="bsd-tm-cat-details-tag">{COPY.backup}</span>}
@@ -481,7 +482,7 @@ function SaveReport({ report, role, className }) {
  * note, and the cards preview the edited Map. Names come from the published Map's lookup and the person's Assistants'
  * profiles, so a preview never goes back to the loading line.
  */
-function CategoryCards({ phase, map, localPubkey, edit, plan, save, onSave }) {
+function CategoryCards({ phase, map, localPubkeys, edit, plan, save, onSave }) {
   const draft = plan ? plan.draft : null;
   const busy = Boolean(save && save.busy);
   const editButton = useRef(null);
@@ -547,8 +548,8 @@ function CategoryCards({ phase, map, localPubkey, edit, plan, save, onSave }) {
   } else if (!settled || !namesReady) {
     body = <div className="bsd-ma-status bsd-tm-cat-state" role="status"><p>{COPY.loading}</p></div>;
   } else {
-    const published = categoryCards({ assistants, profiles, localPubkey });
-    const cards = editing ? categoryCards({ assistants: draftAssistants, profiles, localPubkey }) : published;
+    const published = categoryCards({ assistants, profiles, localPubkeys });
+    const cards = editing ? categoryCards({ assistants: draftAssistants, profiles, localPubkeys }) : published;
     const nameOf = (pubkey) => {
       const row = edit.assistants.rows.find((r) => r.pubkey === pubkey);
       return row ? row.name : cardFields(pubkey, profiles[pubkey]).name;
@@ -613,7 +614,7 @@ function CategoryCards({ phase, map, localPubkey, edit, plan, save, onSave }) {
         )}
         <ul className="bsd-tm-cat-list">
           {cards.map((card, i) => {
-            const details = { entries: (editing ? draftEntries : entries)[card.key], profiles, localPubkey };
+            const details = { entries: (editing ? draftEntries : entries)[card.key], profiles, localPubkeys };
             if (!editing) return <CategoryCard key={card.key} card={card} {...details} />;
             const current = currentOf(published[i]);
             const chosen = pending[card.key];
@@ -798,7 +799,7 @@ export default function ManageTreasureMapPage() {
 
       <Faq />
 
-      {phase !== 'signed-out' && <CategoryCards phase={phase} map={map} localPubkey={localPubkey} edit={edit} plan={plan} save={save} onSave={onSave} />}
+      {phase !== 'signed-out' && <CategoryCards phase={phase} map={map} localPubkeys={localPubkeys} edit={edit} plan={plan} save={save} onSave={onSave} />}
 
       {phase === 'signed-out' ? (
         <div className="bsd-ma-status bsd-tm-signed-out">
