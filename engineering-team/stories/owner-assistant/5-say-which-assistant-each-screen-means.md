@@ -1,6 +1,6 @@
 # Story 5: Say which assistant each screen means, and offer the owner their own in Account Setup
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-29
 **Type:** Feature
 
@@ -171,4 +171,4 @@ Small judgement calls made in Implementation (none changes the ADR's design):
 - Loom task: G5.9.e (memos 142 on G5.9.b and 143 on G5.9.e)
 - ADR: [owner-assistant/0005](../../decisions/owner-assistant/0005-tell-the-two-assistants-apart-by-a-public-field-a-session-flag-and-one-word-rule.md)
 - Test plan: [5-say-which-assistant-each-screen-means.test-plan.md](./5-say-which-assistant-each-screen-means.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [5-say-which-assistant-each-screen-means.md](../../reviews/owner-assistant/5-say-which-assistant-each-screen-means.md)
