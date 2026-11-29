@@ -86,6 +86,32 @@ npm test
 
 Then read the record with `npm run gate:status`. One suite at a time: `node test/owner-assistant-score-handover.test.js`, or `node -e "require('./test/<suite>.test.js').run()"` for a suite with no `require.main` block.
 
+## Round 1 (review round 1)
+
+The first review found three acceptance-criteria sentences that the tests above read narrowly (blocking 1–3). It also found three source-only tests that a broken build passes (non-blocking 1: mutants M12, M15 and M16). Round 1's tests:
+
+| Finding | Tests | File |
+|---|---|---|
+| Blocking 1, AC-3: the activate page shows the step as done after the press | U9 `activateView`, U10 (ActivateMove's `signed` phase shows the done line, not the button), U4 re-aimed | surfaces |
+| Blocking 2, AC-7: the editor's category cards mark either key | E5 `categoryCards({ localPubkeys })`, E6 (the page passes both keys to the cards and the details) | surfaces |
+| Blocking 3, AC-4: the hand-over decides on a read as strict as the press's | OA1 (after a wipe: the copy claims, outside silent), OA2 (nothing anywhere, silent: the claim stands), OA3 (an older restore: the newer copy counts), each on the press's real world | `assistant-self-map-publish` |
+| M12: the activate press's refusal | U11, U12 `pressMove` over stand-ins | surfaces |
+| M15: the deprecated publisher's refusal | L3 runs `publishNip85()` over a stand-in `hasAskedForOwnAssistant` | handover |
+| M16: the House Search Defaults notice | U13 `showsHandedOverNotice` | surfaces |
+
+**Round 1's seams:**
+
+| Seam | Where | Shape |
+|---|---|---|
+| `activateView({ activate, user })` | `ui/src/pages/setup/activateMove.js` (plain ESM, no imports) | `'move'` while moving; `'done'` for an owner who has asked (`ownAssistantPubkey !== assistantPubkey`) whose step is done; `'placeholder'` otherwise |
+| `pressMove(deps)` | same | resolves `{ ok: true, signed }` or `{ ok: false, reason }`. Its deps: `viewer`, `ownAssistantPubkey`, `fetch`, `getActiveSignerOrThrow`, `signEvent`, `assertSignerMatches`, `publishEverywhere`. |
+| `categoryCards({ assistants, profiles, localPubkey?, localPubkeys? })` | `ui/src/pages/treasure-map/manageTreasureMap.js` | marks either |
+| `HANDED_OVER_NOTICE`, `showsHandedOverNotice({ ownerScores, savedDelegate })` | `ui/src/pages/grapevine/houseSearchNotice.js` (plain ESM) | boolean |
+| `publishNip85` exported, run only as a script | `src/algos/nip85/publish_nip85_30382.js` | as before |
+| `syncScoreClaims` reads with `forWrite: true` and the press's checked copy | `src/api/assistant/selfMapPublish.js` | a lookup that doesn't finish answers `{ ok: false, claimsScores: true }` |
+
+The two refusal lines on the activate page (§ Deviations) stay as they are; the review left them for the owner.
+
 ## Census of `test/` for the shapes the ADR moves or adds
 
 The ADR adds these shapes or moves them out of their current homes:

@@ -28,6 +28,10 @@
  *   N1       nothing deleted
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. None pins today's behavior.
+ *
+ * Round 1 (review round 1, non-blocking 1, M15): L3 runs the deprecated publisher's refusal, not just its source. The
+ * strict-read tests for blocking 3 are OA1..OA3 in test/assistant-self-map-publish.test.js, beside the press's world.
+ * L3 FAILS until round 1 is built.
  */
 
 const fs = require('fs');
@@ -645,6 +649,36 @@ test('L2: the deprecated publisher refuses once the owner has asked, rather than
   const s = src(DEPRECATED_PUBLISH);
   assert(/hasAskedForOwnAssistant/.test(s), `${rel(DEPRECATED_PUBLISH)} asks whether the owner has asked`);
   assert(/publishNip85\.sh/.test(s) && /process\.exit\(\s*[1-9]|process\.exitCode\s*=\s*[1-9]/.test(s), `it exits non-zero, naming publishNip85.sh`);
+});
+
+test('L3 (round 1, M15): once the owner has asked, the deprecated publisher exits 1 before it reads any key', async () => {
+  const s = src(DEPRECATED_PUBLISH);
+  assert(/require\.main\s*===\s*module/.test(s) && /module\.exports\s*=\s*\{[^}]*publishNip85/.test(s),
+    `${rel(DEPRECATED_PUBLISH)} runs publishNip85() only as a script and exports it, so its refusal can be run (test plan § Seams, round 1)`);
+  const AK = path.join(ROOT, 'src/utils/assistantKeys.js');
+  const CONFIG = path.join(ROOT, 'src/utils/config.js');
+  const keysRead = [];
+  const saved = new Map([AK, CONFIG, DEPRECATED_PUBLISH].map((f) => [f, require.cache[f]]));
+  require.cache[AK] = { id: AK, filename: AK, loaded: true, children: [], paths: [], exports: {
+    ...require(AK),
+    hasAskedForOwnAssistant: async (pk) => pk === OWNER,
+    getOwnerAssistantKeys: async () => { keysRead.push('sba'); return { ...SBA_KEY }; },
+  } };
+  require.cache[CONFIG] = { id: CONFIG, filename: CONFIG, loaded: true, children: [], paths: [], exports: {
+    ...require(CONFIG), getConfigFromFile: (k, f) => (k === 'BRAINSTORM_OWNER_PUBKEY' ? OWNER : f),
+  } };
+  delete require.cache[DEPRECATED_PUBLISH];
+  const realExit = process.exit;
+  let code = null;
+  process.exit = (c) => { code = c; throw new Error(`exit ${c}`); };
+  try {
+    const mod = require(DEPRECATED_PUBLISH);
+    await quiet(() => mod.publishNip85().catch(() => {}));
+  } finally {
+    process.exit = realExit;
+    for (const [f, m] of saved) { if (m) require.cache[f] = m; else delete require.cache[f]; }
+  }
+  assert(code === 1 && keysRead.length === 0, `want exit 1 with no key read; got exit ${show(code)}, keys read ${show(keysRead)}`);
 });
 
 // ── D: the loader ─────────────────────────────────────────────────────────────────────────────────────────────────

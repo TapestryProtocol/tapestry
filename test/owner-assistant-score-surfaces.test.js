@@ -23,6 +23,14 @@
  *            ask panel's words, no hardcoded key (AC-3, AC-6, AC-8)
  *
  * EXPECTED NOW (pre-implementation): every test FAILS except T3, B2, Q2 and E4, which pin what must not change.
+ *
+ * Round 1 (review round 1): the review found three gaps the tests above read narrowly.
+ *   U4     re-aimed: SetupActivate renders what activateView says: the move, a done view, or the placeholder.
+ *   U9..U12  the activate page: activateView (blocking 1) and pressMove (non-blocking 1, M12) as behaviour, ActivateMove
+ *          keeping the button away once signed.
+ *   E5, E6 the editor's category cards mark either of the owner's keys (blocking 2).
+ *   U13    House Search Defaults' notice condition as behaviour (non-blocking 1, M16).
+ * They FAIL until round 1 is built.
  */
 
 const fs = require('fs');
@@ -350,11 +358,16 @@ test('U3: /setup picks movingText while the step is moving, before otherProvider
   assert(j === -1 || i < j, 'movingText is checked before otherProviderText');
 });
 
-test('U4: the activate page renders ActivateMove for a moving step, and stays the placeholder otherwise', () => {
+test('U4 (re-aimed in round 1): the activate page renders what activateView says — ActivateMove, a done view with the step\'s done line, or the placeholder', () => {
   const page = code(read(UI('pages/setup/Placeholders.jsx')));
   assert(fs.existsSync(UI('pages/setup/ActivateMove.jsx')), 'ui/src/pages/setup/ActivateMove.jsx exists (ADR 0006 decision 4)');
   const fn = page.slice(page.indexOf('export function SetupActivate'));
-  assert(/ActivateMove/.test(fn) && /moving/.test(fn) && /SetupStepPlaceholder/.test(fn), 'SetupActivate renders ActivateMove when the step is moving, else the placeholder');
+  const wrong = [];
+  if (!/activateView\s*\(/.test(fn)) wrong.push('asks activateView');
+  if (!/ActivateMove/.test(fn)) wrong.push('renders ActivateMove for "move"');
+  if (!/doneText/.test(page)) wrong.push('renders a done view with ACTIVATE_STEP.doneText for "done"');
+  if (!/SetupStepPlaceholder/.test(fn)) wrong.push('renders the placeholder otherwise');
+  assert(wrong.length === 0, `SetupActivate: ${wrong.join('; ')}`);
 });
 
 test('U5: a press builds the Map on the server, refuses unless it names their own key, signs with the session\'s signer, publishes everywhere and re-reads the status (AC-3)', () => {
@@ -397,6 +410,111 @@ test('U8: no TA or SBA pubkey is typed into the new or changed UI and server fil
   assert(absent.length === 0, `these don't exist yet: ${show(absent.map(rel))}`);
   const wrong = files.filter((f) => /82b75e47/.test(read(f)));
   assert(wrong.length === 0, `hardcoded pubkey in ${show(wrong.map(rel))}`);
+});
+
+// ── round 1 (review round 1) ──────────────────────────────────────────────────────────────────────────────────────
+
+const ACTIVATE_MOVE = UI('pages/setup/activateMove.js');
+const moveModule = () => esm(ACTIVATE_MOVE, 'Round 1: the activate page\'s pure logic, activateView and pressMove (test plan § Seams, round 1).');
+const ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: OWN };
+const NOT_ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: SBA };
+
+test('U9 (round 1, blocking 1): activateView — the move while moving; done for an owner who has asked and has moved; the placeholder otherwise', async () => {
+  const { activateView } = await moveModule();
+  assert(typeof activateView === 'function', 'activateView({ activate, user }) is exported');
+  const cases = [
+    [{ moving: true, done: false }, ASKED, 'move'],
+    [{ moving: false, done: true }, ASKED, 'done'],
+    [{ moving: false, done: false, pending: true }, ASKED, 'placeholder'],
+    [{ moving: false, done: true }, NOT_ASKED, 'placeholder'],
+    [{ moving: false, done: true }, null, 'placeholder'],
+    [null, ASKED, 'placeholder'],
+  ];
+  const wrong = cases.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user })]).filter((c) => c[2] !== c[3]);
+  assert(wrong.length === 0, `got ${show(wrong.map(([a, u, want, got]) => ({ activate: a, asked: !!u && u.ownAssistantPubkey !== u.assistantPubkey, want, got })))}`);
+});
+
+test('U10 (round 1, blocking 1): once signed, ActivateMove shows the done line, not the button, while /setup is read again', () => {
+  const s = code(read(UI('pages/setup/ActivateMove.jsx')));
+  const wrong = [];
+  if (!/['"]signed['"]/.test(s)) wrong.push('a "signed" phase after a successful press');
+  if (!/doneText/.test(s)) wrong.push('shows ACTIVATE_STEP.doneText once signed');
+  if (/setPhase\(\s*['"]idle['"]\s*\)\s*;\s*refresh\(/.test(s)) wrong.push('does not go back to idle (the button) before the refresh lands');
+  if (!/pressMove\s*\(/.test(s)) wrong.push('runs the press through pressMove');
+  assert(wrong.length === 0, `ActivateMove.jsx: ${wrong.join('; ')}`);
+});
+
+/** pressMove over stand-ins; `built` is the builder's answer body, `signedAs` the pubkey the signer signs as. */
+async function pressWith({ built, signedAs = OWNER, published = { local: { success: true }, external: { successes: [] } } } = {}) {
+  const { pressMove } = await moveModule();
+  const calls = { fetch: [], active: [], sign: 0, publish: [] };
+  const body = built || { success: true, data: { unsignedEvent: { kind: 10040, tags: [], content: '' }, relayPubkey: OWN } };
+  const out = await pressMove({
+    viewer: OWNER,
+    ownAssistantPubkey: OWN,
+    fetch: async (url, init) => { calls.fetch.push({ url, method: init && init.method }); return { ok: body.success !== false, status: body.success === false ? 503 : 200, json: async () => body }; },
+    getActiveSignerOrThrow: async (expected) => { calls.active.push(expected); return OWNER; },
+    signEvent: async (unsigned) => { calls.sign += 1; return { ...unsigned, pubkey: signedAs, id: 'ee'.repeat(32), sig: '00'.repeat(64) }; },
+    assertSignerMatches: (active, expected) => { if (active && expected && active !== expected) throw new Error('signer mismatch'); },
+    publishEverywhere: async (signed) => { calls.publish.push(signed); return published; },
+  });
+  return { out, calls };
+}
+
+test('U11 (round 1, non-blocking 1 M12): pressMove refuses, signing nothing, unless the built Map names their own key', async () => {
+  const { pressMove } = await moveModule();
+  assert(typeof pressMove === 'function', 'pressMove(deps) is exported');
+  const sba = await pressWith({ built: { success: true, data: { unsignedEvent: { kind: 10040, tags: [], content: '' }, relayPubkey: SBA } } });
+  assert(sba.out && sba.out.ok === false && typeof sba.out.reason === 'string' && sba.calls.sign === 0 && sba.calls.publish.length === 0,
+    `a Map naming the SBA is refused before any signature; got ${show(sba.out)}, signed ${sba.calls.sign}, published ${sba.calls.publish.length}`);
+  const failed = await pressWith({ built: { success: false, message: 'Not regenerating blind: no relay answered' } });
+  assert(failed.out.ok === false && /Not regenerating blind/.test(failed.out.reason) && failed.calls.sign === 0, `a builder refusal is the reason; got ${show(failed.out)}`);
+});
+
+test('U12 (round 1): pressMove builds with an empty body, checks the signer against the session, signs, checks the signature\'s author, and publishes everywhere', async () => {
+  const good = await pressWith({});
+  assert(good.out && good.out.ok === true, `the happy path is ok; got ${show(good.out)}`);
+  assert(good.calls.fetch.length === 1 && good.calls.fetch[0].url === '/api/create-unsigned-kind10040' && good.calls.fetch[0].method === 'POST', `one POST to the builder; got ${show(good.calls.fetch)}`);
+  assert(show(good.calls.active) === show([OWNER]) && good.calls.sign === 1 && good.calls.publish.length === 1, `signer checked for the viewer, one signature, one publish; got ${show(good.calls)}`);
+  const other = await pressWith({ signedAs: THIRD });
+  assert(other.out.ok === false && other.calls.publish.length === 0, `a signature by another key is never published; got ${show(other.out)}`);
+  const nowhere = await pressWith({ published: { local: { success: false }, external: { successes: [] } } });
+  assert(nowhere.out.ok === false, `a Map no relay accepted is not ok; got ${show(nowhere.out)}`);
+});
+
+test('E5 (round 1, blocking 2): categoryCards marks either of the owner\'s keys in localPubkeys as theirs, and still takes localPubkey', async () => {
+  const mod = await esm(UI('pages/treasure-map/manageTreasureMap.js'), 'the editor\'s cards module');
+  const assistants = { scores: [OWN], lists: [SBA], concepts: [THIRD] };
+  const cards = mod.categoryCards({ assistants, profiles: {}, localPubkeys: [SBA, OWN] });
+  const marks = Object.fromEntries(cards.map((c) => [c.key, (c.people || []).map((p) => [who(p.pubkey), p.local])]));
+  assert(show(marks.scores) === show([["the owner's own key", true]]) && show(marks.lists) === show([['the SBA', true]]) && marks.concepts[0][1] === false,
+    `got ${show(marks)}`);
+  const one = mod.categoryCards({ assistants, profiles: {}, localPubkey: SBA });
+  const oneMarks = Object.fromEntries(one.map((c) => [c.key, (c.people || []).map((p) => p.local)]));
+  assert(show(oneMarks.lists) === show([true]) && show(oneMarks.scores) === show([false]), `with localPubkey alone, as today; got ${show(oneMarks)}`);
+});
+
+test('E6 (round 1, blocking 2): the editor page passes both keys to its cards and to the category details', () => {
+  const s = code(read(UI('pages/treasure-map/Index.jsx')));
+  const wrong = [];
+  if (!/<CategoryCards[^>]*localPubkeys=\{\s*localPubkeys\s*\}/.test(s)) wrong.push('<CategoryCards … localPubkeys={localPubkeys}>');
+  if (/categoryCards\(\s*\{[^}]*\blocalPubkey\b(?!s)[^}]*\}\s*\)/.test(s)) wrong.push('categoryCards is called with localPubkeys, not localPubkey alone');
+  if (/tag\.pubkey\s*===\s*localPubkey\b/.test(s)) wrong.push('the category details mark either key, not localPubkey alone');
+  assert(wrong.length === 0, `treasure-map/Index.jsx: ${wrong.join('; ')}`);
+});
+
+test('U13 (round 1, non-blocking 1 M16): showsHandedOverNotice — only when handed over and the saved delegate is the SBA — and the page uses it', async () => {
+  const mod = await esm(UI('pages/grapevine/houseSearchNotice.js'), 'Round 1: House Search Defaults\' notice, pure (test plan § Seams, round 1).');
+  assert(typeof mod.showsHandedOverNotice === 'function' && mod.HANDED_OVER_NOTICE === NOTICE, 'exports showsHandedOverNotice and the notice\'s words');
+  const state = { success: true, asked: true, handedOver: true, sbaPubkey: SBA };
+  const cases = [
+    [state, SBA, true], [state, OWN, false], [state, null, false],
+    [{ ...state, handedOver: false }, SBA, false], [null, SBA, false],
+  ];
+  const wrong = cases.filter(([ownerScores, savedDelegate, want]) => mod.showsHandedOverNotice({ ownerScores, savedDelegate }) !== want);
+  assert(wrong.length === 0, `got wrong answers for ${show(wrong)}`);
+  const page = code(read(UI('pages/grapevine/SearchPreferences.jsx')));
+  assert(/showsHandedOverNotice\s*\(/.test(page) && /HANDED_OVER_NOTICE/.test(page), 'SearchPreferences.jsx shows the notice by showsHandedOverNotice');
 });
 
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────

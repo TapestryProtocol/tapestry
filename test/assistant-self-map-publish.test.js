@@ -1845,6 +1845,61 @@ test('N4 (story 3 AC-2): no message a press returns says "self-Map" — a publis
   assert(wrong.length === 0, `the old name in what a press says (story 3 § Copy, the press table): ${[...new Set(wrong)].join(' | ')}`);
 });
 
+/* ───────────────── owner-assistant #3, round 1: the hand-over's read is the press's read ───────────────── */
+// ADR owner-assistant/0006 decision 2 step 4: the SBA stops only once its newest version, found or just stored here,
+// claims no score. syncScoreClaims decides on a read as strict as the press's: forWrite, with the press's copy, and a
+// lookup that doesn't finish leaves the claim standing (review round 1, blocking 3). These FAIL until round 1 is built.
+
+/** The owner's Map, moved: 3038x given to another key, so the Assistant (the SBA here) has no score duty. */
+const movedMapTags = (A) => SM.stagingOwnerMapTags(A, OTHER).map((t) => (t[0] === '3038x' ? ['3038x', OTHER, t[2]] : t));
+const SCORE_KEYS = /^(\*|3038x|30382)(:|$)/;
+/** Run syncScoreClaims in world `opts`, with the remembered choice on. */
+async function syncIn(opts) {
+  const w = world(opts);
+  const { deps, calls } = pressDeps(w);
+  const fn = need(publishModule(), 'syncScoreClaims', rel(MODULE));
+  quiet();
+  let out;
+  try {
+    out = await within(fn({ viewer: w.viewer, assistantPubkey: w.A, privkeyBytes: Uint8Array.from(Buffer.from(w.key.privkey, 'hex')) }, { ...deps, readSelfMapChoice: () => true }), PRESS_LIMIT_MS);
+  } finally { restoreConsole(); }
+  assert(out !== 'HUNG', `syncScoreClaims must answer within ${PRESS_LIMIT_MS} ms`);
+  return { w, out, calls };
+}
+/** The newest version claims scores: the answer may say "no claim" only after storing here a version that has none. */
+function noUnbackedStop({ out, calls, w }, what) {
+  if (!(out && out.ok === true && out.claimsScores === false)) return;
+  const stored = calls.importEvent[calls.importEvent.length - 1];
+  const claims = stored ? selfTags(stored, w.A).filter((t) => SCORE_KEYS.test(t[0])) : null;
+  assert(stored && claims.length === 0, `${what}: syncScoreClaims answered { ok: true, claimsScores: false } without storing here a version free of score claims (stored ${show(stored ? selfTags(stored, w.A) : null)}) — the SBA would stop while its newest self-Map still claims the scores`);
+}
+
+test('OA1 (owner-assistant #3 round 1): after a wipe — nothing here, outside silent, the copy claiming a 30382 — the hand-over never stops the SBA on a read that missed the copy', async () => {
+  const key = newAssistant();
+  const copy = version(key, instanceMapTags(key.A), { content: PRIVATE_CONTENT });
+  const got = await syncIn({ key, base: null, noRelayList: true, copy, relays: {}, mapTags: movedMapTags(key.A) });
+  assert(got.out && typeof got.out === 'object', `an answer; got ${show(got.out)}`);
+  noUnbackedStop(got, 'after a wipe');
+});
+
+test('OA2 (owner-assistant #3 round 1): nothing here, no copy, every outside relay silent: the read does not finish, so the claim stands (not ok, claimsScores not false)', async () => {
+  const key = newAssistant();
+  const { out } = await syncIn({ key, base: null, noRelayList: true, relays: {}, mapTags: movedMapTags(key.A) });
+  assert(out && out.ok === false && out.claimsScores !== false, `want { ok: false } with the claim standing; got ${show(out)}`);
+});
+
+test('OA3 (owner-assistant #3 round 1): an older restore — an older version here without score claims, a newer one in the copy with one — the copy counts', async () => {
+  const key = newAssistant();
+  const older = version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - 10 * H });
+  const copy = version(key, instanceMapTags(key.A), { createdAt: NOW_S - H, content: PRIVATE_CONTENT });
+  const got = await syncIn({ key, base: older, copy, mapTags: movedMapTags(key.A) });
+  assert(got.out && typeof got.out === 'object', `an answer; got ${show(got.out)}`);
+  noUnbackedStop(got, 'after an older restore');
+  if (got.out.ok === true && got.out.claimsScores === false) {
+    assert(got.calls.importEvent.length > 0, 'the newer copy claims scores, so a version without them was stored here');
+  }
+});
+
 async function run() {
   console.log(`${NL}=== assistant-self-map-publish (assistant-self-map #2) ===`);
   let pass = 0, fail = 0, skipped = 0;
