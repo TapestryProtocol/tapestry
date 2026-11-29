@@ -37,6 +37,15 @@ async function handleAddNewCustomer(req, res) {
             });
         }
 
+        // The owner's key slot is not a customer's (ADR owner-assistant/0002 Decision 2).
+        if (require('../../../utils/assistantKeys').isInstanceOwner(pubkey)) {
+            return res.status(409).json({
+                success: false,
+                code: 'instance-owner',
+                error: "This pubkey is the instance owner's. The owner can't be added as a customer."
+            });
+        }
+
         const customerManager = new CustomerManager();
 
         // Check if customer already exists

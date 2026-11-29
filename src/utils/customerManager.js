@@ -524,9 +524,14 @@ class CustomerManager {
             // Step 2: Remove secure relay keys if requested
             if (opts.removeSecureKeys) {
                 try {
-                    await this.removeCustomerSecureKeys(customerToDelete);
-                    deletionSummary.secureKeysRemoved = true;
-                    console.log(`Removed secure keys for customer: ${customerName}`);
+                    const kept = await this.removeCustomerSecureKeys(customerToDelete);
+                    if (kept === 'instance-owner') {
+                        // ADR owner-assistant/0002 Decision 2: the entry goes, the owner's slot stays.
+                        deletionSummary.secureKeysKept = 'instance-owner';
+                    } else {
+                        deletionSummary.secureKeysRemoved = true;
+                        console.log(`Removed secure keys for customer: ${customerName}`);
+                    }
                 } catch (error) {
                     const errorMsg = `Failed to remove secure keys: ${error.message}`;
                     deletionSummary.errors.push(errorMsg);
@@ -667,6 +672,11 @@ class CustomerManager {
      * Remove customer's secure relay keys
      */
     async removeCustomerSecureKeys(customer) {
+        // The owner's key slot is not a customer's, whatever the customer list says (ADR owner-assistant/0002 Decision 2).
+        if (require('./assistantKeys').isInstanceOwner(customer && customer.pubkey)) {
+            console.log(`Kept the secure keys for ${customer.name}: the pubkey is the instance owner's`);
+            return 'instance-owner';
+        }
         try {
             // Import secure key storage if available
             const { SecureKeyStorage } = require('./secureKeyStorage');
@@ -1071,7 +1081,12 @@ class CustomerManager {
                             try {
                                 const customerPubkey = item.customer_pubkey || item.pubkey;
                                 if (!customerPubkey || !eligiblePubkeys.has(customerPubkey)) continue;
-                                
+                                // Never into the owner's slot (ADR owner-assistant/0002 Decision 2).
+                                if (require('./assistantKeys').isInstanceOwner(customerPubkey)) {
+                                    console.warn(`[restore] secure-keys-manifest entry for ${customerPubkey} is the instance owner's; the owner's slot is left as it is`);
+                                    continue;
+                                }
+
                                 const nsec = item.relay_nsec || item.relay_nsec || null;
                                 const payload = {
                                     nsec,

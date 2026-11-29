@@ -97,7 +97,8 @@ function newest(events) {
 function defaultDeps() {
   return {
     requireAuth: (req, res) => require('../trustedList').requireAuth(req, res),
-    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAssistantKeys(pubkey),
+    // The key that signs the session's work here: the SBA's for the owner (ADR owner-assistant/0002).
+    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAuthoringKeys(pubkey),
     // Shell-free: the d-tag comes from the URL, so it never goes near a shell.
     scanLatest: async (filter) => newest(await require('../concept/bDisposition').strfryScanStream(filter)),
     sign: (template, privkeyHex) => require(NOSTR_TOOLS_PATH).finalizeEvent(template, Uint8Array.from(Buffer.from(privkeyHex, 'hex'))),

@@ -19,6 +19,12 @@ const crypto = require('crypto');
 const KEY_FILE = 'tapestry-assistant.json';
 const MASTER_FILE = '.master-key';
 const ACCOUNT = 'tapestry-assistant';
+/**
+ * The owner's own Tapestry Assistant (ADR owner-assistant/0002 Decision 3): in secure-keys it is the slot named by the
+ * owner's hex pubkey, as an admin's or a customer's is; in a backup it is identity/owner-assistant.json.
+ */
+const OWNER_KEY_ACCOUNT = 'owner-assistant';
+const OWNER_KEY_MEMBER = `identity/${OWNER_KEY_ACCOUNT}.json`;
 
 function keysDir() { return process.env.TAPESTRY_SECURE_KEYS_DIR || '/var/lib/brainstorm/secure-keys'; }
 function confPath() { return process.env.BRAINSTORM_CONF_PATH || '/etc/brainstorm.conf'; }
@@ -40,12 +46,18 @@ function ownerPubkey() {
   const { getConfigFromFile } = require('../../../utils/config');
   return getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '') || 'unassigned';
 }
+/** The owner's slot in secure-keys (their hex pubkey), or null when the instance names no owner. */
+function ownerSlot() {
+  const owner = String(ownerPubkey());
+  return /^[0-9a-f]{64}$/i.test(owner) ? owner.toLowerCase() : null;
+}
 
 /**
  * Decrypt the key in `dir` with `masterKey` (or the folder's own .master-key file, or `masterFile`): the pubkey the
  * private key derives, after checking it matches the pubkey stored beside it. Null when it doesn't decrypt.
+ * `account` is the file's name without .json: the assistant's by default.
  */
-async function decryptedPubkey(dir, { masterKey, masterFile } = {}) {
+async function decryptedPubkey(dir, { masterKey, masterFile, account = ACCOUNT } = {}) {
   let mk = masterKey;
   if (!mk) {
     const f = masterFile || path.join(dir, MASTER_FILE);
@@ -56,7 +68,7 @@ async function decryptedPubkey(dir, { masterKey, masterFile } = {}) {
   const quiet = console.error;
   console.error = () => {};
   let keys;
-  try { keys = await storageAt(dir, mk).getRelayKeys(ACCOUNT); } catch { keys = null; } finally { console.error = quiet; }
+  try { keys = await storageAt(dir, mk).getRelayKeys(account); } catch { keys = null; } finally { console.error = quiet; }
   if (!keys || !keys.privkey || !/^[0-9a-f]{64}$/i.test(keys.privkey)) return null;
   const { getPublicKey } = require('nostr-tools');
   const derived = getPublicKey(Buffer.from(keys.privkey, 'hex'));
@@ -65,9 +77,10 @@ async function decryptedPubkey(dir, { masterKey, masterFile } = {}) {
 
 /**
  * The identity a backup takes: the two files' bytes, and the assistant they hold — which must be the assistant the
- * instance names, or the backup fails before anything stops.
+ * instance names, or the backup fails before anything stops. With `forSafety` (the safety backup a restore takes), an
+ * owner's key that doesn't decrypt is left out instead of failing it (ADR owner-assistant/0002 Amendment 1, A2).
  */
-async function readIdentity() {
+async function readIdentity({ forSafety = false } = {}) {
   const dir = keysDir();
   const keyPath = path.join(dir, KEY_FILE);
   const masterPath = path.join(dir, MASTER_FILE);
@@ -80,13 +93,39 @@ async function readIdentity() {
   if (held !== named) {
     throw new Error(`the assistant key in ${dir} doesn't decrypt to the assistant the instance names (${named.slice(0, 8)}…)`);
   }
-  return { assistantPubkey: named, keyFile: fs.readFileSync(keyPath), masterKeyFile: fs.readFileSync(masterPath) };
+  const ownerAssistant = await readOwnerAssistant(dir, { forSafety });
+  return { assistantPubkey: named, keyFile: fs.readFileSync(keyPath), masterKeyFile: fs.readFileSync(masterPath), ownerAssistant };
+}
+
+/**
+ * The owner's own Tapestry Assistant, as a backup carries it (ADR owner-assistant/0002 Decision 3): { pubkey, keyFile },
+ * or null when the owner's slot is empty. A slot that doesn't decrypt with the master key fails the backup, rather
+ * than leaving the key out of it; for a safety backup it is left out, and null is returned (Amendment 1, A2).
+ */
+async function readOwnerAssistant(dir, { forSafety = false } = {}) {
+  const slot = ownerSlot();
+  if (!slot) return null;
+  const file = path.join(dir, `${slot}.json`);
+  if (!fs.existsSync(file)) return null;
+  const pubkey = await decryptedPubkey(dir, { account: slot });
+  if (!pubkey) {
+    if (forSafety) return null;
+    throw new Error(`the owner's own Tapestry Assistant key in ${dir} (${slot.slice(0, 8)}….json) doesn't decrypt with the instance's master key`);
+  }
+  return { pubkey, keyFile: fs.readFileSync(file) };
 }
 
 /** Does a backup folder's identity decrypt to `expectedPubkey`? */
 async function checkIdentity(folder, expectedPubkey) {
   const dir = path.join(folder, 'identity');
   const got = await decryptedPubkey(dir, { masterFile: path.join(dir, 'master-key') });
+  return !!got && got === expectedPubkey;
+}
+
+/** Does a backup folder's owner's key decrypt, with the backup's master key, to `expectedPubkey`? */
+async function checkOwnerAssistant(folder, expectedPubkey) {
+  const dir = path.join(folder, 'identity');
+  const got = await decryptedPubkey(dir, { masterFile: path.join(dir, 'master-key'), account: OWNER_KEY_ACCOUNT });
   return !!got && got === expectedPubkey;
 }
 
@@ -168,6 +207,66 @@ async function restoreIdentity(folder, expectedPubkey) {
 }
 
 /**
+ * Put a backup's owner's key in the owner's slot, under this instance's master key (ADR owner-assistant/0002
+ * Decision 3), when the backup carries one and was taken under this instance's owner. Otherwise the slot is left as
+ * it is, with a warning when the owners differ.
+ *
+ * An owner's slot that doesn't decrypt (Amendment 1, A2) never stops the restore. The safety backup has already left
+ * it out, so the answer warns. When the backup's key goes in, the old file is first renamed to
+ * <owner hex>.json.unreadable-<safetyId> beside it: its bytes may decrypt under another master key, so they are never
+ * deleted. `before` is null for such a slot.
+ * @returns {{ before: string|null, after: string|null, changed: boolean, restored: boolean, warnings: string[] }}
+ */
+async function restoreOwnerAssistant(folder, source, { safetyId } = {}) {
+  const dir = keysDir();
+  const slot = ownerSlot();
+  const slotPath = slot ? path.join(dir, `${slot}.json`) : null;
+  const present = !!slotPath && fs.existsSync(slotPath);
+  const before = present ? await decryptedPubkey(dir, { account: slot }) : null;
+  const unreadable = present && !before;
+  const warnings = [];
+  if (unreadable) {
+    warnings.push(`This instance's owner's own Tapestry Assistant key doesn't decrypt with its master key, so the safety backup${safetyId ? ` ${safetyId}` : ''} doesn't hold it.`);
+  }
+  const kept = () => ({ before, after: before, changed: false, restored: false, warnings });
+  if (!(source && source.files && source.files[OWNER_KEY_MEMBER])) return kept();
+  const theirs = String((source.instance && source.instance.ownerPubkey) || '');
+  if (!slot || theirs.toLowerCase() !== slot) {
+    warnings.push(`Backup ${source.id} carries the own Tapestry Assistant of owner ${theirs}, who isn't this instance's owner, so it wasn't restored: this instance's owner's key is as it was.`);
+    return kept();
+  }
+  const src = path.join(folder, 'identity');
+  const srcMaster = fs.readFileSync(path.join(src, 'master-key'), 'utf8').trim();
+  const quiet = console.error;
+  console.error = () => {};
+  let keys;
+  try { keys = await storageAt(src, srcMaster).getRelayKeys(OWNER_KEY_ACCOUNT); } finally { console.error = quiet; }
+  if (!keys || !keys.privkey) throw new Error('the backup\'s owner\'s Tapestry Assistant key does not decrypt with its master key');
+  const { getPublicKey, nip19 } = require('nostr-tools');
+  const pubkey = getPublicKey(Buffer.from(keys.privkey, 'hex'));
+  if (pubkey !== source.instance.ownerAssistantPubkey) throw new Error('the backup\'s owner\'s Tapestry Assistant key is not the one its manifest names');
+  const npub = nip19.npubEncode(pubkey);
+
+  const masterPath = path.join(dir, MASTER_FILE);
+  if (!fs.existsSync(masterPath)) throw new Error(`this instance has no ${MASTER_FILE} in ${dir} to store the key under`);
+  const master = fs.readFileSync(masterPath, 'utf8').trim();
+  // Stored in a scratch folder beside secure-keys, then renamed over the slot, so it is never half written.
+  const scratch = fs.mkdtempSync(path.join(path.dirname(dir), '.restore-owner-key-'));
+  try {
+    const saved = console.log;
+    console.log = () => {};
+    try {
+      await storageAt(scratch, master).storeRelayKeys(slot, { privkey: keys.privkey, nsec: keys.nsec, pubkey, npub });
+    } finally { console.log = saved; }
+    if (unreadable) fs.renameSync(slotPath, `${slotPath}.unreadable-${safetyId || 'restore'}`);
+    fs.renameSync(path.join(scratch, `${slot}.json`), slotPath);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  return { before, after: pubkey, changed: before !== pubkey, restored: true, warnings };
+}
+
+/**
  * Only real pubkeys. The conf reader returns an empty quoted value, BRAINSTORM_ADMIN_PUBKEYS="", as the two characters
  * "" (src/utils/config.js), so a fresh instance's admin list would otherwise be [""] — and a restore would write that
  * into another instance's settings, where it would override that instance's own admins (found by the live check).
@@ -193,4 +292,7 @@ function restoreAdmins(pubkeys) {
   return readAdmins();
 }
 
-module.exports = { keysDir, confPath, namedAssistant, ownerPubkey, readIdentity, checkIdentity, restoreIdentity, readAdmins, restoreAdmins };
+module.exports = {
+  keysDir, confPath, namedAssistant, ownerPubkey, readIdentity, checkIdentity, restoreIdentity, readAdmins, restoreAdmins,
+  OWNER_KEY_MEMBER, checkOwnerAssistant, restoreOwnerAssistant,
+};

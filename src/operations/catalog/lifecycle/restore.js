@@ -19,7 +19,7 @@ module.exports = {
   ].join('\n\n'),
   inputs: { backup: C.idInput('The id of the backup to restore, one this instance holds') },
   result: {
-    description: 'The report: { restored, safetyBackup, graph: { transaction, counts }, assistant, owner, admins, offlineMs, restarting, warnings }',
+    description: 'The report: { restored, safetyBackup, graph: { transaction, counts }, assistant, ownerAssistant, owner, admins, offlineMs, restarting, warnings }',
     schema: {
       type: 'object',
       properties: {
@@ -45,6 +45,11 @@ module.exports = {
           type: 'object',
           description: "The instance's assistant before and after",
           properties: { before: { type: 'string', nullable: true }, after: { type: 'string' }, changed: { type: 'boolean' } },
+        },
+        ownerAssistant: {
+          type: 'object',
+          description: "The owner's own Tapestry Assistant before and after, and whether the backup's was restored: only one taken under this instance's owner is (ADR owner-assistant/0002)",
+          properties: { before: { type: 'string', nullable: true }, after: { type: 'string', nullable: true }, changed: { type: 'boolean' }, restored: { type: 'boolean' } },
         },
         owner: {
           type: 'object',

@@ -284,7 +284,8 @@ function relaySessions() {
 function defaultDeps() {
   return {
     requireAuth: (req, res) => require('../trustedList').requireAuth(req, res),
-    getKeys: (pubkey) => require('../../utils/assistantKeys').getAssistantKeys(pubkey),
+    // The key that signs the session's work here: the SBA's for the owner (ADR owner-assistant/0002).
+    getKeys: (pubkey) => require('../../utils/assistantKeys').getAuthoringKeys(pubkey),
     scan: scanStrfry,
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter, {
       connect: (u) => { ensureWebSocket(); return nt().Relay.connect(u); },
