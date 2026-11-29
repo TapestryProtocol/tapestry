@@ -81,4 +81,4 @@ None open. The owner settled the split, the main-branch hold and the adoption on
 - Loom task: G5.9.b (memo 142)
 - ADR: [owner-assistant/0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)
 - Test plan: [2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.test-plan.md](2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.test-plan.md)
-- Review: (filled in after Review phase)
+- Review: [reviews/owner-assistant/2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.md](../../reviews/owner-assistant/2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.md)
