@@ -129,5 +129,5 @@ None. No concept, schema or firmware change, and no wire-format change. Kinds 30
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md) (decisions 2 to 4, Implementation notes story 3), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)
 - Loom task: G5.9.c
 - ADR: [owner-assistant/0006](../../decisions/owner-assistant/0006-the-score-run-asks-the-control-panel-which-keys-sign-and-the-sba-hands-over-through-its-own-switch.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.test-plan.md](./3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.test-plan.md)
 - Review: (filled in after Review phase)

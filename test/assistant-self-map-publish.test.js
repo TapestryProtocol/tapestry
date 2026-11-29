@@ -1068,7 +1068,15 @@ test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no m
   };
   const named = /selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler|api\/assistant\/self-map['"`/]/;
   const SBA_MODULE = path.join(REPO, 'src/api/sba/index.js');
-  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS, SBA_MODULE], named);
+  // Re-aimed by owner-assistant #3 (ADR owner-assistant/0006 decision 2): the score run's hand-over route presses a
+  // self-Map's switch through syncScoreClaims, and only through it. It passes now and after.
+  const OWNER_SCORES_MODULE = path.join(REPO, 'src/api/owner-scores/index.js');
+  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS, SBA_MODULE, OWNER_SCORES_MODULE], named);
+  const ownerScores = codeOnly(safeRead(OWNER_SCORES_MODULE));
+  if (/selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler|api\/assistant\/self-map/.test(ownerScores)) {
+    assert(/\bsyncScoreClaims\b/.test(ownerScores) && !/\b(?:applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler)\b/.test(ownerScores) && !/api\/assistant\/self-map/.test(ownerScores),
+      'src/api/owner-scores/index.js may use selfMapPublish only through syncScoreClaims — never the press, the route or its handler');
+  }
   walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL, path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx')], /api\/assistant\/self-map/);
   const sba = codeOnly(safeRead(SBA_MODULE));
   if (/selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler/.test(sba)) {

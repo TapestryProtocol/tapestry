@@ -617,7 +617,9 @@ test('S4 (sentinel): this story stays read-only and session-shaped — the check
   const att = codeOnly(safeRead(ATTENTION_MODULE));
   // Re-aimed by owner-assistant #2 (ADR owner-assistant/0003): the check is handed the session's viewer and the key that
   // does their work and duties (`workPubkey`, the SBA's for the owner), never a request field.
-  if (!/checkTrustedContent\(\s*\{\s*viewer\s*,\s*assistantPubkey(\s*:\s*workPubkey)?\s*\}/.test(att)) wrong.push('the handler no longer passes { viewer, assistantPubkey } from the session');
+  // Re-aimed by owner-assistant #3 (ADR owner-assistant/0006 decision 6): it is also handed `scoresPubkey`, the person's
+  // own Tapestry Assistant, which the Map's scores are compared with. Both come from the session. It passes now and after.
+  if (!/checkTrustedContent\(\s*\{\s*viewer\s*,\s*assistantPubkey(\s*:\s*workPubkey)?\s*(,\s*scoresPubkey(\s*:\s*assistantPubkey)?\s*)?\}/.test(att)) wrong.push('the handler no longer passes { viewer, assistantPubkey } from the session');
   assert(wrong.length === 0, wrong.join('; '));
 });
 

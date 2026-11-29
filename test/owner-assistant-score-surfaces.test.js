@@ -1,0 +1,428 @@
+'use strict';
+/**
+ * owner-assistant #3 (Loom G5.9.c): the surfaces that follow the owner's scores to their own Tapestry Assistant — the
+ * activate step and its page, the Map builder, the Scores route, the NIP-85 info, the hub's Trusted Content per
+ * category, My Assistants and the Treasure Map editor, Open Ranking's search, House Search Defaults, and the words.
+ *
+ * Story: engineering-team/stories/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.md
+ * ADR:   engineering-team/decisions/owner-assistant/0006-the-score-run-asks-the-control-panel-which-keys-sign-and-the-sba-hands-over-through-its-own-switch.md
+ * Plan:  engineering-team/stories/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.test-plan.md
+ *
+ * Stack-free. Server modules run over deps (or over stand-ins in require.cache where a module binds its lookups at load);
+ * the plain-ESM UI modules are imported; JSX is read in source, comments blanked, as the owner-assistant suites do.
+ *
+ *   T1..T4   the activate step: their own key for an owner who has asked, `moving` for a Map that still names the SBA,
+ *            and `ownScoresLanded` read only then (AC-3)
+ *   B1..B2   the Map builder names ownerScoresProviderFor's key in every 30382 row, and keeps every other tag (AC-3)
+ *   R1..R2   the Scores route counts their own key's scores; the NIP-85 info reads their own key (AC-7)
+ *   Q1..Q2   Trusted Content: scores against their own key, lists and concepts against the SBA (AC-7)
+ *   Y1..Y3   My Assistants marks both of the owner's keys as this instance's (AC-7)
+ *   E1..E4   the Treasure Map editor and its tags panel mark either key; the Trusted Lists card keeps the SBA (AC-7)
+ *   S1..S2   Open Ranking's search sorts on the column ownerScoresColumnsPubkey names (AC-6)
+ *   U1..U8   the UI: the Scores page, the activate words, step line, page and flow, House Search Defaults' notice, the
+ *            ask panel's words, no hardcoded key (AC-3, AC-6, AC-8)
+ *
+ * EXPECTED NOW (pre-implementation): every test FAILS except T3, B2, Q2 and E4, which pin what must not change.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.resolve(__dirname, '..');
+const rel = (p) => path.relative(ROOT, p);
+const A = (p) => path.join(ROOT, 'src/api', p);
+const UI = (p) => path.join(ROOT, 'ui/src', p);
+const AK = path.join(ROOT, 'src/utils/assistantKeys.js');
+const CONFIG = path.join(ROOT, 'src/utils/config.js');
+const OWNER_SCORES = A('owner-scores/index.js');
+const STATUS = A('setup/status.js');
+const BUILDER = A('export/nip85/commands/create-unsigned-kind10040.js');
+const CURRENT_MAP = A('export/nip85/currentMap.js');
+const SCORES = A('assistant/scores.js');
+const INFO = A('export/nip85/queries/info.js');
+const TRUSTED = A('assistant/trustedContent.js');
+const MY_ASSISTANTS = A('assistant/myAssistants.js');
+const SEARCH = A('open-ranking/search.js');
+
+const tests = [];
+function test(name, fn) { tests.push({ name, fn }); }
+function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const show = (v) => JSON.stringify(v);
+const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+
+const OWNER = '1a'.repeat(32);
+const SBA = 'b5'.repeat(32);
+const OWN = 'c7'.repeat(32);
+const CUST = '6f'.repeat(32);
+const THIRD = '9c'.repeat(32);
+const RELAY = 'wss://relay.tapestry.example.com';
+const who = (pk) => (pk === SBA ? 'the SBA' : pk === OWN ? "the owner's own key" : show(pk));
+
+async function quiet(fn) {
+  const saved = { log: console.log, error: console.error, warn: console.warn };
+  console.log = () => {}; console.error = () => {}; console.warn = () => {};
+  try { return await fn(); } finally { Object.assign(console, saved); }
+}
+function response() {
+  const r = { statusCode: 200, body: null };
+  r.status = (c) => { r.statusCode = c; return r; };
+  r.json = (b) => { r.body = b; return r; };
+  return r;
+}
+function fresh(abs) { delete require.cache[require.resolve(abs)]; return require(abs); }
+/** Run `fn` with these modules stood in for in require.cache, and `reload` loaded fresh over them; restore after. */
+async function withStubs(stubs, reload, fn) {
+  const saved = new Map([...Object.keys(stubs), ...reload].map((f) => [f, require.cache[f]]));
+  for (const [f, exports] of Object.entries(stubs)) require.cache[f] = { id: f, filename: f, loaded: true, exports, children: [], paths: [] };
+  for (const f of reload) delete require.cache[f];
+  try { return await fn(); } finally { for (const [f, m] of saved) { if (m) require.cache[f] = m; else delete require.cache[f]; } }
+}
+async function esm(abs, what) {
+  assert(fs.existsSync(abs), `${rel(abs)} does not exist. ${what}`);
+  try { return await import(`${pathToFileURL(abs).href}?t=${Date.now()}`); } catch (err) { throw new Error(`${rel(abs)} must load in Node as ESM: ${err.message}`); }
+}
+/** Source with comments blanked, so a word in a comment never passes a check. */
+function code(s) {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    const d = s[i + 1];
+    if (c === '/' && d === '*') { const e = s.indexOf('*/', i + 2); const stop = e === -1 ? s.length : e + 2; for (let k = i; k < stop; k++) out += s[k] === '\n' ? '\n' : ' '; i = stop; }
+    else if (c === '/' && d === '/' && s[i - 1] !== ':') { while (i < s.length && s[i] !== '\n') { out += ' '; i++; } }
+    else { out += c; i++; }
+  }
+  return out;
+}
+
+const mapOf = (tags) => ({ id: 'ab'.repeat(32), kind: 10040, pubkey: OWNER, created_at: 1_789_000_000, tags, content: '' });
+
+// ── T: the activate step ──────────────────────────────────────────────────────────────────────────────────────────
+
+function steps(map, { work = SBA, own = OWN } = {}) {
+  const { evaluateSteps } = fresh(STATUS);
+  return evaluateSteps({ viewer: OWNER, assistantPubkey: work, ownAssistantPubkey: own, follow: { finished: true, event: null }, map: { finished: true, event: map, source: 'local' } }).activate;
+}
+
+test('T1: an owner who has asked, whose Map still names the SBA for rank and followers: pending and moving, not "another provider" (AC-3)', () => {
+  const a = steps(mapOf([['30382:rank', SBA, RELAY], ['30382:followers', SBA, RELAY]]));
+  assert(a.done === false && a.pending === true && a.otherProvider === false && a.moving === true, `got ${show(a)}`);
+});
+
+test('T2: an owner who has asked, whose Map names their own key: done, and not moving', () => {
+  const a = steps(mapOf([['30382:rank', OWN, RELAY], ['30382:followers', OWN, RELAY]]));
+  assert(a.done === true && a.pending === false && a.moving !== true, `got ${show(a)}`);
+});
+
+test('T3: before the ask (their own key is the work key) the step reads as today: the SBA is done, a third party is another provider (AC-1)', () => {
+  const sba = steps(mapOf([['30382:rank', SBA, RELAY], ['30382:followers', SBA, RELAY]]), { own: SBA });
+  const third = steps(mapOf([['30382:rank', THIRD, RELAY], ['30382:followers', THIRD, RELAY]]), { own: SBA });
+  assert(sba.done === true && sba.moving !== true, `a Map naming the SBA is done before the ask; got ${show(sba)}`);
+  assert(third.done === false && third.otherProvider === true && third.moving !== true, `a third party is another provider; got ${show(third)}`);
+});
+
+test('T4: the handler reads whether their own key has landed scores only while moving, and returns it on the step', async () => {
+  const { handleSetupStatus } = fresh(STATUS);
+  const run = async (mapTags, landed) => {
+    const scans = [];
+    const res = response();
+    await quiet(() => handleSetupStatus({ session: { authenticated: true, pubkey: OWNER } }, res, {
+      getAssistantPubkeyFor: async () => SBA,
+      getOwnAssistantPubkeyFor: async () => OWN,
+      scanLocal: async (f) => {
+        scans.push(f);
+        if ((f.kinds || []).includes(10040)) return [mapOf(mapTags)];
+        if ((f.kinds || []).includes(30382)) return landed && (f.authors || []).includes(OWN) ? [{ kind: 30382, pubkey: OWN, created_at: 1, tags: [], content: '', id: 'ee'.repeat(32) }] : [];
+        return [];
+      },
+      readRelay: async () => ({ status: 'ok', events: [] }),
+      readConfiguredRelays: () => [],
+      mapDefaultRelays: () => [],
+      getConfigFromFile: (k, f) => f,
+    }));
+    const a = res.body && res.body.steps && res.body.steps.activate;
+    return { a, scored: scans.filter((f) => (f.kinds || []).includes(30382)) };
+  };
+  const moving = await run([['30382:rank', SBA, RELAY], ['30382:followers', SBA, RELAY]], true);
+  const notYet = await run([['30382:rank', SBA, RELAY], ['30382:followers', SBA, RELAY]], false);
+  const done = await run([['30382:rank', OWN, RELAY], ['30382:followers', OWN, RELAY]], true);
+  assert(moving.a && moving.a.moving === true && moving.a.ownScoresLanded === true, `moving, landed: got ${show(moving.a)}`);
+  assert(moving.scored.length === 1 && show(moving.scored[0].authors) === show([OWN]), `one scan for their own key's 30382s; got ${show(moving.scored)}`);
+  assert(notYet.a && notYet.a.ownScoresLanded === false, `moving, not landed: got ${show(notYet.a)}`);
+  assert(done.a && done.a.done === true && done.scored.length === 0, `no score scan once done; got ${show(done.a)} ${show(done.scored)}`);
+});
+
+// ── B: the Map builder ────────────────────────────────────────────────────────────────────────────────────────────
+
+async function build(providerPk) {
+  const current = mapOf([['30382:rank', SBA, RELAY], ['30382:followers', SBA, RELAY], ['30392', SBA, RELAY], ['39998:dlist-header', SBA, RELAY], ['client', 'someone-else']]);
+  const asked = [];
+  return withStubs({
+    [OWNER_SCORES]: { ownerScoresProviderFor: async (pk) => { asked.push(pk); return providerPk; } },
+    [CURRENT_MAP]: { fetchCurrentMap: async () => ({ event: current, where: 'local' }), defaultRelays: () => [] },
+    [AK]: { ...require(AK), getAssistantKeys: async () => ({ pubkey: SBA, privkey: '11'.repeat(32) }) },
+    [CONFIG]: { ...require(CONFIG), getConfigFromFile: (k, f) => ({ BRAINSTORM_RELAY_URL: RELAY, BRAINSTORM_OWNER_PUBKEY: OWNER }[k] ?? f) },
+  }, [BUILDER], async () => {
+    const { handleCreateUnsignedKind10040 } = require(BUILDER);
+    const res = response();
+    await quiet(() => handleCreateUnsignedKind10040({ session: { authenticated: true, pubkey: OWNER }, body: {}, query: {} }, res));
+    return { res, asked, data: res.body && res.body.data };
+  });
+}
+
+test('B1: the builder names ownerScoresProviderFor\'s key in every 30382 row, and answers it as relayPubkey (AC-3)', async () => {
+  const { asked, data, res } = await build(OWN);
+  assert(asked.includes(OWNER), `the builder asks ownerScoresProviderFor about the session's pubkey; asked ${show(asked)} (answer ${res.statusCode} ${show(res.body).slice(0, 200)})`);
+  const rows = ((data && data.unsignedEvent && data.unsignedEvent.tags) || []).filter((t) => String(t[0]).startsWith('30382:'));
+  assert(rows.length === 11 && rows.every((t) => t[1] === OWN), `eleven rows naming their own key; got ${show(rows.map((t) => [t[0], who(t[1])]))}`);
+  assert(data.relayPubkey === OWN, `relayPubkey is their own key; got ${who(data.relayPubkey)}`);
+});
+
+test('B2: every tag the builder doesn\'t own survives, and with the SBA as provider the rows name the SBA', async () => {
+  const { data } = await build(SBA);
+  const tags = (data && data.unsignedEvent && data.unsignedEvent.tags) || [];
+  const kept = ['30392', '39998:dlist-header', 'client'].filter((k) => tags.some((t) => t[0] === k));
+  assert(kept.length === 3, `the Trusted Lists entry, the curation entry and a foreign tag are kept; got ${show(kept)}`);
+  assert(tags.filter((t) => String(t[0]).startsWith('30382:')).every((t) => t[1] === SBA) && data.relayPubkey === SBA, `rows naming the SBA; got ${show(data && data.relayPubkey)}`);
+});
+
+// ── R: the Scores route and the NIP-85 info ───────────────────────────────────────────────────────────────────────
+
+test('R1: the Scores route counts their own key\'s scores for the owner, and keeps the owner\'s pipeline (AC-7)', async () => {
+  const { resolveViewer } = fresh(SCORES);
+  const got = await resolveViewer({ viewer: OWNER }, {
+    getAssistantPubkeyFor: async () => SBA,
+    getOwnAssistantPubkeyFor: async (pk) => (pk === OWNER ? OWN : CUST),
+    getConfigFromFile: (k, f) => (k === 'BRAINSTORM_OWNER_PUBKEY' ? OWNER : f),
+    getCustomer: async () => null,
+  });
+  assert(got && got.assistantPubkey === OWN && got.pipeline === 'owner', `want their own key and the owner's pipeline; got ${show(got && { assistant: who(got.assistantPubkey), pipeline: got.pipeline })}`);
+});
+
+test('R2: the NIP-85 info reads their own key\'s pubkey, not the work key\'s keys', () => {
+  const s = code(read(INFO));
+  const fn = s.slice(s.indexOf('async function handleGetKind30382Info'));
+  assert(/getOwnAssistantPubkeyFor/.test(fn) && !/getAssistantKeys\s*\(/.test(fn), `${rel(INFO)} handleGetKind30382Info uses getOwnAssistantPubkeyFor`);
+});
+
+// ── Q: Trusted Content per category ───────────────────────────────────────────────────────────────────────────────
+
+test('Q1: Trusted Content compares the Map\'s scores with their own key, and lists and concepts with the SBA (AC-7)', () => {
+  const { evaluateTrustedContent, TRUSTED_CONTENT_ACTIONS } = fresh(TRUSTED);
+  const lookup = { finished: true, event: mapOf([]), source: 'local' };
+  const out = evaluateTrustedContent({ lookup, assistantPubkey: SBA, scoresPubkey: OWN, assignments: { scores: [OWN], lists: [SBA], concepts: [SBA] } });
+  const by = Object.fromEntries(Object.entries(TRUSTED_CONTENT_ACTIONS).map(([k, c]) => [c, out[k]]));
+  assert(by.scores && by.scores.done === true && by.scores.shared === null, `scores given to their own key are theirs: got ${show(by.scores)}`);
+  assert(by.lists.shared === null && by.concepts.shared === null, `lists and concepts with the SBA are theirs: got ${show([by.lists, by.concepts])}`);
+});
+
+test('Q2: without scoresPubkey every category compares with assistantPubkey, as today', () => {
+  const { evaluateTrustedContent, TRUSTED_CONTENT_ACTIONS } = fresh(TRUSTED);
+  const out = evaluateTrustedContent({ lookup: { finished: true, event: mapOf([]), source: 'local' }, assistantPubkey: SBA, assignments: { scores: [OWN], lists: [SBA], concepts: [SBA] } });
+  const scores = out[Object.keys(TRUSTED_CONTENT_ACTIONS).find((k) => TRUSTED_CONTENT_ACTIONS[k] === 'scores')];
+  assert(scores && scores.shared === 'entirely', `with no scoresPubkey, scores given to another key are shared entirely; got ${show(scores)}`);
+});
+
+// ── Y: My Assistants ──────────────────────────────────────────────────────────────────────────────────────────────
+
+test('Y1: myAssistantRows marks every key in localKeys as local, each added untagged if never tagged', () => {
+  const { myAssistantRows } = fresh(MY_ASSISTANTS);
+  const rows = myAssistantRows({ viewer: OWNER, local: SBA, localKeys: [SBA, OWN], taggings: [], deletions: [] });
+  const local = rows.filter((r) => r.local).map((r) => r.pubkey).sort();
+  assert(show(local) === show([SBA, OWN].sort()), `both of the owner's keys are this instance's; got ${show(local.map(who))}`);
+});
+
+async function myAssistants(own) {
+  const { handleMyAssistants } = fresh(MY_ASSISTANTS);
+  const res = response();
+  await quiet(() => handleMyAssistants({ session: { authenticated: true, pubkey: OWNER } }, res, {
+    getAssistantPubkeyFor: async () => SBA,
+    getOwnAssistantPubkeyFor: async () => own,
+    scan: async () => [],
+    zTag: () => 'z',
+  }));
+  return res.body || {};
+}
+
+test('Y2: once the owner has asked, the answer keeps local the SBA and adds localKeys with both keys (AC-7)', async () => {
+  const b = await myAssistants(OWN);
+  assert(b.local === SBA, `local stays the work key; got ${who(b.local)}`);
+  assert(Array.isArray(b.localKeys) && show([...b.localKeys].sort()) === show([SBA, OWN].sort()), `localKeys: got ${show(b.localKeys)}`);
+  const local = (b.rows || []).filter((r) => r.local).map((r) => r.pubkey).sort();
+  assert(show(local) === show([SBA, OWN].sort()), `both rows local; got ${show(local.map(who))}`);
+});
+
+test('Y3: before the ask, localKeys is the one key, as today', async () => {
+  const b = await myAssistants(SBA);
+  assert(show(b.localKeys) === show([SBA]) && (b.rows || []).filter((r) => r.local).length === 1, `got ${show(b.localKeys)} ${show(b.rows)}`);
+});
+
+// ── E: the Treasure Map editor and its tags panel ─────────────────────────────────────────────────────────────────
+
+const A_RELAYS = { aTrustedAssertionRelays: ['wss://ta1'], aTrustedListRelays: ['wss://tl'], aDListRelays: ['wss://dl'] };
+
+test('E1: makeRelayFor gives the category\'s relay to either of the owner\'s keys in localPubkeys, and still takes localPubkey', async () => {
+  const mod = await esm(UI('pages/treasure-map/editTreasureMap.js'), 'the editor\'s pure module');
+  const both = mod.makeRelayFor({ localPubkeys: [SBA, OWN], aRelays: A_RELAYS });
+  const one = mod.makeRelayFor({ localPubkey: SBA, aRelays: A_RELAYS });
+  const got = [both(SBA, 'scores'), both(OWN, 'scores'), both(THIRD, 'scores'), one(SBA, 'lists'), one(OWN, 'lists')];
+  assert(show(got) === show(['wss://ta1', 'wss://ta1', '', 'wss://tl', '']), `got ${show(got)}`);
+});
+
+test('E2: the editor page builds its local keys from user.assistantPubkey and user.ownAssistantPubkey', () => {
+  const s = code(read(UI('pages/treasure-map/Index.jsx')));
+  assert(/localPubkeys/.test(s) && /\bownAssistantPubkey\b/.test(s) && /\bassistantPubkey\b/.test(s), 'Index.jsx passes localPubkeys with both keys to makeRelayFor');
+});
+
+test('E3: the tags panel says "Your assistant" for either of the owner\'s keys', () => {
+  const s = code(read(UI('pages/grapevine/TreasureMapTagsPanel.jsx')));
+  assert(/\bownAssistantPubkey\b/.test(s), 'TreasureMapTagsPanel.jsx reads user.ownAssistantPubkey as well as user.assistantPubkey');
+});
+
+test('E4: the Trusted Lists card still offers the SBA: it reads user.assistantPubkey and not ownAssistantPubkey (AC-7)', () => {
+  const s = code(read(UI('pages/grapevine/TlOptInCard.jsx')));
+  assert(/\bassistantPubkey\b/.test(s) && !/\bownAssistantPubkey\b/.test(s), 'TlOptInCard.jsx keeps the key that signs the lists');
+});
+
+// ── S: Open Ranking's search ──────────────────────────────────────────────────────────────────────────────────────
+
+async function searchWith(columnsPk) {
+  const urls = [];
+  const savedFetch = global.fetch;
+  global.fetch = async (url) => { urls.push(String(url)); return { ok: true, json: async () => ({ hits: [{ pubkey: THIRD, [`wot_rank_${columnsPk.slice(0, 8)}`]: 42 }] }) }; };
+  try {
+    return await withStubs({ [OWNER_SCORES]: { ownerScoresColumnsPubkey: async () => columnsPk } }, [SEARCH], async () => {
+      const { handleSearchPubkeys } = require(SEARCH);
+      const res = response();
+      res.set = () => res; res.setHeader = () => res; res.header = () => res;
+      await quiet(() => handleSearchPubkeys({ body: { query: 'alice' } }, res));
+      return { urls, body: res.body };
+    });
+  } finally { global.fetch = savedFetch; }
+}
+
+test('S1: from the hand-over on, Open Ranking sorts on their own key\'s rank column and reads its rank (AC-6)', async () => {
+  const { urls, body } = await searchWith(OWN);
+  const sort = urls.length ? new URL(urls[0]).searchParams.get('sort') : null;
+  assert(sort === `wot_rank_${OWN.slice(0, 8)}:desc`, `want wot_rank_<own>:desc; got ${show(sort)} (urls ${show(urls)})`);
+  const r = body && body.results && body.results[0];
+  assert(r && r.rank === 42, `the rank comes from the same column; got ${show(body)}`);
+});
+
+test('S2: before it, the SBA\'s column, as today', async () => {
+  const { urls } = await searchWith(SBA);
+  const sort = urls.length ? new URL(urls[0]).searchParams.get('sort') : null;
+  assert(sort === `wot_rank_${SBA.slice(0, 8)}:desc`, `want wot_rank_<SBA>:desc; got ${show(sort)}`);
+});
+
+// ── U: the UI ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('U1: the Scores page reads user.ownAssistantPubkey, falling back to user.assistantPubkey (AC-7)', () => {
+  const s = code(read(UI('pages/assistant/Scores.jsx')));
+  assert(/user\s*(\?\.|\.)\s*ownAssistantPubkey\s*\|\|\s*user\s*(\?\.|\.)\s*assistantPubkey/.test(s), 'Scores.jsx: user.ownAssistantPubkey || user.assistantPubkey');
+});
+
+const WORDS = {
+  movingText: "Your Treasure Map still names this instance's Second Brain Assistant for your scores. Sign it again to give them to your own Tapestry Assistant.",
+  line: 'Your scores now come from your own Tapestry Assistant. Sign your Treasure Map again so it names your Tapestry Assistant for them. Your other entries stay as they are.',
+  notYetLine: "Your Tapestry Assistant hasn't published your scores yet. Once it has, you can sign your Treasure Map here to give them to it.",
+  scoresLink: 'See your scores',
+  button: 'Sign my Treasure Map',
+  busy: 'Signing…',
+  failure: "Your Treasure Map couldn't be signed: ",
+};
+
+test('U2: the activate words are the story\'s § Words, beside ACTIVATE_STEP (AC-8)', async () => {
+  const { ACTIVATE_STEP } = await esm(UI('pages/setup/steps.js'), 'the setup steps');
+  const move = (ACTIVATE_STEP && ACTIVATE_STEP.move) || {};
+  const got = { movingText: ACTIVATE_STEP && ACTIVATE_STEP.movingText, ...['line', 'notYetLine', 'scoresLink', 'button', 'busy', 'failure'].reduce((o, k) => ({ ...o, [k]: move[k] }), {}) };
+  const wrong = Object.keys(WORDS).filter((k) => got[k] !== WORDS[k]);
+  assert(wrong.length === 0, `these differ from § Words: ${show(wrong.map((k) => [k, got[k]]))}`);
+  assert(typeof ACTIVATE_STEP.otherProviderText === 'string' && typeof ACTIVATE_STEP.doneText === 'string', 'the step\'s other lines stay');
+});
+
+test('U3: /setup picks movingText while the step is moving, before otherProviderText', () => {
+  const s = code(read(UI('pages/setup/Index.jsx')));
+  const i = s.indexOf('movingText');
+  const j = s.indexOf('otherProviderText');
+  assert(i !== -1 && /\.moving\b/.test(s), 'Index.jsx reads status.moving and ACTIVATE_STEP.movingText');
+  assert(j === -1 || i < j, 'movingText is checked before otherProviderText');
+});
+
+test('U4: the activate page renders ActivateMove for a moving step, and stays the placeholder otherwise', () => {
+  const page = code(read(UI('pages/setup/Placeholders.jsx')));
+  assert(fs.existsSync(UI('pages/setup/ActivateMove.jsx')), 'ui/src/pages/setup/ActivateMove.jsx exists (ADR 0006 decision 4)');
+  const fn = page.slice(page.indexOf('export function SetupActivate'));
+  assert(/ActivateMove/.test(fn) && /moving/.test(fn) && /SetupStepPlaceholder/.test(fn), 'SetupActivate renders ActivateMove when the step is moving, else the placeholder');
+});
+
+test('U5: a press builds the Map on the server, refuses unless it names their own key, signs with the session\'s signer, publishes everywhere and re-reads the status (AC-3)', () => {
+  const s = code(read(UI('pages/setup/ActivateMove.jsx')));
+  const wrong = [];
+  if (!/\/api\/create-unsigned-kind10040/.test(s)) wrong.push('POSTs /api/create-unsigned-kind10040');
+  if (!/relayPubkey/.test(s) || !/ownAssistantPubkey/.test(s)) wrong.push('compares the answer\'s relayPubkey with user.ownAssistantPubkey');
+  if (!/getActiveSignerOrThrow/.test(s) || !/assertSignerMatches/.test(s)) wrong.push('checks the signer against the session');
+  if (!/window\.nostr\.signEvent/.test(s)) wrong.push('signs with window.nostr.signEvent');
+  if (!/publishEverywhere/.test(s)) wrong.push('publishes with publishEverywhere');
+  if (!/ownScoresLanded/.test(s) || !/\/assistant\/trusted-assertions/.test(s)) wrong.push('shows the not-yet line and the Scores link until their own key has landed scores');
+  if (!/ACTIVATE_STEP/.test(s)) wrong.push('takes its words from ACTIVATE_STEP');
+  if (/publish-signed-kind10040/.test(s)) wrong.push('does not post to the legacy publish-signed route');
+  assert(wrong.length === 0, `ActivateMove.jsx: ${wrong.join('; ')}`);
+});
+
+const NOTICE = "These defaults name this instance's Second Brain Assistant as the delegated signer. It no longer updates the owner's scores: the owner's own Tapestry Assistant does. Save the defaults again to use it.";
+
+test('U6: House Search Defaults reads /api/owner-scores/status and shows the notice when handed over and the delegate is the SBA; it saves nothing for them (AC-6)', () => {
+  const raw = read(UI('pages/grapevine/SearchPreferences.jsx'));
+  const s = code(raw);
+  const wrong = [];
+  if (!/\/api\/owner-scores\/status/.test(s)) wrong.push('reads /api/owner-scores/status');
+  if (!raw.includes(NOTICE)) wrong.push('carries the notice\'s exact words');
+  if (!/handedOver/.test(s) || !/sbaPubkey/.test(s)) wrong.push('shows it when handedOver and the delegate is sbaPubkey');
+  assert(wrong.length === 0, `SearchPreferences.jsx: ${wrong.join('; ')}`);
+});
+
+test('U7: the profile editor\'s ask panel says what moves now, scores included (AC-8)', () => {
+  const raw = read(UI('components/AssistantProfileEditor.jsx'));
+  const flat = raw.replace(/\s+/g, ' ');
+  const want = "This assistant is the instance's own. You can have a Tapestry Assistant of your own as well: your profile, relay list, Duty Menu, self-Map and scores then belong to it, while your concepts, curated lists and Trusted Lists stay with the instance's. Your scores move once you sign your Treasure Map again.";
+  assert(flat.includes(want), 'the ask panel\'s paragraph is the story\'s § Words');
+  assert(!flat.includes('curated lists and scores stay with the instance'), 'the old line is gone');
+});
+
+test('U8: no TA or SBA pubkey is typed into the new or changed UI and server files (CLAUDE.md)', () => {
+  const files = [UI('pages/setup/ActivateMove.jsx'), OWNER_SCORES, path.join(ROOT, 'src/lib/owner-scores.js'), path.join(ROOT, 'src/algos/nip85/ownerScoreSigners.js')];
+  const absent = files.filter((f) => !fs.existsSync(f));
+  assert(absent.length === 0, `these don't exist yet: ${show(absent.map(rel))}`);
+  const wrong = files.filter((f) => /82b75e47/.test(read(f)));
+  assert(wrong.length === 0, `hardcoded pubkey in ${show(wrong.map(rel))}`);
+});
+
+// ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function run() {
+  let pass = 0;
+  let fail = 0;
+  const failures = [];
+  console.log('\nowner-assistant #3 — the surfaces follow the owner\'s scores to their own Tapestry Assistant\n');
+  for (const t of tests) {
+    try {
+      await t.fn();
+      pass++;
+      console.log(`  ✓ ${t.name}`);
+    } catch (err) {
+      fail++;
+      failures.push({ name: t.name, message: err.message });
+      console.log(`  ✗ ${t.name}\n      ${err.message}`);
+    }
+  }
+  console.log(`\n  ${pass} passed, ${fail} failed\n`);
+  return { pass, fail, skipped: 0, failures };
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+  run().then((r) => process.exit(r.fail ? 1 : 0));
+}
