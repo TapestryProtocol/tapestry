@@ -37,8 +37,9 @@
  *   U14..U16  the activate page rendered in Node (test/helpers/jsxRender.js) and pressed, with /setup refreshing to
  *          unanswered and to failed; on load, done and not-yet. They kill round 2's mutant R2-6.
  *   E6     re-aimed and E7: the category details mark either key, through localKeySet.
- *   N1     at the owner's request (round 2): My Assistant's Treasure Map says the instance's-own-Map note only when the
- *          self-Map is the instance's own Map, rendered both ways.
+ *   N1     at the owner's request (round 2): My Assistant's Treasure Map says the instance's-own-Map note only when its
+ *          assistant is the SBA, read from the session (so a check that threw doesn't hide it, as assistant-self-map
+ *          ADR 0002 A1 item 5 and its D9 keep): before the ask, after it, on the SBA tab, and with a failed check.
  *   The pure module is ui/src/pages/setup/moveScores.js: a name like activateMove.js collides with ActivateMove.jsx
  *          on a case-insensitive filesystem, where './ActivateMove' resolves to the .js first.
  * They FAIL until round 1 is built.
@@ -639,15 +640,18 @@ test('E7 (round 2): localKeySet holds localPubkey and each of localPubkeys, with
 });
 
 const OWNER_NOTE = "Listing or removing your Assistant's duties changes only those entries in this instance's own Treasure Map. Its other entries stay as they are.";
-/** My Assistant's Treasure Map panel, rendered for the owner who has asked, with the self-Map answer's instanceMap. */
-async function mapPanel(instanceMap) {
-  const action = {
+/**
+ * My Assistant's Treasure Map panel for the owner: `own` their own key (SBA before the ask), `sbaTab` under the SBA's
+ * target as its Settings tab gives it, and the self-Map answer's `instanceMap` (or a check that failed).
+ */
+async function mapPanel({ own, sbaTab = false, instanceMap, failed = false }) {
+  const action = failed ? { finished: false, done: false, pending: false, reason: 'check-failed', mapFound: false, duties: [], shouldSay: [], published: null, current: null, instanceMap: false, selfMapOn: true } : {
     finished: true, done: false, current: false, selfMapOn: true, instanceMap,
     duties: [{ key: 'rank', lines: [{ key: '30382:rank', category: 'scores', status: 'offered', reason: 'live-unclaimed', relay: 'wss://r.example' }] }],
     shouldSay: [{ key: '30382:rank', relay: 'wss://r.example' }],
     published: { selfEntries: [], otherEntries: 2 },
   };
-  const user = { pubkey: OWNER, classification: 'owner', assistantPubkey: SBA, ownAssistantPubkey: OWN, profile: null, ownKeyUnreadable: false };
+  const user = { pubkey: OWNER, classification: 'owner', assistantPubkey: SBA, ownAssistantPubkey: own, profile: null, ownKeyUnreadable: false };
   const env = jsxEnv({ stubs: (h) => ({
     'react-router-dom': { __esModule: true, Link: ({ to, children, className }) => h('a', { href: to, className }, children), useNavigate: () => () => {}, useLocation: () => ({ pathname: '/', search: '' }) },
     'context/AuthContext': { __esModule: true, useAuth: () => ({ user, loading: false, login: async () => {} }) },
@@ -656,16 +660,35 @@ async function mapPanel(instanceMap) {
     'components/TopBar': { __esModule: true, default: () => null },
   }) });
   const mod = env.load(UI('pages/assistant/AssistantTreasureMap.jsx'));
-  await env.mount(env.h(mod.TreasureMapPanel, {}));
+  const panel = env.h(mod.TreasureMapPanel, {});
+  if (sbaTab) {
+    const { AssistantTargetProvider } = env.load(UI('context/AssistantTargetContext.jsx'));
+    const SBA_TARGET = {
+      which: 'sba',
+      api: { status: '/api/sba/status', publishProfile: '/api/sba/publish-profile', outboxRelays: '/api/sba/outbox-relays/publish', dutyMenu: '/api/sba/duty-menu/publish', selfMap: '/api/sba/self-map' },
+      assistantPubkey: SBA, hasAssistant: true, paths: { dutyMenu: '/settings/sba#duty-menu', editProfile: '/settings/sba#profile' },
+    };
+    await env.mount(env.h(AssistantTargetProvider, { value: SBA_TARGET }, panel));
+  } else {
+    await env.mount(panel);
+  }
   if (env.errors.length) throw new Error(`TreasureMapPanel threw: ${env.errors.map((e) => e.message).join('; ')}`);
-  return jlines(env.tree);
+  return { lines: jlines(env.tree), buttons: jbuttons(env.tree).length };
 }
 
-test('N1 (round 2, at the owner\'s request): the instance\'s-own-Map note shows only when the self-Map is the instance\'s own Map, not for the owner\'s own Tapestry Assistant', async () => {
-  const sbaMap = await mapPanel(true);
-  const ownMap = await mapPanel(false);
-  assert(sbaMap.includes(OWNER_NOTE), `the SBA's self-Map (instanceMap true) says the note; lines ${show(sbaMap)}`);
-  assert(!ownMap.includes(OWNER_NOTE), `their own Tapestry Assistant's self-Map (instanceMap false) does not; lines ${show(ownMap)}`);
+test('N1 (round 2, at the owner\'s request, AC-9): the instance\'s-own-Map note shows only when the page\'s assistant is the SBA — before the ask, and on the SBA tab — never for the owner\'s own Tapestry Assistant, and a check that threw does not hide it', async () => {
+  const wrong = [];
+  const before = await mapPanel({ own: SBA, instanceMap: true });
+  if (!before.lines.includes(OWNER_NOTE)) wrong.push(`before the ask (their assistant is the SBA): the note; lines ${show(before.lines)}`);
+  const after = await mapPanel({ own: OWN, instanceMap: false });
+  if (after.lines.includes(OWNER_NOTE) || after.buttons === 0) wrong.push(`after the ask, My Assistant (their own key): no note, with the buttons shown; lines ${show(after.lines)}`);
+  const sbaTab = await mapPanel({ own: OWN, sbaTab: true, instanceMap: true });
+  // On the SBA tab the panel says "the Second Brain Assistant" where My Assistant says "your Assistant" (G5.9.e).
+  const SBA_NOTE = OWNER_NOTE.replace("your Assistant's", "the Second Brain Assistant's");
+  if (!sbaTab.lines.includes(SBA_NOTE)) wrong.push(`the SBA tab: the note; lines ${show(sbaTab.lines)}`);
+  const threw = await mapPanel({ own: SBA, failed: true });
+  if (threw.buttons > 0 && !threw.lines.includes(OWNER_NOTE)) wrong.push(`before the ask, a check that threw: the note still shows beside the buttons (ADR assistant-self-map/0002 A1 item 5); lines ${show(threw.lines)}`);
+  assert(wrong.length === 0, wrong.join('; '));
 });
 
 // ── runner ────────────────────────────────────────────────────────────────────────────────────────────────────────

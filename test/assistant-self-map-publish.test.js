@@ -1906,7 +1906,8 @@ test('OA3 (owner-assistant #3 round 1): an older restore — an older version he
 test('OA4 (owner-assistant #3 round 2): a newer version here that is not the Assistant\'s validly signed kind 10040 is not read: the claim stands', async () => {
   const key = newAssistant();
   const copy = version(key, instanceMapTags(key.A), { createdAt: NOW_S - 10 * H, content: PRIVATE_CONTENT });
-  const forged = { ...version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - H }), sig: '00'.repeat(64) };
+  // A JSON copy, as strfry answers: a spread would carry nostr-tools' cached "verified" mark along.
+  const forged = { ...clone(version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - H })), sig: '00'.repeat(64) };
   const { out, calls } = await syncIn({ key, base: forged, copy, mapTags: movedMapTags(key.A) });
   assert(out && !(out.ok === true && out.claimsScores === false), `a forged newest version must not let the SBA stop; got ${show(out)}`);
   assert(calls.importEvent.length === 0, `and nothing is built on it; imports ${calls.importEvent.length}`);
