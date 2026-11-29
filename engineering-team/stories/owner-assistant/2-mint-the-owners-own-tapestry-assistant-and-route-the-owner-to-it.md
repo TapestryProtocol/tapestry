@@ -38,10 +38,11 @@ As an instance's owner, I want to ask for a Tapestry Assistant of my own, so tha
   - Nobody else can ask on the owner's behalf. An admin or a customer asking for themselves is unchanged.
 - [ ] **AC-3: a key already in the owner's slot is adopted.** When the owner asks and their slot already holds a key, that key becomes their Tapestry Assistant. Nothing new is made, and the answer names its pubkey.
 - [ ] **AC-4: once the owner has asked, the surfaces that mean the owner as a person follow their own key.**
-  - These all give the owner's own key: the session's assistant, the My Assistant pages and their publish actions (profile, relay list, Duty Menu, identification taggings, self-Map), the roster and the instance's list of assistants.
+  - These all give the owner's own key: the session's own assistant, and the My Assistant pages and their publish actions (profile, relay list, Duty Menu, identification taggings, self-Map).
   - The SBA's key is unchanged everywhere it means the instance: `/api/assistant/pubkey`, its handles and its signing.
 - [ ] **AC-5: once the owner has asked, the owner's work still names the SBA.**
   - These still find and name the SBA-authored lists for the owner: the DList curation pages (My Curated DLists, a curated list's page, the curation panel) and the "My Assistant" author filter.
+  - The assistant roster and the instance's list of assistants still give the SBA for the owner, since they match authored content to its person. ADR owner-assistant/0003 moved them here from AC-4, with the owner's approval.
   - A new curation entry on the owner's Map names the SBA.
   - The Trusted Lists opt-in card offers the owner the SBA and doesn't prompt them to replace it.
 - [ ] **AC-6: once the owner has asked, the owner's scores and public Map don't break before G5.9.c.**
@@ -69,6 +70,6 @@ None open. The owner settled the split, the main-branch hold and the adoption on
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), and [owner-assistant/0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) (the authoring lookup this builds on)
 - Loom task: G5.9.b (memo 142)
-- ADR: (filled in after Architecture phase)
+- ADR: [owner-assistant/0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
