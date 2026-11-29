@@ -4,7 +4,7 @@ import TopBar from '../../components/TopBar';
 import { useAuth } from '../../context/AuthContext';
 import { useAssistantAttention } from '../../context/AssistantAttentionContext';
 import { useAssistantTarget } from '../../context/AssistantTargetContext';
-import { ASSISTANT_MANAGEMENT_PATH, MANAGE_TREASURE_MAP_PATH } from '../../config/avatarMenuLinks';
+import { ASSISTANT_MANAGEMENT_PATH, MANAGE_TREASURE_MAP_PATH, ownerAssistantState } from '../../config/avatarMenuLinks';
 import { setAssistantSelfMap } from '../../utils/setAssistantSelfMap';
 // publishTone is the report's tone rule, not a publish: named apart, as on the Duty Menu page.
 import { describeServerPublish, publishTone as reportTone, relayLine } from '../../utils/taggingPublishReport';
@@ -265,7 +265,10 @@ export function TreasureMapPanel() {
             </div>
           )}
           {stateLine && <p className="bs-outbox-note">{say(stateLine)}</p>}
-          {anyButton && user.classification === 'owner' && <p className="bs-outbox-note">{say(SELF_MAP_COPY.ownerNote)}</p>}
+          {/* The owner's note, only where the page acts on the SBA, whose self-Map is the instance's own Map: the SBA tab,
+              or My Assistant before the ask. Never for the owner's own Tapestry Assistant (owner-assistant #3 AC-9). Read
+              from the session, so a check that threw doesn't hide it (ADR assistant-self-map/0002 A1 item 5). */}
+          {anyButton && user.classification === 'owner' && (target.which === 'sba' || ownerAssistantState(user) !== 'after-ask') && <p className="bs-outbox-note">{say(SELF_MAP_COPY.ownerNote)}</p>}
           {anyButton && (
             <div className="bs-idtags-actions bs-selfmap-actions">
               {buttons.turnOn && (

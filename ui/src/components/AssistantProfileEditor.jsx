@@ -363,8 +363,8 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '0.75rem', border: '1px solid', borderColor: 'var(--bsp-border, var(--border, #444))', borderRadius: '6px' }}>
           <p style={{ margin: 0, fontSize: '0.85rem' }}>
             This assistant is the instance's own. You can have a Tapestry Assistant of your own as well: your
-            profile, relay list, Duty Menu and self-Map then belong to it, while your concepts, curated lists and
-            scores stay with the instance's.
+            profile, relay list, Duty Menu, self-Map and scores then belong to it, while your concepts, curated lists
+            and Trusted Lists stay with the instance's. Your scores move once you sign your Treasure Map again.
           </p>
           {/* A key slot this instance can't read is told before the press (ADR owner-assistant/0005 decision 2). */}
           {ownerAssistantState(user) === 'unreadable' ? (

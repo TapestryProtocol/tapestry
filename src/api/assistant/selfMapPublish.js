@@ -32,12 +32,13 @@
  *     DNS-guarded, the Assistant's write relays and the relays the found version's self-entries named, so a removal
  *     reaches every relay that held the claim. Local-only mode keeps it here.
  *
- * Nothing calls this at Assistant creation or on a timer.
+ * Nothing calls this at Assistant creation or on a timer. The owner's score run reaches the press only through
+ * syncScoreClaims below, on a self-Map's score part (owner-assistant #3, ADR owner-assistant/0006 decision 2).
  */
 
 const { normalizeRelayUrl, MAX_RELAYS } = require('../../lib/relay-list');
 const { buildOffer } = require('../../lib/duty-menu');
-const { SELF_MAP_KIND, readSelfEntries, sameSelfEntries, ownsTag, keptTags, buildSelfMapEvent } = require('../../lib/self-map');
+const { SELF_MAP_KIND, readSelfEntries, sameSelfEntries, ownsTag, keptTags, buildSelfMapEvent, scoreSelfEntries } = require('../../lib/self-map');
 const { isPublicRelayHostWithin, within, LOOKUP_BUDGET_MS } = require('../../utils/relayHostGuard');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
@@ -103,6 +104,8 @@ function defaultDeps() {
     isPublicHostname: (host) => isPublicRelayHostWithin(host, { timeoutMs: LOOKUP_BUDGET_MS }),
     now: () => Date.now(),
     writeSelfMapChoice: (pubkey, on, nowSeconds) => require('./selfMapChoice').writeSelfMapChoice(pubkey, on, nowSeconds),
+    // The remembered choice, read by syncScoreClaims (owner-assistant #3): true, false, or null when unreadable.
+    readSelfMapChoice: (pubkey) => require('./selfMapChoice').readSelfMapChoice(pubkey),
     // The copy of the newest version a press has seen or signed (ADR 0002 Amendment 3 item 1).
     readSelfMapCopy: (pubkey) => require('./selfMapChoice').readSelfMapCopy(pubkey),
     writeSelfMapCopy: (pubkey, event, options) => require('./selfMapChoice').writeSelfMapCopy(pubkey, event, options),
@@ -226,7 +229,7 @@ async function applySelfMap({ viewer, assistantPubkey, privkeyBytes, on }, deps 
     && (baseTags.some((t) => Array.isArray(t) && t[0] === 'expiration') || baseTags.filter((t) => ownsTag(t, A)).length !== found.length);
   if (sameSelfEntries(target, found) && !stale && (!latest || lookup.onThisRelay === true)) {
     const unchanged = on ? (target.length > 0 ? 'already-current' : 'nothing-to-claim') : 'nothing-claimed';
-    return { result: { ok: true, on, published: false, unchanged, message: UNCHANGED[unchanged], localOnly, relays: { total: 0, success: 0, results: [] } } };
+    return { result: { ok: true, on, published: false, unchanged, message: UNCHANGED[unchanged], localOnly, entries: target, relays: { total: 0, success: 0, results: [] } } };
   }
 
   // 4. Build, sign, and check what was signed before anything is written.
@@ -293,7 +296,7 @@ async function applySelfMap({ viewer, assistantPubkey, privkeyBytes, on }, deps 
   const message = !localOnly && set.length === 0 ? NOTHING_ELSE : summary.message;
   return {
     result: {
-      ok: true, on, published: true, outcome: summary.outcome, message, localOnly, selfEntries: target.length,
+      ok: true, on, published: true, outcome: summary.outcome, message, localOnly, selfEntries: target.length, entries: target,
       relays: { total: rows.length, success: summary.accepted, results: rows },
     },
   };
@@ -311,6 +314,59 @@ async function setSelfMapFor({ viewer, on }, deps = {}) {
   const privkeyBytes = d.privkeyBytesOf(keys.privkey);
   const assistantPubkey = String(d.getPublicKey(privkeyBytes)).toLowerCase();
   return withAssistantLock(assistantPubkey, () => applySelfMap({ viewer, assistantPubkey, privkeyBytes, on }, d));
+}
+
+/**
+ * The score part of one Assistant's self-Map, kept as its switch would keep it (owner-assistant #3, ADR
+ * owner-assistant/0006 decision 2). The owner's score run calls this through POST /api/owner-scores/hand-over: for the
+ * owner's own Tapestry Assistant on each run once they have asked, and for the SBA once it hands over.
+ *
+ * Inside the Assistant's lock, so a press on the same self-Map runs before or after it, never beside it:
+ *  1. The remembered choice. When it can't be read, nothing is pressed (`choice-unknown`).
+ *  2. The self-Map, read as strictly as the press reads it: forWrite, with the press's checked copy (ADR 0002
+ *     Amendment 3), so a wipe or an older restore here never hides a newer version that claims scores. A read that
+ *     doesn't finish presses nothing, and the claim stands (review round 1, blocking 3).
+ *  3. The score part (scoreSelfEntries) of what it says and of what it should say: with the choice off, the part it
+ *     should say is empty. When the two are the same, nothing is pressed, whatever else differs.
+ *  4. Otherwise one press, applySelfMap with `on` as remembered, exactly as the switch: only the self-entries change,
+ *     the other self-entries come out as a press makes them now, and nothing is retracted.
+ * Answers { ok, published, claimsScores, reason? }. `claimsScores` is whether the newest version, found or just signed
+ * and stored here, has a self-entry that wins a score; a press that is refused or not stored here leaves it as found.
+ * @param {{ viewer: string, assistantPubkey: string, privkeyBytes: Uint8Array }} input  the owner, and the Assistant
+ */
+async function syncScoreClaims({ viewer, assistantPubkey, privkeyBytes }, deps = {}) {
+  const d = { ...defaultDeps(), ...deps };
+  const A = String(assistantPubkey || '').toLowerCase();
+  const press = typeof d.applySelfMap === 'function' ? d.applySelfMap : applySelfMap;
+  return withAssistantLock(A, async () => {
+    let choice;
+    try { choice = await d.readSelfMapChoice(A); } catch { choice = null; }
+    const { copy: stored } = await checkedCopy(A, d);
+    const gathered = await Promise.resolve().then(() => d.gatherSelfMap({ viewer, assistantPubkey: A, forWrite: true, stored })).catch(() => null);
+    const answer = gathered && gathered.answer;
+    // The version decided on must be the Assistant's own validly signed kind 10040, as the press checks its base: local
+    // strfry can hold an unverified event (review round 2). One that isn't is no read, and the claim stands.
+    const latest = gathered && gathered.lookup ? gathered.lookup.latest || null : null;
+    let genuine = true;
+    if (latest) {
+      try { genuine = latest.kind === SELF_MAP_KIND && String(latest.pubkey || '').toLowerCase() === A && d.verifyEvent(latest) === true; } catch { genuine = false; }
+    }
+    const read = !!answer && answer.finished === true && !!gathered.lookup && gathered.lookup.finished === true && genuine;
+    const found = answer && answer.published && Array.isArray(answer.published.selfEntries) ? answer.published.selfEntries : [];
+    const foundScores = scoreSelfEntries(found);
+    // Unread, the newest version is unknown: its claim stands.
+    const as = (extra) => ({ published: false, claimsScores: !read || foundScores.length > 0, ...extra });
+    if (choice !== true && choice !== false) return as({ ok: false, reason: 'choice-unknown' });
+    if (!read) return as({ ok: false, reason: (answer && answer.reason) || (gathered && gathered.lookup && gathered.lookup.reason) || 'not-read' });
+    const targetScores = choice ? scoreSelfEntries(Array.isArray(answer.shouldSay) ? answer.shouldSay : []) : [];
+    if (sameSelfEntries(targetScores, foundScores)) return as({ ok: true });
+    const out = await press({ viewer, assistantPubkey: A, privkeyBytes, on: choice }, d);
+    const result = out && out.result;
+    if (!result || result.ok !== true) {
+      return as({ ok: false, reason: (out && out.refusal && out.refusal.code) || (result && result.stage) || 'not-published' });
+    }
+    return { ok: true, published: result.published === true, claimsScores: scoreSelfEntries(Array.isArray(result.entries) ? result.entries : []).length > 0 };
+  });
 }
 
 /**
@@ -355,6 +411,7 @@ module.exports = {
   handleSelfMap,
   setSelfMapFor,
   applySelfMap,
+  syncScoreClaims,
   withAssistantLock,
   SELF_MAP_SUBJECT,
   CODES,

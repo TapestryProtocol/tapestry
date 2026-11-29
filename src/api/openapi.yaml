@@ -6078,6 +6078,59 @@ paths:
 
   # The SBA's own events, from the owner's Settings (owner-assistant #4, ADR owner-assistant/0004): owner-only twins of
   # My Assistant's routes, each signing as the instance's Second Brain Assistant whatever the request names.
+  /api/owner-scores/hand-over:
+    post:
+      tags: [Auth]
+      summary: Which keys sign the owner's scores this run, and the SBA's hand-over
+      description: >-
+        The owner's kind-30382 score run asks this first, on loopback (owner-assistant #3, ADR owner-assistant/0006).
+        The owner's own session or a direct-local caller only: an admin is refused 403, since it signs as the SBA. No
+        body. Before the owner has asked for a Tapestry Assistant of their own, the SBA signs alone. After the ask, both
+        keys sign until the hand-over: the owner's newest Treasure Map names their own key for rank and followers and
+        gives the SBA no score, and their own key has landed scores here. Then the SBA's self-Map is re-signed without
+        its score self-entries, as its switch would, and the SBA stops only once its newest version claims no score. A
+        read that doesn't finish keeps the SBA signing. Nothing is deleted.
+      responses:
+        '200':
+          description: The keys that sign this run
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  asked: { type: boolean, description: 'the owner has asked for a Tapestry Assistant of their own' }
+                  handedOver: { type: boolean }
+                  ownSigns: { type: boolean, description: "the owner's own Tapestry Assistant signs this run" }
+                  sbaSigns: { type: boolean, description: 'the SBA signs this run' }
+                  own: { type: object, description: "their own key's self-Map step, once asked" }
+                  sba: { type: object, description: "the SBA's self-Map step, once handed over" }
+        '403':
+          description: Neither the owner's session nor a direct-local caller
+        '500':
+          description: The keys could not be decided; the score run then falls back to the SBA signing
+  /api/owner-scores/status:
+    get:
+      tags: [Auth]
+      summary: Whether the owner has asked for their own Tapestry Assistant, and whether the SBA has handed over
+      description: >-
+        The owner's side (the owner, admins and direct-local callers). House Search Defaults reads it to say when its
+        delegated signer is the SBA, which no longer updates the owner's scores (owner-assistant #3, ADR
+        owner-assistant/0006 decision 5). It reads no private key and changes nothing.
+      responses:
+        '200':
+          description: The owner's scores state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  asked: { type: boolean }
+                  handedOver: { type: boolean }
+                  sbaPubkey: { type: string, nullable: true, description: "the SBA's pubkey" }
+        '500':
+          description: The state could not be read
   /api/sba/attention:
     get:
       tags: [Auth]

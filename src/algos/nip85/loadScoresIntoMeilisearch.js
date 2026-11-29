@@ -7,9 +7,12 @@
  * Tapestry Assistant), parses all metric tags, and POSTs them to the
  * Meilisearch load-scores endpoint.
  *
- * Defaults to the Owner perspective (BRAINSTORM_OWNER_PUBKEY +
- * getOwnerAssistantPubkey()). Pass `--povPubkey <hex> --delegatedPubkey <hex>`
- * to load scores for a different observer (e.g. House PoV — story #4 / ADR 0003).
+ * Defaults to the Owner perspective (BRAINSTORM_OWNER_PUBKEY), loading each of the
+ * owner's delegates in turn (ownerDelegates; owner-assistant #3, ADR owner-assistant/0006
+ * decision 5): their own Tapestry Assistant once they have asked, then the SBA
+ * (getOwnerAssistantPubkey()) until it has handed over. Pass `--povPubkey <hex>
+ * --delegatedPubkey <hex>` to load scores for a different observer (e.g. House PoV —
+ * story #4 / ADR 0003); that loads the one given, as before.
  */
 
 const { execSync } = require('child_process');
@@ -32,18 +35,58 @@ function parseArgs(argv) {
   return out;
 }
 
+/**
+ * The owner's delegates, in load order, for the no-argument case: their own Tapestry Assistant once the owner has
+ * asked, then the SBA unless it has handed over. A state that didn't finish keeps the SBA. Nothing is dropped: an SBA
+ * that has handed over just isn't loaded again, and its columns stay where they are (story AC-5).
+ * @param {{ readOwnerScoresState?: Function, getOwnerAssistantPubkey?: Function }} [deps]
+ * @returns {Promise<string[]>}
+ */
+async function ownerDelegates(deps = {}) {
+  const d = {
+    readOwnerScoresState: () => require('../../api/owner-scores').readOwnerScoresState(),
+    getOwnerAssistantPubkey,
+    ...deps,
+  };
+  const sba = d.getOwnerAssistantPubkey();
+  let state = null;
+  try { state = await d.readOwnerScoresState(); } catch { state = null; }
+  const out = [];
+  if (state && state.asked && state.ownPubkey && state.ownPubkey !== sba) out.push(state.ownPubkey);
+  if (!(state && state.finished && state.asked && state.handedOver)) out.push(sba);
+  return out.filter(Boolean);
+}
+
 async function main(overrides = {}) {
+  if (overrides.delegatedPubkey) {
+    try { await loadOne(overrides); } catch { process.exit(1); }
+    return;
+  }
+  const delegates = await ownerDelegates();
+  if (delegates.length === 0) {
+    console.error('No owner delegate to load: getOwnerAssistantPubkey() returned nothing');
+    process.exit(1);
+  }
+  let failed = false;
+  for (const delegatedPubkey of delegates) {
+    try { await loadOne({ ...overrides, delegatedPubkey }); } catch { failed = true; }
+  }
+  if (failed) process.exit(1);
+}
+
+/** Load one delegate's 30382s. Throws, having logged why, where it once exited 1; returns where it once exited 0. */
+async function loadOne(overrides = {}) {
   // 1. Determine pubkeys (overrides win; otherwise fall back to Owner)
   const povPubkey = overrides.povPubkey || getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
   const delegatedPubkey = overrides.delegatedPubkey || getOwnerAssistantPubkey();
 
   if (!povPubkey) {
     console.error('povPubkey not provided and BRAINSTORM_OWNER_PUBKEY not configured');
-    process.exit(1);
+    throw new Error('no povPubkey');
   }
   if (!delegatedPubkey) {
     console.error('delegatedPubkey not provided and getOwnerAssistantPubkey() returned nothing');
-    process.exit(1);
+    throw new Error('no delegatedPubkey');
   }
 
   const povSuffix = delegatedPubkey.slice(0, 8);
@@ -64,12 +107,12 @@ async function main(overrides = {}) {
     }).trim();
   } catch (err) {
     console.error('strfry scan failed:', err.message);
-    process.exit(1);
+    throw new Error('the strfry scan failed');
   }
 
   if (!rawOutput) {
     console.log('No kind 30382 events found in local strfry. Nothing to load.');
-    process.exit(0);
+    return { loaded: 0 };
   }
 
   const lines = rawOutput.split('\n').filter(Boolean);
@@ -107,13 +150,14 @@ async function main(overrides = {}) {
 
   if (scores.length === 0) {
     console.log('No valid scores parsed. Nothing to load.');
-    process.exit(0);
+    return { loaded: 0 };
   }
 
   // 4. POST to Meilisearch load-scores endpoint
   console.log(`Sending ${scores.length} scores to Meilisearch...`);
 
   const startTime = Date.now();
+  let data;
   try {
     const resp = await fetch('http://127.0.0.1:7778/api/search/profiles/meili/load-scores', {
       method: 'POST',
@@ -126,22 +170,22 @@ async function main(overrides = {}) {
       }),
     });
 
-    const data = await resp.json();
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-
-    if (data.success) {
-      console.log(`Meilisearch load complete in ${elapsed}s: ${JSON.stringify(data)}`);
-    } else {
-      console.error(`Meilisearch load failed after ${elapsed}s:`, data.error || data);
-      process.exit(1);
-    }
+    data = await resp.json();
   } catch (err) {
     console.error('Error calling load-scores endpoint:', err.message);
-    process.exit(1);
+    throw new Error(`the load-scores endpoint did not answer for ${povSuffix}`);
   }
+
+  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+  if (!data.success) {
+    console.error(`Meilisearch load failed after ${elapsed}s:`, data.error || data);
+    throw new Error(`the Meilisearch load failed for ${povSuffix}`);
+  }
+  console.log(`Meilisearch load complete in ${elapsed}s: ${JSON.stringify(data)}`);
+  return { loaded: scores.length };
 }
 
-module.exports = { parseArgs, main };
+module.exports = { parseArgs, main, ownerDelegates, loadOne };
 
 if (require.main === module) {
   const overrides = parseArgs(process.argv.slice(2));

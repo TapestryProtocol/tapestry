@@ -13,7 +13,7 @@
 
 - [ ] **Nothing moves by accident.** Once the owner has a key of their own, the concepts and curated lists the owner makes on their instance are still signed by the SBA. The owner's key slot can't be overwritten or deleted through the customer routes, and the lifecycle backup carries it.
 - [ ] **The owner can ask for their own assistant.** An owner who asks gets a key in their own slot, and their session and My Assistant pages use it. The SBA's own events can still be published from an owner-only page. An owner who hasn't asked sees no change.
-- [ ] **The owner's scores move.** On an instance whose owner has asked, the owner's Map names their own Tapestry Assistant for scores, and its scores are live at its relay. The SBA's self-Map no longer claims them, and nothing the SBA published is gone.
+- [x] **The owner's scores move.** On an instance whose owner has asked, the owner's Map names their own Tapestry Assistant for scores, and its scores are live at its relay. The SBA's self-Map no longer claims them, and nothing the SBA published is gone. *(Story 3, Loom G5.9.c, review PASS on 2026-11-29. A real owner run on staging is still to be checked.)*
 - [ ] **The docs say it.** BIBLE §§14, 21 and 31, Treasure Maps § 9.2 and Assistant Designation's note on instance identity describe the owner's own Tapestry Assistant as built.
 
 Outside the frame:

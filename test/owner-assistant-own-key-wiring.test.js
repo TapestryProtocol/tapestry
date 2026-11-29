@@ -31,6 +31,18 @@
  *
  * Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the assistant target joins the personal readers,
  * and the four My Assistant pages may read whether there is an assistant through it. V1 fails until the target exists.
+ *
+ * Re-aimed by owner-assistant #3 (Loom G5.9.c, ADR owner-assistant/0006): the scores readers move to the owner's own key.
+ *   X1  the Trusted Content check still gets the SBA as assistantPubkey, for lists and concepts, and now their own key as
+ *       scoresPubkey, for scores.
+ *   X2  a Map naming the SBA for rank and followers no longer reads as activated for an owner who has asked: it is
+ *       pending and `moving` (story 3 AC-3).
+ *   V2  the Scores page, the Treasure Map editor and its tags panel leave the not-own list: they read both keys now
+ *       (story 3 AC-7; owner-assistant-score-surfaces U1, E2, E3 pin what they read). The Trusted Lists card, the DList
+ *       pages and the author filter stay.
+ *   V5  the Scores route, the Map builder, the NIP-85 info and My Assistants leave the old-lookups list. The roster,
+ *       adoption, Trusted Content and listInstanceAssistants stay on it.
+ * X1, X2 and V5 fail until story 3 is built; V2 passes now and after.
  */
 
 const fs = require('fs');
@@ -153,10 +165,10 @@ test('R7: the avatar\'s own-assistant gate asks the own lookup (AC-4)', async ()
 
 // ── X: the mixed readers ───────────────────────────────────────────────────────────────────────────────────────────
 
-test('X1: the attention hub gives its identity checks the own key and its Trusted Content check the SBA (AC-4, AC-6)', async () => {
+test('X1: the attention hub gives its identity checks the own key, and its Trusted Content check the SBA for lists and concepts and the own key for scores (AC-4; story 3 AC-7)', async () => {
   const { handleAssistantAttention } = require(A('assistant/attention.js'));
   const seen = {};
-  const record = (name) => async (input) => { seen[name] = input && input.assistantPubkey; return { finished: true, done: true }; };
+  const record = (name) => async (input) => { seen[name] = input && input.assistantPubkey; if (name === 'trustedContent') seen.scores = input && input.scoresPubkey; return { finished: true, done: true }; };
   const scans = [];
   const res = response();
   await quiet(() => handleAssistantAttention({ session: signedIn }, res, {
@@ -178,13 +190,14 @@ test('X1: the attention hub gives its identity checks the own key and its Truste
   for (const k of ['outbox', 'profile', 'dutyMenu', 'selfMap']) {
     assert(seen[k] === OWN, `the ${k} check is about the owner's own assistant once they have asked; it got ${show(seen[k])} (answer ${res.statusCode} ${show(res.body).slice(0, 200)})`);
   }
-  assert(seen.trustedContent === SBA, `the Trusted Content check (the Map's scores, lists and concepts) still compares with the SBA; it got ${show(seen.trustedContent)}`);
+  assert(seen.trustedContent === SBA, `the Trusted Content check compares the Map's lists and concepts with the SBA; it got ${show(seen.trustedContent)}`);
+  assert(seen.scores === OWN, `and the Map's scores with the owner's own key, as scoresPubkey (ADR owner-assistant/0006 decision 6); it got ${show(seen.scores)}`);
   const asked = show(scans);
   assert(scans.length > 0 && asked.includes(OWN.slice(0, 8)) && !asked.includes(SBA.slice(0, 8)),
     `the identification-taggings check looks for the taggings between the owner and their own assistant, never the SBA; its lookups were ${asked.slice(0, 300)}`);
 });
 
-test('X2: Account Setup\'s "account" step reads the own lookup, and "activate" still compares the Map\'s score rows with the SBA (AC-6)', async () => {
+test('X2: Account Setup\'s "account" step reads the own lookup, and a Map whose score rows name the SBA reads as moving, not activated, once the owner has asked (AC-6; story 3 AC-3)', async () => {
   const { handleSetupStatus } = require(A('setup/status.js'));
   const own = [];
   const map = { id: 'ee'.repeat(32), kind: 10040, pubkey: OWNER, created_at: 1790000000, tags: [['30382:rank', SBA, 'wss://r.example'], ['30382:followers', SBA, 'wss://r.example']], content: '' };
@@ -201,7 +214,8 @@ test('X2: Account Setup\'s "account" step reads the own lookup, and "activate" s
   const steps = res.body && res.body.steps;
   assert(own.includes(OWNER), `the "account" step is about the owner's own assistant: the own lookup must be asked; asked ${show(own)} (answer ${show(res.body).slice(0, 200)})`);
   assert(steps && steps.account && steps.account.done === true, `the account step is done; got ${show(steps && steps.account)}`);
-  assert(steps.activate && steps.activate.done === true, `a Map naming the SBA for 30382:rank and :followers still reads as activated: the SBA signs the scores until G5.9.c; got ${show(steps.activate)}`);
+  assert(steps.activate && steps.activate.done === false && steps.activate.moving === true && steps.activate.otherProvider === false,
+    `once the owner has asked, a Map naming the SBA for 30382:rank and :followers is pending and moving (ADR owner-assistant/0006 decision 4); got ${show(steps.activate)}`);
 });
 
 test('X3: the self-Map calls a Map the instance\'s own only when its key is the SBA — not because the viewer is the owner', async () => {
@@ -266,10 +280,10 @@ const PERSONAL_UI = [
  */
 const TARGET_READERS = ['pages/assistant/OutboxRelays.jsx', 'pages/assistant/DutyMenu.jsx', 'pages/assistant/ProfileChecklist.jsx', 'pages/assistant/AssistantTreasureMap.jsx'];
 const exists = (f) => fs.existsSync(UI(f));
+// Re-aimed by owner-assistant #3: Scores.jsx, treasure-map/Index.jsx and TreasureMapTagsPanel.jsx read both keys now.
 const NOT_PERSONAL_UI = [
   'utils/viewerAuthorScope.js', 'pages/grapevine/DListCurationPanel.jsx', 'pages/grapevine/CuratedDListDetail.jsx',
-  'pages/grapevine/MyCuratedDLists.jsx', 'pages/grapevine/TlOptInCard.jsx', 'pages/grapevine/TreasureMapTagsPanel.jsx',
-  'pages/assistant/Scores.jsx', 'pages/treasure-map/Index.jsx', 'utils/treasureMap.js',
+  'pages/grapevine/MyCuratedDLists.jsx', 'pages/grapevine/TlOptInCard.jsx', 'utils/treasureMap.js',
 ];
 
 test('V1: the UI\'s personal readers read user.ownAssistantPubkey — the four My Assistant pages directly or through the assistant target, whose default reads it (AC-4; re-aimed by owner-assistant #4)', () => {
@@ -337,13 +351,16 @@ test('V4: the profile editor offers the owner the ask while they haven\'t asked 
   assert(/\/api\/assistant\/provision-key/.test(s), 'the ask goes through provision-key, as admins\' and customers\' do');
 });
 
-test('V5: sentinel — the server\'s authoring and scores readers still use the old lookups, not the own ones (AC-5, AC-6)', () => {
-  const keep = [
-    'assistant/scores.js', 'export/nip85/commands/create-unsigned-kind10040.js', 'export/nip85/queries/info.js',
-    'assistant/roster.js', 'adoption/index.js', 'assistant/trustedContent.js', 'assistant/myAssistants.js',
-  ];
+test('V5: sentinel — the server\'s authoring readers keep the old lookups, and the scores readers have moved (AC-5; story 3 AC-7)', () => {
+  const keep = ['assistant/roster.js', 'adoption/index.js', 'assistant/trustedContent.js'];
   const own = keep.filter((f) => /getOwnAssistant(Keys|PubkeyFor)/.test(src(A(f))));
-  assert(own.length === 0, `these mean the owner's scores or work and keep the old lookups until G5.9.c: ${show(own)}`);
+  assert(own.length === 0, `these mean the owner's work and keep the old lookups: ${show(own)}`);
+  // owner-assistant #3 (ADR 0006): the scores readers read the owner's own key, directly or through owner-scores.
+  const moved = ['assistant/scores.js', 'export/nip85/queries/info.js', 'assistant/myAssistants.js'];
+  const still = moved.filter((f) => !/getOwnAssistant(Keys|PubkeyFor)/.test(src(A(f))));
+  const builder = src(A('export/nip85/commands/create-unsigned-kind10040.js'));
+  if (!/ownerScoresProviderFor/.test(builder) || /getAssistantKeys\s*\(/.test(builder)) still.push('export/nip85/commands/create-unsigned-kind10040.js');
+  assert(still.length === 0, `these mean the owner's scores and move to their own key (ADR owner-assistant/0006 decision 6): ${show(still)}`);
   const ak = src(AK);
   const fn = ak.slice(ak.indexOf('async function listInstanceAssistants'), ak.indexOf('async function countInstanceCustomers'));
   assert(fn && !/getOwnAssistant/.test(fn), 'listInstanceAssistants keeps the SBA for the owner (AC-5)');

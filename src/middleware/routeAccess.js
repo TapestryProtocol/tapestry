@@ -335,6 +335,11 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/normalize/verify-resource': OWNER_ACTION,
   'POST /api/normalize/wire-implicit-elements': OWNER_ACTION,
   'GET /api/owner-info': PUBLIC_READ,
+  // The owner's scores and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006). The hand-over is
+  // the owner's side; its handler admits only the owner's session or a direct-local caller (the score run), never an
+  // admin, since it signs as the SBA. The status is a read.
+  'POST /api/owner-scores/hand-over': OWNER_ACTION,
+  'GET /api/owner-scores/status': OWNER_READ,
   'GET /api/owner/pubkey': PUBLIC_READ,
   'GET /api/personalized-pagerank': OWNER_ACTION,
   'POST /api/post-blacklist-config': OWNER_ACTION,

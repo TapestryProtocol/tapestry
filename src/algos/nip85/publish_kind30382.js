@@ -4,16 +4,19 @@
  * Brainstorm Publish Kind 30382 Events
  * 
  * This script publishes kind 30382 events for users in the Web of Trust.
- * Each event is signed with the relay's private key (from SecureKeyStorage)
- * and imported directly into local strfry for maximum speed.
+ * Each event is signed with the keys ownerScoreSigners gives (owner-assistant #3, ADR owner-assistant/0006
+ * decision 2): the SBA's, and the owner's own Tapestry Assistant's once they have asked, until the SBA hands over.
+ * Each key's set is imported directly into local strfry for maximum speed.
  * External relay distribution is handled by strfry's router presets.
+ *
+ * It runs main() only as a script; required, it exports createEvent and buildEvents.
  */
 
 const { exec } = require('child_process');
 const neo4j = require('neo4j-driver');
 const nostrTools = require('nostr-tools');
 const { getConfigFromFile } = require('../../utils/config');
-const { getOwnerAssistantKeys } = require('../../utils/assistantKeys');
+const { ownerScoreSigners } = require('./ownerScoreSigners');
 
 // Get config
 const neo4jUri = getConfigFromFile('NEO4J_URI', 'bolt://localhost:7687');
@@ -23,10 +26,6 @@ const kind30382_limit = getConfigFromFile('BRAINSTORM_30382_LIMIT', '250000');
 
 console.log(`Neo4j URI: ${neo4jUri}`);
 console.log(`Kind 30382 limit: ${kind30382_limit}`);
-
-// Relay keys — loaded from SecureKeyStorage in main()
-let relayPrivateKey = null;
-let relayPubkey = '';
 
 // Connect to Neo4j
 const driver = neo4j.driver(
@@ -135,13 +134,30 @@ function processUserRecord(record) {
   return user;
 }
 
-// Create and sign a kind 30382 event
-function createEvent(userPubkey, personalizedPageRank, hops, influence, average, confidence, input, verifiedFollowerCount, verifiedMuterCount, verifiedReporterCount) {
+/** A private key as bytes: a Uint8Array as it is, an nsec decoded, else hex. */
+function secretOf(privkey) {
+  if (privkey instanceof Uint8Array) return privkey;
+  const s = String(privkey);
+  if (s.startsWith('nsec')) return nostrTools.nip19.decode(s).data;
+  return Uint8Array.from(Buffer.from(s, 'hex'));
+}
+
+/**
+ * Create and sign one user's kind 30382 event with one signer.
+ * @param {Object} user  a getUsers row: pubkey, personalizedPageRank, hops, influence, average, confidence, input,
+ *                       verifiedFollowerCount, verifiedMuterCount, verifiedReporterCount
+ * @param {{ privkey: string|Uint8Array, pubkey: string }} signer
+ */
+function createEvent(user, signer) {
+  const {
+    pubkey: userPubkey, personalizedPageRank, hops, influence, average, confidence, input,
+    verifiedFollowerCount, verifiedMuterCount, verifiedReporterCount,
+  } = user;
   // Create the event object
   const rankValue = Math.round(parseFloat(influence) * 100).toString();
   const event = {
     kind: 30382,
-    pubkey: relayPubkey,
+    pubkey: signer.pubkey,
     created_at: Math.floor(Date.now() / 1000),
     tags: [
       ['d', userPubkey],
@@ -161,7 +177,23 @@ function createEvent(userPubkey, personalizedPageRank, hops, influence, average,
   };
   
   // Use finalizeEvent to calculate ID and sign in one step
-  return nostrTools.finalizeEvent(event, relayPrivateKey);
+  return nostrTools.finalizeEvent(event, secretOf(signer.privkey));
+}
+
+/** One event per user per signer, signer by signer. A user whose event can't be made is counted by onFailure. */
+function buildEvents(users, signers, onFailure = () => {}) {
+  const events = [];
+  for (const signer of signers) {
+    for (const user of users) {
+      try {
+        events.push(createEvent(user, signer));
+      } catch (error) {
+        console.error(`Error creating event for user ${user.pubkey}:`, error.message);
+        onFailure(error);
+      }
+    }
+  }
+  return events;
 }
 
 /**
@@ -184,18 +216,14 @@ function importToStrfry(events) {
 // Main function
 async function main() {
   try {
-    // Load TA keys from SecureKeyStorage
-    const taKeys = await getOwnerAssistantKeys();
-    if (!taKeys || !taKeys.privkey) {
-      console.error('No relay private key found in SecureKeyStorage. Cannot continue.');
+    // The keys that sign this run: the SBA, and the owner's own Tapestry Assistant once they have asked, until the
+    // SBA hands over (ownerScoreSigners asks POST /api/owner-scores/hand-over, and falls back safe).
+    const signers = await ownerScoreSigners();
+    if (signers.length === 0) {
+      console.error('No key to sign the owner\'s scores with. Cannot continue.');
       process.exit(1);
     }
-    relayPrivateKey = taKeys.privkey;
-    if (typeof relayPrivateKey === 'string' && relayPrivateKey.startsWith('nsec')) {
-      relayPrivateKey = nostrTools.nip19.decode(relayPrivateKey).data;
-    }
-    relayPubkey = nostrTools.getPublicKey(relayPrivateKey);
-    console.log(`Using relay pubkey: ${relayPubkey.substring(0, 8)}...`);
+    console.log(`Signing with: ${signers.map((k) => `${k.role} ${k.pubkey.substring(0, 8)}...`).join(', ')}`);
 
     // Check if a limit was provided as a command-line argument
     const args = process.argv.slice(2);
@@ -216,48 +244,29 @@ async function main() {
 
     console.log(`Found ${users.length} users. Creating signed events...`);
 
-    // Create all signed events
-    const events = [];
+    // One set per key, each imported in its own strfry import, so each import is the size it was with one key.
+    let eventsCreated = 0;
     let createFailures = 0;
-
-    for (const user of users) {
-      try {
-        const event = createEvent(
-          user.pubkey,
-          user.personalizedPageRank,
-          user.hops,
-          user.influence,
-          user.average,
-          user.confidence,
-          user.input,
-          user.verifiedFollowerCount,
-          user.verifiedMuterCount,
-          user.verifiedReporterCount
-        );
-        events.push(event);
-      } catch (error) {
-        console.error(`Error creating event for user ${user.pubkey}:`, error.message);
-        createFailures++;
-      }
-    }
-
-    console.log(`Created ${events.length} signed events (${createFailures} failures). Importing to local strfry...`);
-
-    // Import all events to local strfry in one shot
     const startTime = Date.now();
-    await importToStrfry(events);
+    for (const signer of signers) {
+      const events = buildEvents(users, [signer], () => { createFailures++; });
+      console.log(`Created ${events.length} events signed by ${signer.role} ${signer.pubkey.substring(0, 8)}... Importing to local strfry...`);
+      await importToStrfry(events);
+      eventsCreated += events.length;
+    }
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
 
     console.log(`strfry import complete in ${elapsed}s`);
-    console.log(`- Events created: ${events.length}`);
+    console.log(`- Events created: ${eventsCreated}`);
     console.log(`- Create failures: ${createFailures}`);
 
     return {
       success: true,
-      message: `Imported ${events.length} kind 30382 events to local strfry in ${elapsed}s`,
+      message: `Imported ${eventsCreated} kind 30382 events to local strfry in ${elapsed}s`,
       summary: {
         total: users.length,
-        eventsCreated: events.length,
+        signers: signers.map((k) => ({ role: k.role, pubkey: k.pubkey })),
+        eventsCreated,
         createFailures,
         importTimeSeconds: parseFloat(elapsed)
       }
@@ -274,13 +283,17 @@ async function main() {
   }
 }
 
-// Run the main function
-main()
-  .then(result => {
-    console.log(JSON.stringify(result, null, 2));
-    process.exit(result.success ? 0 : 1);
-  })
-  .catch(error => {
-    console.error('Unhandled error:', error);
-    process.exit(1);
-  });
+module.exports = { createEvent, buildEvents, main };
+
+// Run the main function, only as a script
+if (require.main === module) {
+  main()
+    .then(result => {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.success ? 0 : 1);
+    })
+    .catch(error => {
+      console.error('Unhandled error:', error);
+      process.exit(1);
+    });
+}

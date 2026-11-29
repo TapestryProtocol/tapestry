@@ -125,9 +125,13 @@ export default function SetupIndex() {
                 </li>
               );
             }
-            const sentence = signedIn && key === 'activate' && status.otherProvider
-              ? ACTIVATE_STEP.otherProviderText
-              : step.text;
+            // An owner moving their scores to their own Tapestry Assistant first (owner-assistant #3), then a Map naming
+            // another provider, then the step's own line.
+            const sentence = signedIn && key === 'activate' && status.moving
+              ? ACTIVATE_STEP.movingText
+              : signedIn && key === 'activate' && status.otherProvider
+                ? ACTIVATE_STEP.otherProviderText
+                : step.text;
             return (
               <li key={step.path}>
                 <OpenStep step={step} number={i + 1} marked={signedIn} sentence={sentence} />

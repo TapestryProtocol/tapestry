@@ -8,7 +8,7 @@
  */
 
 const { getConfigFromFile } = require('../../../../utils/config');
-const { getAssistantKeys } = require('../../../../utils/assistantKeys');
+const { ownerScoresProviderFor } = require('../../../owner-scores');
 const { trustAssertionRows, buildTreasureMapTemplate } = require('../../../../lib/treasureMapMerge');
 const { fetchCurrentMap } = require('../currentMap');
 
@@ -52,8 +52,11 @@ async function handleCreateUnsignedKind10040(req, res) {
             });
         }
 
-        // Get assistant relay keys (unified: owner → TA key, customer → customer relay key)
-        const relayKeys = await getAssistantKeys(customerPubkey);
+        // The key the 30382 rows name: the person's assistant, as before, except that for the owner who has asked it is
+        // their own Tapestry Assistant once its scores have landed (owner-assistant #3, ADR owner-assistant/0006
+        // decision 4). Until then it stays the SBA, which still signs them.
+        const providerPubkey = await ownerScoresProviderFor(customerPubkey);
+        const relayKeys = providerPubkey ? { pubkey: providerPubkey } : null;
 
         if (!relayKeys || !relayKeys.pubkey) {
             return res.status(404).json({

@@ -452,6 +452,11 @@ const suites = [
   { file: 'owner-assistant-which-words.test.js' },
   { file: 'owner-assistant-which-server.test.js' },
   { file: 'owner-assistant-which-screens.test.js' },
+  // owner-assistant #3 (Loom G5.9.c, ADR owner-assistant/0006): the owner's scores move to their own Tapestry Assistant —
+  // the hand-over route the score run asks, the self-Map step, the signers, the loader; and the surfaces that follow.
+  // Stack-free.
+  { file: 'owner-assistant-score-handover.test.js' },
+  { file: 'owner-assistant-score-surfaces.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
