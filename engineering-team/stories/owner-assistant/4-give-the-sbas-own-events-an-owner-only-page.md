@@ -39,8 +39,9 @@ As an instance's owner, I want a page in Settings where I manage the instance's 
 - [ ] **AC-3: the relay list.** The page shows the relays the SBA's newest relay list names, and lets the owner edit and publish it, as the Outbox Relays page does. It is signed by the SBA.
 - [ ] **AC-4: the Duty Menu.** The page shows whether the SBA's Duty Menu is published and current, and lets the owner publish it, as the Duty Menu page does. It is signed by the SBA.
 - [ ] **AC-5: the self-Map.**
-  - The page shows which categories the SBA's self-Map claims, and lets the owner switch each one on or off, as the Treasure Map page does. It is signed by the SBA.
-  - Switching off the score categories is what G5.9.c needs.
+  - The page shows what the SBA's self-Map should say and what it says now, and has the Treasure Map page's on/off switch. What it signs is signed by the SBA.
+  - What the self-Map should say is what the owner's Map gives the SBA, less what isn't live. Once the owner's Map names their own Tapestry Assistant for scores (G5.9.c), pressing the switch re-signs the SBA's self-Map without them.
+  - As first written, this criterion had a switch per category. The Treasure Map page has one switch, and what it claims is computed. ADR owner-assistant/0004 decision 6 corrected it, with the owner's approval.
 - [ ] **AC-6: only the owner.**
   - Settings admits admins as well as the owner today (`ui/src/pages/settings/Index.jsx`), and customers not at all. This page is the owner's alone: an admin doesn't see it in Settings' navigation, and an admin who opens its address is told it is the owner's.
   - Every route behind the page refuses anyone but the owner's own signed-in session, whatever the request says. An admin is refused as the generic signer refuses one (ADR security-auth-exposure/0005, decision 3).
@@ -78,6 +79,6 @@ None open for the owner. The owner chose where the page lives and how much it do
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), [0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) and [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)
 - Loom task: G5.9.d (split out in memo 142 on G5.9.b)
-- ADR: (filled in after Architecture phase)
+- ADR: [owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
