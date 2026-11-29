@@ -1,6 +1,6 @@
 # Story 2: Mint the owner's own Tapestry Assistant when they ask for one, and route the owner to it
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-28
 **Type:** Feature
 
