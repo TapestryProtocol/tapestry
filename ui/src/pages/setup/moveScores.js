@@ -8,18 +8,22 @@ const has = (v) => typeof v === 'string' && v.length > 0;
 
 /**
  * What the activate page shows:
- *   'move'         an owner who has asked for a Tapestry Assistant of their own, whose Map still names the SBA;
+ *   'move'         an owner who has asked for a Tapestry Assistant of their own, whose Map still names the SBA, and
+ *                  while a press is in flight (`pressing`), whatever /setup says meanwhile: the press's own publish
+ *                  announces the Map, and so refreshes /setup, before the outside relays have answered (review round 3);
  *   'done'         that owner once their Map names their own Tapestry Assistant, and from the moment a press has
  *                  succeeded (`signed`), whatever /setup says while it is read again or if that read fails (review
  *                  round 2): the page says the move worked rather than going back to the placeholder;
  *   'unbuilt'      everyone else: the placeholder page, as before. (Not the string 'placeholder', which the appearance
  *                  suites would read as the stylesheet's .placeholder class.)
- * @param {{ activate: ?Object, user: ?Object, signed?: boolean }} input  /setup's activate step, the session's user,
- *   and whether a press on this page has succeeded
+ * `signed` and `pressing` count only for someone signed in.
+ * @param {{ activate: ?Object, user: ?Object, signed?: boolean, pressing?: boolean }} input  /setup's activate step,
+ *   the session's user, whether a press on this page has succeeded, and whether one is in flight
  * @returns {'move'|'done'|'unbuilt'}
  */
-export function activateView({ activate, user, signed = false }) {
-  if (signed === true) return 'done';
+export function activateView({ activate, user, signed = false, pressing = false }) {
+  if (user && signed === true) return 'done';
+  if (user && pressing === true) return 'move';
   if (!activate || typeof activate !== 'object') return 'unbuilt';
   if (activate.moving === true) return 'move';
   const asked = !!user && has(user.ownAssistantPubkey) && has(user.assistantPubkey) && user.ownAssistantPubkey !== user.assistantPubkey;

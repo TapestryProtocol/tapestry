@@ -150,9 +150,14 @@ Round 1 (after the first review):
 
 Round 2 (after the second review):
 
-- **The page itself remembers a press that succeeded.** `SetupActivate` holds `signed`, ActivateMove reports a press through `onSigned`, and `activateView` answers `'done'` while `signed`. So the done line holds from the press on: while /setup is read again (the press's own announcement starts that read), if that read fails, and if a Map that only an outside relay took leaves /setup still answering `moving`. The page has one done view.
+- **The page itself remembers a press that succeeded.** `SetupActivate` holds `signed`, ActivateMove reports a press through `onSigned`, and `activateView` answers `'done'` while `signed`. So the done line holds from the press's success on: through any later read of /setup, a read that fails, and a Map that only an outside relay took. The page has one done view. Round 2 thought this also covered the read the press's own announcement starts. It didn't: that read begins while the press is still in flight. Round 3 fixed that, as below.
 - **The hand-over checks the version it decides on**, as the press checks its base: it must be the Assistant's own validly signed kind 10040. One that isn't, such as a forged event that an import with `--no-verify` left in local strfry, counts as no read, and the claim stands.
 - **AC-9's note follows the session, not the check.** It shows when the owner's page acts on the SBA (the SBA tab, or `ownerAssistantState(user)` short of `'after-ask'`, read without the work key, as `owner-assistant-own-key-wiring` V6 asks of a personal reader): My Assistant before the ask, and the SBA tab. It never shows for the owner's own Tapestry Assistant. So a check that threw still doesn't hide it, as assistant-self-map ADR 0002 Amendment 1 item 5 decided, and its D9 sentinel holds unchanged.
+
+Round 3 (after the third review):
+
+- **The page also holds a press in flight.** `publishEverywhere` announces the Map right after the local write, then waits for the outside relays. So /setup reads again while the press is still running. `SetupActivate` now holds `pressing`, which ActivateMove reports through `onPressing`, and the last moving step it had. While pressing, `activateView` answers `'move'` and ActivateMove keeps that step, so "Signing…" shows until the press ends, then the done line.
+- **`signed` and `pressing` count only for someone signed in, and are forgotten when the session's pubkey changes.** A signed-out viewer sees the placeholder, as anyone else does.
 
 ## Linked artifacts
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TopBar from '../../components/TopBar';
 import { FOLLOW_STEP, ACTIVATE_STEP } from './steps';
@@ -58,13 +58,27 @@ export function SetupFollow() {
 export function SetupActivate() {
   const { steps } = useSetupStatus();
   const { user } = useAuth();
-  // The page remembers a press that succeeded: the press's own announcement makes /setup read again, and while it
-  // does (or if that read fails) the step reads as not answered. So the done line holds from the press on (review
-  // round 2).
+  // The page holds the press, not /setup: the press's own publish announces the Map right after the local write, and
+  // that makes /setup read again while the outside relays are still answering. Meanwhile the step reads as not
+  // answered. So the move view holds while a press is in flight, on the last moving step it had, and the done line from
+  // the press's success on (review rounds 2 and 3). Both are forgotten when the person signs out or changes.
   const [signed, setSigned] = useState(false);
+  const [pressing, setPressing] = useState(false);
+  const lastMoving = useRef(null);
+  const who = user ? user.pubkey : null;
+  useEffect(() => { setSigned(false); setPressing(false); }, [who]);
   const activate = steps && steps.activate;
-  const view = activateView({ activate, user, signed });
-  if (view === 'move') return <ActivateMove activate={activate} onSigned={() => setSigned(true)} />;
+  if (activate && activate.moving === true) lastMoving.current = activate;
+  const view = activateView({ activate, user, signed, pressing });
+  if (view === 'move') {
+    return (
+      <ActivateMove
+        activate={pressing && lastMoving.current ? lastMoving.current : activate}
+        onPressing={setPressing}
+        onSigned={() => setSigned(true)}
+      />
+    );
+  }
   if (view === 'done') return <SetupActivateDone />;
   return <SetupStepPlaceholder step={ACTIVATE_STEP} />;
 }
