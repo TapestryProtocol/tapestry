@@ -84,7 +84,7 @@ export default function ProfileChecklistPage() {
   const attention = useAssistantAttention();
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!user.assistantPubkey;
+  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
 
   const phase = hasAssistant ? attention.phase : 'idle';
   const action = phase === 'answered' && attention.answered ? attention.actions.profile : undefined;

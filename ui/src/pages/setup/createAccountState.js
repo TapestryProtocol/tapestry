@@ -24,7 +24,7 @@ import { mayCreateAssistant } from '../../config/avatarMenuLinks.js';
 export function createAccountState(user, authLoading) {
   if (authLoading) return 'checking';
   if (!user) return 'signed-out';
-  if (user.assistantPubkey) return 'done';
+  if ((user.ownAssistantPubkey || user.assistantPubkey)) return 'done';
   if (user.classification === 'owner') return 'owner-key-missing';
   if (mayCreateAssistant(user)) return 'may-create';
   if (typeof user.customerStatus === 'string' && user.customerStatus !== 'active') return 'deactivated';

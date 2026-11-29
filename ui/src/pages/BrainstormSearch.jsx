@@ -517,7 +517,7 @@ function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortC
   // like the Main menu (navigation-scaffolding #2).
   const myLinks = personalLinks({
     pubkey: user.pubkey,
-    assistantPubkey: user.assistantPubkey,
+    assistantPubkey: (user.ownAssistantPubkey || user.assistantPubkey),
     classification: user.classification,
     profileBase: '/user',
   });

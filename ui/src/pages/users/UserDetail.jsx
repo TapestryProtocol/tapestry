@@ -56,7 +56,7 @@ export default function UserDetail() {
   const { aRelays, taPubkey } = useConfig();
   const { user } = useAuth();
   const isCurrentPov = povPubkey === pubkey;
-  const isMyAssistant = !!user?.assistantPubkey && user.assistantPubkey === pubkey;
+  const isMyAssistant = !!(user?.ownAssistantPubkey || user?.assistantPubkey) && (user.ownAssistantPubkey || user.assistantPubkey) === pubkey;
   const pubkeys = useMemo(() => [pubkey], [pubkey]);
   const profiles = useProfiles(pubkeys);
   const profile = profiles?.[pubkey];

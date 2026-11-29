@@ -8,6 +8,17 @@ const nostrTools = require('nostr-tools');
  * Provides multiple storage backends for relay keys without vendor lock-in
  */
 
+/**
+ * The roles a stored record may carry (ADR owner-assistant/0003 Decision 2). 'owner-assistant' marks the instance
+ * owner's own Tapestry Assistant: the owner has asked for it. Any other value is dropped.
+ */
+const ROLES = Object.freeze(['owner-assistant']);
+
+/** A full ISO 8601 UTC time, as toISOString writes it: the only createdAt a caller may carry through. */
+function isIsoTime(v) {
+    return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(v) && Number.isFinite(Date.parse(v));
+}
+
 class SecureKeyStorage {
     constructor(config = {}) {
         this.storageType = config.storageType || process.env.RELAY_KEY_STORAGE || 'encrypted-file';
@@ -180,9 +191,11 @@ class SecureKeyStorage {
             npub: npubStr || keys.npub || null,
             privkey: this.encrypt(privHex || String(keys.privkey || '')),
             nsec: this.encrypt(nsecStr || String(keys.nsec || '')),
-            createdAt: new Date().toISOString()
+            // A key re-stored as it is (the owner adopting one) keeps when it was made (ADR owner-assistant/0003 Amendment 1).
+            createdAt: isIsoTime(keys.createdAt) ? keys.createdAt : new Date().toISOString()
         };
-        
+        if (ROLES.includes(keys.role)) keyData.role = keys.role;
+
         switch (this.storageType) {
             case 'encrypted-file':
                 return this.storeToEncryptedFile(customerPubkey, keyData);
@@ -218,13 +231,15 @@ class SecureKeyStorage {
         if (!keyData) return null;
         
         // Decrypt sensitive fields
-        return {
+        const out = {
             pubkey: keyData.pubkey,
             npub: keyData.npub,
             privkey: this.decrypt(keyData.privkey),
             nsec: this.decrypt(keyData.nsec),
             createdAt: keyData.createdAt
         };
+        if (ROLES.includes(keyData.role)) out.role = keyData.role;
+        return out;
     }
     
     /**
@@ -280,6 +295,37 @@ class SecureKeyStorage {
         try {
             const keyData = JSON.parse(this.decrypt(JSON.parse(fs.readFileSync(filePath, 'utf8'))));
             return typeof keyData.pubkey === 'string' ? keyData.pubkey : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * Whether a file exists for one account, readable or not. Reads and decrypts nothing, so a slot holding a key
+     * this instance can't read is told apart from an empty one (ADR owner-assistant/0003 Amendment 1).
+     */
+    async hasStoredFile(accountPubkey) {
+        if (this.storageType !== 'encrypted-file') {
+            throw new Error(`hasStoredFile not yet implemented for storage type: ${this.storageType}`);
+        }
+        if (typeof accountPubkey !== 'string' || !/^[0-9a-f]{64}$/.test(accountPubkey)) return false;
+        return fs.existsSync(path.join(this.storagePath, `${accountPubkey}.json`));
+    }
+
+    /**
+     * The role stored for one account, or null (ADR owner-assistant/0003 Decision 2). Like getStoredPubkey, it
+     * decrypts the file's envelope only: `privkey` and `nsec` stay encrypted.
+     */
+    async getStoredRole(accountPubkey) {
+        if (this.storageType !== 'encrypted-file') {
+            throw new Error(`getStoredRole not yet implemented for storage type: ${this.storageType}`);
+        }
+        if (typeof accountPubkey !== 'string' || !/^[0-9a-f]{64}$/.test(accountPubkey)) return null;
+        const filePath = path.join(this.storagePath, `${accountPubkey}.json`);
+        if (!fs.existsSync(filePath)) return null;
+        try {
+            const keyData = JSON.parse(this.decrypt(JSON.parse(fs.readFileSync(filePath, 'utf8'))));
+            return ROLES.includes(keyData.role) ? keyData.role : null;
         } catch {
             return null;
         }
@@ -376,4 +422,4 @@ class SecureKeyStorage {
     }
 }
 
-module.exports = { SecureKeyStorage };
+module.exports = { SecureKeyStorage, ROLES };

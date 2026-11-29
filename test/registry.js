@@ -436,6 +436,10 @@ const suites = [
   // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
   { file: 'owner-assistant-authoring.test.js' },
   { file: 'owner-assistant-slot-guards.test.js' },
+  // owner-assistant #2 (Loom G5.9.b, ADR owner-assistant/0003): the owner's own Tapestry Assistant, its lookup and the
+  // ask; and which readers follow it. Stack-free.
+  { file: 'owner-assistant-own-key.test.js' },
+  { file: 'owner-assistant-own-key-wiring.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

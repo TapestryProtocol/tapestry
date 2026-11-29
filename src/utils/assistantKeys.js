@@ -7,8 +7,12 @@
  *
  * Returns { privkey, pubkey, npub, nsec } or null.
  *
- * getAssistantKeys is a person's own Tapestry Assistant. getAuthoringKeys is the key that signs what a person makes on
- * this instance: the SBA's for the owner, their own Tapestry Assistant for anyone else (ADR owner-assistant/0002).
+ * Three lookups, three meanings (ADRs owner-assistant/0002 and 0003):
+ *   - getAssistantKeys: the key that does a person's work and duties on this instance — the SBA's for the owner.
+ *   - getOwnAssistantKeys: the person's own Tapestry Assistant — for the owner, the key in their own slot once they
+ *     have asked for it (its record carries role 'owner-assistant'), and the SBA's until then.
+ *   - getAuthoringKeys: the key that signs what a person makes on this instance — the SBA's for the owner.
+ * For anyone but the owner the three are the same key.
  */
 
 const { SecureKeyStorage } = require('./secureKeyStorage');
@@ -57,6 +61,136 @@ async function getAuthoringKeys(pubkey, deps = {}) {
   const d = { getOwnerAssistantKeys, getAssistantKeys, ...deps };
   if (isInstanceOwner(pubkey, d)) return d.getOwnerAssistantKeys();
   return d.getAssistantKeys(pubkey);
+}
+
+// ── The owner's own Tapestry Assistant (ADR owner-assistant/0003) ──────────────────────────────────────────────────
+
+const OWNER_ASSISTANT_ROLE = 'owner-assistant';
+const SECURE_KEYS_DIR = '/var/lib/brainstorm/secure-keys';
+
+/** The lookups' deps: the owner, the key store, and getAssistantKeys (what everyone but an owner who has asked gets). */
+function ownDeps(deps = {}) {
+  return {
+    getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
+    openStore: () => new SecureKeyStorage({ storagePath: SECURE_KEYS_DIR }),
+    getAssistantKeys,
+    ...deps,
+  };
+}
+/** The owner's slot: the configured owner's pubkey, lower-case. Only called once isInstanceOwner has said yes. */
+function ownerSlot(d) {
+  return String(d.getOwnerPubkey()).toLowerCase();
+}
+
+/**
+ * Has the instance's owner asked for a Tapestry Assistant of their own? True only when `pubkey` is the owner's and
+ * their slot's record carries role 'owner-assistant'. Reads the record's envelope only, never the private fields.
+ * @param {string} pubkey
+ * @param {{getOwnerPubkey?: Function, openStore?: Function}} [deps]
+ * @returns {Promise<boolean>}
+ */
+async function hasAskedForOwnAssistant(pubkey, deps = {}) {
+  const d = ownDeps(deps);
+  if (!isInstanceOwner(pubkey, d)) return false;
+  try {
+    return (await d.openStore().getStoredRole(ownerSlot(d))) === OWNER_ASSISTANT_ROLE;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A person's own Tapestry Assistant (ADR owner-assistant/0003 Decision 1): for the owner who has asked, the key in
+ * their slot; for everyone else, and for the owner until they ask, exactly what getAssistantKeys gives.
+ * @param {string} pubkey - The signed-in person's hex pubkey
+ * @param {{getOwnerPubkey?: Function, openStore?: Function, getAssistantKeys?: Function}} [deps]
+ * @returns {Promise<{privkey: string, pubkey: string, npub: string, nsec: string}|null>}
+ */
+async function getOwnAssistantKeys(pubkey, deps = {}) {
+  const d = ownDeps(deps);
+  if (await hasAskedForOwnAssistant(pubkey, d)) return d.openStore().getRelayKeys(ownerSlot(d));
+  return d.getAssistantKeys(pubkey);
+}
+
+/**
+ * The pubkey of a person's own Tapestry Assistant, or null — a STRING, never the key object, as getAssistantPubkeyFor.
+ * A caller that already holds the work key's pubkey passes `getAssistantPubkeyFor` and no private key is read for the
+ * fallback; otherwise the fallback is getAssistantKeys's pubkey.
+ * @param {string} pubkey
+ * @param {{getOwnerPubkey?: Function, openStore?: Function, getAssistantKeys?: Function, getAssistantPubkeyFor?: Function}} [deps]
+ * @returns {Promise<string|null>}
+ */
+async function getOwnAssistantPubkeyFor(pubkey, deps = {}) {
+  const d = ownDeps(deps);
+  if (typeof pubkey !== 'string' || !HEX64.test(pubkey)) return null;
+  try {
+    if (await hasAskedForOwnAssistant(pubkey, d)) return await d.openStore().getStoredPubkey(ownerSlot(d));
+    // As getAssistantPubkeyFor: a null pubkey never reaches the owner's slot through a null owner config.
+    if (!/^[0-9a-f]{64}$/.test(pubkey)) return null;
+    if (typeof deps.getAssistantPubkeyFor === 'function') return (await deps.getAssistantPubkeyFor(pubkey)) || null;
+    const keys = await d.getAssistantKeys(pubkey);
+    return keys && typeof keys.pubkey === 'string' ? keys.pubkey : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One ask at a time per owner, so two presses can't both mint (ADR owner-assistant/0003 Decision 3). */
+const askLocks = new Map();
+function underAskLock(key, fn) {
+  const prev = askLocks.get(key) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.then(() => {}, () => {});
+  askLocks.set(key, tail);
+  tail.then(() => { if (askLocks.get(key) === tail) askLocks.delete(key); });
+  return run;
+}
+
+/**
+ * The owner asks for a Tapestry Assistant of their own (ADR owner-assistant/0003 Decision 3):
+ *   - an empty slot: a new key, stored with the role → { created: true, keys };
+ *   - a key with no role (one from a time the owner was a customer): that same key, re-stored with the role →
+ *     { created: false, adopted: true, keys };
+ *   - a key with the role: nothing written → { exists: true, keys }.
+ * Checked first (Amendment 1): a slot file that doesn't read as a key — it doesn't parse, doesn't decrypt under this
+ * instance's master key, or holds no pubkey and private key — is never written over: nothing is written, and the
+ * answer is { unreadable: true }, with no key. A lifecycle restore is what repairs it.
+ * Each write goes to a scratch folder beside secure-keys and is renamed into place, so the slot is never half written.
+ * @param {string} owner - the owner's hex pubkey (refused for anyone else)
+ * @param {{getOwnerPubkey?: Function, openStore?: Function}} [deps]
+ */
+async function askForOwnAssistant(owner, deps = {}) {
+  const d = ownDeps(deps);
+  if (!isInstanceOwner(owner, d)) throw new Error('only the instance owner can ask for the owner\'s own Tapestry Assistant');
+  const slot = ownerSlot(d);
+  return underAskLock(slot, async () => {
+    const store = d.openStore();
+    let existing = null;
+    try {
+      existing = await store.getRelayKeys(slot);
+    } catch {
+      existing = null; // a record that decrypts but holds no private key to decrypt
+    }
+    const isKey = !!existing && HEX64.test(String(existing.pubkey || '')) && HEX64.test(String(existing.privkey || ''));
+    if (!isKey && (await store.hasStoredFile(slot))) return { unreadable: true };
+    if (isKey && (await store.getStoredRole(slot)) === OWNER_ASSISTANT_ROLE) return { exists: true, keys: existing };
+    const keys = existing || require('./customerRelayKeys').generateRelayKeys();
+    const fs = require('fs');
+    const path = require('path');
+    const scratch = fs.mkdtempSync(path.join(path.dirname(store.storagePath), '.ask-owner-key-'));
+    try {
+      const scratchStore = new SecureKeyStorage({ storagePath: scratch, masterKey: store.masterKey, storageType: 'encrypted-file' });
+      await scratchStore.storeRelayKeys(slot, {
+        privkey: keys.privkey, nsec: keys.nsec, pubkey: keys.pubkey, npub: keys.npub, role: OWNER_ASSISTANT_ROLE,
+        ...(existing ? { createdAt: existing.createdAt } : {}),
+      });
+      fs.renameSync(path.join(scratch, `${slot}.json`), path.join(store.storagePath, `${slot}.json`));
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+    const stored = await store.getRelayKeys(slot);
+    return existing ? { created: false, adopted: true, keys: stored } : { created: true, keys: stored };
+  });
 }
 
 /**
@@ -240,4 +374,8 @@ async function countInstanceCustomers(deps = {}) {
     return holders.filter((holder) => !notCustomers.has(holder)).length;
 }
 
-module.exports = { getAssistantKeys, getOwnerAssistantKeys, getOwnerAssistantPubkey, getAssistantPubkeyFor, listInstanceAssistants, countInstanceCustomers, isInstanceOwner, getAuthoringKeys };
+module.exports = {
+  getAssistantKeys, getOwnerAssistantKeys, getOwnerAssistantPubkey, getAssistantPubkeyFor, listInstanceAssistants, countInstanceCustomers,
+  isInstanceOwner, getAuthoringKeys,
+  OWNER_ASSISTANT_ROLE, hasAskedForOwnAssistant, getOwnAssistantKeys, getOwnAssistantPubkeyFor, askForOwnAssistant,
+};

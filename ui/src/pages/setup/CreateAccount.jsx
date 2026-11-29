@@ -23,7 +23,7 @@ import { createAccountState } from './createAccountState';
  * Opening the page only reads. The writes are the may-create button, POST /api/assistant/provision-key,
  * and the sign-up button, POST /api/auth/sign-up-new-customer. After either, the person lands on the Edit
  * Assistant Profile page; refreshUser() is what makes /setup and the Setup Alert see the new Assistant
- * (SetupStatusContext keys its request on user.assistantPubkey).
+ * (SetupStatusContext keys its request on the person's own assistant, user.ownAssistantPubkey).
  *
  * The look is classes the setup and Assistant pages already define, and no stylesheet rule of its own
  * (ADR 0001 Amendment 1): inline styles here are layout only.
@@ -214,7 +214,7 @@ export function SetupCreateAccount() {
       </Card>
     );
   } else if (state === 'done') {
-    body = <Done assistantPubkey={user.assistantPubkey} />;
+    body = <Done assistantPubkey={(user.ownAssistantPubkey || user.assistantPubkey)} />;
   } else if (state === 'may-create') {
     body = <MayCreate />;
   } else if (state === 'owner-key-missing') {

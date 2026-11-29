@@ -91,7 +91,8 @@ function getNostrTools() {
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
-    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getOwnAssistantKeys(pubkey),
     privkeyBytesOf: (privkey) => require('./identificationTaggings').privkeyBytesOf(privkey),
     getPublicKey: (privkeyBytes) => getNostrTools().getPublicKey(privkeyBytes),
     finalizeEvent: (template, privkeyBytes) => getNostrTools().finalizeEvent(template, privkeyBytes),

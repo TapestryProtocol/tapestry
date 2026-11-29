@@ -75,13 +75,16 @@ function isTapestryMenu(profileBase) {
 /**
  * May this signed-in user create an assistant of their own here? An Admin or an
  * active Customer may: they are the roles POST /api/assistant/provision-key
- * accepts, less the Owner, whose assistant is the instance's Tapestry Assistant,
- * created when the instance is set up — provisioning cannot restore it. The
- * server still enforces its own rule; this only decides what the page offers.
- * @param {?{ classification?: string }} user
+ * accepts. So may the Owner, until they have asked for a Tapestry Assistant of
+ * their own (ADR owner-assistant/0003): until then their own assistant is the
+ * instance's SBA, so the two pubkeys sign-in answers are the same. The server
+ * still enforces its own rule; this only decides what the page offers.
+ * @param {?{ classification?: string, assistantPubkey?: ?string, ownAssistantPubkey?: ?string }} user
  */
 export function mayCreateAssistant(user) {
-  return Boolean(user) && (user.classification === 'admin' || user.classification === 'customer');
+  if (!user) return false;
+  if (user.classification === 'owner') return !!user.assistantPubkey && user.ownAssistantPubkey === user.assistantPubkey;
+  return user.classification === 'admin' || user.classification === 'customer';
 }
 
 /**
@@ -90,10 +93,10 @@ export function mayCreateAssistant(user) {
  * says so); or one they may create there. "My Assistant's Profile" is enabled
  * exactly when this is true and the page shows its controls exactly when it is
  * true, so the two cannot disagree.
- * @param {?{ classification?: string, assistantPubkey?: ?string }} user
+ * @param {?{ classification?: string, ownAssistantPubkey?: ?string }} user
  */
 export function hasMyAssistantPage(user) {
-  return Boolean(user && (user.assistantPubkey || user.classification === 'owner' || mayCreateAssistant(user)));
+  return Boolean(user && (user.ownAssistantPubkey || user.assistantPubkey || user.classification === 'owner' || mayCreateAssistant(user)));
 }
 
 /**
@@ -114,7 +117,7 @@ export function personalLinks({ pubkey, assistantPubkey, classification, profile
       key: 'my-assistant',
       icon: '🤖',
       label: "My Assistant's Profile",
-      to: hasMyAssistantPage({ assistantPubkey, classification }) ? MY_ASSISTANT_PATH : null,
+      to: hasMyAssistantPage({ ownAssistantPubkey: assistantPubkey, classification }) ? MY_ASSISTANT_PATH : null,
       disabledReason: NO_ASSISTANT_REASON,
     },
     {

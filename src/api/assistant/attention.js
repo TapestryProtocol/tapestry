@@ -94,6 +94,13 @@ const PROFILE_CHECK_FAILED = Object.freeze({ finished: false, done: false, pendi
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
+    // Two keys (ADR owner-assistant/0003 Decision 4): the person's own Tapestry Assistant for the identity checks, and
+    // the key that does their work and duties (the SBA's for the owner) for the Trusted Content check.
+    // `workPubkey` is what getAssistantPubkeyFor already gave: for anyone but an owner who has asked, the two agree,
+    // and the work key is looked up once.
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
     scanLocal: (filter) => scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),
@@ -326,8 +333,10 @@ async function handleAssistantAttention(req, res, deps = {}) {
   if (!viewer) return res.json({ success: true, signedIn: false });
 
   try {
-    const answered = await d.getAssistantPubkeyFor(viewer);
-    const assistantPubkey = typeof answered === 'string' && HEX64.test(answered) ? answered.toLowerCase() : null;
+    const hex = (v) => (typeof v === 'string' && HEX64.test(v) ? v.toLowerCase() : null);
+    // The Map's scores, lists and concepts are the person's work and duties: for the owner, still the SBA's.
+    const workPubkey = hex(await d.getAssistantPubkeyFor(viewer));
+    const assistantPubkey = hex(await d.getOwnAssistantPubkeyFor(viewer, workPubkey)) || workPubkey;
     if (!assistantPubkey) return res.json({ success: true, signedIn: true, hasAssistant: false, actions: {} });
     // Side by side; one check's failure is its own (assistant-outbox-relays ADR 0001 sub-decision 5;
     // assistant-profile-checklist ADR 0001 sub-decision 6; assistant-trusted-content-status ADR 0001 sub-decision 6;
@@ -337,7 +346,7 @@ async function handleAssistantAttention(req, res, deps = {}) {
       checkIdentificationTags({ viewer, assistantPubkey }, d),
       Promise.resolve().then(() => d.checkOutboxRelays({ assistantPubkey }, d)),
       Promise.resolve().then(() => d.checkProfile({ assistantPubkey }, d)),
-      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey }, d)),
+      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey: workPubkey }, d)),
       Promise.resolve().then(() => d.checkDutyMenu({ viewer, assistantPubkey }, d)),
       Promise.resolve().then(() => d.checkSelfMap({ viewer, assistantPubkey }, d)),
     ]);
