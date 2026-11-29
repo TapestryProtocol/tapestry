@@ -8,6 +8,12 @@ const nostrTools = require('nostr-tools');
  * Provides multiple storage backends for relay keys without vendor lock-in
  */
 
+/**
+ * The roles a stored record may carry (ADR owner-assistant/0003 Decision 2). 'owner-assistant' marks the instance
+ * owner's own Tapestry Assistant: the owner has asked for it. Any other value is dropped.
+ */
+const ROLES = Object.freeze(['owner-assistant']);
+
 class SecureKeyStorage {
     constructor(config = {}) {
         this.storageType = config.storageType || process.env.RELAY_KEY_STORAGE || 'encrypted-file';
@@ -182,7 +188,8 @@ class SecureKeyStorage {
             nsec: this.encrypt(nsecStr || String(keys.nsec || '')),
             createdAt: new Date().toISOString()
         };
-        
+        if (ROLES.includes(keys.role)) keyData.role = keys.role;
+
         switch (this.storageType) {
             case 'encrypted-file':
                 return this.storeToEncryptedFile(customerPubkey, keyData);
@@ -218,13 +225,15 @@ class SecureKeyStorage {
         if (!keyData) return null;
         
         // Decrypt sensitive fields
-        return {
+        const out = {
             pubkey: keyData.pubkey,
             npub: keyData.npub,
             privkey: this.decrypt(keyData.privkey),
             nsec: this.decrypt(keyData.nsec),
             createdAt: keyData.createdAt
         };
+        if (ROLES.includes(keyData.role)) out.role = keyData.role;
+        return out;
     }
     
     /**
@@ -280,6 +289,25 @@ class SecureKeyStorage {
         try {
             const keyData = JSON.parse(this.decrypt(JSON.parse(fs.readFileSync(filePath, 'utf8'))));
             return typeof keyData.pubkey === 'string' ? keyData.pubkey : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * The role stored for one account, or null (ADR owner-assistant/0003 Decision 2). Like getStoredPubkey, it
+     * decrypts the file's envelope only: `privkey` and `nsec` stay encrypted.
+     */
+    async getStoredRole(accountPubkey) {
+        if (this.storageType !== 'encrypted-file') {
+            throw new Error(`getStoredRole not yet implemented for storage type: ${this.storageType}`);
+        }
+        if (typeof accountPubkey !== 'string' || !/^[0-9a-f]{64}$/.test(accountPubkey)) return null;
+        const filePath = path.join(this.storagePath, `${accountPubkey}.json`);
+        if (!fs.existsSync(filePath)) return null;
+        try {
+            const keyData = JSON.parse(this.decrypt(JSON.parse(fs.readFileSync(filePath, 'utf8'))));
+            return ROLES.includes(keyData.role) ? keyData.role : null;
         } catch {
             return null;
         }
@@ -376,4 +404,4 @@ class SecureKeyStorage {
     }
 }
 
-module.exports = { SecureKeyStorage };
+module.exports = { SecureKeyStorage, ROLES };

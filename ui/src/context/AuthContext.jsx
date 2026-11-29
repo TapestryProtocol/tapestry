@@ -22,7 +22,7 @@ function makeLoginError(code, message) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, customerStatus, signUpOpen, profile }
+  const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, ownAssistantPubkey, customerStatus, signUpOpen, profile }
   const [loading, setLoading] = useState(true);
   // { code, message } | null — surfaced in the shared LoginErrorModal below so
   // every login entry point reports the reason instead of failing silently.
@@ -67,6 +67,9 @@ export function AuthProvider({ children }) {
           pubkey: data.pubkey,
           classification: classData.classification || 'guest',
           assistantPubkey: classData.assistantPubkey || null,
+          // The person's own Tapestry Assistant: the owner's own once they have asked, else the same key (ADR
+          // owner-assistant/0003). The personal pages read this one; the owner's work and scores read assistantPubkey.
+          ownAssistantPubkey: classData.ownAssistantPubkey || classData.assistantPubkey || null,
           // A guest's sign-up facts, for the Create your account page (ADR setup-create-account/0002 § 2).
           customerStatus: classData.customerStatus || null,
           signUpOpen: classData.signUpOpen === true,
@@ -171,6 +174,7 @@ export function AuthProvider({ children }) {
           ...prev,
           classification: data.classification || prev.classification,
           assistantPubkey: data.assistantPubkey || null,
+          ownAssistantPubkey: data.ownAssistantPubkey || data.assistantPubkey || null,
           customerStatus: data.customerStatus || null,
           signUpOpen: data.signUpOpen === true,
         }

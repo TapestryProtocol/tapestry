@@ -13,7 +13,7 @@ import { onEventPublished } from '../utils/nostrPublish';
  * It asks /api/setup/status only once something wants the answer (useSetupStatus mounts), only
  * when someone is signed in, and again when the signed-in account changes or gains an assistant:
  * AuthContext.refreshUser() after creating one on /assistant/profile/edit changes
- * user.assistantPubkey for the same account (ADR setup-status-and-alert/0002 Decision 5). It also
+ * (user.ownAssistantPubkey || user.assistantPubkey) for the same account (ADR setup-status-and-alert/0002 Decision 5). It also
  * asks again once the app has published the viewer's own follow list (kind 3) or Treasure Map
  * (kind 10040), heard through onEventPublished (ADR setup-status-and-alert/0003). The server answers
  * for the session itself, so the request carries no parameters. There is no polling: a step
@@ -32,7 +32,7 @@ export function SetupStatusProvider({ children }) {
   // Each answer carries the request it answers, so an answer for a previous account (or a
   // previous attempt) is never shown: the phase below is derived, not stored.
   const [result, setResult] = useState({ request: null, phase: 'idle', answer: null });
-  const request = wanted && !authLoading && pubkey ? `${pubkey}#${user?.assistantPubkey || '-'}#${attempt}` : null;
+  const request = wanted && !authLoading && pubkey ? `${pubkey}#${(user?.ownAssistantPubkey || user?.assistantPubkey) || '-'}#${attempt}` : null;
 
   // When the request goes away — a sign-out, or sign-in re-resolving — the held answer goes too, so
   // the next read starts from 'checking' even for the same account, whose request key would

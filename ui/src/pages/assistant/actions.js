@@ -315,7 +315,7 @@ export const COMING_SOON_ACTIONS = ['bounties', 'pins', 'tags', 'notifications-a
  * for those done actions whose answer says another Assistant holds the category too ('partly') or only ('entirely'),
  * the extent, which the hub adds a Shared pill and a line for (assistant-shared-categories #1). A shared action is
  * done and not pending, so neither reading counts it.
- * All are about a viewer who has an assistant on this instance — sign-in's user.assistantPubkey, the
+ * All are about a viewer who has an assistant on this instance — sign-in's (user.ownAssistantPubkey || user.assistantPubkey), the
  * getAssistantPubkeyFor answer that also marks /setup's first step done — and empty for anyone else.
  * @param {?{ assistantPubkey?: ?string }} user
  * @param {?{ answered?: boolean, actions?: Object<string, { done?: boolean, pending?: boolean, shared?: ?string }> }} [attention]
@@ -324,7 +324,7 @@ export const COMING_SOON_ACTIONS = ['bounties', 'pins', 'tags', 'notifications-a
  *   count: number, alertCount: number }}
  */
 export function assistantAttention(user, attention = null) {
-  const hasAssistant = Boolean(user && user.assistantPubkey);
+  const hasAssistant = Boolean(user && (user.ownAssistantPubkey || user.assistantPubkey));
   if (!hasAssistant) return { hasAssistant: false, needsAttention: [], done: [], shared: {}, count: 0, alertCount: 0 };
   const answers = attention && attention.answered === true && attention.actions && typeof attention.actions === 'object'
     ? attention.actions

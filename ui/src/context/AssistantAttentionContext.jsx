@@ -10,7 +10,7 @@ import { onEventPublished } from '../utils/nostrPublish';
  * Mounted in App.jsx inside SetupStatusProvider, outside the router, so a page change does not ask again.
  *
  * It asks /api/assistant/attention only once something wants the answer (useAssistantAttention mounts), only for a
- * signed-in viewer who has an assistant on this instance (user.assistantPubkey — with none there is nothing to
+ * signed-in viewer who has an assistant on this instance ((user.ownAssistantPubkey || user.assistantPubkey) — with none there is nothing to
  * check), again when the signed-in account or its assistant changes, on refresh(), and after the app publishes a
  * tagging by the viewer or their assistant (heard through onEventPublished: a kind 39999 whose d starts with
  * `profile-tag-`), so the hub and the alert catch up on their own after the Identification Tags page publishes —
@@ -33,7 +33,7 @@ const dTagOf = (ev) => {
 export function AssistantAttentionProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const pubkey = user?.pubkey || null;
-  const assistantPubkey = user?.assistantPubkey || null;
+  const assistantPubkey = (user?.ownAssistantPubkey || user?.assistantPubkey) || null;
   const [wanted, setWanted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Each answer carries the request it answers, so an answer for a previous account or attempt is never shown: the

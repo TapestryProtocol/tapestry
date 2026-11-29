@@ -75,7 +75,7 @@ export default function DutyMenuPage() {
   const attention = useAssistantAttention();
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!user.assistantPubkey;
+  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
 
   const answer = attention.answered ? attention.actions[ACTION_KEY] || null : null;
   // A check that threw carries no offer worth showing: what this instance offers is then unknown, not empty.

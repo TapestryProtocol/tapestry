@@ -55,7 +55,7 @@ export default function OutboxRelaysPage() {
   const attention = useAssistantAttention();
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!user.assistantPubkey;
+  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
 
   const answer = attention.answered ? attention.actions[ACTION_KEY] || null : null;
   const finished = !!answer && answer.finished === true;

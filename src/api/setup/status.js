@@ -40,7 +40,13 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1'];
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
+    // "activate" compares the Map with the key that does the person's duties (the SBA's for the owner); "account" asks
+    // about their own Tapestry Assistant (ADR owner-assistant/0003 Decision 4). `workPubkey` is what
+    // getAssistantPubkeyFor already gave: for anyone but an owner who has asked, the two agree, and it is looked up once.
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     scanLocal: (filter) => scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),
     readConfiguredRelays: (categories) => require('../assistant/profilePublish').readConfiguredRelays(categories),
@@ -161,11 +167,13 @@ function firstProvider(tags, name) {
 }
 
 /** The three steps, from the viewer, their assistant and the two lookups. Pure. */
-function evaluateSteps({ viewer, assistantPubkey, follow, map }) {
+function evaluateSteps({ viewer, assistantPubkey, ownAssistantPubkey = assistantPubkey, follow, map }) {
   const self = String(viewer || '').toLowerCase();
   const assistant = typeof assistantPubkey === 'string' && assistantPubkey ? assistantPubkey.toLowerCase() : null;
+  // The person's own Tapestry Assistant, for "account"; `assistant` is the key "activate" compares the Map with.
+  const own = typeof ownAssistantPubkey === 'string' && ownAssistantPubkey ? ownAssistantPubkey.toLowerCase() : null;
 
-  const account = { done: !!assistant, pending: !assistant, finished: true };
+  const account = { done: !!own, pending: !own, finished: true };
 
   let followStep;
   if (!follow || !follow.finished) {
@@ -260,11 +268,12 @@ async function handleSetupStatus(req, res, deps = {}) {
 
   try {
     const assistantPubkey = await d.getAssistantPubkeyFor(viewer);
+    const ownAssistantPubkey = (await d.getOwnAssistantPubkeyFor(viewer, assistantPubkey)) || assistantPubkey;
     const [follow, map] = await Promise.all([
       lookupNewest({ kind: 3, pubkey: viewer, relays: followListRelays(d) }, d),
       lookupNewest({ kind: 10040, pubkey: viewer, relays: treasureMapRelays(d) }, d),
     ]);
-    const steps = evaluateSteps({ viewer, assistantPubkey, follow, map });
+    const steps = evaluateSteps({ viewer, assistantPubkey, ownAssistantPubkey, follow, map });
     return res.json({
       success: true,
       signedIn: true,

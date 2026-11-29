@@ -131,7 +131,7 @@ export default function AssistantTreasureMapPage() {
   const attention = useAssistantAttention();
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!user.assistantPubkey;
+  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
 
   const answer = attention.answered ? attention.actions[ACTION_KEY] || null : null;
   // An unfinished check shows only its reason: its duties may be part-read, and an empty list would read as "no duties".

@@ -147,7 +147,7 @@ export default function IdentificationTagsPage() {
   const attention = useAssistantAttention();
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
-  const hasAssistant = signedIn && !!user.assistantPubkey;
+  const hasAssistant = signedIn && !!(user.ownAssistantPubkey || user.assistantPubkey);
 
   const answer = attention.answered ? attention.actions[ACTION_KEY] : null;
   const answerRows = answer && Array.isArray(answer.taggings) ? answer.taggings : [];
@@ -194,7 +194,7 @@ export default function IdentificationTagsPage() {
       try {
         const { result } = await publishProfileTagAssertionWithReport({
           tag: { eventId: answerRow.definition.eventId, slug: entry.slug, authorPubkey: entry.author },
-          targetPubkey: user.assistantPubkey,
+          targetPubkey: (user.ownAssistantPubkey || user.assistantPubkey),
           polarity: 1,
           localTaPubkey: taPubkey,
         });

@@ -107,7 +107,7 @@ export default function BrainstormUserMenu({ user, login, logout }) {
   // whether "My Assistant's Profile" has a page to open (assistant-profile #4).
   const myLinks = personalLinks({
     pubkey: user.pubkey,
-    assistantPubkey: user.assistantPubkey,
+    assistantPubkey: (user.ownAssistantPubkey || user.assistantPubkey),
     classification: user.classification,
     profileBase: '/user',
   });

@@ -344,6 +344,24 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
         </p>
       </div>
 
+      {/* The Owner may ask for a Tapestry Assistant of their own, apart from the instance's SBA, until they have
+          (ADR owner-assistant/0003). The server mints one in the owner's own slot, or adopts a key already there. */}
+      {status.isOwner && status.ownAssistantAsked === false && canCreateAssistant && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', padding: '0.75rem', border: '1px solid', borderColor: 'var(--bsp-border, var(--border, #444))', borderRadius: '6px' }}>
+          <p style={{ margin: 0, fontSize: '0.85rem' }}>
+            This assistant is the instance's own. You can have a Tapestry Assistant of your own as well: your
+            profile, relay list, Duty Menu and self-Map then belong to it, while your concepts, curated lists and
+            scores stay with the instance's.
+          </p>
+          <div>
+            <button className="settings-action-btn" onClick={provisionKey} disabled={provisioning}>
+              {provisioning ? 'Asking…' : 'Get a Tapestry Assistant of my own'}
+            </button>
+          </div>
+          {provisionError && <p style={{ margin: 0, color: 'var(--bsp-danger, #ef4444)', fontSize: '0.85rem' }}>{provisionError}</p>}
+        </div>
+      )}
+
       <div style={{ fontSize: '0.8rem', opacity: 'var(--bsp-opacity-soft, 0.8)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
         <div>
           <strong>Assistant pubkey:</strong>{' '}

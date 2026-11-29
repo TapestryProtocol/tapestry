@@ -20,7 +20,7 @@
  */
 
 const nostrTools = require('nostr-tools');
-const { getAssistantKeys } = require('../../utils/assistantKeys');
+const { getAssistantKeys, getOwnAssistantKeys, hasAskedForOwnAssistant, askForOwnAssistant } = require('../../utils/assistantKeys');
 const { getConfigFromFile, getAdminPubkeys } = require('../../utils/config');
 const { SecureKeyStorage } = require('../../utils/secureKeyStorage');
 const { getSettings, updateOverrides, resetOverride } = require('../../config/settings');
@@ -169,7 +169,8 @@ function sanitizeProfileContent(content) {
  */
 function defaultPublishProfileDeps() {
   return {
-    getAssistantKeys: (pubkey) => getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => getOwnAssistantKeys(pubkey),
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
     getPersonName: (pubkey, options) => getPersonName(pubkey, options),
     describeInstance: () => describeInstance(),
@@ -349,7 +350,9 @@ function defaultStatusDeps() {
   return {
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
     getAdminPubkeys: () => getAdminPubkeys(),
-    getAssistantKeys: (pubkey) => getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => getOwnAssistantKeys(pubkey),
+    hasAskedForOwnAssistant: (pubkey) => hasAskedForOwnAssistant(pubkey),
     getPersonName: (pubkey, options) => getPersonName(pubkey, options),
     describeInstance: () => describeInstance(),
     resolveAssistantProfileState: (options) => resolveAssistantProfileState(options),
@@ -433,6 +436,9 @@ function createAssistantStatusHandler(deps = {}) {
         isOwner,
         isPublicInstance: instance.isPublic,
       };
+      // Whether the owner has asked for a Tapestry Assistant of their own, so the page can offer the ask (ADR
+      // owner-assistant/0003). Until they do, the owner's assistant here is the SBA.
+      if (isOwner) answer.ownAssistantAsked = await d.hasAskedForOwnAssistant(customerPubkey);
       if (wantDefaults) {
         answer.defaults = buildDefaultProfile({ personPubkey: customerPubkey, personName, instance });
         // The NIP-05 the next publish will carry, for the editor's read-only display — on a public
@@ -550,6 +556,18 @@ async function handleProvisionAssistantKey(req, res) {
     }
     if (!isOwner && !isAdmin && !isCustomer) {
       return res.status(403).json({ success: false, error: 'Only the owner, an admin, or an active customer can provision an Assistant key' });
+    }
+
+    // The owner asks for a Tapestry Assistant of their own, in their own slot (ADR owner-assistant/0003 Decision 3):
+    // minted into an empty slot, a key already there adopted, refused once they have one. Only the session's pubkey.
+    if (isOwner) {
+      const asked = await askForOwnAssistant(sessionPubkey);
+      const k = asked.keys || {};
+      if (asked.exists) {
+        return res.status(409).json({ success: false, error: 'Assistant key already exists for this user', pubkey: k.pubkey, npub: k.npub });
+      }
+      console.log(`[assistant] The owner ${asked.adopted ? 'adopted the key in their slot' : 'minted a key'} as their own Tapestry Assistant (${String(k.pubkey).slice(0, 8)})`);
+      return res.json({ success: true, created: !!asked.created, ...(asked.adopted ? { adopted: true } : {}), pubkey: k.pubkey, npub: k.npub });
     }
 
     // If a key already exists, refuse — re-provisioning would lose the

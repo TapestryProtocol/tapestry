@@ -66,6 +66,15 @@ None. No concept, schema or firmware changes, and no wire format changes.
 
 None open. The owner settled the split, the main-branch hold and the adoption on 2026-11-28 (memo 142 on G5.9.b). How "the owner has asked" is recorded is the Architect's.
 
+## Deviations
+
+- **The UI's personal readers fall back.** They read `user.ownAssistantPubkey || user.assistantPubkey`, not `ownAssistantPubkey` alone. `AuthContext` always sets the first, so in the app the fallback never fires. A caller holding the older user shape, as about a dozen existing suites' fixtures do, keeps today's behavior.
+- **`getOwnAssistantPubkeyFor` takes an optional pubkey-only fallback** (`deps.getAssistantPubkeyFor`). The attention hub and setup status already hold the work key's pubkey, so they look it up once and read no private key. That keeps the existing sentinels that count those lookups, and the one that bars key reads from `attention.js`.
+- **The classification never fails on the own lookup.** If reading the owner's slot throws, `user-classification` answers the work key in both fields.
+- **The self-Map keeps the old reading when the instance names no SBA.** "The instance's own Map" falls back to "the viewer is the owner". A real instance always names its SBA.
+- **Two older sentinels were re-aimed in Phase 4,** in the Tester's lane, as commit `d23726fd3`. `assistant-identification-tags-page` S2 now pins `targetPubkey` to `ownAssistantPubkey`. `assistant-shared-categories` S4 accepts the work key handed to the Trusted Content check. Each pinned the old field name for what now has to mean the owner's own key, or their work key.
+- **The profile editor's ask panel** says only what is needed to ask. Its words are G5.9.e's.
+
 ## Linked artifacts
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), and [owner-assistant/0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) (the authoring lookup this builds on)

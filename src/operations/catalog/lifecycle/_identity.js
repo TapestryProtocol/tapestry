@@ -256,7 +256,8 @@ async function restoreOwnerAssistant(folder, source, { safetyId } = {}) {
     const saved = console.log;
     console.log = () => {};
     try {
-      await storageAt(scratch, master).storeRelayKeys(slot, { privkey: keys.privkey, nsec: keys.nsec, pubkey, npub });
+      // The record's role goes with it: it records that the owner asked for this key (ADR owner-assistant/0003).
+      await storageAt(scratch, master).storeRelayKeys(slot, { privkey: keys.privkey, nsec: keys.nsec, pubkey, npub, role: keys.role });
     } finally { console.log = saved; }
     if (unreadable) fs.renameSync(slotPath, `${slotPath}.unreadable-${safetyId || 'restore'}`);
     fs.renameSync(path.join(scratch, `${slot}.json`), slotPath);
