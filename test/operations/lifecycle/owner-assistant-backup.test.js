@@ -27,8 +27,11 @@
  *   O11 a restore over an owner's slot that doesn't decrypt goes ahead: the safety backup leaves the key out and the
  *       answer warns; a backup carrying the owner's key replaces it and the old bytes are kept beside it, never
  *       deleted; a backup carrying none, or another owner's, leaves the slot as it is (ADR 0002 Amendment 1, A2)
+ *   O12 the role that records the owner's ask (ADR owner-assistant/0003 Decision 2) survives a backup and a restore
+ *       under another master key, so a restored owner keeps their own Tapestry Assistant (owner-assistant #2)
  *
  * EXPECTED NOW (pre-implementation): O1, O3–O6 and O9 FAIL; O2, O7 and O8 PASS (what must not change).
+ * Story 2: O12 FAILS until the key store keeps the role and the restore passes it on.
  * Review round 1: O10 passes on the implementation and fails with its checks taken out; O11 FAILS until Amendment 1's
  * A2 is built.
  */
@@ -396,6 +399,47 @@ test('O11b: a restore over an owner\'s slot that doesn\'t decrypt, from a backup
     assert(d.ownerAssistant && d.ownerAssistant.restored === false && d.ownerAssistant.before === null, `${name}: nothing restored, and before is null; got ${show(d.ownerAssistant)}`);
     assert(warnsUnreadable(d), `${name}: the answer warns the owner's key didn't decrypt; got ${show(d.warnings)}`);
   }
+});
+
+// ── O12: the owner's ask survives a backup and a restore (owner-assistant #2, ADR 0003 Decision 2) ─────────────────
+
+/** Store `privkey` in `dir`'s owner's slot with the role, under that folder's own master key. */
+async function storeWithRole(dir, privkey) {
+  const { SecureKeyStorage } = require(path.join(F.ROOT, 'src/utils/secureKeyStorage'));
+  const masterKey = fs.readFileSync(path.join(dir, '.master-key'), 'utf8').trim();
+  const log = console.log;
+  console.log = () => {};
+  try { await new SecureKeyStorage({ storagePath: dir, masterKey, storageType: 'encrypted-file' }).storeRelayKeys(OWNER, { privkey, role: 'owner-assistant' }); } finally { console.log = log; }
+}
+async function storedRole(dir, account) {
+  const { SecureKeyStorage } = require(path.join(F.ROOT, 'src/utils/secureKeyStorage'));
+  const masterKey = fs.readFileSync(path.join(dir, '.master-key'), 'utf8').trim();
+  const st = new SecureKeyStorage({ storagePath: dir, masterKey, storageType: 'encrypted-file' });
+  const log = console.log; const err = console.error;
+  console.log = () => {}; console.error = () => {};
+  try { const k = await st.getRelayKeys(account); return k ? (k.role === undefined ? null : k.role) : undefined; } finally { console.log = log; console.error = err; }
+}
+
+test('O12: the role that records the owner\'s ask survives a backup and a restore under another master key, so a restored owner keeps their own Tapestry Assistant', async () => {
+  const { inst, run, extra } = await S.setup('role-round-trip', {
+    mustExist: DECLS,
+    before: async (i) => {
+      const from = await F.makeInstance(S.base(), { name: 'role-round-trip-origin', owner: OWNER, admins: [ADMIN] });
+      const k = await F.addAccountKey(from.keysDir, OWNER); // made, then re-stored with the role, as an ask leaves it
+      await storeWithRole(from.keysDir, k.privkey);
+      const w = withOwnerKey(F.writeBackup(i.backupsDir, {
+        identityDir: from.keysDir, assistantPubkey: from.identity.pubkey, ownerPubkey: OWNER, admins: [ADMIN], graph: OLD,
+      }), from.keysDir, k.pubkey);
+      return { w, k, originRole: await storedRole(from.keysDir, OWNER) };
+    },
+    scenario: (i, e) => ({ pauseMs: 400, requests: [restorePost('w', 'owner', e.w.id)] }),
+  });
+  assert(extra.originRole === 'owner-assistant', `the origin's slot holds the role before the backup (the key store keeps it); got ${show(extra.originRole)}`);
+  S.okData(run, 'w');
+  const got = await F.readKey(inst.keysDir, OWNER);
+  assert(got && got.privkey === extra.k.privkey, 'the restored slot holds the backup\'s owner\'s key');
+  const role = await storedRole(inst.keysDir, OWNER);
+  assert(role === 'owner-assistant', `the restored slot keeps the role, under THIS instance's master key; got ${show(role)}`);
 });
 
 module.exports = { run: () => S.run() };

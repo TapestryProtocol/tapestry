@@ -71,5 +71,5 @@ None open. The owner settled the split, the main-branch hold and the adoption on
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), and [owner-assistant/0002](../../decisions/owner-assistant/0002-one-authoring-key-lookup-and-guards-at-the-key-layer.md) (the authoring lookup this builds on)
 - Loom task: G5.9.b (memo 142)
 - ADR: [owner-assistant/0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.test-plan.md](2-mint-the-owners-own-tapestry-assistant-and-route-the-owner-to-it.test-plan.md)
 - Review: (filled in after Review phase)
