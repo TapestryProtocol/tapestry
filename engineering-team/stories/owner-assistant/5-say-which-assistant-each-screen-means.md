@@ -156,6 +156,6 @@ None for the owner. The owner settled the offer, the SBA's avatar and the scope 
 
 - Decision: [ADR owner-assistant/0001](../../decisions/owner-assistant/0001-the-owner-gets-a-tapestry-assistant-of-their-own.md), [0003](../../decisions/owner-assistant/0003-a-lookup-for-the-owners-own-assistant.md) (and its Amendment 1, the unreadable slot) and [0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md); [ADR assistant-terms/0001](../../decisions/assistant-terms/0001-the-instances-own-assistant-is-its-second-brain-assistant.md) (the words)
 - Loom task: G5.9.e (memos 142 on G5.9.b and 143 on G5.9.e)
-- ADR: (filled in after Architecture phase)
+- ADR: [owner-assistant/0005](../../decisions/owner-assistant/0005-tell-the-two-assistants-apart-by-a-public-field-a-session-flag-and-one-word-rule.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
