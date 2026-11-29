@@ -427,16 +427,18 @@ const moveModule = () => esm(ACTIVATE_MOVE, 'Round 1: the activate page\'s pure 
 const ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: OWN };
 const NOT_ASKED = { pubkey: OWNER, assistantPubkey: SBA, ownAssistantPubkey: SBA };
 
-test('U9 (round 1, blocking 1): activateView — the move while moving; done for an owner who has asked and has moved; the placeholder otherwise', async () => {
+// activateView's third answer is 'unbuilt', not 'placeholder': appearance-setting-working T2 reads every class-shaped
+// string reachable from the setup pages as a class, and the stylesheet defines `.placeholder`.
+test('U9 (round 1, blocking 1): activateView — the move while moving; done for an owner who has asked and has moved; unbuilt (the placeholder page) otherwise', async () => {
   const { activateView } = await moveModule();
   assert(typeof activateView === 'function', 'activateView({ activate, user }) is exported');
   const cases = [
     [{ moving: true, done: false }, ASKED, 'move'],
     [{ moving: false, done: true }, ASKED, 'done'],
-    [{ moving: false, done: false, pending: true }, ASKED, 'placeholder'],
-    [{ moving: false, done: true }, NOT_ASKED, 'placeholder'],
-    [{ moving: false, done: true }, null, 'placeholder'],
-    [null, ASKED, 'placeholder'],
+    [{ moving: false, done: false, pending: true }, ASKED, 'unbuilt'],
+    [{ moving: false, done: true }, NOT_ASKED, 'unbuilt'],
+    [{ moving: false, done: true }, null, 'unbuilt'],
+    [null, ASKED, 'unbuilt'],
   ];
   const wrong = cases.map(([activate, user, want]) => [activate, user, want, activateView({ activate, user })]).filter((c) => c[2] !== c[3]);
   assert(wrong.length === 0, `got ${show(wrong.map(([a, u, want, got]) => ({ activate: a, asked: !!u && u.ownAssistantPubkey !== u.assistantPubkey, want, got })))}`);

@@ -103,7 +103,7 @@ The first review found three acceptance-criteria sentences that the tests above 
 
 | Seam | Where | Shape |
 |---|---|---|
-| `activateView({ activate, user })` | `ui/src/pages/setup/moveScores.js` (plain ESM, no imports) | `'move'` while moving; `'done'` for an owner who has asked (`ownAssistantPubkey !== assistantPubkey`) whose step is done; `'placeholder'` otherwise |
+| `activateView({ activate, user })` | `ui/src/pages/setup/moveScores.js` (plain ESM, no imports) | `'move'` while moving; `'done'` for an owner who has asked (`ownAssistantPubkey !== assistantPubkey`) whose step is done; `'unbuilt'` otherwise, which shows the placeholder page. Not `'placeholder'`: `appearance-setting-working` T2 would read that string as the `.placeholder` class |
 | `pressMove(deps)` | same | resolves `{ ok: true, signed }` or `{ ok: false, reason }`. Its deps: `viewer`, `ownAssistantPubkey`, `fetch`, `getActiveSignerOrThrow`, `signEvent`, `assertSignerMatches`, `publishEverywhere`. |
 | `categoryCards({ assistants, profiles, localPubkey?, localPubkeys? })` | `ui/src/pages/treasure-map/manageTreasureMap.js` | marks either |
 | `HANDED_OVER_NOTICE`, `showsHandedOverNotice({ ownerScores, savedDelegate })` | `ui/src/pages/grapevine/houseSearchNotice.js` (plain ESM) | boolean |
