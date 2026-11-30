@@ -60,7 +60,7 @@ Actions fall on a spectrum of automation safety:
 | `implicit-only-element` | warning | Element has z-tag (implicit) but no HAS_ELEMENT path from superset (explicit) | Suggest |
 | `explicit-only-element` | info | Element has HAS_ELEMENT but no z-tag | Report (may be intentional) |
 | `stale-z-tag` | error | z-tag references a UUID that doesn't exist in strfry/Neo4j | Report |
-| `wrong-z-tag-pubkey` | error | z-tag UUID contains old pubkey (e.g., Dave's instead of the SBA's after re-authoring) | Auto-fix (destructive) |
+| `wrong-z-tag-pubkey` | error | z-tag UUID contains old pubkey (e.g., Dave's instead of the Second Brain Assistant (SBA) pubkey after re-authoring) | Auto-fix (destructive) |
 
 ### Category 3: JSON Data
 

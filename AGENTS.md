@@ -4,7 +4,7 @@ This file is for AI agents working on the Tapestry codebase. Read it before doin
 
 ---
 
-## 1. Find the local instance's port and SBA pubkey first
+## 1. Find the local instance's port and Second Brain Assistant (SBA) pubkey first
 
 The control panel API runs on a port set by `CONTROL_PANEL_PORT` in `/etc/brainstorm.conf` (a Tapestry deployment generates this from `config/brainstorm.conf.template` at first container startup). The default in the template is `7778`, but **don't assume it** — different deployments and dev setups override it. Find it before you start:
 
@@ -22,7 +22,7 @@ Set it as an env var for the rest of the session so the examples below work:
 export TAPESTRY_PORT=<the value you found>
 ```
 
-You will also need the pubkey of this instance's own assistant, its **Second Brain Assistant (SBA)**. Every concept graph handle has the form `kind:pubkey:slug`, and the pubkey is always the local SBA. Get it once:
+You will also need the pubkey of this instance's own assistant, its **SBA**. Every concept graph handle has the form `kind:pubkey:slug`, and the pubkey is always the local SBA. Get it once:
 
 ```bash
 curl -s http://localhost:$TAPESTRY_PORT/api/assistant/pubkey

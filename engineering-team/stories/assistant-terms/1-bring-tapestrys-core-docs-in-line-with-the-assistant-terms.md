@@ -95,7 +95,7 @@ None. No concept, schema, firmware or wire format changes. `<TA>` in a handle is
 2. **The two private-key corrections** in docs/ARCHITECTURE and docs/CONFIGURATION go a step past renaming. The sentences being renamed say the private key is in `brainstorm.conf`, which has not been true since it moved to SecureKeyStorage (BIBLE §14). The recommendation is to correct them, as AC-6 does, rather than rewrite a false sentence under the new name.
 3. **CONCEPTS.md isn't there yet.** G5.8.a hasn't merged, and NosFabrica/protocols has no pull request for it yet. Its "Cross-cutting vocabulary" section exists on `main` today, and the ADR puts the three words there. It has no anchor for each word, so §21 links to the section. The recommendation is to build now and hold the merge until G5.8.a lands, since Loom answers G5.8.b "not ready" until then.
 
-The owner approved all three on 2026-11-29.
+The owner approved all three on 2026-11-29. G5.8.a's pull request has opened since, NosFabrica/protocols#19, so the merge hold waits on it.
 
 **Settled by the owner at implementation, 2026-11-29:**
 - **docs/GRAPH_RULES keeps its words for now.** It turned out to be firmware source: `node src/firmware/graph-rules.js` builds the graph-rule elements from it, so renaming entries 2 and 3 changes two firmware element files. `test/graph-rules-builder.test.js` (GB10) also pins the preamble's `39998:<TA>:graph-rule`. The owner chose to leave the file for story 4, a build story whose test phase can rebuild the elements and update the test. The alternatives were renaming only the preamble with a one-string test edit, or renaming all of it and rebuilding the firmware.
