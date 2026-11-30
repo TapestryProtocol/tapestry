@@ -272,7 +272,7 @@ The main server config file at `/etc/brainstorm.conf` inside Docker. This is gen
 - Neo4j connection details
 - Relay configurations (legacy format, being migrated to settings system)
 - Owner pubkey
-- Tapestry Assistant keypair (`BRAINSTORM_RELAY_PRIVKEY`, `BRAINSTORM_RELAY_PUBKEY`)
+- The Second Brain Assistant (SBA)'s pubkey (`BRAINSTORM_RELAY_PUBKEY`); its private key is in SecureKeyStorage, not here (BIBLE §14)
 - Session secret
 
 > **Note:** `brainstorm.conf` is the legacy configuration format. The two-layer settings system (`defaults.json` + `settings.json`) is the new standard for user-facing configuration. Over time, more settings will migrate from `brainstorm.conf` to the settings system.
