@@ -21,7 +21,7 @@ Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, an
 2. Mint the owner's own Tapestry Assistant when they ask for one, and route the owner to it (G5.9.b). Done, on staging.
 3. Move the owner's scores and Treasure Map to their own Tapestry Assistant (G5.9.c) ([story](../stories/owner-assistant/3-move-the-owners-scores-and-treasure-map-to-their-own-tapestry-assistant.md)). Done; reaches staging with its PR.
 4. Give the SBA's own events an owner-only page (G5.9.d), in Settings ([story](../stories/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)). Done, on staging.
-5. Say which assistant each screen means, and offer the owner their own in Account Setup (G5.9.e) ([story](../stories/owner-assistant/5-say-which-assistant-each-screen-means.md)).
+5. Say which assistant each screen means, and offer the owner their own in Account Setup (G5.9.e) ([story](../stories/owner-assistant/5-say-which-assistant-each-screen-means.md)). Done, on staging.
 6. Bring tapestry's docs in line (memo 141; after G5.8.b and story 3).
 
 **Main is held:** none of stories 2, 4 and 5 is promoted to main before story 3 has landed.
