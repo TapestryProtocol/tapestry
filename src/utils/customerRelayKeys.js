@@ -55,6 +55,11 @@ function getBrainstormConfFile() {
  * @returns {Object} Generated keys object
  */
 async function createSingleCustomerRelay(customer_pubkey, customer_id, customer_name) {
+    // The owner's key slot is not a customer's (ADR owner-assistant/0002 Decision 2). Required here rather than at the
+    // top, since assistantKeys requires this module.
+    if (require('./assistantKeys').isInstanceOwner(customer_pubkey)) {
+        throw new Error("the instance owner's slot is not a customer's");
+    }
     try {
         const keys = generateRelayKeys();
         const secureStorage = new SecureKeyStorage();

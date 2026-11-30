@@ -1052,7 +1052,9 @@ test('S2: the route table opens it to a signed-in person, with its why — \'POS
   assert(entry && entry.access === 'signed-in' && entry.kind === 'action' && typeof entry.why === 'string' && entry.why.trim().length > 0, `want a signed-in action with a why, got ${show(entry)}`);
 });
 
-test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no module but src/api/index.js and the route table names the route or the press (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, the press schedules nothing and holds no 64-hex literal, and the generic signer gains nothing (AC-3)', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 1 and 3): src/api/sba/index.js mounts the same handler,
+// owner-only, for the SBA, and the UI's endpoint has a second home, the assistant target's default.
+test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no module but src/api/index.js, the route table and the SBA\'s owner-only mount built from the factory names the route or the press (no caller in src/, bin/, setup/ or scripts/), the client helper is the UI\'s one caller, the press schedules nothing and holds no 64-hex literal, and the generic signer gains nothing (AC-3)', () => {
   assert(fs.existsSync(MODULE), `${rel(MODULE)} does not exist (the refusals below need the module to mean anything)`);
   const offenders = [];
   const walk = (dir, allowed, re) => {
@@ -1065,9 +1067,23 @@ test('S3: nothing else signs a self-Map or a kind 10040 as an Assistant — no m
     }
   };
   const named = /selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler|api\/assistant\/self-map['"`/]/;
-  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS], named);
-  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL], /api\/assistant\/self-map/);
-  assert(offenders.length === 0, `only src/api/index.js, the route table and (in the UI) the client helper may name the press: ${offenders.join(', ')}`);
+  const SBA_MODULE = path.join(REPO, 'src/api/sba/index.js');
+  // Re-aimed by owner-assistant #3 (ADR owner-assistant/0006 decision 2): the score run's hand-over route presses a
+  // self-Map's switch through syncScoreClaims, and only through it. It passes now and after.
+  const OWNER_SCORES_MODULE = path.join(REPO, 'src/api/owner-scores/index.js');
+  for (const dir of ['src', 'bin', 'setup', 'scripts']) walk(path.join(REPO, dir), [MODULE, API_INDEX, ROUTE_ACCESS, SBA_MODULE, OWNER_SCORES_MODULE], named);
+  const ownerScores = codeOnly(safeRead(OWNER_SCORES_MODULE));
+  if (/selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler|api\/assistant\/self-map/.test(ownerScores)) {
+    assert(/\bsyncScoreClaims\b/.test(ownerScores) && !/\b(?:applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler)\b/.test(ownerScores) && !/api\/assistant\/self-map/.test(ownerScores),
+      'src/api/owner-scores/index.js may use selfMapPublish only through syncScoreClaims — never the press, the route or its handler');
+  }
+  walk(path.join(REPO, 'ui/src'), [CLIENT_UTIL, path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx')], /api\/assistant\/self-map/);
+  const sba = codeOnly(safeRead(SBA_MODULE));
+  if (/selfMapPublish|applySelfMap|setSelfMapFor|handleSelfMap|createSelfMapHandler/.test(sba)) {
+    assert(/\bcreateSelfMapHandler\s*\(/.test(sba) && !/\b(?:applySelfMap|setSelfMapFor)\b/.test(sba),
+      'src/api/sba/index.js may use selfMapPublish only through createSelfMapHandler — the route, never the press itself');
+  }
+  assert(offenders.length === 0, `only src/api/index.js, the route table and the SBA's mount (and, in the UI, the client helper and the assistant target's default) may name the press: ${offenders.join(', ')}`);
   const mod = codeOnly(safeRead(MODULE));
   const wrong = [];
   if (/setInterval|cron|schedule\s*\(/i.test(mod)) wrong.push('the module schedules nothing');
@@ -1827,6 +1843,74 @@ test('N4 (story 3 AC-2): no message a press returns says "self-Map" — a publis
   for (const x of [mod.SELF_MAP_SUBJECT, ...stringsIn(mod.WORDS)]) if (typeof x === 'string' && OLD_NAME.test(x)) wrong.push(`exported: ${show(x)}`);
   if (mod.SELF_MAP_SUBJECT !== SM.PRESS.subject) wrong.push(`SELF_MAP_SUBJECT: want ${show(SM.PRESS.subject)}, got ${show(mod.SELF_MAP_SUBJECT)}`);
   assert(wrong.length === 0, `the old name in what a press says (story 3 § Copy, the press table): ${[...new Set(wrong)].join(' | ')}`);
+});
+
+/* ───────────────── owner-assistant #3, round 1: the hand-over's read is the press's read ───────────────── */
+// ADR owner-assistant/0006 decision 2 step 4: the SBA stops only once its newest version, found or just stored here,
+// claims no score. syncScoreClaims decides on a read as strict as the press's: forWrite, with the press's copy, and a
+// lookup that doesn't finish leaves the claim standing (review round 1, blocking 3). These FAIL until round 1 is built.
+
+/** The owner's Map, moved: 3038x given to another key, so the Assistant (the SBA here) has no score duty. */
+const movedMapTags = (A) => SM.stagingOwnerMapTags(A, OTHER).map((t) => (t[0] === '3038x' ? ['3038x', OTHER, t[2]] : t));
+const SCORE_KEYS = /^(\*|3038x|30382)(:|$)/;
+/** Run syncScoreClaims in world `opts`, with the remembered choice on. */
+async function syncIn(opts) {
+  const w = world(opts);
+  const { deps, calls } = pressDeps(w);
+  const fn = need(publishModule(), 'syncScoreClaims', rel(MODULE));
+  quiet();
+  let out;
+  try {
+    out = await within(fn({ viewer: w.viewer, assistantPubkey: w.A, privkeyBytes: Uint8Array.from(Buffer.from(w.key.privkey, 'hex')) }, { ...deps, readSelfMapChoice: () => true }), PRESS_LIMIT_MS);
+  } finally { restoreConsole(); }
+  assert(out !== 'HUNG', `syncScoreClaims must answer within ${PRESS_LIMIT_MS} ms`);
+  return { w, out, calls };
+}
+/** The newest version claims scores: the answer may say "no claim" only after storing here a version that has none. */
+function noUnbackedStop({ out, calls, w }, what) {
+  if (!(out && out.ok === true && out.claimsScores === false)) return;
+  const stored = calls.importEvent[calls.importEvent.length - 1];
+  const claims = stored ? selfTags(stored, w.A).filter((t) => SCORE_KEYS.test(t[0])) : null;
+  assert(stored && claims.length === 0, `${what}: syncScoreClaims answered { ok: true, claimsScores: false } without storing here a version free of score claims (stored ${show(stored ? selfTags(stored, w.A) : null)}) — the SBA would stop while its newest self-Map still claims the scores`);
+}
+
+test('OA1 (owner-assistant #3 round 1): after a wipe — nothing here, outside silent, the copy claiming a 30382 — the hand-over never stops the SBA on a read that missed the copy', async () => {
+  const key = newAssistant();
+  const copy = version(key, instanceMapTags(key.A), { content: PRIVATE_CONTENT });
+  const got = await syncIn({ key, base: null, noRelayList: true, copy, relays: {}, mapTags: movedMapTags(key.A) });
+  assert(got.out && typeof got.out === 'object', `an answer; got ${show(got.out)}`);
+  noUnbackedStop(got, 'after a wipe');
+});
+
+test('OA2 (owner-assistant #3 round 1): nothing here, no copy, every outside relay silent: the read does not finish, so the claim stands (not ok, claimsScores not false)', async () => {
+  const key = newAssistant();
+  const { out } = await syncIn({ key, base: null, noRelayList: true, relays: {}, mapTags: movedMapTags(key.A) });
+  assert(out && out.ok === false && out.claimsScores !== false, `want { ok: false } with the claim standing; got ${show(out)}`);
+});
+
+test('OA3 (owner-assistant #3 round 1): an older restore — an older version here without score claims, a newer one in the copy with one — the copy counts', async () => {
+  const key = newAssistant();
+  const older = version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - 10 * H });
+  const copy = version(key, instanceMapTags(key.A), { createdAt: NOW_S - H, content: PRIVATE_CONTENT });
+  const got = await syncIn({ key, base: older, copy, mapTags: movedMapTags(key.A) });
+  assert(got.out && typeof got.out === 'object', `an answer; got ${show(got.out)}`);
+  noUnbackedStop(got, 'after an older restore');
+  if (got.out.ok === true && got.out.claimsScores === false) {
+    assert(got.calls.importEvent.length > 0, 'the newer copy claims scores, so a version without them was stored here');
+  }
+});
+
+// Round 2 (review round 2, non-blocking 2): the hand-over checks the version it decides on, as the press checks its base.
+// Local strfry can hold an unverified event (an import with --no-verify), so a forged newer version claiming nothing must
+// not stop the SBA. FAILS until round 2 is built.
+test('OA4 (owner-assistant #3 round 2): a newer version here that is not the Assistant\'s validly signed kind 10040 is not read: the claim stands', async () => {
+  const key = newAssistant();
+  const copy = version(key, instanceMapTags(key.A), { createdAt: NOW_S - 10 * H, content: PRIVATE_CONTENT });
+  // A JSON copy, as strfry answers: a spread would carry nostr-tools' cached "verified" mark along.
+  const forged = { ...clone(version(key, [['client', 'Brainstorm']], { createdAt: NOW_S - H })), sig: '00'.repeat(64) };
+  const { out, calls } = await syncIn({ key, base: forged, copy, mapTags: movedMapTags(key.A) });
+  assert(out && !(out.ok === true && out.claimsScores === false), `a forged newest version must not let the SBA stop; got ${show(out)}`);
+  assert(calls.importEvent.length === 0, `and nothing is built on it; imports ${calls.importEvent.length}`);
 });
 
 async function run() {

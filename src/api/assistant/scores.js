@@ -55,6 +55,11 @@ function defaultDeps() {
   return {
     getConfigFromFile: (key, fallback) => require('../../utils/config').getConfigFromFile(key, fallback),
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
+    // The key that signs the person's scores: for the owner who has asked, their own Tapestry Assistant (owner-assistant
+    // #3, ADR owner-assistant/0006 decision 6). `workPubkey` spares a second key read for everyone else.
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     getCustomer: async (pubkey) => {
       const CustomerManager = require('../../utils/customerManager');
       const cm = new CustomerManager();
@@ -95,7 +100,8 @@ function viewerOf(req) {
  * @returns {Promise<{ assistantPubkey: ?string, pipeline: 'owner'|'customer'|null, customerArgs: ?Object }>}
  */
 async function resolveViewer({ viewer }, d) {
-  const assistant = await d.getAssistantPubkeyFor(viewer);
+  const work = await d.getAssistantPubkeyFor(viewer);
+  const assistant = (await d.getOwnAssistantPubkeyFor(viewer, work)) || work;
   if (typeof assistant !== 'string' || !HEX64.test(assistant)) return { assistantPubkey: null, pipeline: null, customerArgs: null };
   const assistantPubkey = assistant.toLowerCase();
   const owner = String(d.getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '') || '').toLowerCase();

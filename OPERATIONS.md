@@ -3,7 +3,7 @@
 > **Audience:** the active team running this fork at `tapestry.brainstorm.world`.
 > **Prerequisite reading:** [BIBLE.md](./BIBLE.md) — what tapestry *is* and how it works. This file documents the specifics of *our* deployment that aren't useful to other operators forking the codebase.
 
-**Last updated:** 2026-11-21
+**Last updated:** 2026-11-29
 
 ---
 
@@ -567,7 +567,7 @@ If a droplet shows high abuse counts in the third check but the first two pass, 
 Two related exposures, confirmed **live** on staging *and* production by read-only probes 2026-07-19:
 
 - `GET /api/neo4j/run-query?cypher=` ran server-side **unauthenticated**, shelled out to `cypher-shell` with the Neo4j password interpolated into the command string, and returned the password in the error body — an internet-reachable **credential leak + shell-injection RCE**.
-- The auth middleware's "localhost bypass" treated *all* nginx-proxied traffic as local (on a droplet every request arrives proxied from `127.0.0.1`), so the entire `/api/normalize/*` + `/api/neo4j/query` **write** surface — which mints TA-signed events and can `DETACH DELETE` the graph — was reachable unauthenticated.
+- The auth middleware's "localhost bypass" treated *all* nginx-proxied traffic as local (on a droplet every request arrives proxied from `127.0.0.1`), so the entire `/api/normalize/*` + `/api/neo4j/query` **write** surface — which mints events signed by the Second Brain Assistant (SBA) and can `DETACH DELETE` the graph — was reachable unauthenticated.
 
 **Fix (shipped to staging + prod + `feat/tags`):** `run-query` deleted; the bypass now requires loopback peer **and** no `X-Forwarded-For`/`X-Real-IP` (so proxied = remote, and a spoofed `XFF: 127.0.0.1` is still remote); the middleware is **default-deny for mutations** (`POST/PUT/PATCH/DELETE` → 401 unless the exact path is on a two-entry public allowlist). Full as-built record: `engineering-team/audits/security-auth-exposure/audit.md`.
 

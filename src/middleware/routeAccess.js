@@ -10,7 +10,8 @@
  *   access  'public'      anyone
  *           'signed-in'   any verified session, and the owner's side
  *           'owner'       the owner's side: the owner, admins and direct-local callers
- *           'owner-only'  the owner and direct-local callers (none today: admins equal the owner, ADR 0005 Decision 4)
+ *           'owner-only'  the owner and direct-local callers, never an admin (auth.js refuses an admin 403); the
+ *                         /api/sba/ routes, whose guard refuses direct-local callers too (ADR owner-assistant/0004)
  *   kind    'read'        changes nothing and starts no heavy work
  *           'action'      changes something the instance keeps, or starts heavy work, whatever the HTTP method
  *   why     required on every action open to 'public' or 'signed-in'. Those entries ARE the allowlist (story AC-4):
@@ -41,6 +42,8 @@ const KEY_RE = /^(GET|HEAD|POST|PUT|PATCH|DELETE|USE) \/\S*$/;
 const PUBLIC_READ = Object.freeze({ access: 'public', kind: 'read' });
 const OWNER_READ = Object.freeze({ access: 'owner', kind: 'read' });
 const OWNER_ACTION = Object.freeze({ access: 'owner', kind: 'action' });
+const OWNER_ONLY_READ = Object.freeze({ access: 'owner-only', kind: 'read' });
+const OWNER_ONLY_ACTION = Object.freeze({ access: 'owner-only', kind: 'action' });
 /** An allowlist entry: an action opened to `access` ('public' or 'signed-in'), with the reason. */
 const allow = (access, why) => Object.freeze({ access, kind: 'action', why });
 
@@ -332,6 +335,11 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/normalize/verify-resource': OWNER_ACTION,
   'POST /api/normalize/wire-implicit-elements': OWNER_ACTION,
   'GET /api/owner-info': PUBLIC_READ,
+  // The owner's scores and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006). The hand-over is
+  // the owner's side; its handler admits only the owner's session or a direct-local caller (the score run), never an
+  // admin, since it signs as the SBA. The status is a read.
+  'POST /api/owner-scores/hand-over': OWNER_ACTION,
+  'GET /api/owner-scores/status': OWNER_READ,
   'GET /api/owner/pubkey': PUBLIC_READ,
   'GET /api/personalized-pagerank': OWNER_ACTION,
   'POST /api/post-blacklist-config': OWNER_ACTION,
@@ -366,6 +374,13 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/restore/upload': OWNER_ACTION,
   'POST /api/run-script': OWNER_ACTION,
   'POST /api/run-task': OWNER_ACTION,
+  // The SBA's own events, from the owner's Settings: the owner's alone (owner-assistant #4, ADR owner-assistant/0004).
+  'GET /api/sba/attention': OWNER_ONLY_READ,
+  'POST /api/sba/duty-menu/publish': OWNER_ONLY_ACTION,
+  'POST /api/sba/outbox-relays/publish': OWNER_ONLY_ACTION,
+  'POST /api/sba/publish-profile': OWNER_ONLY_ACTION,
+  'POST /api/sba/self-map': OWNER_ONLY_ACTION,
+  'GET /api/sba/status': OWNER_ONLY_READ,
   'POST /api/scheduled-tasks/create': OWNER_ACTION,
   'POST /api/scheduled-tasks/delete': OWNER_ACTION,
   'GET /api/scheduled-tasks/history': PUBLIC_READ,

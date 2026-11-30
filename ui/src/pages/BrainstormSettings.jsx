@@ -6,7 +6,8 @@ import { usePov } from '../context/PovContext';
 import { useConfig } from '../context/ConfigContext';
 import BrainstormUserMenu, { useHouseProfile } from '../components/BrainstormUserMenu';
 import AppearanceControl from '../components/AppearanceControl';
-import { MY_ASSISTANT_PATH } from '../config/avatarMenuLinks';
+import { MY_ASSISTANT_PATH, ownerAssistantState } from '../config/avatarMenuLinks';
+import { WHICH_ASSISTANT_COPY } from '../utils/whichAssistant';
 
 /* ── Helpers ──────────────────────────────────────────── */
 
@@ -27,6 +28,8 @@ function timeAgoShort(unixSeconds) {
 export default function BrainstormSettings() {
   const { user, login, logout } = useAuth();
   const { aRelays } = useConfig();
+  // The owner before the ask hears that the SBA acts for them (ADR owner-assistant/0005 decision 5).
+  const assistantState = ownerAssistantState(user);
 
   // WoT pipeline state.
   // has10040 strictly means "10040 is in the local strfry relay" — that's the
@@ -480,7 +483,9 @@ export default function BrainstormSettings() {
         <div className="bss-card">
           <div className="bss-card-header">Your Tapestry Assistant</div>
           <p className="bss-card-body">
-            See your assistant, and edit and publish its profile, on the Edit Assistant Profile page.
+            {assistantState === 'before-ask' ? WHICH_ASSISTANT_COPY.settingsBeforeAsk
+              : assistantState === 'unreadable' ? WHICH_ASSISTANT_COPY.unreadable
+                : 'See your assistant, and edit and publish its profile, on the Edit Assistant Profile page.'}
           </p>
           <a href={MY_ASSISTANT_PATH} className="bss-link-btn">🤖 Edit Assistant Profile</a>
         </div>

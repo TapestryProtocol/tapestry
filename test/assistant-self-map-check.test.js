@@ -999,13 +999,21 @@ test('S5 (ADR § Implementation notes 7): src/api/openapi.yaml\'s /api/assistant
   assert(wrong.length === 0, wrong.join('; '));
 });
 
-test('S6 (ADR sub-decision 10; re-aimed by assistant-self-map #2, ADR 0002 sub-decision 5): the answer rides GET /api/assistant/attention, still PUBLIC_READ; the only self-Map route in routeAccess.js is story 2\'s POST /api/assistant/self-map, open to a signed-in person', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 1): the SBA's own press, POST /api/sba/self-map, joins
+// the table, owner-only; story 2's stays the one a signed-in person may use.
+test('S6 (ADR sub-decision 10; re-aimed by assistant-self-map #2, ADR 0002 sub-decision 5, and owner-assistant #4): the answer rides GET /api/assistant/attention, still PUBLIC_READ; the self-Map routes in routeAccess.js are story 2\'s POST /api/assistant/self-map, open to a signed-in person, and the SBA\'s POST /api/sba/self-map, owner-only', () => {
   const src = codeOnly(safeRead(path.join(REPO, 'src/middleware/routeAccess.js')));
+  const SBA_PRESS = 'POST /api/sba/self-map';
   const wrong = [];
   if (!/['"]GET \/api\/assistant\/attention['"]\s*:\s*PUBLIC_READ/.test(src)) wrong.push('GET /api/assistant/attention stays PUBLIC_READ');
   const named = (src.match(/['"](?:GET|POST|PUT|PATCH|DELETE) \/[^'"]*(?:self-?map|treasure-map\/publish)[^'"]*['"]/gi) || []).map((m) => m.slice(1, -1));
-  if (show(named) !== show([SM.PRESS.routeKey])) wrong.push(`the one self-Map route is ${SM.PRESS.routeKey}, got ${show(named)}`);
+  const want = [SM.PRESS.routeKey, SBA_PRESS].sort();
+  if (show(named.slice().sort()) !== show(want)) wrong.push(`the self-Map routes are ${show(want)}, got ${show(named)}`);
   if (!new RegExp(`['"]${SM.PRESS.routeKey.replace(/\//g, '\\/')}['"]\\s*:\\s*allow\\(\\s*['"]signed-in['"]`).test(src)) wrong.push(`${SM.PRESS.routeKey} is allow('signed-in', …)`);
+  const tablePath = path.join(REPO, 'src/middleware/routeAccess.js');
+  delete require.cache[require.resolve(tablePath)];
+  const entry = require(tablePath).ROUTE_ACCESS[SBA_PRESS];
+  if (!entry || entry.access !== 'owner-only' || entry.kind !== 'action') wrong.push(`${SBA_PRESS} is an owner-only action (ADR owner-assistant/0004 decision 1), got ${show(entry)}`);
   assert(wrong.length === 0, wrong.join('; '));
 });
 
@@ -1718,6 +1726,28 @@ test('R7 (ADR 0003 Amendment 1): the exception is that one field — with a vers
   if (tm && tm.published && typeof tm.published === 'object') delete tm.published.event;
   const s = show(rest);
   for (const [who, key] of [['the viewer', OWNER], ['the Assistant', TA]]) if (s.toLowerCase().includes(key)) wrong.push(`without published.event, the answer names ${who} (${key.slice(0, 8)}…)`);
+  assert(wrong.length === 0, wrong.join('; '));
+});
+
+// owner-assistant #3 (Loom G5.9.c, ADR owner-assistant/0006 decision 3): once the owner has a Tapestry Assistant of their
+// own, the owner's Score tasks re-sign its Scores too, so their liveness counts the owner's schedules, not a customer's.
+// The instance's own Map stays the SBA's (owner-assistant-own-key-wiring X3). Fails until story 3 is built.
+test('G1 (owner-assistant #3): the owner\'s own Tapestry Assistant\'s Scores are live on the owner\'s Score schedule, and its self-Map is not the instance\'s Map', async () => {
+  const OWN_A = 'c3'.repeat(32);
+  const w = world({ assistant: OWN_A, mapTags: SM.stagingOwnerMapTags(OWN_A, OTHER), scoresHoursAgo: 1, headers: ['dog-tricks'], schedule: [SM.scheduleEntry('exportOwnerKind30382', { hours: 12 })] });
+  const { handle } = freshModules();
+  const { deps } = fakes(w);
+  deps.getOwnerAssistantPubkey = () => TA; // the SBA is another key
+  deps.getAssistantPubkeyFor = async () => TA; // the owner's work key
+  deps.getOwnAssistantPubkeyFor = async () => OWN_A; // the owner has asked
+  const res = fakeRes();
+  await handle(signedInReq(OWNER), res, deps);
+  const action = mustAnswer({ res, body: res.body, action: res.body && res.body.actions ? res.body.actions[SM.KEY] : undefined });
+  const wrong = [];
+  const l = lineOf(action, '3038x', '30382');
+  if (!l || l.reason !== 'live-unclaimed') wrong.push(`30382 is live on the owner's exportOwnerKind30382 schedule; got ${show(l)}`);
+  if (!action.shouldSay.some((e) => e.key === '30382')) wrong.push(`30382 should be claimed; got ${show(action.shouldSay)}`);
+  if (action.instanceMap !== false) wrong.push(`the owner's own key's self-Map is not the instance's Map; got instanceMap ${show(action.instanceMap)}`);
   assert(wrong.length === 0, wrong.join('; '));
 });
 

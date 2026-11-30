@@ -94,6 +94,13 @@ const PROFILE_CHECK_FAILED = Object.freeze({ finished: false, done: false, pendi
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
+    // Two keys (ADR owner-assistant/0003 Decision 4): the person's own Tapestry Assistant for the identity checks, and
+    // the key that does their work and duties (the SBA's for the owner) for the Trusted Content check.
+    // `workPubkey` is what getAssistantPubkeyFor already gave: for anyone but an owner who has asked, the two agree,
+    // and the work key is looked up once.
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
     scanLocal: (filter) => scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),
@@ -317,6 +324,46 @@ function trustedContentActions(settled) {
   return out;
 }
 
+/**
+ * The four identity actions — outbox-relays, profile, duty-menu and treasure-map — for `assistantPubkey` as `viewer`
+ * sees it, side by side. A check that throws becomes its action's check-failed answer, logged; this never rejects.
+ * The hub calls it, and so does the SBA's own answer, src/api/sba (ADR owner-assistant/0004 decision 2).
+ */
+async function identityActionsFor({ viewer, assistantPubkey }, deps = {}) {
+  const d = { ...defaultDeps(), ...deps };
+  // Side by side; one check's failure is its own (assistant-outbox-relays ADR 0001 sub-decision 5;
+  // assistant-profile-checklist ADR 0001 sub-decision 6; assistant-duty-menu ADR 0001 sub-decision 7;
+  // assistant-self-map ADR 0001 sub-decision 8).
+  const [outboxRelays, profile, dutyMenu, selfMap] = await Promise.allSettled([
+    Promise.resolve().then(() => d.checkOutboxRelays({ assistantPubkey }, d)),
+    Promise.resolve().then(() => d.checkProfile({ assistantPubkey }, d)),
+    Promise.resolve().then(() => d.checkDutyMenu({ viewer, assistantPubkey }, d)),
+    Promise.resolve().then(() => d.checkSelfMap({ viewer, assistantPubkey }, d)),
+  ]);
+  if (outboxRelays.status === 'rejected') {
+    const why = outboxRelays.reason;
+    console.error('[assistant/attention] the outbox check failed:', why && why.message ? why.message : why);
+  }
+  if (profile.status === 'rejected') {
+    const err = profile.reason;
+    console.error('[assistant/attention] could not check the assistant profile:', err && err.message ? err.message : err);
+  }
+  if (dutyMenu.status === 'rejected') {
+    const err = dutyMenu.reason;
+    console.error('[assistant/attention] the Duty Menu check failed:', err && err.message ? err.message : err);
+  }
+  if (selfMap.status === 'rejected') {
+    const err = selfMap.reason;
+    console.error('[assistant/attention] the self-Map check failed:', err && err.message ? err.message : err);
+  }
+  return {
+    [OUTBOX_RELAYS]: outboxRelays.status === 'fulfilled' ? outboxRelays.value : { ...OUTBOX_CHECK_FAILED },
+    [PROFILE]: profile.status === 'fulfilled' ? profile.value : { ...PROFILE_CHECK_FAILED },
+    [DUTY_MENU]: dutyMenu.status === 'fulfilled' ? dutyMenu.value : { ...require('./dutyMenu').DUTY_MENU_CHECK_FAILED },
+    [TREASURE_MAP]: selfMap.status === 'fulfilled' ? selfMap.value : { ...require('./selfMap').SELF_MAP_CHECK_FAILED },
+  };
+}
+
 async function handleAssistantAttention(req, res, deps = {}) {
   const d = { ...defaultDeps(), ...deps };
   const session = req && req.session;
@@ -326,48 +373,29 @@ async function handleAssistantAttention(req, res, deps = {}) {
   if (!viewer) return res.json({ success: true, signedIn: false });
 
   try {
-    const answered = await d.getAssistantPubkeyFor(viewer);
-    const assistantPubkey = typeof answered === 'string' && HEX64.test(answered) ? answered.toLowerCase() : null;
+    const hex = (v) => (typeof v === 'string' && HEX64.test(v) ? v.toLowerCase() : null);
+    // The Map's scores, lists and concepts are the person's work and duties: for the owner, still the SBA's.
+    const workPubkey = hex(await d.getAssistantPubkeyFor(viewer));
+    const assistantPubkey = hex(await d.getOwnAssistantPubkeyFor(viewer, workPubkey)) || workPubkey;
     if (!assistantPubkey) return res.json({ success: true, signedIn: true, hasAssistant: false, actions: {} });
-    // Side by side; one check's failure is its own (assistant-outbox-relays ADR 0001 sub-decision 5;
-    // assistant-profile-checklist ADR 0001 sub-decision 6; assistant-trusted-content-status ADR 0001 sub-decision 6;
-    // assistant-duty-menu ADR 0001 sub-decision 7; assistant-self-map ADR 0001 sub-decision 8). A failing
-    // identification-tags check still fails the answer, as it always has.
-    const [identificationTags, outboxRelays, profile, trustedContent, dutyMenu, selfMap] = await Promise.allSettled([
+    // Side by side; one check's failure is its own (assistant-trusted-content-status ADR 0001 sub-decision 6; the four
+    // identity actions in identityActionsFor). A failing identification-tags check still fails the answer, as it always
+    // has.
+    const [identificationTags, identity, trustedContent] = await Promise.allSettled([
       checkIdentificationTags({ viewer, assistantPubkey }, d),
-      Promise.resolve().then(() => d.checkOutboxRelays({ assistantPubkey }, d)),
-      Promise.resolve().then(() => d.checkProfile({ assistantPubkey }, d)),
-      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey }, d)),
-      Promise.resolve().then(() => d.checkDutyMenu({ viewer, assistantPubkey }, d)),
-      Promise.resolve().then(() => d.checkSelfMap({ viewer, assistantPubkey }, d)),
+      identityActionsFor({ viewer, assistantPubkey }, d),
+      // The Map's lists and concepts are compared with the work key; its scores with the person's own Tapestry Assistant,
+      // which signs them (owner-assistant #3, ADR owner-assistant/0006 decision 6).
+      Promise.resolve().then(() => d.checkTrustedContent({ viewer, assistantPubkey: workPubkey, scoresPubkey: assistantPubkey }, d)),
     ]);
     if (identificationTags.status === 'rejected') throw identificationTags.reason;
-    if (outboxRelays.status === 'rejected') {
-      const why = outboxRelays.reason;
-      console.error('[assistant/attention] the outbox check failed:', why && why.message ? why.message : why);
-    }
-    if (profile.status === 'rejected') {
-      const err = profile.reason;
-      console.error('[assistant/attention] could not check the assistant profile:', err && err.message ? err.message : err);
-    }
-    if (dutyMenu.status === 'rejected') {
-      const err = dutyMenu.reason;
-      console.error('[assistant/attention] the Duty Menu check failed:', err && err.message ? err.message : err);
-    }
-    if (selfMap.status === 'rejected') {
-      const err = selfMap.reason;
-      console.error('[assistant/attention] the self-Map check failed:', err && err.message ? err.message : err);
-    }
     return res.json({
       success: true,
       signedIn: true,
       hasAssistant: true,
       actions: {
         [IDENTIFICATION_TAGS]: identificationTags.value,
-        [OUTBOX_RELAYS]: outboxRelays.status === 'fulfilled' ? outboxRelays.value : { ...OUTBOX_CHECK_FAILED },
-        [PROFILE]: profile.status === 'fulfilled' ? profile.value : { ...PROFILE_CHECK_FAILED },
-        [DUTY_MENU]: dutyMenu.status === 'fulfilled' ? dutyMenu.value : { ...require('./dutyMenu').DUTY_MENU_CHECK_FAILED },
-        [TREASURE_MAP]: selfMap.status === 'fulfilled' ? selfMap.value : { ...require('./selfMap').SELF_MAP_CHECK_FAILED },
+        ...identity.value,
         ...trustedContentActions(trustedContent),
       },
     });
@@ -379,6 +407,7 @@ async function handleAssistantAttention(req, res, deps = {}) {
 
 module.exports = {
   handleAssistantAttention,
+  identityActionsFor,
   lookupByAddresses,
   lookupNewestReplaceable,
   checkIdentificationTags,

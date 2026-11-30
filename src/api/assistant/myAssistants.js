@@ -43,6 +43,10 @@ const PUBLISHER_D = /^profile-tag-(.+)-([0-9a-f]{8})-([0-9a-f]{8})$/;
 function defaultDeps() {
   return {
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
+    // The owner's own Tapestry Assistant, once they have asked: also this instance's (owner-assistant #3).
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     scan: (filter) => require('../profile-tags').federatedScan(filter),
     zTag: () => require('../profile-tags').NOSTR_USER_TAG_Z_TAG,
   };
@@ -119,11 +123,15 @@ function retractionOf(events, viewer) {
 
 /**
  * The rows, from the viewer's taggings and retractions. Pure.
- * @param {{viewer: string, local: ?string, taggings: Object[], deletions: Object[]}} input
+ * @param {{viewer: string, local: ?string, localKeys?: string[], taggings: Object[], deletions: Object[]}} input
+ *   localKeys: every key that is the viewer's on this instance, `local` among them (for the owner who has asked, the SBA
+ *   and their own Tapestry Assistant; owner-assistant #3, ADR owner-assistant/0006 decision 6). Each is marked local,
+ *   and each is added untagged if the viewer never tagged it.
  * @returns {Array<{pubkey: string, local: boolean, tags: Array<{key: string, name: string}>,
  *                  retract: Object<string, {ids: string[], addresses: string[]}>}>} in no promised order
  */
-function myAssistantRows({ viewer, local, taggings, deletions }) {
+function myAssistantRows({ viewer, local, localKeys, taggings, deletions }) {
+  const locals = [...new Set([local, ...(Array.isArray(localKeys) ? localKeys : [])].filter(Boolean))];
   const byPair = stancesByPair({ viewer, taggings });
   const byTarget = new Map(); // target → Map(key → retraction)
   for (const [pair, event] of newestStances(byPair)) {
@@ -133,12 +141,12 @@ function myAssistantRows({ viewer, local, taggings, deletions }) {
     if (!byTarget.has(target)) byTarget.set(target, new Map());
     byTarget.get(target).set(key, retractionOf(byPair.get(pair), viewer));
   }
-  if (local && !byTarget.has(local)) byTarget.set(local, new Map());
+  for (const key of locals) if (!byTarget.has(key)) byTarget.set(key, new Map());
   return [...byTarget.entries()].map(([pubkey, carried]) => {
     const tags = MY_ASSISTANT_TAGS.filter((t) => carried.has(t.key));
     return {
       pubkey,
-      local: !!local && pubkey === local,
+      local: locals.includes(pubkey),
       tags: tags.map((t) => ({ key: t.key, name: t.name })),
       retract: Object.fromEntries(tags.map((t) => [t.key, carried.get(t.key)])),
     };
@@ -174,6 +182,9 @@ async function handleMyAssistants(req, res, deps = {}) {
   try {
     const answered = await d.getAssistantPubkeyFor(viewer);
     const local = typeof answered === 'string' && HEX64.test(answered) ? answered.toLowerCase() : null;
+    const ownAnswered = local ? await d.getOwnAssistantPubkeyFor(viewer, local) : null;
+    const own = typeof ownAnswered === 'string' && HEX64.test(ownAnswered) ? ownAnswered.toLowerCase() : null;
+    const localKeys = [...new Set([local, own].filter(Boolean))];
     const [taggings, definitionEvents] = await Promise.all([
       d.scan({ kinds: [39999], authors: [viewer], '#z': [d.zTag()] }),
       d.scan({
@@ -196,7 +207,8 @@ async function handleMyAssistants(req, res, deps = {}) {
       success: true,
       signedIn: true,
       local,
-      rows: myAssistantRows({ viewer, local, taggings, deletions }),
+      localKeys,
+      rows: myAssistantRows({ viewer, local, localKeys, taggings, deletions }),
       definitions: definitionsFrom(definitionEvents),
     });
   } catch (err) {

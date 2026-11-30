@@ -40,7 +40,13 @@ const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1'];
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
+    // "activate" compares the Map with the key that does the person's duties (the SBA's for the owner); "account" asks
+    // about their own Tapestry Assistant (ADR owner-assistant/0003 Decision 4). `workPubkey` is what
+    // getAssistantPubkeyFor already gave: for anyone but an owner who has asked, the two agree, and it is looked up once.
     getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
+    getOwnAssistantPubkeyFor: (pubkey, workPubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey, {
+      getAssistantPubkeyFor: async () => workPubkey || null,
+    }),
     scanLocal: (filter) => scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),
     readConfiguredRelays: (categories) => require('../assistant/profilePublish').readConfiguredRelays(categories),
@@ -152,6 +158,17 @@ async function lookupNewest({ kind, pubkey, relays }, deps) {
   return found ? { finished: true, event: found, source: 'relay' } : { finished: true, event: null, source: null };
 }
 
+/** Is there a kind 30382 by `pubkey` in local strfry? A scan that fails reads as no. */
+async function ownScoresLandedFor(pubkey, deps) {
+  const who = String(pubkey || '').toLowerCase();
+  try {
+    const events = await deps.scanLocal({ kinds: [30382], authors: [who], limit: 1 });
+    return (Array.isArray(events) ? events : []).some((e) => e && e.kind === 30382 && String(e.pubkey).toLowerCase() === who);
+  } catch {
+    return false;
+  }
+}
+
 /** The pubkey of the first entry named `name` with a valid (64-hex) delegate, lowercased; else null. */
 function firstProvider(tags, name) {
   for (const t of Array.isArray(tags) ? tags : []) {
@@ -160,12 +177,23 @@ function firstProvider(tags, name) {
   return null;
 }
 
-/** The three steps, from the viewer, their assistant and the two lookups. Pure. */
-function evaluateSteps({ viewer, assistantPubkey, follow, map }) {
+/**
+ * The three steps, from the viewer, their assistant and the two lookups. Pure.
+ *
+ * "activate" compares the Map's rank and followers rows with the person's own Tapestry Assistant, which signs their
+ * scores (owner-assistant #3, ADR owner-assistant/0006 decision 4). For everyone but an owner who has asked, that is
+ * `assistantPubkey`, as before. For an owner who has asked, a Map that still names the SBA (`assistantPubkey`, the
+ * work key) is `moving`: pending, never "another provider". `ownScoresLanded`, the handler's read, rides on a moving
+ * step so the page can say whether the move can be made yet.
+ */
+function evaluateSteps({ viewer, assistantPubkey, ownAssistantPubkey = assistantPubkey, follow, map, ownScoresLanded }) {
   const self = String(viewer || '').toLowerCase();
   const assistant = typeof assistantPubkey === 'string' && assistantPubkey ? assistantPubkey.toLowerCase() : null;
+  // The person's own Tapestry Assistant, for "account" and the key "activate" compares the Map with; `assistant`, the
+  // work key, is the one an owner who has asked is moving their scores away from.
+  const own = typeof ownAssistantPubkey === 'string' && ownAssistantPubkey ? ownAssistantPubkey.toLowerCase() : null;
 
-  const account = { done: !!assistant, pending: !assistant, finished: true };
+  const account = { done: !!own, pending: !own, finished: true };
 
   let followStep;
   if (!follow || !follow.finished) {
@@ -190,9 +218,12 @@ function evaluateSteps({ viewer, assistantPubkey, follow, map }) {
     const tags = map.event ? map.event.tags : [];
     const rank = firstProvider(tags, '30382:rank');
     const followers = firstProvider(tags, '30382:followers');
-    const done = !!assistant && rank === assistant && followers === assistant;
-    const otherProvider = !!((rank && rank !== assistant) || (followers && followers !== assistant));
-    activate = { done, pending: !done && !otherProvider, finished: true, otherProvider };
+    const done = !!own && rank === own && followers === own;
+    const asked = !!own && !!assistant && own !== assistant;
+    const moving = asked && !done && (rank === assistant || followers === assistant);
+    const otherProvider = !moving && !!((rank && rank !== own) || (followers && followers !== own));
+    activate = { done, pending: !done && !otherProvider, finished: true, otherProvider, moving };
+    if (moving && typeof ownScoresLanded === 'boolean') activate.ownScoresLanded = ownScoresLanded;
   }
 
   return { account, follow: followStep, activate };
@@ -260,11 +291,16 @@ async function handleSetupStatus(req, res, deps = {}) {
 
   try {
     const assistantPubkey = await d.getAssistantPubkeyFor(viewer);
+    const ownAssistantPubkey = (await d.getOwnAssistantPubkeyFor(viewer, assistantPubkey)) || assistantPubkey;
     const [follow, map] = await Promise.all([
       lookupNewest({ kind: 3, pubkey: viewer, relays: followListRelays(d) }, d),
       lookupNewest({ kind: 10040, pubkey: viewer, relays: treasureMapRelays(d) }, d),
     ]);
-    const steps = evaluateSteps({ viewer, assistantPubkey, follow, map });
+    let steps = evaluateSteps({ viewer, assistantPubkey, ownAssistantPubkey, follow, map });
+    if (steps.activate.moving) {
+      // Has their own Tapestry Assistant landed scores here yet? Read only while moving (ADR owner-assistant/0006).
+      steps = evaluateSteps({ viewer, assistantPubkey, ownAssistantPubkey, follow, map, ownScoresLanded: await ownScoresLandedFor(ownAssistantPubkey, d) });
+    }
     return res.json({
       success: true,
       signedIn: true,

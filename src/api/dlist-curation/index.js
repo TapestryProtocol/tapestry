@@ -219,7 +219,8 @@ function isLocalOnly() {
 function defaultDeps() {
   return {
     requireAuth: (req, res) => require('../trustedList').requireAuth(req, res),
-    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAssistantKeys(pubkey),
+    // The key that signs the session's work here: the SBA's for the owner (ADR owner-assistant/0002).
+    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAuthoringKeys(pubkey),
     fetchFromRelays,
     scanLocal,
     publishLocal: (event) => require('../trustedList').publishToStrfry(event),

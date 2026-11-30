@@ -75,7 +75,8 @@ function canonicalZ() {
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
-    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => require('../../utils/assistantKeys').getOwnAssistantKeys(pubkey),
     getOwnerAssistantPubkey: () => require('../../utils/assistantKeys').getOwnerAssistantPubkey(),
     scanLocal: (filter) => require('../setup/status').scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),

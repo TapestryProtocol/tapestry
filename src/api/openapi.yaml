@@ -239,6 +239,12 @@ paths:
                     description: >-
                       Guest answers only. True when the owner has turned open sign-up on (settings
                       signUp.open is exactly true), so this guest may make themselves a customer.
+                  ownKeyUnreadable:
+                    type: boolean
+                    description: >-
+                      Owner answers only. True when the owner hasn't asked for a Tapestry Assistant of their
+                      own and their key slot holds a file this instance can't read as a key, so the ask would
+                      be refused; false otherwise, and always false after the ask.
 
   /api/setup/status:
     get:
@@ -6069,6 +6075,215 @@ paths:
             reconcileTaggingEdges also with the flag off, Redis not ready, the queue unreadable, or an add that timed
             out: `{ success: false, code: 'QUEUE_UNAVAILABLE', error: 'the task queue is unavailable', message: 'The
             task queue is unavailable. Nothing was lined up.' }`.
+
+  # The SBA's own events, from the owner's Settings (owner-assistant #4, ADR owner-assistant/0004): owner-only twins of
+  # My Assistant's routes, each signing as the instance's Second Brain Assistant whatever the request names.
+  /api/owner-scores/hand-over:
+    post:
+      tags: [Auth]
+      summary: Which keys sign the owner's scores this run, and the SBA's hand-over
+      description: >-
+        The owner's kind-30382 score run asks this first, on loopback (owner-assistant #3, ADR owner-assistant/0006).
+        The owner's own session or a direct-local caller only: an admin is refused 403, since it signs as the SBA. No
+        body. Before the owner has asked for a Tapestry Assistant of their own, the SBA signs alone. After the ask, both
+        keys sign until the hand-over: the owner's newest Treasure Map names their own key for rank and followers and
+        gives the SBA no score, and their own key has landed scores here. Then the SBA's self-Map is re-signed without
+        its score self-entries, as its switch would, and the SBA stops only once its newest version claims no score. A
+        read that doesn't finish keeps the SBA signing. Nothing is deleted.
+      responses:
+        '200':
+          description: The keys that sign this run
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  asked: { type: boolean, description: 'the owner has asked for a Tapestry Assistant of their own' }
+                  handedOver: { type: boolean }
+                  ownSigns: { type: boolean, description: "the owner's own Tapestry Assistant signs this run" }
+                  sbaSigns: { type: boolean, description: 'the SBA signs this run' }
+                  own: { type: object, description: "their own key's self-Map step, once asked" }
+                  sba: { type: object, description: "the SBA's self-Map step, once handed over" }
+        '403':
+          description: Neither the owner's session nor a direct-local caller
+        '500':
+          description: The keys could not be decided; the score run then falls back to the SBA signing
+  /api/owner-scores/status:
+    get:
+      tags: [Auth]
+      summary: Whether the owner has asked for their own Tapestry Assistant, and whether the SBA has handed over
+      description: >-
+        The owner's side (the owner, admins and direct-local callers). House Search Defaults reads it to say when its
+        delegated signer is the SBA, which no longer updates the owner's scores (owner-assistant #3, ADR
+        owner-assistant/0006 decision 5). It reads no private key and changes nothing.
+      responses:
+        '200':
+          description: The owner's scores state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  asked: { type: boolean }
+                  handedOver: { type: boolean }
+                  sbaPubkey: { type: string, nullable: true, description: "the SBA's pubkey" }
+        '500':
+          description: The state could not be read
+  /api/sba/attention:
+    get:
+      tags: [Auth]
+      summary: The Second Brain Assistant's four identity actions, for the owner
+      description: >-
+        The owner's alone: the route table refuses anyone else (401 signed out, 403 any other session, an admin
+        included), and its guard refuses a direct-local caller too. The four identity actions of
+        GET /api/assistant/attention — `outbox-relays`, `profile`, `duty-menu` and `treasure-map`, by the hub's own
+        checks, each falling back to `check-failed` as the hub's does — computed for the owner as viewer and the
+        instance's SBA as the assistant, with the SBA's pubkey. No identification-tags or Trusted Content entry, and no
+        private key is read. With no SBA configured, `{ success: true, signedIn: true, hasAssistant: false, actions: {} }`.
+      responses:
+        '200':
+          description: The SBA's answer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  signedIn: { type: boolean }
+                  hasAssistant: { type: boolean }
+                  assistantPubkey: { type: string, description: "the SBA's pubkey" }
+                  actions: { type: object, description: 'keyed outbox-relays, profile, duty-menu and treasure-map' }
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The answer could not be built
+  /api/sba/status:
+    get:
+      tags: [Auth]
+      summary: The Second Brain Assistant's profile status, for the owner's profile editor
+      description: >-
+        The owner's alone, refused as GET /api/sba/attention is. GET /api/assistant/status's answer about the SBA's key,
+        for the session's own pubkey: the query's `customerPubkey` is replaced by the session's, and `defaults=0` is
+        honoured as there.
+      parameters:
+        - { name: defaults, in: query, required: false, schema: { type: string, enum: ['0'] } }
+      responses:
+        '200':
+          description: As GET /api/assistant/status answers, about the SBA (`hasRelayKey` false when it has no key)
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The status could not be read
+  /api/sba/publish-profile:
+    post:
+      tags: [Auth]
+      summary: Publish the Second Brain Assistant's profile (kind 0)
+      description: >-
+        The owner's alone, refused as GET /api/sba/attention is. The second mount of the one writer of an assistant's
+        kind 0 (ADR assistant-profile/0005, amended by ADR owner-assistant/0004 decision 5): POST
+        /api/assistant/publish-profile's handler and contract, signing with the SBA's key, never the owner's own
+        Tapestry Assistant's. `customerPubkey` must be the session's (403 not-your-assistant otherwise), and the form is
+        sent as `content` (400 no-content otherwise). With no SBA key it answers 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customerPubkey, content]
+              properties:
+                customerPubkey: { type: string, description: "the signed-in owner's pubkey" }
+                content: { type: object }
+      responses:
+        '200':
+          description: As POST /api/assistant/publish-profile answers, for the SBA
+        '400':
+          description: No valid customerPubkey, no content (code no-content), or no SBA key on this instance
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner; or a customerPubkey that is not the session's (code not-your-assistant)
+        '500':
+          description: The publish could not run
+  /api/sba/outbox-relays/publish:
+    post:
+      tags: [Auth]
+      summary: Have the Second Brain Assistant sign and publish its relay list (kind 10002)
+      description: >-
+        The owner's alone, refused as GET /api/sba/attention is. POST /api/assistant/outbox-relays/publish's handler and
+        contract (`{ relays }`), signing with the SBA's key; nothing in the request can name another key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [relays]
+              properties:
+                relays: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: As POST /api/assistant/outbox-relays/publish answers, for the SBA
+        '400':
+          description: Not a list of relay addresses, or a relay that is not public
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner; or no SBA key on this instance (code no-assistant)
+        '500':
+          description: The publish could not run
+  /api/sba/duty-menu/publish:
+    post:
+      tags: [Auth]
+      summary: Have the Second Brain Assistant sign and publish its Duty Menu (kind 39999)
+      description: >-
+        The owner's alone, refused as GET /api/sba/attention is. POST /api/assistant/duty-menu/publish's handler and
+        contract, signing with the SBA's key, from this instance's offer as computed for the owner's session.
+      responses:
+        '200':
+          description: As POST /api/assistant/duty-menu/publish answers, for the SBA
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner; or no SBA key on this instance (code no-assistant)
+        '500':
+          description: The publish could not run
+  /api/sba/self-map:
+    post:
+      tags: [Auth]
+      summary: Turn the Second Brain Assistant's self-Map (kind 10040) on or off
+      description: >-
+        The owner's alone, refused as GET /api/sba/attention is. POST /api/assistant/self-map's handler and contract
+        (`{ on }`), signing with the SBA's key. What the self-Map should say is what the owner's Treasure Map gives the
+        SBA, less what isn't live, and the choice is remembered for the SBA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                on: { type: boolean }
+      responses:
+        '200':
+          description: As POST /api/assistant/self-map answers, for the SBA
+        '400':
+          description: The body's `on` is not a boolean (code bad-request)
+        '401':
+          description: Not signed in as the owner
+        '403':
+          description: Signed in, but not the owner; or no SBA key on this instance (code no-assistant)
+        '503':
+          description: The SBA's current Treasure Map could not be read (code not-read)
+        '500':
+          description: The press could not run
 
   /api/scheduled-tasks/create:
     post:

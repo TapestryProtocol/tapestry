@@ -64,6 +64,7 @@ const SELF_MAP_CHECK_FAILED = Object.freeze({
 /** The real dependencies, required lazily so the module loads in a bare checkout. */
 function defaultDeps() {
   return {
+    getOwnerAssistantPubkey: () => require('../../utils/assistantKeys').getOwnerAssistantPubkey(),
     scanLocal: (filter) => require('../setup/status').scanLocalStrict(filter),
     readRelay: (url, filter) => require('../_shared/relaySource').readRelayEvents(url, filter),
     getConfigFromFile: (key, fallback) => require('../../utils/config').getConfigFromFile(key, fallback),
@@ -366,7 +367,11 @@ async function gatherSelfMap({ viewer, assistantPubkey, forWrite = false, stored
   const who = String(viewer || '').toLowerCase();
   const assistant = String(assistantPubkey || '').toLowerCase();
   const owner = String(d.getConfigFromFile('BRAINSTORM_OWNER_PUBKEY', '') || '').trim().toLowerCase();
-  const isOwner = !!owner && owner === who;
+  // The instance's own Map, and the owner's branches of the upkeep below, belong to the SBA's key: once the owner has a
+  // Tapestry Assistant of their own, its self-Map is theirs, not the instance's (ADR owner-assistant/0003 Decision 4).
+  // An instance that names no SBA keeps the old reading.
+  const sba = String((d.getOwnerAssistantPubkey && d.getOwnerAssistantPubkey()) || '').trim().toLowerCase();
+  const isOwner = !!owner && owner === who && (!sba || assistant === sba);
   const { resolveOfferInputs } = require('./dutyMenu');
   const offer = buildOffer(await resolveOfferInputs(who, d));
 
@@ -382,8 +387,12 @@ async function gatherSelfMap({ viewer, assistantPubkey, forWrite = false, stored
     const k = Array.isArray(t) ? parseKey(t[0]) : null;
     if (k && k.scope.type === 'd' && k.kinds.includes(CONCEPT_HEADER_KIND)) namedHeaders.push(k.scope.d);
   }
+  // The schedules that re-sign the owner's Scores are the owner's tasks, whichever of the owner's keys signs them: the SBA,
+  // or their own Tapestry Assistant once they have asked (owner-assistant #3, ADR owner-assistant/0006 decision 3).
+  // `isOwner` above still means "this key is the SBA", for the instance's own Map.
+  const ownerScores = !!owner && owner === who;
   const [upkeep, lookup] = await Promise.all([
-    readUpkeep({ viewer: who, assistantPubkey: assistant, isOwner, offer, namedHeaders }, d),
+    readUpkeep({ viewer: who, assistantPubkey: assistant, isOwner: ownerScores, offer, namedHeaders }, d),
     lookupSelfMap({ assistantPubkey: assistant, mapEvent, offer, forWrite, stored }, d),
   ]);
   if (!upkeep.finished) return { answer: unfinished(upkeep.reason, { mapFound: !!mapEvent, isOwner }), lookup };

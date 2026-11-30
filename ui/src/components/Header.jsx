@@ -92,7 +92,7 @@ export default function Header({ onToggleSidebar }) {
   const myLinks = user
     ? personalLinks({
         pubkey: user.pubkey,
-        assistantPubkey: user.assistantPubkey,
+        assistantPubkey: (user.ownAssistantPubkey || user.assistantPubkey),
         classification: user.classification,
         profileBase: '/tapestry/users',
       })

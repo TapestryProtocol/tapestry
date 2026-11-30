@@ -170,7 +170,8 @@ function hasStoredAvatar(file, opts = {}) {
  */
 function createRequireOwnAssistant(deps = {}) {
   const d = {
-    getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getAssistantPubkeyFor(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantPubkeyFor: (pubkey) => require('../../utils/assistantKeys').getOwnAssistantPubkeyFor(pubkey),
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
     ...deps,
   };

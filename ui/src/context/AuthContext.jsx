@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { waitForNostr } from '../utils/nip07';
 import { setSessionPubkey } from '../utils/signerGuard';
 import LoginErrorModal from '../components/LoginErrorModal';
+import { useConfig } from './ConfigContext';
 
 const AuthContext = createContext(null);
 
@@ -22,7 +23,9 @@ function makeLoginError(code, message) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, customerStatus, signUpOpen, profile }
+  const [user, setUser] = useState(null); // { pubkey, classification, assistantPubkey, ownAssistantPubkey, customerStatus, signUpOpen, ownKeyUnreadable, profile }
+  // AuthProvider sits inside ConfigProvider (main.jsx): refreshUser() also refreshes which key is the owner's own.
+  const { refreshOwnerAssistant } = useConfig() || {};
   const [loading, setLoading] = useState(true);
   // { code, message } | null — surfaced in the shared LoginErrorModal below so
   // every login entry point reports the reason instead of failing silently.
@@ -67,9 +70,15 @@ export function AuthProvider({ children }) {
           pubkey: data.pubkey,
           classification: classData.classification || 'guest',
           assistantPubkey: classData.assistantPubkey || null,
+          // The person's own Tapestry Assistant: the owner's own once they have asked, else the same key (ADR
+          // owner-assistant/0003). The personal pages read this one; the owner's work and scores read assistantPubkey.
+          ownAssistantPubkey: classData.ownAssistantPubkey || classData.assistantPubkey || null,
           // A guest's sign-up facts, for the Create your account page (ADR setup-create-account/0002 § 2).
           customerStatus: classData.customerStatus || null,
           signUpOpen: classData.signUpOpen === true,
+          // The owner's only, before the ask: their key slot holds a file this instance can't read (ADR
+          // owner-assistant/0005 decision 2).
+          ownKeyUnreadable: classData.ownKeyUnreadable === true,
           profile,
         });
       } else {
@@ -171,14 +180,19 @@ export function AuthProvider({ children }) {
           ...prev,
           classification: data.classification || prev.classification,
           assistantPubkey: data.assistantPubkey || null,
+          ownAssistantPubkey: data.ownAssistantPubkey || data.assistantPubkey || null,
           customerStatus: data.customerStatus || null,
           signUpOpen: data.signUpOpen === true,
+          ownKeyUnreadable: data.ownKeyUnreadable === true,
         }
         : prev));
     } catch {
       // The next full sign-in check catches up.
     }
-  }, []);
+    // After the owner's ask, every avatar learns their own Tapestry Assistant at once (ADR owner-assistant/0005
+    // decision 1).
+    try { await refreshOwnerAssistant?.(); } catch { /* the next load catches up */ }
+  }, [refreshOwnerAssistant]);
 
   const logout = useCallback(async () => {
     try {

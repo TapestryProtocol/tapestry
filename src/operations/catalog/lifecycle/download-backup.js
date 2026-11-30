@@ -16,8 +16,8 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Download a backup as one file (a tar), to keep off the box or upload to another instance',
   description: [
-    'The backup\'s five files — manifest.json, admins.json, identity/tapestry-assistant.json, identity/master-key and neo4j.dump — as one POSIX tar, which `tar` can list and unpack. Upload it to another instance with `lifecycle upload-backup`.',
-    '**The file is a key:** it holds the instance assistant\'s secret key and the master key it is encrypted under, so anyone with it can sign as the instance. Keep it like one.',
+    'The backup\'s five files — manifest.json, admins.json, identity/tapestry-assistant.json, identity/master-key and neo4j.dump — as one POSIX tar, which `tar` can list and unpack, and identity/owner-assistant.json after the master key when the backup carries the owner\'s own Tapestry Assistant. Upload it to another instance with `lifecycle upload-backup`.',
+    '**The file is a key:** it holds the instance assistant\'s secret key, the owner\'s own Tapestry Assistant\'s when there is one, and the master key they are encrypted under, so anyone with it can sign as the instance. Keep it like one.',
     'From a shell inside the instance, `tapestry lifecycle download-backup --backup <id> > backup.tar` writes the same file.',
   ].join('\n\n'),
   inputs: { backup: C.idInput('The id of the backup to download') },
@@ -32,7 +32,7 @@ module.exports = {
     if (!manifest) throw refusal('unknown-backup', `This instance holds no backup ${id}. It holds: ${store.heldIds()}.`);
     const folder = store.folderOf(id);
     const mtime = Math.floor(Date.parse(manifest.takenAt) / 1000) || 0;
-    const members = store.MEMBERS.map((name) => {
+    const members = store.membersOf(manifest).map((name) => {
       const p = path.join(folder, name);
       if (!fs.existsSync(p)) throw new Error(`backup ${id} has lost its ${name}`);
       return { name, path: p, size: fs.statSync(p).size, mtime };

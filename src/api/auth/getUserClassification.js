@@ -2,7 +2,7 @@ const { getConfigFromFile, getAdminPubkeys } = require('../../utils/config');
 const CustomerManager = require('../../utils/customerManager');
 // One main->delegate mapping for the whole instance (ADR author-scoped-inspection/0001).
 // This file used to carry its own narrowed copy of getAssistantKeys; it now calls the shared one.
-const { getAssistantPubkeyFor } = require('../../utils/assistantKeys');
+const { getAssistantPubkeyFor, getOwnAssistantPubkeyFor, isOwnKeySlotUnreadable } = require('../../utils/assistantKeys');
 
 /**
  * Get user classification (owner/customer/regular user)
@@ -19,22 +19,45 @@ async function handleGetUserClassification(req, res) {
                 classification: 'unauthenticated',
                 pubkey: null,
                 assistantPubkey: null,
+                ownAssistantPubkey: null,
             });
         }
 
         const userPubkey = req.session.pubkey;
         const assistantPubkey = await getAssistantPubkeyFor(userPubkey);
+        // The person's own Tapestry Assistant: the owner's own once they have asked, else the same key (ADR
+        // owner-assistant/0003). assistantPubkey stays the key that does their work and duties, the SBA's for the owner.
+        // A failure to read the owner's slot never fails the classification: the answer then names the work key twice.
+        // The work key's pubkey is handed on, so for anyone but an owner who has asked no private key is read again.
+        let ownAssistantPubkey = assistantPubkey;
+        try {
+            ownAssistantPubkey = (await getOwnAssistantPubkeyFor(userPubkey, { getAssistantPubkeyFor: async () => assistantPubkey || null })) || assistantPubkey;
+        } catch {
+            ownAssistantPubkey = assistantPubkey;
+        }
 
         // Get owner pubkey from brainstorm.conf
         let ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY');
 
         // Check if user is the owner
         if (ownerPubkey && userPubkey === ownerPubkey) {
+            // Before the ask only: whether the owner's key slot holds a file this instance can't read, so the screens
+            // say so before the press (ADR owner-assistant/0005 decision 2). A failed check never fails the answer.
+            let ownKeyUnreadable = false;
+            if (ownAssistantPubkey === assistantPubkey) {
+                try {
+                    ownKeyUnreadable = (await isOwnKeySlotUnreadable(userPubkey)) === true;
+                } catch {
+                    ownKeyUnreadable = false;
+                }
+            }
             return res.json({
                 success: true,
                 classification: 'owner',
                 pubkey: userPubkey,
                 assistantPubkey,
+                ownAssistantPubkey,
+                ownKeyUnreadable,
             });
         }
 
@@ -46,6 +69,7 @@ async function handleGetUserClassification(req, res) {
                 classification: 'admin',
                 pubkey: userPubkey,
                 assistantPubkey,
+                ownAssistantPubkey,
             });
         }
 
@@ -66,6 +90,7 @@ async function handleGetUserClassification(req, res) {
                     customerName: customer.name,
                     customerId: customer.id,
                     assistantPubkey,
+                    ownAssistantPubkey,
                 });
             }
             // A record that isn't active: a deactivated customer, told to ask the owner (ADR setup-create-account/0002 § 2).
@@ -81,6 +106,7 @@ async function handleGetUserClassification(req, res) {
             classification: 'guest',
             pubkey: userPubkey,
             assistantPubkey,
+            ownAssistantPubkey,
             customerStatus,
             signUpOpen: isSignUpOpen(),
         });

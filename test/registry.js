@@ -432,6 +432,31 @@ const suites = [
   // suites of their own (ADR test-gate-speed/0001). Stack-free in every run: it drives the engine in a child over
   // fixture suites in a temp dir (test/helpers/gateFixtures.js).
   { file: 'gate-side-by-side.test.js' },
+  // owner-assistant #1 (Loom G5.9.a, ADR owner-assistant/0002): the owner's work stays the SBA's, and customer code
+  // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
+  { file: 'owner-assistant-authoring.test.js' },
+  { file: 'owner-assistant-slot-guards.test.js' },
+  // owner-assistant #2 (Loom G5.9.b, ADR owner-assistant/0003): the owner's own Tapestry Assistant, its lookup and the
+  // ask; and which readers follow it. Stack-free.
+  { file: 'owner-assistant-own-key.test.js' },
+  { file: 'owner-assistant-own-key-wiring.test.js' },
+  // owner-assistant #4 (Loom G5.9.d, ADR owner-assistant/0004): the SBA's own owner-only routes under /api/sba/, signing
+  // as the SBA; the route table, guard and document; and its Settings page built from My Assistant's parts. Stack-free;
+  // the access suite runs the real registration in a child (test/helpers/sbaRouteChain.js).
+  { file: 'owner-assistant-sba-routes.test.js' },
+  { file: 'owner-assistant-sba-access.test.js' },
+  { file: 'owner-assistant-sba-settings.test.js' },
+  // owner-assistant #5 (Loom G5.9.e, ADR owner-assistant/0005): every screen says which assistant it means — the words
+  // and the pure rules; the owner's public answer, the session's unreadable-slot flag and the refusal; and the screens,
+  // rendered in Node through test/helpers/jsxRender.js. Stack-free.
+  { file: 'owner-assistant-which-words.test.js' },
+  { file: 'owner-assistant-which-server.test.js' },
+  { file: 'owner-assistant-which-screens.test.js' },
+  // owner-assistant #3 (Loom G5.9.c, ADR owner-assistant/0006): the owner's scores move to their own Tapestry Assistant —
+  // the hand-over route the score run asks, the self-Map step, the signers, the loader; and the surfaces that follow.
+  // Stack-free.
+  { file: 'owner-assistant-score-handover.test.js' },
+  { file: 'owner-assistant-score-surfaces.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

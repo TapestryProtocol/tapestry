@@ -487,9 +487,14 @@ test('D7: a status reply saying the user has no assistant key means "no assistan
 
 /* ───────────────────────── R — regressions (pass before and after) ───────────────────────── */
 
-test('R1: the editor still reads the same endpoint and field, so the editor and the dashboard share one answer', () => {
+// Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): the editor reads its assistant target's status
+// endpoint, whose default is /api/assistant/status — the endpoint the dashboard's check asks — so for the person's own
+// assistant the two still share one answer.
+test('R1: the editor still reads the same endpoint and field — its target\'s status, /api/assistant/status by default — so the editor and the dashboard share one answer', () => {
   const src = safeRead(EDITOR);
-  assert(src.includes('/api/assistant/status?customerPubkey='), 'AssistantProfileEditor must keep reading /api/assistant/status');
+  const target = safeRead(path.join(REPO, 'ui/src/context/AssistantTargetContext.jsx'));
+  assert(/\$\{\s*[\w$.?]*\bstatus\s*\}\?customerPubkey=/.test(src), 'AssistantProfileEditor must read its target\'s status endpoint with ?customerPubkey= (ADR owner-assistant/0004 decision 3)');
+  assert(/status\s*:\s*['"]\/api\/assistant\/status['"]/.test(target), 'the target\'s default status endpoint (ui/src/context/AssistantTargetContext.jsx) must be /api/assistant/status, the dashboard\'s');
   assert(/status\.hasProfile/.test(src), 'AssistantProfileEditor\'s "Currently published" line must keep reading status.hasProfile');
 });
 

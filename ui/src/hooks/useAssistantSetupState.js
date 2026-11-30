@@ -30,7 +30,7 @@ export default function useAssistantSetupState() {
       setStatus('loading');
       return undefined;
     }
-    if (!user?.pubkey || !user?.assistantPubkey) {
+    if (!user?.pubkey || !(user?.ownAssistantPubkey || user?.assistantPubkey)) {
       setStatus('no-assistant');
       return undefined;
     }
@@ -56,7 +56,7 @@ export default function useAssistantSetupState() {
         if (!cancelled) setStatus('unknown');
       });
     return () => { cancelled = true; };
-  }, [authLoading, user?.pubkey, user?.assistantPubkey, attempt]);
+  }, [authLoading, user?.pubkey, (user?.ownAssistantPubkey || user?.assistantPubkey), attempt]);
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 

@@ -10,8 +10,8 @@ import { onEventPublished } from '../utils/nostrPublish';
  * Mounted in App.jsx inside SetupStatusProvider, outside the router, so a page change does not ask again.
  *
  * It asks /api/assistant/attention only once something wants the answer (useAssistantAttention mounts), only for a
- * signed-in viewer who has an assistant on this instance (user.assistantPubkey — with none there is nothing to
- * check), again when the signed-in account or its assistant changes, on refresh(), and after the app publishes a
+ * signed-in viewer who has an assistant on this instance (their own, user.ownAssistantPubkey, falling back to
+ * user.assistantPubkey — with none there is nothing to check), again when the signed-in account or its assistant changes, on refresh(), and after the app publishes a
  * tagging by the viewer or their assistant (heard through onEventPublished: a kind 39999 whose d starts with
  * `profile-tag-`), so the hub and the alert catch up on their own after the Identification Tags page publishes —
  * and after the viewer saves their Treasure Map on /treasure-map (a kind 10040 by the viewer; Scores, Lists and Concepts
@@ -21,6 +21,10 @@ import { onEventPublished } from '../utils/nostrPublish';
  *
  * phase: 'idle' (nothing asked, signed out, or no assistant) · 'checking' · 'answered' · 'failed' (a network error,
  * a failure answer, or the server saying the session has expired).
+ *
+ * `endpoint` and `assistantPubkey` are optional (owner-assistant #4, ADR owner-assistant/0004 decision 3): the SBA's
+ * Settings page mounts a second provider at /api/sba/attention with the SBA's pubkey, so inside it the panels read the
+ * SBA's answer. Without them it behaves as described above.
  */
 const AssistantAttentionContext = createContext(null);
 
@@ -30,10 +34,10 @@ const dTagOf = (ev) => {
   return t ? t[1] : null;
 };
 
-export function AssistantAttentionProvider({ children }) {
+export function AssistantAttentionProvider({ children, endpoint = '/api/assistant/attention', assistantPubkey: assistantPubkeyProp }) {
   const { user, loading: authLoading } = useAuth();
   const pubkey = user?.pubkey || null;
-  const assistantPubkey = user?.assistantPubkey || null;
+  const assistantPubkey = (assistantPubkeyProp || user?.ownAssistantPubkey || user?.assistantPubkey) || null;
   const [wanted, setWanted] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // Each answer carries the request it answers, so an answer for a previous account or attempt is never shown: the
@@ -50,7 +54,7 @@ export function AssistantAttentionProvider({ children }) {
   useEffect(() => {
     if (!request) return undefined;
     let cancelled = false;
-    fetch('/api/assistant/attention')
+    fetch(endpoint)
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
@@ -61,7 +65,7 @@ export function AssistantAttentionProvider({ children }) {
         if (!cancelled) setResult({ request, phase: 'failed', answer: null });
       });
     return () => { cancelled = true; };
-  }, [request]);
+  }, [request, endpoint]);
 
   const phase = !request ? 'idle' : result.request === request ? result.phase : 'checking';
   const answer = phase === 'answered' ? result.answer : null;

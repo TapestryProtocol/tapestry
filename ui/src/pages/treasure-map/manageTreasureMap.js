@@ -166,19 +166,30 @@ export function mapPanelPhase({ authLoading, user, status }) {
 export { entryOf, appliesTo, categoryEntries, categoryAssistants };
 
 /**
+ * The viewer's own Assistants here, as a Set: `localPubkey`, and each of `localPubkeys`. For an owner who has asked,
+ * both the SBA and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006 decision 6).
+ * @param {{ localPubkey?: ?string, localPubkeys?: ?Iterable<string> }} input
+ * @returns {Set<string>}
+ */
+export function localKeySet({ localPubkey, localPubkeys } = {}) {
+  return new Set([localPubkey, ...(localPubkeys ? [...localPubkeys] : [])].filter(Boolean));
+}
+
+/**
  * The three cards, Scores, Lists, Concepts (sub-decision 3): each with its words, its state ('none' | 'single' |
  * 'mixed'), every counted Assistant as a person (name and avatar letter by the shared name rule, and whether it is
- * the viewer's own Assistant here), the first three as avatars, and the count.
- * @param {{ assistants: object, profiles: object, localPubkey: ?string }} input
- *   categoryAssistants' answer; fetchProfilesChunked's answer; the viewer's own Assistant here, or null
+ * one of the viewer's own Assistants here), the first three as avatars, and the count.
+ * @param {{ assistants: object, profiles: object, localPubkey?: ?string, localPubkeys?: ?Iterable<string> }} input
+ *   categoryAssistants' answer; fetchProfilesChunked's answer; the viewer's own Assistant here, or each of them
  */
-export function categoryCards({ assistants, profiles, localPubkey }) {
+export function categoryCards({ assistants, profiles, localPubkey, localPubkeys }) {
   const found = profiles && typeof profiles === 'object' ? profiles : {};
+  const locals = localKeySet({ localPubkey, localPubkeys });
   return TREASURE_MAP_CATEGORIES.map((key) => {
     const list = assistants && Array.isArray(assistants[key]) ? assistants[key] : [];
     const people = list.map((pubkey) => {
       const { name, initial } = cardFields(pubkey, found[pubkey]);
-      return { pubkey, name, initial, local: Boolean(localPubkey) && pubkey === localPubkey };
+      return { pubkey, name, initial, local: locals.has(pubkey) };
     });
     return {
       key,

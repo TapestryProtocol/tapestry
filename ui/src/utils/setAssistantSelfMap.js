@@ -9,10 +9,11 @@
  * when the instance did not answer with JSON.
  *
  * @param {boolean} on
+ * @param {string} [endpoint] - the assistant target's (ADR owner-assistant/0004 decision 3); the viewer's own by default
  * @returns {Promise<{ status: number, success: boolean, result?: Object, code?: string, error?: string }>}
  */
-export async function setAssistantSelfMap(on) {
-  const res = await fetch('/api/assistant/self-map', {
+export async function setAssistantSelfMap(on, endpoint = '/api/assistant/self-map') {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ on: on === true }),

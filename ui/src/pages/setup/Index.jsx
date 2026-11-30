@@ -5,6 +5,7 @@ import { useSetupStatus } from '../../context/SetupStatusContext';
 import {
   SETUP_STEPS, CREATE_ACCOUNT_STEP, FOLLOW_STEP, ACTIVATE_STEP, SETUP_COPY, followDoneText,
 } from './steps';
+import { ownerAssistantState } from '../../config/avatarMenuLinks';
 
 /**
  * /setup — "Finish setting up your account", modelled on Brainstorm's checklist hub
@@ -26,8 +27,8 @@ const STEP_KEY = {
   [ACTIVATE_STEP.path]: 'activate',
 };
 
-function doneSentence(key, status) {
-  if (key === 'account') return CREATE_ACCOUNT_STEP.doneText;
+function doneSentence(key, status, user) {
+  if (key === 'account') return ['before-ask', 'unreadable'].includes(ownerAssistantState(user)) ? CREATE_ACCOUNT_STEP.sbaDoneText : CREATE_ACCOUNT_STEP.doneText;
   if (key === 'follow') return followDoneText(status.followCount ?? 0);
   return ACTIVATE_STEP.doneText;
 }
@@ -120,13 +121,17 @@ export default function SetupIndex() {
             if (signedIn && status.done) {
               return (
                 <li key={step.path}>
-                  <DoneStep step={step} sentence={doneSentence(key, status)} />
+                  <DoneStep step={step} sentence={doneSentence(key, status, user)} />
                 </li>
               );
             }
-            const sentence = signedIn && key === 'activate' && status.otherProvider
-              ? ACTIVATE_STEP.otherProviderText
-              : step.text;
+            // An owner moving their scores to their own Tapestry Assistant first (owner-assistant #3), then a Map naming
+            // another provider, then the step's own line.
+            const sentence = signedIn && key === 'activate' && status.moving
+              ? ACTIVATE_STEP.movingText
+              : signedIn && key === 'activate' && status.otherProvider
+                ? ACTIVATE_STEP.otherProviderText
+                : step.text;
             return (
               <li key={step.path}>
                 <OpenStep step={step} number={i + 1} marked={signedIn} sentence={sentence} />

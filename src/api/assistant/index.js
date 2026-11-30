@@ -20,7 +20,7 @@
  */
 
 const nostrTools = require('nostr-tools');
-const { getAssistantKeys } = require('../../utils/assistantKeys');
+const { getAssistantKeys, getOwnAssistantKeys, hasAskedForOwnAssistant, askForOwnAssistant } = require('../../utils/assistantKeys');
 const { getConfigFromFile, getAdminPubkeys } = require('../../utils/config');
 const { SecureKeyStorage } = require('../../utils/secureKeyStorage');
 const { getSettings, updateOverrides, resetOverride } = require('../../config/settings');
@@ -51,6 +51,14 @@ const NOT_YOUR_ASSISTANT =
 const NO_CONTENT =
   `Nothing was published: the request carried no profile. Edit and publish your assistant's profile on ${EDIT_ASSISTANT_PROFILE_PAGE}. ` +
   'Its "Reset to defaults" fills in the default profile.';
+
+// provision-key's refusal when the owner's key slot holds a file this instance can't read (ADR owner-assistant/0003
+// Amendment 1). The words are story 5's, the same line the screens show before the press (ADR owner-assistant/0005
+// decision 2); exported for a pin. It names no key.
+const OWNER_KEY_UNREADABLE =
+  "Your key slot holds a key this instance can't read, so a Tapestry Assistant of your own can't be made here, and " +
+  'nothing was changed. Until it is repaired, your pages act on the Second Brain Assistant. Restoring a backup of ' +
+  "this instance that holds your Tapestry Assistant's key repairs it.";
 
 /**
  * The instance's https website — e.g. "https://tapestry.brainstorm.world" — or '' when the instance is
@@ -169,7 +177,8 @@ function sanitizeProfileContent(content) {
  */
 function defaultPublishProfileDeps() {
   return {
-    getAssistantKeys: (pubkey) => getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => getOwnAssistantKeys(pubkey),
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
     getPersonName: (pubkey, options) => getPersonName(pubkey, options),
     describeInstance: () => describeInstance(),
@@ -349,7 +358,9 @@ function defaultStatusDeps() {
   return {
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
     getAdminPubkeys: () => getAdminPubkeys(),
-    getAssistantKeys: (pubkey) => getAssistantKeys(pubkey),
+    // The person's own Tapestry Assistant: the owner's own once they have asked (ADR owner-assistant/0003).
+    getAssistantKeys: (pubkey) => getOwnAssistantKeys(pubkey),
+    hasAskedForOwnAssistant: (pubkey) => hasAskedForOwnAssistant(pubkey),
     getPersonName: (pubkey, options) => getPersonName(pubkey, options),
     describeInstance: () => describeInstance(),
     resolveAssistantProfileState: (options) => resolveAssistantProfileState(options),
@@ -433,6 +444,9 @@ function createAssistantStatusHandler(deps = {}) {
         isOwner,
         isPublicInstance: instance.isPublic,
       };
+      // Whether the owner has asked for a Tapestry Assistant of their own, so the page can offer the ask (ADR
+      // owner-assistant/0003). Until they do, the owner's assistant here is the SBA.
+      if (isOwner) answer.ownAssistantAsked = await d.hasAskedForOwnAssistant(customerPubkey);
       if (wantDefaults) {
         answer.defaults = buildDefaultProfile({ personPubkey: customerPubkey, personName, instance });
         // The NIP-05 the next publish will carry, for the editor's read-only display — on a public
@@ -520,12 +534,13 @@ async function provisionAssistantKeyOnce(pubkey, deps = DEFAULT_PROVISION_DEPS) 
  *
  * Auth: any authenticated session whose pubkey is the owner, an admin, or
  * an active customer. Storage scheme matches customer relay keys (slot is
- * the caller's pubkey), so getAssistantKeys(pubkey) will find it without
- * any extra routing.
+ * the caller's pubkey), so getAssistantKeys(pubkey) will find an admin's or a
+ * customer's without any extra routing.
  *
- * What the Edit Assistant Profile page offers is decided separately, by mayCreateAssistant
- * (ui/src/config/avatarMenuLinks.js): these roles less the Owner, whose assistant is the
- * instance TA and cannot be provisioned here (ADR assistant-profile/0004).
+ * The Owner takes a path of their own: they ask for a Tapestry Assistant of their own, in their own slot,
+ * apart from the instance's SBA, which getOwnAssistantKeys then finds (ADR owner-assistant/0003 Decision 3
+ * and Amendment 1). What the Edit
+ * Assistant Profile page offers is decided separately, by mayCreateAssistant (ui/src/config/avatarMenuLinks.js).
  */
 async function handleProvisionAssistantKey(req, res) {
   try {
@@ -552,6 +567,26 @@ async function handleProvisionAssistantKey(req, res) {
       return res.status(403).json({ success: false, error: 'Only the owner, an admin, or an active customer can provision an Assistant key' });
     }
 
+    // The owner asks for a Tapestry Assistant of their own, in their own slot (ADR owner-assistant/0003 Decision 3):
+    // minted into an empty slot, a key already there adopted, refused once they have one. Only the session's pubkey.
+    // A slot file this instance can't read is never written over: refused, naming no key (Amendment 1).
+    if (isOwner) {
+      const asked = await askForOwnAssistant(sessionPubkey);
+      if (asked.unreadable) {
+        return res.status(409).json({
+          success: false,
+          code: 'owner-key-unreadable',
+          error: OWNER_KEY_UNREADABLE,
+        });
+      }
+      const k = asked.keys || {};
+      if (asked.exists) {
+        return res.status(409).json({ success: false, error: 'Assistant key already exists for this user', pubkey: k.pubkey, npub: k.npub });
+      }
+      console.log(`[assistant] The owner ${asked.adopted ? 'adopted the key in their slot' : 'minted a key'} as their own Tapestry Assistant (${String(k.pubkey).slice(0, 8)})`);
+      return res.json({ success: true, created: !!asked.created, ...(asked.adopted ? { adopted: true } : {}), pubkey: k.pubkey, npub: k.npub });
+    }
+
     // If a key already exists, refuse — re-provisioning would lose the
     // signing identity of every event already signed by the old key. The check
     // and the store run as one step per pubkey, so two tabs can't both pass it.
@@ -566,7 +601,7 @@ async function handleProvisionAssistantKey(req, res) {
     }
     const { keys } = outcome;
 
-    console.log(`[assistant] Provisioned new Assistant key for ${sessionPubkey.slice(0, 8)} (role: ${isAdmin ? 'admin' : isCustomer ? 'customer' : 'owner'})`);
+    console.log(`[assistant] Provisioned new Assistant key for ${sessionPubkey.slice(0, 8)} (role: ${isAdmin ? 'admin' : 'customer'})`);
 
     return res.json({
       success: true,
@@ -594,4 +629,5 @@ module.exports = {
   provisionAssistantKeyOnce,
   handleGetAssistantRoster,
   buildDefaultProfileContent, getInstanceWebsite, isPubliclyReachable, getAssistantPublishRelays,
+  OWNER_KEY_UNREADABLE,
 };

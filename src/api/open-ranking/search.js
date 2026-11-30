@@ -6,8 +6,10 @@
  * deps = { ownerSuffix, searchProfiles(query, limit, ownerSuffix) -> Promise<hit[]> }.
  *
  * Ranking is the instance's GLOBAL (owner) POV: the real searchProfiles calls
- * nostr-search-api directly with sort=wot_rank_<ownerSuffix>:desc (ownerSuffix =
- * getOwnerAssistantPubkey().slice(0,8); the runtime TA helper — never hardcoded).
+ * nostr-search-api directly with sort=wot_rank_<ownerSuffix>:desc. ownerSuffix is the first 8 of
+ * ownerScoresColumnsPubkey(): the owner's own Tapestry Assistant's from the hand-over on, the SBA's
+ * (getOwnerAssistantPubkey(), the runtime helper — never hardcoded) before it (owner-assistant #3, ADR
+ * owner-assistant/0006 decision 5).
  * Personalized search (any provisioned pov) is deferred to Story 3 (worksheet W13).
  */
 
@@ -87,7 +89,13 @@ async function buildSearch(input, deps) {
 
 // Thin Express wrapper: build the real deps, run the orchestrator, apply the triple.
 async function handleSearchPubkeys(req, res) {
-  const ownerSuffix = (getOwnerAssistantPubkey() || '').slice(0, 8) || null;
+  let columns = null;
+  try {
+    columns = await require('../owner-scores').ownerScoresColumnsPubkey();
+  } catch (err) {
+    columns = getOwnerAssistantPubkey();
+  }
+  const ownerSuffix = (columns || '').slice(0, 8) || null;
   const deps = { ownerSuffix, searchProfiles };
   try {
     applyTriple(res, await buildSearch(req.body || {}, deps));

@@ -636,6 +636,20 @@ async function register(app) {
     const assistantScoresApi = require('./assistant/scores');
     app.get('/api/assistant/scores', assistantScoresApi.handleScoresStatus);
     app.post('/api/assistant/scores/recalculate', assistantScoresApi.handleRecalculateScores);
+    // The SBA's own events, from the owner's Settings: owner-only twins of five routes above, each signing as the
+    // instance's Second Brain Assistant whatever the request names (owner-assistant #4, ADR owner-assistant/0004).
+    const sbaApi = require('./sba');
+    app.get('/api/sba/attention', adminApi.requireOwnerOnly, sbaApi.handleSbaAttention);
+    app.get('/api/sba/status', adminApi.requireOwnerOnly, sbaApi.handleSbaStatus);
+    app.post('/api/sba/publish-profile', adminApi.requireOwnerOnly, sbaApi.handleSbaPublishProfile);
+    app.post('/api/sba/outbox-relays/publish', adminApi.requireOwnerOnly, sbaApi.handleSbaPublishRelayList);
+    app.post('/api/sba/duty-menu/publish', adminApi.requireOwnerOnly, sbaApi.handleSbaPublishDutyMenu);
+    app.post('/api/sba/self-map', adminApi.requireOwnerOnly, sbaApi.handleSbaSelfMap);
+    // The owner's scores and their own Tapestry Assistant (owner-assistant #3, ADR owner-assistant/0006): the score run
+    // asks the hand-over which keys sign, on loopback; House Search Defaults reads the status.
+    const ownerScoresApi = require('./owner-scores');
+    app.post('/api/owner-scores/hand-over', ownerScoresApi.handleHandOver);
+    app.get('/api/owner-scores/status', ownerScoresApi.handleStatus);
 
     // ── Owner pubkey (public) ──
     const ownerApi = require('./owner');

@@ -11,7 +11,7 @@
 
 const { execFileSync } = require('child_process');
 const { getConfigFromFile } = require('../../../../utils/config');
-const { getAssistantKeys } = require('../../../../utils/assistantKeys');
+const { getOwnAssistantPubkeyFor } = require('../../../../utils/assistantKeys');
 /**
  * Get information about Kind 10040 events
  * @param {Object} req - Express request object
@@ -94,12 +94,9 @@ async function handleGetKind30382Info(req, res) {
 
     console.log(`Fetching relay keys for: ${customerPubkey.substring(0, 8)}...`);
 
-    let relayPubkey = null;
-    // Get assistant relay keys (unified: owner → TA key, customer → customer relay key)
-    const relayKeys = await getAssistantKeys(customerPubkey);
-    if (relayKeys) {
-      relayPubkey = relayKeys.pubkey;
-    }
+    // The key that signs this person's scores: their own Tapestry Assistant (for the owner who has asked, their own key
+    // rather than the SBA; owner-assistant #3, ADR owner-assistant/0006 decision 6). Its pubkey only.
+    const relayPubkey = await getOwnAssistantPubkeyFor(customerPubkey);
 
     if (!relayPubkey) {
       return res.json({

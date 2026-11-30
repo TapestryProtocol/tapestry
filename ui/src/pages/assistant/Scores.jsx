@@ -28,7 +28,8 @@ export default function ScoresPage() {
   const signedIn = !loading && !!user;
   const signedOut = !loading && !user;
   const viewer = signedIn ? user.pubkey : null;
-  const assistant = signedIn ? user.assistantPubkey || null : null;
+  // The key that signs the viewer's scores: for an owner who has asked, their own Tapestry Assistant (owner-assistant #3).
+  const assistant = signedIn ? user.ownAssistantPubkey || user.assistantPubkey || null : null;
 
   const [answer, setAnswer] = useState(null); // the read's answer; { success: false } when it failed
   const [attempt, setAttempt] = useState(0);

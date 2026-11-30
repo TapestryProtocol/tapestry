@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const ConfigContext = createContext({});
 
@@ -14,6 +14,10 @@ export function ConfigProvider({ children }) {
   // every assistant-authored row: useProfiles has no in-flight dedupe, so asking
   // per row would fire one request per row on first paint (ADR ta-avatar/0001).
   const [ownerProfile, setOwnerProfile] = useState(null);
+  // The owner's own Tapestry Assistant once they have asked for one, else null: never the SBA (taPubkey). It comes
+  // from the same /api/owner/pubkey answer, so every viewer's <Avatar> can tell the two apart (ADR owner-assistant/0005
+  // decision 1). refreshOwnerAssistant() asks again; AuthContext's refreshUser() calls it after the ask.
+  const [ownerOwnAssistantPubkey, setOwnerOwnAssistantPubkey] = useState(null);
   const [aRelays, setARelays] = useState(null);
   // neo4jBrowserUrl flows from /api/status:neo4jBrowserUrl which is computed
   // server-side from BRAINSTORM_NEO4J_BROWSER_URL in /etc/brainstorm.conf
@@ -33,6 +37,7 @@ export function ConfigProvider({ children }) {
       .then(d => {
         if (!d.success) return null;
         setOwnerPubkey(d.pubkey);
+        setOwnerOwnAssistantPubkey(d.ownAssistantPubkey || null);
         return fetch(`/api/profiles?pubkeys=${d.pubkey}`)
           .then(r => r.json())
           .then(p => { if (p.success) setOwnerProfile(p.profiles?.[d.pubkey] || null); });
@@ -50,8 +55,13 @@ export function ConfigProvider({ children }) {
       .catch(() => {});
   }, []);
 
+  const refreshOwnerAssistant = useCallback(() => fetch('/api/owner/pubkey')
+    .then(r => r.json())
+    .then(d => { if (d.success) setOwnerOwnAssistantPubkey(d.ownAssistantPubkey || null); })
+    .catch(() => {}), []);
+
   return (
-    <ConfigContext.Provider value={{ taPubkey, ownerPubkey, ownerProfile, aRelays, neo4jBrowserUrl }}>
+    <ConfigContext.Provider value={{ taPubkey, ownerPubkey, ownerProfile, ownerOwnAssistantPubkey, refreshOwnerAssistant, aRelays, neo4jBrowserUrl }}>
       {children}
     </ConfigContext.Provider>
   );

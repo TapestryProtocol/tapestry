@@ -25,6 +25,26 @@ const ID_RE = new RegExp(ID_PATTERN);
 /** A backup's files, in the order a downloaded archive carries them (Decision 9). */
 const MEMBERS = Object.freeze(['manifest.json', 'admins.json', 'identity/tapestry-assistant.json', 'identity/master-key', 'neo4j.dump']);
 const PAYLOAD = Object.freeze(MEMBERS.filter((m) => m !== 'manifest.json'));
+/**
+ * Files a backup holds only when its manifest names them (ADR owner-assistant/0002 Decision 3): the owner's own
+ * Tapestry Assistant's key, when the owner has one. In an archive each comes right after identity/master-key.
+ */
+const OPTIONAL_MEMBERS = Object.freeze(['identity/owner-assistant.json']);
+/** The payload files this manifest names: the five every backup holds, then the optional ones it carries. */
+function payloadOf(manifest) {
+  const files = (manifest && manifest.files) || {};
+  return [...PAYLOAD, ...OPTIONAL_MEMBERS.filter((m) => files[m])];
+}
+/** Every file of a backup with this manifest, in the order a downloaded archive carries them. */
+function membersOf(manifest) {
+  const files = (manifest && manifest.files) || {};
+  const out = [];
+  for (const m of MEMBERS) {
+    out.push(m);
+    if (m === 'identity/master-key') out.push(...OPTIONAL_MEMBERS.filter((o) => files[o]));
+  }
+  return out;
+}
 const WRITERS = Object.freeze(['stream-consumer', 'tagging-edges-realtime']);
 
 function backupsDir() { return process.env.TAPESTRY_BACKUPS_DIR || DEFAULT_DIR; }
@@ -87,7 +107,12 @@ const MANIFEST_SCHEMA = Object.freeze({
     instance: {
       type: 'object',
       required: ['assistantPubkey', 'ownerPubkey'],
-      properties: { assistantPubkey: { type: 'string', pattern: '^[0-9a-f]{64}$' }, ownerPubkey: { type: 'string' } },
+      properties: {
+        assistantPubkey: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+        ownerPubkey: { type: 'string' },
+        // The owner's own Tapestry Assistant, when the backup carries its key (ADR owner-assistant/0002 Decision 3).
+        ownerAssistantPubkey: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^[0-9a-f]{64}$' }] },
+      },
     },
     admins: {
       type: 'object',
@@ -113,7 +138,7 @@ const MANIFEST_SCHEMA = Object.freeze({
       type: 'object',
       required: [...PAYLOAD],
       additionalProperties: false,
-      properties: Object.fromEntries(PAYLOAD.map((m) => [m, fileEntry])),
+      properties: Object.fromEntries([...PAYLOAD, ...OPTIONAL_MEMBERS].map((m) => [m, fileEntry])),
     },
   },
 });
@@ -148,7 +173,7 @@ function ids() {
 function summaryOf(id, manifest, { assistantPubkey } = {}) {
   const folder = folderOf(id);
   let size = 0;
-  for (const m of MEMBERS) { try { size += fs.statSync(path.join(folder, m)).size; } catch { /* a missing file counts nothing */ } }
+  for (const m of membersOf(manifest)) { try { size += fs.statSync(path.join(folder, m)).size; } catch { /* a missing file counts nothing */ } }
   const received = readJson(path.join(folder, 'received.json'));
   const g = manifest.graph || {};
   const inst = manifest.instance || {};
@@ -379,7 +404,7 @@ function lastMigrateRun(name) {
 }
 
 module.exports = {
-  DEFAULT_DIR, ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, WRITERS, MANIFEST_SCHEMA,
+  DEFAULT_DIR, ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
   backupsDir, ensureDir, runsDir, runFile, runLog, newId, isId, folderOf, writeJson, readJson, hashFile,
   manifestProblem, readManifest, ids, summaryOf, listBackups, latest, count, heldIds,
   lockPath, startTimeOf, pidAlive, inspectLock, acquireLock, updateLock, addHolder, releaseLock, busyMessage, recoverIfStale,

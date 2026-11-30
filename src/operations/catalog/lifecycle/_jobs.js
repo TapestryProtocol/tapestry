@@ -172,11 +172,15 @@ function writeIdentityFiles(folder, ident, admins) {
   fs.mkdirSync(path.join(folder, 'identity'), { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(folder, 'identity', 'tapestry-assistant.json'), ident.keyFile, { mode: 0o600 });
   fs.writeFileSync(path.join(folder, 'identity', 'master-key'), ident.masterKeyFile, { mode: 0o600 });
+  // The owner's own Tapestry Assistant, when there is one (ADR owner-assistant/0002 Decision 3).
+  if (ident.ownerAssistant) fs.writeFileSync(path.join(folder, identity.OWNER_KEY_MEMBER), ident.ownerAssistant.keyFile, { mode: 0o600 });
   fs.writeFileSync(path.join(folder, 'admins.json'), JSON.stringify(admins), { mode: 0o600 });
 }
-async function payloadFiles(folder, dump) {
+async function payloadFiles(folder, dump, ident) {
   const files = { 'neo4j.dump': dump };
-  for (const m of ['admins.json', 'identity/tapestry-assistant.json', 'identity/master-key']) files[m] = await store.hashFile(path.join(folder, m));
+  const named = ['admins.json', 'identity/tapestry-assistant.json', 'identity/master-key'];
+  if (ident && ident.ownerAssistant) named.push(identity.OWNER_KEY_MEMBER);
+  for (const m of named) files[m] = await store.hashFile(path.join(folder, m));
   return files;
 }
 function writeManifest(folder, manifest) {
@@ -234,11 +238,11 @@ async function takeBackup(runId, note, system) {
     const manifest = {
       format: 'tapestry-backup', version: 1, id, takenAt: new Date(offlineFrom).toISOString(),
       note: note || null, reason: 'requested', restoring: null,
-      instance: { assistantPubkey: ident.assistantPubkey, ownerPubkey: identity.ownerPubkey() },
+      instance: { assistantPubkey: ident.assistantPubkey, ownerPubkey: identity.ownerPubkey(), ownerAssistantPubkey: ident.ownerAssistant ? ident.ownerAssistant.pubkey : null },
       admins,
       graph: { neo4jVersion, storeFormat: info.storeFormat, lastCommittedTransaction: info.lastCommittedTransaction, ...pick(before), countsExact, offloadedJsonTags: before.offloadedJsonTags },
       offlineMs,
-      files: await payloadFiles(folder, dump),
+      files: await payloadFiles(folder, dump, ident),
     };
     writeManifest(folder, manifest);
     kept = true;
@@ -316,7 +320,7 @@ async function runRestoreJob(request, system) {
     safetyFolder = store.folderOf(safetyId);
     fs.mkdirSync(safetyFolder, { recursive: true, mode: 0o700 });
     store.updateLock(runId, { safety: safetyId });
-    const ident = await identity.readIdentity();
+    const ident = await identity.readIdentity({ forSafety: true }); // an unreadable owner's key is left out (ADR owner-assistant/0002 Amendment 1)
     const adminsBefore = identity.readAdmins();
     writeIdentityFiles(safetyFolder, ident, adminsBefore);
 
@@ -330,11 +334,11 @@ async function runRestoreJob(request, system) {
     writeManifest(safetyFolder, {
       format: 'tapestry-backup', version: 1, id: safetyId, takenAt: new Date(offlineFrom).toISOString(),
       note: `Safety backup taken before restoring ${id}`, reason: 'before-restore', restoring: id,
-      instance: { assistantPubkey: ident.assistantPubkey, ownerPubkey: identity.ownerPubkey() },
+      instance: { assistantPubkey: ident.assistantPubkey, ownerPubkey: identity.ownerPubkey(), ownerAssistantPubkey: ident.ownerAssistant ? ident.ownerAssistant.pubkey : null },
       admins: adminsBefore,
       graph: { neo4jVersion, storeFormat: info.storeFormat, lastCommittedTransaction: info.lastCommittedTransaction, ...pick(before), countsExact: false, offloadedJsonTags: before.offloadedJsonTags },
       offlineMs: Date.now() - offlineFrom,
-      files: await payloadFiles(safetyFolder, safetyDump),
+      files: await payloadFiles(safetyFolder, safetyDump, ident),
     });
     safetyKept = true;
 
@@ -367,6 +371,7 @@ async function runRestoreJob(request, system) {
     let offlineMs;
     let restored;
     let assistant;
+    let ownerAssistant;
     let adminsAfter;
     let resumed;
     try {
@@ -381,6 +386,8 @@ async function runRestoreJob(request, system) {
       assistant = await identity.restoreIdentity(sourceFolder, source.instance.assistantPubkey);
       assistant.before = ident.assistantPubkey;
       assistant.changed = assistant.before !== assistant.after;
+      step = 'putting the owner\'s own Tapestry Assistant\'s key in place';
+      ownerAssistant = await identity.restoreOwnerAssistant(sourceFolder, source, { safetyId });
       step = 'restoring the admins';
       adminsAfter = identity.restoreAdmins(source.admins.pubkeys);
       step = 'starting the paused writers';
@@ -407,6 +414,7 @@ async function runRestoreJob(request, system) {
     }
     if (match === null) warnings.push(`Backup ${id}'s counts weren't exact when it was taken, so the restore can't confirm them; it confirmed the store's transaction instead.`);
     if (source.instance.ownerPubkey !== instanceOwner) warnings.push(`Backup ${id} was taken with owner ${source.instance.ownerPubkey}; this instance's owner stays ${instanceOwner}, as its launch settings name it.`);
+    warnings.push(...ownerAssistant.warnings);
     if (!source.admins.pubkeys.length) warnings.push('The backup has no admins, so this instance\'s admins are whatever its launch settings name.');
     if (process.env.TA_PUBKEY) warnings.push('TA_PUBKEY is set in this instance\'s environment, and it outranks the restored key until it is removed.');
     if (restored.offloadedJsonTags > 0) warnings.push(OFFLOADED_WARNING(restored.offloadedJsonTags));
@@ -420,6 +428,7 @@ async function runRestoreJob(request, system) {
         counts: { recorded: recordedCounts, restored: pick(restored), exact, match },
       },
       assistant: { before: assistant.before, after: assistant.after, changed: assistant.changed },
+      ownerAssistant: { before: ownerAssistant.before, after: ownerAssistant.after, changed: ownerAssistant.changed, restored: ownerAssistant.restored },
       owner: { backup: source.instance.ownerPubkey, instance: instanceOwner, same: source.instance.ownerPubkey === instanceOwner },
       admins: { before: adminsBefore.pubkeys, after: adminsAfter.pubkeys },
       offlineMs,

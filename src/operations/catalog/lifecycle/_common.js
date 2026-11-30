@@ -112,7 +112,7 @@ async function verifyForRestore(id, system) {
   const problem = store.manifestProblem(manifest, id);
   if (problem) throw damaged(problem);
   const folder = store.folderOf(id);
-  for (const m of store.PAYLOAD) {
+  for (const m of store.payloadOf(manifest)) {
     const p = path.join(folder, m);
     if (!fs.existsSync(p)) throw damaged(`its ${m} is missing`);
     const h = await store.hashFile(p);
@@ -122,6 +122,9 @@ async function verifyForRestore(id, system) {
   if (check.code !== 0) throw damaged(`its neo4j.dump is not an archive the graph database can load (${tail(check.stderr || check.stdout)})`);
   const bytes = Number((String(check.stdout).match(/Bytes:\s*(\d+)/) || [])[1]);
   if (!(await identity.checkIdentity(folder, manifest.instance.assistantPubkey))) throw damaged("its assistant key doesn't decrypt to the assistant its manifest names");
+  if (manifest.files[identity.OWNER_KEY_MEMBER] && !(await identity.checkOwnerAssistant(folder, manifest.instance.ownerAssistantPubkey))) {
+    throw damaged("its owner's own Tapestry Assistant key doesn't decrypt to the key its manifest names");
+  }
   const mine = await system.version();
   const a = parseVersion(manifest.graph.neo4jVersion);
   const b = parseVersion(mine);
