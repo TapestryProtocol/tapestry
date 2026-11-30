@@ -115,3 +115,80 @@
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done` in place. (Not applicable: CHANGES_REQUESTED.)
 - [ ] Completion detection. (Not applicable this round.)
+
+---
+
+## Round 2 — 2026-11-29
+
+**Diff:** `git diff 42dd779f5..HEAD` (commit `c9a1253d3`). It touches AGENTS.md, BIBLE.md, OPERATIONS.md, docs/NORMALIZATION_TOOLING.md, engineering-team/CHANGELOG.md and the story, and adds two ledger rows (`ledger/2026-11-29-claude-md-key-helper-lines-stale.md`, `ledger/2026-11-29-tagging-guide-shows-one-z.md`). Each fix is checked below as a fresh claim, re-derived from the code (roles/reviewer.md step 10), and not taken on the Implementer's word or recognised from round 1's asked change.
+
+### Quality gates (round 2, run by reviewer)
+
+- [x] `npm test`. `npm run gate:status -- --label reviewer-assistant-terms-1-r2`:
+  `20261130T002639Z-96426-5af0 [reviewer-assistant-terms-1-r2] started 2026-11-30T00:26:39.128Z on c9a1253d — FAIL, exit 1, 8981 passed, 55 failed, 659 skipped, 484/484 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`.
+  This is the base `ceeefbc0b`'s set of 9 environmental suites and its counts exactly. **No regression.**
+- [x] `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)` on `c9a1253d3`. L10 holds: the CHANGELOG row moved with AGENTS.md.
+- [x] `node src/firmware/graph-rules.js --check`: the 12 items are current. `git diff --stat 42dd779f5..HEAD -- src ui test setup firmware bin scripts docs/GRAPH_RULES.md` is empty.
+- [x] Budgets: CLAUDE.md is at 190 lines and AGENTS.md at 102.
+- [x] No 64-hex or nsec literal in any added line.
+- [x] Links: AGENTS.md §1's anchor changed again (the heading now spells the term out). No file in the repo links to `AGENTS.md#…`.
+
+### Blocking 1 (BIBLE.md:1270), re-derived
+
+The new sentence, claim by claim:
+
+| Claim | Evidence | Result |
+|---|---|---|
+| `getOwnerAssistantKeys` and `getOwnerAssistantPubkey` return the SBA | `src/utils/assistantKeys.js:221–228` (reads `tapestry-assistant`), `:238–271` | True |
+| The `TA_PUBKEY` environment variable holds its pubkey | `assistantKeys.js:242–244`: `getOwnerAssistantPubkey`'s first source. `src/operations/catalog/lifecycle/_identity.js:38–40`: "The assistant the instance names now: TA_PUBKEY, else … BRAINSTORM_RELAY_PUBKEY". The env var isn't set anywhere in the repo | True |
+| The server's `TA_PUBKEY` constants set from `getOwnerAssistantPubkey()` hold it | Every server-side `TA_PUBKEY` binding (perl scan of `src`, `bin`, `setup`, `scripts`, `firmware`, `docker`): `src/api/profile-tags/index.js:55` (`= getOwnerAssistantPubkey()`), `src/api/trustedList/refreshPinnedTags.js:30` (`= profileTags.TA_PUBKEY`, the same value), `src/algos/nip85/loadScoresIntoMeilisearch.sh:24` (shell var from `getOwnerAssistantPubkey()`), `setup/create_nostr_identity.sh:33` (shell var read from the `tapestry-assistant` record) | True; no server binding is set from anything else |
+| `useConfig().taPubkey` holds it | `ui/src/context/ConfigContext.jsx:30` fetches `/api/assistant/pubkey`, and the UI's own `TA_PUBKEY` names are `const { taPubkey: TA_PUBKEY } = useConfig()` (e.g. `ui/src/pages/concepts/ConceptList.jsx:68`, `ui/src/components/Header.jsx:51`) | True |
+| Under ADR 0015's named exception, the `TA_PUBKEY` literals in `useProfileTags.js` and `publishProfileTag.js`, and event-tags' canonical authority, are a legacy key, not this instance's SBA | `ui/src/hooks/useProfileTags.js:10` and `ui/src/utils/publishProfileTag.js:23` are the only literal `TA_PUBKEY` bindings in the code, and CLAUDE.md:190 names both files. `src/api/event-tags/index.js:37–39` labels `CANONICAL_AUTHORITY` "ADR-0015 legacy literal" | True |
+| The pointer `(CLAUDE.md, "Per-deployment SBA pubkey")` resolves | CLAUDE.md:175 | True |
+
+The sentence no longer claims anything about a bare `taPubkey`, so the SDK parameter that takes `CANONICAL_AUTHORITY` (`src/lib/event-tagging/filters.js:43`) is no longer covered by a false universal. **Resolved.**
+
+§21's SBA entry (BIBLE.md:1759, round-1 non-blocking 1) now reads "such as `getOwnerAssistantPubkey` and `useConfig().taPubkey`, though a few `TA_PUBKEY` constants hold ADR 0015's legacy key instead (§14)". The "few" are the two literals above, and §14 resolves. True. **Addressed.**
+
+### Blocking 2 (first use spelled out), re-derived
+
+The per-file check was re-run: the first line with "SBA" as a word, against the first line with "Second Brain Assistant (SBA)".
+
+| File | First use | Spelled out |
+|---|---|---|
+| BIBLE.md | :8 | :8 |
+| CLAUDE.md | :9 | :9 |
+| AGENTS.md | :7 (§1 heading) | :7. :25 now reads "its **SBA**" |
+| OPERATIONS.md | :570 | :570 ("events signed by the Second Brain Assistant (SBA)") |
+| docs/ARCHITECTURE.md | :138 | :138 |
+| docs/CONFIGURATION.md | :275 | :275 |
+| docs/INTEGRATION_GUIDE_event-tagging-for-external-clients.md | :16 | :16 |
+| docs/NORMALIZATION_TOOLING.md | :63 | :63 |
+| docs/GRAPH_OPERATIONS_CATALOG.md | :86 | none. `<SBA>` appears only in handles (:86, :107), and ADR decision 1 treats it as a placeholder swap (round-1 non-blocking 2) |
+
+**Resolved.** The story's TA-word check still finds only BIBLE.md:8 (the new entry's mention of the retired word, plus the "prior:" entries), BIBLE.md:1759 and CLAUDE.md:175. No new "TA" word came in with the round-2 wording.
+
+### Other round-2 changes
+
+- **Story (Open questions):** "G5.8.a's pull request has opened since, NosFabrica/protocols#19, so the merge hold waits on it." `gh pr view 19 -R NosFabrica/protocols` shows `state: OPEN`, not merged. True.
+- **CHANGELOG row:** it adds "whose heading spells the name out" for AGENTS.md §1, which matches AGENTS.md:7.
+- **Ledger rows:** both match round 1's notes and the code. `getOwnerAssistantPubkey` starts at `assistantKeys.js:238`; the `/api/assistant/pubkey` fetch is at `ConfigContext.jsx:30`; `conceptZTags` and `CANONICAL_AUTHORITY` are where the rows say.
+
+### Round-2 findings
+
+**Blocking:** none.
+
+**Non-blocking:**
+1. **`ledger/2026-11-29-claude-md-key-helper-lines-stale.md`** says "open PR #8 edits the next paragraph". PR #8 edits CLAUDE.md:177, an earlier paragraph in the same section, not the one after the cited bullets (:183–184). Optional wording fix; the row's substance is right.
+2. The round-1 non-blocking notes 3–6 stand as written. Notes 3 and the harness-friction item now have ledger rows.
+3. Once this file is PASS-final, `harness-lint` L1 expects the story's `**Status:**` to be `Done` in the same commit. The session applies that flip, as instructed, and it is not made here.
+4. The coordinator's quoted record `20261130T002027Z-80958-e68d` ran on `42dd779f+dirty`, the round-2 edits before they were committed, not on `c9a1253d`. The reviewer's run above is on the committed tree and is the one this review rests on. Its result is the same.
+
+**Harness friction:** none new.
+
+### On PASS (same commit, applied by the session)
+- [ ] Story `Status` flipped to `Done` in place (not made by this Reviewer, as instructed).
+- [ ] Completion detection: no book file exists for `assistant-terms` (no `engineering-team/audits/assistant-terms/`), and the epic's stories 2–4 are not yet written, so the epic is not complete. Recorded in the chat, not here.
+
+## Round 2 verdict
+**PASS**

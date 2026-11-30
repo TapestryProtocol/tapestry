@@ -1,6 +1,6 @@
 # Story 1: Bring tapestry's core docs in line with the assistant terms
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-11-29
 **Type:** Doc
 
@@ -110,4 +110,4 @@ The owner approved all three on 2026-11-29. G5.8.a's pull request has opened sin
 - Loom task: G5.8.b; waits on G5.8.a
 - ADR: none (docs mode; the ADR above is the decision)
 - Test plan: none (docs mode)
-- Review: (filled in after Review phase)
+- Review: [review](../../reviews/assistant-terms/1-bring-tapestrys-core-docs-in-line-with-the-assistant-terms.md)
