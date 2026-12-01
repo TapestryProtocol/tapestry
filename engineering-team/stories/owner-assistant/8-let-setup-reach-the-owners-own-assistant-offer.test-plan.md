@@ -32,10 +32,11 @@ Two kinds of test:
   - Then the test follows the link: `App.jsx` must route that href to `<SetupCreateAccount />`, and that page, rendered for the same owner, must show the "Get a Tapestry Assistant of my own" button.
 - **W2.** The same for an owner whose slot can't be read (`ownKeyUnreadable: true`). The page the link opens must show the unreadable line (§ Words, word for word), and no ask button.
 - **D1.** For both states, with one and three steps done, step 1 must keep:
-  - class `is-done`;
-  - a done ✓ marker and the done "Done" badge;
+  - a done ✓ marker and the done "Done" badge (each with class `is-done`);
   - "Done: " for screen readers, and never "Not done: ";
   - its label, and the SBA sentence word for word.
+
+  Every test reads a row as done by these marks, not by the row's own class `is-done` (§ Amendment).
 - **D2.**
   - With step 1 done: the progress line reads "1 of 3 complete", and the bar's `aria-valuenow` is 1. The Setup Alert, rendered with the same summary away from `/setup`, reads "· 2 steps left".
   - With all three done: "3 of 3 complete" and "You're all set!", and no Alert.
@@ -81,7 +82,9 @@ A rule the reader can't judge fails the test, and the failure names it. Such a r
 - **A link only before the ask.** W2 fails.
 - **Every done step 1 linked** (after the ask, a customer). U2 and H2 fail.
 - **Every done step linked.** U1, U2 and H2 fail.
-- **The row linked, but the existing `.bs-setup-step.is-done:hover` rule left as it is.** That rule (0,3,0) outranks `.bs-setup-step:hover` (0,2,0), so the linked row answers no hover, and H1 fails.
+- **The row linked, but still carrying its own class `is-done`.** The rule `.bs-setup-step.is-done:hover` (0,3,0) outranks `.bs-setup-step:hover` (0,2,0), so the linked row answers no hover, and H1 fails.
+- **The row linked and keeping `is-done`, with that hover rule narrowed to `div` rows instead.** This suite passes, but the appearance suites fail: `appearance-setting` T1 and T4, and `appearance-setting-light` T1, hold every unscoped rule to their baseline (§ Amendment).
+- **The linked row drawn with a not-done marker.** D1, W1 and W2 fail.
 
 These were checked as mutants of a throwaway fix on 2026-12-01 (§ Verification), and the fix was reverted.
 
@@ -118,15 +121,33 @@ The new tests fail with the current code. Confirmed on 2026-12-01, on `G5.9.h-se
   7 passed, 3 failed
 ```
 
-Mutants of a throwaway fix, each run and then reverted:
+Mutants of a throwaway fix, each run against this suite and the two appearance suites, and then reverted. The first table is the first run, before the amendment. The second is the run after it, with a row read as done by its marks.
 
-| Fix | Result |
+| Fix (first run) | Result |
 |---|---|
 | Index.jsx links step 1's done row for before-ask and unreadable, with the chevron; the stylesheet unchanged | H1 fails: hovered, the row's border colour stays `var(--bsp-line-2, …)` against the not-done row's `var(--bsp-accent-tint-4, …)` |
-| The same, plus `.bs-setup-step.is-done:hover` narrowed to `div.bs-setup-step.is-done:hover` | 10 passed |
+| The same, plus `.bs-setup-step.is-done:hover` narrowed to `div.bs-setup-step.is-done:hover` | 10 passed; not then run against the appearance suites |
 | Step 1 linked whenever it is done | U2 and H2 fail |
 | Every done step linked | U1, U2 and H2 fail |
 | Step 1 linked before the ask only | W2 fails |
+
+| Fix (after the amendment) | This suite | `appearance-setting` · `-light` |
+|---|---|---|
+| The linked row carries `bs-setup-step` without `is-done`, with the chevron; the stylesheet unchanged | 10 passed | 16 · 11 passed |
+| The linked row keeps `is-done`; the stylesheet unchanged | H1 fails | pass |
+| The linked row keeps `is-done`; the hover rule narrowed to `div` rows | 10 passed | T1, T4 · T1 fail |
+| Step 1 linked whenever it is done | U2, H2 fail | pass |
+| Every done step linked | U1, U2, H2 fail | pass |
+| Step 1 linked before the ask only | W2 fails | pass |
+| The linked row drawn with its number for a marker, not a done ✓ | W1, W2, D1 fail | pass |
+
+## Amendment, 2026-12-01 (kicked back from Implementation)
+
+The first run of this plan pinned the fix to a stylesheet change: narrow `.bs-setup-step.is-done:hover` to `div` rows. In Implementation that change failed three regression tests in the appearance book: `appearance-setting` T1 and T4, and `appearance-setting-light` T1. Each holds every unscoped rule in `ui/src/styles.css` to a baseline frozen on 2026-10-31, so any renamed or added unscoped rule fails them. AC-6 needs those suites to pass, and the first run's mutants had not been run against them.
+
+A fix that changes only the page passes every suite. The linked row leaves off its own class `is-done`. In the stylesheet, that class does one thing: `.bs-setup-step.is-done:hover` switches a done card's hover off. Without it, the linked row gets `.bs-setup-step:hover` and `:focus-visible`, as a not-done row does. The done ✓, the done badge and "Done: " still carry `is-done` or say done.
+
+On 2026-12-01 the owner chose the page-only fix over teaching the appearance suites a named exception. So the suite now reads a row as done by its marks: the done ✓, the done "Done" badge and "Done: ". It no longer reads the row's own class. D1 drops its "the row keeps class `is-done`" check; its marks checks stand. Nothing else in the suite changed. Before the implementation it still fails exactly W1, W2 and H1 (7 passed, 3 failed).
 
 **The full gate,** run `20261201T071739Z-94440-affb` (`npm test`, read with `npm run gate:status`): 486/486 suites, 8983 passed, 63 failed, 668 skipped. The failed suites were:
 - **The nine environmental suites** a clean tree fails: `router-stream-limit-on-connect` and eight `operations/export/*`.

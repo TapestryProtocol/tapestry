@@ -22,6 +22,11 @@
  *   H1, H2  the linked row answers hover and keyboard focus as a not-done row does, in both themes; plain done rows
  *           still answer no hover (AC-5)
  *
+ * A row reads done by what it shows (the done ✓, the done badge, "Done: "), not by the row's own class is-done. In the
+ * stylesheet that class only switches a done card's hover off (`.bs-setup-step.is-done:hover`), and the appearance
+ * suites hold every unscoped rule to their baseline, so the fix may leave it off the linked row rather than change the
+ * rule. The owner chose that fix on 2026-12-01; H1 and H2 judge whichever classes the row carries.
+ *
  * EXPECTED NOW (pre-implementation): W1, W2 and H1 FAIL, because step 1's done row is plain text for every viewer. The
  * rest are guards that pin what must not change, and PASS now: D1, D2, D3, U1, U2, U3 and H2.
  */
@@ -170,16 +175,20 @@ function rowsOf(tree) {
     const sr = row ? all(row, (x) => hasClass(x, 'bs-sr-only')).map((x) => text(x)) : [];
     const marker = row && firstWith(row, 'bs-setup-step-marker');
     const badge = row && firstWith(row, 'bs-setup-step-badge');
+    const m = marker ? { text: text(marker).trim(), done: hasClass(marker, 'is-done') } : null;
+    const b = badge ? { text: text(badge).trim(), done: hasClass(badge, 'is-done') } : null;
     return {
       li, row, link,
       href: link ? link.props.href : null,
       linkHoldsRow: !!(link && row && (link === row || all(link, (x) => x === row).length > 0)),
       chevron: !!(li && all(li, (x) => hasClass(x, 'bs-setup-step-chevron')).length),
-      done: !!(row && hasClass(row, 'is-done')),
+      // A row reads done by what it shows: the done ✓, the done "Done" badge and "Done: " for screen readers. Not by
+      // the row's own class is-done, which in the stylesheet only switches the card's hover off (see the header).
+      done: !!(m && m.text === '✓' && m.done && b && b.text === W.doneBadge && b.done && sr.includes(W.doneSr)),
       label: piece('bs-setup-step-label'),
       sentence: piece('bs-setup-step-text'),
-      marker: marker ? { text: text(marker).trim(), done: hasClass(marker, 'is-done') } : null,
-      badge: badge ? { text: text(badge).trim(), done: hasClass(badge, 'is-done') } : null,
+      marker: m,
+      badge: b,
       sr,
     };
   });
@@ -239,7 +248,6 @@ test('D1: for the owner before the ask and with an unreadable slot, step 1 still
       const [r1] = rowsOf(await setupPage(user, done));
       const at = `${label}, ${mix}`;
       if (!r1.row) { wrong.push(`${at}: no step 1 row`); continue; }
-      if (!r1.done) wrong.push(`${at}: the row lost class is-done`);
       if (!r1.marker || r1.marker.text !== '✓' || !r1.marker.done) wrong.push(`${at}: the marker should be a done ✓; got ${show(r1.marker)}`);
       if (!r1.badge || r1.badge.text !== W.doneBadge || !r1.badge.done) wrong.push(`${at}: the badge should be the done "${W.doneBadge}"; got ${show(r1.badge)}`);
       if (!r1.sr.includes(W.doneSr) || r1.sr.includes(W.notDoneSr)) wrong.push(`${at}: the screen-reader prefix should be ${show(W.doneSr)}; got ${show(r1.sr)}`);
