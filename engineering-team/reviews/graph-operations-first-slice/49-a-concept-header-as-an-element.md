@@ -146,3 +146,56 @@ The code follows ADR 0049 and both amendments decision by decision. The gate's f
 
 ## The story's status (same commit)
 - [ ] Not applicable: CHANGES_REQUESTED. The story's status and its link to this review are the session's.
+
+## Round 2
+
+**Date:** 2026-12-01
+**Diff:** `git diff de9650fb6..HEAD`, at `3071cdca5`. Round 1's review commit is `de9650fb6`. The range holds four commits, all docs and ledger:
+- `c84d9bf94`: this file's close-out heading renamed, so harness-lint L1 reads the round-1 verdict right;
+- `ca78b6bc9`: ledger row `2026-10-07-on-pass-heading-reads-as-verdict`, seen again;
+- `965da9103`: the story's `## Deviations`, and ADR 0049 Amendment 2's record of the owner's decision on blocking 2;
+- `3071cdca5`: the owner's decision on blocking 1, Decision 8's accepted text restored, and the ledger row named.
+
+**The gate.** `git diff --name-only bb35c8697 HEAD -- src test` is empty: nothing under `src/` or `test/` has changed since the commit round 1's gate ran on (`20261201T214015Z-91240-8d06`, at `bb35c869`). That gate's account stands, and the full gate wasn't run again. harness-lint was run again after this section was written, since the story, the ADR, the ledger and this file changed (see below).
+
+### Round 1's findings, against the records
+
+- Blocking 2, AC6's two gaps: accepted by the owner as deviations.
+  - The story's `## Deviations` (story `:76–80`) says L1 ran through loopback calls, its external-CLI path HA17's, stack-free, and that L5 wasn't run, its re-run Loom A10.22.c.
+  - Amendment 2's paragraph "The owner's decision on the record" (ADR `:152`) says the same, and names the follow-ups A10.22.b (an imported header never wired into the concept-header concept) and A10.22.c (L5's re-run).
+  - The ADR's status line (`:3`) now reads "with Amendments 1 and 2".
+  - That is what the session reports the owner decided. Resolved.
+- Blocking 1, the `conceptHeader`-key collision: shipped by the owner as a known gap, its fix Loom A10.22.d.
+  - The story's Deviations (`:81`) and Amendment 2's last paragraph (ADR `:154`) describe it as round 1's probe found it. An add merges the given fields into the header's own `conceptHeader` section; a removal deletes that section. AC3 and AC4 don't hold for such a concept.
+  - Both name the fix: refuse such a concept when the node is a header, on add and removal.
+  - Resolved by the owner's decision. The code is unchanged, so the gap is in what ships.
+- Non-blocking 1, taken. Decision 8 (`:78`) and the Consequences' follow-ups (`:86`) again read their text as PR #233 accepted it (compared with `git show 014638fcb`), each with a pointer to Amendment 2 item 2 for the filing under A10.22. The Loom ids are named, in Amendment 2's new paragraph and in the story's Deviations (`:82`).
+- Non-blocking 2, taken. `:134` names ledger row `2026-12-01-scratch-stack-fails-on-stale-image`.
+- Non-blocking 3, taken. The story's Deviations (`:83–86`) log `isHeader`, `MADE_ELSEWHERE_MEMBER` and the corrected way-on wording.
+- Non-blocking 4 and 5 (the stale comments and `when` texts, the test plan's HA21 and L8 text, the seed's comment) are left for later, by the session's choice. Round 1 asked no change for 6 to 9.
+
+### What this review couldn't check
+
+- The owner's two decisions were made in chat. This review checked that the records say what the session reports, not the chat itself. The owner's merge of the pull request is where they stand on the record.
+- Loom A10.22.b, A10.22.c and A10.22.d: this review had no Loom access, so it didn't confirm they exist.
+
+### One new note, no change asked
+
+The gap's warning reaches only the ADR and the story. Amendment 2 says "Until then, don't add a header to, or take one out of, a concept keyed `conceptHeader`". An agent reads the operations' declarations and `/docs`, and those say nothing of it. Until A10.22.d lands, the operations themselves can still damage a header's own definition through such a concept. Whether A10.22.d goes first in the queue, or the declarations carry a caution until then, is the owner's call.
+
+### harness-lint
+
+`bash scripts/harness-lint.sh`, run after this section was written, reports one violation, L1 on story 49: this review now reads as final-passing while the story's status is still Approved. It clears when the session sets the story's Status to Done in the commit that records this round, as workflow 5 asks. Nothing else is reported, L14 included, for the story's, the ADR's or the ledger row's new text.
+
+### The story's status
+
+Not flipped here: the story's `**Status:**` and its link to this review are the session's.
+
+## Round 2 verdict
+**PASS**
+
+Nothing under `src/` or `test/` changed, so round 1's code findings and gate account stand. Both blockers are now settled by the owner's decisions, which the story's Deviations and ADR 0049 Amendment 2 record accurately:
+- AC6's two live-check gaps are accepted deviations, their follow-ups filed;
+- the `conceptHeader`-key collision ships as a known gap, its fix filed as A10.22.d.
+
+With the story as the owner has now bounded it, the diff matches the story, the ADR and the test plan. The remaining notes are non-blocking.

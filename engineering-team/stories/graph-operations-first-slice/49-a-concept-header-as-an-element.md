@@ -1,6 +1,6 @@
 # Story 49: `graph add-to-concept` and `remove-from-concept` take a concept header: one concept made an element of another, with no event
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-01
 **Type:** Feature
 **Loom:** A10.22.a — https://loom.brainstorm.world/t/A10.22.a (from proposal P-171)
