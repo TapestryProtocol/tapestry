@@ -52,6 +52,12 @@
  *   MS24 say.memberMisfit's way on through two or three concepts, called directly with header-shaped objects, since no
  *        seeded call reaches it: each concept by its own label and key, in order, under one set, then update-node with
  *        the named concept's key (a guard of what the code does)
+ *   Story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049; its test plan; the story's own suite
+ *   is header-as-element.test.js):
+ *   HA16 M.keptIn: beside for a firmware concept's header, json-tag for the instance's own other headers, beside for
+ *        another author's (Decision 3)
+ *   HA9b M.firmwareMemberships holds each concept-header existing-node of the manifest's elements, as an edge from the
+ *        parent concept's superset to the header, naming the manifest entry (Decision 4)
  */
 
 const fs = require('fs');
@@ -190,6 +196,14 @@ async function c(name, f) { try { out.cases[name] = { value: await f() }; } catc
       const keptIn = fn(M(), 'keptIn', ${JSON.stringify(MEMBERSHIPS)}, 'Decision 2');
       const o = {};
       for (const n of ['whiskers', 'patch', 'ghosty', 'snowy', 'ace', 'drifter', 'personNode', 'placeholder', 'firmwareRover', 'fwInteger']) o[n] = keptIn(await N.whoseNode(read, k[n]));
+      return o;
+    });
+    // Story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049 Decision 3): keptIn for concept headers.
+    await c('keptInHeaders', async () => {
+      const keptIn = fn(M(), 'keptIn', ${JSON.stringify(MEMBERSHIPS)}, 'Decision 2');
+      const o = {};
+      const at = { beagle: k.beagle, pet: k.pet, jsonDataType: k.jsonDataType, relationship: k.relationship, dog: k.dog, word: k.word, fwConceptHeader: k.fw['concept-header'], fwSet: k.fw.set, relay: k.relay, widget: k.widgets[0] };
+      for (const [n, key] of Object.entries(at)) o[n] = keptIn(await N.whoseNode(read, key));
       return o;
     });
     await c('firmwareMemberships', async () => strings(fn(M(), 'firmwareMemberships', ${JSON.stringify(MEMBERSHIPS)}, 'Decision 11')()));
@@ -750,6 +764,41 @@ test('MS24 [AC8, Amendment 5 items 1 and 2; the review\'s R5-1]: say.memberMisfi
     assert(new RegExp(`update-node[^.]*\\bconcept\\W{0,4}${dog.key}`).test(text),
       `${n} concepts: then update-node, naming the named concept's key, ${dog.key} (Amendment 5, item 2); the words: ${show(text)}`);
     assert(!text.includes('which the set joins'), `${n} concepts: the one-concept wording, "which the set joins", isn't used; the words: ${show(text)}`);
+  }
+});
+
+// ── story graph-operations-first-slice #49: a concept header as an element (ADR graph-operations-first-slice/0049) ──
+const ADR49 = 'ADR graph-operations-first-slice/0049';
+
+test('HA16 [story 49 AC1, ADR 0049 Decision 3]: M.keptIn keeps a firmware concept\'s header beside, as firmware\'s element files are; the instance\'s own other headers stay json-tag, and another author\'s are beside', () => {
+  const v = value('keptInHeaders');
+  const want = {
+    beagle: 'json-tag', pet: 'json-tag',
+    jsonDataType: 'beside', relationship: 'beside', dog: 'beside', word: 'beside', fwConceptHeader: 'beside', fwSet: 'beside',
+    relay: 'beside', widget: 'beside',
+  };
+  for (const [n, kept] of Object.entries(want)) {
+    assert(v[n] === kept, `${n}'s header: ${kept}${kept === 'beside' && !['relay', 'widget'].includes(n) ? ": a firmware concept's header, which a reinstall rebuilds from its definition, so add-to-concept never writes its JSON or tags (" + ADR49 + ' Decision 3)' : ''}; got ${show(v)}`);
+  }
+});
+
+test('HA9b [story 49 AC4, ADR 0049 Decision 4]: M.firmwareMemberships holds firmware\'s own header memberships, each existing-node of the manifest\'s elements whose core-node-type is concept-header, naming the manifest entry', () => {
+  const names = value('firmwareMemberships');
+  // The firmware manifest's elements, read here as install's pass 1c reads them; categoryToSlug as install has it.
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/manifest.json'), 'utf8'));
+  const categoryToSlug = (category) => ({ properties: 'property', sets: 'set' })[category] || category.replace(/s$/, '');
+  const want = [];
+  for (const [category, data] of Object.entries(manifest.elements || {})) {
+    if (Array.isArray(data)) continue;
+    for (const e of data['existing-nodes'] || []) {
+      if (e['core-node-type'] === 'concept-header') want.push({ category, edge: `superset-of:39998:${TA}:${categoryToSlug(category)} node:39998:${TA}:${e.concept}`, concept: e.concept });
+    }
+  }
+  assert(want.length >= 4 && want.some((w) => w.edge.includes(':dog-breed node:') && w.concept === 'irish-setter'), `the premise: the manifest lists header memberships, irish setter's in dog breed among them; got ${show(want)}`);
+  const missing = want.filter((w) => !names.includes(w.edge));
+  assert(missing.length === 0, `each is an edge, from the parent concept's superset (superset-of:<its header>) to the header (node:<its address>), as remove-from-concept's firmware check looks one up (${ADR49} Decision 4); missing ${show(missing.map((w) => w.edge))}`);
+  for (const w of want) {
+    assert(names.some((x) => /manifest/.test(x) && x.includes(w.category) && x.includes(w.concept) && !x.startsWith('superset-of:')), `${w.concept}'s edge says where it comes from: the firmware manifest's elements.${w.category} entry for ${w.concept}, which install's pass 1c wires; got ${show(names.filter((x) => x.includes(w.category)).slice(0, 5))}`);
   }
 });
 

@@ -82,6 +82,11 @@
  *   AT71 with an allowed reference it is added, its section holding it
  *   AT72 the rule runs only when the JSON changes: an element already in the concept, holding a value a link doesn't
  *        allow, put in one of its sets, is added there, not refused
+ *   Re-aimed by story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049; its test plan). The
+ *   story's own tests are in header-as-element.test.js:
+ *   AT20 (Decision 5) before its locks an add may read the node's labels, which never change, and nothing else
+ *   AT33 (Decisions 1 and 7) a concept header is taken as the node, so beagle's, given no description, is refused
+ *        invalid-fields by pet's schema; a superset's made-elsewhere names graph create-concept, never update-concept
  */
 
 const fs = require('fs');
@@ -504,7 +509,7 @@ test('AT19 [AC9, Decisions 1 and 17]: it is listed with its guard, repeatKey, in
 });
 
 // ── Decision 4: the locks ──
-test('AT20 [Decision 4, AC4]: each add locks the node first, then the concept\'s header, before any read; a repeat writes nothing but its locks', async () => {
+test('AT20 [Decision 4, AC4; re-aimed by ADR 0049 Decision 5]: each add locks the node first, then the concept\'s header, before any read but the node\'s labels; a repeat writes nothing but its locks', async () => {
   needDecl();
   const { file, k } = await fresh();
   const from = S.readState(file).log.length;
@@ -514,8 +519,13 @@ test('AT20 [Decision 4, AC4]: each add locks the node first, then the concept\'s
   const txns = transactions(S.readState(file).log, from);
   assert(txns.length === 2 && txns.every((t) => t.end === 'commit'), `one committed transaction for each call; got ${show(txns.map((t) => t.end))}`);
   for (const [t, id] of [[txns[0], 'first'], [txns[1], 'again']]) {
-    const four = t.steps.slice(0, 4);
-    assert(four.length === 4 && four.every((x) => x.call === 'tx.run' && x.kind === 'copies'), `${id}: it starts with two locks, each set and removed, before any read; got ${show(four)}`);
+    // ADR graph-operations-first-slice/0049 Decision 5: before either lock, the operation may read the node's labels,
+    // which never change, to choose the locks' order for a concept header. Nothing else is read before the locks.
+    const firstWrite = t.steps.findIndex((x) => x.call === 'tx.run');
+    const pre = t.steps.slice(0, Math.max(firstWrite, 0));
+    assert(firstWrite >= 0 && pre.length <= 1 && pre.every((x) => x.call === 'tx.read'), `${id}: before its locks it reads at most the node's labels (ADR 0049 Decision 5); got ${show(pre)}`);
+    const four = t.steps.slice(firstWrite, firstWrite + 4);
+    assert(four.length === 4 && four.every((x) => x.call === 'tx.run' && x.kind === 'copies'), `${id}: it starts with two locks, each set and removed, before any other read; got ${show(four)}`);
     const keys = four.map((x) => (Array.isArray(x.keys) ? x.keys.join(',') : null));
     assert(show(keys) === show([k.commandBeagle, k.commandBeagle, k.pet, k.pet]), `${id}: the node's lock, then the concept header's (Decision 4); got ${show(keys)}`);
   }
@@ -1063,12 +1073,17 @@ test('AT32 [AC8, Decision 2]: a tag is refused tag-node: part of a letter, and n
   assert(body.input === 'node' && err(body).length > 20, `tag-node names the input and says why, in words; got ${show(body)}`);
 });
 
-test('AT33 [AC8, Decision 2]: a node another operation looks after is refused made-elsewhere, naming the operation', async () => {
-  const want = { 'men-header': /update-concept/, 'men-superset': /update-concept/, 'men-schema': /set-schema/, 'men-property': /update-property/, 'men-set': /./, 'men-rule': /rulebook/ };
+test('AT33 [AC8, Decision 2; re-aimed by ADR 0049 Decisions 1 and 7]: a node another operation looks after is refused made-elsewhere, naming the operation; a concept header is no longer one', async () => {
+  // Story 49 (ADR graph-operations-first-slice/0049): a concept header is taken as the node (Decision 1), so beagle's
+  // header, given no fields, reaches pet's schema check and is refused there; a superset, a core node, names graph
+  // create-concept, never graph update-concept (Decision 7).
+  const want = { 'men-superset': /graph create-concept/, 'men-schema': /set-schema/, 'men-property': /update-property/, 'men-set': /./, 'men-rule': /rulebook/ };
   for (const [id, op] of Object.entries(want)) {
     const body = await refused(id, 409, 'made-elsewhere');
-    assert(body.input === 'node' && op.test(err(body)), `${id}: made-elsewhere, naming node and the operation (${op}); got ${show(body)}`);
+    assert(body.input === 'node' && op.test(err(body)) && !/update-concept/.test(err(body)), `${id}: made-elsewhere, naming node and the operation (${op}), never graph update-concept (ADR 0049 Decision 7); got ${show(body)}`);
   }
+  const header = await refused('men-header', 400, 'invalid-fields');
+  assert(header.rule === RULE && /pet\.description/.test(err(header)), `beagle's header is taken as the node (ADR 0049 Decision 1), so its section, given no description, is checked as any node's: invalid-fields naming pet.description; got ${show(header)}`);
 });
 
 test('AT34 [AC8, Decision 3]: a concept that names no header is unknown-concept; one keyed word or graphContext is reserved-key; one with no superset no-superset', async () => {
