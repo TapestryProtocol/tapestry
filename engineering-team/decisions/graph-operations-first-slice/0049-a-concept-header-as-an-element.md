@@ -1,6 +1,6 @@
 # ADR 0049: `graph add-to-concept` and `remove-from-concept` take a concept header
 
-**Status:** Proposed
+**Status:** Accepted (pull request TapestryProtocol/tapestry#233 merged, and A10.22.a moved to `adr_accepted`, by the owner on 2026-12-01), with Amendment 1
 **Date:** 2026-12-01
 **Story:** `engineering-team/stories/graph-operations-first-slice/49-a-concept-header-as-an-element.md`
 **Loom:** A10.22.a
@@ -110,3 +110,19 @@ We chose **Option A**. The story binds the operations, and the five gaps it open
 - Changing B's fields on a header in place (update-node), and moving a header between sets (move-element).
 - Firmware pass 1c's own sectionless header memberships, and today's signing `normalize` routes.
 - Anything a person sees.
+
+## Amendment 1 (2026-12-01, at test design; for the owner's approval with the test plan)
+
+The Tester's pushback (test plan, "Open questions and pushback") found one premise wrong and three smaller points.
+
+1. **A header isn't always in the concept-header concept, so the guard judges a header like any node.** Decision 1 said a header can't be left in no concept because it is always an element of the concept-header concept. That is false in two cases. An imported header from another author isn't one until a reinstall's pass 1d½ wires it in. Neither is a header made by today's `POST /api/normalize/create-concept`. The rule `node-has-a-concept`'s guard form skips every node `lookedAfterElsewhere` hits (`src/operations/rules/node-has-a-concept.js:67`), so such a removal passes the guard. remove-from-concept's re-check after the write then rolls it back with a message saying another write interfered, which is false. Decision:
+   - The guard form skips a node only when its hit isn't the concept-header row (`hit && hit.slug !== 'concept-header'`). A removal that would leave a header in no concept but word is refused `last-concept` up front, before any write, with true words.
+   - For a header, the refusal's way on reads: add it to another concept first (`graph add-to-concept`). A firmware reinstall also wires every concept header into the concept-header concept (pass 1d½). It never names `graph delete-node`, which refuses a header.
+   - The guard also stays silent when the node is a header and the concept it names is one `X.madeElsewhere` names: the concept-header concept, a core-node concept, `set`, `property` or `graph-rule`. Guards answer before an operation's own checks (ADR 0028 Amendment 1), so without this, taking a header out of the concept-header concept would be answered `last-concept`, whose way on can't help, instead of Decision 2's `made-elsewhere` naming delete-concept. This is the same principle as ADR 0022 Amendment 2 item 3: the guard leaves to apply what apply refuses with better words. It is one check after `anchorOf` in the guard form.
+   - The check form (no `concept`) is unchanged. It already judges every node, headers included.
+   - The Tester adds a test (HA21): another author's header whose only concept is B, taken out of B, is refused `last-concept` with those words, and nothing changes.
+2. **remove-from-concept's `made-elsewhere` gets a constant of its own.** `M.MADE_ELSEWHERE_REMOVE` is also move-element's published refusal (`move-element.js:183`). move-element still refuses a header and takes no `concept`, so its text stays as it is (HA20 guards it). Decision 2's concept case and Decision 7's wording go into a new `M.MADE_ELSEWHERE_FROM_CONCEPT`, used by remove-from-concept alone. `MADE_ELSEWHERE_ADD` changes as Decision 7 says.
+3. **The option's name.** `theConcept` already declares a local `header`, so the Implementation notes' option is `nodeIsHeader`: `theConcept(read, key, { add, nodeIsHeader })`.
+4. **Noted, no change.**
+   - `irish-setter` and `golden-retriever` have manifest `elements` entries but aren't in `manifest.concepts`. `K.isFirmware` is false for their headers, so Decision 3 keeps them `json-tag`, and a fresh install's pass 1c finds no header for them. Decision 4 still counts their manifest edges (HA9, HA9b). Live check L2 records what an install does.
+   - Moving `categoryToSlug` has no behaviour of its own; the suites that load the installer, and HA9b, cover it.
