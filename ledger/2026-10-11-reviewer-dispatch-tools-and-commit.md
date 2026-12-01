@@ -63,3 +63,12 @@ flip the story's Status in that commit on a passing verdict. The lanes flagged t
 held for any other reason" case. Fix-shape addendum: the role and phase files name the parallel-lane variant. The
 lanes only read; the orchestrator commits the review and makes any Status flip, and the commit message says that it
 did. Ledger `2026-10-28-workflow-truncates-lane-results` is another harness gap from the same run.
+
+**Seen again, 2026-12-01 (review of `tapestry-lmdb-protocol` #1, round 1, harness friction 1): a docs-mode review by a
+fresh reviewer agent, with the independent check.** The dispatch held the commit and the Status flip for the session,
+giving the check as the reason, and the session made the review commit. The 2026-10-13 note covers holding the commit
+until the check is done, and it leaves the commit with the Reviewer. Here the agent never commits, so this is the
+2026-10-28 case again: the role file and the phase file still don't name it. One more thing was seen. The reviewer
+looked for this row in OPEN.md and reported that there was none. The table there is closed, new rows are files under
+`ledger/`, and the review template says only that friction "becomes an OPEN.md row". Fix-shape addendum: the template
+names `ledger/` as the place to look and to file.

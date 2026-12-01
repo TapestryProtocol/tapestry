@@ -176,4 +176,4 @@ Small calls made at Implementation, each inside the ADR's decisions:
 - Book: [tapestry-lmdb-protocol](../../audits/tapestry-lmdb-protocol/book.md)
 - ADR: [tapestry-lmdb-protocol/0001](../../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)
 - Test plan: none (docs mode)
-- Review: (filled in after Review)
+- Review: [reviews/tapestry-lmdb-protocol/1](../../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)
