@@ -74,6 +74,6 @@ None for the owner. For the Architect, not blocking approval:
 - Whether "a node another operation looks after" should keep covering a header for any concept, or only for the concept-header concept and the core-node concepts. AC5 is the outside view either way.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0049-a-concept-header-as-an-element.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
