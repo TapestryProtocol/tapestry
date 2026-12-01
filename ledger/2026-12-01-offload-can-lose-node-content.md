@@ -15,7 +15,7 @@
   - The Dashboard has "Offload N tags", which offloads every inline tag after one confirm prompt (`ui/src/pages/Dashboard.jsx:559–576`, `:695–704`). It shows whenever every addressed node has a tapestryKey and any tag is inline.
 - **How the content is lost.**
   - The store is on no Docker volume and in no backup, so a recreated container loses it (BIBLE §29).
-  - The node's next derive writes over the entry, under the same tapestryKey. It carries the offloaded JSON across only when that JSON has a `word` block (`src/lib/derivers/word.js:61–63`, `:65–77`, `:94`). So a volume and a backup would not be enough.
+  - The node's next derive writes over the entry, under the same tapestryKey. It carries the offloaded JSON across only when that JSON has a `word` block (`src/lib/derivers/word.js:61–63`, `:65–77`, `:94`; `src/lib/derivers/set.js:31–47`, `:104` in the same way). So a volume and a backup would not be enough.
 - **Whose content.** A node whose signed letter is in the instance's own relay still has its JSON there. A node with no letter has it nowhere else, and neither has a node `import nostr` made.
 - **The install guide told operators to click it.** README.md's step 8 said "Click the blue buttons on each line". Story `tapestry-lmdb-protocol` #1 corrected that sentence and made BIBLE §29 say "Don't offload, on any instance". The buttons and the routes are as they were.
 - **Nobody is known to have used it.** Three instances were read on 2026-12-01, and none had an offloaded tag (ADR `tapestry-lmdb-protocol/0001`, fact 6).
