@@ -1,0 +1,112 @@
+# ADR 0049: `graph add-to-concept` and `remove-from-concept` take a concept header
+
+**Status:** Proposed
+**Date:** 2026-12-01
+**Story:** `engineering-team/stories/graph-operations-first-slice/49-a-concept-header-as-an-element.md`
+**Loom:** A10.22.a
+
+## Context
+
+Story 49 asks the two membership operations of ADR 0022 to take a concept header as `node`, so that one concept can be made an element of another with no event: vertical integration by element, in the words of David's glossary (`tapestry glossary entry` "vertical integration", david.tapestry.ninja). Its acceptance criteria are AC1 (add), AC2 (into a set), AC3 (A stays A, and A's elements don't become B's), AC4 (remove), AC5 (what stays refused, with no refusal naming update-concept for a header's memberships) and AC6 (agents, plus a recorded run of what a reinstall, an export, a restore and the derive step do with the link).
+
+**Orientation.** The local stack's graph wasn't reachable, so the concept shapes below come from firmware v1.0.0 (`firmware/versions/v1.0.0/`) and from david.tapestry.ninja's public routes. The Tester and the Implementer re-check them on a scratch stack.
+
+What the code does today:
+
+1. **Where the refusal comes from.** Both operations call `M.theNode` (`src/operations/catalog/graph/_memberships.js:185`), which refuses `made-elsewhere` whenever `X.changedElsewhere` (`_elements.js:135`) finds the node looked after by another operation. A header is found two ways: by its concepts, since every header is an element of the concept-header concept (`CHANGED_ELSEWHERE`'s first row, `_elements.js:109`), or by its labels `ConceptHeader` or `ListHeader` (`CHANGED_BY_LABEL`, `_elements.js:123`). Both rows name `graph update-concept`, which is right for update-node (update-concept changes a header's names) and wrong for a membership. `say.madeElsewhere` words it (`_memberships.js:87`).
+2. **The concept side.** On an add, `M.theConcept(…, { add: true })` (`_memberships.js:214`) refuses a concept whose elements another operation makes (`X.madeElsewhere`, `_elements.js:88`): the concept-header concept and the seven core-node concepts (create-concept), `set`, `property` and `graph-rule`. A removal doesn't run that check, because until now no node it accepted could be an element of those concepts.
+3. **Where a section is kept.** `M.keptIn` (`_memberships.js:174`) keeps a section in the node's own JSON (`json-tag`) for one of the instance's own nodes, firmware's element files aside (`X.firmwareElementOf`), and beside the letter (`tapestryOwnSections`) for every other node. A firmware concept's header is authored by the assistant and is not an element file, so it would count as `json-tag`. That would write a section and tags into a header that a firmware reinstall rebuilds from its definition, against add-to-concept's promise that "firmware's definition is never written".
+4. **A header's JSON is word-wrapper JSON.** create-concept gives a header a `word` block whose `wordTypes` are `word` and `conceptHeader`, and a `conceptHeader` section (`_concepts.js:187–193`). So B's section can sit beside it like any other section. The concept-header schema requires `conceptHeader` and sets no `additionalProperties` (`firmware/versions/v1.0.0/concepts/concept-header/json-schema.json`), so it still fits with a section added. A concept schema is judged against the node's whole tapestryJson (`_schemas.js`, ADR 0020a).
+5. **Firmware already makes headers elements of other concepts.** The firmware manifest's `elements` lists `existing-nodes` with `core-node-type: concept-header`: the headers of `irish-setter` and `golden-retriever` are elements of `dog-breed`, and those of `word` and `image` are elements of `node-type` (`firmware/versions/v1.0.0/manifest.json:453–480`). Install's pass 1c wires each one with today's signing `POST /api/normalize/add-node-as-element`, with no section (`src/firmware/install.js:350–430`). `M.firmwareMemberships` (`_memberships.js:397`) knows element files and the per-concept manifests' `HAS_ELEMENT`, but not this top-level list. So once headers are accepted, remove-from-concept would take out a membership a reinstall makes again.
+6. **Locks.** Each operation locks the node, then the concept's header (`add-to-concept.js:108–109`, `remove-from-concept.js:97–98`; ADR 0022 Decision 4). Until now the node was never a header, so the two locks never crossed. With headers, `add A→B` and `add B→A` at once would take them in opposite orders.
+7. **A rename.** update-concept's `K.renameRows` (`_concepts.js:685`) copies the header's JSON and edits only the paths its own built JSON changes. It keeps every other section, but it leaves another concept's section holding the header's old name and slug, where `X.renamedJson` (`_elements.js:500`) would follow them for an element.
+8. **Walks stop at an element.** Every class-thread read is `header -[IS_THE_CONCEPT_FOR]-> superset -[IS_A_SUPERSET_OF*]-> … -[HAS_ELEMENT]-> element` (`_elements.js:319`, `_enumerations.js:163`). The two mixed walks, the reinstall's prune (`install.js:875`) and today's `normalize` routes (`src/api/normalize/index.js:5804`, `:5911`), follow only `IS_A_SUPERSET_OF|HAS_ELEMENT`. None leaves an element through `IS_THE_CONCEPT_FOR`, so B reaching A's header never reaches A's elements (AC3), and the prune never finds a second way to a header.
+
+## Options considered
+
+### Option A — Let a concept header through the two operations, and close the gaps it opens
+
+`theNode` stops refusing a node whose only reason is that it is a concept header, and says it is one. Everything else the two operations do stays as it is. Five small changes close what a header opens:
+
+- the concept-side check also runs on a removal of a header;
+- firmware's headers are kept beside, like its element files;
+- firmware's own header memberships are known on removal;
+- the two locks are taken in key order when the node is a header;
+- update-concept's rename follows the other sections.
+
+Pros: one way in for every membership, as the story asks. A header gets ADR 0022's tested behaviour (schema check, sets, repeats, author and firmware claims, change entries) without a copy of it. Cons: it widens a write that ADR 0022 kept narrow on purpose, so each place ADR 0022 assumed "a node is never a header" has to be found. The Context lists the five it found.
+
+### Option B — A new pair of operations for vertical integration by element
+
+`graph add-concept-to-concept` and `remove-concept-from-concept`, taking two concept headers and an optional set, with add-to-concept left as it is. Pros: the name matches the glossary, and ADR 0022's operations don't change. Cons: the story names add-to-concept and remove-from-concept (AC1, AC4). The new pair would repeat ADR 0022's section, schema, claim and change-entry logic, about a thousand lines, or would call into it and need the same five changes anyway. Agents would then have two ways in to one `HAS_ELEMENT`.
+
+### Option C — Give the memberships to update-concept
+
+That's where today's refusal points. Pros: it matches the refusal's words. Cons: update-concept changes only the instance's own, non-firmware concepts, so it refuses firmware's and other authors' headers, which story 49 takes. It also has no set, fields, schema check or claim logic, and it is a names write, not a membership write.
+
+## Decision
+
+We chose **Option A**. The story binds the operations, and the five gaps it opens are small, named and testable.
+
+1. **A header is taken as `node`.** `theNode` refuses `made-elsewhere` as before, except when `changedElsewhere`'s hit is the concept-header row (`slug === 'concept-header'`, found by concept or by label). Then it returns the node with `header: true`. Core nodes, JSON schemas, properties, sets, supersets and graph rules stay refused. `lookedAfterElsewhere` is unchanged, so the rule `node-has-a-concept`'s guard still gives a header no finding. A header is always an element of the concept-header concept, and Decision 2 keeps it there, so it can't be left in no concept.
+
+2. **A header is never taken into or out of a concept another operation makes.** On an add, the existing concept-side check refuses the concept-header concept and the core-node concepts. A removal whose node is a header runs the same `X.madeElsewhere(concept.uuid)` check and refuses `made-elsewhere`, naming `concept`. For the concept-header concept, the refusal says a header leaves it only when its concept is deleted (`graph delete-concept`, A10.17, to come). For any other, it names the operation `MADE_ELSEWHERE` gives. remove-from-concept's declaration gains that refusal's sentence.
+
+3. **Firmware's headers are kept beside.** `keptIn` returns `beside` for a firmware concept's header (`K.isFirmware(facts.uuid)`, `_concepts.js:94`), as it does for an element file. So the section goes in `tapestryOwnSections`, the header's json tag and tags stay as firmware made them, and the answer's `keptIn` says `beside`. An instance's own header that isn't firmware's stays `json-tag`: B's section goes in its JSON, its `wordTypes` gains B's key, and it gains a `z` naming B's header (and an `n` naming the set, with `set`), as create-element's tags are. Another author's header is `beside`, as any of their nodes is.
+
+4. **Firmware's own header memberships are firmware's.** `firmwareMemberships` gains a third source: each `existing-nodes` entry of the firmware manifest's `elements` whose `core-node-type` is `concept-header`. That adds the edge `superset-of:39998:<TA>:<parent> node:39998:<TA>:<concept>`, where `<parent>` is the category's concept slug as install derives it (`categoryToSlug`, `src/firmware/install.js:147`). So remove-from-concept refuses taking the irish-setter header out of dog-breed as `firmware-membership`, naming the manifest entry, as it refuses an element file's membership.
+
+5. **Two headers lock in key order.** Before either lock, each operation reads the node's labels. Labels never change, and the read takes no lock. A node labelled `ConceptHeader` or `ListHeader` takes the two locks, the node and the concept's header, in tapestryKey order. Any other node keeps node, then header, as ADR 0022 Decision 4 has it. The order with update-node and delete-node is unchanged, since neither takes a header as its node.
+
+6. **A rename follows the other sections.** `K.renameRows` also follows each section of the header's JSON other than `word` and `conceptHeader` (and never `graphContext`): its `name` where it held the old singular name, and its `slug` where it held the old slug, by the rule `X.renamedJson` applies to an element's sections. Headers kept beside are never renamed by update-concept (it refuses firmware's and other authors' concepts), so only `json-tag` headers are involved. The fields of B's section are never touched.
+
+7. **The words.** `say.madeElsewhere` names, for a core node, `graph create-concept`, which wires a concept's core nodes when it makes the concept, not update-concept. A header no longer reaches it. The two declarations' descriptions and refusals, `MADE_ELSEWHERE_NODE` and `MADE_ELSEWHERE_ADD`, and the operations' rows in `docs/GRAPH_OPERATIONS_CATALOG.md` say that a concept header is taken, kept beside when it is firmware's or another author's, and refused into or out of the concept-header and core-node concepts. Their `/docs` entries and CLI help follow from the declarations.
+
+8. **What happens next is recorded, not fixed (AC6).** After the operations work on a scratch stack, the Implementer runs each of these once on a header made an element of another concept, and writes what happened into this ADR as an amendment:
+   - a firmware reinstall (`POST /api/firmware/install`);
+   - `lifecycle seed-firmware`;
+   - `export nostr` on the header (dry run, then real, to the scratch relay);
+   - a backup restored on a fresh scratch instance;
+   - the derive step's rebuild of the header's tapestryJson.
+
+   Each one does it with the instance's own header, a firmware header, and a header in a set. What to expect, from the code, which the run confirms or corrects:
+   - **Reinstall:** the link stays. Pass 1d links again only `NostrEvent|ListItem` nodes with a `z` naming the concept, which an event-less header isn't, so it neither adds nor needs to. The prune passes touch only firmware concepts' supersets and keep a node's only way in. Pass 1b rewrites a firmware header's json tag, but not `tapestryOwnSections`. Unconfirmed: does `tapestryOwnSections` on a firmware header survive pass 1b, as it survives for an element file (ADR 0022, AC9)?
+   - **`export nostr`:** the instance's own header's letter gains the `z` (and `n`) and B's section in its JSON, the shape today's create-concept `headerTags` already signs. Another author's header is reported `not-own`, and nothing about the membership is sent. Unconfirmed: whether export signs a firmware header, which the assistant authored, again, and whether its letter then carries the section kept beside.
+   - **Restore:** the whole graph comes back, so the link and the sections do too.
+   - **Derive step:** the header's tapestryJson holds B's section, laid over from `tapestryOwnSections` when kept beside.
+
+   Each surface that drops or changes the link is filed as a Loom subtask of A10.22.a. None is fixed in this story (owner, 2026-12-01).
+
+## Consequences
+
+- An agent can build vertical integration by element on an instance, *Irish setter is one of the dog breeds*, through the same operation that files any node. An instance's own concept can join firmware's or another author's concept, and the reverse.
+- A header now has sections besides `conceptHeader`. Readers that take a header's JSON as `{ word, conceptHeader }` keep working, since they read the keys they know. A reader that iterates every section of a header would meet B's section for the first time. This ADR didn't search for one; Decision 8's run and the derive step's tests are where one would show.
+- Firmware's existing header memberships (pass 1c) still have no section for their concept, so they misfit `dog-breed`'s schema, which requires `dogBreed`. add-to-concept on such a header gives it the section, kept beside (ADR 0022's "a node already in the concept whose JSON lacks the section is given it"). Firmware itself still makes them sectionless; that belongs with P-158's diagnosis, not here.
+- Two refusals change their wording, and remove-from-concept gains a `made-elsewhere` case for `concept`. No refusal code is added or removed.
+- Follow-ups: whatever Decision 8's run finds, as subtasks of A10.22.a; opening update-node to a header's other sections (story 49, out of scope); move-element for a header.
+- **Firmware reinstall required?** No. No concept definition changes.
+
+## Implementation notes
+
+- **`src/operations/catalog/graph/_memberships.js`**
+  - `theNode(read, key)`: let a hit whose `slug` is `concept-header` through, returning `{ facts, conceptKeys, headers, header: true }`. Every other hit refuses as now.
+  - `theConcept(read, key, { add, header })`: run the `X.madeElsewhere` check when `add || header`. On a removal, word it with a new `say.madeElsewhereRemove(concept, elsewhere)`: for the concept-header concept, "a header leaves it only with its concept (graph delete-concept, A10.17, to come)"; otherwise the operation `MADE_ELSEWHERE` names.
+  - `keptIn(facts)`: also `beside` when `K.isFirmware(facts.uuid)`. Require `_concepts` lazily, as the file requires firmware.
+  - `firmwareMemberships()`: the third source, (c), the manifest's `elements[category]['existing-nodes']` entries with `core-node-type: 'concept-header'`, into `edges` keyed `superset-of:39998:<TA>:<parentSlug> node:39998:<TA>:<entry.concept>`. Its `what` is "the firmware manifest's elements.<category> entry for <concept>, which install's pass 1c wires". Take `categoryToSlug` from one place: move it from `src/firmware/install.js:147` into `src/api/normalize/firmware.js` and export it, and have install require it from there.
+  - `MADE_ELSEWHERE_NODE` / `MADE_ELSEWHERE_ADD` text, and `say.madeElsewhere` for the core-node slugs (Decision 7).
+- **`add-to-concept.js` / `remove-from-concept.js`**
+  - Before the locks: `MATCH (n:TapestryNode {tapestryKey: $key}) RETURN labels(n) AS labels`. When it holds `ConceptHeader` or `ListHeader`, lock `[key, inputs.concept].sort()` in that order. Otherwise lock as now.
+  - Pass `header` from `theNode` to `theConcept` (remove-from-concept).
+  - Descriptions and `refusals` updated (Decision 7). remove-from-concept's `made-elsewhere` `when` gains the concept case.
+- **`_concepts.js` `renameRows`**: Decision 6, for the `conceptHeader` role only. Reuse `X.renamedJson`'s per-section rule; don't call it on `word`, which `diffPaths` already edits.
+- **`docs/GRAPH_OPERATIONS_CATALOG.md`**: the add-to-concept and remove-from-concept rows (Decision 7).
+- **Tests (Phase 3, the Tester's):** a fake-graph suite for each decision, beside story 22's (`test/operations/graph/add-to-concept*`, `remove-from-concept*`). The scratch-stack check of AC6 and Decision 8 is a live test, as story 22's AC9 was.
+- **Branches:** staging only. Nothing here is a security fix; prod gets it by the usual promotion.
+
+## Out of scope
+
+- Tolerating a section that doesn't fit B's schema (the owner's reconciliation discussion).
+- Fixing anything Decision 8's run finds.
+- Changing B's fields on a header in place (update-node), and moving a header between sets (move-element).
+- Firmware pass 1c's own sectionless header memberships, and today's signing `normalize` routes.
+- Anything a person sees.
