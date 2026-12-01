@@ -46,13 +46,13 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Take a node out of a concept, or out of one of its sets: the owner's claim, never the node's last concept",
   description: [
-    "Takes the node whose tapestryKey is `node` out of `concept`: every `HAS_ELEMENT` into it from the concept's superset, or from a set in the concept's class thread, goes. Given `set`, a set or superset in the concept's class thread, the links into the node from that set and from the sets below it go instead, and the node stays in the concept when the concept still reaches it another way. The node leaves each concept that reached it only through what was taken out, and stays in every other. Nothing is signed or sent anywhere.",
+    "Takes the node whose tapestryKey is `node` out of `concept`: every `HAS_ELEMENT` into it from the concept's superset, or from a set in the concept's class thread, goes. Given `set`, a set or superset in the concept's class thread, the links into the node from that set and from the sets below it go instead, and the node stays in the concept when the concept still reaches it another way. The node leaves each concept that reached it only through what was taken out, and stays in every other. A concept header is taken as the node too: the owner's claim that its concept is an element of another comes out as any other membership does, and its place in the concept-header concept stays. Nothing is signed or sent anywhere.",
     "For each concept it leaves, that concept's section leaves its JSON and its key leaves `wordTypes`; its word block stays. One of this instance's own nodes also loses its `z` tags naming those concepts and its `n` tags naming the sets taken out, so a firmware reinstall doesn't link it again. For any other node only the owner's section goes, kept beside the author's letter in `tapestryOwnSections`: the letter stays as its author wrote it. The marked fields of each concept it leaves come off the node. The change entry keeps each section whole, so a mistaken removal is undone with `graph add-to-concept` and the section's fields.",
-    "It refuses a call that would leave the node an element of no concept but word (the rule `node-has-a-concept`, design D9): add it to another concept first (`graph add-to-concept`), or delete it (`graph delete-node`). It takes out only the owner's claims: a membership another author's letter claims, by a `z` naming the concept or an `n` naming the set (`author-claim`), or one firmware's definition makes (`firmware-membership`), stays, since the next import or a firmware reinstall would make it again. It refuses a call that would also take the node out of a concept it didn't name (`other-concept`), naming that concept; and a tag (`tag-node`), a node another operation looks after (`made-elsewhere`), a concept keyed `word` or `graphContext`, a `set` that isn't one of the concept's, and JSON that can't be read.",
+    "It refuses a call that would leave the node an element of no concept but word (the rule `node-has-a-concept`, design D9): add it to another concept first (`graph add-to-concept`), or delete it (`graph delete-node`); for a concept header, add it to another concept first: a firmware reinstall's pass 1d½ wires one labelled ConceptHeader into the concept-header concept, but not another author's imported header, which is only a ListHeader. It takes out only the owner's claims: a membership another author's letter claims, by a `z` naming the concept or an `n` naming the set (`author-claim`), or one firmware's definition makes (`firmware-membership`), stays, since the next import or a firmware reinstall would make it again. It refuses a call that would also take the node out of a concept it didn't name (`other-concept`), naming that concept; and a tag (`tag-node`), a node another operation looks after (`made-elsewhere`: a core node, a JSON schema, a property, a set or a superset, or a graph rule), a concept header taken out of the concept-header concept, which it leaves only with its concept (`graph delete-concept`, A10.17, to come), or out of another concept whose elements another operation makes (`made-elsewhere`, naming `concept`), a concept keyed `word` or `graphContext`, a `set` that isn't one of the concept's, and JSON that can't be read.",
     "When the concept, or the set, doesn't reach the node, it changes nothing, records nothing and answers `already-removed`. `letters` names the instance's own letters that still state a removed membership: the node's own letter, and each relationship event of the instance's own that names a removed pair, found through the relationship concept. One signed since the last firmware reinstall, as one today's add-to-set has just signed, can be missing until a reinstall wires it into that concept. The node's letter and the derive step's cached copy of its JSON are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
   ].join('\n\n'),
   inputs: {
-    node: N.keyInput("The tapestryKey of the node to take out: any node, one of this instance's own or another author's, a person node, a placeholder or one of firmware's own elements"),
+    node: N.keyInput("The tapestryKey of the node to take out: any node, one of this instance's own or another author's, a person node, a placeholder, one of firmware's own elements, or a concept header"),
     concept: N.keyInput("A concept header's tapestryKey: the concept the node is taken out of"),
     set: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of a set or superset in the concept's class thread to take the node out of, with the sets below it; left out, the concept's superset, so the whole concept" },
   },
@@ -79,7 +79,7 @@ module.exports = {
       },
     },
   },
-  refusals: [M.NOT_INSTALLED_REMOVE, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_REMOVE, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_REMOVE, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, M.OTHER_CONCEPT],
+  refusals: [M.NOT_INSTALLED_REMOVE, M.UNKNOWN_NODE, M.TAG_NODE, M.MADE_ELSEWHERE_FROM_CONCEPT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, M.NO_SUPERSET_REMOVE, X.NOT_A_SET, X.NOT_IN_CLASS_THREAD, M.UNREADABLE_JSON, M.FIRMWARE_MEMBERSHIP, M.AUTHOR_CLAIM, M.OTHER_CONCEPT],
   guards: [{ rule: RULE, items: (inputs) => [{ node: inputs.node, concept: inputs.concept, set: inputs.set }] }],
   repeatKey: ['node', 'concept', 'set'],
 
@@ -93,14 +93,15 @@ module.exports = {
     if (!K.assistant()) throw refusal(M.NOT_INSTALLED_REMOVE.code, M.say.notInstalled());
 
     // 2. The locks (Decision 4): the node, then the concept's header. Two calls on one node go one at a time; the guard
-    // ran before them, so the re-check below judges the node again once the links are gone.
-    await S.lockNode(tx, key);
-    await S.lockNode(tx, inputs.concept);
+    // ran before them, so the re-check below judges the node again once the links are gone. A concept header as the
+    // node takes the two headers' locks in tapestryKey order (ADR 0049 Decision 5).
+    for (const k of await M.lockOrder(read, key, inputs.concept)) await S.lockNode(tx, k);
 
-    // 3. The node, the concept and the anchor (Decisions 2 and 3).
-    const { facts, conceptKeys: before, headers } = await M.theNode(read, key);
+    // 3. The node, the concept and the anchor (Decisions 2 and 3). A concept header is taken, but never out of a concept
+    // whose elements another operation makes (ADR 0049 Decisions 1 and 2).
+    const { facts, conceptKeys: before, headers, isHeader } = await M.theNode(read, key);
     const kept = M.keptIn(facts);
-    const { concept, superset } = await M.theConcept(read, inputs.concept);
+    const { concept, superset } = await M.theConcept(read, inputs.concept, { nodeIsHeader: isHeader });
     const where = await X.whereTo(read, { concept, superset, set: inputs.set });
     const anchor = where.target;
 

@@ -39,7 +39,7 @@ module.exports = {
     const K = require('../catalog/graph/_concepts');
     const M = require('../catalog/graph/_memberships');
     const N = require('../catalog/graph/_nodes');
-    const { RESERVED_KEYS, conceptLabel } = require('../catalog/graph/_elements');
+    const { RESERVED_KEYS, conceptLabel, madeElsewhere } = require('../catalog/graph/_elements');
 
     // The concepts that count, of those keyed: each header's key read once a call.
     const keys = new Map();
@@ -49,6 +49,10 @@ module.exports = {
       return concepts.filter((c) => !RESERVED_KEYS.includes(keys.get(c)));
     };
     const way = 'Add it to another concept first (graph add-to-concept), or delete it (graph delete-node).';
+    // A concept header's way on: delete-node refuses a header. A reinstall's pass 1d½ wires a header labelled
+    // ConceptHeader into the concept-header concept, but not one that is only a ListHeader, as another author's imported
+    // header is (ADR graph-operations-first-slice/0049 Amendment 1, item 1; Amendment 2, item 1).
+    const headerWay = 'Add it to another concept first (graph add-to-concept). A firmware reinstall\'s pass 1d½ wires a header labelled ConceptHeader into the concept-header concept, but not one that is only a ListHeader, as another author\'s imported header is.';
 
     const out = [];
     for (const item of list) {
@@ -63,10 +67,17 @@ module.exports = {
       }
       if (typeof item.concept !== 'string' || !item.concept) continue;
       // A node another operation looks after is apply's to refuse, made-elsewhere, naming that operation: this rule's way
-      // on, add-to-concept or delete-node, refuses such a node too (Amendment 2, item 3).
-      if ((await M.lookedAfterElsewhere(read, facts)).hit) continue;
+      // on, add-to-concept or delete-node, refuses such a node too (Amendment 2, item 3). A concept header isn't one: the
+      // two operations take it, and it need not be in the concept-header concept (an import's, before a reinstall, or
+      // today's normalize create-concept's), so the guard judges it like any node (ADR 0049 Amendment 1, item 1).
+      const { hit } = await M.lookedAfterElsewhere(read, facts);
+      const isHeader = M.isHeaderHit(hit);
+      if (hit && !isHeader) continue;
       const at = await M.anchorOf(read, { concept: item.concept, set: item.set });
       if (!at) continue;
+      // A header taken out of a concept whose elements another operation makes is apply's to refuse, made-elsewhere
+      // naming concept, in better words than this rule's way on (ADR 0049 Decision 2; Amendment 1, item 1).
+      if (isHeader && madeElsewhere(at.concept.uuid)) continue;
       const ways = await M.waysIn(read, { anchor: at.anchor, node: item.node });
       if (!ways.length) continue;
       const left = await counted(M.keysOf(await F.conceptsOfNodes(read, [item.node], { without: ways.map((w) => w.rel) })));
@@ -75,7 +86,7 @@ module.exports = {
       out.push({
         item,
         code: 'last-concept',
-        message: `Taking ${label} out of ${conceptLabel(at.concept)}${from} would leave it an element of no concept but word: no other concept's class thread would reach it, and every node is an element of at least one (design D9). Nothing changed. ${way}`,
+        message: `Taking ${label} out of ${conceptLabel(at.concept)}${from} would leave it an element of no concept but word: no other concept's class thread would reach it, and every node is an element of at least one (design D9). Nothing changed. ${isHeader ? headerWay : way}`,
       });
     }
     return out;

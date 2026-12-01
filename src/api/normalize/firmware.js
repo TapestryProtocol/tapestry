@@ -169,6 +169,22 @@ function getConceptSchema(slug) {
 // ── Elements ─────────────────────────────────────────────────
 
 /**
+ * Convert a manifest category key (plural) to a firmware concept slug (singular).
+ * Handles irregular plurals like "properties" → "property". The install (src/firmware/install.js) and remove-from-concept's
+ * firmware check (ADR graph-operations-first-slice/0049 Decision 4) both read the manifest's categories through it.
+ */
+function categoryToSlug(category) {
+  // Exact overrides for irregular plurals
+  const overrides = {
+    'properties': 'property',
+    'sets': 'set',
+  };
+  if (overrides[category]) return overrides[category];
+  // Default: strip trailing 's'
+  return category.replace(/s$/, '');
+}
+
+/**
  * Load elements for a given category (e.g., 'json-data-types', 'node-types').
  */
 function loadElements(category) {
@@ -270,6 +286,7 @@ module.exports = {
   getConcept,
   allConcepts,
   getConceptSchema,
+  categoryToSlug,
   loadElements,
   conceptUuid,
   conceptSlugFromUuid,
