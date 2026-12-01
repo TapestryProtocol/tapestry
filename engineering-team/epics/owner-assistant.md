@@ -15,7 +15,7 @@ On every instance today, one key is both the owner's personal assistant and the 
 
 ## Stories
 
-Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, and so on. On 2026-11-28 the owner narrowed G5.9.b to the server and session, and split the rest into G5.9.d and G5.9.e (memo 142 on G5.9.b). The same day the owner held main until G5.9.c lands. The docs story, which ADR 0001 calls its story 4, waits as memo 141 on G5.9 and takes the number of its Loom letter when it gets one.
+Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, and so on. On 2026-11-28 the owner narrowed G5.9.b to the server and session, and split the rest into G5.9.d and G5.9.e (memo 142 on G5.9.b). The same day the owner held main until G5.9.c lands. The docs story, which ADR 0001 calls its story 4, waits as memo 141 on G5.9 and takes the number of its Loom letter when it gets one. It became G5.9.g and took 6, its place in this list, so G5.9.f is story 7.
 
 1. Pin the owner's work on their instance to the SBA, and guard the owner's key slot (G5.9.a). Done, on staging.
 2. Mint the owner's own Tapestry Assistant when they ask for one, and route the owner to it (G5.9.b). Done, on staging.
@@ -23,5 +23,6 @@ Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, an
 4. Give the SBA's own events an owner-only page (G5.9.d), in Settings ([story](../stories/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)). Done, on staging.
 5. Say which assistant each screen means, and offer the owner their own in Account Setup (G5.9.e) ([story](../stories/owner-assistant/5-say-which-assistant-each-screen-means.md)). Done, on staging.
 6. Bring tapestry's docs in line (memo 141; after G5.8.b and story 3).
+7. Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish (G5.9.f) ([story](../stories/owner-assistant/7-close-the-sba-pages-review-notes.md)). Done; reaches staging with its PR.
 
 **Main is held:** none of stories 2, 4 and 5 is promoted to main before story 3 has landed.
