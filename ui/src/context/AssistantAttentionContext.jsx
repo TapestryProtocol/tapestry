@@ -25,8 +25,15 @@ import { onEventPublished } from '../utils/nostrPublish';
  * `endpoint` and `assistantPubkey` are optional (owner-assistant #4, ADR owner-assistant/0004 decision 3): the SBA's
  * Settings page mounts a second provider at /api/sba/attention with the SBA's pubkey, so inside it the panels read the
  * SBA's answer. Without them it behaves as described above.
+ *
+ * A provider inside another asks the outer one again on refresh() when both ask about the same assistant
+ * (owner-assistant #7). Before the owner asks for a Tapestry Assistant of their own, the SBA is it: a publish on the
+ * SBA's page then also brings the Assistant Alert and the hub up to date. After the ask the two keys differ, and only
+ * the page's own answer is asked again. The value carries assistantPubkey so an inner provider can tell.
  */
 const AssistantAttentionContext = createContext(null);
+
+const sameKey = (a, b) => typeof a === 'string' && typeof b === 'string' && a !== '' && a.toLowerCase() === b.toLowerCase();
 
 const TAGGING_D_PREFIX = 'profile-tag-';
 const dTagOf = (ev) => {
@@ -36,6 +43,8 @@ const dTagOf = (ev) => {
 
 export function AssistantAttentionProvider({ children, endpoint = '/api/assistant/attention', assistantPubkey: assistantPubkeyProp }) {
   const { user, loading: authLoading } = useAuth();
+  // The provider this one sits inside, if any: the app's, around the SBA's Settings page.
+  const outer = useContext(AssistantAttentionContext);
   const pubkey = user?.pubkey || null;
   const assistantPubkey = (assistantPubkeyProp || user?.ownAssistantPubkey || user?.assistantPubkey) || null;
   const [wanted, setWanted] = useState(false);
@@ -70,10 +79,19 @@ export function AssistantAttentionProvider({ children, endpoint = '/api/assistan
   const phase = !request ? 'idle' : result.request === request ? result.phase : 'checking';
   const answer = phase === 'answered' ? result.answer : null;
   const want = useCallback(() => setWanted(true), []);
+  // This provider's own answer, asked again.
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  // What the provider hands out: its own refresh, and the outer provider's when that one asks about the same
+  // assistant (owner-assistant #7).
+  const outerRefresh = outer && sameKey(outer.assistantPubkey, assistantPubkey) ? outer.refresh : null;
+  const refreshWithOuter = useCallback(() => {
+    refresh();
+    if (outerRefresh) outerRefresh();
+  }, [refresh, outerRefresh]);
 
   // Ask again after each announcement of a tagging by the viewer or their assistant reaching a relay. Every one
-  // counts, even for an event heard before: a later import of it can change what the check reads.
+  // counts, even for an event heard before: a later import of it can change what the check reads. Only this
+  // provider's own answer: an outer provider hears the same announcement itself.
   useEffect(() => onEventPublished((ev) => {
     if (!ev || !pubkey) return;
     // The viewer's own Treasure Map, saved in this app: Scores, Lists and Concepts read it
@@ -86,7 +104,10 @@ export function AssistantAttentionProvider({ children, endpoint = '/api/assistan
     refresh();
   }), [pubkey, assistantPubkey, refresh]);
 
-  const value = useMemo(() => ({ phase, answer, want, refresh }), [phase, answer, want, refresh]);
+  const value = useMemo(
+    () => ({ phase, answer, want, refresh: refreshWithOuter, assistantPubkey }),
+    [phase, answer, want, refreshWithOuter, assistantPubkey],
+  );
 
   return (
     <AssistantAttentionContext.Provider value={value}>

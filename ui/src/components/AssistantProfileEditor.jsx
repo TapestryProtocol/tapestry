@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { stampMyPicture, storeStampedAvatar } from '../utils/stampedAvatar';
 import { useAssistantTarget } from '../context/AssistantTargetContext';
+import { useAssistantAttention } from '../context/AssistantAttentionContext';
 import { useAuth } from '../context/AuthContext';
 import { ownerAssistantState } from '../config/avatarMenuLinks';
 import { WHICH_ASSISTANT_COPY, profileEditorCase } from '../utils/whichAssistant';
@@ -100,6 +101,9 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
   const target = useAssistantTarget();
   const { api } = target;
   const { user } = useAuth();
+  // The page's attention answer (the profile check behind the checklist, the Alert and the hub), asked again after a
+  // publish, as the panels ask after theirs (owner-assistant #7).
+  const attention = useAssistantAttention();
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -266,6 +270,7 @@ export default function AssistantProfileEditor({ customerPubkey, canCreateAssist
       });
       // Reload status so the "currently published" section refreshes
       await loadStatus();
+      attention.refresh();
     } catch (err) {
       setPublishResult({ ok: false, message: err.message });
     } finally {

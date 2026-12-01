@@ -1,6 +1,6 @@
 # Story 7: Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-11-30
 **Type:** Bug
 
@@ -63,6 +63,15 @@ Under Standard, a bug may skip Architecture when the fix is obvious. Three of th
 ## Open questions
 
 None. On 2026-11-30 the owner approved the story with the profile editor's publish in scope (AC-7): today it asks no attention answer again on either page, so after a profile publish the checklist above it, the Alert and the hub stay stale until a reload, on Edit Assistant Profile as well as the SBA tab.
+
+## Deviations
+
+Small judgement calls made in Implementation. None changes ADR 0004's design.
+
+- **The provider asks the one it sits inside, by key.** `AssistantAttentionProvider` reads the enclosing provider through its own context. The `refresh()` it hands out (`refreshWithOuter` in the file) also calls the outer one's when both ask about the same assistant. The value it provides now carries `assistantPubkey` for that comparison; nothing else reads it. Keys compare case-insensitively, and a missing or empty key never matches, so two providers without an assistant never chain.
+- **An announced tagging or Map still asks only the provider's own answer.** The `onEventPublished` listener calls the provider's own `refresh()`, not the chained one. The outer provider hears the same announcement itself, so chaining there would ask it twice. The own one keeps the name `refresh`, so the listener's text is unchanged: `assistant-trusted-content` D1 and `treasure-map-needs-attention` S4 pin it, and failed on the gate's first run when it was renamed.
+- **The editor asks again after its status reload.** `publish()` calls `attention.refresh()` after a successful publish and its `loadStatus()`. A refused publish asks nothing (E4). The editor now calls `useAssistantAttention()`, which marks its provider wanted. That adds no request on Edit Assistant Profile: the Assistant Alert, in the header on every page, already wants the app-wide answer. On the SBA tab the checklist panel already wants the tab's.
+- **Workflow 4's first step, a baseline `npm test` before coding, was not run.** The new tests' failure was shown at Test Design (the test plan's Verification), and the gate ran in full after the change.
 
 ## Linked artifacts
 
