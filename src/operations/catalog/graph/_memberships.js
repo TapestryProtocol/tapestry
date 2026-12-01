@@ -6,13 +6,17 @@
  * from the node's direct links alone.
  *
  *   keptIn(facts)                        where a node's sections are kept: 'json-tag' for one of the instance's own,
- *                                        firmware's own elements aside; 'beside', in tapestryOwnSections, for every other
- *                                        node (Decision 2)
- *   theNode(read, key)                   the node and its concepts; refuses unknown-node, tag-node, made-elsewhere
+ *                                        firmware's own elements and firmware concepts' headers aside; 'beside', in
+ *                                        tapestryOwnSections, for every other node (Decision 2; ADR 0049 Decision 3)
+ *   theNode(read, key)                   the node and its concepts, and whether it is a concept header, which it takes;
+ *                                        refuses unknown-node, tag-node, made-elsewhere (ADR 0049 Decision 1)
+ *   lockOrder(read, key, concept)        the two locks' order: a concept header's in tapestryKey order, any other node's
+ *                                        node first (ADR 0049 Decision 5)
  *   lookedAfterElsewhere(read, facts)    whether another operation looks after the node (X.changedElsewhere), which
  *                                        theNode refuses and the rule's guard leaves to it (Amendment 2, item 3)
- *   theConcept(read, key, { add })       the concept, its header, key and superset; refuses unknown-concept,
- *                                        reserved-key, no-superset and, for an add, made-elsewhere (Decision 3)
+ *   theConcept(read, key, { add, nodeIsHeader })  the concept, its header, key and superset; refuses unknown-concept,
+ *                                        reserved-key, no-superset and, for an add or a header's removal, made-elsewhere
+ *                                        (Decision 3; ADR 0049 Decision 2)
  *   anchorOf(read, { concept, set })     the same, refusing nothing: null where a check would refuse (the rule's guard)
  *   sectionFields(value, facts)          the section's name, slug and fields (Decision 7)
  *   tagsOf(read, key)                    a node's tags, each with its tapestryKey
@@ -54,9 +58,14 @@ const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
 // ── the refusals (Decision 17) ──
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node, or a set, that names no node of the graph (a change entry is not one); the refusal names which input' });
 const TAG_NODE = Object.freeze({ code: 'tag-node', status: 409, when: "A node that is a tag (NostrEventTag): part of a letter, which records no author and is no element of any concept" });
+// move-element's published made-elsewhere, which still refuses a concept header (ADR 0049 Amendment 1, item 2).
 const MADE_ELSEWHERE_NODE = "A node whose memberships another operation looks after, by its concepts or its role labels: a concept header or a core node (graph update-concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation";
-const MADE_ELSEWHERE_ADD = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_NODE}. Also a concept whose elements another operation makes, with wiring a node added here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook)` });
+// add-to-concept's and remove-from-concept's: a concept header is taken, and a core node's memberships are create-concept's
+// (ADR 0049 Decisions 1 and 7).
+const MADE_ELSEWHERE_MEMBER = "A node whose memberships another operation looks after, by its concepts or its role labels: a core node (graph create-concept, which wires a concept's core nodes when it makes the concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation. A concept header isn't one of them: it is taken as the node";
+const MADE_ELSEWHERE_ADD = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept whose elements another operation makes, with wiring a node added here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook)` });
 const MADE_ELSEWHERE_REMOVE = Object.freeze({ code: 'made-elsewhere', status: 409, when: MADE_ELSEWHERE_NODE });
+const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept, A10.17, to come), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
 const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, JSON that isn't an object, or sections kept beside another author's letter (tapestryOwnSections) that aren't JSON of an object; nothing could be checked or changed" });
 const NAME_IN_USE = Object.freeze({ code: 'name-in-use', status: 409, when: "A node whose author is one of the instance's own keys, added to a concept where another of the instance's own elements, its assistant's or its owner's, has the node's name, without regard to case, or sits at the address the name gives: the element create-element would answer for the name; the refusal names it" });
 const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: "A membership firmware's definition makes, by an element file or a concept manifest's HAS_ELEMENT, which a firmware reinstall would make again: it changes through lifecycle seed-firmware (A10.37); the refusal names the part of the definition" });
@@ -67,6 +76,9 @@ const NOT_INSTALLED_ADD = Object.freeze({ code: 'not-installed', status: 409, wh
 const NOT_INSTALLED_REMOVE = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is: the owner's, an author's or firmware's" });
 const NO_SUPERSET_ADD = Object.freeze({ code: 'no-superset', status: 409, when: 'A concept with no superset, so no class thread to put the node in (BIBLE §10, rule 1)' });
 const NO_SUPERSET_REMOVE = Object.freeze({ code: 'no-superset', status: 409, when: 'A concept with no superset, so no class thread that could reach the node, and nothing to take it out of (BIBLE §10, rule 1)' });
+
+/** The core nodes besides the header and the JSON schema, whose memberships graph create-concept wires (ADR 0049 Decision 7). */
+const CORE_NODE_SLUGS = Object.freeze(['primary-property', 'properties-set', 'property-tree-graph', 'concept-graph', 'core-nodes-graph']);
 
 /** "<name>" (<address>), or the key alone, for messages. */
 const labelOf = N.labelOf;
@@ -83,12 +95,27 @@ const say = {
   tagNode(facts) {
     return `${labelOf(facts)} is a tag (NostrEventTag): part of a letter's event, which records no author and is no element of any concept, so no concept is given to it or taken from it. Nothing changed.`;
   },
-  /** made-elsewhere for the node (Amendment 1, item 6): what looks after that kind of node's memberships. */
+  /**
+   * made-elsewhere for the node (Amendment 1, item 6): what looks after that kind of node's memberships. A core node's
+   * are graph create-concept's, which wires them when it makes the concept, not update-concept's, which changes names
+   * (ADR 0049 Decision 7). A concept header never reaches here: theNode takes it (Decision 1).
+   */
   madeElsewhere(label, { slug, operation, what }) {
     if (slug === 'set') return `${label} is ${what}: where a set is in a class thread, the sets and supersets it is directly under, is graph link-set's and unlink-set's, so it isn't put in a concept or taken out of one here. Nothing changed.`;
-    if (slug === 'superset') return `${label} is ${what}, which graph update-concept changes with its concept; graph link-set and unlink-set put it under a parent or take it out from under one. It isn't put in a concept or taken out of one here. Nothing changed.`;
+    if (slug === 'superset') return `${label} is ${what}, which graph create-concept makes and wires with its concept; graph link-set and unlink-set put it under a parent or take it out from under one. It isn't put in a concept or taken out of one here. Nothing changed.`;
     if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and each rule's code by node src/firmware/graph-rules.js, and installed by firmware: its memberships are firmware's, never changed in the graph. Nothing changed.`;
-    return `${label} is ${what}, which ${operation} looks after, with the wiring such a node needs: it isn't put in a concept or taken out of one here. Nothing changed.`;
+    const op = CORE_NODE_SLUGS.includes(slug) ? 'graph create-concept, which wires a concept\'s core nodes when it makes the concept' : operation;
+    return `${label} is ${what}, which ${op} looks after, with the wiring such a node needs: it isn't put in a concept or taken out of one here. Nothing changed.`;
+  },
+  /**
+   * made-elsewhere for the concept, on a removal whose node is a concept header (ADR 0049 Decision 2): a header leaves
+   * the concept-header concept only with its concept, and a concept whose elements another operation makes is that
+   * operation's.
+   */
+  madeElsewhereFromConcept(concept, { slug, operation }) {
+    if (slug === 'concept-header') return `A concept header is an element of ${X.conceptLabel(concept)} for as long as its concept exists: it leaves it only when its concept is deleted (graph delete-concept, A10.17, to come). Nothing changed.`;
+    if (slug === 'graph-rule') return `The elements of ${X.conceptLabel(concept)} are the graph's rules, made from the rulebook and installed by firmware: no concept header is taken out of it here. Nothing changed.`;
+    return `The elements of ${X.conceptLabel(concept)} are made by ${operation}, with the wiring each one needs: no concept header is taken out of it here. Nothing changed.`;
   },
   reservedKey(concept, key) {
     return `${X.conceptLabel(concept)}'s key is ${key}, a key an element's JSON keeps for itself: ${key === 'word' ? "every element is a word through its word block, which stays" : "the derive step writes the graphContext of each element's cached JSON"}. No node is taken out of it here (ADR graph-operations-first-slice/0020 Amendment 1). Nothing changed.`;
@@ -170,25 +197,47 @@ const LETTERS = Object.freeze({
 const nodeOf = (facts) => ({ tapestryKey: facts.key, address: facts.uuid || null, name: facts.name || null });
 
 // ── the node and its concept (Decisions 2 and 3) ──
-/** Where a node's sections are kept (Decision 2). */
+/**
+ * Where a node's sections are kept (Decision 2). Firmware's element files, and firmware concepts' headers, are beside:
+ * a firmware reinstall rebuilds both from their definitions, which an add never writes (ADR 0049 Decision 3).
+ */
 function keptIn(facts) {
-  return facts && facts.own === true && !X.firmwareElementOf(facts.uuid) ? 'json-tag' : 'beside';
+  if (!facts || facts.own !== true || X.firmwareElementOf(facts.uuid)) return 'beside';
+  return K.isFirmware(facts.uuid) ? 'beside' : 'json-tag';
 }
 
 /** The concept keys of conceptsOfNodes' rows, each once, sorted. */
 const keysOf = (rows) => [...new Set(rows.map((r) => r.concept).filter((c) => typeof c === 'string'))].sort();
 
 /**
- * The node keyed `key` → { facts, conceptKeys, headers }: whoseNode's facts, the concepts whose class thread reaches it
- * and their headers. Refuses unknown-node, tag-node and made-elsewhere, naming node.
+ * The node keyed `key` → { facts, conceptKeys, headers, isHeader }: whoseNode's facts, the concepts whose class thread
+ * reaches it, their headers, and whether it is a concept header. Refuses unknown-node, tag-node and made-elsewhere,
+ * naming node. A concept header is taken (ADR 0049 Decision 1): of the nodes another operation looks after, only it.
  */
 async function theNode(read, key) {
   const facts = await N.whoseNode(read, key);
   if (!facts) throw refusal(UNKNOWN_NODE.code, say.unknownNode(key), { input: 'node' });
   if (facts.labels.includes('NostrEventTag')) throw refusal(TAG_NODE.code, say.tagNode(facts), { input: 'node' });
   const { hit, conceptKeys, headers } = await lookedAfterElsewhere(read, facts);
-  if (hit) throw refusal(MADE_ELSEWHERE_REMOVE.code, say.madeElsewhere(labelOf(facts), hit), { input: 'node' });
-  return { facts, conceptKeys, headers };
+  const isHeader = isHeaderHit(hit);
+  if (hit && !isHeader) throw refusal(MADE_ELSEWHERE_REMOVE.code, say.madeElsewhere(labelOf(facts), hit), { input: 'node' });
+  return { facts, conceptKeys, headers, isHeader };
+}
+
+/** Whether changedElsewhere's hit says the node is a concept header, by its concepts or its labels (ADR 0049 Decision 1). */
+const isHeaderHit = (hit) => !!hit && hit.slug === 'concept-header';
+
+/**
+ * The order an add or a removal takes its two locks in (ADR 0049 Decision 5) → [first, second]. A concept header as the
+ * node takes the two headers' locks in tapestryKey order, so add A→B and add B→A can't each hold one and wait for the
+ * other; any other node keeps the node's, then the concept's header's (ADR 0022 Decision 4). It reads only the node's
+ * labels, which never change, and takes no lock.
+ */
+async function lockOrder(read, key, concept) {
+  const [row] = await read('MATCH (n:TapestryNode {tapestryKey: $key}) RETURN labels(n) AS labels', { key });
+  const labels = row && Array.isArray(row.labels) ? row.labels : [];
+  const header = labels.includes('ConceptHeader') || labels.includes('ListHeader');
+  return header ? [key, concept].sort() : [key, concept];
 }
 
 /**
@@ -209,9 +258,12 @@ const keyOf = (header, concept) => (header && typeof header.oKey === 'string' &&
 
 /**
  * The concept keyed `key` → { concept, header, oKey, superset }. Refuses unknown-concept, reserved-key, no-superset
- * and, with `add`, made-elsewhere, naming concept, in that order (Decision 3).
+ * and, with `add`, made-elsewhere, naming concept, in that order (Decision 3). A removal whose node is a concept header
+ * (`nodeIsHeader`) is refused made-elsewhere too, for a concept whose elements another operation makes: the
+ * concept-header concept above all, which a header leaves only with its concept (ADR 0049 Decision 2; Amendment 1,
+ * item 3 for the option's name).
  */
-async function theConcept(read, key, { add = false } = {}) {
+async function theConcept(read, key, { add = false, nodeIsHeader = false } = {}) {
   const concept = await F.conceptOf(read, key);
   if (!concept) throw refusal(F.UNKNOWN_CONCEPT.code, F.say.unknownConcept(key), { input: 'concept' });
   const [header] = await K.headersByKey(read, [concept.key]);
@@ -219,9 +271,10 @@ async function theConcept(read, key, { add = false } = {}) {
   if (X.RESERVED_KEYS.includes(oKey)) throw refusal(X.RESERVED_KEY.code, add ? X.say.reservedKey(concept, oKey) : say.reservedKey(concept, oKey), { input: 'concept' });
   const superset = await S.supersetOf(read, concept.key);
   if (!superset) throw refusal((add ? NO_SUPERSET_ADD : NO_SUPERSET_REMOVE).code, say.noSuperset(concept, { add }), { input: 'concept' });
-  if (add) {
+  if (add || nodeIsHeader) {
     const elsewhere = X.madeElsewhere(concept.uuid);
-    if (elsewhere) throw refusal(MADE_ELSEWHERE_ADD.code, X.say.madeElsewhere(concept, elsewhere), { input: 'concept' });
+    if (elsewhere && add) throw refusal(MADE_ELSEWHERE_ADD.code, X.say.madeElsewhere(concept, elsewhere), { input: 'concept' });
+    if (elsewhere) throw refusal(MADE_ELSEWHERE_FROM_CONCEPT.code, say.madeElsewhereFromConcept(concept, elsewhere), { input: 'concept' });
   }
   if (!oKey) throw new Error(`the concept header ${concept.key} has no key, so a node's JSON has no section to file under it`);
   return { concept, header, oKey, superset };
@@ -449,6 +502,18 @@ function firmwareMemberships() {
       if (!edges.has(k)) edges.set(k, { what: `the concept manifest ${base(c)}/manifest.json, whose HAS_ELEMENT lists ${e.nodeFrom} → ${e.nodeTo}` });
     }
   }
+  // (c) the firmware manifest's elements: each existing-node whose core-node-type is concept-header, a concept's header
+  // that install's pass 1c makes an element of the category's concept (ADR 0049 Decision 4)
+  const categories = isObject(firmware.getManifest().elements) ? firmware.getManifest().elements : {};
+  for (const [category, data] of Object.entries(categories)) {
+    if (!isObject(data) || !Array.isArray(data['existing-nodes'])) continue;
+    const parent = firmware.categoryToSlug(category);
+    for (const e of data['existing-nodes']) {
+      if (!isObject(e) || e['core-node-type'] !== 'concept-header' || typeof e.concept !== 'string' || !e.concept) continue;
+      const k = `superset-of:39998:${ta}:${parent} node:39998:${ta}:${e.concept}`;
+      if (!edges.has(k)) edges.set(k, { what: `the firmware manifest's elements.${category} entry for ${e.concept}, whose header install's pass 1c makes an element of ${parent}` });
+    }
+  }
   firmwareCache = Object.freeze({ elements, edges });
   return firmwareCache;
 }
@@ -546,9 +611,9 @@ async function ownLetters(read, { facts, kept, removed, tags, sections, authors 
 }
 
 module.exports = {
-  UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
+  UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS,
-  say, nodeOf, keysOf, keptIn, theNode, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, tagsOf, jsonOf,
+  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, tagsOf, jsonOf,
   isElementLink, waysIn, reaches, firmwareMemberships, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };
