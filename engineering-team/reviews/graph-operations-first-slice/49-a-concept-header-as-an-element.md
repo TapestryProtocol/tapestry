@@ -144,5 +144,5 @@ The code follows ADR 0049 and both amendments decision by decision. The gate's f
 - a header added to, then taken out of, any concept keyed `conceptHeader` loses its own `conceptHeader` section (blocking 1);
 - AC6's scratch-stack agent run and restore record are missing, with no owner decision letting them go (blocking 2).
 
-## On PASS (same commit)
+## The story's status (same commit)
 - [ ] Not applicable: CHANGES_REQUESTED. The story's status and its link to this review are the session's.
