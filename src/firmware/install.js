@@ -140,20 +140,9 @@ function parseCsvRows(csvText) {
  *
  * Returns a map of slug → { headerUuid, supersetUuid, schemaUuid, ... }
  */
-/**
- * Convert a manifest category key (plural) to a firmware concept slug (singular).
- * Handles irregular plurals like "properties" → "property".
- */
-function categoryToSlug(category) {
-  // Exact overrides for irregular plurals
-  const overrides = {
-    'properties': 'property',
-    'sets': 'set',
-  };
-  if (overrides[category]) return overrides[category];
-  // Default: strip trailing 's'
-  return category.replace(/s$/, '');
-}
+/** A manifest category key (plural) to a firmware concept slug (singular): firmware.categoryToSlug, shared with
+ *  remove-from-concept's firmware check (ADR graph-operations-first-slice/0049 Decision 4). */
+const { categoryToSlug } = firmware;
 
 /**
  * The elements named `name` in the class thread of the concept whose header is at `headerUuid`, found by the header's

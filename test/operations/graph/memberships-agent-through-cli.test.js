@@ -20,6 +20,9 @@
  *       pets, takes it out of lap pets and then out of pet; files another author's Snowy under pet, its letter as it was;
  *       is refused fields that don't fit (invalid-fields), Snowy's membership of beagle, which Snowy's letter claims
  *       (author-claim), and Snoopy's last concept (last-concept); and reads Snoopy's history back, each entry its own
+ *   HA17 (story graph-operations-first-slice #49, AC6; ADR graph-operations-first-slice/0049; its test plan) the agent
+ *       makes beagle's header an element of pet, puts it in lap pets, lists pet's elements, and takes it out again, over
+ *       test/helpers/headerElementGraph.js's seed
  */
 
 const fs = require('fs');
@@ -28,6 +31,7 @@ const { spawn } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const MG = require('../../helpers/membershipGraph');
+const HG = require('../../helpers/headerElementGraph');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent adds and removes memberships through the external CLI');
@@ -159,6 +163,51 @@ test('XM1 [AC9]: the agent adds, repeats, puts in a set and takes out; files ano
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), 'each entry is the agent\'s own');
   const j = C.json(S.readState(file), snoopy);
   assert(!('pet' in j) && j.beagle && show(j.word.wordTypes) === show(['word', 'beagle']), `the graph holds Snoopy in beagle alone, pet's section gone; got ${show(j)}`);
+});
+
+// Story graph-operations-first-slice #49, AC6 (ADR graph-operations-first-slice/0049): "an admin agent with its own key,
+// through the external CLI and with no change to it, makes one concept's header an element of another, puts it in one of
+// the other's sets, lists the other's elements, and takes it out again". Over test/helpers/headerElementGraph.js's seed,
+// where beagle's header is an element of the concept-header concept, as create-concept leaves a header.
+test('HA17 [story 49 AC6]: the agent makes beagle\'s header an element of pet, puts it in lap pets, lists pet\'s elements, and takes it out of the set and then out of pet; nothing else of it changes', async () => {
+  const owner = makeKey();
+  const admin = makeKey();
+  const seed = await HG.seedHeaderElements();
+  const k = seed.keys;
+  const file = seed.file(tmp('memberships-agent-header-graph-'));
+  const before = S.readState(file);
+  const inst = await startInstance(owner, admin, file);
+  const keyFile = path.join(tmp('memberships-agent-header-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
+  const mine = (body) => body && body.success && body.data.change && body.data.change.by.role === 'admin' && body.data.change.by.pubkey === admin.pubkey;
+
+  const added = await cli(['graph', 'add-to-concept', '--node', k.beagle, '--concept', k.pet, '--fields', '{"description":"the beagles, filed as a kind of pet"}'], env);
+  needDecls(added);
+  const a = json(added.stdout);
+  assert(added.code === 0 && mine(a) && a.data.outcome === 'added' && a.data.kept === 'json-tag', `beagle's header is made an element of pet, recorded as the agent's own (AC1, AC6); ${said(added)}`);
+
+  const inSet = await cli(['graph', 'add-to-concept', '--node', k.beagle, '--concept', k.pet, '--set', k.lapPets], env);
+  const s = json(inSet.stdout);
+  assert(inSet.code === 0 && mine(s) && s.data.outcome === 'added' && s.data.set === k.lapPets, `put in lap pets, one of pet's sets (AC2); ${said(inSet)}`);
+
+  const listedRun = await cli(['graph', 'list-elements', '--concept', k.pet, '--pov', 'everyone', '--limit', '200'], env);
+  const l = json(listedRun.stdout);
+  const keys = l && l.success ? l.data.elements.map((e) => e.tapestryKey) : null;
+  assert(listedRun.code === 0 && keys && keys.includes(k.beagle) && !keys.includes(k.rover), `pet's elements list beagle's header, and none of beagle's elements, rover among them (AC3); ${said(listedRun)}`);
+
+  const outOfSet = await cli(['graph', 'remove-from-concept', '--node', k.beagle, '--concept', k.pet, '--set', k.lapPets], env);
+  const o = json(outOfSet.stdout);
+  assert(outOfSet.code === 0 && mine(o) && o.data.outcome === 'removed' && Array.isArray(o.data.left) && o.data.left.length === 0, `taken out of lap pets, still in pet through its superset (AC4); ${said(outOfSet)}`);
+
+  const outOfPet = await cli(['graph', 'remove-from-concept', '--node', k.beagle, '--concept', k.pet], env);
+  const p = json(outOfPet.stdout);
+  assert(outOfPet.code === 0 && mine(p) && p.data.outcome === 'removed' && show((p.data.left || []).map((x) => x.concept)) === show([k.pet]), `taken out of pet (AC4); ${said(outOfPet)}`);
+
+  const after = S.readState(file);
+  assert(show(C.json(after, k.beagle)) === show(C.json(before, k.beagle)) && show(C.tagArrays(after, k.beagle)) === show(C.tagArrays(before, k.beagle)), `beagle's header is as it was: its JSON, its tags; got ${show(C.json(after, k.beagle))}`);
+  assert(show(C.into(after, k.beagle, 'HAS_ELEMENT')) === show([k.conceptHeaderSuperset]), 'and still an element of the concept-header concept alone');
 });
 
 async function runAll() {

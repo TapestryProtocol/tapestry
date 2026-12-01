@@ -1,6 +1,6 @@
 # Story 49: `graph add-to-concept` and `remove-from-concept` take a concept header: one concept made an element of another, with no event
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-01
 **Type:** Feature
 **Loom:** A10.22.a — https://loom.brainstorm.world/t/A10.22.a (from proposal P-171)
@@ -73,7 +73,19 @@ None for the owner. For the Architect, not blocking approval:
 - A header's JSON is word-wrapper JSON already (a `word` block whose `wordTypes` are `word` and `conceptHeader`, and a `conceptHeader` section), so B's section can sit beside its own. What a rename of A through update-concept does to B's section, which holds A's name (AC3).
 - Whether "a node another operation looks after" should keep covering a header for any concept, or only for the concept-header concept and the core-node concepts. AC5 is the outside view either way.
 
+## Deviations
+
+- **AC6's live record has two gaps, accepted by the owner on 2026-12-01 (review round 1, blocking 2).**
+  - **L1** ran on the scratch stack through loopback calls, not through the external CLI with an admin agent's own key. That path is HA17's, run stack-free over the real catalog.
+  - **L5**, a backup restored on a fresh instance, wasn't run. `lifecycle backup` fails on this Mac's seven-month-old image (ledger row `2026-12-01-scratch-stack-fails-on-stale-image`). It is re-run on a current image under Loom A10.22.c.
+- **A known gap, shipped by the owner's decision on 2026-12-01 (review round 1, blocking 1).** A concept keyed `conceptHeader` other than this instance's own concept-header concept, such as another instance's brought in by import, shares a header's own `conceptHeader` section: adding a header to it merges the given fields into the header's own definition, and taking it out deletes that definition (AC3 and AC4 don't hold for such a concept). The fix, refusing such a concept when the node is a header, is Loom A10.22.d.
+- **AC6's follow-ups are filed under Loom A10.22, not A10.22.a,** since Loom makes no subtask of a subtask (ADR 0049 Amendment 2, item 2): A10.22.b, an imported concept header is never wired into the concept-header concept; A10.22.c, L5's re-run.
+- **Implementation choices the ADR left open or named differently.**
+  - `theNode` returns `isHeader`, not Decision 1's `header`.
+  - Its refusal text for add-to-concept and remove-from-concept is a new constant, `MADE_ELSEWHERE_MEMBER`.
+  - Amendment 1's way-on wording was corrected after the live run (Amendment 2, item 1).
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0049-a-concept-header-as-an-element.md`
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- Test plan: `engineering-team/stories/graph-operations-first-slice/49-a-concept-header-as-an-element.test-plan.md`
+- Review: `engineering-team/reviews/graph-operations-first-slice/49-a-concept-header-as-an-element.md`

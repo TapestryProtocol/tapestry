@@ -676,10 +676,14 @@ function identityOf(header, names) {
   };
 }
 
+/** A header's JSON keys that are its own, never another concept's section (ADR 0049 Decision 6). */
+const HEADER_OWN_SECTIONS = Object.freeze(['word', 'conceptHeader', 'graphContext']);
+
 /**
  * What a rename writes (Decision 9): each value the old names made, in a node's name, tapestryValue, `name` and
  * `names` tags, `description` tags and JSON, where the node still holds it, becomes what the new names make. Both builds
  * keep the concept's slugs, keys, labels and addresses, so those never move. A JSON the node can't read is left as it is.
+ * Another concept's section on the header follows too (ADR 0049 Decision 6).
  * → { props: [{ key, props }], tags: [{ key, props }], json: { role → json }, renamed: [roles] }
  */
 function renameRows(facts, d, ta, oldNames, newNames) {
@@ -720,6 +724,14 @@ function renameRows(facts, d, ta, oldNames, newNames) {
       for (const { path, was: w, now: n } of diffPaths(was[role].json, now[role].json)) {
         if (getAt(json, path.slice(0, -1)) === undefined) continue;
         if (same(getAt(json, path), w)) { setAt(json, path, copy(n)); edited = true; }
+      }
+      // A header made an element of another concept holds that concept's section, with the header's name and the slug
+      // it gives: they follow the rename where they still hold the old ones, by the rule an element's sections follow
+      // (X.renamedJson), and its fields stay. word and conceptHeader are diffPaths', above (ADR 0049 Decision 6).
+      if (role === 'conceptHeader' && was[role].name !== now[role].name) {
+        const others = Object.fromEntries(Object.entries(json).filter(([k]) => !HEADER_OWN_SECTIONS.includes(k)));
+        const r = require('./_elements').renamedJson(others, { was: was[role].name, now: now[role].name });
+        for (const k of r.sections) { json[k] = r.json[k]; edited = true; }
       }
       if (edited) { out.json[role] = json; changed = true; }
     }

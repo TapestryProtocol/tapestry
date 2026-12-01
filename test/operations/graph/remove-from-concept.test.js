@@ -45,6 +45,11 @@
  *   Review round 2 (ADR Amendment 3):
  *   RM47 the published description says letters finds the relationship events through the relationship concept, and
  *        one signed since the last reinstall can be missing (item 3)
+ *   Re-aimed by story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049; its test plan). The
+ *   story's own tests are in header-as-element.test.js:
+ *   RM32 (Decisions 1, 2 and 7) beagle's header is taken as the node: out of pet, which doesn't reach it,
+ *        already-removed; firmware's set-concept header out of the concept-header concept is refused made-elsewhere for
+ *        the concept, naming graph delete-concept; a superset's refusal names graph create-concept, never update-concept
  */
 
 const fs = require('fs');
@@ -568,15 +573,23 @@ test('RM31 [AC8, Decision 2]: a node that names no node, or a change entry, is u
   assert(t.input === 'node', `tag-node names the input; got ${show(t)}`);
 });
 
-test('RM32 [AC8, Decision 2, Amendment 2 item 3]: a node another operation looks after is refused made-elsewhere, naming the operation, even when the concept named is its only one but word', async () => {
+test('RM32 [AC8, Decision 2, Amendment 2 item 3; re-aimed by ADR 0049 Decisions 1, 2 and 7]: a node another operation looks after is refused made-elsewhere, naming the operation, even when the concept named is its only one but word; a concept header is no longer one', async () => {
   // men-fw-header and men-walkers-set (review round 1, finding 3): firmware's set-concept header out of the
   // concept-header concept, and walkers out of the set concept. Each is that node's only concept but word, so the guard
   // would answer last-concept, with a way on that leads nowhere; it is silent for such a node (Amendment 2, item 3).
-  const want = { 'men-header': /update-concept/, 'men-superset': /update-concept/, 'men-schema': /set-schema/, 'men-property': /update-property/, 'men-set': /./, 'men-rule': /rulebook/, 'men-fw-header': /update-concept/, 'men-walkers-set': /link-set/ };
+  // Re-aimed by story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049): a concept header is taken
+  // as the node (Decision 1), so men-header, beagle's header out of pet, which doesn't reach it, is already-removed;
+  // men-fw-header, a header out of the concept-header concept, is refused for the concept, naming graph delete-concept
+  // (Decision 2); a superset, a core node, names graph create-concept, never graph update-concept (Decision 7).
+  const want = { 'men-superset': /graph create-concept/, 'men-schema': /set-schema/, 'men-property': /update-property/, 'men-set': /./, 'men-rule': /rulebook/, 'men-walkers-set': /link-set/ };
   for (const [id, op] of Object.entries(want)) {
     const body = await refused(id, 409, 'made-elsewhere');
-    assert(body.input === 'node' && op.test(err(body)), `${id}: made-elsewhere, naming node and the operation (${op}); got ${show(body)}`);
+    assert(body.input === 'node' && op.test(err(body)) && !/update-concept/.test(err(body)), `${id}: made-elsewhere, naming node and the operation (${op}), never graph update-concept (ADR 0049 Decision 7); got ${show(body)}`);
   }
+  const fw = await refused('men-fw-header', 409, 'made-elsewhere');
+  assert(fw.input === 'concept' && /delete-concept/.test(err(fw)) && !/update-concept/.test(err(fw)), `firmware's set-concept header out of the concept-header concept: refused for the concept, since a header leaves it only with its concept (graph delete-concept, A10.17) (ADR 0049 Decision 2); got ${show(fw)}`);
+  const header = (await ref()).a.req('men-header');
+  assert(header.status === 200 && header.body.data.outcome === 'already-removed' && header.body.data.change === null, `beagle's header is taken as the node (ADR 0049 Decision 1); pet doesn't reach it, so already-removed, nothing changed; got ${header.status} ${show(header.body).slice(0, 400)}`);
 });
 
 test('RM33 [AC8, Decision 3]: unknown-concept, reserved-key (even for a node only word reaches) and no-superset', async () => {

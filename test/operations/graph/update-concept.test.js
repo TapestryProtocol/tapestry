@@ -29,6 +29,10 @@
  *        unchanged; UC9 a bad name is refused before the rule reads the graph; UC10 a rename onto a name-keyed name is
  *        refused (the owner's ruling)
  *   (review round 2) UC11 a tag the update can't find when it writes fails the update, which changes nothing
+ *   Story graph-operations-first-slice #49 (ADR graph-operations-first-slice/0049 Decision 6; its test plan), over a seed
+ *   of its own: HA5 teacup's header, made an element of cupboard by add-to-concept, keeps cupboard's section through a
+ *   rename, its name and slug following; HA5b the rename alone, over a header already holding cupboard's section and
+ *   one edited by hand, which stays
  */
 
 const fs = require('fs');
@@ -325,6 +329,73 @@ test('UC7: nothing is signed; callers, the command, the list and /docs', async (
   const line = (child.stdout || '').split('RESULT:')[1];
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${ROUTE}; got ${line}`);
   void dogHouse; void k; void OWNER;
+});
+
+// ── story graph-operations-first-slice #49: a rename of a concept whose header is another concept's element ──
+// ADR graph-operations-first-slice/0049 Decision 6 (story AC3): K.renameRows follows each section of the header's JSON
+// other than word and conceptHeader, as X.renamedJson follows an element's: its name where it held the old singular
+// name, and its slug where it held the slug that name gave. The section's other fields are never touched.
+const ADD = '/api/tapestry/graph/add-to-concept';
+const dtag = require(path.join(ROOT, 'src/lib/dtag.js'));
+let RENAME = null;
+function renameRuns() {
+  if (RENAME) return RENAME;
+  RENAME = (async () => {
+    needDecls();
+    const seed = await C.seedConcepts();
+    const file = seed.file(tmp('update-concept-header-'));
+    const first = runOn(file, [create('teacup', { name: 'teacup', plural: 'teacups' }), create('cupboard', { name: 'cupboard', plural: 'cupboards' }), create('saucer', { name: 'saucer', plural: 'saucers' })]);
+    for (const id of ['teacup', 'cupboard', 'saucer']) {
+      const x = first.req(id);
+      assert(x.status === 200 && x.body.data.outcome === 'created', `the setup's create of ${id} must succeed; got ${x.status} ${show(x.body)}`);
+    }
+    const [teacup, cupboard, saucer] = ['teacup', 'cupboard', 'saucer'].map((id) => first.req(id).body.data.concept);
+    // HA5b's saucer: its header already holds cupboard's section, and a section whose name was edited by hand, and is
+    // an element of cupboard, as add-to-concept would leave it, so the rename is tried on its own.
+    const s = S.readState(file);
+    const header = C.node(s, saucer.conceptHeader);
+    const jsonTag = s.rels.filter((r) => r.from === header.eid && r.type === 'HAS_TAG').map((r) => s.nodes.find((n) => n.eid === r.to)).find((t) => t.props.type === 'json');
+    const json = JSON.parse(jsonTag.props.value);
+    json.word.wordTypes = [...json.word.wordTypes, 'cupboard', 'shelfItem'];
+    json.cupboard = { name: 'saucer', slug: 'saucer', description: 'kept under the teacups' };
+    json.shelfItem = { name: 'Saucer, edited by hand', slug: 'saucer-plate', description: 'a name nobody gave' };
+    jsonTag.props.value = JSON.stringify(json);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: C.node(s, cupboard.nodes.superset).eid, to: header.eid, props: {} });
+    G.writeState(file, s);
+    const before = S.readState(file);
+    const second = runOn(file, [
+      { id: 'add', method: 'POST', url: ADD, caller: 'owner', body: { node: teacup.conceptHeader, concept: cupboard.conceptHeader, fields: { description: 'kept on the top shelf' } } },
+      post('rename-teacup', 'owner', { concept: teacup.conceptHeader, name: 'mug', plural: 'mugs' }),
+      post('rename-saucer', 'owner', { concept: saucer.conceptHeader, name: 'plate', plural: 'plates' }),
+    ]);
+    return { a: second, file, teacup, cupboard, saucer, before };
+  })();
+  return RENAME;
+}
+
+test('HA5 [story 49 AC3, ADR 0049 Decision 6]: after teacup\'s header is made an element of cupboard, update-concept still renames teacup, and cupboard\'s section on its header follows the new name, its other fields as they were', async () => {
+  const { a, file, teacup, cupboard } = await renameRuns();
+  const x = a.req('add');
+  assert(x.status === 200 && x.body.data.outcome === 'added' && x.body.data.kept === 'json-tag', `the path under test ran: teacup's header, made by create-concept with no event, is added to cupboard (story 49 AC1); got ${x.status} ${show(x.body).slice(0, 400)}`);
+  const r = a.req('rename-teacup');
+  assert(r.status === 200 && r.body.data.outcome === 'updated', `update-concept on teacup still works (AC3); got ${r.status} ${show(r.body).slice(0, 400)}`);
+  const g = S.readState(file);
+  const j = C.json(g, teacup.conceptHeader);
+  assert(j.cupboard && show(j.cupboard) === show({ name: 'mug', slug: dtag.slug('mug'), description: 'kept on the top shelf' }), `the header keeps cupboard's section, its name and slug following the new name, its description as given (Decision 6); got ${show(j.cupboard)}`);
+  assert(j.conceptHeader.oNames.singular === 'mug' && j.word.wordTypes.includes('cupboard'), `the rename's own changes are made, and cupboard stays in wordTypes; got ${show({ oNames: j.conceptHeader.oNames, wordTypes: j.word.wordTypes })}`);
+  assert(C.into(g, teacup.conceptHeader, 'HAS_ELEMENT').includes(cupboard.nodes.superset), 'it is still an element of cupboard');
+});
+
+test('HA5b [story 49 AC3, ADR 0049 Decision 6]: a rename follows another concept\'s section on the header that held the old name, and leaves one whose name was edited by hand, and every other field, as it was', async () => {
+  const { a, file, saucer, before } = await renameRuns();
+  const r = a.req('rename-saucer');
+  assert(r.status === 200 && r.body.data.outcome === 'updated', `the path under test ran: saucer is renamed plate; got ${r.status} ${show(r.body).slice(0, 400)}`);
+  const was = C.json(before, saucer.conceptHeader);
+  const j = C.json(S.readState(file), saucer.conceptHeader);
+  assert(j.conceptHeader.oNames.singular === 'plate', `the premise: the rename's own changes are made; got ${show(j.conceptHeader.oNames)}`);
+  assert(show(j.cupboard) === show({ name: 'plate', slug: dtag.slug('plate'), description: 'kept under the teacups' }), `cupboard's section held the old name and the slug it gave: both follow, and its description stays (Decision 6, by X.renamedJson's rule for an element's sections); got ${show(j.cupboard)}`);
+  assert(show(j.shelfItem) === show(was.shelfItem), `a section whose name and slug aren't the old ones is left as it was; got ${show(j.shelfItem)}`);
+  assert(show(j.word.wordTypes) === show(was.word.wordTypes), `wordTypes is as it was; got ${show(j.word.wordTypes)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
