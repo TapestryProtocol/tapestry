@@ -1,6 +1,6 @@
 # Story 7: Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-11-30
 **Type:** Bug
 
@@ -40,7 +40,7 @@ As a maintainer, I want the tests to fail if the SBA's routes ever let a caller 
 - [ ] **AC-4.** Given the owner hasn't asked (their own assistant is the SBA), when a panel on the SBA tab publishes and asks its answer again, then the app-wide answer is asked again too. The Assistant Alert and the My Assistant hub then show the change without a reload.
 - [ ] **AC-5.** Given the owner has asked (their own Tapestry Assistant is another key), when a panel on the SBA tab publishes, then only the tab's own answer is asked again. The app-wide answer is about the other key, so it is not asked.
 - [ ] **AC-6.** On every other page, asking again behaves as today: there is no second answer, and the app-wide one is asked once.
-- [ ] **AC-7.** *(Open question 1.)* A publish from the profile editor asks its page's answer again, as the panels' publishes do. On the SBA tab before the ask, AC-4 then covers it. On Edit Assistant Profile, the Alert catches up there too.
+- [ ] **AC-7.** A publish from the profile editor asks its page's answer again, as the panels' publishes do. On the SBA tab before the ask, AC-4 then covers it. On Edit Assistant Profile, the Alert catches up there too.
 
 **Nothing else changes.**
 - [ ] **AC-8.** The suites that pass today still pass: `npm test` fails only the environmental suites it fails on a clean tree, and the UI builds.
@@ -62,7 +62,7 @@ Under Standard, a bug may skip Architecture when the fix is obvious. Three of th
 
 ## Open questions
 
-1. **Does the profile editor's publish come in (AC-7)?** Today it asks no attention answer again, on either page. So after a profile publish, the checklist above it, the Alert and the hub stay stale until a reload. That's true on Edit Assistant Profile as well as the SBA tab. G5.9.f's "done when" reads "the Alert shows an SBA-tab publish", and the editor is on that tab. Recommended: include it. It's the same small change, and the two pages behave alike afterwards. Without it, AC-7 is dropped and the editor gap becomes a follow-up.
+None. On 2026-11-30 the owner approved the story with the profile editor's publish in scope (AC-7): today it asks no attention answer again on either page, so after a profile publish the checklist above it, the Alert and the hub stay stale until a reload, on Edit Assistant Profile as well as the SBA tab.
 
 ## Linked artifacts
 
