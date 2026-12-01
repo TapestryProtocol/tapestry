@@ -69,5 +69,5 @@ None. On 2026-11-30 the owner approved the story with the profile editor's publi
 - Loom task: G5.9.f (from G5.9.d's review)
 - Review that found these: [4-give-the-sbas-own-events-an-owner-only-page.md](../../reviews/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)
 - Decision: [ADR owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md) (no new ADR; see Why no ADR)
-- Test plan: (filled in after Test Design)
+- Test plan: [7-close-the-sba-pages-review-notes.test-plan.md](./7-close-the-sba-pages-review-notes.test-plan.md)
 - Review: (filled in after Review)

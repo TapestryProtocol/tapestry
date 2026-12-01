@@ -20,9 +20,11 @@
  *   K6      the status route answers about the SBA for the session's pubkey, ignoring the query's customerPubkey
  *   K7      before the ask an SBA route and its My Assistant twin sign with the same key; after it they split (AC-7)
  *   K8      with no SBA key, each route refuses as its My Assistant twin does when it has no key
+ *   K9      a caller's own getAssistantKeys in deps never chooses the key (owner-assistant #7, Loom G5.9.f: mutant M8)
  *   T1..T4  /api/sba/attention: the SBA's pubkey and the four identity actions, by the hub's constants, computed for the
  *           owner as viewer and the SBA as assistant; no identification-tags or Trusted Content entry; a failing check
  *           falls back as the hub's does; no SBA configured, no check runs (ADR 0004 decision 2)
+ *   T5      the viewer is the session's, never the request's (owner-assistant #7, Loom G5.9.f: mutant M16)
  *   H1..H4  attention.js exports identityActionsFor; the hub calls it; the hub's answer keeps all six checks' entries
  *           and its four identity entries are identityActionsFor's (AC-8)
  *   R1..R6  the module's ready handlers reach getOwnerAssistantKeys (getOwnerAssistantPubkey for attention) and no other
@@ -332,6 +334,42 @@ test('K8: with no SBA key on this instance, each route refuses as its My Assista
   assert(wrong.length === 0, wrong.join('; '));
 });
 
+// Added by owner-assistant #7 (Loom G5.9.f): G5.9.d's review left mutant M8 alive (the caller's deps applied over the
+// bound lookup). Today's ready handlers pass no deps; a later caller that does must still get the SBA's key.
+test('K9: a caller\'s own getAssistantKeys in createSbaHandlers\' deps never chooses the key — each publish route still signs as the SBA and the status route answers about it, before and after the ask, and the caller\'s lookup is never asked (story 7 AC-1; ADR 0004 decision 1: the lookup is applied on top of deps)', async () => {
+  const routes = [
+    ['publishProfile', { body: { customerPubkey: OWNER, content: { ...FORM } } }, 0],
+    ['outboxRelays', { body: { relays: [R1] } }, 10002],
+    ['dutyMenu', { body: {} }, 39999],
+    ['selfMap', { body: { on: true } }, 10040],
+    ['status', { query: {} }, null],
+  ];
+  for (const world of ['before', 'after']) {
+    for (const [name, extra, kind] of routes) {
+      await withSba(world, async (mod, lookups) => {
+        const { deps, calls } = sideEffects();
+        const asked = [];
+        // The caller hands in a lookup that answers the owner's own key, whatever it is asked for.
+        const h = handlersOf(mod, { ...deps, getAssistantKeys: async (pk) => { asked.push(pk); return { ...OWN_KEY }; } });
+        const res = response();
+        await quiet(() => h[name]({ session: ownerSession(), query: {}, body: {}, headers: {}, ...extra }, res));
+        const out = { res, calls, lookups };
+        if (kind === null) {
+          const b = res.body || {};
+          assert(res.statusCode === 200 && b.success === true && b.hasRelayKey === true,
+            `${world}: status answers 200 with a key; got ${res.statusCode} ${show(b).slice(0, 300)}`);
+          assert(b.assistantPubkey === SBA_KEY.pubkey, `${world}: status answers about the SBA, not the caller's lookup's key; got ${who(b.assistantPubkey)}`);
+          assert(calls.profileStates.length > 0 && calls.profileStates.every((s) => s.assistantPubkey === SBA_KEY.pubkey),
+            `${world}: the status route looked up the SBA's profile; got ${show(calls.profileStates.map((s) => who(s.assistantPubkey)))}`);
+        } else {
+          assertSignedBySba(`${name}, with a caller's getAssistantKeys in deps`, world, out, kind);
+        }
+        assert(asked.length === 0, `${world}: ${name} asked the caller's getAssistantKeys (${show(asked)}); the SBA's bound lookup must win over deps`);
+      });
+    }
+  }
+});
+
 // ── T: GET /api/sba/attention ───────────────────────────────────────────────────────────────────────────────────────
 
 function hubKeys() {
@@ -396,6 +434,30 @@ test('T4: with no SBA configured, /api/sba/attention answers hasAssistant: false
   assert(out.res.statusCode === 200 && b.success === true && b.signedIn === true && b.hasAssistant === false && show(b.actions) === show({}),
     `want { success: true, signedIn: true, hasAssistant: false, actions: {} }; got ${out.res.statusCode} ${show(b)}`);
   assert(Object.keys(out.calls.checks).length === 0, `no check runs; ran ${show(Object.keys(out.calls.checks))}`);
+});
+
+// Added by owner-assistant #7 (Loom G5.9.f): G5.9.d's review left mutant M16 alive — T1's hostile query never names a
+// viewer, so nothing pinned that the viewer is the session's.
+test('T5: GET /api/sba/attention takes the viewer from the session, never the request — a query or body naming another viewer changes nothing: the Duty Menu and self-Map checks still get the owner, and with no session nothing is checked (story 7 AC-2; ADR 0004 decision 2)', async () => {
+  const hostile = { viewer: CUST, viewerPubkey: CUST, pubkey: CUST, assistantPubkey: OWN_KEY.pubkey, customerPubkey: CUST };
+  for (const world of ['before', 'after']) {
+    const out = await run1(world, 'attention', { session: ownerSession(), query: { ...hostile }, body: { viewer: CUST }, headers: {} });
+    const b = out.res.body || {};
+    const c = out.calls.checks;
+    assert(out.res.statusCode === 200 && b.success === true && b.signedIn === true && b.hasAssistant === true && b.assistantPubkey === SBA_KEY.pubkey,
+      `${world}: the answer is the SBA's, for the signed-in owner; got ${out.res.statusCode} ${show(b).slice(0, 300)}`);
+    assert(c.dutyMenu && c.selfMap, `${world}: the Duty Menu and self-Map checks ran; ran ${show(Object.keys(c))}`);
+    assert(c.dutyMenu.viewer === OWNER && c.selfMap.viewer === OWNER,
+      `${world}: the viewer is the owner's session, not the request's ${show(CUST.slice(0, 8))}…; the Duty Menu check got ${show(c.dutyMenu.viewer)}, the self-Map check ${show(c.selfMap.viewer)}`);
+  }
+  // With no signed-in session, a request that names a viewer is still answered signed out, and nothing is checked.
+  for (const session of [{}, { authenticated: false, pubkey: OWNER }]) {
+    const out = await run1('after', 'attention', { session, query: { ...hostile }, body: { viewer: CUST }, headers: {} });
+    const b = out.res.body || {};
+    assert(out.res.statusCode === 200 && b.success === true && b.signedIn === false,
+      `session ${show(session)}: answered signed out; got ${out.res.statusCode} ${show(b).slice(0, 300)}`);
+    assert(Object.keys(out.calls.checks).length === 0, `session ${show(session)}: no check runs for a viewer the request names; ran ${show(Object.keys(out.calls.checks))}`);
+  }
 });
 
 // ── H: the hub and identityActionsFor ───────────────────────────────────────────────────────────────────────────────

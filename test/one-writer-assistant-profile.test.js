@@ -650,7 +650,7 @@ function filesUnder(dir, re, skip = []) {
 
 // Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decisions 3 and 5): the two pages still post a profile, and
 // nothing else does; each now posts to its assistant target's publishProfile, and each endpoint's string has one home.
-test('W5: in the app, two pages post an assistant\'s profile — the editor and the checklist\'s one-click fixes, each to its assistant target\'s publishProfile; /api/assistant/publish-profile is named only by the target\'s default and /api/sba/publish-profile only by the SBA\'s page; nothing else under ui/src or public/ names either (the April build in public/kg aside: OPEN.md #68, and the server refuses its kind 0)', () => {
+test('W5: in the app, two pages post an assistant\'s profile — the editor and the checklist\'s one-click fixes, each to its assistant target\'s publishProfile, and only they and the two targets that define it name publishProfile; /api/assistant/publish-profile is named only by the target\'s default and /api/sba/publish-profile only by the SBA\'s page; nothing else under ui/src or public/ names either (the April build in public/kg aside: OPEN.md #68, and the server refuses its kind 0)', () => {
   const candidates = [
     ...filesUnder(UI_SRC, /\.(jsx?|mjs)$/),
     ...filesUnder(PUBLIC_DIR, /\.(html?|jsx?|mjs)$/, [path.join(PUBLIC_DIR, 'kg')]),
@@ -665,6 +665,16 @@ test('W5: in the app, two pages post an assistant\'s profile — the editor and 
     `the own target's default is the one home of /api/assistant/publish-profile (ADR owner-assistant/0004 decision 3) — named by ${j(naming('/api/assistant/publish-profile'))}`);
   assert(j(naming('/api/sba/publish-profile')) === j([rel(SBA_PAGE)]),
     `the SBA's page is the one home of /api/sba/publish-profile (ADR owner-assistant/0004 decision 5) — named by ${j(naming('/api/sba/publish-profile'))}`);
+  // Tightened by owner-assistant #7 (Loom G5.9.f): finding a poster by fetch(…publishProfile…) missed a file that copies
+  // a target's publishProfile into a variable with another name before fetching. So the files that may name it at all
+  // are named: the two that define where a profile is posted, and the two posters. (publishProfileTag… isn't it.)
+  const definers = [rel(TARGET), rel(SBA_PAGE)].sort();
+  const namers = candidates.filter((f) => /\bpublishProfile\b/.test(srcOf(f))).map(rel).sort();
+  assert(j(namers) === j([...allowed, ...definers].sort()),
+    `story 7 AC-3 — only the two posters (${j(allowed)}) and the two targets (${j(definers)}) may name publishProfile; a file that reads it can post a profile — named by ${j(namers)}`);
+  const definedIn = candidates.filter((f) => /\bpublishProfile\s*:/.test(srcOf(f))).map(rel).sort();
+  assert(j(definedIn) === j(definers),
+    `story 7 AC-3 — only the own target's default and the SBA's page define publishProfile — defined in ${j(definedIn)}`);
 });
 
 // Re-aimed by owner-assistant #4 (ADR owner-assistant/0004 decision 3): publish() posts to the target's publishProfile,
