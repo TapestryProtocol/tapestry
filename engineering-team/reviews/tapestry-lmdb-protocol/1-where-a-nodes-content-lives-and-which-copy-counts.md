@@ -251,3 +251,188 @@ Not applicable in this round.
 ## Verdict
 
 **CHANGES_REQUESTED**
+
+---
+
+## Round 2 — 2026-12-01
+
+**Diff:** `git diff 16da4c653..HEAD` (commits `84618be38`, the changes round 1 asked for, with Amendment 2 of ADR 0001; `9aa137cae`, two sentences made exact). HEAD `9aa137cae`. 13 files, all `.md`.
+**How it was done:** each fix is checked as a fresh claim, re-derived from commands (roles/reviewer.md, step 10), the wording this review asked for included. Two phrases that came from this review did not survive that: blocking 1 and non-blocking 1 below.
+**Line numbers** in this section are at `9aa137cae`. In BIBLE.md, the lines after `:2053` are five lower than in round 1.
+**Written by appending.** Round 1 above is as it was committed.
+
+### Quality gates (round 2, run by reviewer)
+
+- [x] `npm test`, on the clean tree at `9aa137cae`, before anything was written. There are two runs, and this round rests on the second.
+  - **The first run was slept through.** `npm run gate:status -- --run 20261201T145922Z-51437-de6d`:
+    `20261201T145922Z-51437-de6d [reviewer-lmdb-1-r2] started 2026-12-01T14:59:22.633Z on 9aa137ca — FAIL, exit 1, 8964 passed, 81 failed, 659 skipped, 485/485 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr, operations/graph/enumerate-agent-through-cli, operations/graph/memberships-agent-through-cli, operations/graph/remove-relationship, operations/graph/search-agent-through-cli, operations/graph/sets-agent-through-cli, operations/graph/shared-concepts-agent-through-cli, operations/import/nostr-relay, operations/lifecycle/migrate-job, operations/lifecycle/seed-firmware-agent-through-cli, operations/rules/rules-agent-through-cli, operations/rules/word-types-agent-through-cli`
+    - It ran for 85 minutes. The owner's account, as the session passed it on: the laptop was closed for about an hour. The power log (`pmset -g log`) agrees: a "Clamshell Sleep" at 15:04:01Z, five minutes in, and a full wake at 16:24:17Z, 18 seconds before the run ended.
+    - Twelve suites differ from the base. Eleven that pass there fail here, and `operations/export/nostr-shared-concepts` fails six tests where the base fails four. Each of those failures is a timeout or a child process that returned nothing ("the harness timed out after 100000 ms", "timed out after 300 seconds"). The other 473 suites equal the base.
+    - So this run shows nothing about the diff, either way.
+  - **The second run.** `npm run gate:status -- --label reviewer-lmdb-1-r2`, which gives the newest run with that label:
+    `20261201T162631Z-68886-631e [reviewer-lmdb-1-r2] started 2026-12-01T16:26:31.569Z on 9aa137ca — FAIL, exit 1, 8990 passed, 55 failed, 659 skipped, 485/485 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+    - It started at 16:26:31Z and finished at 16:33:57Z, and the power log has no sleep between the two. Its `git` field: commit `9aa137cae…`, not dirty.
+    - It carries the round's first label. It was already running when the session asked for a run under `reviewer-lmdb-1-r2b`, and no third run was made: the laptop was on battery at 30%, losing about a point a minute under the gate.
+  - **The second run, compared suite by suite with the base's record** `20261201T071608Z-89660-2eb4`: the same 485 suites; none differs in verdict, passed, failed or skipped; the same 9 fail and 29 skip; totals equal (8990, 55, 659). The two records name the same 54 failing tests, and both logs name the 55th, ES23, on `micromark` in both. The causes are round 1's: `micromark` missing from this worktree's `node_modules`, and a BSD `sed` call. The record's `host` field differs from the base's, since the laptop came back under another network name; the machine is the same (8 CPUs, Apple M1).
+  - **No regression.** The base's record and log are still the session's own.
+- [x] `bash scripts/harness-lint.sh` before this section was written: `harness-lint: clean (0 violations)`, exit 0. After it was appended: `harness-lint: clean (0 violations)`.
+- [x] Line budgets: CLAUDE.md is 190 of 190. Its edit is on the same one line, and the changelog row (`engineering-team/CHANGELOG.md:133`) is in the same commit, `84618be38`.
+- [x] Docs only: 13 files, each `.md`. No secret-shaped string in the 162 added lines (read from git's diff output).
+- [x] Cross-references. The 4 relative links on added lines resolve. No heading changed, so the BIBLE's table of contents stands. The pointers to §29's "Write / derive path" (`BIBLE.md:456`, `README.md:137`) land on `BIBLE.md:2053`. `BIBLE.md:8` differs from round 1's by one inserted word, "almost".
+- [x] **Staging has moved.** `git fetch origin staging` at 2026-12-01T16:34Z: `origin/staging` is `0f5044831`, six commits on from the base (PR #231, owner-assistant #8), in 11 files.
+  - None is a file this branch changes, and `git merge-tree --write-tree origin/staging HEAD` merges clean.
+  - Staging adds one suite, `owner-assistant-setup-ask-link`, which reads `ui/src/pages/setup/Index.jsx` and the stylesheet, and none of this branch's files. Its three new ledger ids differ from this branch's two. The merged CLAUDE.md is 190 lines.
+  - The merged tree's suites were not run (see "Not verified").
+
+### Round 1's blocking findings, re-derived
+
+| Finding | The change | Re-derived against | Result |
+|---|---|---|---|
+| 1 (a) README | `README.md:134–137`: the first line's button stays; "don't click its "Offload N tags" button", with no "until" | `ui/src/pages/Dashboard.jsx:559–576`, `:695–704`; `BIBLE.md:2053` | Resolved |
+| 1 (b) the ADR | Amendment 2 (ADR:464–531): fact 5 in its part 3, the rule in part 4, ADR:245 and ADR:391 in part 5, README in part 7 | Each part, in the table below | Resolved, but for one sentence of part 3 (blocking 1) |
+| 1 (c) §30's row | `BIBLE.md:2112`: both conditions, and "the three instances read on 2026-12-01" | `src/operations/catalog/lifecycle/_common.js:29`; `_jobs.js:192`, `:237`, `:420` | Resolved |
+| 2 the readers | Amendment 2, part 1 (ADR:470–479): a list. Twelve files take a name from `tapestryValue` first, and fourteen read it | Each file of its four bullets, opened again at the line that reads the property; the nine of the first bullet also by the `git grep` rule below | Resolved |
+| 3 §21's row | `BIBLE.md:1767`: "Ratified, not built: today the store has one table…" | `src/lib/tapestry-store.js:35–46` | Resolved |
+| 4 the handoff doc's §0 | `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md:14–15` | Its `:3–4` and `:7`; the epic | Resolved. Its sentence about Loom is not verified |
+
+### Round 1's non-blocking points
+
+| # | The change | Result |
+|---|---|---|
+| 1 | Two ledger rows, and the epic's "To come" (`engineering-team/epics/tapestry-lmdb-protocol.md:26`) | Done. The rows are audited below |
+| 2 | `BIBLE.md:2066`; Amendment 2, part 6 (ADR:504) | Done. "No `json` tag's content sits in a store as its only copy" is what the routes showed |
+| 3 | `BIBLE.md:8`, `:2045`, `:2070`; part 6 (ADR:501) | Done. "None is fully met today" is true: one is met in part (`:2083`) |
+| 4 | Story:167–169 | Done |
+| 5 | Parts 2 and 3 (ADR:481, ADR:487) | Done |
+| 6 | Part 6 (ADR:499) | Done |
+| 7 | Part 6 (ADR:502) | Done |
+| 8 | `BIBLE.md:2078`, `:2092` | Done. It agrees with ADR:186 and settles nothing: the handoff doc's question 6 already has names moving first |
+| 9 | `BIBLE.md:2009` | Done. It doesn't read as ratified |
+| 10 | `OPEN.md:170`, `:172` | Done. `src/lib/derivers/word.js:61–63` checked |
+| 11 | `docs/SELF_ONTOLOGY_DESIGN_HANDOFF.md:5` | Done. Its §2 (`:27`), §3 (`:45`) and §6 (`:78`) are the three places |
+| 12 | ADR 0020a:182 | Done |
+| 13 | The epic's `:14` | Done |
+| 14 | `BIBLE.md:2076–2077`; part 6 (ADR:500) | Done. `src/operations/catalog/lifecycle/_seed.js:725–726` and `src/api/strfry/tapestryBrainWrite.js:115–116` do remove and then derive |
+| 15 | `BIBLE.md:456`, `:2047`, `:2058`, `:2073`; part 3 (ADR:491) | Done as asked, and what was asked was wrong for one kind of node: blocking 1 |
+| 16 | `BIBLE.md:2047` | Done as asked, and what was asked was too wide: non-blocking 1 |
+| 17 | `CLAUDE.md:48`; `engineering-team/CHANGELOG.md:133`; part 6 (ADR:505) | Done |
+| 18 | `BIBLE.md:2066`, `:2112` | Done. The BIBLE names david.tapestry.ninja nowhere now |
+| 19 | None asked | Story:181 records that |
+| 20 | Part 6 (ADR:503) | Done |
+
+### Amendment 2, as a set of claims
+
+It has no acceptance from the owner yet, and neither has Amendment 1 (ADR:4 now says so). Each part was checked for whether it is sound.
+
+| Part | Checked | Sound? |
+|---|---|---|
+| Opening (ADR:466–468) | By `diff`, the text above "Amendment 1" equals the ADR as accepted (`cdfef75eb`) but for line 4, as it says | Sound. "Two sentences inside decisions change" leaves out what part 6 does inside Decisions 6, 7, 10 and 11 (non-blocking 2) |
+| 1, the readers | Nine files by the `coalesce` rule; one more in JavaScript; two through an alias; two that select it; twelve and fourteen; the five writers; seven files whose descriptions call a name "its tapestryValue" | Sound. Every count re-derived |
+| 2, the volumes | `docker-compose.yml:35–39` | Sound |
+| 3, fact 5 | Who may call (`src/middleware/routeAccess.js:475–476`, `:12`). The two buttons (`ui/src/pages/nodes/NodeOverview.jsx:155–163`; `ui/src/pages/Dashboard.jsx:559–576`, `:695–704`, `:520`, `:614–615`). README's old sentence, word for word. The derive (`src/lib/tapestry-derive.js:130`; `src/lib/derivers/word.js:61–63`, `:65–77`, `:94`; `src/lib/derivers/set.js:31–47`, `:104`). Whose only copy | Sound but for "still has its JSON there" (ADR:491): blocking 1 |
+| 4, Decision 9's rule | It quotes ADR:255 word for word, and gives the rule with no condition | Sound. It follows from part 3. It settles nothing the ADR leaves open: Decision 13 (e) stands, and `BIBLE.md:2097` still lists the routes' fate as open. It rewords a rule the owner accepted, so it is his to accept |
+| 5, the backup sentence | ADR:245 and ADR:391, quoted word for word; `_common.js:29` | Sound |
+| 6, smaller corrections | Each of the seven, against the lines it names | Sound |
+| 7, the notes | Each edit against the diff (next section) | Sound, and short by two small edits (non-blocking 3). Its line for "Where it lives" (ADR:512) carries non-blocking 1 |
+| 8, the follow-ups | Both rows exist under `ledger/` | Sound |
+
+### The docs against the amendment's part 7
+
+- **Every edit it lists is in the diff:** `README.md:134–137`; `BIBLE.md:8`, `:456`, `:1767`, `:2009`, `:2045`, `:2047`, `:2053–2058`, `:2066`, `:2070`, `:2076–2078`, `:2092`, `:2112`; `CLAUDE.md:48` with `engineering-team/CHANGELOG.md:133`; the handoff doc's `:14–15` and `:195`; `docs/SELF_ONTOLOGY_DESIGN_HANDOFF.md:5`; ADR 0020a:182; the epic's `:14` and `:26`; `OPEN.md:170` and `:172`; the two ledger rows.
+- **Beyond its list:** the second half of `BIBLE.md:2047` and the status at `:2073`, which both follow part 3 (non-blocking 3); the epic's link to this review (`:20`); ADR:4, which the amendment's opening names; and the story's log.
+- **The offload, in every place that speaks of it:** `README.md:137`, `BIBLE.md:456`, `:2053–2058`, `:2073` and `:2097`, ADR:493, the ledger row and the epic's `:26`. They say one thing: don't offload; a recreated container loses the store and the next derive writes over the entry; what the routes become is open; the guard is code.
+- **No round-2 edit was found to make another text untrue.** The ADR's note 4 still quotes CLAUDE.md's earlier words, and part 6 says how to read it. The catalog's and OPERATIONS.md's "cache" for the whole store is the second ledger row's.
+
+### The correction passed in by another session
+
+- `git grep -l -i -E 'coalesce\([^)]*tapestryValue' 2bc71e481 -- src ui/src scripts bin setup` gives nine files, all under `src/`. They are the nine of the amendment's first bullet (ADR:472).
+- The handoff doc's row (`docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md:195`) now has "`src/operations/reads.js` and eight other files", which is nine by that rule, and "fourteen files in all", which is the amendment's count. So the two give the same numbers by the same rule.
+- The owner's word for this correction reached the session through another session. It is not verified here.
+
+### The two ledger rows
+
+- **Form.** Both follow `engineering-team/templates/open-row.md`: a title, an `**Id:**` that repeats the file's name, a Type from the list (`bug`, `docs`), an Opened date with its source, `OPEN`, and a Pointer. Each id is the UTC date and five or six words, 40 characters. Lint's L15 is clean. The ADR and the epic cite them by id, as `OPEN.md:22` asks.
+- **`2026-12-01-offload-can-lose-node-content`.** Each of its cites was opened and shows what the row says: `src/api/tapestry-key/index.js:255`, `:345`; `routeAccess.js:475–476`, `:12`; `NodeOverview.jsx:155–163`; `Dashboard.jsx:559–576`, `:695–704`; `word.js:61–63`, `:65–77`, `:94`; `set.js:31–47`, `:104`; `src/operations/catalog/lifecycle/_jobs.js:109`, `:237`, `:420`. Its line 19 carries blocking 1.
+- **`2026-12-01-lmdb-called-the-cache-in-docs`.** `docs/GRAPH_OPERATIONS_CATALOG.md:193`, `:201` and `:246` and `OPERATIONS.md:1192` say what it quotes. What it says of Loom A10.36 is not verified, and its line 13 reads as if a change had been made there (non-blocking 4).
+
+### The story's log, the epic, and the limits
+
+- **Story:163–181.** The log now names the two edits round 1 found unlogged, drops "numbers", says the README step was missed, and lists the second round's edits. Each line matches the diff.
+- **The epic.** Its `:14` is dated, its `:20` links this review, and its `:26` lists the guard and leaves where it is done to the owner.
+- **Limits.** Docs only. No open question is settled: the ten of Decision 13 are still listed as open (`BIBLE.md:2089–2098`), and the handoff doc's §6 is untouched. Nothing from R1 to R6. Nothing secret. No file shows a write to an instance or to Loom, and no file could (see "Not verified").
+
+### Round-2 findings
+
+**Blocking**
+
+1. **`BIBLE.md:2058`, ADR:491 and `ledger/2026-12-01-offload-can-lose-node-content.md:19` say that a node whose signed letter is in the instance's own relay "still has its JSON there". That is not so for a node the graph changed after its letter.**
+   - A graph write changes "this instance's graph only: nothing was signed or sent anywhere", and for a node with a letter it reports that the letter "now differs from it, until export nostr (A10.34) sends a new one" (`src/operations/catalog/graph/update-node.js:324–327`; `add-to-concept.js:247–251`; ADR graph-operations-first-slice/0021, Decision 15, `:205`).
+   - So the relay holds the JSON as the letter has it. What the graph changed since is in the offloaded entry alone, and an offload can lose it like any node's with no letter.
+   - ADR:491 goes on: "Where this ADR and the BIBLE say the offload moves a node's "only copy", those are the nodes meant." A build that reads it, such as the guard or a repair, would count a changed node with a letter as safe.
+   - **The wording came from this review:** round 1's finding 1 ("Why it matters") and non-blocking 15, and the independent check's B7. It was not tried then against a node changed since its letter.
+   - `BIBLE.md:456`, `:2047` and `:2073` name only the nodes with no letter in the relay. They are true as they stand.
+   - **Asked change:** in the three places, say that the relay has the JSON as the letter has it, and that what the graph changed since the letter is nowhere else. The wording is the Implementer's; the next round re-derives it. The fix is inside Amendment 2, so it is best made before the owner accepts it.
+
+**Non-blocking**
+
+1. **`BIBLE.md:2047` and ADR:512: "nothing runs one unasked" is too wide.** With `TAPESTRY_FIRMWARE_ON_BOOT=true`, a start on an instance whose firmware isn't installed at the active version runs the install (`docker/entrypoint.sh:354–357`; `tools/firmware-on-boot.sh:15–33`), and its Pass 3 derives (`src/firmware/install.js:1330–1340`). On an installed instance it does nothing (`firmware-on-boot.sh:21–25`), which is the recreated container the sentence is about. This wording too came from this review (round 1's non-blocking 16). Optional: "nothing runs one after a recreated container", or name the exception.
+2. **ADR:468** says two sentences inside decisions change. Part 6 also adds the publish hook to Decision 10's list (ADR:500), corrects Decision 11's count (ADR:499) and marks three lines of Decisions 6, 7 and 10 as Drafting (ADR:503). None is a rule. Optional: say so in the opening.
+3. **ADR:507–526, part 7's list, is short by two edits to §29:** the second half of `BIBLE.md:2047` and the status at `:2073`, which now say whose only copy an offloaded tag is. Both follow part 3. Optional: add a line.
+4. **`ledger/2026-12-01-lmdb-called-the-cache-in-docs.md:13`:** "Its text is changed on Loom, with the owner's word" reads as done. Nothing was written to Loom. Optional: "is the owner's to change on Loom".
+5. **`BIBLE.md:2058` and ADR:491:** a node `import nostr` made "has it nowhere else". That is nowhere else on the instance: the relay it was read from may still hold the letter. Optional: say "on the instance".
+
+**Harness friction**
+
+1. **Round 1's friction 1 was wrong to say no row existed.** One does, `2026-10-11-reviewer-dispatch-tools-and-commit`, under `ledger/`. Round 1 searched OPEN.md's table and not `ledger/`, where rows have lived since the table closed (`OPEN.md:19`).
+2. **A gate run that is slept through reads as a plain FAIL.** Run `20261201T145922Z-51437-de6d`'s record and status line give no sign of it: it was found from the 85 minutes and the power log. A search of `ledger/` and OPEN.md for sleep, lid, suspend and caffeinate found no row. Candidate `meta` row. Fix shapes: the engine notes a jump of the wall clock between suites and marks the run, or the run holds a no-sleep assertion, which a closed lid still overrides.
+3. **Staging moved during the review,** another instance of OPEN.md row `2026-11-13-review-has-no-origin-drift-check`. This time the files are disjoint and the trial merge is clean.
+
+### Not verified (round 2)
+
+- **Anything on Loom,** as in round 1: the handoff doc's sentence that P-168 replaced P-161 and became A10.54 (`:15`), and A10.36's text (the second ledger row).
+- **The owner's words:** at the two gates since round 1, for the correction another session passed in, and about the laptop. The power log bears out the last.
+- **That nothing was written to an instance or to Loom.**
+- **The instances** were not read again. What the docs say of them is dated 2026-12-01, and round 1 read them that day.
+- **The merged tree's suites.** Staging's six commits are not in this worktree, and no run was made on a merge: the files are disjoint and the laptop was on battery.
+- **The base's gate record and log** are the session's.
+
+### On PASS (same commit, applied by the session)
+
+Not applicable in this round.
+
+## Round 2 verdict
+
+The four blocking findings and the twenty smaller points of round 1 are answered, and Amendment 2 is sound in every part but one sentence. That sentence says which nodes an offload can cost their content, it is wrong for a node changed since its letter, and it sits in an amendment the owner has still to accept.
+
+**CHANGES_REQUESTED**
+
+### Round 2: independent check
+
+Applied (workflow 5, "Optional: an independent check before the commit"). The same read-only checker worked in the same two stages: its own audit of the round-2 diff, made without sight of this round's section, and then an audit of the section. Each of its points was checked here against the sources. Nothing above is changed. Where this block differs from the text above, this block replaces it.
+
+- **It found blocking 1 on its own,** as the one finding it would block on.
+- **It found two errors in this round's section, and both hold.**
+  - Blocking 1 said that what the graph changed since a letter "is in the offloaded entry alone", and asked the docs to say it "is nowhere else". The graph's change entries keep it too. Blocking 1 is restated below.
+  - The staging bullet said the new suite reads `ui/src/pages/setup/Index.jsx` and the stylesheet. It names seven files under `ui/src` and takes helpers from two appearance suites (`test/owner-assistant-setup-ask-link.test.js:37–48` on `origin/staging`). None is a file of this branch, so the conclusion stands.
+- **It showed that the first option of non-blocking 1 is not exact.** With the flag on, a container recreated at a new firmware version does run the install: the script skips only when its marker equals the active version (`tools/firmware-on-boot.sh:21–25`). The second option stands: name the exception.
+- **It raised four points this section lacked.** They are non-blocking 6 to 9 below.
+- **It named the lines that change back if the owner declines part 4 or part 5 of Amendment 2:** `README.md:137` and `BIBLE.md:456`, `:2053` and `:2112`.
+- **One of its points is not taken.** Story:160 still says the handoff doc counts five files. That line is a planning note in a record, and the handoff doc's own row now carries the correction.
+- **Its account of the gate and of staging matches this section's.**
+
+**Blocking 1, as it now stands.** This replaces the finding's second bullet and its asked change above. The rest of the finding stands.
+
+- The relay holds the JSON as the letter has it. What the graph changed since is in no other copy of the node's JSON, so after an offload the store's entry is the only whole copy.
+- The graph's change entries do record those changes, value by value: a rename and each changed field with what it was and what it is (`src/operations/catalog/graph/update-node.js:331–332`), a section added (`add-to-concept.js:257`), a schema changed (`_properties.js:951`), kept as JSON on the entry (`src/operations/changes.js:154`). No tool turns entries back into a node's JSON.
+- **Asked change:** in the three places (`BIBLE.md:2058`, ADR:491, `ledger/2026-12-01-offload-can-lose-node-content.md:19`), say that the relay has the JSON as the letter has it, and that what the graph changed since is not there. Say where it is: in the offloaded entry, and value by value in the graph's change entries, from which nothing rebuilds a node today. The wording is the Implementer's; the next round re-derives it.
+
+**Non-blocking, on from round 2's five.**
+
+6. **ADR:503 marks three statements as Drafting. Five more carry no mark:** ADR:186, :202, :221, :262 and :263. Round 1's non-blocking 20 named only three, and the table above has that point as "Done". ADR:186 is the one `BIBLE.md:2078` and `:2092` lean on. Optional: mark them too, or say which statements the three are.
+7. **`docs/SELF_ONTOLOGY_DESIGN_HANDOFF.md:5`** names the LMDB's row of §2 and not the Neo4j row (`:26`, "restorable in full from a neo4j backup"), which §30 now conditions. Its `:4` covers it. Optional.
+8. **`engineering-team/CHANGELOG.md:133`** says "The line and the file's length are unchanged (190)", where the row has just said the line's words changed. It means the count of lines. Optional.
+9. **ADR:485** names direct-local callers and then reads "the owner or an admin", and `BIBLE.md:2055` has "The owner and admins". The ledger row (`:13`) names all three. Optional.
+
+## Round 2 verdict, after the independent check
+
+**CHANGES_REQUESTED**

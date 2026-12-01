@@ -30,3 +30,8 @@ moved, say by how much and review the merged tree. One `git ls-remote` is enough
 
 **Pointer:** `engineering-team/reviews/workflow-hardening/1-harden-the-github-workflows.md` (round 2, R2-B1 and
 Harness friction); `engineering-team/workflows/1-planning.md` step 0; `engineering-team/workflows/5-review.md`.
+
+**Seen again, 2026-12-01 (review of `tapestry-lmdb-protocol` #1, round 2, harness friction 3).** Staging gained six
+commits (PR #231, owner-assistant #8) while the review's two rounds ran. Nothing in the workflow asked for a look: the
+session's brief told the Reviewer it could fetch once at the end of a round, and it did, both times. This time the
+files are disjoint and the trial merge is clean. The merged tree's suites were not run.
