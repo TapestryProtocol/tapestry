@@ -1,6 +1,6 @@
 # Story 7: Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-11-30
 **Type:** Bug
 
@@ -13,7 +13,7 @@ Story 4 (Loom G5.9.d) gave the SBA's own events an owner-only tab in Settings. I
 - **W5's poster check is looser than before.** It finds a poster by `fetch(…publishProfile…)`. A file that copies a target's `publishProfile` into a variable with another name before fetching would pass it. Both endpoint strings are still pinned to one home each.
 - **The Assistant Alert goes stale after an SBA-tab publish, before the ask.** Each panel on the SBA tab asks only the tab's own attention answer again. Before the owner asks for their own Tapestry Assistant, the SBA *is* their own assistant, so the app-wide answer is about the same key. Yet the Alert and the My Assistant hub keep what they last heard until a reload.
 
-This is Loom G5.9.f. The owner assigned it to themself on 2026-11-30. It is numbered 7, not 6: the docs story (G5.9.g) took 6, the number ADR 0001 gave it.
+This is Loom G5.9.f. The owner assigned it to themself on 2026-11-30. It is numbered 7, not the 6 the epic's letter rule would give it: the docs story (G5.9.g) already took 6, its place in the epic's list.
 
 ## User-facing description
 
@@ -79,4 +79,4 @@ Small judgement calls made in Implementation. None changes ADR 0004's design.
 - Review that found these: [4-give-the-sbas-own-events-an-owner-only-page.md](../../reviews/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)
 - Decision: [ADR owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md) (no new ADR; see Why no ADR)
 - Test plan: [7-close-the-sba-pages-review-notes.test-plan.md](./7-close-the-sba-pages-review-notes.test-plan.md)
-- Review: (filled in after Review)
+- Review: [7-close-the-sba-pages-review-notes.md](../../reviews/owner-assistant/7-close-the-sba-pages-review-notes.md)

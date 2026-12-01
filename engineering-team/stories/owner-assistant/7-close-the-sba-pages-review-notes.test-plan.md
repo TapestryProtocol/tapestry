@@ -49,7 +49,7 @@ Two kinds of test here.
 - [x] **A signed-out request naming a viewer** (T5) is answered signed out with no check, so the viewer can't come from the query even when there is no session.
 - [x] **A customer** keeps today's behaviour on every other page (A3) and gets the editor's catch-up on Edit Assistant Profile (E1).
 - [x] **The other test-not-run pitfall** (workflow 3): each "nothing happens" assertion is paired with one that the path ran. A2, A3 and E3 check the mount's requests and that the answers are in. E4 checks that the publish was posted. T5 checks that the checks ran.
-- [ ] Not covered: the panels' own `attention.refresh()` after a write. That is already pinned by each page's suite (`assistant-duty-menu-page` D4, `assistant-self-map-page`, `assistant-profile-checklist-page` D3, `assistant-outbox-relays-page`). A1 starts from that call.
+- [ ] Not covered: the panels' own `attention.refresh()` after a write. That is already pinned by each page's suite (`assistant-duty-menu-page` D4, `assistant-self-map-page`, `assistant-profile-checklist-page` D3, `assistant-relay-list-publish` S4 (the outbox panel)). A1 starts from that call.
 - [ ] Not covered: a publish in another tab or app. It is out of scope; it still shows on the next full load.
 
 ## Test infrastructure
