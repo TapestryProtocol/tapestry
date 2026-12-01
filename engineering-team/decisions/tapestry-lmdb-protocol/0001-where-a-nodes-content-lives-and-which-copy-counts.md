@@ -463,9 +463,9 @@ Fact 6 says the stores are empty. The route it read counts less than that, so th
 
 ## Amendment 2 (2026-12-01, after review round 1) — corrections of fact, the offload, and the notes that follow
 
-Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)) found errors of fact in the Context, a rule in Decision 9 whose condition is not enough, and docs the Implementation notes did not reach. The text above stays as the owner accepted it, but for one line of its header: the Date line now says that two amendments await his acceptance. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was.
+Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)) found errors of fact in the Context, a rule in Decision 9 whose condition is not enough, and docs the Implementation notes did not reach. The text above stays as the owner accepted it, but for one line of its header: the Date line now says that two amendments await his acceptance. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was. Review round 2 then found one sentence of this amendment wrong, on which nodes an offload costs their content (part 3), and nine smaller points, most of them in this amendment. Its text is corrected in place, since it had not been accepted.
 
-No decision changes direction. Two sentences inside decisions change: Decision 9's rule for the offload loses its condition (part 4), and Decision 8's sentence on what a Neo4j backup restores gains one (part 5).
+No decision changes direction. Two rules inside decisions change: Decision 9's rule for the offload loses its condition (part 4), and Decision 8's sentence on what a Neo4j backup restores gains one (part 5). Part 6 also adds a rebuild to Decision 10's list, a twelfth ADR to Decision 11's count, and a way to read the statements that carry no mark. None of those is a rule.
 
 **1. Fact 2: which files read a node's name from `tapestryValue`.** "Ten" is wrong, and a list is safer than a new count. At `2bc71e481`, under `src/`:
 
@@ -482,13 +482,17 @@ The handoff doc counted five readers. Its §5 is corrected in this change to giv
 
 **3. Fact 5: who can offload, from where, and what it loses.**
 
-- **Who.** Both routes are `OWNER_ACTION` (`src/middleware/routeAccess.js:475–476`), which admits the owner, admins and direct-local callers (`:12`). Where this ADR says the routes are "the owner's" or that "an owner" offloads, read: the owner or an admin.
+- **Who.** Both routes are `OWNER_ACTION` (`src/middleware/routeAccess.js:475–476`), which admits the owner, admins and direct-local callers (`:12`). Where this ADR says the routes are "the owner's" or that "an owner" offloads, read: the owner, an admin or a direct-local caller.
 - **Two buttons, not one.**
   - A node's Overview page has "Offload", for that node's tag (`ui/src/pages/nodes/NodeOverview.jsx:155–163`; the lines fact 5 cites, `:57–76`, are in its handler). It calls `POST /api/tapestry-key/offload`.
   - The Dashboard has "Offload N tags" (`ui/src/pages/Dashboard.jsx:695–704`). It calls `POST /api/tapestry-key/offload-all` after one confirm prompt (`:559–576`), which moves every inline `json` tag on the instance. It shows to the owner and to admins whenever every addressed node has a tapestryKey and any tag is inline (`:520`, `:614–615`). That is what all three instances of fact 6 return.
 - **The install guide told operators to click it.** README.md's step 8 said of the Dashboard's two lines: "Click the blue buttons on each line." This change corrects it (part 7).
 - **What the next derive does.** It writes its document over the offloaded entry, under the same tapestryKey (`src/lib/tapestry-derive.js:130`). The word deriver starts from that entry only when it has a `word` block (`src/lib/derivers/word.js:61–63`). When it has none, the deriver looks at the `json` tag, finds the pointer to the same entry, and starts from an empty document (`:65–77`, `:94`). The set deriver, which derives a `Set` and a `Superset`, does the same (`src/lib/derivers/set.js:31–47`, `:104`). So an offloaded JSON with no `word` block is not carried into what the derive writes, on any instance, with a volume and a backup or without.
-- **Whose only copy it is.** A node whose signed letter is in the instance's own relay still has its JSON there (ADR graph-operations-first-slice/0020a, "New debt and follow-ups"). A node with no letter has it nowhere else. Neither has a node `import nostr` made, since that import keeps nothing in the relay (BIBLE §6). Where this ADR and the BIBLE say the offload moves a node's "only copy", those are the nodes meant.
+- **Whose only copy it is.**
+  - **A node whose signed letter is in the instance's own relay** has there the JSON as the letter has it (ADR graph-operations-first-slice/0020a, "New debt and follow-ups"). What the graph changed since the letter is not there: a graph write changes the node and signs nothing, and the letter differs from the node until `export nostr` sends a new one (`src/operations/catalog/graph/update-node.js:324–327`; ADR graph-operations-first-slice/0021, Decision 15). After an offload those changes are in the store's entry, and value by value in the graph's change entries (`update-node.js:331–332`; `src/operations/changes.js:150–154`), from which nothing rebuilds a node today.
+  - **A node with no letter** has its JSON nowhere else.
+  - **A node `import nostr` made** has it nowhere else on the instance, since that import keeps nothing in the relay (BIBLE §6). The relay it was read from may still hold its letter.
+  - Where this ADR and the BIBLE say the offload moves a node's "only copy", read: its only whole copy, for every node but one whose letter in the instance's own relay still matches it.
 
 **4. Decision 9: the rule for the offload has no condition.** As accepted, it reads: "an owner doesn't offload a `json` tag on an instance whose store is on no volume and in no backup". Part 3 shows that a volume and a backup are not enough while the store has one table. The rule reads: **no one offloads a `json` tag, on any instance.** Whether the routes are then closed, or turned into a write to the value table, stays open (Decision 13, e). (**Drafting,** new after review, for the owner to accept with this amendment.)
 
@@ -500,7 +504,7 @@ The handoff doc counted five readers. Its §5 is corrected in this change to giv
 - **Decision 10's list of rebuilds** leaves out the tapestry publish hook, which removes a node's entry and derives it again (`src/api/strfry/tapestryBrainWrite.js:115–116`; fact 4 names its remove). It is a rebuild, and the rule covers it.
 - **"No decision above is built"** (above the table "Decided, and built today") against "almost none of it is built" (Implementation note 1). "Almost none" is the true one. Built today: a concept marks a field and names its property, which Decision 6 keeps (ADR graph-operations-foundation/0005), and a schema describes the full document, which Decision 4 keeps (ADR graph-operations-first-slice/0020a).
 - **"The key".** Where the text says "the key", "that same key" or "one key" for a tapestryKey (fact 5, Option A's pros, "Why A over B", Decision 7, the table's row for Decision 10, and the Consequences), read tapestryKey, as "Four words need care" asks.
-- **Marks.** "How to read the decisions" says each statement is marked, and three design statements carry no mark. All three are **Drafting**: Decision 6's last line, on a field that can't be a Neo4j property (from the handoff doc's C4); Decision 7's line that both tables are keyed by tapestryKey; and Decision 10's list of what the rebuilds are.
+- **Marks.** "How to read the decisions" says each statement is marked, and some carry no mark. One of them is Decision 3's line that names leave `tapestryValue` before any content is written there, which BIBLE §29 leans on. None of the unmarked statements is in the owner's own words: where his words are given, they are quoted, and marked **Owner** or with their source (his deck, his glossary). So read every unmarked statement of Decisions 1 to 10 as **Drafting**.
 - **Amendment 1's last line** says "nothing sits in a store as its only copy". The two routes show less: that no `json` tag is offloaded, and that no addressed node's tapestryKey has an entry. Read: no `json` tag's content sits in a store as its only copy.
 - **Implementation note 4's sentence for CLAUDE.md** has "any value it holds", where "it" can be read as the cache. It reads "any value the LMDB holds".
 
@@ -509,7 +513,8 @@ The handoff doc counted five readers. Its §5 is corrected in this change to giv
 - **README.md, step 8:** it no longer tells the operator to click the offload button, and says not to use it (part 4).
 - **BIBLE §29:**
   - "Write / derive path" and §8 give the rule with no condition, and say what an offload loses and for which nodes (parts 3 and 4);
-  - "Where it lives" says a derive pass rebuilds the store when one is run, since nothing runs one unasked;
+  - "Where it lives" says a derive pass rebuilds the store when one is run, and names the one thing that runs a pass on its own: the firmware install an instance can be set to run at start (`TAPESTRY_FIRMWARE_ON_BOOT`, off by default; `tools/firmware-on-boot.sh`);
+  - "Where it lives" and the first obligation's status say whose only whole copy an offloaded tag is (part 3);
   - "Where the instances stand" names no deployment and points to fact 6;
   - the model's table says a value kept outside both stores is story 3's to ratify (Decision 2);
   - the obligations name the publish hook among the rebuilds, and say names leave `tapestryValue` first (Decision 3);

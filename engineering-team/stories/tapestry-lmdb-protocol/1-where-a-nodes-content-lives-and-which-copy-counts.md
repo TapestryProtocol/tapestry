@@ -180,6 +180,8 @@ Small calls made at Implementation, each inside the ADR's decisions:
 
 One point of the review asked for no change: the wording of the book's frame is the owner's.
 
+**After the review's second round (2026-12-01).** It found one sentence wrong, in three places. A node whose signed letter is in the instance's own relay has there only the JSON as the letter has it, and what the graph changed since is not there. BIBLE §29, Amendment 2 and the offload's ledger row now say so, and BIBLE §8 and two more lines of §29 are worded to match. Nine smaller points are corrected with it. Most are inside Amendment 2, whose text was changed in place, since the owner had not accepted it.
+
 ## Linked artifacts
 
 - Design: [docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md](../../../docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md), §3 (C3, C4, C5, C6, C10), §5 and §6

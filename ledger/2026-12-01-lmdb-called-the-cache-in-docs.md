@@ -10,7 +10,7 @@ ADR `tapestry-lmdb-protocol/0001` ratifies two tables in the one store: a value 
 
 - **`docs/GRAPH_OPERATIONS_CATALOG.md` §7,** the cache operations: "Only the derive step writes to the cache (D10)" (`:193`), and "Today `POST /api/tapestry-key/:key` writes to the cache directly" (`:201`). Its §9, the table of today's routes (`:246`), also keeps `offload` under `lifecycle migrate`, where the ADR leaves the offload's fate open (Decision 13, e).
 - **`OPERATIONS.md` §16,** on backups (`:1192`): a backup does not hold "the LMDB cache". That is true today, when the whole store is a cache. Once the value table is built, the backup holds it.
-- **Loom A10.36,** the task for `cache get`, `check` and `rebuild`: its text says "Only the derive step writes to the cache (D10)". Its text is changed on Loom, with the owner's word.
+- **Loom A10.36,** the task for `cache get`, `check` and `rebuild`: its text says "Only the derive step writes to the cache (D10)". That text is the owner's to change, on Loom. Nothing has been written there.
 
 **Fix shape.** The catalog says "the cache table", and says the cache operations read, check and rebuild that table only (the ADR's Decision 10). OPERATIONS.md §16 changes with the build that puts the value table in the backup, the first of the epic's builds. A10.36 gets a note that says the same.
 
