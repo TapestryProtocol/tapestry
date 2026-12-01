@@ -1,7 +1,7 @@
 # ADR 0001: A node's content is its tapestryValue, its state says which copy counts, and the Tapestry LMDB keeps values that exist nowhere else apart from its cache
 
-**Status:** Proposed
-**Date:** 2026-12-01
+**Status:** Accepted
+**Date:** 2026-12-01 (accepted by the owner at the architecture gate that day)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54. This is the first of the three ADRs that answer it.
