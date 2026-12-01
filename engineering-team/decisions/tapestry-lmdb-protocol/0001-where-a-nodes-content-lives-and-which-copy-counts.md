@@ -450,3 +450,13 @@ Rows 137 and 139 stay open. Each gains a dated note:
 - **How a backup carries the value table,** the serialization mode and the backup pipeline that BIBLE §30 leaves open.
 - **A multi-tenant instance,** where §30 already says "me" is the owner's slice.
 - **Where Tapestry Improvement Proposals live** (the handoff doc's question 14).
+
+## Amendment 1 (2026-12-01, at Implementation) — what the status route counts
+
+Fact 6 says the stores are empty. The route it read counts less than that, so the claim is narrowed. No decision changes.
+
+- `GET /api/tapestry-key/status` counts the nodes that have an address, a `uuid` or an `id`, and looks up the store only under those nodes' tapestryKeys (`src/api/tapestry-key/index.js:38–88`).
+- So the table's fourth column is the addressed nodes, every one of which has a tapestryKey. Its fifth is how many of those have an entry in the store: none, on all three instances.
+- An entry under the tapestryKey of a node that has since been deleted would not show. `graph delete-node` leaves one behind (ADR graph-operations-first-slice/0026, Decision 13). It is a cache leftover, which a rebuild may drop.
+- Where this ADR says a store is empty, read: no addressed node has an entry in it. That is what BIBLE §29 says.
+- What rests on the fact still holds. No `json` tag is offloaded on any of the three, so nothing sits in a store as its only copy, and nothing has to be carried over before the store changes shape.

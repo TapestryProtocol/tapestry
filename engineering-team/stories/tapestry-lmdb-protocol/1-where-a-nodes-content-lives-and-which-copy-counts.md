@@ -160,6 +160,14 @@ The wording below stands too.
 - **A count to redo.** The handoff doc counts five files that read a name from `tapestryValue`. The branch's base has more.
 - **Test Design is skipped** (docs mode). Nothing here is executable.
 
+## Deviations
+
+Small calls made at Implementation, each inside the ADR's decisions:
+
+- **BIBLE §29's "Migration status (as of 2026-07)" paragraph became "Where the instances stand (2026-12-01)",** with the three instances' numbers from the ADR's fact 6. The ADR's notes name three changes to the description of today's store, and this is a fourth. The old paragraph said "The offload is incremental and ongoing", which would have sat beside the new caution not to offload.
+- **The handoff doc's Status line changed, as well as gaining a line.** "Nothing is built or ratified yet" became "Nothing is built yet. Half of the core is ratified (next line)". The ADR's notes only add the line under it, and the two would otherwise have contradicted each other.
+- **The spec stays in the BIBLE, with nothing under `protocols/`.** The Protocol-Spec Workflow sends a ratified wire format to `protocols/`. This decision changes no wire format: it is how one instance stores a node's content, which BIBLE §29 already owned.
+
 ## Linked artifacts
 
 - Design: [docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md](../../../docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md), §3 (C3, C4, C5, C6, C10), §5 and §6

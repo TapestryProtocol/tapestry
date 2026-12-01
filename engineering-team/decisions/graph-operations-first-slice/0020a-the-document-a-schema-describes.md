@@ -142,9 +142,13 @@ We chose **Option A**. tapestryJson is each node's own document, and the letter 
 - Every other concept's section comes from what a write or an import gives the node. Today that is the node's `json` tag. Where it comes from later is open, as is whether an imported event's `json` tag is its main source (fact 1).
 - **The derive step stays the only writer of the tapestry-store** (D10, drafting). When a write changes a concept's section, the derive step rebuilds that section from what the write stored, and keeps the rest. That answers OPEN.md row 139 in these terms: the change reaches tapestryJson, and the other sections stay as they were.
 
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 10: the derive step is the only writer of the store's cache table. A write that makes a value too large for its node writes the value table. Not built.)*
+
 **4. Every node has tapestryJson; that is the default the exceptions may relax.**
 - A write that makes or changes a node has the derive step build its tapestryJson after the write commits, so the node has one at once.
 - A firmware reinstall's Pass 3, and `cache rebuild` (A10.36), still build every node's.
+
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 4: the document meant here is the tapestryCacheJson, and `tapestryJson` stays a correct name for it. Which nodes have one is story 2 of that epic.)*
 
 **5. Both readers judge tapestryJson, through `_schemas.js`.**
 - **The derive step** builds a node's sections, then judges the whole tapestryJson against the schema of each concept the node is an element of. It uses `_schemas.js`: one reading of a schema, one wording of a problem. It judges the concepts the rule judges, those whose class threads reach the node, and no longer the headers a `z` tag names. It keeps the verdicts, dated, in `graphContext.parentJsonSchemas` (Decision 7).
@@ -174,6 +178,8 @@ We chose **Option A**. tapestryJson is each node's own document, and the letter 
 - The tapestry-store is lost when the container is recreated (fact 9). So a section's facts stay in the graph too, in the node's `json` tag node or its node properties, as they are today. A rebuild can then restore them (D10; BIBLE §30; CLAUDE.md principle 4).
 - So the operations keep writing the `json` tag node for now, though under this model a new element needn't have one.
 - Dropping it waits for one of two things: the graph holding every fact a section holds (D10), or a backup of the tapestry-store (D10: "we can at a later date decide to implement a backup procedure").
+
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 10: the rule loses its end date. The store's cache table is never backed up, so nothing ever lives only there. The backup belongs to the table of values that exist nowhere else.)*
 
 **10. What stays.**
 - **create-element's `reserved-key` refusal** (ADR 0020, Amendment 1, item 2). `word` and `graphContext` are the two keys `word`'s schema governs (fact 5), so a concept keyed either would collide with them.

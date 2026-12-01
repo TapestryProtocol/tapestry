@@ -1,6 +1,7 @@
 # Tapestry LMDB Protocol — tapestryKey, tapestryValue and the Tapestry LMDB — Design Handoff
 
-**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built or ratified yet, and the open questions are in §6.
+**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built yet. Half of the core is ratified (next line), and the open questions are in §6.
+**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001):** C3, C10, C4, C5 and C6 are ratified. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C1, C2 and C7 to C9 wait for stories 2 and 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is held. §6's questions 1, 2, 5 and 6 stay open by the owner's word, with six more that the ADR found (its Decision 13).
 **Created:** 2026-11-30
 **Provenance:** Scoped in direct conversation with the owner on 2026-11-29 and 2026-11-30 (his Claude Code session `222a4670`, in advisory mode, `/discuss` with the Product Expert lens), from his Keynote deck "Tapestry LMDB Protocol", a first draft of a Tapestry Improvement Proposal. This is the **Capture** step of the Protocol-Spec Workflow ([engineering-team/workflows/protocol-spec-workflow.md](../engineering-team/workflows/protocol-spec-workflow.md)): settled decisions and open questions, recorded so that nothing lives only in a transcript.
 **Reviewed by the owner:** not yet.

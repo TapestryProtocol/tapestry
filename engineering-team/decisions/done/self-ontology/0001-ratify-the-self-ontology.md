@@ -87,6 +87,10 @@ not yet enforced)**, **Deliberately open** — puts the *decided vs. enforced vs
 into the document structure itself. This is ADR 0033's structural-split principle, extended by one
 block because this story's material carries three confidence levels rather than two.
 
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 8: the tapestry LMDB keeps values
+that exist nowhere else apart from its cache, and those values are part of the self, with Neo4j. The
+cache stays the subordinate cache this ADR describes. BIBLE §30 says so, and it isn't built.)*
+
 **On the PO's judgment call — how much handoff nuance becomes normative prose:** BIBLE gets
 **definitions and rules**; the handoff keeps **derivations and reasoning**. Concretely:
 
