@@ -23,6 +23,7 @@ Each story is numbered by its Loom letter: G5.9.a is story 1, G5.9.b story 2, an
 4. Give the SBA's own events an owner-only page (G5.9.d), in Settings ([story](../stories/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)). Done, on staging.
 5. Say which assistant each screen means, and offer the owner their own in Account Setup (G5.9.e) ([story](../stories/owner-assistant/5-say-which-assistant-each-screen-means.md)). Done, on staging.
 6. Bring tapestry's docs in line (memo 141; after G5.8.b and story 3).
-7. Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish (G5.9.f) ([story](../stories/owner-assistant/7-close-the-sba-pages-review-notes.md)). Done; reaches staging with its PR.
+7. Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish (G5.9.f) ([story](../stories/owner-assistant/7-close-the-sba-pages-review-notes.md)). Done, on staging (TapestryProtocol/tapestry#230).
+8. Let an owner reach Account Setup's offer of their own Tapestry Assistant from /setup, before the ask (G5.9.h) ([story](../stories/owner-assistant/8-let-setup-reach-the-owners-own-assistant-offer.md)). Done; reaches staging with its PR.
 
 **Main is held:** none of stories 2, 4 and 5 is promoted to main before story 3 has landed.
