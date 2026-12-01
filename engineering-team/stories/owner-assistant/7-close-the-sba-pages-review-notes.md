@@ -1,0 +1,73 @@
+# Story 7: Close the SBA page's review notes: two surviving mutants, W5's posters, and the Alert after an SBA-tab publish
+
+**Status:** Draft
+**Created:** 2026-11-30
+**Type:** Bug
+
+## Background
+
+Story 4 (Loom G5.9.d) gave the SBA's own events an owner-only tab in Settings. Its review passed, and left four non-blocking notes open ([review](../../reviews/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md), findings 2 to 5). Loom G5.9.f collects them:
+
+- **Mutant M8 survives.** No test passes a `getAssistantKeys` in `createSbaHandlers`' deps. So nothing pins that the SBA's bound key lookup is applied on top of what a caller passes (`src/api/sba/index.js`). Today's ready handlers pass no deps, so nothing is exposed. A later caller could be.
+- **Mutant M16 survives.** T1's hostile query never names `viewer`. So nothing pins that `/api/sba/attention` takes the viewer from the session, never from the query.
+- **W5's poster check is looser than before.** It finds a poster by `fetch(…publishProfile…)`. A file that copies a target's `publishProfile` into a variable with another name before fetching would pass it. Both endpoint strings are still pinned to one home each.
+- **The Assistant Alert goes stale after an SBA-tab publish, before the ask.** Each panel on the SBA tab asks only the tab's own attention answer again. Before the owner asks for their own Tapestry Assistant, the SBA *is* their own assistant, so the app-wide answer is about the same key. Yet the Alert and the My Assistant hub keep what they last heard until a reload.
+
+This is Loom G5.9.f. The owner assigned it to themself on 2026-11-30. It is numbered 7, not 6: the docs story (G5.9.g) took 6, the number ADR 0001 gave it.
+
+## User-facing description
+
+As an instance's owner who hasn't asked for a Tapestry Assistant of their own, when I publish the SBA's relay list, Duty Menu, self-Map or profile from Settings, I want the Assistant Alert to show the change at once, so that it doesn't tell me something still needs attention after I've fixed it.
+
+As a maintainer, I want the tests to fail if the SBA's routes ever let a caller choose the key or the viewer, or if a third page starts posting an assistant's profile, so that the guarantees story 4 relies on can't be lost quietly.
+
+## Acceptance criteria
+
+**The SBA's key can't be chosen by a caller (M8).**
+- [ ] **AC-1.** Given `createSbaHandlers` is passed deps whose `getAssistantKeys` hands out another key (the owner's own), when each publish route runs, before and after the ask, then it signs as the SBA. Then the caller's lookup is never asked. When the status route runs, it answers about the SBA. With the bound lookup applied under the caller's deps (mutant M8), this test fails.
+
+**The SBA's attention takes the viewer from the session (M16).**
+- [ ] **AC-2.** Given a request to `/api/sba/attention` whose query names a viewer (a customer's pubkey) besides the assistant keys, when it runs, then the Duty Menu and self-Map checks get the session's pubkey (the owner) as viewer. With the viewer read from the query (mutant M16), this test fails.
+
+**W5 names its allowed posters.**
+- [ ] **AC-3.** The one-writer suite names, by file:
+  - the two files allowed to post an assistant's profile: the profile editor and the checklist's one-click fixes;
+  - the two files allowed to define where it is posted: the own target's default and the SBA's page.
+
+  Any other file under `ui/src` or `public` (the April build in `public/kg` aside) that names `publishProfile` fails it. That includes a file that copies a target's `publishProfile` into another variable before fetching. Names like `publishProfileTagAssertion` don't count. Each endpoint string keeps its one home.
+
+**The Alert catches up after an SBA-tab publish, before the ask.**
+- [ ] **AC-4.** Given the owner hasn't asked (their own assistant is the SBA), when a panel on the SBA tab publishes and asks its answer again, then the app-wide answer is asked again too. The Assistant Alert and the My Assistant hub then show the change without a reload.
+- [ ] **AC-5.** Given the owner has asked (their own Tapestry Assistant is another key), when a panel on the SBA tab publishes, then only the tab's own answer is asked again. The app-wide answer is about the other key, so it is not asked.
+- [ ] **AC-6.** On every other page, asking again behaves as today: there is no second answer, and the app-wide one is asked once.
+- [ ] **AC-7.** *(Open question 1.)* A publish from the profile editor asks its page's answer again, as the panels' publishes do. On the SBA tab before the ask, AC-4 then covers it. On Edit Assistant Profile, the Alert catches up there too.
+
+**Nothing else changes.**
+- [ ] **AC-8.** The suites that pass today still pass: `npm test` fails only the environmental suites it fails on a clean tree, and the UI builds.
+
+## Concepts touched
+
+None. No concept, schema, firmware or wire-format change.
+
+## Out of scope
+
+- **The two misleading code comments** from the same review (the route table's note on owner-only, and the profile editor's header). G5.9.e carried them, as G5.9.d's deviations say.
+- **Story 4's browser check** (review finding 6): an admin opening `/tapestry/settings/sba`. It needs a signed-in admin on staging; it stays the epic's open item.
+- **A tab or app other than this one.** A publish made elsewhere still shows on the next full page load, as the provider's comment says.
+- **Polling, or a server push.** The app still asks again only when something in it says to.
+
+## Why no ADR
+
+Under Standard, a bug may skip Architecture when the fix is obvious. Three of the four notes are tests only. For the fourth, the review names the fix: when the tab's assistant is the person's own, also ask the app-wide answer again. That extends ADR [owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md) decision 3 (a second provider inside the SBA's page) without changing it.
+
+## Open questions
+
+1. **Does the profile editor's publish come in (AC-7)?** Today it asks no attention answer again, on either page. So after a profile publish, the checklist above it, the Alert and the hub stay stale until a reload. That's true on Edit Assistant Profile as well as the SBA tab. G5.9.f's "done when" reads "the Alert shows an SBA-tab publish", and the editor is on that tab. Recommended: include it. It's the same small change, and the two pages behave alike afterwards. Without it, AC-7 is dropped and the editor gap becomes a follow-up.
+
+## Linked artifacts
+
+- Loom task: G5.9.f (from G5.9.d's review)
+- Review that found these: [4-give-the-sbas-own-events-an-owner-only-page.md](../../reviews/owner-assistant/4-give-the-sbas-own-events-an-owner-only-page.md)
+- Decision: [ADR owner-assistant/0004](../../decisions/owner-assistant/0004-the-sbas-own-routes-and-a-settings-tab-that-reuses-my-assistants-parts.md) (no new ADR; see Why no ADR)
+- Test plan: (filled in after Test Design)
+- Review: (filled in after Review)
