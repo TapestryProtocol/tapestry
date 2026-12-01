@@ -75,7 +75,7 @@ We chose **Option A**. The story binds the operations, and the five gaps it open
    - **Restore:** the whole graph comes back, so the link and the sections do too.
    - **Derive step:** the header's tapestryJson holds B's section, laid over from `tapestryOwnSections` when kept beside.
 
-   Each surface that drops or changes the link is filed as a Loom subtask of A10.22.a. None is fixed in this story (owner, 2026-12-01).
+   Each surface that drops or changes the link is filed as a Loom subtask of A10.22, A10.22.a's parent, since Loom makes no subtask of a subtask. None is fixed in this story (owner, 2026-12-01).
 
 ## Consequences
 
@@ -83,7 +83,7 @@ We chose **Option A**. The story binds the operations, and the five gaps it open
 - A header now has sections besides `conceptHeader`. Readers that take a header's JSON as `{ word, conceptHeader }` keep working, since they read the keys they know. A reader that iterates every section of a header would meet B's section for the first time. This ADR didn't search for one; Decision 8's run and the derive step's tests are where one would show.
 - Firmware's existing header memberships (pass 1c) still have no section for their concept, so they misfit `dog-breed`'s schema, which requires `dogBreed`. add-to-concept on such a header gives it the section, kept beside (ADR 0022's "a node already in the concept whose JSON lacks the section is given it"). Firmware itself still makes them sectionless; that belongs with P-158's diagnosis, not here.
 - Two refusals change their wording, and remove-from-concept gains a `made-elsewhere` case for `concept`. No refusal code is added or removed.
-- Follow-ups: whatever Decision 8's run finds, as subtasks of A10.22.a; opening update-node to a header's other sections (story 49, out of scope); move-element for a header.
+- Follow-ups: whatever Decision 8's run finds, as subtasks of A10.22 (A10.22.a's parent); opening update-node to a header's other sections (story 49, out of scope); move-element for a header.
 - **Firmware reinstall required?** No. No concept definition changes.
 
 ## Implementation notes
@@ -126,3 +126,25 @@ The Tester's pushback (test plan, "Open questions and pushback") found one premi
 4. **Noted, no change.**
    - `irish-setter` and `golden-retriever` have manifest `elements` entries but aren't in `manifest.concepts`. `K.isFirmware` is false for their headers, so Decision 3 keeps them `json-tag`, and a fresh install's pass 1c finds no header for them. Decision 4 still counts their manifest edges (HA9, HA9b). Live check L2 records what an install does.
    - Moving `categoryToSlug` has no behaviour of its own; the suites that load the installer, and HA9b, cover it.
+
+## Amendment 2 (2026-12-01, at implementation; for the owner's approval with the implementation) — Decision 8's live run
+
+Run once, on 2026-12-01, on a scratch instance (`scripts/scratch-stack.sh`'s container, booted from this branch's `src/`), through loopback calls only. Three headers were watched: an own header ("teacup", later renamed "tea cup") in "cupboard"; firmware's json-data-type header in cupboard; and an own header ("saucer") in cupboard's set "top shelf".
+
+**The environment.** This Mac's `tapestry-tapestry` image is seven months old (OPEN.md row 69). The app didn't start on it until this branch's dependencies were installed into the throwaway container (`npm ci --omit=dev` from the branch's `package.json` and lock; `ioredis` was missing). Its Neo4j layout also made `lifecycle backup` fail, so L5 couldn't run here. Both are recorded in OPEN.md.
+
+| Check | What happened |
+|---|---|
+| L1, the agent path | Run through the loopback routes; the external CLI's own path is HA17's, stack-free. Adds answered `added`. The own header was kept `json-tag`, the firmware header `beside`. A repeat answered `already-element`. Into the set, it was `added`. `list-elements` on cupboard gave saucer, teacup and json data type, and not teacup's own element "blue teacup". Taking a header out of the concept-header concept was `made-elsewhere` naming `concept`. A header into the superset concept, and a superset as the node, were both `made-elsewhere`. A section missing cupboard's required `description` was `invalid-fields`. A header added, then removed: `added`, `removed`, leaving cupboard, still in concept-header and word. |
+| Decision 6, rename | update-concept renamed teacup to "tea cup". Cupboard's section on its header became `{ name: "tea cup", slug: "tea-cup" }`, its description unchanged. |
+| L2, firmware reinstall | All three kept their links, `z` and `n` tags and sections. The firmware header's letter was signed again (new id), and the section kept beside it in `tapestryOwnSections` survived: Decision 8's open point, confirmed. |
+| L3, `lifecycle seed-firmware` | Nothing changed: 287 nodes unchanged, 4 kept. All three as before. |
+| L4, `export nostr` | Dry runs: the own header and the header in the set are `new`, firmware's `unchanged`, another author's `not-own`. The own header's real letter (kind 39998, d `teacup`) carries `z` naming cupboard and cupboard's section in its JSON. Firmware's header wasn't signed again, so the section kept beside it isn't sent, as the owner's claim beside another's definition never is. |
+| L5, restore on a fresh instance | **Not run.** `lifecycle backup` failed on this image (`neo4j-admin database info`: no database at the path it expects). Both the link and the sections are Neo4j relationships and node properties, which a backup's dump carries whole, but that is unverified here. A subtask of A10.22 re-runs it on a current image. |
+| L6, derive step | After `POST /api/tapestry-key/derive/:key`, each header's tapestryJson holds `conceptHeader`, `cupboard`, `graphContext` and `word`. Firmware's `cupboard` section is laid over from `tapestryOwnSections`. |
+| L7, two adds at once | kettle → stove and stove → kettle, sent together: both `added`, one link each. |
+| L8, another author's imported header | A kind-39998 event signed by a throwaway key and imported from the instance's own relay became a node labelled `ListHeader` but not `ConceptHeader`, in no concept. Added to cupboard: `added`, `beside`. Taken out: `last-concept` up front, from the rule, in Amendment 1's words. **After a firmware reinstall it was still in no concept but cupboard**, so the same removal was `last-concept` again (item 1 below). |
+| L9, nothing signed | The relay had 292 events at the start and 293 after L1–L3 and L6–L8; the one added was L8's imported event, put there by hand. L4's real export signed one letter (294), by design. |
+
+1. **Amendment 1's way-on wording was wrong for an imported header, and is corrected.** Pass 1d½ wires only nodes labelled `ConceptHeader` (`src/firmware/install.js`, "Wire ConceptHeaders as elements"). Another author's imported header is only a `ListHeader`, which `X.changedElsewhere` counts as a concept header. So "a firmware reinstall also wires every concept header into the concept-header concept" was false for it. The rule's way on, remove-from-concept's description and its catalog row now say pass 1d½ wires a header labelled `ConceptHeader`, but not one that is only a `ListHeader`. HA21's assertions still hold.
+2. **Follow-ups, filed as Loom subtasks of A10.22 (A10.22.a's parent; Loom makes no subtask of a subtask):** an imported concept header is never wired into the concept-header concept, so once filed under a concept it can't leave it except into another; and L5 needs re-running on a current image.

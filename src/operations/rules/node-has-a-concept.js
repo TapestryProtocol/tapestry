@@ -49,9 +49,10 @@ module.exports = {
       return concepts.filter((c) => !RESERVED_KEYS.includes(keys.get(c)));
     };
     const way = 'Add it to another concept first (graph add-to-concept), or delete it (graph delete-node).';
-    // A concept header's way on: delete-node refuses a header, and a reinstall's pass 1d½ wires every header into the
-    // concept-header concept (ADR graph-operations-first-slice/0049 Amendment 1, item 1).
-    const headerWay = 'Add it to another concept first (graph add-to-concept). A firmware reinstall also wires every concept header into the concept-header concept (its pass 1d½).';
+    // A concept header's way on: delete-node refuses a header. A reinstall's pass 1d½ wires a header labelled
+    // ConceptHeader into the concept-header concept, but not one that is only a ListHeader, as another author's imported
+    // header is (ADR graph-operations-first-slice/0049 Amendment 1, item 1; Amendment 2, item 1).
+    const headerWay = 'Add it to another concept first (graph add-to-concept). A firmware reinstall\'s pass 1d½ wires a header labelled ConceptHeader into the concept-header concept, but not one that is only a ListHeader, as another author\'s imported header is.';
 
     const out = [];
     for (const item of list) {
