@@ -1,6 +1,7 @@
 # Tapestry LMDB Protocol — tapestryKey, tapestryValue and the Tapestry LMDB — Design Handoff
 
-**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built or ratified yet, and the open questions are in §6.
+**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built yet. Half of the core is ratified (next line), and the open questions are in §6.
+**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001):** C3, C10, C4, C5 and C6 are ratified. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C1, C2 and C7 to C9 wait for stories 2 and 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is held. §6's questions 1, 2, 5 and 6 stay open by the owner's word, with six more that the ADR found (its Decision 13).
 **Created:** 2026-11-30
 **Provenance:** Scoped in direct conversation with the owner on 2026-11-29 and 2026-11-30 (his Claude Code session `222a4670`, in advisory mode, `/discuss` with the Product Expert lens), from his Keynote deck "Tapestry LMDB Protocol", a first draft of a Tapestry Improvement Proposal. This is the **Capture** step of the Protocol-Spec Workflow ([engineering-team/workflows/protocol-spec-workflow.md](../engineering-team/workflows/protocol-spec-workflow.md)): settled decisions and open questions, recorded so that nothing lives only in a transcript.
 **Reviewed by the owner:** not yet.
@@ -10,8 +11,8 @@
 ## 0. Where we paused — read this first
 
 - **Settled:** ten decisions for the core (§3, C1–C10) and six for the research half (§4, R1–R6).
-- **Not started:** nothing here is built, and none of it is ratified. §5 lists the decisions, BIBLE sections and glossary entries it would change.
-- **Next:** the owner reviews this document. Then Loom proposal P-161, the open proposal for the core half, is brought in line with §3 for him to decide, and each settled piece goes through the docs-mode flow: an ADR, then the BIBLE and the glossary. §7 sketches what building the core takes.
+- **Not started (as of 2026-12-01):** nothing here is built. Half of the core is ratified: C3, C10, C4, C5 and C6 (the "Partly ratified" line above). §5 lists the decisions, BIBLE sections and glossary entries the design changes.
+- **Next:** stories 2 and 3 of the epic `tapestry-lmdb-protocol` ratify C1, C2 and C7 to C9, each with an ADR and then the BIBLE. The glossary follows in one pass after the third ADR. Loom proposal P-168 replaced P-161, the earlier proposal for the core half, and became decision task A10.54. The owner has not reviewed this document yet. §7 sketches what building the core takes.
 - **The deck is still moving.** It is the owner's working draft, and some of its slides were written before these decisions (§8). Where the deck and this document differ, this document has the later answer.
 
 ## 1. Why this exists
@@ -191,7 +192,7 @@ The first three are the core, to build now. The last is research. The owner agre
 
 | What it says today | Where | What changes |
 |---|---|---|
-| "A concept's or an element's `tapestryValue` is its name." | Design D11 (owner, 2026-11-07). `src/operations/catalog/graph/_eventless.js` writes it. `src/operations/reads.js` and four other files read a name as `coalesce(tapestryValue, name)`. BIBLE §6 gives an imported node the same. | The tapestryValue is the node's content (C3), and the name is a property. Names move out before any JSON moves in (Q6). |
+| "A concept's or an element's `tapestryValue` is its name." | Design D11 (owner, 2026-11-07). `src/operations/catalog/graph/_eventless.js` writes it. `src/operations/reads.js` and eight other files read a name as `coalesce(tapestryValue, name)`, and five more read it from `tapestryValue` in other forms: fourteen files in all, which ADR tapestry-lmdb-protocol/0001's Amendment 2 lists (corrected 2026-12-01: this row said "four other files"). BIBLE §6 gives an imported node the same. | The tapestryValue is the node's content (C3), and the name is a property. Names move out before any JSON moves in (Q6). |
 | A Word's JSON is in its `json` tag node, inline or offloaded. | BIBLE §8, §29 | It is the node's tapestryValue (C3). |
 | The LMDB is "a rebuildable cache", "never a source of truth", and "a subordinate cache", "never a co-equal seat of self". | BIBLE §29 and §30; the fourth invariant in CLAUDE.md | **The largest change here.** The table of only-copy values is part of the self, with Neo4j. What §30 asks for Neo4j's state holds for it: no rebuild may destroy it, and a backup carries it. The cache table stays what §29 and §30 describe. |
 | "LMDB dual role": a cache, and a lossless serialization made for backup, which must be told apart. | BIBLE §30, obligations | A third role, the home of large values. The two tables are how the roles are told apart. |
