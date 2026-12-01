@@ -76,4 +76,4 @@ None for the owner. For the Architect, not blocking approval:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0049-a-concept-header-as-an-element.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/49-a-concept-header-as-an-element.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-operations-first-slice/49-a-concept-header-as-an-element.md`
