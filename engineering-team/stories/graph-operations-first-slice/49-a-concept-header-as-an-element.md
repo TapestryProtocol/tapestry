@@ -73,6 +73,17 @@ None for the owner. For the Architect, not blocking approval:
 - A header's JSON is word-wrapper JSON already (a `word` block whose `wordTypes` are `word` and `conceptHeader`, and a `conceptHeader` section), so B's section can sit beside its own. What a rename of A through update-concept does to B's section, which holds A's name (AC3).
 - Whether "a node another operation looks after" should keep covering a header for any concept, or only for the concept-header concept and the core-node concepts. AC5 is the outside view either way.
 
+## Deviations
+
+- **AC6's live record has two gaps, accepted by the owner on 2026-12-01 (review round 1, blocking 2).**
+  - **L1** ran on the scratch stack through loopback calls, not through the external CLI with an admin agent's own key. That path is HA17's, run stack-free over the real catalog.
+  - **L5**, a backup restored on a fresh instance, wasn't run. `lifecycle backup` fails on this Mac's seven-month-old image (ledger row `2026-12-01-scratch-stack-fails-on-stale-image`). It is re-run on a current image under Loom A10.22.c.
+- **AC6's follow-ups are filed under Loom A10.22, not A10.22.a,** since Loom makes no subtask of a subtask (ADR 0049 Amendment 2, item 2): A10.22.b, an imported concept header is never wired into the concept-header concept; A10.22.c, L5's re-run.
+- **Implementation choices the ADR left open or named differently.**
+  - `theNode` returns `isHeader`, not Decision 1's `header`.
+  - Its refusal text for add-to-concept and remove-from-concept is a new constant, `MADE_ELSEWHERE_MEMBER`.
+  - Amendment 1's way-on wording was corrected after the live run (Amendment 2, item 1).
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0049-a-concept-header-as-an-element.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/49-a-concept-header-as-an-element.test-plan.md`
