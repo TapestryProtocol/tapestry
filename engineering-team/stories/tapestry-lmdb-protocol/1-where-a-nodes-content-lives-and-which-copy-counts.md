@@ -166,6 +166,6 @@ The wording below stands too.
 - Loom task: A10.54, drafted from proposal P-168
 - Epic: [tapestry-lmdb-protocol](../../epics/tapestry-lmdb-protocol.md)
 - Book: [tapestry-lmdb-protocol](../../audits/tapestry-lmdb-protocol/book.md)
-- ADR: (filled in after Architecture)
+- ADR: [tapestry-lmdb-protocol/0001](../../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)
 - Test plan: none (docs mode)
 - Review: (filled in after Review)
