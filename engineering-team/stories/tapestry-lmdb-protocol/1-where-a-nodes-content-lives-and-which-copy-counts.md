@@ -1,6 +1,6 @@
 # Story 1: Ratify where a node's content lives, and which copy counts
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-01
 **Type:** Doc
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)

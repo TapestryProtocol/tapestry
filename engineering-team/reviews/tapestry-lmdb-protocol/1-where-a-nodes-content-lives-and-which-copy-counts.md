@@ -436,3 +436,212 @@ Applied (workflow 5, "Optional: an independent check before the commit"). The sa
 ## Round 2 verdict, after the independent check
 
 **CHANGES_REQUESTED**
+
+---
+
+## Round 3 — 2026-12-01
+
+**Diff:** `git diff 0401e9da8..HEAD` (one commit, `4869888e9`). HEAD `4869888e9`. 7 files, all `.md`; 28 lines added, 15 removed.
+**How it was done:** as in round 2. Each fix is checked as a fresh claim, from commands, the wording this review asked for included. Three more phrases that came from this review say more than the code bears out (non-blocking 1 to 3). None of them calls a copy safe that isn't.
+**Line numbers** in this section are at `4869888e9`. In BIBLE.md the lines after `:2058` are three lower than in round 2, and in the ADR the lines after `:491` are four lower.
+**Written by appending.** Rounds 1 and 2 above are as they were committed (`0401e9da8`).
+
+### Quality gates (round 3, run by reviewer)
+
+- [x] `npm test`, on the clean tree at `4869888e9`, before anything was written. `npm run gate:status -- --label reviewer-lmdb-1-r3`:
+  `20261201T170222Z-45352-8da9 [reviewer-lmdb-1-r3] started 2026-12-01T17:02:22.074Z on 4869888e — FAIL, exit 1, 8990 passed, 55 failed, 659 skipped, 485/485 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+  - It started at 17:02:22Z and finished at 17:08:31Z. The power log has no sleep or wake between the two, and the laptop was charging. Its `git` field: commit `4869888e9…`, not dirty.
+  - **Compared suite by suite with the base's record** `20261201T071608Z-89660-2eb4`: the same 485 suites; none differs in verdict, passed, failed or skipped; the same 9 fail and 29 skip; totals equal (8990, 55, 659). The two records name the same 54 failing tests, and both logs name the 55th, ES23, on `micromark` in both.
+  - Three messages differ once paths are evened out: two in a port number or in where the text is cut, and ES9 in which of its calls it names (`p3` in the base, `p2` here). Each carries the same `micromark` error. The causes are round 1's.
+  - **No regression.** The base's record and log are still the session's own.
+- [x] `bash scripts/harness-lint.sh` before this section was written: `harness-lint: clean (0 violations)`, exit 0. After it was appended, lint reports one violation, L1 for this story: the review now passes and the story's status is still "Approved". The session's flip to Done clears it.
+- [x] Line budgets: CLAUDE.md is untouched, 190 of 190. The changelog row for round 2's edit to it is reworded (`engineering-team/CHANGELOG.md:133`).
+- [x] Docs only: 7 files, each `.md`. No secret-shaped string in the 28 added lines.
+- [x] Cross-references. The one relative link on an added line resolves. No heading changed. The new pointers land where they say: "(§11)" at `BIBLE.md:2059` on `export nostr` (`:623`), "(§6)" at `:2061` on `import nostr` (`:362`), and §8's pointer (`:456`) on "Write / derive path" (`:2053`).
+- [x] **Staging has not moved since round 2.** `git fetch origin staging` at 2026-12-01T17:11Z: `origin/staging` is still `0f5044831`. Its 11 files and this branch's 23 share none, and `git merge-tree --write-tree origin/staging HEAD` merges clean. The merged tree's suites were not run.
+
+### Round 2's blocking finding, re-derived
+
+The sentence is replaced in its three places, by the same three bullets in each: `BIBLE.md:2058–2061`, ADR:491–495 and `ledger/2026-12-01-offload-can-lose-node-content.md:19–22`. Each clause was tried against the code.
+
+| Clause | Tried against | Result |
+|---|---|---|
+| A node whose letter is in the instance's own relay "has there the JSON as the letter has it" | A graph write leaves the letter as it is (`src/operations/catalog/graph/update-node.js:324–327`). A letter `export nostr` signs carries the JSON, read through the store when the tag is offloaded (`src/operations/catalog/export/_letters.js:170–181`) | True |
+| "What the graph changed since the letter is not there": a graph write signs nothing, until `export nostr` sends a new letter | `update-node.js:324–327`; ADR graph-operations-first-slice/0021, Decision 15; `BIBLE.md:623`, where `export nostr` sends to the instance's own relay | True |
+| Those changes "are in the offloaded entry" | The offload writes the tag's value as it is that day (`src/api/tapestry-key/index.js:255`, `:345`) | True |
+| "and value by value in the graph's change entries" | `update-node.js:331–332`; `src/operations/changes.js:150–154` | True of the writes it cites, and not of every graph write (non-blocking 1) |
+| "from which nothing rebuilds a node today" | No operation under `src/operations` reads change entries back into a node | True |
+| "A node with no letter has its JSON nowhere else" | `src/operations/catalog/lifecycle/_seed.js` | True but for a node the firmware made (non-blocking 3) |
+| "A node `import nostr` made has it nowhere else on the instance", and the relay it was read from may still hold its letter | `BIBLE.md:362`; `src/operations/catalog/import/nostr.js:246` | True when another relay was read (non-blocking 2) |
+| ADR:495, how to read "only copy": "its only whole copy, for every node but one whose letter in the instance's own relay still matches it" | The three bullets above it | It follows from them |
+
+**Resolved.** A node changed since its letter is no longer said to have its JSON in the relay, which is what round 2 blocked on. The three places agree. Where the new text is inexact, it says that content is in fewer places than it is.
+
+### The three nearby lines of the BIBLE
+
+- **§8 (`BIBLE.md:456`):** "On the instance, only a signed letter in its own relay holds that content whole anywhere else, and it holds it as it was when the letter was signed." It agrees with §29.
+- **"Where it lives" (`:2047`):** the offloaded entry "is then the content's only whole copy, unless a signed letter in the instance's own relay still matches it". It agrees with ADR:495.
+  - On the derive pass it says: "Nothing runs one on its own, with one exception". That holds. The pass has two callers, the Dashboard's button (`ui/src/pages/Dashboard.jsx:589`) and the firmware install's last pass (`src/firmware/install.js:1330–1340`). Only the boot script runs the install with nobody asking (`docker/entrypoint.sh:354–357`; `tools/firmware-on-boot.sh`).
+- **The first obligation's status (`:2076`):** the same words as `:2047`.
+- All three leave out the firmware's files (non-blocking 3), and `:2047` gives the boot install's condition a little short (non-blocking 4).
+
+### Round 2's nine smaller points
+
+| # | The change | Result |
+|---|---|---|
+| 1 | `BIBLE.md:2047` and ADR:516 name the exception | Done. See above |
+| 2 | ADR:468: "Two rules inside decisions change", and what part 6 adds | Done. It matches ADR:503, :504 and :507 |
+| 3 | ADR:517, a line for the two edits | Done |
+| 4 | `ledger/2026-12-01-lmdb-called-the-cache-in-docs.md:13`: "That text is the owner's to change, on Loom. Nothing has been written there." | Done. Its second sentence is not verified |
+| 5 | "on the instance", and "The relay it was read from may still hold its letter" (`BIBLE.md:2061`, ADR:494, the ledger row's `:22`) | Done. See non-blocking 2 |
+| 6 | ADR:507: a rule in place of a count | Done, and the rule holds (below) |
+| 7 | `docs/SELF_ONTOLOGY_DESIGN_HANDOFF.md:5` names §2's row for neo4j (`:26`) | Done. Its new sentence agrees with `BIBLE.md:2115` |
+| 8 | `engineering-team/CHANGELOG.md:133`: "The paragraph is still one line, and the file still 190 lines." | Done |
+| 9 | ADR:485 and `BIBLE.md:2055` name all three kinds of caller | Done (`src/middleware/routeAccess.js:475–476`, `:12`) |
+
+**Point 6, checked against Decisions 1 to 10 (ADR:166–264).**
+
+- The ADR has two marks, Owner and Drafting (ADR:163–164). Twelve lines of the ten decisions carry Owner: ADR:170, :173, :179, :180, :192, :198–200, :203, :219, :226 and :227.
+- Three unmarked lines quote him, each with its source on the line: ADR:202 (his deck), :204 (his glossary) and :242 (Decision 7 and his glossary). That is the case the rule's second half provides for. The other quotations on unmarked lines are of the BIBLE and of names.
+- Every other unmarked line is the drafting's own wording, ADR:186 among them, which `BIBLE.md:2081` and `:2095` lean on.
+- So "read every unmarked statement of Decisions 1 to 10 as **Drafting**" gives nothing of his to someone else. It settles nothing: Drafting is the weaker mark, and those lines were accepted with the ADR.
+
+### Amendment 2, whole
+
+- **Its opening (ADR:466–468) says truly what changed and when.** Round 2 found one sentence wrong and nine smaller points, six of the nine touch the amendment, and its text was changed in place because it had no acceptance (ADR:4).
+- **It still changes only what it says.** The round's diff of the ADR has four hunks, all inside Amendment 2: the opening, part 3, the line on marks in part 6, and two lines of part 7. The text the owner accepted is untouched.
+- **Nothing the ADR leaves open is settled.** Decision 13's ten points are still listed as open (`BIBLE.md:2092–2101`), the offload routes' fate among them (`:2100`).
+- **Part 7's list** now covers every edit to §29 (ADR:515–517).
+
+### The offload, in every place that speaks of it
+
+- **The places:** `README.md:137`; `BIBLE.md:456`, `:2047`, `:2053–2061`, `:2076` and `:2100`; ADR:485–497 and :535; the ledger row; the epic's `:26`.
+- **They say one thing.** Don't offload, on any instance. The owner, an admin or a direct-local caller can. A recreated container loses the store, and the next derive writes over the entry. After an offload the entry is the content's only whole copy, unless a letter in the instance's own relay still matches it. What the routes become is open, and the guard is code.
+- ADR:535 has "the owner or an admin" for the Dashboard's button, which is who the button shows to (`ui/src/pages/Dashboard.jsx:520`).
+
+### The story's log and the limits
+
+- **Story:183** says what round 2 found and what changed. Each clause matches the diff: the three places, §8 and two more lines of §29, and nine points, most of them inside Amendment 2.
+- **Limits.** Docs only. No open question is settled. Nothing from R1 to R6. Nothing secret. No file shows a write to an instance or to Loom, and no file could.
+
+### Round-3 findings
+
+**Blocking**
+
+None.
+
+**Non-blocking**
+
+Points 1 to 3 are of one kind. Each says an offloaded node's content is in fewer places than it is, so a reader who trusts them is more careful than the code needs. All three are in part 3 of Amendment 2 as well as in the BIBLE and the ledger row. They are cheapest to change before the owner accepts it: after that, the ADR's text changes only by another amendment.
+
+1. **`BIBLE.md:2059`, ADR:492 and the ledger row's `:20`: "value by value in the graph's change entries" is not so for every graph write.**
+   - It holds where an entry carries `was` and `now`: `update-node.js:331–332`, `add-to-concept.js:257–259`, `remove-from-concept.js:225–226`, `update-concept.js:162`, `_properties.js:951`.
+   - `lifecycle seed-firmware` changes nodes that have letters and signs nothing (`src/operations/catalog/lifecycle/_seed.js:565–572`), and its one entry names the nodes without their values (`:698–704`). A concept's renamed core nodes are named the same way (`update-concept.js:164`).
+   - The words came from this review (round 2's check). Optional: "for most writes value by value".
+2. **`BIBLE.md:2061`, ADR:494 and the ledger row's `:22`: a node `import nostr` made "has it nowhere else on the instance".** With no relay named, the import reads the instance's own relay (`src/operations/catalog/import/nostr.js:246`), and the letter is there. The bullet's second sentence half says so. Optional: "made from another relay".
+3. **`BIBLE.md:2060`, ADR:493 and the ledger row's `:21`: "A node with no letter has its JSON nowhere else."**
+   - A node the firmware made can have its JSON written again from the firmware's files. `lifecycle seed-firmware` signs nothing (`_seed.js:33`; `BIBLE.md:446`), compares each node with what the files give (`:345–352`), and can write that back (`:565–568`).
+   - The short forms leave the files out too: `BIBLE.md:456`, `:2047`, `:2076` and ADR:495.
+   - Optional: add "or the firmware's files".
+4. **`BIBLE.md:2047`: "at a start that finds its firmware not installed at the active version".** The script also goes by a marker of its own (`tools/firmware-on-boot.sh:21–25`). So the first start after the flag is set installs again over firmware that was installed by hand. Optional: "not recorded as installed at the active version".
+5. **`BIBLE.md:2059`: "a graph write changes the node and signs nothing, until `export nostr` sends a new letter"** can be read as if a graph write signed after that. ADR:492 has it exactly: "the letter differs from the node until `export nostr` sends a new one". Optional.
+
+**Harness friction**
+
+1. **`roles/reviewer.md` step 10, again.** Non-blocking 1 to 3 are phrases this review supplied in rounds 1 and 2, taken word for word. The step speaks only of the later round, so it catches them a round late. A possible addition to it: the Reviewer tries its own wording against cases before asking for it, or names the fact and gives no wording.
+
+### Not verified (round 3)
+
+- **Anything on Loom,** as before, and so the ledger row's "Nothing has been written there".
+- **The owner's words** at the two gates since round 2, and that he has accepted neither amendment, which ADR:4 says.
+- **That nothing was written to an instance.** The instances were not read again.
+- **Letters signed by anything but `export nostr` after an offload.** The first bullet was tried for a letter signed before an offload, and for one `export nostr` signs.
+- **The merged tree's suites,** as in round 2. Staging has not moved since.
+- **The base's gate record and log** are the session's. The author's own run was not used.
+
+### What rests on the owner's acceptance
+
+This verdict is for the docs as they stand. It is not the owner's acceptance of either amendment, which ADR:4 says he has not given.
+
+- **Four lines give a rule in Amendment 2's form, and change back if he declines it.**
+  - `README.md:137`, `BIBLE.md:456` and `:2053` give Decision 9's rule with no condition (part 4).
+  - `BIBLE.md:2115` gives the backup sentence its two conditions (part 5).
+  - Under the rule as he accepted it, the instruction today is the same wherever the store is on no volume and in no backup, which is every instance the repo's compose files make (`docker-compose.yml:35–39`).
+- **The rest is fact,** about today's code or about what three instances returned. It stands whichever way he decides. If an amendment were withdrawn, the lines that name it would need another pointer: `BIBLE.md:2053` and `:2069`, the handoff doc's `:195` and the epic's `:26`.
+- **If the branch is merged before he decides,** the BIBLE carries those four lines on an amendment that is still waiting. ADR:4 is the one place that says so, and it is to change when he accepts.
+
+### On PASS (same commit, applied by the session)
+
+- [ ] Story `**Status:**` flipped to `Done` in place. (the session applies this)
+- [ ] Completion detection performed, with the result in the chat and never in this file. (the session applies this)
+
+## Round 3 verdict
+
+Round 2's blocking finding is resolved in its three places, and its nine smaller points are answered. The gate equals the base. Five non-blocking points remain. Three of them say an offloaded node's content is in fewer places than it is, which errs toward care, and none of the five blocks.
+
+**PASS**
+
+### Round 3: independent check
+
+Applied (workflow 5, "Optional: an independent check before the commit"). The same read-only checker worked in the same two stages: its own audit of the round-3 diff, made without sight of this round's section, and then an audit of the section. Each of its points was checked here against the sources. Nothing above is changed. Where this block differs from the text above, this block replaces it.
+
+- **It found nothing it would block on,** in either stage.
+- **It found two errors in "What rests on the owner's acceptance", and both hold.** They are corrected below.
+- **It showed that the optional wording of non-blocking 3 would put a wrong statement into the docs,** and that holds too. The wording is withdrawn below.
+- **It raised three points this section lacked, and all three hold.** They are non-blocking 6 to 8 below.
+- **It took the optional wordings of non-blocking 1 and 2 as true.** Both are replaced below all the same, by wording tried against more cases.
+- **Its account of the gate, the lint and staging matches this section's.**
+
+**What rests on the owner's acceptance, corrected.** This replaces that section's second and third bullets. Its first stands: four lines give a rule in Amendment 2's form.
+
+- **Nine lines outside the ADR name one of its amendments,** and would need another pointer if that amendment were withdrawn. The section named four: `BIBLE.md:2053` and `:2069`, the handoff doc's `:195` and the epic's `:26`. The other five: `engineering-team/CHANGELOG.md:133`, the story's `:173` and `:183`, `ledger/2026-12-01-lmdb-called-the-cache-in-docs.md:17` and `ledger/2026-12-01-offload-can-lose-node-content.md:29`. The search behind the four was cut off at twenty lines, and left out the changelog and the story.
+- **Four places say the amendments are still waiting, and not one:** ADR:4, ADR:466, ADR:497 and the story's `:183`. The BIBLE does not say it. When the owner accepts, ADR:4 changes, and ADR:466's sentence on what the Date line says changes with it.
+
+**The non-blocking points, as they now stand.** All are optional. Each asked wording was tried against the cases named with it, and is still a fresh claim for whoever applies it (roles/reviewer.md, step 10).
+
+1. **Change entries** (`BIBLE.md:2059`, ADR:492, the ledger row's `:20`). The finding stands. "For most writes" is withdrawn, since "most" is a count nobody made.
+   - Asked wording: "and, where the write recorded them, value by value in the graph's change entries".
+   - It claims nothing of a write that records no values, so it holds for `graph update-node` and for `lifecycle seed-firmware` alike.
+2. **A node `import nostr` made** (`BIBLE.md:2061`, ADR:494, the ledger row's `:22`). The finding stands. "Made from another relay" is withdrawn: a letter read from another relay can be in the instance's own relay too, brought by the router or a sync (`BIBLE.md:185`, `:203`).
+   - Asked wording, for the bullet's head: "**A node whose letter is not in the instance's own relay,** such as one `import nostr` made from another relay,". The rest of the bullet stays.
+   - Tried against an import from another relay, an import from the instance's own, and a letter that is in both.
+3. **What the firmware's files give** (`BIBLE.md:2060`, ADR:493, the ledger row's `:21`; the short forms at `BIBLE.md:456`, `:2047`, `:2076` and ADR:495). The finding is restated, and its asked wording is withdrawn.
+   - `lifecycle seed-firmware` keeps a node that was edited. Its outcome is `kept` (`src/operations/catalog/lifecycle/_seed.js:362`, `:369`; ADR graph-operations-first-slice/0037:205; `BIBLE.md:540`). So the files give a node's JSON as the firmware has it, and never what was changed on the instance.
+   - "Or the firmware's files", with no more, would say that an edited firmware node's JSON is in the files. That is round 2's blocking finding again, in the unsafe direction, and this time the wording was this review's.
+   - Asked wording: leave the bullets and the short forms as they are, and add a fourth bullet in the three places: "**Outside Neo4j, the LMDB and the relay,** the firmware's files can give the JSON of one of the firmware's own nodes, as the firmware has it, and a backup made before the offload has the JSON of each node the graph then held, as it was then. Neither has what was changed on the instance since."
+   - It names two places and does not say they are the only two.
+   - Tried against a firmware node nobody edited, one edited and kept, and one whose files are at a newer version than the node; and against a backup made before the offload, a node made after that backup, and a backup made after the offload, which the wording leaves out.
+4. **The boot install's condition** (`BIBLE.md:2047`). The finding stands. "Not recorded as installed at the active version" is withdrawn: it doesn't say recorded by what.
+   - Asked wording: "at each start once the control panel answers, unless the instance reads as installed and the boot script's own marker holds the active version".
+   - Tried against the script's five ends (`tools/firmware-on-boot.sh:15–40`): installed with the marker at the active version; installed with no marker; installed with the marker at another version; not installed; a control panel that never answers.
+5. **`BIBLE.md:2059`, the loose sentence.** The finding stands. Asked wording, which is ADR:492's: "a graph write changes the node and signs nothing, and the letter differs from the node until `export nostr` sends a new one (§11)".
+6. **New. ADR:507's rule dates some statements a day early.**
+   - The legend says a Drafting position was accepted "round by round on 2026-11-30" (ADR:164), and the ADR marks three lines "(**Drafting,** new at Architecture.)" (ADR:255, :261, :264).
+   - At least four unmarked statements are also new at Architecture: the second sentence of ADR:193, and ADR:236, :259 and :263. The handoff doc has none of them. Under the rule they read as plain Drafting.
+   - Nothing changes in what is accepted, since his acceptance of the ADR confirms both kinds (ADR:164). The section above answered that, and not the date.
+   - Asked wording, added to the rule: "Some were first written in this ADR, as Decision 7 says of the name 'the value table', and those are new at Architecture."
+7. **New. A backup made before the offload** holds the content too, as the graph had it then. `BIBLE.md:456` says that on the instance "only a signed letter in its own relay holds that content whole anywhere else".
+   - A backup holds a dump of the graph (`src/operations/catalog/lifecycle/_store.js:26`) and is kept on the data volume (`_store.js:22`; `docker-compose.yml:38`). One made after the offload does not carry the tag's content (`src/operations/catalog/lifecycle/_common.js:29`).
+   - It is the kind of non-blocking 1 to 3: the docs say the content is in fewer places than it is. The bullets and the other short forms leave it out as well.
+   - Asked wording: the fourth bullet of non-blocking 3 covers it.
+8. **New. ADR:464 still heads the amendment "after review round 1",** and its opening says round 2 corrected it in place. The heading alone dates the text to round 1. Nothing links to the heading.
+   - Asked wording: "## Amendment 2 (2026-12-01, after review round 1; corrected in place since)", with the rest of the heading as it is.
+
+**If any of these is taken,** the amendment's text changes again where points 1 to 3 and 6 touch it, so its opening (ADR:466) needs a clause for round 3 and the story's log a line. This verdict is for the docs at `4869888e9`.
+
+**Harness friction, on from round 3's one.**
+
+2. **Friction 1, a further case.** The wording of non-blocking 3 was written into a finding without being tried against an edited node, and the independent check caught it, not the Reviewer. The addition proposed in friction 1 would have: try a wording against cases before asking for it.
+
+The "On PASS" items above stand, unticked, for the session.
+
+## Round 3 verdict, after the independent check
+
+The verdict is unchanged. Nothing blocks. Eight non-blocking points stand, all optional: four say an offloaded node's content is in fewer places than it is (1 to 3 and 7), and four are small points of wording and dating (4 to 6 and 8).
+
+**PASS**
+
+### On PASS, applied by the session (2026-12-01)
+
+- [x] Story `**Status:**` flipped to `Done` in place, in this review's commit.
+- [x] Completion detection performed. Its result is in the chat, and not in this file.
