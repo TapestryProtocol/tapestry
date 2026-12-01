@@ -1,7 +1,7 @@
 # ADR 0001: A node's content is its tapestryValue, its state says which copy counts, and the Tapestry LMDB keeps values that exist nowhere else apart from its cache
 
 **Status:** Accepted
-**Date:** 2026-12-01 (accepted by the owner at the architecture gate that day; the two amendments at the end of this file, of the same day, do not have his acceptance yet)
+**Date:** 2026-12-01 (accepted by the owner at the architecture gate that day; he accepted the two amendments at the end of this file the same day, after their review)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54. This is the first of the three ADRs that answer it.
@@ -463,7 +463,9 @@ Fact 6 says the stores are empty. The route it read counts less than that, so th
 
 ## Amendment 2 (2026-12-01, after review round 1; corrected in place since) — corrections of fact, the offload, and the notes that follow
 
-Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)) found errors of fact in the Context, a rule in Decision 9 whose condition is not enough, and docs the Implementation notes did not reach. The text above stays as the owner accepted it, but for one line of its header: the Date line now says that two amendments await his acceptance. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was. Review round 2 then found one sentence of this amendment wrong, on which nodes an offload costs their content (part 3), and nine smaller points, most of them in this amendment. Its text is corrected in place, since it had not been accepted. Review round 3 left eight optional points of wording, five of them in this amendment, and they are taken here too, at the owner's word.
+Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)) found errors of fact in the Context, a rule in Decision 9 whose condition is not enough, and docs the Implementation notes did not reach. The text above stays as the owner accepted it, but for one line of its header: the Date line, which now records the two amendments and his acceptance of them. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was. Review round 2 then found one sentence of this amendment wrong, on which nodes an offload costs their content (part 3), and nine smaller points, most of them in this amendment. Its text is corrected in place, since it had not been accepted. Review round 3 left eight optional points of wording, five of them in this amendment, and they are taken here too, at the owner's word.
+
+**Accepted.** The owner accepted Amendments 1 and 2 on 2026-12-01, after the review's fourth round ("Accept both"). From here this text changes only by another amendment. One clause he accepted knowing it says too much, the backup clause of part 3: it is recorded in OPEN.md row `2026-12-01-offload-can-lose-node-content`, with the wording that corrects it.
 
 No decision changes direction. Two rules inside decisions change: Decision 9's rule for the offload loses its condition (part 4), and Decision 8's sentence on what a Neo4j backup restores gains one (part 5). Part 6 also adds a rebuild to Decision 10's list, a twelfth ADR to Decision 11's count, and a way to read the statements that carry no mark. None of those is a rule.
 

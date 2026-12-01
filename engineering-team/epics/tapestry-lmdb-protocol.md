@@ -17,7 +17,7 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 
 **The ratifications come first,** in docs mode ([Protocol-Spec Workflow](../workflows/protocol-spec-workflow.md)): a thin story, an ADR, no Test Design, the BIBLE's prose, a review. The owner settled the split into three ADRs, and their order, on 2026-12-01.
 
-1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md), [review](../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it. Done; reaches staging with its PR. The ADR's two amendments wait for the owner's acceptance.
+1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md), [review](../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it. Done; reaches staging with its PR. The owner accepted the ADR's two amendments on 2026-12-01.
 2. **What a Word is, and what a validation node judges** (C1, C2). Not planned yet.
 3. **The pointer,** `lmdb:<tapestryKey>` (C7, C8, C9). Not planned yet.
 
