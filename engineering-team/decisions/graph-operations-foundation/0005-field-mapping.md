@@ -273,6 +273,8 @@ It answers:
 
 This is AC5. It also clears what a vanished mark leaves behind (Decision 14).
 
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 6: the naming and the marking stand. On an Expanded node the property is the copy that counts, and copying from the JSON to the property is unpacking, which applies to a Packed node only. That isn't built: `map-fields` still corrects every copy to match the JSON.)*
+
 **9. `graph unmark-field`,** in `unmark-field.js`. It takes the same inputs as mark-field, and its `repeatKey` is `['concept', 'field']`.
 - **Refusals:** `unknown-concept` and `unknown-field`, declared from `_fields.js`. It has no guard: unmarking breaks no rule.
 - **When the field is marked,** `apply` deletes the mark's edge and removes the property from every current element that carries it. The changes are:

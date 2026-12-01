@@ -20,3 +20,8 @@ the last.
 
 **Pointer:** `engineering-team/reviews/workflow-hardening/1-harden-the-github-workflows.md` (round 3, Harness friction);
 `.claude/agents/reviewer.md`; `engineering-team/roles/reviewer.md`.
+
+**Seen again, 2026-12-01 (review of `tapestry-lmdb-protocol` #1, round 1).** Folding in the independent check's
+findings meant correcting lines inside the review, so the reviewer agent wrote the whole file again: 253 lines, of
+which 57 were new or changed. Appending with Bash covers a later round. It doesn't cover a fold-in, which changes
+lines the first pass wrote.
