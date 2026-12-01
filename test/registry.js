@@ -457,6 +457,13 @@ const suites = [
   // Stack-free.
   { file: 'owner-assistant-score-handover.test.js' },
   { file: 'owner-assistant-score-surfaces.test.js' },
+  // owner-assistant #7 (Loom G5.9.f): the Assistant Alert catches up after an SBA-tab publish before the ask, and after
+  // a profile publish; the real providers and editor, rendered in Node through test/helpers/jsxRender.js. Stack-free.
+  { file: 'owner-assistant-attention-catch-up.test.js' },
+  // owner-assistant #8 (Loom G5.9.h): /setup's done step 1 links to Account Setup's offer for the owner before the ask
+  // (or with an unreadable slot), and every other row stays as it is; rendered in Node through test/helpers/jsxRender.js,
+  // with a small cascade over ui/src/styles.css for the row's hover and focus. Stack-free.
+  { file: 'owner-assistant-setup-ask-link.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

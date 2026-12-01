@@ -27,16 +27,28 @@ const STEP_KEY = {
   [ACTIVATE_STEP.path]: 'activate',
 };
 
+/** The owner whose own assistant is still the SBA: before the ask, or with a slot that can't be read (ADR 0005 decision 6). */
+function sbaActsForOwner(user) {
+  return ['before-ask', 'unreadable'].includes(ownerAssistantState(user));
+}
+
 function doneSentence(key, status, user) {
-  if (key === 'account') return ['before-ask', 'unreadable'].includes(ownerAssistantState(user)) ? CREATE_ACCOUNT_STEP.sbaDoneText : CREATE_ACCOUNT_STEP.doneText;
+  if (key === 'account') return sbaActsForOwner(user) ? CREATE_ACCOUNT_STEP.sbaDoneText : CREATE_ACCOUNT_STEP.doneText;
   if (key === 'follow') return followDoneText(status.followCount ?? 0);
   return ACTIVATE_STEP.doneText;
 }
 
-/** A done step: a check, "Done" and its sentence. Not a link — there is nothing left to do there. */
-function DoneStep({ step, sentence }) {
+/**
+ * A done step: a check, "Done" and its sentence. Not a link — there is nothing left to do there — except when `linked`:
+ * step 1 for the owner the SBA still acts for, whose sentence promises a Tapestry Assistant of their own. That row
+ * links to the page that offers one, with the chevron, and stays done (owner-assistant #8). It leaves off the row's
+ * own class is-done, which in the stylesheet only switches a done card's hover off, so it answers hover and focus as
+ * a not-done row does; its ✓, badge and "Done: " still say done.
+ */
+function DoneStep({ step, sentence, linked }) {
+  const Row = linked ? Link : 'div';
   return (
-    <div className="bs-setup-step is-done">
+    <Row {...(linked ? { to: step.path } : {})} className={linked ? 'bs-setup-step' : 'bs-setup-step is-done'}>
       <span className="bs-setup-step-marker is-done" aria-hidden="true">✓</span>
       <span className="bs-setup-step-body">
         <span className="bs-setup-step-head">
@@ -46,7 +58,8 @@ function DoneStep({ step, sentence }) {
         </span>
         <span className="bs-setup-step-text">{sentence}</span>
       </span>
-    </div>
+      {linked && <span className="bs-setup-step-chevron" aria-hidden="true">›</span>}
+    </Row>
   );
 }
 
@@ -121,7 +134,11 @@ export default function SetupIndex() {
             if (signedIn && status.done) {
               return (
                 <li key={step.path}>
-                  <DoneStep step={step} sentence={doneSentence(key, status, user)} />
+                  <DoneStep
+                    step={step}
+                    sentence={doneSentence(key, status, user)}
+                    linked={key === 'account' && sbaActsForOwner(user)}
+                  />
                 </li>
               );
             }
