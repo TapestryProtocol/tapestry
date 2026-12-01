@@ -28,3 +28,8 @@
 **Fix shape.** A guard, which is code: both buttons go or are disabled, and both routes refuse, until the owner decides what the offload becomes (ADR `tapestry-lmdb-protocol/0001`, Decision 13, e: closed, or turned into a write to the value table). The ADR asks for it ahead of the epic's builds. Whether it is a story of that epic or a Loom task of its own is the owner's to say.
 
 **Pointer:** ADR `tapestry-lmdb-protocol/0001`, Decision 9 and Amendment 2; `engineering-team/reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md`, blocking finding 1; BIBLE §29, "Write / derive path".
+
+**Wording the review left open (2026-12-01, its round 4; both points are optional).** They are for whoever next changes BIBLE §29's text on the offload, which the guard will.
+
+- **The backup clause** of "Whose content is lost" (BIBLE §29; part 3 of the ADR's Amendment 2; the fourth bullet above) says a backup made before the offload has the JSON of each node the graph then held. That is too much for a node whose tag an earlier offload had already moved: a backup does not carry an offloaded tag's content. The review's wording: "a backup has the JSON of each node whose `json` tag was inline when the backup was made, as it was then".
+- **The short forms** (BIBLE §8; §29's "Where it lives" and its first obligation's status; the amendment's "read: its only whole copy" line) say "only" where the fourth bullet names two more places. They err toward care. If they are tidied, let them point at the bullets and restate nothing.

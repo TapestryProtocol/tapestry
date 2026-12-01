@@ -35,3 +35,5 @@ Harness friction); `engineering-team/workflows/1-planning.md` step 0; `engineeri
 commits (PR #231, owner-assistant #8) while the review's two rounds ran. Nothing in the workflow asked for a look: the
 session's brief told the Reviewer it could fetch once at the end of a round, and it did, both times. This time the
 files are disjoint and the trial merge is clean. The merged tree's suites were not run.
+Staging moved once more during round 4 of the same review, by three commits (PR #233, two new files). Again no file is
+shared and the trial merge is clean.

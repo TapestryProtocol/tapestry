@@ -645,3 +645,102 @@ The verdict is unchanged. Nothing blocks. Eight non-blocking points stand, all o
 
 - [x] Story `**Status:**` flipped to `Done` in place, in this review's commit.
 - [x] Completion detection performed. Its result is in the chat, and not in this file.
+
+---
+
+## Round 4 — 2026-12-01
+
+**Diff:** `git diff ebab024be..HEAD` (one commit, `d5a05104f`). HEAD `d5a05104f`. 4 files, all `.md`; 15 lines added, 10 removed.
+**What it is:** the eight optional wordings of round 3's independent-check block, applied before the owner accepts the amendments. The independent check did not run this round.
+**Line numbers** in this section are at `d5a05104f`. In BIBLE.md the lines after `:2061` are one lower than in round 3, and in the ADR the lines after `:494` are one lower.
+**Written by appending.** Everything above is as it was committed (`ebab024be`), the session's block included.
+
+### Quality gates (round 4, run by reviewer)
+
+- [x] `npm test`, on the clean tree at `d5a05104f`, before anything was written. `npm run gate:status -- --label reviewer-lmdb-1-r4`:
+  `20261201T175145Z-51383-99cf [reviewer-lmdb-1-r4] started 2026-12-01T17:51:45.514Z on d5a05104 — FAIL, exit 1, 8990 passed, 55 failed, 659 skipped, 485/485 suites; failed: router-stream-limit-on-connect, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+  - It started at 17:51:45Z and finished at 17:58:10Z. The power log has no sleep or wake between the two. The laptop was on battery by 17:55Z. Its `git` field: commit `d5a05104f…`, not dirty.
+  - **Compared suite by suite with the base's record** `20261201T071608Z-89660-2eb4`: the same 485 suites; none differs in verdict, passed, failed or skipped; the same 9 fail and 29 skip; totals equal (8990, 55, 659). The two records name the same 54 failing tests, and both logs name the 55th, ES23, on `micromark` in both.
+  - The same three messages differ as in round 3: two in a port number or in where the text is cut, and ES9 in which of its calls it names (`p3` in the base, `p0` here). Each carries the same `micromark` error.
+  - **No regression.** The base's record and log are still the session's own.
+- [x] `bash scripts/harness-lint.sh` before this section was written: `harness-lint: clean (0 violations)`, exit 0. After it was appended: `harness-lint: clean (0 violations)`. The story has been Done since round 3's commit.
+- [x] Docs only: 4 files, each `.md`. No secret-shaped string in the 15 added lines. CLAUDE.md is untouched, 190 of 190.
+- [x] Cross-references. The one relative link on an added line resolves. One heading changed, the amendment's (ADR:464), and nothing links to it.
+- [x] **Staging has moved again.** `git fetch origin staging` at 2026-12-01T17:58Z: `origin/staging` is `014638fcb`, three commits on from round 3's (PR #233, graph-operations-first-slice #49).
+  - It brought two new files, a story and a Proposed ADR. Since the base, staging has 13 files and this branch 23, and they share none. `git merge-tree --write-tree` merges clean.
+  - The new ADR says `tapestryJson` three times, for the full document that ADR 0020a describes. This branch's ADR keeps that use of the word (ADR:173, :190). It names nothing else this story ratifies.
+  - The merged tree's suites were not run.
+
+### The eight wordings, in place
+
+Each asked wording was compared with the docs by script, in every place its point names, and then read in its place with the sentences around it.
+
+| # | Where | As asked? | Read in place |
+|---|---|---|---|
+| 1 | `BIBLE.md:2059`, ADR:492, the ledger row's `:20` | Word for word | True. It claims nothing of a write that recorded no values |
+| 2 | `BIBLE.md:2061`, ADR:494, the ledger row's `:22` | Word for word. The ledger row has no bold, like its other bullets | True. A node whose letter is in both relays falls under the first bullet |
+| 3 | A new fourth bullet: `BIBLE.md:2062`, ADR:495, the ledger row's `:23` | Word for word. No bold in the ledger row | True of the firmware's files. Its backup clause says too much in one case (non-blocking 1) |
+| 4 | `BIBLE.md:2047` | Word for word | True (`tools/firmware-on-boot.sh:15–40`). It agrees with `BIBLE.md:446` |
+| 5 | `BIBLE.md:2059` | Word for word | True. It is now the ADR's sentence |
+| 6 | ADR:508 | Word for word, with the ADR's double quotes around the name | True: ADR:236 says it of itself |
+| 7 | No edit of its own | As asked | Point 3's bullet covers it |
+| 8 | ADR:464 | Word for word | True |
+
+**The three places agree.** `BIBLE.md:2059–2062`, ADR:492–495 and the ledger row's `:20–23` hold the same four bullets. No earlier wording is left in the story's docs.
+
+### The short forms against the fourth bullet
+
+- **The four short forms are as they were:** §8 (`BIBLE.md:456`), "Where it lives" (`:2047`), the first obligation's status (`:2077`) and the amendment's "read: its only whole copy" line (ADR:496).
+- **On Neo4j, the LMDB and the relay they agree with the bullets.** Outside those three they now differ to the letter: they say "only" and "anywhere else", and the fourth bullet names two more places (non-blocking 2).
+
+### The amendment's opening and heading, and the story's log
+
+- **The heading (ADR:464)** says "corrected in place since", which is so: in rounds 3 and 4.
+- **The opening's new sentence (ADR:466):** round 3 did leave eight optional points, each answered by a wording. Five of them changed the amendment: 1, 2, 3, 6 and 8. "At the owner's word" is not verified.
+- **Story:185:** each clause matches the diff. The eight are applied as the review words them, in BIBLE §29, Amendment 2 and the ledger row, and point 7 needed no edit. The owner's words it quotes are not verified.
+
+### Nothing else changed
+
+- **The ADR's diff has five hunks, all inside Amendment 2** (ADR:464, :466, :492, :494–495, :508). Its lines 1 to 463 equal `ebab024be`'s, so Amendment 1 is untouched. Above Amendment 1 it equals the text the owner accepted (`cdfef75eb`) but for line 4 and a blank line at its end.
+- **The other three files** are BIBLE.md (`:2047`, `:2059`, `:2061–2062`), the story (`:185`) and the ledger row (`:20`, `:22–23`).
+- **Limits.** Docs only. No open question is settled: Decision 13's ten points are still listed as open (`BIBLE.md:2093–2102`). Nothing from R1 to R6. Nothing secret. No file shows a write to an instance or to Loom.
+
+### Round-4 findings
+
+**Blocking**
+
+None.
+
+**Non-blocking**
+
+1. **The fourth bullet's backup clause says more than a backup holds, in one case** (`BIBLE.md:2062`, ADR:495, the ledger row's `:23`).
+   - It reads: "a backup made before the offload has the JSON of each node the graph then held". That is not so for a node whose tag was already offloaded when the backup was made, by an earlier offload. A backup does not carry an offloaded tag's content (`src/operations/catalog/lifecycle/_common.js:29`).
+   - It is the one clause of this round that errs toward "has" and not toward "lost". The wording is this review's, and the case was not among the six it was tried against.
+   - **Why it does not block.** It takes two offloads with a backup between them. Read for one node and that node's offload, the sentence gives the right answer. The backup says in words what it lacks, when it is made and when it is restored (`src/operations/catalog/lifecycle/_jobs.js:192`, `:237`, `:420`). ADR:500 and `BIBLE.md:2116` say the same.
+   - **Asked wording, optional,** for the clause in the three places: "a backup has the JSON of each node whose `json` tag was inline when the backup was made, as it was then".
+   - Tried against: one offload with a backup before it; a backup made after the offload; a node made after the backup; two offloads with a backup between them; a tag edited after the backup; a node with no `json` tag. It is still a fresh claim for whoever applies it.
+2. **The short forms and the fourth bullet differ to the letter** (`BIBLE.md:456`, `:2047`, `:2077`; ADR:496, next to the bullet at ADR:495).
+   - The short forms err toward care, §8 points at the bullets, and round 3's block asked for them to be left as they are.
+   - No change asked. If they are tidied later, let them point at the bullets in place of restating them, which adds no claim.
+
+**Harness friction**
+
+1. **Round 3's friction 1, a third case.** An asked wording that was tried against six cases missed a seventh (non-blocking 1). Trying a wording against cases lowers the rate and does not end it, and no independent check read this round.
+2. **Staging moved during the review again,** as OPEN.md row `2026-11-13-review-has-no-origin-drift-check` records. The files are disjoint and the trial merge is clean.
+
+### Not verified (round 4)
+
+- **Anything on Loom,** as before.
+- **The owner's words** since round 3, which ADR:466 and the story's `:185` lean on, and that he has accepted neither amendment.
+- **That nothing was written to an instance or to Loom.** The instances were not read again.
+- **The merged tree's suites.** Staging's nine commits are not in this worktree, and no run was made on a merge.
+- **The base's gate record and log** are the session's. The author's own run was not used.
+- **The second line of the session's block above,** on completion detection.
+
+Nothing is flipped on this verdict: the story has been Done since round 3's commit.
+
+## Round 4 verdict
+
+The eight wordings are in the docs as they were asked for, in every place, and the gate equals the base. One clause of them, this review's own, says too much about a backup in a case that takes two offloads, and it does not block. What rests on the owner's acceptance is as round 3's check block has it.
+
+**PASS**
