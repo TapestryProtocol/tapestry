@@ -131,7 +131,10 @@ Once finished, you may see some subtle warnings on the dashboard:
 > 168 of 2045 nodes need a tapestryKey
 > 259 of 259 JSON tags still inline in Neo4j
 
-These are harmless and expected for now; Click the blue buttons on each line.
+Both are harmless and expected for now.
+
+- **The first line:** click its blue button.
+- **The second line:** leave it as it is, and don't click its "Offload N tags" button. A JSON tag inline in Neo4j is where it should be, and offloading one can lose its content (BIBLE.md §29, "Write / derive path").
 
 ---
 

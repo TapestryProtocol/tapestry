@@ -164,9 +164,21 @@ The wording below stands too.
 
 Small calls made at Implementation, each inside the ADR's decisions:
 
-- **BIBLE §29's "Migration status (as of 2026-07)" paragraph became "Where the instances stand (2026-12-01)",** with the three instances' numbers from the ADR's fact 6. The ADR's notes name three changes to the description of today's store, and this is a fourth. The old paragraph said "The offload is incremental and ongoing", which would have sat beside the new caution not to offload.
+- **BIBLE §29's "Migration status (as of 2026-07)" paragraph became "Where the instances stand (2026-12-01)",** which says what the three instances of the ADR's fact 6 returned, without its numbers. The ADR's notes name three changes to the description of today's store, and this is a fourth. The old paragraph said "The offload is incremental and ongoing", which would have sat beside the new caution not to offload. It also pointed to README.md's install step, which told operators to offload: that step was missed here and corrected after the review (below).
+- **§29's opening paragraph was reworded,** above "The model". It calls the store the Tapestry LMDB, drops "for serialized / derived per-node representations", and says what the section now covers. The ADR's notes don't list it.
+- **"What a concept's schema describes" changed at its end as well.** Its "until the store is backed up" gave way to "which ADR tapestry-lmdb-protocol/0001 makes permanent for the cache table". The ADR's notes name only the tapestryCacheJson change to that paragraph. This one follows its Decision 10.
 - **The handoff doc's Status line changed, as well as gaining a line.** "Nothing is built or ratified yet" became "Nothing is built yet. Half of the core is ratified (next line)". The ADR's notes only add the line under it, and the two would otherwise have contradicted each other.
 - **The spec stays in the BIBLE, with nothing under `protocols/`.** The Protocol-Spec Workflow sends a ratified wire format to `protocols/`. This decision changes no wire format: it is how one instance stores a node's content, which BIBLE §29 already owned.
+
+**After the review (2026-12-01).** The review found errors of fact in the ADR, a rule for the offload whose condition was not enough, and docs the ADR's notes did not reach. The ADR gained Amendment 2, and the second round of edits follows its part 7:
+
+- README.md's install step no longer tells operators to click the offload button;
+- BIBLE §29, §21, §30 and §8 are corrected, and CLAUDE.md's invariant says "any value the LMDB holds";
+- the handoff doc's §0 agrees with its header, and its §5 gives the files that read a name from `tapestryValue`, a correction the session that wrote the doc passed on with the owner's word;
+- docs/SELF_ONTOLOGY_DESIGN_HANDOFF.md, the pointer at ADR 0020a's Decision 9, the epic file and OPEN.md rows 137 and 139 each gain or correct a line;
+- two ledger rows are new: `2026-12-01-offload-can-lose-node-content` and `2026-12-01-lmdb-called-the-cache-in-docs`.
+
+One point of the review asked for no change: the wording of the book's frame is the owner's.
 
 ## Linked artifacts
 

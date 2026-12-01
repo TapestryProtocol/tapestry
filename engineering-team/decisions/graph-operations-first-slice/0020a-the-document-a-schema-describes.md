@@ -179,7 +179,7 @@ We chose **Option A**. tapestryJson is each node's own document, and the letter 
 - So the operations keep writing the `json` tag node for now, though under this model a new element needn't have one.
 - Dropping it waits for one of two things: the graph holding every fact a section holds (D10), or a backup of the tapestry-store (D10: "we can at a later date decide to implement a backup procedure").
 
-*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 10: the rule loses its end date. The store's cache table is never backed up, so nothing ever lives only there. The backup belongs to the table of values that exist nowhere else.)*
+*(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 10: the rule loses its end date. The store's cache table is never backed up, so nothing ever lives only there. The backup belongs to the table of values that exist nowhere else. Not built: today the store has one table and is in no backup.)*
 
 **10. What stays.**
 - **create-element's `reserved-key` refusal** (ADR 0020, Amendment 1, item 2). `word` and `graphContext` are the two keys `word`'s schema governs (fact 5), so a concept keyed either would collide with them.

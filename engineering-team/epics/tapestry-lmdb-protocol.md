@@ -11,18 +11,19 @@ This epic realizes book [tapestry-lmdb-protocol](../audits/tapestry-lmdb-protoco
 
 ## Why it matters
 
-The owner wants large values, such as an image or a long text, kept in the Tapestry LMDB and not in Neo4j, so that Neo4j stays lean (2026-11-29). Today the spec calls that store a cache that can always be rebuilt (BIBLE §29 and §30), and it is on no data volume and in no backup. So nothing can be kept there as its only copy until the spec says which part of the store is part of the self, and the store is made safe to match.
+The owner wants large values, such as an image or a long text, kept in the Tapestry LMDB and not in Neo4j, so that Neo4j stays lean (2026-11-29). When this epic opened, on 2026-12-01, the spec called that store a cache that can always be rebuilt (BIBLE §29 and §30, as they stood before story 1), and the store is on no data volume and in no backup. So nothing can be kept there as its only copy until the spec says which part of the store is part of the self, and the store is made safe to match.
 
 ## Stories
 
 **The ratifications come first,** in docs mode ([Protocol-Spec Workflow](../workflows/protocol-spec-workflow.md)): a thin story, an ADR, no Test Design, the BIBLE's prose, a review. The owner settled the split into three ADRs, and their order, on 2026-12-01.
 
-1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it.
+1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md), [review](../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it.
 2. **What a Word is, and what a validation node judges** (C1, C2). Not planned yet.
 3. **The pointer,** `lmdb:<tapestryKey>` (C7, C8, C9). Not planned yet.
 
 **To come,** numbered when they are planned:
 
+- **A guard on the offload,** ahead of the builds. Two buttons and two routes can lose a node's content today, and a guard is code (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). Whether it is a story here or a task of its own is the owner's to say.
 - **The glossary.** The entries of the owner's glossary that the three ADRs change, on david.tapestry.ninja, each edit with his yes. It is one pass after the third ADR is accepted, as a story of its own (the owner, 2026-12-01).
 - **The builds,** which the handoff doc's §7 outlines and proposal P-168 lists:
   - the LMDB on the data volume and in `lifecycle backup`;
