@@ -1,6 +1,6 @@
 # Story 8: Let an owner reach Account Setup's offer of their own Tapestry Assistant from /setup, before the ask
 
-**Status:** Approved
+**Status:** In Progress
 **Created:** 2026-12-01
 **Type:** Bug
 
@@ -72,6 +72,14 @@ None. At intake on 2026-12-01 the owner chose:
 - the whole row as the link (not a link inside the sentence, and not a new link line);
 - the link for a slot that can't be read too;
 - Bug under Standard, with Architecture skipped.
+
+## Deviations
+
+Judgement calls made in Implementation. None changes ADR 0005's decisions.
+
+- **The page alone makes the linked row answer hover; the stylesheet is unchanged.** The approved test plan first expected the hover rule `.bs-setup-step.is-done:hover` to be narrowed to `div` rows. That change failed three regression tests in the appearance book: `appearance-setting` T1 and T4, and `appearance-setting-light` T1. They hold every unscoped rule in `ui/src/styles.css` to a baseline frozen on 2026-10-31, so AC-6 could not pass with it. The work went back to Test Design. On 2026-12-01 the owner chose the page-only fix over teaching those suites a named exception. So the linked row leaves off the row's own class `is-done`, which in the stylesheet only switches a done card's hover off, and gets the not-done rows' hover and focus. Its ✓, its "Done" badge and "Done: " still say done (AC-3). The suite was amended to read a row as done by those marks (commit `7234c8335`; the test plan's § Amendment).
+- **One test of the owner's state for the sentence and the link.** `sbaActsForOwner(user)` in `ui/src/pages/setup/Index.jsx` names the test `doneSentence` already made: before the ask, or with an unreadable slot. Both the SBA sentence and the link now use it, so the row links exactly when it promises a Tapestry Assistant of the owner's own.
+- **Workflow 4's first step, a baseline `npm test` before coding, was the Test Design run.** The full gate ran at Test Design (run `20261201T071739Z-94440-affb`, the test plan's Verification), and again in full after the change.
 
 ## Linked artifacts
 
