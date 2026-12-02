@@ -272,6 +272,7 @@ const suites = [
   // suite leaves out S11 to S13 here, which test code this branch doesn't have.
   { file: 'community-references-prune-builder.test.js' },
   { file: 'firmware-install-leaves-tags-once.test.js' },
+  { file: 'nip85-status-response.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

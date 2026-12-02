@@ -2465,10 +2465,12 @@ class CustomerManager {
             const relayKeys = await getCustomerRelayKeys(pubkey);
             
             if (relayKeys && relayKeys.pubkey) {
+                // The public half only. This status reaches the public GET /api/get-nip85-status through
+                // getNip85Status, so it must never carry the private key (privkey, nsec).
                 return {
                     hasRelayKeys: true,
                     relayPubkey: relayKeys.pubkey,
-                    relayKeys: relayKeys
+                    relayKeys: { pubkey: relayKeys.pubkey, npub: relayKeys.npub }
                 };
             } else {
                 return {
