@@ -90,7 +90,7 @@ function restore(CustomerManager) {
   else delete require.cache[KEYS_MODULE];
 }
 
-async function callRoute(pubkey) {
+async function callRoute(pubkey, extraQuery = {}) {
   const { handleGetNip85Status } = require(ROUTE_MODULE);
   let status = 200;
   let body;
@@ -98,23 +98,28 @@ async function callRoute(pubkey) {
     status(code) { status = code; return this; },
     json(b) { body = b; return this; },
   };
-  await handleGetNip85Status({ query: { pubkey } }, res);
+  await handleGetNip85Status({ query: { pubkey, ...extraQuery } }, res);
   return { status, body };
 }
 
-test('K1 the route\'s answer carries no private key', async () => {
-  const { status, body } = await callRoute(PERSON);
-  assert(status === 200, `expected 200, got ${status}: ${JSON.stringify(body)}`);
-  assertNoSecret(body, 'GET /api/get-nip85-status');
+test('K1 the route\'s answer carries no private key, with or without returnRawEvents', async () => {
+  for (const extra of [{}, { returnRawEvents: 'true' }]) {
+    const { status, body } = await callRoute(PERSON, extra);
+    const where = `GET /api/get-nip85-status ${JSON.stringify(extra)}`;
+    assert(status === 200, `${where}: expected 200, got ${status}`);
+    assertNoSecret(body, where);
+  }
 });
 
-test('K2 CustomerManager.getNip85Status carries no private key', async () => {
+test('K2 CustomerManager.getNip85Status carries no private key, with or without includeEvents', async () => {
   const CustomerManager = require(MANAGER_MODULE);
-  const answer = await new CustomerManager().getNip85Status(PERSON);
-  assertNoSecret(answer, 'getNip85Status');
+  for (const options of [{}, { includeEvents: true }]) {
+    const answer = await new CustomerManager().getNip85Status(PERSON, options);
+    assertNoSecret(answer, `getNip85Status ${JSON.stringify(options)}`);
+  }
 });
 
-test('P1 the answer still names the assistant', async () => {
+test('P1 the answer still names the assistant, and only by its public half', async () => {
   const { body } = await callRoute(PERSON);
   const c = body && body.data && body.data.customer;
   assert(c, `no data.customer in ${JSON.stringify(body)}`);
@@ -122,6 +127,9 @@ test('P1 the answer still names the assistant', async () => {
   assert(c.relayPubkey === KEY.pubkey, 'relayPubkey should be the assistant\'s pubkey');
   assert(c.relayKeys && c.relayKeys.pubkey === KEY.pubkey, 'customer.relayKeys.pubkey should be the assistant\'s pubkey');
   assert(c.relayKeys.npub === KEY.npub, 'customer.relayKeys.npub should be the assistant\'s npub');
+  const fields = Object.keys(c.relayKeys).sort();
+  assert(JSON.stringify(fields) === JSON.stringify(['npub', 'pubkey']),
+    `customer.relayKeys should hold exactly pubkey and npub, got ${JSON.stringify(fields)}`);
 });
 
 test('P2 a person with no assistant gets no keys, as before', async () => {
