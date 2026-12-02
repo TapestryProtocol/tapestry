@@ -13,16 +13,23 @@ const T0 = Date.parse('2026-11-04T12:00:00Z');
 
 function setup({ config = {}, failing = {}, disk = 100 } = {}) {
   const calls = [];
+  const args = [];
+  // Each brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it; purge deletes the .env, so it deletes this too.
+  const saved = {};
   const fail = { ...failing };
   const verb = (name) => async (arg) => {
     const slug = typeof arg === 'string' ? arg : arg.slug;
     calls.push(`${name} ${slug ?? arg}`);
+    args.push([name, arg]);
     if (fail[`${name} ${slug}`] || fail[name]) throw new Error(`${name} went wrong`);
   };
+  const purge = verb('purge');
   const backend = {
-    create: verb('create'), restore: verb('restore'), destroy: verb('destroy'), purge: verb('purge'),
+    create: verb('create'), restore: verb('restore'), destroy: verb('destroy'),
+    purge: async (slug) => { await purge(slug); delete saved[slug]; },
     ensureUp: verb('ensureUp'), pullImages: async (tag) => { calls.push(`pullImages ${tag}`); if (fail.pullImages) throw new Error('pull went wrong'); },
     readLog: () => 'the log', readPassword: () => 'the password',
+    readPublishLocalOnly: (slug) => saved[slug] ?? null,
   };
   const registry = createRegistry({ file: path.join(tempDir(), 'registry.json') });
   const queue = createQueue();
@@ -37,7 +44,7 @@ function setup({ config = {}, failing = {}, disk = 100 } = {}) {
     now: () => now,
     log: () => {},
   });
-  return { brains, registry, calls, fail, queue, advance: (ms) => { now += ms; }, idle: () => brains.idle() };
+  return { brains, registry, calls, args, saved, fail, queue, advance: (ms) => { now += ms; }, idle: () => brains.idle() };
 }
 
 async function launched(ctx, owner = A, slug = 'avi') {
@@ -470,4 +477,67 @@ test('public status holds status words only', async () => {
   await launched(ctx);
   assert.deepEqual(Object.keys(ctx.brains.publicStatus('avi')).sort(), ['phase', 'queued', 'slug', 'status']);
   assert.equal(ctx.brains.publicStatus('nope'), null);
+});
+
+// brains-launcher #2 (Loom G6.6): a brain keeps its publish setting, and a launch can ask to publish outside.
+// ADR engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
+
+/** The publishLocalOnly the backend's create was handed, the last time it was called. */
+const createdWith = (ctx) => ctx.args.filter(([name]) => name === 'create').at(-1)?.[1]?.publishLocalOnly;
+
+test('#2 AC1: a launch that does not ask to publish outside creates a local-only brain', async () => {
+  const ctx = setup();
+  await launched(ctx);
+  assert.equal(createdWith(ctx), 'true', 'the backend must be told to write BRAINSTORM_PUBLISH_LOCAL_ONLY=true');
+});
+
+test('#2 AC1: publishOutside other than true creates a local-only brain', async () => {
+  const ctx = setup();
+  await ctx.brains.create(A, 'avi', { publishOutside: false });
+  await ctx.idle();
+  assert.equal(createdWith(ctx), 'true');
+});
+
+test('#2 AC2: a launch that asks to publish outside creates a brain that does', async () => {
+  const ctx = setup();
+  await ctx.brains.create(A, 'avi', { publishOutside: true });
+  await ctx.idle();
+  assert.equal(ctx.registry.find('avi').status, 'running');
+  assert.equal(createdWith(ctx), 'false', 'the backend must be told to write BRAINSTORM_PUBLISH_LOCAL_ONLY=false');
+});
+
+test('#2: start fresh keeps the brain\'s earlier choice, read before its .env is deleted', async () => {
+  const ctx = setup();
+  await ctx.brains.create(A, 'avi', { publishOutside: true });
+  await ctx.idle();
+  ctx.saved.avi = 'false';
+  await ctx.brains.destroy(A, 'avi');
+  await ctx.idle();
+  await ctx.brains.startFresh(A, 'avi');
+  await ctx.idle();
+  assert.deepEqual(ctx.calls.slice(-2), ['purge avi', 'create avi']);
+  assert.equal(createdWith(ctx), 'false', 'start fresh must carry over the value its .env held before the purge');
+});
+
+test('#2: start fresh on a brain whose .env had no line creates it local-only', async () => {
+  const ctx = setup();
+  await launched(ctx);
+  await ctx.brains.destroy(A, 'avi');
+  await ctx.idle();
+  await ctx.brains.startFresh(A, 'avi');
+  await ctx.idle();
+  assert.deepEqual(ctx.calls.slice(-2), ['purge avi', 'create avi']);
+  assert.equal(createdWith(ctx), 'true');
+});
+
+test('#2: retry of a brain that never ran keeps its first choice, though Retry sends no box', async () => {
+  const ctx = setup({ failing: { create: true } });
+  await ctx.brains.create(A, 'avi', { publishOutside: true });
+  await ctx.idle();
+  ctx.saved.avi = 'false';
+  ctx.fail.create = false;
+  await ctx.brains.create(A, 'avi');
+  await ctx.idle();
+  assert.deepEqual(ctx.calls, ['create avi', 'purge avi', 'create avi']);
+  assert.equal(createdWith(ctx), 'false', 'a retry must carry over the value its .env held before the purge');
 });

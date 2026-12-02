@@ -60,5 +60,5 @@ launch waits for G6.7.
 ## Linked artifacts
 - Loom task: https://loom.brainstorm.world/t/G6.6
 - ADR: `engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/brains-launcher/2-keep-the-publish-setting.test-plan.md`
 - Review: (filled in after Review phase)
