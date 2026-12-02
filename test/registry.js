@@ -464,6 +464,7 @@ const suites = [
   // (or with an unreadable slot), and every other row stays as it is; rendered in Node through test/helpers/jsxRender.js,
   // with a small cascade over ui/src/styles.css for the row's hover and focus. Stack-free.
   { file: 'owner-assistant-setup-ask-link.test.js' },
+  { file: 'nip85-status-response.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
