@@ -326,6 +326,7 @@ const suites = [
   { file: 'tagging-pipeline-codes.test.js' },
   { file: 'tagging-pipeline-fetch.test.js' },
   { file: 'tagging-pipeline-panel-source.test.js' },
+  { file: 'nip85-status-response.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so
