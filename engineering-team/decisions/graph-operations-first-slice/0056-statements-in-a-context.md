@@ -2,14 +2,14 @@
 
 **Status:** Proposed
 **Date:** 2026-12-02
-**Story:** none yet. This ADR answers Loom epic A10.56, drafted from proposal P-176. Its spec and breakdown are [docs/loom/A10.56.md](../../../docs/loom/A10.56.md). David accepts it by merging it. Until then every choice below is a recommendation.
+**Story:** none yet. This ADR answers Loom epic A10.56, drafted from proposal P-176. Its spec and breakdown are [docs/loom/A10.56.md](../../../docs/loom/A10.56.md). David accepts it by merging it. Until then every choice below is a recommendation. One question, about the treatise, has an answer: Avi's, in Decision 3.
 
 Every new name here is a working name, for reading. [Questions for David](#questions-for-david) lists the ones to settle.
 
 Three documents are cited by short name:
 - the **design doc** is [docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md](../../../docs/GRAPH_OPERATIONS_DESIGN_HANDOFF.md), whose decisions are D1 to D15;
 - the **rulebook** is [docs/GRAPH_RULES.md](../../../docs/GRAPH_RULES.md);
-- the **treatise** is [Tapestry from First Principles](https://github.com/TapestryProtocol/first-principles/blob/main/treatise.md), section 19.
+- the **treatise** is [Tapestry from First Principles](https://github.com/TapestryProtocol/first-principles/blob/main/treatise.md), section 19. Where this ADR says **proposed**, the line is on that repo's branch [`category-links-in-contexts`](https://github.com/TapestryProtocol/first-principles/tree/category-links-in-contexts), which isn't merged, so its number may change.
 
 ## Context
 
@@ -24,7 +24,8 @@ Three documents are cited by short name:
 5. **`rules check` runs two rules:** `property-has-one-parent` and `word-types-hold-concept-keys`. They read property wiring and class threads. A declared relationship type can break neither.
 6. **Tapestry can't deny an edge.** Nothing says that a relation does not hold.
 7. **`node-has-a-concept`** (rule 8) wants each node to be an element of some concept.
-8. **Letters.** A membership goes out as a `z` or an `n` on the element's own letter. A relationship goes out as a letter with `nodeFrom`, `nodeTo` and `relationshipType`. `import nostr` reads those tags and skips any it doesn't know (`claimsOf`, `src/operations/catalog/import/_letters.js`).
+8. **No kind-of type.** A kind-of edge says that one concept is a kind of another by what the two mean, as Irish setter is a kind of dog (16.0). Firmware declares no such type. avi declares one of its own, `IS_A_KIND_OF`, between concept headers. `IS_A_SUPERSET_OF` doesn't say it: a superset link can be true only because of which things happen to be elements (6.23).
+9. **Letters.** A membership goes out as a `z` or an `n` on the element's own letter. A relationship goes out as a letter with `nodeFrom`, `nodeTo` and `relationshipType`. `import nostr` reads those tags and skips any it doesn't know (`claimsOf`, `src/operations/catalog/import/_letters.js`).
 
 **Two rules the design has to keep:**
 
@@ -94,7 +95,7 @@ Each person makes a "statement within a context" concept, as avi's second brain 
 
 - **Its concept** is firmware's, working name `context statement`. It has two sets: statements that hold, and statements that don't (Decision 6). Being in a set is an edge, so which one a statement is survives reduction, as the field mark's two sets do (ADR graph-operations-foundation/0005).
 - **Its four relationships** are the ones in Option C. The four types are firmware's, so rule 2 reserves them and `add-relationship` refuses them. `HAS_TYPE` ends at the element that declares the type.
-- **A placing** is a statement whose type is `CLASS_THREAD_TERMINATION`, from the concept's superset or set to the node. So one shape covers both.
+- **A placing** is a statement whose type is `CLASS_THREAD_TERMINATION`, from the concept's superset to the node. So one shape covers both.
 - **One of each.** A context holds at most one statement with the same from, type, to and holds. The write locks the context's node, looks, then makes it.
 - **Which types can be stated:** any type `add-relationship` would take, and a placing by way of `add-to-concept` and `create-element`. The other class-thread links and a concept's wiring can't be.
 - **It is made by these writes alone.** `create-element` refuses the concept (`made-elsewhere`), and `update-node` refuses its elements.
@@ -105,7 +106,7 @@ Each person makes a "statement within a context" concept, as avi's second brain 
 |---|---|
 | `add-relationship` | makes the statement, in place of the edge; answers the relationship with its context and the statement's tapestryKey |
 | `remove-relationship` | deletes the statement |
-| `add-to-concept` | states the placing; takes no `fields`, and leaves the node's JSON, `wordTypes` and tags as they are |
+| `add-to-concept` | states the placing; takes no `fields` and no `set`, and leaves the node's JSON, `wordTypes` and tags as they are |
 | `remove-from-concept` | deletes that statement; rule 8 isn't asked, since no outright placing goes |
 | `create-element` | makes the node as an element of a concept named in a new input, working name `outright`, and states that it is an element of `concept` in the context |
 
@@ -124,7 +125,7 @@ Each change entry names the context, so `graph history` finds it by the context 
 ### 3. What a read answers
 
 - **With no `context`:** what is outright, as today.
-- **With `context`:** what is stated in it, and nothing else. `list-relationships` answers each statement in the conventions' shape (C5), with `type`, `from` and `to` as stated, and adds `context`, `holds` and `statement`. `walk` steps along them. `list-elements` takes the concept's superset and sets as they are outright, and only the last link from the context.
+- **With `context`:** what is stated in it, and the links that hold in every context (below). `list-relationships` answers each in the conventions' shape (C5), with `type`, `from` and `to` as stated, and adds `context`, `holds` and `statement`. `statement` is null for a link that holds in every context. `walk` steps along both. `list-elements` takes a concept, and answers the nodes stated in the context to be elements of its superset, or of the superset of one of its kinds.
 - **From a point of view,** a statement counts when its own author counts (C2) and the node at its other end counts (C6). The context, which the caller named, is never left out.
 - **A statement that doesn't hold** is listed by `list-relationships`, with `holds: false`. `walk` and `list-elements` skip it.
 
@@ -132,9 +133,37 @@ Each change entry names the context, so `graph history` finds it by the context 
 
 | Choice | Options | Recommended |
 |---|---|---|
-| Does a read in a context also show facts? | (i) no; (ii) on request; (iii) always | (i). Whether a fact carries into a context that says nothing of it is the treatise's open item 30. (iii) would answer it in code. |
-| A concept's superset and sets, read in a context | (i) as they are outright; (ii) only if stated in the context too | (i), and it is the one exception to the row above. They are how a concept is stored. Taken strictly, 19.2 and 5.4 ask for (ii), which would need the thread stated again in each context for each concept. **The treatise's author has to agree to (i).** |
+| Does a read in a context show any other fact? | (i) no; (ii) on request; (iii) always | (i). Whether any other fact holds in a context that says nothing of it is the treatise's open item 30. (iii) would answer it in code. |
 | Reading several contexts at once | (i) one at a time; (ii) all, each marked | (i). To find every context a node is in, list its `HAS_FROM` and `HAS_TO`. |
+
+**The links that hold in every context.** The first draft of this ADR asked Avi whether a read in a context may use a concept's superset and sets as they are outright, and recommended yes to all of them. A narrower answer was then put to Avi: yes to the links that follow from what the concepts mean, and no to any other superset link. **Avi's answer, 2026-12-02: "on P-176, go with your recommendation".** It settles what the treatise says, and the treatise is being changed to match (proposed 19.2, 19.24 and 19.25, with item 30 narrowed). It is not David's approval of this design, which is still to come.
+
+| Link, as it is outright | In a context |
+|---|---|
+| **initiation**, from a concept to its superset (`IS_THE_CONCEPT_FOR`) | used |
+| **kind-of**, from one concept to another | used |
+| **a superset link with a kind-of edge beside it**, or a chain of them, between the same two concepts | used: what the concepts mean makes it true in every context |
+| **a superset link with none beside it**, between two concepts | not used: it is true because of which things are elements, and may be false in a story |
+| **a superset link to a set inside one concept** | not used: no kind-of edge can run to a set, so this follows from the answer |
+| **an element link** (`HAS_ELEMENT`) | not used: only one stated in the context |
+
+*Example. Irish setter is a kind of dog, so an Irish setter in a story is a dog there. Every dog at the shelter is vaccinated, and the graph has that superset link. In a story, an unvaccinated dog may arrive at the shelter, so a read in the story doesn't follow it.*
+
+A kind-of edge stated in a context counts in that context too (19.21).
+
+What follows from this:
+
+1. **A placing in a context runs from the concept's superset.** A placing from one of its sets would not make the node an element of the concept there, since the link from the superset to the set isn't used. So the writes refuse `set` together with `context` (`set-in-context`, 400), and `list-elements` takes `concept` alone with a context.
+2. **The instance has to know which type is kind-of,** and firmware has none (Fact 8). The options:
+
+   | Option | Result |
+   |---|---|
+   | (i) firmware declares a kind-of type | every instance's reads agree; a name and a firmware change, both David's |
+   | (ii) each instance names one of its own types | works on avi now; two instances may differ |
+   | (iii) none is known | a read in a context uses the concept's own superset and no other |
+
+   **Recommended: (i), with (iii) until it lands.** Under (iii) nothing false is answered. A read leaves out the elements of a concept's kinds.
+3. **A context can disagree with one of these links,** by denying it. `context-agrees-with-itself` counts them as stated in every context (Decision 7).
 
 ### 4. Reads that name no type pass statements by
 
@@ -161,10 +190,10 @@ The treatise's statements deny as well as claim (4.03). Story (b) needs this, or
 | Rule (working name) | Finds |
 |---|---|
 | `statement-is-whole` | a statement without exactly one context, type, from and to; one whose type nothing declares; one whose context Decision 2 refuses. A raw write, a restore or an import could leave one. |
-| `context-agrees-with-itself` | a relation that one context both states and denies, from one node to another (19.01, 19.23) |
+| `context-agrees-with-itself` | a relation that one context both states and denies, from one node to another (19.01, 19.23); a context that denies one of the links that hold in every context (Decision 3) |
 
 - **Why report, not refuse.** Two sources can disagree about one story. Both stay on record (9.02), and a person decides.
-- **What it can't find.** It compares statements as made. If a story says a dog is an animal and denies that Spot is one, nothing works that out. No rule works out what edges imply today, outright or not.
+- **What it can't find.** It compares statements as made. If a story makes Spot an Irish setter and denies that he is a dog, `list-elements` shows him as a dog by the kind-of edge, and the check doesn't name it. No rule works out what edges imply today, outright or not.
 
 ### 8. On the wire (story f, after A10.55)
 
@@ -183,8 +212,8 @@ On avi, the concept "statement within a context" holds each statement's `context
 
 | An element with | Becomes |
 |---|---|
-| a declared relation, and nodes for subject and object | `add-relationship --context`, with its `holds` |
-| the relation "satisfies", and a concept as object | `add-to-concept --context`, with its `holds` |
+| a declared relation, kind-of among them, and nodes for subject and object | `add-relationship --context`, with its `holds` |
+| the relation "satisfies", and a concept as object | `add-to-concept --context`, from the concept's superset, with its `holds` |
 | a value for object, with no node | stays, and is listed |
 | a relation that is reserved, such as a superset link | stays, and is listed |
 | a context Decision 2 refuses | stays, and is listed |
@@ -208,13 +237,13 @@ Running it twice is safe, since the writes change nothing the second time.
   - `graph copy-node` and `graph merge-nodes` aren't built. A merge has to move a node's statements.
   - `graph class-thread-path` and `graph orient` aren't built. Each reads what is outright.
   - A rule that judges what a type joins (its domain and range) can judge contexts from the day it is built.
-- **Firmware reinstall required?** Yes: one concept, its two sets and four relationship types. If A10.43's releases land first, they ship in a release.
+- **Firmware reinstall required?** Yes: one concept, its two sets and four relationship types, and a kind-of type if David chooses it (Decision 3). If A10.43's releases land first, they ship in a release.
 
 ## Implementation notes
 
 For when this is accepted. No code is written now.
 
-- `src/operations/statements.js` (new): finds, makes and deletes a statement; the read fragments for list-relationships, walk and list-elements; the test for what may be a context. It opens nothing at load.
+- `src/operations/statements.js` (new): finds, makes and deletes a statement; the read fragments for list-relationships, walk and list-elements; the links that hold in every context, defined once; the test for what may be a context. It opens nothing at load.
 - `src/operations/reads.js`: C5 gains `context`, `holds` and `statement`, null, true and null outright; C6 gains the statement's author.
 - `src/operations/walk.js`: a step statement for a context; statement nodes passed by, as tag nodes are.
 - `src/operations/catalog/graph/`: the five writes of Decision 2, `list-relationships`, `list-elements`, `walk`, `search`, `resolve`, `delete-node`, `update-node`. `_elements.js`: `MADE_ELSEWHERE` and `CHANGED_ELSEWHERE`.
@@ -222,7 +251,7 @@ For when this is accepted. No code is written now.
 - `src/operations/rules/`: the two rules. `src/operations/catalog/rules/`: `context` in the scope, in each finding and in its id.
 - `firmware/`: the concept, its sets and the four types.
 - `docs/GRAPH_RULES.md`, `docs/GRAPH_OPERATIONS_CATALOG.md`, and BIBLE §6 and §10.
-- **Tests that matter most:** the same graph with and without statements gives the same answer from every read, count, check and firmware install; two writes of one statement at once make one; deleting a context that has statements is refused.
+- **Tests that matter most:** the same graph with and without statements gives the same answer from every read, count, check and firmware install; two writes of one statement at once make one; deleting a context that has statements is refused; a superset link with no kind-of edge beside it is never used in a context.
 
 ## Questions for David
 
@@ -232,17 +261,18 @@ For when this is accepted. No code is written now.
 4. **Denial.** May a statement in a context say that something does not hold (Decision 6)? It goes past P-176, and story (b) depends on it.
 5. **What may be a context?** Any element that isn't part of the graph's own structure, or only elements of a firmware concept?
 6. **A new node in a context.** Should `create-element` ask the caller for the node's outright concept?
-7. **Reads.** Facts only by default, and in a context only what is stated there, apart from a concept's supersets and sets? Do reads with no type pass statements by and count them?
+7. **Reads.** Facts only by default, and in a context only what is stated there and the links that hold in every context (Decision 3)? Do reads with no type pass statements by and count them?
 8. **Removing.** May `remove-relationship` and `remove-from-concept` take a context, and does `delete-node` refuse a node that statements use?
 9. **`rules check`.** Judge every context by default, and only report?
 10. **The wire, for story f.** Its own letter (W2) or a tag on today's letters (W1)? What are the tags called? How is a context named when it is another author's node? What must a reader that doesn't know the format do? Is the draft written in this repo's `protocols/drafts/` first, or straight into NosFabrica/protocols, as A10.57 says?
 11. **Where this lives.** Is it epic `graph-operations-first-slice`, as numbered here, or an epic of its own?
+12. **Kind-of.** Does firmware declare a kind-of type, and what is it called? avi's own is `IS_A_KIND_OF`. Without one, a read in a context uses a concept's own superset and not those of its kinds (Decision 3). *This question came with Avi's answer, after the first draft.*
 
-**For Avi,** on the treatise: may a read in a context take a concept's supersets and sets as they are outright (Decision 3), while item 30 is open?
+**Answered, by Avi, 2026-12-02:** may a read in a context take a concept's supersets and sets as they are outright? Only the links that follow from what the concepts mean. Decision 3 has the answer, its words and what follows.
 
 ## Out of scope
 
 - The wire format itself: A10.57.
-- Facts that carry into a context, conflicts that have to be worked out, fields in a context, denying something outright, and how sure a source is.
+- Any other fact that holds in a context, conflicts that have to be worked out, fields in a context, denying something outright, and how sure a source is.
 - A context inside another, such as a belief a story gives its cat (19.31), needs nothing more: the belief is a context of its own, and that the cat holds it is a statement in the story.
 - A change to today's older routes (D15).
