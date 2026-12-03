@@ -1,6 +1,6 @@
 # Story 2: The router, the syncs and the legacy kind-10040 routes obey the switch
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-02
 **Type:** Feature
 

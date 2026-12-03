@@ -227,3 +227,165 @@ their chokepoints, and saved state is preserved.
 
 - [ ] Story `**Status:**` flipped to `Done` in place. _(Not applicable: CHANGES_REQUESTED.)_
 - [ ] Completion detection: not applicable until PASS.
+
+---
+
+# Round 2
+
+**Reviewer:** Claude (acting as Reviewer), fresh context
+**Date:** 2026-12-03
+**Diff:** `git diff f23050a30..HEAD` (HEAD `e85239ab1`; three commits: ADR Amendment 1 `f9f9f329c`, tests `ec63c369f`, fix
+`e85239ab1`). I read the whole story diff `a0ad0577f..HEAD` only for context; round 1 audited it.
+**Contract:** ADR `0002` Amendment 1 (`decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md:224–283`),
+and the test plan's "Round 2" section (`2-router-and-syncs-obey.test-plan.md:138–177`).
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] `npm test` was run on this worktree at `e85239ab` (clean tree). `npm run gate:status`:
+      `20261203T141045Z-18586-c1a2 started 2026-12-03T14:10:45.644Z on e85239ab — FAIL, exit 1, 9207 passed, 60 failed, 650 skipped, 494/494 suites`.
+      11 suites failed, and all of them are on the known list. None comes from this branch:
+  - **Known environmental (9):** `router-stream-limit-on-connect`, and the eight `operations/export/*` suites (micromark).
+  - **Live stack on :7778, which serves the main checkout (2):**
+    - `firmware-concept-elements-sets` failed H1–H4 against `CONTAINER_BASE` `127.0.0.1:7778`, and ES8/EB3.
+    - `site-trust-signals` failed H3, `GET /robots.txt` on `localhost:7778`.
+    - The story's diff touches no firmware, concept or trust file.
+  - In the same run every suite near this change passed:
+    - `publish-switch-uploads` 24/0 and `publish-switch-owner` 30/0;
+    - `sync-panel-tag-filters` 20/0, `negentropy-sync-presets` 95/0, `negentropy-sync-access` 10/0 and
+      `negentropy-sync-input` 5/0;
+    - `strfry-router-saved-state` 32/0, `router-config-reload-in-place` 41/0, `strfry-router-owner-gate` 10/0,
+      `strfry-router-value-hardening` 14/0 and `strfry-router-first-boot-config` 3/0;
+    - `tagging-pipeline-panel-source` 44/0, `openapi-coverage` 13/0, `global-publish-gate` 8/0,
+      `honest-publish-reporting` 10/0 and `honest-publish-reporting-ci-guard` 5/0.
+- [x] Suites I ran alone:
+  - `node test/publish-switch-uploads.test.js`: **24 passed, 0 failed**.
+  - `node test/publish-switch-owner.test.js`: **30 passed, 0 failed**.
+  - `tagging-pipeline-panel-source` 44/0/0, `strfry-router-saved-state` 32/0/0, `router-config-reload-in-place` 41/0/0,
+    `negentropy-sync-presets` 95/0/0, `global-publish-gate` 8/0, `honest-publish-reporting` 10/0/0,
+    `openapi-coverage` 13/0/0, `strfry-router-owner-gate` 10/0/0, `negentropy-sync-access` 10/0/0,
+    `negentropy-sync-input` 5/0/0.
+  - `sync-panel-tag-filters` through `run()`: `{"pass":20,"fail":0}`.
+- [x] **Round 1's container simulation, on the current suite.** I ran
+      `SIM_LOG=… NODE_OPTIONS="--require …/sim-container.js" node test/publish-switch-owner.test.js`. The result was
+      30/0, and the simulation log has **0 lines**: no config write and no `supervisorctl` call.
+  - **Positive control.** I made a scratchpad copy of the suite with only `require.cache[routerId] = routerStub;` removed
+    and ran it under the same preload. It gave **18 passed, 12 failed**, and the log has **15 lines**:
+    - four `supervisorctl status` and four `supervisorctl restart` calls, from two child processes;
+    - a write of an uploading config (`upStream dir = "up"`, `bothStream dir = "both"`);
+    - a write of a download-only config.
+  - So the simulation still detects the router being reached, and the real suite doesn't reach it. This also confirms
+    the test plan's claim "With the stub line removed, the suite fails 12 tests".
+- [x] Playwright:
+  - I rebuilt the UI (`cd ui && npm run build`, about 10 m 43 s under the gate's load). The `vite preview` on :4179 has
+    this worktree's `ui/` as its cwd. It serves `index-CxxfrJa8.js`, which contains the new `skipped` listener.
+  - My first run failed in `tests/global-setup.js:27` (`page.goto … networkidle`, 30 s timeout) while the full gate was
+    loading the machine. No test ran.
+  - After the gate finished, the same command gave **14 passed**: X0–X5, and story 1's W0–W7.
+- [ ] _Lint not configured — skipped._
+- [ ] _Typecheck not configured — skipped._
+- [ ] _Build not configured — skipped._ (The UI build above succeeded.)
+
+## Round-1 blocking items
+
+1. **Story 1's suite reached the real router re-apply. Resolved.**
+   - `test/publish-switch-owner.test.js:100–109` puts a recorder into `require.cache` for the resolved
+     `src/api/strfry/routerConfig.js` before the child requires anything from `src/`.
+   - The recorder is a Proxy, and any key except `applyPublishPolicy` throws when called. So a later handler that
+     reached another router function would fail loudly instead of going through to the real module.
+   - `:134` and `:159` assert that the cache entry is still the stub at the end of every child, in every scenario.
+   - E6 (`:311–317`) shows the stub is what the handler reached: two successful PUTs record 1 call each, and a 400 and a
+     500 record 0 each. The 20 ms wait (`:126`) covers the handler's `Promise.resolve().then(...)`
+     (`src/api/publish-policy/index.js:97–100`), which is a microtask.
+   - `git grep` finds `handlePutPublishPolicy` and `applyPublishPolicy` in only two test files: this suite, and story
+     2's own `publish-switch-uploads`. R7 in that suite keeps the real module, with redirected paths and a stubbed
+     `exec`, as Amendment 1 item 2 says.
+   - The simulation evidence above shows the fix, and the control shows the check would catch a regression.
+2. **A skipped `up` sync showed nothing on the page. Resolved.**
+   - **Server.** `src/api/strfry/negentropySync.js:185–191` matches Amendment 1 item 1:
+     - it answers `200` with the same SSE headers as a real run;
+     - it writes one `event: skipped` whose data is `localOnlyAnswers().skipBody`;
+     - it ends the response.
+   - The skip check still comes after the relay check (`400`) and the busy check (`409`), and before
+     `buildCommand`/`spawn`/`activeSync =`. So nothing spawns and the slot stays free.
+   - The POST (`:99`) and `runStrfrySync` (`:330`) are unchanged, as the amendment requires.
+   - **Page.** `ui/src/pages/settings/RelaySettings.jsx:1070–1080` handles `skipped`:
+     - it closes the `EventSource` first;
+     - then it calls `setRunning(false)`;
+     - then it shows `data.error` through `setError`, which renders at `:1249–1256`, and as an error line in the
+       output.
+   - The amendment names the event `skipped` rather than `error`. That keeps it out of the page's `error` listener
+     (`:1102`), which also receives `EventSource`'s own connection errors.
+   - **Tests.**
+     - S3 (`test/publish-switch-uploads.test.js:413–428`) checks `200` and `text/event-stream`, exactly one `skipped`
+       event with the exact body, `ended`, no spawn, and status `active` false afterwards.
+     - X5 (`tests/brainstorm/publish-switch-uploads.spec.js:177–193`) loads `presetUp`, presses Start against a mocked
+       `skipped` stream, and finds `LOCAL_ONLY_SYNC_SKIP` on the page with the Start button back. After 4 s, which is
+       longer than Chromium's 3 s reconnect delay, the stream was requested only once.
+     - X5's copy matches the server's constant. It is the same string S3 compares against `SYNC_SKIP`.
+   - **Docs.**
+     - `src/api/openapi.yaml:4032` documents the `skipped` event. `:4038–4039` drops `local-only` from the `409`, and
+       `:4041` lists the events.
+     - `docs/CONFIGURATION.md:31` adds "the streaming sync sends that as one `skipped` event, which the page shows".
+     - O1 pins the openapi change.
+   - `git grep` finds no other client of `/api/strfry/negentropy-sync/stream` outside `RelaySettings.jsx` and tests,
+     apart from the stale `public/kg/` bundle that round 1 already ledgered. So nothing else depended on the old `409`.
+
+## What round 2 adds
+
+- **ADR.** Amendment 1 resolves round 1's § 3 / § 5 contradiction in the direction the owner chose ("Send it as an
+  event"). It marks the superseded § 3 line in place (`ADR:127–128`) and points § 5 at the amendment (`ADR:159`). It
+  keeps the busy-slot `409` out of scope, which is correct: that behaviour predates this story.
+- **Scope.** Nine files, every one named by Amendment 1 or its test list. There are no new dependencies and no new
+  tooling.
+- **Lanes.** The test changes are in their own `test:` commit (`ec63c369f`), ahead of the `fix:` commit (`e85239ab1`).
+  The `fix:` commit touches no test file. Story 1's suite was edited in the Tester's lane, as Amendment 1 item 2 says.
+- **Things tests can't catch.**
+  - No 64-hex literal and no SBA pubkey on any added line.
+  - No `console.log`, `debugger`, TODO, FIXME or `.only(`.
+  - No commented-out code.
+  - The `skipped` handler closes the `EventSource` before the server's end could start a reconnect, which X5 pins.
+  - The `catch {}` around `JSON.parse` follows the existing listeners' pattern.
+- **Concept graph.** No concept definitions or handles changed, so no firmware reinstall is needed.
+
+## Findings
+
+### Blocking
+
+None.
+
+### Non-blocking
+
+1. **`engineering-team/stories/publish-switch/2-router-and-syncs-obey.test-plan.md:36`** still says "a stream `up`
+   answers 409 with the same body and sends no SSE". The "Round 2" section (`:141–147`) supersedes it, but unlike the
+   ADR's `:127` it has no inline "replaced by" marker. A reader of the S-class list alone gets the old contract.
+   Optional: add the same marker.
+2. **`test/publish-switch-uploads.test.js:427`:** the free-slot check `if (status.body && status.body.active)` passes
+   vacuously if the status step returns no body. Today `handleNegentropySyncStatus` always answers JSON synchronously,
+   so this doesn't weaken anything now. Optional: assert `status.body && status.body.active === false`.
+3. **The page still says nothing when the slot is busy (`409`).** The amendment says so explicitly and records it as
+   not this story's (`ADR:251–252`). This is noted only so the gap isn't mistaken for an oversight. Candidate intake row
+   if the owner wants it fixed.
+
+Round 1's non-blocking notes 1–9 stand as written; the owner left them out of this round. Round 2 does not make any of
+them worse.
+
+### Harness friction
+
+1. With the full gate running on this 8 GiB machine, the Playwright global setup (`tests/global-setup.js:27`,
+   `page.goto(baseURL, { waitUntil: 'networkidle' })` with a 30 s timeout) timed out before any test ran. The UI build
+   alone took more than 10 minutes. Running the browser specs after the gate, not alongside it, avoided both. Candidate
+   `meta` note for the review-phase brief: "run Playwright after `npm test` finishes, not concurrently".
+
+## Verdict
+
+**PASS**
+
+Both round-1 blocking items are resolved as Amendment 1 specifies, and I verified each by running it myself: the
+container simulation with a positive control for item 1; S3, X5 and the openapi check for item 2. The round-2 diff stays
+inside the amendment and adds no new problem.
+
+## On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done` in place (by the session, in this commit).
+- [x] Completion detection: both stories in `engineering-team/audits/publish-switch/book.md` are Done, and together they
+      cover each line of its acceptance frame, so the book looks complete. `/close-book` is offered to the owner, not run.
