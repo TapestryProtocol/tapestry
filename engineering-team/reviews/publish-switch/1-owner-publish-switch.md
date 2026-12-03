@@ -209,3 +209,140 @@ The single blocking issue is documentation: `docs/CONFIGURATION.md`, `docs/DEVEL
 `deploy/RUNBOOK.md:25` now state the old precedence and a fail-open browser for a privacy control. DEVELOPMENT.md in
 particular would lead a developer who has used the switch to publish with their dev key to the live network while
 believing the env line protects them. Fix those passages (blocking 1). The code needs no change for a PASS.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer), fresh context
+**Date:** 2026-12-03
+**Diff judged:** `git diff d10683115..db67f7f16`, the round-1 fixes: 7 files, +45/−24. The whole change, `git diff e2cc19b51..HEAD`
+(37 files), was rechecked for scope.
+
+### Quality gates (run by reviewer)
+
+- `node test/publish-switch-owner.test.js`: 29 passed, 0 failed.
+- `node test/global-publish-gate.test.js`: 8/0.
+- `node test/honest-publish-reporting.test.js`: 10/0/0 skipped.
+- `openapi-coverage` through `run()`: 13/0/0.
+- Playwright `tests/brainstorm/publish-switch.spec.js` (chromium, against :4179): **8 passed** (W0–W7).
+  - The :4179 `vite preview` (pid 57173) has its cwd in this worktree's `ui/` with `--outDir ../dist`.
+  - `dist/index.html` (23:54:08) is newer than the three edited JSX files (23:53:19).
+  - The built bundle `dist/assets/index-fye4rNVL.js` carries the new "publish setting couldn't be read" copy.
+- Full `npm test`, rerun because about 36 suites read files the round-2 diff touches. `npm run gate:status`:
+  `20261203T055827Z-77878-12a4 started 2026-12-03T05:58:27.181Z on db67f7f1 — FAIL, exit 1, 9335 passed, 125 failed, 421 skipped, 493/493 suites`.
+  29 suites failed. One of them is real and comes from this branch:
+  - **`harness-lint`: 82 passed, 3 failed (rerun alone).** `bash scripts/harness-lint.sh` names it:
+    `VIOLATION L14 engineering-team/stories/publish-switch/1-owner-publish-switch.md — 1 line(s) record gate verdicts in a judge-read artifact`.
+    It passed in round 1 at `edfd982f`. See blocking 1.
+  - `operations/export/*` (8 suites): `micromark` is still missing. Same as round 1, non-blocking 7 still stands.
+  - `router-stream-limit-on-connect`: BSD `sed`, as in round 1.
+  - Live stack on :7778, which serves the main checkout:
+    - The failures read `fetch failed`, `docker exec … curl` errors, timeouts, an empty graph ("expected many concepts; got 9"),
+      a corpus with no live goals, and leftover fixtures ("already exists").
+    - The suites: unified-tag-index, relationship-primitives-probe, event-less-create-set, tapestry-per-concept-detail-views,
+      break-a-goal-into-pieces, attach-the-world, the-proposal-loop, teach-it-what-matters,
+      return-the-four-on-every-read-surface, show-the-four-on-the-goal-screens-that-already-exist,
+      publish-time-default-stamping, concept-count-canonical, list-headers-my-assistant-disposition.
+    - `state-on-concept-page`, rerun alone: 18/1/1. Only H5 fails, on the live adoption-queue read timing out. Its
+      ConceptDetail source checks pass.
+    - `tl-certainty-method`, rerun alone: 4/3. L0 refuses because the live stack answers
+      `{"success":true,"allowExternalPublish":true}`. That answer has no `source` field, which is direct proof the stack
+      runs the main checkout's code.
+    - `customize-pin-curation-publish`, `most-pinned-tag-index-publish`, `tag-detail-curated-view-and-pin-polish` and
+      its `-publish` twin POST to the :7778 stack. They ran 145–936 s each under full-gate load and recorded no
+      failure messages. Run alone, `most-pinned-tag-index-publish` gives 0/0/8 skipped. None of them reaches the
+      round-2 diff, because the stack does not serve this worktree.
+
+### Round-1 items
+
+- **Blocking 1, docs contradicting the code: resolved.** Each rewritten claim was re-derived from the code, not
+  recognised as round-1 wording:
+  - **Read order.** `docs/CONFIGURATION.md:20-24` matches `src/api/publish-policy/index.js:30-44` row for row.
+  - **Missing vs corrupt file.** A missing `settings.json` gives `{}` (`src/config/settings.js:66-68`). A file that
+    can't be parsed throws, and the reader returns `unreadable`.
+  - **Conf file.** `getConfigFromFile` reads `/etc/brainstorm.conf` (`src/utils/config.js:19`).
+  - **The switch wins once used, and the variable is only a starting point.** Matches ADR § 1 and its Consequences.
+  - **Owner or direct-local only.** `routeAccess.js:364` `OWNER_ONLY_ACTION` is the `'owner-only'` tier, as ADR
+    § 2 describes.
+  - **`/api/settings` refuses `publishPolicy`.** `settingsApi.js:73-76` holds the refusal. Both the update and the
+    reset return 403 (`:135-138`, `:192-194`).
+  - **No restart needed.** `getOverridesStrict` and `getConfigFromFile` both read the file on every call.
+  - **The browser fails closed.** `ui/src/utils/nostrPublish.js:101-115,171-175`: only `allowExternalPublish === true`
+    opens the gate.
+  - **Response shape.** The `curl` examples match `policyAnswer()`'s key order.
+  - **Placement.** "At the top of Settings → Relays" matches `RelaySettings.jsx:2300-2301`.
+  - **What doesn't obey yet.** `CONFIGURATION.md:31`, `OPERATIONS.md:431` and `DEVELOPMENT.md:38` all say the
+    router, syncs and legacy kind-10040 routes don't obey yet. That matches story 2's inventory and the ADR's
+    "Still not covered" Consequence.
+  - **Launcher runbook.** `deploy/RUNBOOK.md:25` now calls the launcher value the starting setting.
+  - **Who obeys.** `git grep isPublishLocalOnly -- src` confirms DList curation, `export nostr` and the Assistant's
+    publishers. One publisher is missing from the list, see non-blocking A.
+  - **The dangerous DEVELOPMENT.md passage is fixed.** It now leads with the switch and says the env line stops
+    deciding once the switch is used (`:23-25`).
+- **Non-blocking 1, wording when the policy is unreadable: resolved.**
+  - `ConceptDetail.jsx:129-134` and `TreasureMapRelayPresence.jsx:184-187` now branch on `gate === 'unreadable'`.
+  - `publishToRelays` returns that field (`nostrPublish.js:175`).
+- **Non-blocking 3, the "Only the owner" flash: resolved.**
+  - `PublishOutsideSwitch.jsx:102` holds the line until `useAuth().loading` is false.
+  - `AuthContext.jsx:29` starts `loading` true and exposes it at `:207`.
+  - The checkbox is still disabled while auth loads, which is correct.
+- Non-blocking 2 and 4–7 were not addressed and remain optional. Number 7 (export path unverified locally) still
+  applies.
+
+### Scope check of the whole change
+
+`git diff --stat e2cc19b51..HEAD` lists the round-1 file set plus the seven round-2 files. Nothing else was added. No
+`package.json` change, no new tooling, no SBA literal, no debug logging, no concepts touched.
+
+### Findings
+
+#### Blocking
+
+1. **`engineering-team/stories/publish-switch/1-owner-publish-switch.md:97` turns `harness-lint` red, which also turns
+   CI's required `npm test` red.**
+   - The line reads ``- Review: `…/1-owner-publish-switch.md` (round 1: CHANGES_REQUESTED — the publish-policy docs contradict the code)``.
+   - It matches L14's pattern for a round word on the same line as CHANGES_REQUESTED (`scripts/harness-lint.sh:375`).
+     Under ADR harness-gate-integrity/0002, verdict history lives only in the run journal, not in a story.
+   - The text came in with the round-1 review commit `d10683115`. At `edfd982f` the line was "(filled in after Review
+     phase)" and `harness-lint` was green.
+   - `.github/workflows/test.yml:51` runs `npm test`, and `test/registry.js:147` includes `harness-lint`, so the branch
+     cannot merge with this line as it is.
+   - **Asked change:** drop the parenthetical, leaving ``- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md` ``.
+     Then rerun `bash scripts/harness-lint.sh`, expecting 0 violations, and the harness-lint suite, expecting 85/0.
+   - This can go in the same commit that applies the round-3 bookkeeping. No code or doc change is needed.
+
+#### Non-blocking
+
+A. **`docs/CONFIGURATION.md:29`** lists the server publishers that ask `isPublishLocalOnly()` but omits the Assistant's
+   **self-Map**.
+   - `src/api/assistant/selfMapPublish.js:102,218,278` obeys the policy. `/api/sba/self-map` obeys it too, through
+     `createSelfMapHandler` (`src/api/sba/index.js:24`).
+   - The ADR's own inventory names `selfMapPublish.js:102`.
+   - The omission errs on the safe side, saying less obeys than does. It is still confusing next to `:31`'s "the
+     legacy kind-10040 routes … still send outside", because the self-Map is itself a kind 10040.
+   - *Optional:* add "self-Map", or word the list as "including".
+B. **`docs/DEVELOPMENT.md:35`.** The verify example comes right after the env-variable path but shows
+   `"source":"owner"`. Someone who followed the env path would see `"configuration"`.
+   - *Optional:* show both answers, or explain `source` in one line as CONFIGURATION.md:52 does.
+C. **`docs/DEVELOPMENT.md:38`** names the router and syncs as not yet obeying, but not the legacy kind-10040 routes,
+   which `CONFIGURATION.md:31` and `OPERATIONS.md:431` both name.
+   - Minor, since a dev box rarely uses the legacy pages.
+D. **`ConceptDetail.jsx:130-131` and `TreasureMapRelayPresence.jsx:185`.** The new "this instance's publish setting
+   couldn't be read" strings are copy that ADR § 3 doesn't pin, and no test covers them.
+   - This is the same class as round-1 non-blocking 2. *Optional:* record them with it.
+
+#### Harness friction
+
+1. **Review bookkeeping put verdict text in a judge-read artifact.** The step that filled in the story's "Linked
+   artifacts → Review" line wrote the verdict into it, and the gate caught it as L14 one round later. Neither the
+   reviewer role nor workflow 5 warns that the story's Review link must carry no verdict or round text.
+   - Suggested home: an OPEN.md `meta` row, or one sentence in `workflows/5-review.md` § "On PASS".
+2. The live-stack set of environmental failures changed again: 29 suites this run against 19 in round 1, on the same
+   machine and stack. That supports round-1 friction 3: a per-run list goes stale at once.
+
+### Verdict
+**CHANGES_REQUESTED**
+
+The round-1 blocker and both chosen non-blocking items are resolved. Every rewritten doc claim checks out against the
+code and the ADR. The Node suites (29/8/10/13) and the browser spec (8/8) are green. The one remaining blocker is a
+single line of review bookkeeping at story line 97, which makes `harness-lint`, and so the required CI gate, fail.
+Remove the parenthetical, confirm `harness-lint` is clean, and nothing else stands in the way of a PASS.
