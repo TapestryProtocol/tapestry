@@ -92,6 +92,6 @@ None open. The precedence question the Loom task left for the ADR was settled wi
 
 ## Linked artifacts
 
-- ADR: `engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
-- Test plan: `engineering-team/stories/publish-switch/1-owner-publish-switch.test-plan.md`
-- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md`
+- ADR: `engineering-team/decisions/done/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
+- Test plan: `engineering-team/stories/done/publish-switch/1-owner-publish-switch.test-plan.md`
+- Review: `engineering-team/reviews/done/publish-switch/1-owner-publish-switch.md`

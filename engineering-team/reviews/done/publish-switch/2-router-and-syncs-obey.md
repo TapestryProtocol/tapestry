@@ -4,9 +4,9 @@
 **Date:** 2026-12-03
 **Diff:** `git diff a0ad0577f..HEAD` (HEAD `52af75870`; five commits: ADR `e16ed40b9`, failing tests `d5fda35f7`,
 implementation `bbfeaf894`, ledger rows `f811783fa`, fixture fix `52af75870`)
-**Story:** `engineering-team/stories/publish-switch/2-router-and-syncs-obey.md`
-**ADR:** `engineering-team/decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md`
-**Test plan:** `engineering-team/stories/publish-switch/2-router-and-syncs-obey.test-plan.md`
+**Story:** `engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md`
+**ADR:** `engineering-team/decisions/done/publish-switch/0002-uploads-run-download-only-while-local-only.md`
+**Test plan:** `engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.test-plan.md`
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -355,7 +355,7 @@ None.
 
 ### Non-blocking
 
-1. **`engineering-team/stories/publish-switch/2-router-and-syncs-obey.test-plan.md:36`** still says "a stream `up`
+1. **`engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.test-plan.md:36`** still says "a stream `up`
    answers 409 with the same body and sends no SSE". The "Round 2" section (`:141–147`) supersedes it, but unlike the
    ADR's `:127` it has no inline "replaced by" marker. A reader of the S-class list alone gets the old contract.
    Optional: add the same marker.

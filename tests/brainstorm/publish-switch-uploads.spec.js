@@ -3,9 +3,9 @@ const { test, expect } = require('@playwright/test');
 /**
  * publish-switch #2: the router, the syncs and the legacy kind-10040 routes obey the switch — the browser class.
  *
- * Story: engineering-team/stories/publish-switch/2-router-and-syncs-obey.md
- * ADR:   engineering-team/decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md
- * Plan:  engineering-team/stories/publish-switch/2-router-and-syncs-obey.test-plan.md
+ * Story: engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md
+ * ADR:   engineering-team/decisions/done/publish-switch/0002-uploads-run-download-only-while-local-only.md
+ * Plan:  engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.test-plan.md
  * Node half: test/publish-switch-uploads.test.js (D/R/S/K/U/O).
  *
  *   X0 — the served origin runs a build that contains the paused note.                               [prerequisite]

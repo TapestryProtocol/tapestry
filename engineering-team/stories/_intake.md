@@ -2237,6 +2237,8 @@ Filed from the 2026-08-18 harness review (four-analyst corpus study; findings do
 
 ## 2026-09-07 — Operator-controllable publish policy (external fan-out on/off)
 
+**PICKED UP** 2026-12-02 → `stories/done/publish-switch/1-owner-publish-switch.md` and `2-router-and-syncs-obey.md` (book `audits/publish-switch/`, Loom G6.7). Questions 1–4 are answered by ADR `publish-switch/0001`; question 5 is OPEN.md row 191.
+
 **Raw request (operator, at the treasure-map-user-assistant close):** "there are situations where
 I would like the ability to create something locally and have it show up on public relays… My
 idea is to have a setting somewhere where Vinney and I could turn this behaviour on and off."

@@ -1,7 +1,7 @@
 # Test Plan: Story 2 — The router, the syncs and the legacy kind-10040 routes obey the switch
 
-**Story:** `engineering-team/stories/publish-switch/2-router-and-syncs-obey.md`
-**ADR:** `engineering-team/decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md`
+**Story:** `engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md`
+**ADR:** `engineering-team/decisions/done/publish-switch/0002-uploads-run-download-only-while-local-only.md`
 **Date:** 2026-12-03
 
 ## Coverage map

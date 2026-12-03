@@ -2,9 +2,9 @@
 /**
  * publish-switch #1: the owner's switch for publishing to outside relays — the Node half.
  *
- * Story: engineering-team/stories/publish-switch/1-owner-publish-switch.md
- * ADR:   engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md
- * Plan:  engineering-team/stories/publish-switch/1-owner-publish-switch.test-plan.md
+ * Story: engineering-team/stories/done/publish-switch/1-owner-publish-switch.md
+ * ADR:   engineering-team/decisions/done/publish-switch/0001-the-owners-switch-lives-in-settings-json.md
+ * Plan:  engineering-team/stories/done/publish-switch/1-owner-publish-switch.test-plan.md
  * Browser half: tests/brainstorm/publish-switch.spec.js (W-class — what the owner and an admin SEE on Settings → Relays).
  *
  * Classes:

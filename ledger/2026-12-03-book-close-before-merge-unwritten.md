@@ -1,0 +1,17 @@
+# Book Close step 9 retires only merged epics, but two books have now closed on their unmerged feature branch, as lint L2 forces
+
+**Id:** 2026-12-03-book-close-before-merge-unwritten
+**Type:** meta
+**Opened:** 2026-12-03 (publish-switch book close, retro)
+**Status:** OPEN
+**Done:** —
+
+**What was seen.** `engineering-team/workflows/6-book-close.md` step 9 runs the epic close-out only for epics "whose branch has merged to the shared line", and says an epic deliberately left Active is recorded in the audit instead. Harness-lint L2 requires that a Closed book lists only Done epics. So a book whose work is complete but whose pull request hasn't merged has two choices the workflow doesn't name: wait to close, or close on the feature branch and retire the epic early, so the code and its close reach `staging` in one merge.
+
+`test-gate-speed` (2026-11-22) took the second and recorded why in its audit § 5, with row `2026-11-22-gate-speed-close-awaits-staging` tracking the merge. `publish-switch` (2026-12-03) followed it as "house precedent". Both worked. But the precedent lives in one audit's prose, and the step's text still reads as forbidding it.
+
+**Fix shape.** One sentence in step 9: a book may close on its unmerged feature branch when the code and the close will merge together; the epic is then retired in the same close, and a `cleanup` row tracks the merge (as `2026-11-22-gate-speed-close-awaits-staging` did). Harness-definition path, so the change owes a CHANGELOG row.
+
+**Ports to Direction mode:** yes. The completion judge's offer and the close happen on the feature branch there too.
+
+**Pointer:** `engineering-team/workflows/6-book-close.md` step 9; `engineering-team/audits/test-gate-speed/audit.md` § 5 (epic close-out); `engineering-team/audits/publish-switch/audit.md` § 5 and § 7; row `2026-12-03-publish-switch-close-awaits-staging`.

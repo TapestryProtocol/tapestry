@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-02
-**Story:** `engineering-team/stories/publish-switch/1-owner-publish-switch.md`
+**Story:** `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md`
 **Supersedes in part:** ADR `event-tagging/0002` — its fail-open, once-per-page browser read and its "a user-facing
 toggle is out of scope". Its flag, its "only the exact string `true`" rule and its `skippedByGate` result shape stand.
 

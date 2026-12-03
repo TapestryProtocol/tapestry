@@ -1,7 +1,7 @@
 # Test Plan: Story 1 — The owner's switch for publishing to outside relays
 
-**Story:** `engineering-team/stories/publish-switch/1-owner-publish-switch.md`
-**ADR:** `engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
+**Story:** `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md`
+**ADR:** `engineering-team/decisions/done/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
 **Date:** 2026-12-02
 
 ## Coverage map

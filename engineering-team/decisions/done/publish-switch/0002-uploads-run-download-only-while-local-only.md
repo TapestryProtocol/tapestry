@@ -2,7 +2,7 @@
 
 **Status:** Accepted; Amendment 1 approved (review round 2)
 **Date:** 2026-12-03
-**Story:** `engineering-team/stories/publish-switch/2-router-and-syncs-obey.md`
+**Story:** `engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md`
 
 ## Context
 
@@ -227,7 +227,7 @@ An `up` stream or sync must not become `down`: that would download what the owne
 chose item 1's shape at the review gate
 ("Send it as an event").
 
-The review is `engineering-team/reviews/publish-switch/2-router-and-syncs-obey.md`. Item 1 is its Blocking 2, and item
+The review is `engineering-team/reviews/done/publish-switch/2-router-and-syncs-obey.md`. Item 1 is its Blocking 2, and item
 2 is its Blocking 1.
 
 ### 1. A skipped `up` sync reaches the page as a stream event (Blocking 2)

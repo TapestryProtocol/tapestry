@@ -1,9 +1,11 @@
 # Book of Work: The owner decides whether the instance publishes outside
 
 **Slug:** publish-switch
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-12-02
-**Closed:** —
+**Closed:** 2026-12-03
+**Close artifacts:** `audit.md` (Build Audit), `prd-seed.md` (no PRD: seed), in this folder.
+**Confidence:** medium (acceptance-frame anchor; stack-free and mocked-UI evidence; no CI run on the branch yet; see `audit.md` § 5).
 
 ## Intent anchor
 

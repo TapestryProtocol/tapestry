@@ -3,9 +3,9 @@
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-02
 **Diff:** `git diff e2cc19b51..HEAD` (commit `edfd982f7`; four commits: story `d553aecd5`, ADR `a1bd52ee3`, failing tests `d0563407b`, implementation `edfd982f7`)
-**Story:** `engineering-team/stories/publish-switch/1-owner-publish-switch.md`
-**ADR:** `engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
-**Test plan:** `engineering-team/stories/publish-switch/1-owner-publish-switch.test-plan.md`
+**Story:** `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md`
+**ADR:** `engineering-team/decisions/done/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
+**Test plan:** `engineering-team/stories/done/publish-switch/1-owner-publish-switch.test-plan.md`
 
 ## Quality gates (run by reviewer, not trusted)
 
@@ -231,7 +231,7 @@ believing the env line protects them. Fix those passages (blocking 1). The code 
   `20261203T055827Z-77878-12a4 started 2026-12-03T05:58:27.181Z on db67f7f1 — FAIL, exit 1, 9335 passed, 125 failed, 421 skipped, 493/493 suites`.
   29 suites failed. One of them is real and comes from this branch:
   - **`harness-lint`: 82 passed, 3 failed (rerun alone).** `bash scripts/harness-lint.sh` names it:
-    `VIOLATION L14 engineering-team/stories/publish-switch/1-owner-publish-switch.md — 1 line(s) record gate verdicts in a judge-read artifact`.
+    `VIOLATION L14 engineering-team/stories/done/publish-switch/1-owner-publish-switch.md — 1 line(s) record gate verdicts in a judge-read artifact`.
     It passed in round 1 at `edfd982f`. See blocking 1.
   - `operations/export/*` (8 suites): `micromark` is still missing. Same as round 1, non-blocking 7 still stands.
   - `router-stream-limit-on-connect`: BSD `sed`, as in round 1.
@@ -297,7 +297,7 @@ believing the env line protects them. Fix those passages (blocking 1). The code 
 
 #### Blocking
 
-1. **`engineering-team/stories/publish-switch/1-owner-publish-switch.md:97` turns `harness-lint` red, which also turns
+1. **`engineering-team/stories/done/publish-switch/1-owner-publish-switch.md:97` turns `harness-lint` red, which also turns
    CI's required `npm test` red.**
    - The line reads ``- Review: `…/1-owner-publish-switch.md` (round 1: CHANGES_REQUESTED — the publish-policy docs contradict the code)``.
    - It matches L14's pattern for a round word on the same line as CHANGES_REQUESTED (`scripts/harness-lint.sh:375`).
@@ -306,7 +306,7 @@ believing the env line protects them. Fix those passages (blocking 1). The code 
      phase)" and `harness-lint` was green.
    - `.github/workflows/test.yml:51` runs `npm test`, and `test/registry.js:147` includes `harness-lint`, so the branch
      cannot merge with this line as it is.
-   - **Asked change:** drop the parenthetical, leaving ``- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md` ``.
+   - **Asked change:** drop the parenthetical, leaving ``- Review: `engineering-team/reviews/done/publish-switch/1-owner-publish-switch.md` ``.
      Then rerun `bash scripts/harness-lint.sh`, expecting 0 violations, and the harness-lint suite, expecting 85/0.
    - This can go in the same commit that applies the round-3 bookkeeping. No code or doc change is needed.
 
@@ -365,8 +365,8 @@ in round 2.
 ### Round-2 items
 
 - **Blocking 1 (L14, a verdict in the story's Review link): resolved.**
-  - `engineering-team/stories/publish-switch/1-owner-publish-switch.md:97` now reads exactly
-    ``- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md` ``, as asked.
+  - `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md:97` now reads exactly
+    ``- Review: `engineering-team/reviews/done/publish-switch/1-owner-publish-switch.md` ``, as asked.
   - `harness-lint` is clean, and its suite is 85/0.
 - **A (CONFIGURATION.md omits the self-Map): resolved.** `docs/CONFIGURATION.md:29` now lists
   "self-Map (also `/api/sba/self-map`)". Both routes were checked again:
@@ -404,7 +404,7 @@ None, blocking or non-blocking.
 
 - The brief for this round says to change nothing but this file and not to commit. Applying the PASS is left to the session.
 - In the same commit as this review, set `**Status:** Done` at
-  `engineering-team/stories/publish-switch/1-owner-publish-switch.md:3`. It currently reads `Approved`.
+  `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md:3`. It currently reads `Approved`.
 - Leave the story's Review link at `:97` exactly as it is, with no verdict or round text (L14).
 - Completion detection: the book `engineering-team/audits/publish-switch/book.md` is **not** complete. Story 2
   (`stories/publish-switch/2-router-and-syncs-obey.md`, the router, syncs and legacy kind-10040 routes) is still open, so

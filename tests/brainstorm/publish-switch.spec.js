@@ -3,9 +3,9 @@ const { test, expect } = require('@playwright/test');
 /**
  * publish-switch #1: the owner's switch for publishing to outside relays — the browser class.
  *
- * Story: engineering-team/stories/publish-switch/1-owner-publish-switch.md
- * ADR:   engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md
- * Plan:  engineering-team/stories/publish-switch/1-owner-publish-switch.test-plan.md
+ * Story: engineering-team/stories/done/publish-switch/1-owner-publish-switch.md
+ * ADR:   engineering-team/decisions/done/publish-switch/0001-the-owners-switch-lives-in-settings-json.md
+ * Plan:  engineering-team/stories/done/publish-switch/1-owner-publish-switch.test-plan.md
  * Node half: test/publish-switch-owner.test.js (R/E/A/S/P/B/U).
  *
  *   W0 — the served origin runs a build that contains the switch.                                   [prerequisite]

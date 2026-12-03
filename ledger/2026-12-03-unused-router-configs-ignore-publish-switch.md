@@ -8,4 +8,4 @@
 
 `setup/strfry-router-tapestry.config` is referenced by nothing, and `setup/strfry-router-install.config` is the bare-metal systemd router's config. Neither is written by `buildConfigFromState`, so neither obeys local-only (ADR publish-switch/0002 § 2). Fix shape: delete the unreferenced one; generate or gate the bare-metal one, or document that bare-metal installs are not covered.
 
-**Pointer:** engineering-team/stories/publish-switch/2-router-and-syncs-obey.md § Out of scope
+**Pointer:** engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md § Out of scope

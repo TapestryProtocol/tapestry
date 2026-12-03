@@ -1,6 +1,6 @@
 # Epic: The owner's publish switch
 
-**Status:** Active
+**Status:** Done
 **Book:** `engineering-team/audits/publish-switch/book.md`
 **Loom:** G6.7 (`https://loom.brainstorm.world/t/G6.7`), capability G6 "Personal and agent-owned instances", milestone M6.
 
@@ -11,9 +11,9 @@ in the instance's `settings.json`, and gives "local-only" one meaning everywhere
 
 ## Stories
 
-1. `engineering-team/stories/publish-switch/1-owner-publish-switch.md` — the switch, its storage, the server's and
+1. `engineering-team/stories/done/publish-switch/1-owner-publish-switch.md` — the switch, its storage, the server's and
    the browser's publishes, and the Assistant page's link.
-2. `engineering-team/stories/publish-switch/2-router-and-syncs-obey.md` — the router, the negentropy syncs and the
+2. `engineering-team/stories/done/publish-switch/2-router-and-syncs-obey.md` — the router, the negentropy syncs and the
    legacy kind-10040 routes obey it.
 
 Both land on one branch, `G6.7-owner-publish-switch`, in one pull request for G6.7 (David, 2026-12-02).
