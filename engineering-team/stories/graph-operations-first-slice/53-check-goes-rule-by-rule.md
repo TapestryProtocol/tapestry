@@ -1,6 +1,6 @@
 # Story 53: `rules check` goes rule by rule with a limit, and a finding can be about more than one node
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Feature
 **Loom:** part of A10.31 — https://loom.brainstorm.world/t/A10.31
@@ -21,7 +21,7 @@ As an agent or the owner, I want a check of a big graph to answer in bounded tim
 
 ## Acceptance criteria
 
-- [ ] **AC1 — Rule by rule, with a limit.** A check goes through its rules in the rulebook's order. It stops when the page holds `limit` findings, when it has judged 20,000 items in the call, or after 20 seconds. The answer's `stopped` says which: `page-full`, `item-limit` or `time-limit`. It is null on the last page.
+- [ ] **AC1 — Rule by rule, with a limit.** A check goes through its rules in the rulebook's order. It stops when the next finding doesn't fit the page of `limit`, when it has judged 20,000 items in the call, or after 20 seconds. A page that is full doesn't end the call: the check goes on past items that break nothing, so a check whose findings fit the page ends with no cursor. The answer's `stopped` says which: `page-full`, `item-limit` or `time-limit`. It is null on the last page.
 - [ ] **AC2 — Carrying on.** The answer's `cursor` carries on from where the call stopped. A check stopped by a limit and carried on to the end gives the same findings and the same counts as one that wasn't stopped. A page may hold fewer findings than `limit`, or none, and still have a cursor.
 - [ ] **AC3 — Counts so far.** `judged`, `found` and `notJudged` count up to the end of the page. `complete` is false on every page that has a cursor. On the last page it is what it was.
 - [ ] **AC4 — A finding's subject.** Each finding gains `subject: { kind, key }`. For a subject that is one node, `node` is filled as before. For any other, `node` is null.

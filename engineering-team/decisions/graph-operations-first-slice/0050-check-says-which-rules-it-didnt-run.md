@@ -4,6 +4,7 @@
 **Date:** 2026-12-02
 **Story:** `engineering-team/stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.md`
 **Amends:** ADR graph-operations-first-slice/0045 Decision 5 (the answer)
+**Amended by:** ADR graph-operations-first-slice/0053 Decision 5 (2026-12-03): `complete` is false on every page that has a cursor, which changes Decision 3.
 
 ## Context
 

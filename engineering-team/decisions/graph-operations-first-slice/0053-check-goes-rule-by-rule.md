@@ -44,12 +44,13 @@ We chose **Option A**.
 - **First form, unchanged:** `<rule>:<tapestryKey>:<12 hex>`, for a subject that is one node. Its digest covers what it covered. Every id rules 11 and 12 give stays the same.
 - **Second form:** `<rule>:<kind>=<part>+<part>:<12 hex>`, for any other subject. Its digest covers the code, the subject, the parents and, when the finding carries a `key`, that key and its concepts.
 - `parseId` reads both and answers `{ rule, subject: { kind, key }, text, digest }`. A kind of `node` in the second form isn't an id.
-- `rules repair` finds a violation by its subject and its id. For a subject that isn't one node it lists the rule's items over the graph and keeps that subject's. No rule gives a second-form id yet.
+- `rules repair` finds a violation by its subject and its id. For a subject that isn't one node it lists the rule's items over the graph and keeps that subject's. A rule marked `whole` is given every item, since it compares them. No rule gives a second-form id yet.
 
 ### Decision 3 — A scan's page
 
 - `scan(read, scope, page)`. `page` is `{ after, limit, inclusive }`. The scan answers at most `limit` items, one for each subject, in the order of the subjects' text, past `after`. With `inclusive: true` it starts at `after` itself. With no `page` it answers every item, as before.
-- Rules 11 and 12 add `ORDER BY` and `LIMIT` to their read for the `graph` scope. What they match stays. A concept's or a node's scope is small, so its items are listed whole and cut in memory.
+- Rules 6, 11 and 12 add `ORDER BY` and `LIMIT` to their read for the `graph` scope. Rule 12 matches what it matched. Rule 11's reads ask for the label `TapestryNode` too (Decision 8). From the start, a read asks for keys past the empty one, so a node with an empty key is no item, and a read is short only at the rule's end.
+- A concept's or a node's items are listed whole. The walk lists them once for a rule in a call, sorts them by subject and cuts each 500 from that list in memory. It still fails for a subject listed twice.
 - `src/operations/rules/index.js` holds the two helpers a rule uses: `pagedKeys`, which cuts a sorted list, and `pageClauses`, which gives a read its `WHERE` part, its `ORDER BY` and its `LIMIT`. The limit is checked and written into the statement's text, as the other reads do.
 - A rule marked `whole: true` is given no page. Its scan and its `violations` run once for a call, and its findings are paged from memory, by subject, then id.
 
@@ -62,7 +63,7 @@ We chose **Option A**.
 - **Stops.** The walk stops when the next finding doesn't fit the page (`page-full`), when 20,000 items have been handed to the rules in the call (`item-limit`), or when 20 seconds have passed (`time-limit`). The last two are checked before each read. The numbers are first values. The section Measured, below, says what one graph showed.
 - **A full page doesn't end the call.** The walk goes on past items with no finding, so a check whose findings fit the page exactly ends with no cursor.
 - **Position.** `[rule, subject, id]`. A null subject is the rule's start. A null id means the subject is finished. An id means the page filled inside that subject: the next call judges the subject again, drops its findings up to that id, and doesn't count it twice.
-- **A walk checks the scan.** A scan whose subjects don't rise, or that answers more than it was asked for, is an error, since the walk would loop or skip.
+- **A walk checks the scan.** A scan whose subjects don't rise, or that answers more than it was asked for, is an error, since the walk would loop or skip. Two findings of one subject with one id are an error too, since a place in the walk is a subject and an id.
 
 ### Decision 5 — The answer
 
@@ -97,15 +98,16 @@ We chose **Option A**.
 
 - The key's index is on the label `TapestryNode`. Rule 11 matched `(p:Property {tapestryKey: key})` in three of its reads, which no index serves: each key looked at every property. On a graph with 30,000 properties, one such read of 500 keys took 5.6 seconds. Matched as `(p:TapestryNode {tapestryKey: key}) WHERE p:Property`, it took 5 milliseconds and answered the same rows.
 - Rule 11's reads now match that way. They answer the same for every node that has the label `TapestryNode`, which `lifecycle migrate` gives each node with a key.
-- A property that has a key and lacks the label `TapestryNode` is no longer judged by rule 11. Its scan still lists the node, so the node is counted in `judged`, and it gets no finding. Before, it could get one. The other reads of rule 11, rules 6 and 12, and the check's own lookup of a node already went through `TapestryNode`. No operation makes such a node: `keyNode` gives the label and the key in one statement, on a graph that has run `lifecycle migrate` and on one that hasn't. A node from before the keys has neither, and is no item of any rule until `lifecycle migrate` gives it both. Only a write from outside the operations leaves a key without the label, and `lifecycle migrate` plans for that and adds the label.
+- A property that has a key and lacks the label `TapestryNode` is not checked by rule 11: no scan lists it, so it isn't counted in `judged` and gets no finding. Before, it could get one. Two writers can leave such a node. `src/api/tapestry-key/index.js` gives a node a key and no label. `src/api/normalize/index.js` gives the label `Property` to a node matched as `NostrEvent`, which may lack `TapestryNode`. `lifecycle migrate` gives every such node the label. Until it has run, such a node isn't checked. The other reads of rule 11, rules 6 and 12, and the check's own lookup of a node already went through `TapestryNode`.
 - Test BR12 reads the rule files and fails for a lookup by key through any other label.
 
 ## Consequences
 
-- A call's work is bounded by its items and, between reads, by its time. A check of a big graph takes several calls.
+- A call is bounded by its items and, between reads, by its time. A check of a big graph takes several calls.
+- **Each read of rule 12's graph scan grows with the graph.** It walks from every header to every element, then sorts and cuts. On the larger graph below, a read of 500 keys cost 249,000 to 310,000 database hits. A read led by the key index answered the same 500 keys for about 12,000. What rule 12 reads was left as it is, and ledger row `2026-12-03-rule-12-scan-walks-every-element` holds the cheaper read. The reads of rules 6 and 11 cost about 4,000 hits each.
 - A caller reads `judged` and `found` as so far, goes on until `cursor` is null, and expects findings grouped by rule. A caller that stopped at the first page with no findings must now look at `cursor` too.
 - An agent that kept a cursor across the change gets `invalid-cursor`, and starts again.
-- **A check of one large concept is slow.** Its scan lists the whole concept for each read of 500. The limits still stop each call. A concept's scan that takes its page in the read, as the graph's does, is a later change.
+- **A check of a concept lists it once for each rule in each call.** On a large concept that listing is the larger part of a call. Section Measured has the numbers.
 - **One read has no time limit.** A slow read overruns the 20 seconds, and a whole rule is one such read.
 - **A graph that changes between calls** can add or drop a finding, as before. The counts then describe no one state of the graph.
 - **The rulebook lags.** `rules list-rules` says rule 6 is checked, while entry 6 says the check will run it later, until the rules' wording changes in one pass.
@@ -125,14 +127,15 @@ We chose **Option A**.
 
 ## Measured
 
-One run, on Neo4j 5.26.10 in a container on a laptop, heap 768 MB, the operations called in one process. It isn't a benchmark.
+On Neo4j 5.26.10 in a container on a laptop, heap 768 MB, the operations called in one process. The numbers are from the code as it stands after the review's fixes, except where a line says otherwise. It isn't a benchmark.
 
-- **A fresh install** of firmware 1.0.0 added 460 nodes. Its rules check judged 438 items under rules 6, 11 and 12 and found nothing. A check of that graph took 0.4 seconds: 480 judged, none found, 44 counted `no-json`.
-- **A larger graph:** the install plus 30,000 sets, 30,000 properties and 30,000 elements, 123,225 nodes in all, with 200 findings put in by hand. One walk with no limits judged 90,460 items in 9.8 seconds, with 867 reads, and found the 200: 30 under rule 6, 60 under rule 11, 110 under rule 12. No read took longer than 115 milliseconds.
-- **Paged, with the limits above:** `limit` 200 took 5 calls, of which 4 stopped at the item limit. `limit` 50 took 6 calls: 3 at the item limit, 2 at a full page. `limit` 1 took 200 calls. The slowest call took 4.4 seconds. Each run gave the 200 ids of the one walk, in the same order, and the same totals.
-- **The time limit**, set to 250 milliseconds for the run: 29 calls, 28 stopped by it, the same 200 ids.
-- Before Decision 8, the one walk hadn't finished after 4 minutes, when it was stopped.
-- **A concept's scope, on the concept that holds most of that graph:** 6 calls of `limit` 200, each stopped at the item limit, 5.8 to 18 seconds a call and 66 seconds in all, for 119,930 items judged and 170 found. Each read of 500 lists the concept's items again and cuts them in memory (Decision 3), so the cost grows with the square of the concept's size. This run wasn't compared with a walk with no limits.
+- **A fresh install** of firmware 1.0.0 added 460 nodes. Its rules check judged 438 items under rules 6, 11 and 12 and found nothing. A check of that graph took 0.3 seconds: 480 judged, none found, 44 counted `no-json`.
+- **A larger graph:** the install plus 30,000 sets, 30,000 properties and 30,000 elements, 123,225 nodes in all, with 200 findings put in by hand. One walk with no limits judged 90,460 items in 8.8 seconds, with 851 reads, and found the 200: 30 under rule 6, 60 under rule 11, 110 under rule 12. No read took longer than 110 milliseconds.
+- **Paged, with the limits above:** `limit` 200 took 5 calls, of which 4 stopped at the item limit. `limit` 50 took 6 calls: 3 at the item limit, 2 at a full page. `limit` 1 took 200 calls. The slowest call took 4.5 seconds. Each run gave the 200 ids of the one walk, in the same order, and the same totals.
+- **The time limit**, set to 250 milliseconds for the run: 29 calls, 28 stopped by it, the same 200 ids. This one was run before the review's fixes and not again.
+- **Before Decision 8**, the one walk hadn't finished after 4 minutes, when it was stopped.
+- **A concept's scope, on the concept that holds most of that graph:** 6 calls of `limit` 200, 5 of them stopped at the item limit, 0.5 to 3.2 seconds a call and 11 seconds in all, for 119,930 items judged and 170 found. One walk with no limits took 10 seconds and gave the same 170 ids. Before the walk listed a concept once for a call, the same 6 calls took 5.8 to 18 seconds each and 66 seconds in all.
+- **A property with a key, two parents and no label `TapestryNode`**, made by hand: no scan of rule 11 listed it.
 
 ## Out of scope
 

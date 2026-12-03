@@ -21,6 +21,8 @@ Stack-free. The walk is called in this process over rules made for the test. The
 
 Changed with the behaviour: **CK5** and **RP13** name another rule with no scan; **CK7**, **WC4** and **CR3** read the counts as so far; the suites that count the rules not run count one fewer. **CR9**'s made-up rules give items with a node, since an item now needs a subject.
 
+Added after the review: **BR13** a property with a key and no label `TapestryNode` is neither listed nor counted, over the graph and a concept, and no scan lists it. **BR14** a concept's or a node's items are listed once for a rule in a call; the findings and counts equal the read-by-read ones; a subject listed twice is refused. **BR15** two findings of one subject with one id are refused; a read asks for keys past the empty one. **BR16** `rules repair` on an id of the second form, with made-up rules: found and left, nothing to repair, changed since the check; a whole rule is given every item. **BR9** gains a cursor used with the same rules named in another order. `seed-firmware-rules.test.js` **SR4** pins the install's count of judged with a node no rule could judge; it calls `judgeNodes` with made-up rules, since the firmware's own nodes are all judged by some rule.
+
 Added while building: **BR12** reads the rule files and fails for a lookup by key through a label other than `TapestryNode` (ADR 0053 Decision 8).
 
 Not covered here: a live instance. The new reads are run against a throwaway Neo4j 5.26 by hand, with a graph large enough to stop at the item limit. ADR 0053's section Measured says what that showed.
