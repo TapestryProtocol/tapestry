@@ -1,0 +1,138 @@
+'use strict';
+/**
+ * What rules check didn't run — its own suite, run by test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.md (AC1, AC2, AC4)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0050-check-says-which-rules-it-didnt-run.md
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.test-plan.md
+ *
+ * Stack-free: the real catalog over the graph test/helpers/propertyParentsGraph.js seeds, as check.test.js does.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const S = require('../../helpers/graphOpsSuite');
+const P = require('../../helpers/propertyGraph');
+const PG = require('../../helpers/propertyParentsGraph');
+const G = require('../../helpers/graphFake');
+
+const { ROOT, assert, show, tmp } = S;
+const { test, run } = S.makeSuite('operations: what rules check didn\'t run');
+
+const ROUTE = '/api/tapestry/rules/check';
+const PARENT = 'property-has-one-parent';
+const WORDS = 'word-types-hold-concept-keys';
+const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+
+/** The rulebook's entries, read here from its own text: [number, name, status]. */
+function entries() {
+  const { parseRulebook } = require(path.join(ROOT, 'src/firmware/graph-rules.js'));
+  return parseRulebook(fs.readFileSync(path.join(ROOT, 'docs/GRAPH_RULES.md'), 'utf8')).entries.map((e) => ({ number: e.number, name: e.name, status: String(e.fields.status).replace(/\.$/, '') }));
+}
+const get = (id, query) => ({ id, method: 'GET', url: `${ROUTE}?${Object.entries(query).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map((x) => `${k}=${encodeURIComponent(x)}`)).join('&')}`, caller: 'admin' });
+const why = (d) => Object.fromEntries((d.notRun || []).map((x) => [x.rule, x.why]));
+
+let main = null;
+async function mainRun() {
+  if (main) return main;
+  const ctx = await PG.preparePropertyParents('check-not-run');
+  const file = path.join(tmp('check-not-run-'), 'graph.json');
+  G.writeState(file, S.readState(ctx.file));
+  const first = P.runOn(file, [
+    get('all', { scope: 'graph', limit: 200 }),
+    get('named', { scope: 'graph', rules: [PARENT], limit: 200 }),
+    get('node', { scope: ctx.el.lapsang }),
+    get('page1', { scope: 'graph', limit: 3 }),
+    { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
+  ], [{ id: 'cli', argv: ['rules', 'check', '--scope', 'graph', '--limit', '200'] }]);
+  const cursor = first.req('page1').body.data.cursor;
+  const second = P.runOn(file, [get('page2', { scope: 'graph', limit: 3, cursor })]);
+  main = { ctx, r: first, second };
+  return main;
+}
+const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data; };
+
+test('CR1: over the whole graph it names the ten rules it didn\'t run, by number, with why, and isn\'t complete', async () => {
+  const d = ok((await mainRun()).r, 'all');
+  const book = entries();
+  assert(book.length === 12, `the rulebook has 12 entries; got ${book.length}`);
+  const want = book.filter((e) => ![PARENT, WORDS].includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
+  assert(show(d.notRun) === show(want), `the other ten, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
+  assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
+  assert(show([...d.rules].sort()) === show([PARENT, WORDS]), `it ran the two it did before (AC3); got ${show(d.rules)}`);
+});
+
+test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {
+  const { r, ctx } = await mainRun();
+  const d = ok(r, 'named');
+  assert(d.notRun.length === 11 && why(d)[WORDS] === 'not-asked' && !(PARENT in why(d)), `eleven, ${WORDS} not-asked; got ${show(d.notRun)}`);
+  assert(d.complete === false && d.found === ctx.FINDINGS.length, `its findings are as they were; got ${show({ complete: d.complete, found: d.found })}`);
+  const n = ok(r, 'node');
+  assert(n.notRun.length === 10 && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
+});
+
+test('CR3: every page has them', async () => {
+  const { r, second } = await mainRun();
+  const one = ok(r, 'page1');
+  const two = ok(second, 'page2');
+  assert(typeof one.cursor === 'string', 'the first page has a cursor, so the path under test ran');
+  assert(show(one.notRun) === show(two.notRun) && one.notRun.length === 10 && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);
+});
+
+test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order, and when it is complete', () => {
+  const { coverageOf } = X();
+  const scan = () => [];
+  const book = [
+    { number: 3, name: 'c', status: 'enforced' }, { number: 1, name: 'a', status: 'enforced' }, { number: 2, name: 'b', status: 'proposed' },
+    { number: 4, name: 'd', status: 'retired' }, { number: 5, name: 'e', status: 'enforced' }, { number: null, name: 'odd', status: null },
+  ];
+  const loaded = [{ name: 'a', scan }, { name: 'c' }, { name: 'extra', scan }];
+  const problems = [{ file: 'rules/e.js', problem: 'it failed to load' }];
+  const got = coverageOf({ ran: ['a'], book, loaded, problems });
+  assert(show(got.notRun) === show([
+    { rule: 'b', number: 2, why: 'no-code' }, { rule: 'c', number: 3, why: 'no-scan' }, { rule: 'e', number: 5, why: 'not-loaded' },
+    { rule: 'extra', number: null, why: 'not-asked' }, { rule: 'odd', number: null, why: 'no-code' },
+  ]) && got.known === true, `by number, then by name, the retired one left out (Decision 2); got ${show(got)}`);
+  const whole = coverageOf({ ran: ['a', 'c'], book: [{ number: 1, name: 'a', status: 'enforced' }, { number: 3, name: 'c', status: 'enforced' }], loaded: [{ name: 'a', scan }, { name: 'c', scan }], problems: [] });
+  assert(show(whole) === show({ notRun: [], known: true }), `nothing missing; got ${show(whole)}`);
+  assert(coverageOf({ ran: ['a'], book: [], loaded: [{ name: 'a', scan }], problems: [] }).known === false, 'a book that gave no rule isn\'t known');
+  const { completeOf } = X();
+  assert(completeOf(whole, []) === true, 'complete: every rule ran, and nothing went unjudged');
+  assert(completeOf(whole, [{ rule: 'a', why: 'no-json', count: 1 }]) === false, 'not when something went unjudged');
+  assert(completeOf({ notRun: [], known: false }, []) === false, 'nor when the book couldn\'t be read');
+  assert(completeOf(got, []) === false, 'nor when a rule didn\'t run');
+});
+
+test('CR5: a file that isn\'t JSON is a rule by its file\'s name; a folder that can\'t be read gives no rule', () => {
+  const { readBook } = X();
+  const dir = tmp('check-not-run-book-');
+  fs.writeFileSync(path.join(dir, 'good-rule.json'), JSON.stringify({ graphRule: { name: 'good-rule', number: 2, status: 'enforced' } }));
+  fs.writeFileSync(path.join(dir, 'bad-rule.json'), '{');
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'x');
+  assert(show(readBook(dir)) === show([{ number: null, name: 'bad-rule', status: null }, { number: 2, name: 'good-rule', status: 'enforced' }]), `both; got ${show(readBook(dir))}`);
+  assert(show(readBook(path.join(dir, 'nowhere'))) === show([]), `none; got ${show(readBook(path.join(dir, 'nowhere')))}`);
+});
+
+test('CR6: the book the check reads is the rulebook', () => {
+  const { rulebook } = X();
+  const want = entries().sort((a, b) => (a.name < b.name ? -1 : 1));
+  const got = [...rulebook()].sort((a, b) => (a.name < b.name ? -1 : 1));
+  assert(want.length === 12 && show(got.map((x) => [x.number, x.name, x.status])) === show(want.map((x) => [x.number, x.name, x.status])), `each entry's number, name and status; got ${show(got)}`);
+});
+
+test('CR7: the schema declares both, required; the description, the command and the catalog say them', async () => {
+  const { r } = await mainRun();
+  const e = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'check');
+  const s = e.result.schema;
+  for (const f of ['notRun', 'complete']) assert(s.required.includes(f) && s.properties[f], `${f} is declared, required; got ${show(s.required)}`);
+  const item = s.properties.notRun.items;
+  assert(show(item.properties.why.enum) === show(['no-scan', 'no-code', 'not-loaded', 'not-asked']), `why's four values; got ${show(item.properties.why)}`);
+  assert(/notRun/.test(e.description) && /complete/.test(e.description), `the description says what they mean; got ${show(e.description).slice(0, 300)}`);
+  const c = r.cmd('cli');
+  const d = JSON.parse(c.stdout).data;
+  assert(c.code === 0 && d.notRun.length === 10 && d.complete === false, `the command answers them; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
+  const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
+  for (const w of ['`notRun`', '`complete`', '0050']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
+});
+
+module.exports = { run };
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
