@@ -21,15 +21,12 @@ const F = require('./_fields');
 const S = require('./_sets');
 const X = require('./_elements');
 const N = require('./_nodes');
+const Removal = require('./_removal');
 
 /** The most relationships one call removes, its tags' counted (Decision 8): the field mapping's cap. */
 const CAP = 10000;
 const count = (n) => Number(n).toLocaleString('en-US');
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-/** A map with its keys sorted, as an entry and an answer give properties. */
-const sortKeys = (o) => (isObject(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])) : {});
-/** A node read whole, without what the driver adds to it (_labels, _id): its properties. */
-const propsOf = (n) => sortKeys(Object.fromEntries(Object.entries(isObject(n) ? n : {}).filter(([k]) => k !== '_labels' && k !== '_id')));
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
 // ── the statements ──
@@ -101,12 +98,12 @@ const answerNode = (f) => ({ tapestryKey: f.key, name: f.name, address: f.uuid, 
 
 /** What made-elsewhere says, for the slug X.changedElsewhere found (Decision 5's table). */
 function sayElsewhere(label, { slug, what }) {
-  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept (A10.17, to come), once it has no elements or sets. Nothing changed.`;
-  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17, to come) deletes a concept with its core nodes, and graph set-schema (A10.18) replaces a schema. Nothing changed.`;
+  if (slug === 'concept-header') return `${label} is a concept header. A concept goes whole, with its core nodes, through graph delete-concept (A10.17), once it has no elements or sets. Nothing changed.`;
+  if (slug === 'json-schema') return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with its core nodes, and graph set-schema (A10.18) replaces a schema. Nothing changed.`;
   if (slug === 'property') return `${label} is ${what}, which graph remove-property (A10.18) takes out of its property tree and its concept's schema. Nothing changed.`;
-  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's (A10.17, to come), which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
+  if (slug === 'set') return `${label} is ${what}. Sets are graph delete-set's (A10.17), which deletes an empty set with the checks a set needs: the sets below it, its links to its parents, and the letters that still name it. Nothing changed.`;
   if (slug === 'graph-rule') return `${label} is ${what}, made from the rulebook, docs/GRAPH_RULES.md, and installed by firmware: a rule is changed or taken out in the rulebook, never in the graph. Nothing changed.`;
-  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17, to come) deletes a concept with all of them. Nothing changed.`;
+  return `${label} is ${what}, one of its concept's core nodes, which goes with its concept: graph delete-concept (A10.17) deletes a concept with all of them. Nothing changed.`;
 }
 
 /** The newest entry that records the deletion of the node keyed `key`, with its node-deleted change; or null (Decision 3). */
@@ -207,57 +204,12 @@ module.exports = {
 
     // 7. It, read whole (Decision 9): its tags first, so a relationship between it and its tag is read under the tag.
     const { relationships: mine, tags } = await N.wholeNodeOf(read, key, { node: n, label: labelOf(facts) });
-    const ownTags = new Set(tags.map((t) => t.key));
-    const seen = new Set();
-    const removed = [];   // the answer's relationships
-    const recorded = [];  // the entry's, the node's own
-    const others = new Set();
-    const ownKeys = R.ownKeys();
-    const endOf = (r) => R.nodeOf({ tapestryKey: r.tapestryKey, name: r.name, address: r.address, author: r.author }, ownKeys);
-    // Amendment 3: the entry names each other end by its tapestryKey, so a node with none would leave a relationship
-    // that couldn't be put back from the entry alone (AC6).
-    const keyed = (r) => {
-      if (typeof r.tapestryKey !== 'string' || !r.tapestryKey) {
-        throw new Error(`${labelOf(facts)} has a ${r.type} relationship with a node that has no tapestryKey, so its change entry couldn't name that node to put the relationship back; run lifecycle migrate first. Nothing was deleted`);
-      }
-    };
-    const relOf = (from, r, tag) => ({
-      type: r.type,
-      direction: r.direction,
-      from: r.direction === 'out' ? from : r.tapestryKey,
-      to: r.direction === 'out' ? r.tapestryKey : from,
-      node: endOf(r),
-      properties: sortKeys(r.properties),
-      tag,
-    });
-    const tagRecords = tags.map((t) => {
-      const props = propsOf(t.node);
-      const rels = [];
-      for (const r of t.rels) {
-        if (seen.has(r.id)) continue;
-        seen.add(r.id);
-        if (r.direction === 'in' && r.type === 'HAS_TAG' && r.tapestryKey === key) continue; // its HAS_TAG from the node
-        keyed(r);
-        removed.push(relOf(t.key, r, { key: t.key, type: props.type }));
-        rels.push({ type: r.type, direction: r.direction, other: r.tapestryKey, properties: sortKeys(r.properties) });
-        if (r.tapestryKey !== key && !ownTags.has(r.tapestryKey)) others.add(r.tapestryKey);
-      }
-      const record = { labels: [...(Array.isArray(t.node._labels) ? t.node._labels : [])].sort(), properties: props };
-      // What the store holds, as it holds it, parse or not; null when its entry is missing (Amendment 3).
-      const stored = N.storedOf(props.value);
-      if (stored !== undefined) record.stored = stored;
-      record.relationships = rels;
-      return record;
-    });
-    for (const r of mine) {
-      if (seen.has(r.id)) continue;
-      seen.add(r.id);
-      if (ownTags.has(r.tapestryKey)) continue; // a relationship with one of its own tags is the tag's
-      keyed(r);
-      removed.push(relOf(key, r, null));
-      recorded.push({ type: r.type, direction: r.direction, other: r.tapestryKey, properties: sortKeys(r.properties) });
-      if (r.tapestryKey !== key) others.add(r.tapestryKey);
-    }
+    // The record, as every write that removes nodes makes it (_removal.js; ADR graph-operations-first-slice/0017 Decision 4).
+    const conceptsWere = conceptKeys.map((c) => { const h = byKey.get(c); return { concept: c, name: (h && h.name) || null, address: (h && h.uuid) || null }; });
+    const { changes, removed, seen } = Removal.recordsOf(
+      { keys: [key], nodes: new Map([[key, n]]), rels: new Map([[key, mine]]), tags: tags.map((t) => ({ ...t, of: key })) },
+      { conceptsOf: () => conceptsWere, labelOf: () => labelOf(facts) },
+    );
     if (seen.size > CAP) throw tooMany(seen.size);
 
     // 8. The delete (Decision 10): each of its own tags, then it. The counts must be what was read.
@@ -276,7 +228,6 @@ module.exports = {
     }
 
     // 9. The answer and the entry (Decisions 11 and 12).
-    const concepts = conceptKeys.map((c) => { const h = byKey.get(c); return { concept: c, name: (h && h.name) || null, address: (h && h.uuid) || null }; });
     const letterRemains = facts.hasLetter === true;
     const cacheRemains = n.tapestryJsonUpdatedAt !== undefined && n.tapestryJsonUpdatedAt !== null;
     const notes = ["Deleted from this instance's graph only: nothing was signed or sent anywhere."];
@@ -284,16 +235,9 @@ module.exports = {
     else notes.push('It had no letter, so nothing of it was sent anywhere.');
     if (cacheRemains) notes.push(`The store keeps the cached copy of its JSON under its tapestryKey, which its JSON page and GET /api/tapestry-key/${key} may still show until cache rebuild (A10.36) drops it.`);
     notes.push(`Its change entry keeps the whole node, which graph history finds by ${key}.`);
-    const was = {
-      labels: [...facts.labels].sort(),
-      properties: propsOf(n),
-      concepts,
-      relationships: recorded,
-      tags: tagRecords,
-    };
     return {
-      data: { outcome: 'deleted', node: answerNode(facts), concepts, relationships: removed, tags: tags.length, letterRemains, cacheRemains, deletion: null, note: notes.join(' ') },
-      changes: [{ change: 'node-deleted', node: key, nodes: [...others].filter((x) => typeof x === 'string').sort(), was }],
+      data: { outcome: 'deleted', node: answerNode(facts), concepts: conceptsWere, relationships: removed.map(({ inside, ...r }) => r), tags: tags.length, letterRemains, cacheRemains, deletion: null, note: notes.join(' ') },
+      changes,
     };
   },
 };

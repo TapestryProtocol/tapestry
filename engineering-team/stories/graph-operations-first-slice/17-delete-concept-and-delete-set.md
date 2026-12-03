@@ -49,7 +49,7 @@ As the owner, I want everything that went kept in the change entry, so that a mi
 - [ ] **AC8 — Letters and caches stay, and it says so.** Nothing is signed or sent. The answer names each deleted node's letter, says that importing it makes the node again, and names the nodes whose cached JSON stays until `cache rebuild`. It names this instance's own relationship elements that still record a link that went.
 - [ ] **AC9 — Delete a set.** `POST /api/tapestry/graph/delete-set` with `set` does the same for one of this instance's own sets: gone with its tags, its links to its parents and its memberships. It refuses a set with elements or sets in it (`not-empty`), and AC4's and AC5's other reasons where they apply to a set; a node that isn't a set, a concept's superset and properties set among them (`not-a-set`); another's set (AC3's codes); and one of firmware's sets (`firmware-node`). It repeats, previews, records and reports as delete-concept does.
 - [ ] **AC10 — A bound.** A delete that would remove more than 10,000 relationships, tags' included, is refused (`too-many-relationships`), as delete-node refuses one.
-- [ ] **AC11 — It reaches agents.** Both are declared once, so each has its route, its internal CLI command and its /docs entry. An agent uses both through the external CLI. The catalog's rows, the refusals in delete-node, remove-from-concept and unlink-set that say "to come", and BIBLE's list of operations say they are built.
+- [ ] **AC11 — It reaches agents.** Both are declared once, so each has its route, its internal CLI command and its /docs entry. An agent uses both through the external CLI. The catalog's rows, and the refusals in delete-node and remove-from-concept that say "to come", say they are built.
 
 ## Concepts touched
 

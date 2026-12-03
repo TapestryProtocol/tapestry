@@ -112,7 +112,7 @@ Each reason is `{ code, kind, count, nodes, message, clearedByWithLinks }`. `nod
 - **Its last parent** goes with it. `unlink-set` refuses a last parent and names this operation.
 - A set with nothing in it leaves no element of no concept, so rule 8 has nothing to judge. This answers delete-set's half of ledger row `2026-11-18-unlink-set-skips-last-concept-guard`.
 
-**13. What others say.** delete-node's, remove-from-concept's and unlink-set's refusals lose "(A10.17, to come)". The rulebook and firmware don't change, so no reinstall is needed.
+**13. What others say.** delete-node's and remove-from-concept's refusals no longer say "to come". The rulebook and firmware don't change, so no reinstall is needed.
 
 ## Consequences
 
@@ -133,7 +133,7 @@ Each reason is `{ code, kind, count, nodes, message, clearedByWithLinks }`. `nod
 - `src/operations/catalog/graph/delete-node.js`: its record comes from `_removal.js`'s `recordsOf`.
 - `src/operations/catalog/graph/_sets.js`: `firmwareSetOf(uuid)`.
 - `src/operations/changes.js`: the CHANGE comment names `concept-deleted`.
-- `docs/GRAPH_OPERATIONS_CATALOG.md`: the two rows. `BIBLE.md`: the list of operations.
+- `docs/GRAPH_OPERATIONS_CATALOG.md`: the two rows. BIBLE lists no operation of the graph group, so it doesn't change.
 - The suites run on `test/helpers/cypherEngine.js` (`engine: 'cypher'`), which runs each statement as Neo4j would.
 - A live check on a scratch stack (`scripts/scratch-stack.sh`): two deletes at once, and a delete beside each of create-element, create-set, link-set, add-relationship, enumerate, add-to-concept and move-element. One run gives the superset more than 50 relationships first, since Neo4j stores a dense node another way. It records what Neo4j 5.26 does (Context 5), and an amendment says so.
 
