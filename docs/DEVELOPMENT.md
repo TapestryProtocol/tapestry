@@ -32,10 +32,12 @@ On a fresh instance where nobody has used the switch yet, you can instead start 
 Recreate (`docker compose up -d`) and **verify** — read the answer, not the variable:
 
 ```bash
-curl -s localhost:7778/api/publish-policy   # -> {"success":true,"allowExternalPublish":false,"source":"owner"}
+curl -s localhost:7778/api/publish-policy
+# switch used  -> {"success":true,"allowExternalPublish":false,"source":"owner"}
+# variable set -> {"success":true,"allowExternalPublish":false,"source":"configuration"}
 ```
 
-Even with it off, the strfry router's upload streams and negentropy syncs still send outside until publish-switch story 2; keep them off on a dev box. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
+Even with it off, the strfry router's upload streams, negentropy syncs and the legacy kind-10040 routes still send outside until publish-switch story 2; keep them off on a dev box. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
 
 ### When a new dep lands
 

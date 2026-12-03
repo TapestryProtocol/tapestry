@@ -26,7 +26,7 @@ So `BRAINSTORM_PUBLISH_LOCAL_ONLY` is only the **starting point**. Once anyone h
 
 Who obeys it today:
 - the browser's publish path (`ui/src/utils/nostrPublish.js`: pubkey tags, tag pins, profile actions, concept publish, …), which asks before **every** publish and **fails closed**: anything but an answer saying `allowExternalPublish: true` keeps the event on the local relay;
-- the server publishers that ask `isPublishLocalOnly()`: the Assistant's profile, relay list, duties and identification tags, DList curation, and `export nostr`.
+- the server publishers that ask `isPublishLocalOnly()`: the Assistant's profile, relay list, self-Map (also `/api/sba/self-map`), duties and identification tags, DList curation, and `export nostr`.
 
 **Not yet:** the strfry router's upload streams, negentropy syncs and the legacy kind-10040 routes still send outside whatever the setting says. They are publish-switch story 2.
 

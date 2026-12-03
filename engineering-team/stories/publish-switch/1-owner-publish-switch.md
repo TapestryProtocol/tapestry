@@ -94,4 +94,4 @@ None open. The precedence question the Loom task left for the ADR was settled wi
 
 - ADR: `engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
 - Test plan: `engineering-team/stories/publish-switch/1-owner-publish-switch.test-plan.md`
-- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md` (round 1: CHANGES_REQUESTED — the publish-policy docs contradict the code)
+- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md`
