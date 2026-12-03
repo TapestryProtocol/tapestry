@@ -140,6 +140,9 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
     `rules repair takes off venture's link to robot's schema, recorded as the agent's own; ${said(repaired)}`);
 
   const again = await cli(['rules', 'check', '--scope', robot, '--rules', 'property-has-one-parent'], env);
+  // Story graph-operations-first-slice #50 (ADR 0050), CR8: a check that finds nothing says what it didn't run.
+  const cleanCheck = json(again.stdout).data;
+  assert(cleanCheck.found === 0 && cleanCheck.complete === false && cleanCheck.notRun.length === 11 && cleanCheck.notRun.some((x) => x.rule === 'word-types-hold-concept-keys' && x.why === 'not-asked'), `the agent is told the eleven rules it didn't run, and that it isn't complete; got ${show(cleanCheck).slice(0, 400)}`);
   const a = json(again.stdout);
   assert(again.code === 0 && a && a.data.found === 0, `check again: nothing wrong; ${said(again)}`);
 
