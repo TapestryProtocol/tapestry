@@ -10,8 +10,8 @@ Stack-free. The whole catalog runs in a child process over a fake graph.
 |---|---|
 | AC1 | **LR1** the twelve, by number, each field equal to the rulebook's own text, parsed in the test |
 | AC2 | **LR2** refuses, refusals, checked and repaired, against the loaded rules; null for the two with no file. **LR3** what `repaired` says is what `rules repair` can do: only rule 11's findings carry a fix |
-| AC3 | **LR4** `same` (in any key order, one in a set, one whose JSON is in the store), `differs` (a changed word, JSON that can't be read), `missing` (none, and one by that name under another concept) and `blocked`. **LR5** no assistant key: null |
-| AC4 | **LR6** a firmware folder with no files: the code's ten, no words, `bookRead: false`. **LR7** a file that isn't JSON, a retired rule and one the book lacks, in the pure part; `fixes` declared wrong |
+| AC3 | **LR4** `same` (in any key order, one in a set, one whose JSON is in the store, one beside another author's by its name), `differs` (a changed word, JSON that can't be read), `missing` (none, and one by that name under another concept) and `blocked`. **LR5** no assistant key: null |
+| AC4 | **LR6** no folder: the code's ten, no words, `bookRead: false`; a folder with files that can't be read; one with one that can, looked for by install's name. **LR7** a file that isn't JSON, a retired rule and one the book lacks, in the pure part; `fixes` declared wrong |
 | AC5 | **LR8** callers 401 and 403, no inputs, the list, /docs, the command, the catalog's row. **LR9** an admin agent through the external CLI, beside XR1 |
 | Nothing else | `check`, `check-not-run`, `repair` and the rule suites, unchanged |
 

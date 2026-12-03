@@ -79,7 +79,7 @@ function mainRun() {
   const backwards = (x) => (Array.isArray(x) ? x.map(backwards) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).reverse().map(([k, v]) => [k, backwards(v)])) : x);
   g.element('relationship-type-allowed', { json: JSON.stringify(backwards(fileOf('relationship-type-allowed'))) });
   g.element('tapestry-key-unique', { under: g.set });
-  const stored = g.element('property-has-one-parent', { json: 'lmdb:00000000-0000-4000-8000-00000000000a' });
+  g.element('property-has-one-parent', { json: 'lmdb:00000000-0000-4000-8000-00000000000a' });
   const changed = fileOf('word-types-hold-concept-keys');
   changed.graphRule.says += ' And one more word.';
   g.element('word-types-hold-concept-keys', { json: JSON.stringify(changed) });
@@ -87,6 +87,12 @@ function mainRun() {
   const [missing, moved, theirs] = entries().map((e) => e.name).filter((n) => !['relationship-type-allowed', 'tapestry-key-unique', 'property-has-one-parent', 'word-types-hold-concept-keys', 'tapestry-link-names-a-node'].includes(n));
   g.element(moved, { under: g.elsewhere });
   g.element(theirs, { author: OTHER });
+  // Two by one name: another author's beside the instance's own, read first. The own one decides.
+  const both = entries().map((e) => e.name).filter((n) => !['relationship-type-allowed', 'tapestry-key-unique', 'property-has-one-parent', 'word-types-hold-concept-keys', 'tapestry-link-names-a-node', missing, moved, theirs].includes(n))[0];
+  g.element(both, { author: OTHER, json: '{}' });
+  g.element(both);
+  // Named like a rule, in the class thread, but neither a letter's node nor an element, so install doesn't look at it.
+  g.b.link(g.sup, 'HAS_ELEMENT', g.b.eventless({ uuid: `39999:${TA}:${missing}-set`, labels: ['Set'], name: missing, tags: [['json', JSON.stringify(fileOf(missing))]] }));
   P.storeEntries(dir, [['00000000-0000-4000-8000-00000000000a', fileOf('property-has-one-parent')]]);
   const before = JSON.stringify([g.s.nodes, g.s.rels]);
   const r = runOver(g.s, dir, [
@@ -94,7 +100,7 @@ function mainRun() {
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ], [{ id: 'cli', argv: ['rules', 'list-rules'] }]);
   const after = G.readState(path.join(dir, 'graph.json'));
-  main = { r, missing, moved, theirs, stored, unchanged: before === JSON.stringify([after.nodes, after.rels]) };
+  main = { r, missing, moved, theirs, both, unchanged: before === JSON.stringify([after.nodes, after.rels]) };
   return main;
 }
 
@@ -140,11 +146,11 @@ test('LR3: the rules it says are repaired are the ones whose findings carry a fi
 });
 
 test('LR4: installed is what a firmware install would find: same, differs, missing and blocked', () => {
-  const { r, missing, moved, theirs, unchanged } = mainRun();
+  const { r, missing, moved, theirs, both, unchanged } = mainRun();
   const got = Object.fromEntries(ok(r, 'all').rules.map((x) => [x.name, x.installed]));
   const want = {
     'relationship-type-allowed': 'same', 'tapestry-key-unique': 'same', 'property-has-one-parent': 'same',
-    'word-types-hold-concept-keys': 'differs', 'tapestry-link-names-a-node': 'differs', [missing]: 'missing', [moved]: 'missing', [theirs]: 'blocked',
+    'word-types-hold-concept-keys': 'differs', 'tapestry-link-names-a-node': 'differs', [missing]: 'missing', [moved]: 'missing', [theirs]: 'blocked', [both]: 'same',
   };
   for (const [name, w] of Object.entries(want)) assert(got[name] === w, `${name} is ${w}; got ${show(got[name])}`);
   assert(Object.keys(got).filter((n) => !want[n]).every((n) => got[n] === 'missing'), `the rest are missing; got ${show(got)}`);
@@ -162,26 +168,45 @@ test('LR5: with no assistant key there is nothing to compare', () => {
   assert(d.rules.length === 12 && d.rules.every((r) => r.installed === null), `null for each; got ${show(d.rules.map((r) => r.installed))}`);
 });
 
-test('LR6: when the rulebook\'s files can\'t be read it answers the rules the code holds, with no words', () => {
-  need();
-  const dir = tmp('list-rules-nobook-');
+/** list-rules' run over a firmware folder, with the graph's read answering no rows → { d, asked }. */
+function runOverBook(dir, firmware) {
   const script = `
     const path = require('path');
     const ROOT = ${JSON.stringify(ROOT)};
     const firmware = require(path.join(ROOT, 'src/api/normalize/firmware'));
-    firmware.firmwareDir = () => ${JSON.stringify(path.join(dir, 'nowhere'))};
-    let asked = 0;
-    require(path.join(ROOT, 'src/operations/graph')).read = async () => { asked++; return []; };
+    const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    X.bookDir = () => ${JSON.stringify(firmware)};
+    const asked = [];
+    require(path.join(ROOT, 'src/operations/graph')).read = async (q, params) => { asked.push(params.names); return []; };
     require(path.join(ROOT, 'src/operations/catalog/rules/list-rules.js')).run({}).then((d) => process.stdout.write('RESULT:' + JSON.stringify({ d, asked })));`;
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(out, `the child answered; got ${String(child.stderr).slice(-400)}`);
-  assert(out.d.bookRead === false && out.asked === 0, `the book wasn't read, and no element was looked for; got ${show([out.d.bookRead, out.asked])}`);
+  return out;
+}
+
+test('LR6: when the rulebook\'s files can\'t be read it answers the rules the code holds, with no words', () => {
+  need();
+  const dir = tmp('list-rules-nobook-');
+  const out = runOverBook(dir, path.join(dir, 'nowhere'));
+  assert(out.d.bookRead === false && out.asked.length === 0, `the book wasn't read, and no element was looked for; got ${show([out.d.bookRead, out.asked])}`);
   assert(show(out.d.rules.map((r) => r.name)) === show([...codeRules().keys()].sort()) && out.d.rules.length === 10, `the code's ten, by name; got ${show(out.d.rules.map((r) => r.name))}`);
   for (const r of out.d.rules) {
     for (const f of ['number', 'says', 'kind', 'refusesOrReports', 'enforcedBy', 'status', 'source', 'installed']) assert(r[f] === null, `${r.name}'s ${f} is null; got ${show(r[f])}`);
     assert(typeof r.refuses === 'boolean', `${r.name} still says whether it refuses; got ${show(r.refuses)}`);
   }
+  // Some can't be read: theirs alone have no words, and nothing to compare. An element is looked for by install's name for it.
+  const some = path.join(dir, 'some');
+  fs.mkdirSync(some);
+  for (const [f, text] of [['bad', '{'], ['none', 'null'], ['list', '[1]'], ['number', '7'], ['no-rule', '{"word":{}}']]) fs.writeFileSync(path.join(some, `${f}.json`), text);
+  const none = runOverBook(dir, some);
+  assert(none.d.bookRead === false && none.asked.length === 0 && none.d.rules.length === 15, `five names, none read; got ${show([none.d.bookRead, none.asked, none.d.rules.length])}`);
+  fs.writeFileSync(path.join(some, 'good.json'), JSON.stringify({ word: { name: 'graph rule: good one' }, graphRule: { name: 'good', number: 1, status: 'enforced', says: 'x' } }));
+  const one = runOverBook(dir, some);
+  const rows = byName(one.d);
+  assert(one.d.bookRead === true && show(one.asked) === show([['good one']]), `one read, looked for by the name install gives it; got ${show([one.d.bookRead, one.asked])}`);
+  assert(rows.good.installed === 'missing' && rows.good.says === 'x', `it is missing; got ${show(rows.good)}`);
+  for (const f of ['bad', 'none', 'list', 'number', 'no-rule']) assert(rows[f].installed === null && rows[f].says === null, `${f}: nothing to compare; got ${show(rows[f])}`);
 });
 
 test('LR7: the pure parts: a file that isn\'t JSON, a retired rule, one the book lacks; and fixes declared wrong', () => {
@@ -216,6 +241,9 @@ test('LR8: for the owner and admins; no inputs; the list, /docs, the command and
   const s = e.result.schema;
   assert(show(s.required) === show(['bookRead', 'rules']) && show(s.properties.rules.items.required) === show(FIELDS), `its schema; got ${show(s).slice(0, 400)}`);
   assert(show(s.properties.rules.items.properties.installed.enum) === show(['same', 'differs', 'missing', 'blocked', null]), `installed's values; got ${show(s.properties.rules.items.properties.installed)}`);
+  const { withOperationDocs } = require(path.join(ROOT, 'src/operations/openapi.js'));
+  const doc = withOperationDocs({ openapi: '3.0.3', info: { title: 't', version: '1' }, tags: [], paths: {} }).paths[ROUTE];
+  assert(doc && doc.get && String(doc.get.description).includes('tapestry rules list-rules') && !(doc.get.parameters || []).length, `/docs has it, with its command and no parameters; got ${show(doc).slice(0, 300)}`);
   const c = r.cmd('cli');
   assert(c.code === 0 && JSON.parse(c.stdout).data.rules.length === 12, `the command answers it; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-rules` |')) || '';

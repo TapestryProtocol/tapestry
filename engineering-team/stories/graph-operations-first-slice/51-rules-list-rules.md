@@ -1,6 +1,6 @@
 # Story 51: `rules list-rules` answers the rulebook's rules, and what the operations do with each
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Feature
 **Loom:** part of A10.31 — https://loom.brainstorm.world/t/A10.31
@@ -15,11 +15,11 @@ As an agent or the owner, I want to list the graph's rules, with what each asks 
 
 ## Acceptance criteria
 
-- [ ] **AC1 — The rules.** `GET /api/tapestry/rules/list-rules` takes no input. It answers each rule of the rulebook, retired ones too, by number: its number, name, what it says, its kind, whether it refuses or reports (in words), who enforces it, its status and its source.
-- [ ] **AC2 — What the code does.** For each: `refuses` (true, false, or null for a rule with no rule file), its refusals with their statuses, `checked` (whether `rules check` runs it) and `repaired` (whether `rules repair` makes a fix for some of its findings).
-- [ ] **AC3 — What the graph holds.** For each, `installed`, as the next firmware install would find it: `same`; `differs`, the instance's own element for it holds other JSON than the rule's file; `missing`, there is none; `blocked`, only another author's element has the name; or null, when there is nothing to compare.
-- [ ] **AC4 — When the rulebook's files can't be read.** It answers the rules the code holds, with no words, and `bookRead: false`.
-- [ ] **AC5 — It reaches agents.** It is for the owner and admins. It has its route, its command and its /docs entry from the declaration, and the catalog's row says it is built. An agent has used it through the external CLI.
+- [x] **AC1 — The rules.** `GET /api/tapestry/rules/list-rules` takes no input. It answers each rule of the rulebook, retired ones too, by number: its number, name, what it says, its kind, whether it refuses or reports (in words), who enforces it, its status and its source.
+- [x] **AC2 — What the code does.** For each: `refuses` (true, false, or null for a rule with no rule file), its refusals with their statuses, `checked` (whether `rules check` runs it) and `repaired` (whether `rules repair` makes a fix for some of its findings).
+- [x] **AC3 — What the graph holds.** For each, `installed`, as the next firmware install would find it: `same`; `differs`, the instance's own element for it holds other JSON than the rule's file, or JSON that can't be read; `missing`, there is none; `blocked`, only another author's element has the name; or null, when there is nothing to compare.
+- [x] **AC4 — When the rulebook's files can't be read.** It answers the rules the code holds, with no words, and `bookRead: false`. When only some can't, only theirs have no words.
+- [x] **AC5 — It reaches agents.** It is for the owner and admins. It has its route, its command and its /docs entry from the declaration, and the catalog's row says it is built. An agent has used it through the external CLI.
 
 ## Out of scope
 
