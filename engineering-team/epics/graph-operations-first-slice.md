@@ -119,6 +119,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
 51. `stories/graph-operations-first-slice/51-rules-list-rules.md` — `rules list-rules` answers the rulebook's rules,
     what the operations do with each, and whether the graph's element for it is up to date (part of Loom A10.31, with no
     subtask yet, so it takes the next number free).
+53. `stories/graph-operations-first-slice/53-check-goes-rule-by-rule.md` — `rules check` goes rule by rule and stops at a
+    limit, a finding can be about more than one node, rule 6 gains a scan, and `lifecycle seed-firmware` keeps its own
+    list of rules (part of Loom A10.31; 52 is taken by another branch's story).
 
 ## Key facts / guardrails
 

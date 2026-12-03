@@ -22,6 +22,9 @@ const { test, run } = S.makeSuite('operations: what rules check didn\'t run');
 const ROUTE = '/api/tapestry/rules/check';
 const PARENT = 'property-has-one-parent';
 const WORDS = 'word-types-hold-concept-keys';
+// Story graph-operations-first-slice #53 (ADR 0053 Decision 6) gives set-has-a-parent a scan, so three rules run.
+const SETS = 'set-has-a-parent';
+const RAN = [PARENT, SETS, WORDS];
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
 
 /** The rulebook's entries, read here from its own text: [number, name, status]. */
@@ -54,19 +57,19 @@ const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body &
 test('CR1: over the whole graph it names each rule it didn\'t run, by number, with why, and isn\'t complete', async () => {
   const d = ok((await mainRun()).r, 'all');
   const book = entries();
-  const want = book.filter((e) => ![PARENT, WORDS].includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
+  const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
   assert(show(d.notRun) === show(want), `the others, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
   assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
-  assert(show([...d.rules].sort()) === show([PARENT, WORDS]), `it ran the two it did before (AC3); got ${show(d.rules)}`);
+  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the three that have a scan, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
 });
 
 test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {
   const { r, ctx } = await mainRun();
   const d = ok(r, 'named');
-  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && !(PARENT in why(d)), `all but one, ${WORDS} not-asked; got ${show(d.notRun)}`);
+  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && why(d)[SETS] === 'not-asked' && !(PARENT in why(d)), `all but one, ${WORDS} and ${SETS} not-asked; got ${show(d.notRun)}`);
   assert(d.complete === false && d.found === ctx.FINDINGS.length, `its findings are as they were; got ${show({ complete: d.complete, found: d.found })}`);
   const n = ok(r, 'node');
-  assert(n.notRun.length === rulebook.RULES - 2 && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
+  assert(n.notRun.length === rulebook.RULES - RAN.length && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
 });
 
 test('CR3: every page has them', async () => {
@@ -74,7 +77,7 @@ test('CR3: every page has them', async () => {
   const one = ok(r, 'page1');
   const two = ok(second, 'page2');
   assert(typeof one.cursor === 'string', 'the first page has a cursor, so the path under test ran');
-  assert(show(one.notRun) === show(two.notRun) && one.notRun.length === rulebook.RULES - 2 && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);
+  assert(show(one.notRun) === show(two.notRun) && one.notRun.length === rulebook.RULES - RAN.length && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);
 });
 
 test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order, and when it is complete', () => {
@@ -127,7 +130,8 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     firmware.firmwareDir = real;
     const after = X.rulebook().length;
     const book = X.rulebook().filter((r) => r.status !== 'retired');
-    const all = book.map((r) => ({ name: r.name, scan: async () => [1], violations: async () => [] }));
+    // Story graph-operations-first-slice #53 (ADR 0053 Decision 1): an item says what it is about, and so does an entry.
+    const all = book.map((r) => ({ name: r.name, scan: async () => [{ node: '00000000-0000-4000-8000-000000000001' }], violations: async () => [] }));
     rules.loadRules().rules; // loaded for real, then answered for below
     const shape = { rules: all, problems: [] };
     const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
@@ -138,7 +142,7 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
     (async () => {
       const whole = await check.run({ scope: 'graph', limit: 50 });
-      all[0].violations = async () => [{ unjudged: true, code: 'no-json' }];
+      all[0].violations = async (items) => items.map((item) => ({ item, unjudged: true, code: 'no-json' }));
       const unjudged = await check.run({ scope: 'graph', limit: 50 });
       all[0].violations = async () => [];
       shape.problems = [{ file: 'rules/lost.js', problem: 'it failed to load' }];
@@ -171,7 +175,7 @@ test('CR7: the schema declares both, required; the description, the command and 
   assert(/notRun/.test(e.description) && /complete/.test(e.description), `the description says what they mean; got ${show(e.description).slice(0, 300)}`);
   const c = r.cmd('cli');
   const d = JSON.parse(c.stdout).data;
-  assert(c.code === 0 && d.notRun.length === rulebook.RULES - 2 && d.complete === false, `the command answers them; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
+  assert(c.code === 0 && d.notRun.length === rulebook.RULES - RAN.length && d.complete === false, `the command answers them; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
   for (const w of ['`notRun`', '`complete`', '0050']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
 });

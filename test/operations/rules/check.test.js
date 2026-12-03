@@ -101,7 +101,7 @@ async function mainRun() {
     get('node-element', { scope: ctx.el.lapsang, rules: [RULE] }),
     get('node-unhooked', { scope: ctx.x.unhooked, rules: [RULE] }),
     get('r-unknown-rule', { scope: 'graph', rules: ['no-such-rule'] }),
-    get('r-not-checkable', { scope: 'graph', rules: ['set-has-a-parent'] }),
+    get('r-not-checkable', { scope: 'graph', rules: ['class-thread-acyclic'] }),
     get('r-nobody', { scope: NOBODY }),
     get('r-entry', { scope: entry.props.tapestryKey }),
     get('r-tag', { scope: tag.props.tapestryKey }),
@@ -178,14 +178,15 @@ test('CK4 [AC2, Decisions 2 and 4]: a concept\'s scope and a node\'s', async () 
 test('CK5 [AC5, Decision 5]: rules: every rule with a scan when left out; unknown-rule and not-checkable, naming A10.31', async () => {
   const { r } = await mainRun();
   assert(show(keysOf(ok(r, 'graph-rules'))) === show(keysOf(ok(r, 'graph'))), 'naming the rule finds what naming it finds again');
-  // Story graph-operations-first-slice #47 (ADR 0047 Decision 5): left out, rules are every rule with a scan, both.
+  // Story graph-operations-first-slice #47 (ADR 0047 Decision 5): left out, rules are every rule with a scan. Story #53
+  // (ADR 0053 Decision 6) gives set-has-a-parent one.
   const all = ok(r, 'graph-all');
-  assert(show(all.rules) === show([RULE, 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan: ${RULE} and word-types-hold-concept-keys; got ${show(all.rules)}`);
+  assert(show(all.rules) === show([RULE, 'set-has-a-parent', 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
   assert(show(all.violations.filter((v) => v.rule === RULE).map((v) => v.node.tapestryKey)) === show(keysOf(ok(r, 'graph'))), `run beside the other rule, ${RULE} finds what it finds alone`);
   const u = refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   assert(/no-such-rule/.test(u.error) && u.error.includes(RULE), `unknown-rule names the rule asked for and the rules there are; got ${show(u.error)}`);
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');
-  assert(/set-has-a-parent/.test(n.error) && /A10\.31/.test(n.error), `not-checkable names the rule and A10.31; got ${show(n.error)}`);
+  assert(/class-thread-acyclic/.test(n.error) && /A10\.31/.test(n.error), `not-checkable names the rule and A10.31; got ${show(n.error)}`);
 });
 
 test('CK6 [AC5, Decision 4]: unknown-node for a scope naming no node, a change entry or a tag; missing-input for no scope', async () => {
@@ -207,7 +208,9 @@ test('CK7 [Decision 5]: limit and cursor page the findings in order; a cursor fr
     pages.push(ok(next, 'next'));
   }
   assert(show(pages.map((p) => p.violations.length)) === show([4, 4, 3]) && pages[2].cursor === null, `three pages of 4, 4 and 3, the last with cursor null; got ${show(pages.map((p) => [p.violations.length, p.cursor ? 'cursor' : null]))}`);
-  assert(show(pages.flatMap(keysOf)) === show(ctx.FINDINGS) && pages.every((p) => p.found === ctx.FINDINGS.length), 'the pages, in order, are the eleven findings, and each page says how many there are');
+  // Story graph-operations-first-slice #53 (ADR 0053 Decision 5): found counts so far, and the last page holds the total.
+  assert(show(pages.flatMap(keysOf)) === show(ctx.FINDINGS) && show(pages.map((p) => p.found)) === show([4, 8, ctx.FINDINGS.length]), `the pages, in order, are the eleven findings, and each page says how many there are so far; got ${show(pages.map((p) => p.found))}`);
+  assert(show(pages.map((p) => p.stopped)) === show(['page-full', 'page-full', null]) && pages[2].judged === ok(r, 'graph').judged, `each page with a cursor says why it stopped, and the last has judged them all; got ${show(pages.map((p) => [p.stopped, p.judged]))}`);
   const bad = P.runOn(file, [get('garbage', { scope: 'graph', rules: [RULE], cursor: 'not-a-cursor' }), get('other-scope', { scope: ctx.c.grokBot, rules: [RULE], cursor: pages[0].cursor })]);
   refused(bad, 'garbage', 400, 'invalid-cursor');
   refused(bad, 'other-scope', 400, 'invalid-cursor');

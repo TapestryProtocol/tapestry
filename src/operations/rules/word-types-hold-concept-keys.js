@@ -27,18 +27,21 @@ const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /** The nodes, each a node a rule judges: labelled TapestryNode, not a change entry, not a tag. */
 const JUDGEABLE = (v) => `${v}:TapestryNode AND NOT ${v}:GraphChange AND NOT ${v}:NostrEventTag`;
 
-// ── scan (Decision 3) ──
-async function scan(read, scope) {
+// ── scan (Decision 3; its page, ADR graph-operations-first-slice/0053 Decision 3) ──
+async function scan(read, scope, page) {
   const K = require('../catalog/graph/_concepts');
+  const { pagedKeys, pageClauses } = require('./index');
   const { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH } = K.rel();
   const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
   let keys = [];
   if (!isObject(scope) || scope.kind === 'graph') {
+    // The whole graph is read a page at a time, in key order; a concept's or a node's items are few, and cut below.
+    const { where, tail, params } = pageClauses('e.tapestryKey', page);
     keys = keysOf(await read(
       `MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
-       WHERE (h:ConceptHeader OR h:ListHeader) AND ${JUDGEABLE('e')}
-       RETURN DISTINCT e.tapestryKey AS key`,
-      {},
+       WHERE (h:ConceptHeader OR h:ListHeader) AND ${JUDGEABLE('e')} AND ${where}
+       RETURN DISTINCT e.tapestryKey AS key${tail}`,
+      params,
     ));
   } else if (scope.kind === 'concept') {
     const params = { key: scope.key };
@@ -70,7 +73,7 @@ async function scan(read, scope) {
   } else if (scope.kind === 'node' && typeof scope.key === 'string' && scope.key) {
     keys = [scope.key];
   }
-  return [...new Set(keys)].sort(byKey).map((node) => ({ node }));
+  return pagedKeys(keys, page).map((node) => ({ node }));
 }
 
 // ── the nodes' JSON (Decision 2) ──

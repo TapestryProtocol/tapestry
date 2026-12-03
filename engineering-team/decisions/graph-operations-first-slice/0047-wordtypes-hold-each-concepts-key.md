@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-20
 **Story:** `engineering-team/stories/graph-operations-first-slice/47-wordtypes-hold-each-concepts-key.md`
+**Amended by:** ADR graph-operations-first-slice/0053 Decisions 4 and 5 (2026-12-03): the order of the findings and the cursor's position, which change Decision 5.
 
 ## Context
 

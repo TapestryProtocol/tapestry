@@ -4,6 +4,7 @@
 **Date:** 2026-11-20
 **Story:** `engineering-team/stories/graph-operations-first-slice/45-property-has-one-parent.md`
 **Loom:** A10.31.a
+**Amended by:** ADR graph-operations-first-slice/0053 (2026-12-03): a scan takes a page (Decision 2), an id has a second form (Decision 3), and the check goes rule by rule, with counts so far and a subject on each finding (Decision 5 and Amendment 1).
 
 ## Context
 

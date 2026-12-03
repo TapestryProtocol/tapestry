@@ -15,6 +15,7 @@
  *
  *   aliases()                                      { INIT, PROP, TERM }: the only type names its statements interpolate
  *   nodeOf(read, key)                              R1: { key, uuid, name, labels, pubkey, hasLetter }, or null
+ *   nodesOf(read, keys)                            R1 for many nodes in one read: Map(key → { key, uuid, name, labels })
  *   kindOf(node)                                   'superset', 'set' or 'other'
  *   supersetOf(read, key)                          R2: the tapestryKey of the superset a concept header points to
  *   parentsOf(read, keys)                          R3: one level up for many nodes at once
@@ -112,6 +113,25 @@ async function nodeOf(read, key) {
     // A letter is an event: a set today's create-set signed has its event's id, one add-subset made has none (Context 5).
     hasLetter: n.id !== undefined && n.id !== null,
   };
+}
+
+/** R1 for many nodes at once, in one read → Map(key → { key, uuid, name, labels }), a key that names no node left out. */
+async function nodesOf(read, keys) {
+  const wanted = [...new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k))];
+  if (!wanted.length) return new Map();
+  const rows = await read(
+    `UNWIND $keys AS key
+     MATCH (n:TapestryNode {tapestryKey: key})
+     WHERE NOT n:GraphChange
+     RETURN key, n.uuid AS uuid, n.name AS name, labels(n) AS labels`,
+    { keys: wanted },
+  );
+  return new Map(rows.filter((r) => typeof r.key === 'string').map((r) => [r.key, {
+    key: r.key,
+    uuid: typeof r.uuid === 'string' ? r.uuid : null,
+    name: typeof r.name === 'string' ? r.name : null,
+    labels: Array.isArray(r.labels) ? r.labels : [],
+  }]));
 }
 
 /**
@@ -589,7 +609,7 @@ module.exports = {
   say,
   aliases,
   describe,
-  nodeOf,
+  nodeOf, nodesOf,
   kindOf,
   supersetOf,
   parentsOf,
