@@ -64,7 +64,8 @@ function createHandler({ brains, config, publicDir, log = console.log, nowSecond
       } catch {
         throw new Refusal(400, 'bad-body', 'That request was not valid JSON.');
       }
-      return { status: 202, body: await brains.create(signer, parsed?.slug) };
+      // Only the JSON value true asks to publish outside; anything else leaves the brain local-only (ADR 0002).
+      return { status: 202, body: await brains.create(signer, parsed?.slug, { publishOutside: parsed?.publishOutside === true }) };
     }],
     ['GET', new RegExp(`^/api/brains/${SLUG}$`), async (signer, m) => ({ status: 200, body: brains.detail(signer, m[1]) })],
     ['DELETE', new RegExp(`^/api/brains/${SLUG}$`), async (signer, m) => ({ status: 202, body: await brains.destroy(signer, m[1]) })],

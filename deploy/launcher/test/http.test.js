@@ -110,7 +110,7 @@ test('create answers 202, and the owner is the signer, never anything in the bod
   const r = await call('POST', '/api/brains', { key: owner, body: JSON.stringify({ slug: 'avi', ownerPubkey: stranger.pubkey }) });
   assert.equal(r.status, 202);
   assert.deepEqual(r.json, { slug: 'avi', status: 'creating' });
-  assert.deepEqual(brains.calls, [['create', owner.pubkey, 'avi']]);
+  assert.deepEqual(brains.calls, [['create', owner.pubkey, 'avi', { publishOutside: false }]]);
 }));
 
 test('a body that is not JSON gets 400', async () => withServer(async ({ call }) => {
@@ -192,4 +192,39 @@ test('anything else is 404', async () => withServer(async ({ call }) => {
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('PUT', '/api/brains', { key: owner, body: '{}' })).status, 404);
   assert.equal((await call('POST', '/api/brains/UPPER/restore', { key: owner })).status, 404);
+}));
+
+// brains-launcher #2 (Loom G6.6): a launch can ask to publish outside (ADR brains-launcher/0002).
+
+test('#2 AC2: create passes publishOutside true on to the service', async () => withServer(async ({ call, brains }) => {
+  const r = await call('POST', '/api/brains', { key: owner, body: JSON.stringify({ slug: 'avi', publishOutside: true }) });
+  assert.equal(r.status, 202);
+  assert.deepEqual(brains.calls, [['create', owner.pubkey, 'avi', { publishOutside: true }]]);
+}));
+
+test('#2 AC1: only the JSON value true asks to publish outside; anything else is local-only', async () => withServer(async ({ call, brains }) => {
+  for (const value of ['true', 1, 'yes', null, {}, false]) {
+    await call('POST', '/api/brains', { key: owner, body: JSON.stringify({ slug: 'avi', publishOutside: value }) });
+  }
+  assert.equal(brains.calls.length, 6, 'each request must reach the service');
+  for (const c of brains.calls) assert.deepEqual(c.at(-1), { publishOutside: false }, JSON.stringify(c));
+}));
+
+test('#2 AC1/AC2: the launch form has an unticked "Publish to outside relays" box that says what it does', async () => withServer(async ({ call }) => {
+  const page = (await call('GET', '/')).text;
+  const form = page.slice(page.indexOf('<form id="launch"'), page.indexOf('</form>', page.indexOf('<form id="launch"')));
+  const box = form.match(/<input[^>]*id="publish-outside"[^>]*>/);
+  assert.ok(box, 'the launch form needs an input with id="publish-outside"');
+  assert.match(box[0], /type="checkbox"/);
+  assert.doesNotMatch(box[0], /\bchecked\b/, 'the box starts unticked, so local-only stays the default');
+  assert.match(form, /Publish to outside relays/);
+  assert.match(form, /stay on your brain's own relay/);
+}));
+
+test('#2 AC2: the page sends the box with the launch, and Retry still sends the name alone', async () => withServer(async ({ call }) => {
+  const js = (await call('GET', '/page.js')).text;
+  assert.match(js, /signedFetch\('POST', '\/api\/brains', \{ slug, publishOutside\b/, 'the launch must post { slug, publishOutside }');
+  assert.match(js, /const publishOutside = \$\('publish-outside'\)\.checked;/,
+    'publishOutside must be read from the #publish-outside box when the form is sent');
+  assert.match(js, /signedFetch\('POST', '\/api\/brains', \{ slug: b\.slug \}\)/, 'Retry posts the name alone');
 }));

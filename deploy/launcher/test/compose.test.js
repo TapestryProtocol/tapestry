@@ -181,3 +181,73 @@ test('readLog gives the tail, and nothing when there is no log', async () => {
   assert.ok(tail.includes('line 99'));
   assert.ok(!tail.includes('line 0\n'));
 });
+
+// brains-launcher #2 (Loom G6.6): the brain's .env holds its publish setting, and every rewrite carries it over.
+// ADR engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
+
+const publishSetting = (brainsDir, slug = 'avi') =>
+  parseEnv(fs.readFileSync(path.join(brainsDir, slug, '.env'), 'utf8')).BRAINSTORM_PUBLISH_LOCAL_ONLY;
+const editEnv = (brainsDir, edit, slug = 'avi') => {
+  const envFile = path.join(brainsDir, slug, '.env');
+  fs.writeFileSync(envFile, edit(fs.readFileSync(envFile, 'utf8')));
+};
+
+test('#2 AC1: create with no publish setting writes a local-only brain', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood' });
+  assert.equal(publishSetting(brainsDir), 'true');
+});
+
+test('#2 AC2: create told to publish outside writes BRAINSTORM_PUBLISH_LOCAL_ONLY=false', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood', publishLocalOnly: 'false' });
+  assert.equal(publishSetting(brainsDir), 'false');
+});
+
+test('#2 AC3/AC4: restore (and so every roll) keeps a brain that publishes outside publishing outside', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood', publishLocalOnly: 'false' });
+  await backend.restore({ slug: 'avi', imageTag: 'sha-abc' });
+  assert.equal(publishSetting(brainsDir), 'false');
+});
+
+test('#2 AC3: restore keeps a hand edit to .env', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood' });
+  editEnv(brainsDir, (t) => t.replace(/BRAINSTORM_PUBLISH_LOCAL_ONLY=.*/, 'BRAINSTORM_PUBLISH_LOCAL_ONLY=false'));
+  await backend.restore({ slug: 'avi', imageTag: 'sha-abc' });
+  assert.equal(publishSetting(brainsDir), 'false', 'a roll must not turn local-only back on');
+});
+
+test('#2 AC3: restore keeps a local-only brain local-only', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood' });
+  await backend.restore({ slug: 'avi', imageTag: 'sha-abc' });
+  assert.equal(publishSetting(brainsDir), 'true');
+});
+
+test('#2 AC5: restore of a .env with no publish line writes a local-only brain', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood' });
+  editEnv(brainsDir, (t) => t.replace(/^BRAINSTORM_PUBLISH_LOCAL_ONLY=.*\n/m, ''));
+  await backend.restore({ slug: 'avi', imageTag: 'sha-abc' });
+  assert.equal(publishSetting(brainsDir), 'true');
+});
+
+test('#2 AC5: restore carries an odd value over as it is', async () => {
+  const { backend, brainsDir } = setup();
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood' });
+  editEnv(brainsDir, (t) => t.replace(/BRAINSTORM_PUBLISH_LOCAL_ONLY=.*/, 'BRAINSTORM_PUBLISH_LOCAL_ONLY=yes'));
+  await backend.restore({ slug: 'avi', imageTag: 'sha-abc' });
+  assert.equal(publishSetting(brainsDir), 'yes');
+});
+
+test('#2: readPublishLocalOnly gives the raw value, and null with no .env or no line', async () => {
+  const { backend, brainsDir } = setup();
+  assert.equal(typeof backend.readPublishLocalOnly, 'function', 'the backend needs a readPublishLocalOnly verb');
+  assert.equal(backend.readPublishLocalOnly('avi'), null, 'no .env');
+  await backend.create({ slug: 'avi', ownerPubkey: owner, imageTag: 'dogfood', publishLocalOnly: 'false' });
+  assert.equal(backend.readPublishLocalOnly('avi'), 'false');
+  editEnv(brainsDir, (t) => t.replace(/^BRAINSTORM_PUBLISH_LOCAL_ONLY=.*\n/m, ''));
+  assert.equal(backend.readPublishLocalOnly('avi'), null, 'no line');
+});

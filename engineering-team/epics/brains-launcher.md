@@ -10,3 +10,4 @@ boot, and an idle first-boot router config.
 ## Stories
 
 1. `engineering-team/stories/brains-launcher/1-launch-a-brain.md`
+2. `engineering-team/stories/brains-launcher/2-keep-the-publish-setting.md`
