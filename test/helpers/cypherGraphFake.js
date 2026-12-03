@@ -79,6 +79,35 @@ function exec(s, cypher, params, { write }) {
     }
   }
 }
+/** The keys a lock statement's rows name, and whether it sets or clears the lock; {} for any other statement. */
+function lockOf(params) {
+  const rows = params && Array.isArray(params.rows) ? params.rows : [];
+  const isLock = (r) => !!r && typeof r.key === 'string' && !!r.props && Object.keys(r.props).length === 1 && Object.prototype.hasOwnProperty.call(r.props, 'tapestryLock');
+  if (!rows.length || !rows.every(isLock)) return {};
+  return { keys: rows.map((r) => r.key), lock: rows[0].props.tapestryLock === null ? 'cleared' : 'set' };
+}
+/** What another transaction did meanwhile, to one state: entry.gone, entry.cut and entry.rels, by tapestryKey. */
+function doMeanwhile(st, one, eids) {
+  const byKey = (key) => st.nodes.find((n) => n.props && n.props.tapestryKey === key);
+  for (const key of one.gone || []) {
+    const n = byKey(key);
+    if (!n) continue;
+    const tags = st.rels.filter((r) => r.type === 'HAS_TAG' && r.from === n.eid).map((r) => r.to);
+    const gone = new Set([n.eid, ...tags]);
+    st.rels = st.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+    st.nodes = st.nodes.filter((x) => !gone.has(x.eid));
+  }
+  for (const x of one.cut || []) {
+    const a = byKey(x.from), b = byKey(x.to);
+    if (a && b) st.rels = st.rels.filter((r) => !(r.type === x.type && r.from === a.eid && r.to === b.eid));
+  }
+  (one.rels || []).forEach((x, i) => {
+    const a = byKey(x.from), b = byKey(x.to);
+    if (!a || !b) return;
+    st.rels.push({ eid: eids[i], type: x.type, from: a.eid, to: b.eid, props: { ...(x.props || {}) } });
+    st.nextEid = Math.max(st.nextEid || 1, eids[i] + 1);
+  });
+}
 const kindOf = (cypher) => { try { return engine.writesOf(cypher) ? 'write' : 'read'; } catch { return /\b(CREATE|MERGE|SET|DELETE|REMOVE)\b/i.test(String(cypher)) ? 'write' : 'read'; } };
 
 function fakeGraph(stateFile) {
@@ -112,6 +141,11 @@ function fakeGraph(stateFile) {
               for (const [p, v] of Object.entries(x.props || {})) { if (v === null) delete node.props[p]; else node.props[p] = copy(v); }
             }
           }
+          if (one.rels || one.cut || one.gone) {
+            const first = Math.max(committed.nextEid || 1, s.nextEid || 1);
+            const eids = (one.rels || []).map((_, i) => first + i);
+            for (const st of [committed, s]) doMeanwhile(st, one, eids);
+          }
           log.push({ call: 'meanwhile', match: one.match });
         }
         const fw = Array.isArray(f.failWrite) ? f.failWrite : [];
@@ -127,7 +161,7 @@ function fakeGraph(stateFile) {
         }
       };
       const statement = (call, write) => async (cypher, params) => {
-        log.push({ call, kind: kindOf(cypher), query: oneLine(cypher).slice(0, 200) });
+        log.push({ call, kind: kindOf(cypher), query: oneLine(cypher).slice(0, 200), ...(call === 'tx.run' ? lockOf(params) : {}) });
         if (failed) throw Object.assign(new Error(`Cannot run query in this transaction, because it has been rolled back either because of an error or explicit termination (the first failure: ${failed.message})`), { code: 'Neo.ClientError.Transaction.TransactionNotFound' });
         try {
           fire(cypher, params);

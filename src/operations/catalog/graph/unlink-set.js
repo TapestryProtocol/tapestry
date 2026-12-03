@@ -99,7 +99,7 @@ module.exports = {
     const rule = findRule(RULE);
     const found = await rule.violations([{ set }], read);
     if (found.length) {
-      throw refusal(found[0].code, `${S.describe(setNode)} stays under ${S.describe(parentNode)}: another write took it out from under its other parent while this call ran, so ${S.describe(parentNode)} is now its last parent, and taking it out would leave the set under no superset or set, where no class thread would reach it or its elements. Nothing changed. Link it under another parent first (graph link-set), or delete it once it is empty (graph delete-set, A10.17).`, { rule: rule.name });
+      throw refusal(found[0].code, `${S.describe(setNode)} stays under ${S.describe(parentNode)}: another write took it out from under its other parent while this call ran, so ${S.describe(parentNode)} is now its last parent, and taking it out would leave the set under no superset or set, where no class thread would reach it or its elements. Nothing changed. Link it under another parent first (graph link-set), or delete it once it is empty (graph delete-set).`, { rule: rule.name });
     }
     const letters = await S.ownLetters(read, parentNode, setNode);
     const change = { change: 'set-unlinked', type: PROP, from: parent, to: set };

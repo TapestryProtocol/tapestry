@@ -32,6 +32,10 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * now, whose values are the field's JSON, and a rename's was and now (story graph-operations-first-slice #21, ADR
  * graph-operations-first-slice/0021 Decision 18). A deleted node's add nodes, the other ends of its relationships, and
  * was, the node as it was (story graph-operations-first-slice #26, ADR graph-operations-first-slice/0026 Decision 12).
+ * A deleted concept's is concept-deleted, which adds node, its header, nodes, its header, core nodes and properties, name,
+ * slug, and withLinks: true when its plain links went with it; each of those nodes has a node-deleted change of its own in
+ * the same entry, with a relationship between two of them recorded once (story graph-operations-first-slice #17, ADR
+ * graph-operations-first-slice/0017 Decision 10).
  * A property's add path, the keys from its concept's section down to it, and catchUp, for a change made while the write
  * brought the concept's property nodes in line with its schema first; its was and now are { schema, required }, a
  * removed property's was the node as it was, and a schema's the two documents (story graph-operations-first-slice #18,
@@ -71,7 +75,7 @@ const CHANGE = Object.freeze({
     rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent' },
     firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
     property: { type: 'string', description: 'The node property a mark carries, <concept key>_<field>, such as dog_breed' },
-    nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made or renamed, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
+    nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
     address: { type: 'string', description: "For a letter sent, the letter's address, kind:pubkey:d-tag, which is its node's" },
     kind: { type: 'integer', description: "For a letter sent, the letter's kind" },
     relays: {
@@ -87,6 +91,7 @@ const CHANGE = Object.freeze({
         },
       },
     },
+    withLinks: { type: 'boolean', description: "For a deleted concept, true when its plain links went with it, as the call asked; absent otherwise" },
     raced: { type: 'boolean', description: "For a letter sent, true when the node held a newer letter another export sent, or a letter no export sent, so the node was left as it was; absent otherwise" },
     name: { type: 'string', description: "A concept's singular name, an element's name, or a set's, when the change made it" },
     slug: { type: 'string', description: "A concept's slug, an element's, or a set's, when the change made it" },

@@ -42,6 +42,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     within a bound; the walk search (A10.8) will call (Loom A10.14).
 16. `stories/graph-operations-first-slice/16-create-concept-and-update-concept.md` — make a concept with its eight core
     nodes and no event, and change its names, slug or description (Loom A10.16).
+17. `stories/graph-operations-first-slice/17-delete-concept-and-delete-set.md` — delete a concept with its core nodes
+    and properties, or a set, once nothing depends on it: a dry run lists everything in the way, plain links go only
+    when asked, and the change entry keeps each node whole (Loom A10.17).
 18. `stories/graph-operations-first-slice/18-property-operations.md` — add, change and remove a concept's properties,
     or make them match a whole JSON Schema, with no event, the concept's schema following from its properties; the
     first write on a concept gives the fields its schema already lists their property nodes, and each write reports
