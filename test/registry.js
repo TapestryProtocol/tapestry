@@ -116,6 +116,7 @@ const suites = [
   { file: 'event-tagging-core.test.js' },
   { file: 'event-tagging-spec.test.js' },
   { file: 'global-publish-gate.test.js' },
+  { file: 'publish-switch-owner.test.js' },
   { file: 'event-tagging-firmware-seed.test.js' },
   { file: 'event-tagging-read-api.test.js' },
   { file: 'event-tagging-write-path.test.js' },

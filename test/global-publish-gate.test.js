@@ -20,6 +20,9 @@
 
 const fs = require('fs');
 const path = require('path');
+// publish-switch ADR 0001: the publish policy reads settings.json before the environment. Point the settings module at a
+// file that doesn't exist, so a settings.json on the machine running this suite can't decide what it drives through the env.
+if (!process.env.TAPESTRY_SETTINGS_PATH) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-global-publish-gate.json`);
 
 const REPO_ROOT = path.join(__dirname, '..');
 const HANDLER_REQUIRE = '../src/api/publish-policy';
@@ -94,12 +97,15 @@ t("handler: only the exact string 'true' engages the guard ('false'/'1'/'yes'/'T
 
 // ─── SERVER (source-contract): default + config source ───
 
-t('handler: reads BRAINSTORM_PUBLISH_LOCAL_ONLY via env then brainstorm.conf, default off-guard', () => {
+// Re-aimed by publish-switch #1 (ADR publish-switch/0001 § 1): the owner's switch in settings.json now comes first, and
+// the default is checked by behavior in test/publish-switch-owner.test.js (R1), so this only pins that the environment
+// and brainstorm.conf are still read.
+t('handler: still reads BRAINSTORM_PUBLISH_LOCAL_ONLY from the environment and brainstorm.conf (the starting point)', () => {
   const src = read('src/api/publish-policy/index.js');
   assert(src.includes(ENV_KEY), `handler must read ${ENV_KEY}`);
-  assert(/process\.env\.BRAINSTORM_PUBLISH_LOCAL_ONLY/.test(src), 'handler must consult process.env first');
-  assert(/getConfigFromFile\(\s*['"]BRAINSTORM_PUBLISH_LOCAL_ONLY['"]\s*,\s*['"]false['"]\s*\)/.test(src),
-    "handler must fall back to getConfigFromFile('BRAINSTORM_PUBLISH_LOCAL_ONLY', 'false') — default leaves the guard OFF (external publishing)");
+  assert(/process\.env\.BRAINSTORM_PUBLISH_LOCAL_ONLY/.test(src), 'handler must consult process.env');
+  assert(/getConfigFromFile\(\s*['"]BRAINSTORM_PUBLISH_LOCAL_ONLY['"]/.test(src),
+    "handler must fall back to getConfigFromFile('BRAINSTORM_PUBLISH_LOCAL_ONLY', …)");
 });
 
 t('endpoint: /api/publish-policy registered in src/api/index.js → handleGetPublishPolicy', () => {
@@ -139,12 +145,19 @@ t('guard: when on, publishToRelays returns {successes:[],failures:[],skippedByGa
     'the skip path must return a normal result object (successes/failures arrays), not throw — so local-only publishes still count as success');
 });
 
-t('guard: isExternalPublishAllowed fetches /api/publish-policy and FAILS OPEN (error → external allowed)', () => {
+// Turned around by publish-switch #1 (ADR publish-switch/0001 § 4, superseding ADR event-tagging/0002's fail-open): an
+// owner's switch is a promise, so a policy the browser can't read keeps the event here. The behavior is checked in
+// test/publish-switch-owner.test.js (B1–B3); this pins the source shape.
+t('guard: isExternalPublishAllowed fetches /api/publish-policy on every call and FAILS CLOSED (error → kept here)', () => {
   const src = read(NOSTR_PUBLISH);
   assert(src.includes('/api/publish-policy'), 'isExternalPublishAllowed must fetch /api/publish-policy');
-  // fail-open: an error/catch path resolves to true (the unset default).
-  assert(/catch[\s\S]{0,120}return\s+true/.test(src) || /return\s+true[^\n]*fail[- ]?open/i.test(src),
-    'isExternalPublishAllowed must FAIL OPEN — its error path must return true so a transient read failure never pauses external publishing');
+  const start = src.indexOf('function isExternalPublishAllowed');
+  assert(start >= 0, 'nostrPublish.js must define isExternalPublishAllowed');
+  const body = src.slice(start, src.indexOf('\n}', start) + 2);
+  assert(!/catch[\s\S]{0,120}return\s+true/.test(body),
+    'isExternalPublishAllowed must FAIL CLOSED — its error path must not return true');
+  assert(!/_externalPublishAllowed\s*=/.test(src),
+    'isExternalPublishAllowed must not cache the policy for the life of the page (ADR publish-switch/0001 § 4)');
 });
 
 t('coverage: the guard lives at the shared primitive (publishEverywhere routes through publishToRelays)', () => {

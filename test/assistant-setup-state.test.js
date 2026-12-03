@@ -34,6 +34,9 @@
 
 const fs = require('fs');
 const path = require('path');
+// publish-switch ADR 0001: the publish policy reads settings.json before the environment. Point the settings module at a
+// file that doesn't exist, so a settings.json on the machine running this suite can't decide what it drives through the env.
+if (!process.env.TAPESTRY_SETTINGS_PATH) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-assistant-setup-state.json`);
 
 const REPO = path.resolve(__dirname, '..');
 const RESOLVER = path.join(REPO, 'src/api/assistant/profileState.js');
