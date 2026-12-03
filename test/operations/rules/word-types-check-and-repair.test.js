@@ -153,7 +153,10 @@ test('WC4 [Decision 5]: by node, then rule, then id; pages of one walk every fin
   assert(pages.length === ctx.FINDINGS.length && pages.every((p) => p.violations.length === 1) && pages[pages.length - 1].cursor === null,
     `nine pages of one, the last with cursor null; got ${show(pages.map((p) => [p.violations.length, p.cursor ? 'cursor' : null]))}`);
   assert(show(pages.map((p) => p.violations[0].id)) === show(all.map((x) => x.id)), `the pages, in order, are the nine findings: none skipped between walker's two (the cursor is [node, rule, id]); got ${show(pages.map((p) => `${W.nameIn(ctx.k, p.violations[0].node.tapestryKey)}:${p.violations[0].key}`))}`);
-  assert(pages.every((p) => p.found === ctx.FINDINGS.length && show(p.notJudged) === show(NOT_JUDGED)), 'every page says how many findings there are, and what it couldn\'t judge, across the whole check');
+  // Story graph-operations-first-slice #53 (ADR 0053 Decision 5): the counts are so far, and the last page holds the totals.
+  const end = pages[pages.length - 1];
+  assert(show(pages.map((p) => p.found)) === show(pages.map((p, i) => i + 1)) && end.found === ctx.FINDINGS.length && show(end.notJudged) === show(NOT_JUDGED) && end.judged === ok(r, 'graph').judged,
+    `each page says how many findings there are so far, and the last what the whole check judged and couldn't; got ${show(pages.map((p) => [p.found, p.judged]))} ${show(end.notJudged)}`);
   const bad = P.runOn(file, [get('other-scope', { scope: ctx.k.hound, rules: [RULE], cursor: pages[0].cursor })]);
   refused(bad, 'other-scope', 400, 'invalid-cursor');
 });
@@ -180,7 +183,7 @@ test('WC5 [AC2, AC4, Decision 3]: a concept\'s scope and a node\'s: what each ju
 test('WC6 [Decision 5]: rules left out run both rules with a scan; naming this one runs it alone', async () => {
   const { r } = await mainRun();
   const all = ok(r, 'graph-all');
-  assert(show(all.rules) === show([OTHER_RULE, RULE]), `left out, rules are every rule with a scan: ${OTHER_RULE} and ${RULE}; got ${show(all.rules)}`);
+  assert(show(all.rules) === show([OTHER_RULE, 'set-has-a-parent', RULE]), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
   assert(show(ok(r, 'graph').rules) === show([RULE]), 'naming this rule runs it alone');
   const mine = all.violations.filter((v) => v.rule === RULE).map((v) => v.id);
   assert(show(mine) === show(ok(r, 'graph').violations.map((v) => v.id)), 'run with the other rule, this rule finds what it finds alone');
