@@ -420,14 +420,15 @@ test('MF17: a property node or the first set deleted just before the mark is mad
     const s = S.readState(file);
     const k = seed.keys;
     const gone = what === 'property node' ? k.dogProp.breed : s.nodes.find((n) => /the-set-of-neo4j-properties-that-are-also-fields$/.test(n.props.uuid || '')).props.tapestryKey;
-    s.failures = { ...(s.failures || {}), vanishBeforeMerge: { key: gone } };
+    s.failures = { ...(s.failures || {}), beforeRelMerge: { vanish: gone } };
     require('fs').writeFileSync(file, JSON.stringify(s));
     const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [post('gone', 'owner', { concept: k.dog, field: 'breed' })] }] }, { dir }));
     const x = a.req('gone');
     const after = S.readState(file);
-    assert((after.log || []).some((e) => e.call === 'vanishBeforeMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
+    assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
     assert(x.status === 500 && !(x.body && x.body.data), `the ${what} is gone: it fails, as it does when one goes missing after its guard; got ${x.status} ${show(x.body).slice(0, 300)}`);
     assert(S.entriesOf(after).length === S.entriesOf(s).length, 'nothing recorded');
+    assert(after.nodes.every((n) => n.props.tapestryKey !== gone), 'and the node the other write deleted is still gone');
   }
 });
 

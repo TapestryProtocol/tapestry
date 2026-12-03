@@ -28,17 +28,22 @@ test('HK1: headersByKey reads the headers from the nodes labelled TapestryNode',
   assert((await K().headersByKey(async () => { throw new Error('asked'); }, [])).length === 0, 'and asks nothing for no keys');
 });
 
-test('HK2: no graph operation, rule or import reads nodes by tapestryKey alone without a label', () => {
-  const dirs = ['src/operations/catalog/graph', 'src/operations/catalog/rules', 'src/operations/catalog/import', 'src/operations/catalog/export', 'src/operations/rules'];
-  const found = [];
-  for (const dir of dirs) {
-    if (!fs.existsSync(path.join(ROOT, dir))) continue;
-    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((x) => x.endsWith('.js'))) {
-      const text = oneLine(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'));
-      for (const m of text.matchAll(/MATCH \((\w+)\) WHERE \1\.tapestryKey (?:IN|=) |MATCH \((\w+) \{tapestryKey: /g)) found.push(`${dir}/${f}: ${text.slice(m.index, m.index + 60)}`);
+test('HK2: no statement of the graph, rules, import or export operations, or of a rule, matches a node by tapestryKey without a label', () => {
+  // Two ways to write one: the key in the node's braces, or anywhere in the WHERE that follows its MATCH.
+  const BARE = /MATCH \((\w+)\) WHERE (?:(?!\b(?:MATCH|RETURN|WITH|MERGE|SET|DELETE|CALL)\b).)*?\b\1\.tapestryKey (?:IN|=) |MATCH \(\w* ?\{ ?tapestryKey:/g;
+  const found = (text) => [...oneLine(text).matchAll(BARE)].map((m) => m[0].slice(0, 80));
+  for (const bad of ['MATCH (h) WHERE h.tapestryKey IN $keys', 'MATCH (h)\n WHERE h.name = $n AND h.tapestryKey = $key', 'MATCH (h {tapestryKey: $key})']) assert(found(bad).length === 1, `it finds ${show(bad)}`);
+  for (const good of ['MATCH (h:TapestryNode) WHERE h.tapestryKey IN $keys', 'MATCH (h:TapestryNode {tapestryKey: $key})', 'MATCH (h) WHERE h.uuid = $u RETURN h.tapestryKey AS key']) assert(found(good).length === 0, `it passes ${show(good)}`);
+  const files = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${dir}/${e.name}`);
+      else if (e.name.endsWith('.js')) files.push(`${dir}/${e.name}`);
     }
-  }
-  assert(found.length === 0, `none; got ${show(found)}`);
+  };
+  for (const dir of ['src/operations/catalog/graph', 'src/operations/catalog/rules', 'src/operations/catalog/import', 'src/operations/catalog/export', 'src/operations/rules']) walk(dir);
+  const hits = files.flatMap((f) => found(fs.readFileSync(path.join(ROOT, f), 'utf8')).map((x) => `${f}: ${x}`));
+  assert(files.length > 50 && hits.length === 0, `none in ${files.length} files; got ${show(hits)}`);
 });
 
 module.exports = { run };

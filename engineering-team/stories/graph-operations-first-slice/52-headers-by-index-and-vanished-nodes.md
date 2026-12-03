@@ -1,6 +1,6 @@
 # Story 52: A link write says when a node it needs is gone, and concept headers are read by their index
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Bug
 **Ledger:** `2026-12-02-link-writes-misreport-vanished-node`, `2026-12-02-headers-by-key-scans-every-node`
@@ -18,9 +18,9 @@ As an agent or the owner, I want a link write to tell me when a node is gone, an
 
 ## Acceptance criteria
 
-- [ ] **AC1 — The answer.** When a node is deleted before the link is made, `add-relationship` and `link-set` refuse `unknown-node`, naming the input and the key, and change nothing. A link that was there is still the repeat.
-- [ ] **AC2 — `mark-field`** fails when its property node or the first set goes in that gap, as it does when one goes before. It doesn't answer `already-marked`, and it changes nothing.
-- [ ] **AC3 — The read.** `headersByKey` reads `TapestryNode` by `tapestryKey`, and answers what it did. No graph operation, rule, import or export reads a node by `tapestryKey` with no label.
+- [x] **AC1 — The answer.** When a node is deleted before the link is made, `add-relationship` and `link-set` refuse `unknown-node`, naming the input and the key, and change nothing. A link that was there is still the repeat.
+- [x] **AC2 — `mark-field`** fails when its property node or the first set goes in that gap, as it does when one goes before. It doesn't answer `already-marked`, and it changes nothing.
+- [x] **AC3 — The read.** `headersByKey` reads `TapestryNode` by `tapestryKey`, and answers what it did. No graph operation, rule, import or export reads a node by `tapestryKey` with no label.
 
 ## Out of scope
 
@@ -29,7 +29,8 @@ As an agent or the owner, I want a link write to tell me when a node is gone, an
 
 ## Notes
 
-- A header with a key and no `TapestryNode` label is no longer read by `headersByKey`. Only an instance that hasn't run `tapestry-keys` has one, and the operations' other reads don't find it either.
+- A header with a key and no `TapestryNode` label is no longer read by `headersByKey`. An instance has one until it runs `tapestry-keys`, or after `POST /api/tapestry-key/initialize`, which sets a key and no label. Reads by key don't find it either. A read that walks to it can, and `headersByKey` then answers nothing for it; the rule `node-has-a-concept` would then count a reserved concept it otherwise leaves out. `tapestry-keys` adds the label.
+- Measured on a throwaway Neo4j (the image's, 2026-12-03) with 100,001 nodes, reading one header: 200,008 database accesses before (`AllNodesScan`), 7 after (`NodeUniqueIndexSeek`).
 - No architecture phase: both fixes are the ledger rows'.
 
 ## Linked artifacts
