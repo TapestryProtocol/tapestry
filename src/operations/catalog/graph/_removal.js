@@ -72,7 +72,7 @@ const notInstalled = (what) => refusal(NOT_INSTALLED.code, `${what}: the firmwar
 async function requireInstalled(read) {
   if (!K.assistant()) throw notInstalled("This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own");
   const uuid = K.firmwareUuid('concept-header');
-  const rows = uuid ? await read('MATCH (h:ConceptHeader|ListHeader {uuid: $uuid}) RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
+  const rows = uuid ? await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
   if (!rows.length) throw notInstalled(`This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'})`);
 }
 
@@ -435,8 +435,8 @@ async function reasonsOf(read, { gathered, parts, facts }) {
   const graphs = K.firmwareUuid('graph');
   if (graphs && addresses.length) {
     const rows = await read(
-      `MATCH (h:ConceptHeader|ListHeader {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-       WHERE NOT e.tapestryKey IN $keys
+      `MATCH (h:TapestryNode {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
+       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys
        WITH DISTINCT e
        MATCH (e)-[:HAS_TAG]->(t:${TAG} {type: 'json'})
        WHERE (t.value STARTS WITH 'lmdb:' AND NOT (e)-[:${[T.TREE, T.CORE, T.GRAPH].join('|')}]->()) OR size([a IN $addresses WHERE t.value CONTAINS a]) > 0
@@ -444,7 +444,7 @@ async function reasonsOf(read, { gathered, parts, facts }) {
        LIMIT ${CAP + 1}`,
       { graph: graphs, keys: gathered.keys, addresses },
     );
-    if (rows.length > CAP) put('not-checked', (await read(`MATCH (h:ConceptHeader|ListHeader {uuid: $graph}) RETURN ${R.nodeColumns('h')} LIMIT 1`, { graph: graphs }))[0] || {});
+    if (rows.length > CAP) put('not-checked', (await read(`MATCH (h:TapestryNode {uuid: $graph}) WHERE h:ConceptHeader OR h:ListHeader RETURN ${R.nodeColumns('h')} LIMIT 1`, { graph: graphs }))[0] || {});
     const wanted = new Set(addresses);
     for (const r of rows.slice(0, CAP)) {
       const { json, problem } = F.readJson(r.json);
@@ -539,8 +539,8 @@ async function lettersOf(read, { parts, facts }) {
   if (!relationship || !addresses.length) return out;
   const { INIT, PROP, TERM } = S.aliases();
   const rows = await read(
-    `MATCH (h:ConceptHeader|ListHeader {uuid: $relationship})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-     WHERE e.pubkey IN $own AND NOT e.tapestryKey IN $keys
+    `MATCH (h:TapestryNode {uuid: $relationship})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
+     WHERE (h:ConceptHeader OR h:ListHeader) AND e.pubkey IN $own AND NOT e.tapestryKey IN $keys
      WITH DISTINCT e
      MATCH (e)-[:HAS_TAG]->(t:${TAG})
      WHERE t.type IN ['nodeFrom', 'nodeTo'] AND t.value IN $addresses

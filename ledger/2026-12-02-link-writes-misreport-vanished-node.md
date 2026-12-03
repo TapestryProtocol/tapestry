@@ -1,6 +1,6 @@
 # graph link-set and add-relationship answer that a link was there before, when a node it needs was deleted meanwhile
 
-**Id:** 2026-12-02-link-answers-already-there-for-a-vanished-node
+**Id:** 2026-12-02-link-writes-misreport-vanished-node
 **Type:** bug
 **Opened:** 2026-12-02 (graph-operations-first-slice #17, Loom A10.17: design review)
 **Status:** OPEN

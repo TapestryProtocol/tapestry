@@ -1,6 +1,6 @@
 # Story 17: `graph delete-concept` and `graph delete-set` — delete a concept or a set that nothing depends on, after a preview, with everything that goes kept in the change entry
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-02
 **Type:** Feature
 **Loom:** A10.17 — https://loom.brainstorm.world/t/A10.17
@@ -93,13 +93,13 @@ For David, at review:
 ### The suites (2026-12-02)
 
 Run on a Mac with every service endpoint dead. No full `npm test` ran here, since this machine runs other Tapestry instances.
-- **Every file under `test/operations/`:** ALLOPS
-- **The new suites:** delete-concept 56, delete-set 31, an agent through the external CLI 2. The Tester wrote the first 86 from the ADR, without reading the code. The last 3 came from the final review.
+- **Every file under `test/operations/`:** 121 of 121 files, 1,636 passed, 0 failed, 20 skipped (the live ones), on `3700fa7c8`.
+- **The new suites:** delete-concept 57, delete-set 31, an agent through the external CLI 2. The Tester wrote the first 86 from the ADR, without reading the code. The last 4 came from the final review.
 - **Broken on purpose,** in a scratch copy, the code fails the suites: 36 ways in the final review, of which 7 got through, and 9 ways after the fixes, none of which did.
 
 ### On Neo4j 5.26.10 (2026-12-02)
 
-A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install, so the test plan's reinstall, backup and staging checks have not run. Run twice, before and after the final review's fixes; the second run is the one below.
+A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install, so the test plan's reinstall, backup and staging checks have not run. Run twice, before and after the final review's fixes; the second run is the one below. Two changes came after it: the label the firmware concepts are found by was changed and then changed back, and one test was added.
 - **Two writes at once, each paused at a chosen statement,** 116 runs, with the graph checked after each for elements of no concept, sets with no parent, tags of nothing, stray locks and half-deleted concepts: none found.
   - delete-concept beside create-element, create-set, link-set both ways, add-relationship to four of its nodes, remove-relationship, add-property, enumerate, add-to-concept three ways, update-concept and another delete-concept: 76 runs.
   - delete-set beside create-element, move-element, create-set, link-set, unlink-set, add-relationship and another delete-set: 28 runs.
@@ -107,8 +107,8 @@ A throwaway database alone, from a local image, with this story's seed loaded (4
   - A forced deadlock with add-to-concept: 3 runs. Neo4j stopped add-to-concept's first try, and it was then refused.
 - **The entry alone rebuilt** lamp, drum, cup, flute and tray (8 to 14 nodes) exactly, 5 of 5. Each dry run had answered what the delete then took.
 - **A delete took 49 to 88 ms.**
-- **EXPLAIN** of the 24 statements a delete runs: one scan of every node, in `K.headersByKey` (ledger), and scans by label for the firmware concepts' addresses.
-- **Confirmed:** link-set answered `already-linked` and add-relationship `already-there` for a node deleted meanwhile (ledger row `2026-12-02-link-answers-already-there-for-a-vanished-node`).
+- **EXPLAIN** of the 24 statements a delete runs: one scan of every node, in `K.headersByKey` (ledger). The firmware concepts' addresses were scanned by label, since this database lacked the index `tapestry_node_uuid`, which the control panel makes when it starts. The statements name the label it is on.
+- **Confirmed:** link-set answered `already-linked` and add-relationship `already-there` for a node deleted meanwhile (ledger row `2026-12-02-link-writes-misreport-vanished-node`).
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0017-delete-concept-and-delete-set.md`

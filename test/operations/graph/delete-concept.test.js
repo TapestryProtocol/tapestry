@@ -774,6 +774,24 @@ test('DC55: a field of a part\'s own that names another of its parts is no field
   assert(w.body.data.reasons.some((r) => r.kind === 'field-value'), `another node's value does (wheel); got ${show(w.body).slice(0, 400)}`);
 });
 
+test('DC56: past 10,000 concepts\' own graphs whose JSON is in the store, it is still deleted: those aren\'t read', async () => {
+  needDecl();
+  const { file, p } = await G.fresh('delete-concept-own-graphs', {
+    mutate: (s, q, b) => {
+      const sup = b.byKey(q.k.supersets.graph);
+      const header = b.byKey(q.made.oak.conceptHeader);
+      for (let i = 0; i < 10001; i += 1) {
+        const n = b.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:own-${i}`, name: `own ${i}`, pubkey: TA, tapestryKey: b.key() });
+        b.link(sup, 'HAS_ELEMENT', n);
+        b.link(n, 'IS_THE_CONCEPT_GRAPH_FOR', header);
+        b.link(n, 'HAS_TAG', b.add(['NostrEventTag', 'TapestryNode'], { uuid: `own tag ${i}`, type: 'json', value: `lmdb:${n.props.tapestryKey}`, tapestryKey: b.key() }));
+      }
+    },
+  });
+  const x = G.runOn(file, [del('dry', { concept: headerOf(p, 'lamp'), dryRun: true })]).req('dry');
+  assert(x.status === 200 && x.body.data.outcome === 'would-delete', `an instance that keeps its concepts' graphs in the store can still delete one (Amendment 2, item 2); got ${x.status} ${show(x.body).slice(0, 400)}`);
+});
+
 // ── Decision 9: the locks, and the races the counts catch ──
 test('DC45: before it deletes it locks the header, then its supersets, then its other parts, each in tapestryKey order, and nothing else; a repeat deletes nothing', async () => {
   needDecl();
