@@ -1,8 +1,8 @@
 'use strict';
 /**
  * brains-launcher #1: the repo changes a launched brain needs, which any self-hoster can also use.
- * ADR:   engineering-team/decisions/brains-launcher/0001-one-droplet-compose-launcher.md
- * Story: engineering-team/stories/brains-launcher/1-launch-a-brain.md
+ * ADR:   engineering-team/decisions/done/brains-launcher/0001-one-droplet-compose-launcher.md
+ * Story: engineering-team/stories/done/brains-launcher/1-launch-a-brain.md
  *
  * Stack-free. The firmware script runs for real against a stub curl on PATH. The readiness handler runs against a fake
  * install state. The entrypoint's wiring is checked on source, as test/strfry-router-first-boot-config.test.js does.

@@ -183,7 +183,7 @@ test('readLog gives the tail, and nothing when there is no log', async () => {
 });
 
 // brains-launcher #2 (Loom G6.6): the brain's .env holds its publish setting, and every rewrite carries it over.
-// ADR engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
+// ADR engineering-team/decisions/done/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
 
 const publishSetting = (brainsDir, slug = 'avi') =>
   parseEnv(fs.readFileSync(path.join(brainsDir, slug, '.env'), 'utf8')).BRAINSTORM_PUBLISH_LOCAL_ONLY;

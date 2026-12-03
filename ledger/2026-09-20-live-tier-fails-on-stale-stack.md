@@ -212,3 +212,8 @@ fix shape 2's build-identity probe, recorded once per run instead of checked per
 2026-11-07) came before the local backend's restart onto the story's code. So their live suites measured the process
 started on 2026-10-28, and the story records it (story 7 § Evidence, "The gate"). Every later run in the story's
 tables names the backend it measured: its spawn time and the commit it ran.
+
+**Seen again, 2026-12-02 (brains-launcher story 2 review).** The diff touched only `deploy/launcher/`, which no live
+suite reaches, yet the reviewer's two root gate runs failed 17 suites and then 37, depending on whether the `:7778` stack
+was up and what other sessions were writing to it. Each round re-attributed them by hand (review round 2, "Harness
+friction" 2; audit `brains-launcher` §7).

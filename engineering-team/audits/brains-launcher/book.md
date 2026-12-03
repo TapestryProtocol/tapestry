@@ -1,8 +1,9 @@
 # Book of Work: A team member launches their own brain
 
 **Slug:** brains-launcher
-**Status:** Open
+**Status:** Closed
 **Opened:** 2026-11-04
+**Closed:** 2026-12-02
 
 ## Intent anchor
 
@@ -27,3 +28,9 @@ stops the spec names (the human handovers) rather than a stop per phase, at the 
 ## Epics
 
 - `brains-launcher` (`engineering-team/epics/brains-launcher.md`)
+- Story 2, added 2026-12-02: a brain keeps its publish setting, and a launch can ask to publish outside (Loom G6.6).
+
+## Close artifacts *(filled by `/close-book`)*
+- Build audit: [`audit.md`](./audit.md), the as-built record, with the retro in §7.
+- Product feedback: [`prd-seed.md`](./prd-seed.md), the product-facing baseline.
+- **Confidence:** high
