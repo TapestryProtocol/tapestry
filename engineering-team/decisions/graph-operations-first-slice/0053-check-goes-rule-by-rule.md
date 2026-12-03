@@ -59,7 +59,7 @@ We chose **Option A**.
 
 - **Order.** The rules go by their number in the rulebook, then by name. Inside a rule, by the subject's text. Inside a subject, by id.
 - **Reads.** 500 items a read. Each read's items are judged by one call of the rule's `violations`.
-- **Stops.** The walk stops when the next finding doesn't fit the page (`page-full`), when 20,000 items have been handed to the rules in the call (`item-limit`), or when 20 seconds have passed (`time-limit`). The last two are checked before each read. The numbers are first values: nothing has timed them.
+- **Stops.** The walk stops when the next finding doesn't fit the page (`page-full`), when 20,000 items have been handed to the rules in the call (`item-limit`), or when 20 seconds have passed (`time-limit`). The last two are checked before each read. The numbers are first values. The section Measured, below, says what one graph showed.
 - **A full page doesn't end the call.** The walk goes on past items with no finding, so a check whose findings fit the page exactly ends with no cursor.
 - **Position.** `[rule, subject, id]`. A null subject is the rule's start. A null id means the subject is finished. An id means the page filled inside that subject: the next call judges the subject again, drops its findings up to that id, and doesn't count it twice.
 - **A walk checks the scan.** A scan whose subjects don't rise, or that answers more than it was asked for, is an error, since the walk would loop or skip.
@@ -84,20 +84,28 @@ We chose **Option A**.
 - **Scan.** The graph: every node labelled `Set` and not `Superset` that has an address. A concept: such nodes among its class thread's sets and the nodes its class thread reaches. A node: the node, when it is such a set. A node with no address, such as a card set, is no item, as `_sets.js`'s `kindOf` has it.
 - **`subjectOf`** answers `{ kind: 'node', key: item.set }`, so its ids have the first form.
 - **Many sets, two reads.** For more than one item, `violations` reads the sets in one read and their parents in one more (`_sets.js`, `nodesOf` and `parentsOf`). For one item it reads as it did, so `graph unlink-set`'s guard is as it was.
-- **A finding from a check** carries `fix: null` and a `choice`: nothing picks a parent for a set, and `graph link-set` or `graph delete-set` is the way on.
+- **A finding from a check** has `fix: null` and a `choice`: nothing picks a parent for a set, and `graph link-set` or `graph delete-set` is the way on.
 
 ### Decision 7 — What the install runs
 
 - `_seed.js` keeps `SEED_RULES`, the rules the install runs, and `SEED_LEFT_OUT`, each other rule that has a scan, with why. `rulesCheck` runs `SEED_RULES` alone.
 - The answer's `rulesCheck` gains `leftOut: [{ rule, number, why }]`: each rule with a scan that the install didn't run. One on neither list is named too, with a `why` that says so, and a test fails for it.
 - Its loop moves into `_rules.js` as `judgeNodes(read, rules, keys)`, which the install calls. It counts what was judged by subject.
-- Rule 6 is on `SEED_RULES` when a fresh install shows no finding under it. Otherwise it is on `SEED_LEFT_OUT`, with a ledger row.
+- Rule 6 is on `SEED_RULES`, with rules 11 and 12. A fresh install of firmware 1.0.0 on Neo4j 5.26 showed no finding under any of the three, so `SEED_LEFT_OUT` is empty.
+
+### Decision 8 — A rule finds a node by its key through `TapestryNode`
+
+- The key's index is on the label `TapestryNode`. Rule 11 matched `(p:Property {tapestryKey: key})` in three of its reads, which no index serves: each key looked at every property. On a graph with 30,000 properties, one such read of 500 keys took 5.6 seconds. Matched as `(p:TapestryNode {tapestryKey: key}) WHERE p:Property`, it took 5 milliseconds and answered the same rows.
+- Rule 11's reads now match that way. They answer the same for every node that has the label `TapestryNode`, which `lifecycle migrate` gives each node with a key.
+- A property that has a key and lacks the label `TapestryNode` is no longer judged by rule 11. Its scan still lists the node, so the node is counted in `judged`, and it gets no finding. Before, it could get one. The other reads of rule 11, rules 6 and 12, and the check's own lookup of a node already went through `TapestryNode`. No operation makes such a node: `keyNode` gives the label and the key in one statement, on a graph that has run `lifecycle migrate` and on one that hasn't. A node from before the keys has neither, and is no item of any rule until `lifecycle migrate` gives it both. Only a write from outside the operations leaves a key without the label, and `lifecycle migrate` plans for that and adds the label.
+- Test BR12 reads the rule files and fails for a lookup by key through any other label.
 
 ## Consequences
 
 - A call's work is bounded by its items and, between reads, by its time. A check of a big graph takes several calls.
 - A caller reads `judged` and `found` as so far, goes on until `cursor` is null, and expects findings grouped by rule. A caller that stopped at the first page with no findings must now look at `cursor` too.
 - An agent that kept a cursor across the change gets `invalid-cursor`, and starts again.
+- **A check of one large concept is slow.** Its scan lists the whole concept for each read of 500. The limits still stop each call. A concept's scan that takes its page in the read, as the graph's does, is a later change.
 - **One read has no time limit.** A slow read overruns the 20 seconds, and a whole rule is one such read.
 - **A graph that changes between calls** can add or drop a finding, as before. The counts then describe no one state of the graph.
 - **The rulebook lags.** `rules list-rules` says rule 6 is checked, while entry 6 says the check will run it later, until the rules' wording changes in one pass.
@@ -110,13 +118,24 @@ We chose **Option A**.
 - `src/operations/catalog/rules/_rules.js`: `walk`, `judgeNodes`, `withNodes`, both id forms, `FINDING`. `findingsIn` and `nodeKeyOf` go.
 - `src/operations/catalog/rules/check.js`: the cursor, `stopped`, the description.
 - `src/operations/catalog/rules/repair.js`: `parseId`'s new answer.
-- `src/operations/rules/property-has-one-parent.js`, `word-types-hold-concept-keys.js`: paged scans.
+- `src/operations/rules/property-has-one-parent.js`, `word-types-hold-concept-keys.js`: paged scans. Rule 11's lookups by key (Decision 8).
 - `src/operations/rules/set-has-a-parent.js`, `src/operations/catalog/graph/_sets.js`: the scan, `subjectOf`, the `choice`, `nodesOf`.
 - `src/operations/catalog/lifecycle/_seed.js`, `seed-firmware.js`: the two lists and `leftOut`.
-- `docs/GRAPH_OPERATIONS_CATALOG.md`: the `check` row.
+- `docs/GRAPH_OPERATIONS_CATALOG.md`: the `check` and `repair` rows.
+
+## Measured
+
+One run, on Neo4j 5.26.10 in a container on a laptop, heap 768 MB, the operations called in one process. It isn't a benchmark.
+
+- **A fresh install** of firmware 1.0.0 added 460 nodes. Its rules check judged 438 items under rules 6, 11 and 12 and found nothing. A check of that graph took 0.4 seconds: 480 judged, none found, 44 counted `no-json`.
+- **A larger graph:** the install plus 30,000 sets, 30,000 properties and 30,000 elements, 123,225 nodes in all, with 200 findings put in by hand. One walk with no limits judged 90,460 items in 9.8 seconds, with 867 reads, and found the 200: 30 under rule 6, 60 under rule 11, 110 under rule 12. No read took longer than 115 milliseconds.
+- **Paged, with the limits above:** `limit` 200 took 5 calls, of which 4 stopped at the item limit. `limit` 50 took 6 calls: 3 at the item limit, 2 at a full page. `limit` 1 took 200 calls. The slowest call took 4.4 seconds. Each run gave the 200 ids of the one walk, in the same order, and the same totals.
+- **The time limit**, set to 250 milliseconds for the run: 29 calls, 28 stopped by it, the same 200 ids.
+- Before Decision 8, the one walk hadn't finished after 4 minutes, when it was stopped.
+- **A concept's scope, on the concept that holds most of that graph:** 6 calls of `limit` 200, each stopped at the item limit, 5.8 to 18 seconds a call and 66 seconds in all, for 119,930 items judged and 170 found. Each read of 500 lists the concept's items again and cuts them in memory (Decision 3), so the cost grows with the square of the concept's size. This run wasn't compared with a walk with no limits.
 
 ## Out of scope
 
 - A scan for any other rule, and any repair.
-- A time limit on a read, and timings on a large graph.
+- A time limit on a read, and timings on a graph of a million nodes or on a server under load.
 - The rulebook's wording.

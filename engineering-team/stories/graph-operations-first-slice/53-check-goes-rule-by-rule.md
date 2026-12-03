@@ -1,6 +1,6 @@
 # Story 53: `rules check` goes rule by rule with a limit, and a finding can be about more than one node
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-03
 **Type:** Feature
 **Loom:** part of A10.31 — https://loom.brainstorm.world/t/A10.31

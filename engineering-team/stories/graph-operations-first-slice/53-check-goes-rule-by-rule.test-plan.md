@@ -19,6 +19,8 @@ Stack-free. The walk is called in this process over rules made for the test. The
 | AC9 | `lifecycle/seed-firmware-rules.test.js`: **SR1** every rule with a scan is on one list and one only, each left-out rule has a why. **SR2** a fresh install runs its list alone, finds nothing and names what it left out. **SR3** a rule on neither list is named in `leftOut`. `seed-firmware.test.js` **SF20**, **SF40**, unchanged |
 | AC10 | **BR11** the schema, the description and the catalog's row. `rules-agent-through-cli.test.js` **XR2** an admin agent pages a check to the end with `--cursor` |
 
-Changed with the behaviour: **CK5** and **RP13** name another rule with no scan; **CK7**, **WC4** and **CR3** read the counts as so far; the suites that count the rules not run count one fewer.
+Changed with the behaviour: **CK5** and **RP13** name another rule with no scan; **CK7**, **WC4** and **CR3** read the counts as so far; the suites that count the rules not run count one fewer. **CR9**'s made-up rules give items with a node, since an item now needs a subject.
 
-Not covered here: a live instance. The new reads are run against a throwaway Neo4j 5.26 by hand, with a graph large enough to stop at the item limit. The story's review records what that showed.
+Added while building: **BR12** reads the rule files and fails for a lookup by key through a label other than `TapestryNode` (ADR 0053 Decision 8).
+
+Not covered here: a live instance. The new reads are run against a throwaway Neo4j 5.26 by hand, with a graph large enough to stop at the item limit. ADR 0053's section Measured says what that showed.
