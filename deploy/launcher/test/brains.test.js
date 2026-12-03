@@ -480,7 +480,7 @@ test('public status holds status words only', async () => {
 });
 
 // brains-launcher #2 (Loom G6.6): a brain keeps its publish setting, and a launch can ask to publish outside.
-// ADR engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
+// ADR engineering-team/decisions/done/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md
 
 /** The publishLocalOnly the backend's create was handed, the last time it was called. */
 const createdWith = (ctx) => ctx.args.filter(([name]) => name === 'create').at(-1)?.[1]?.publishLocalOnly;
