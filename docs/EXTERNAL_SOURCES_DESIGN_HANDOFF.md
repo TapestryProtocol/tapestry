@@ -1,6 +1,6 @@
 # External Sources — Keeping My Own Element for Something Another Author Published — Design Handoff
 
-**Status:** 🔴 OPEN
+**Status:** 🔴 OPEN — the questions in §5 answered by Vinney on 2026-12-03, except 3 and 7
 **Created:** 2026-12-03
 **Provenance:** Scoped with Vinney on 2026-12-02 and 2026-12-03, while importing rabbit breeds between instances. It is built and running outside this repo, in the brainstorm-harness CLI (`brain adopt`, `brain follow`, vcavallo/brainstorm-harness commit 6addd1b), against vinney.tapestry.ninja. Loom proposal P-177 asks for it in Tapestry. On 2026-12-03 Vinney chose to bring it to Tapestry as designed, not as a scheduled run of the curated-list Update. This is the **Capture** step of the Protocol-Spec Workflow (`engineering-team/workflows/protocol-spec-workflow.md`): what is settled, what it changes in decisions already accepted, and the questions for David. Ratify settled pieces into `protocols/` + ADRs in docs-mode; flip this to ✅ SUPERSEDED once they land.
 
@@ -83,7 +83,7 @@ Taking elements one at a time is the operation; following is the automation over
 | "a pointer `b` is a declared affiliation, which drags item-level stamping in" | The `b` is **`inherit`**, which is not an affiliation: affiliation is pointer-only and "the inherit family anchors no stamps" ([Shared Concepts](../protocols/drafts/shared-concepts.md) § "Declared affiliation"). And it sits on the external source element, not on the element in my list. |
 | "Element 2 must be an a-tag, so a 9999 original cannot be named" | **Still holds.** A kind-9999 original, or any immutable event, has no address to inherit from. Q3. |
 
-Nothing here retracts the curated copy. A curator's selection of someone else's shared list, published as copies, is a different act from keeping my own element with its sources (Q1).
+Vinney ruled (§5, Q1) that sourced elements replace the curated copy: ADR 0001 and the drafts that describe curated copies are marked superseded when this ratifies.
 
 **The editorial-relationship family** ([Inherit-From](../protocols/drafts/inherit-from.md) § "Place in the editorial-relationship family") gains a row:
 
@@ -93,16 +93,18 @@ Nothing here retracts the curated copy. A curator's selection of someone else's 
 
 **BIBLE §6, "How `import nostr` records an event" (Claims):** a relationship letter yields its relationship only for a type firmware declares (outside `nostr`) or `IMPORT`, `SUPERCEDES`, `PROVIDED_THE_TEMPLATE_FOR`. `SOURCED_FROM` is none of these today, so on a Tapestry instance the letter derives nothing until it is declared (Q4).
 
-## 5. Open questions for David
+## 5. The questions, answered (Vinney, 2026-12-03, for the team)
 
-1. **Beside curated copies, or instead of them?** Recommended: beside. A curated copy is a curator's selection of someone else's shared list; a sourced element is my own element with its sources kept. Both belong in the family table.
-2. **The operation's name.** The harness calls it **adopt** (`brain adopt`, `brain follow`). "Adoption" already names taking a shared *concept* into my Dictionary (`shared-concepts-adoption`). Recommended: keep **adopt** for the element-level act, since it is the same act one level down — Vinney: an element "may and probably will evolve to a concept eventually anyway". The alternative is a new word, such as **source** ("I sourced Dutch from David").
-3. **Originals with no address** (kind 9999, any immutable event). Recommended: the external source records them by event id in its properties (a `b tag` property cannot hold an id, so an `event id` property), with no `b` tag — the graph keeps the provenance, readers derive no `INHERITS_FROM`.
-4. **Where `source type`, `nostr event`, `external source` and `SOURCED_FROM` come from.** Firmware (so every instance declares `SOURCED_FROM` and §4's rule lets letters through), or the shared concepts already on dcosl (an instance takes them when it first adopts). Recommended: firmware, with the dcosl ones as their shared twins.
-5. **A newer version of the original.** Today it is reported and not taken; with `inherit` the external source already resolves to the newest version on every read. The open part is whether my element ever changes (Recommended: never automatically; a person may re-take), and whether the external source records the version it was made from (dropped for now).
-6. **Trust as a list of people.** G6.4 says alerts are "never against a stored trusted set". A followed list's trust can be a list of people kept in the graph (§3). Recommended: allowed, because the person names the list on purpose and it is read at run time, not cached; the point of view stays the default.
-7. **Where the spec lives.** Recommended: a new draft, `protocols/drafts/external-sources.md` (the three concepts, the `b`, the relationship type, the operation), plus the family-table row in Inherit-From and a sentence in Assistant Designation's "Curation copies" pointing at it.
-8. **Who signs.** In the harness, the instance's assistant signs all three events (my element, the external source, the letter). Recommended: the same in Tapestry — they are the owner's assertions, written by the owner's Tapestry Assistant like any other element.
+David is the protocol's usual decider; Vinney answered these on 2026-12-03 for the team ("i can answer them (from him if needed)"). David may still overturn any of them on this doc's pull request.
+
+1. **Beside curated copies, or instead of them? — Instead.** Vinney: "this basically replaces it. nobody uses that anyway." The curated copy (`curated-dlist-update` ADR 0001, Assistant Designation § "Curation copies", the family-table row, Stamping's curated-copies paragraph) is superseded by sourced elements. Ratification marks those superseded; whether the built curated-list pages are removed, and when, is its own later decision.
+2. **The operation's name — adopt.** The element-level counterpart of adopting a shared concept into my Dictionary.
+3. **Originals with no address — OPEN.** Vinney asked why a `b` can't point at a kind-9999 event. Inherit-From's value form is closed: element 2 is an a-tag (`<kind>:<pubkey>:<d>`), and a kind-9999 event, being regular rather than addressable, has no `d` and so no a-tag; it can only be named by its event id. Allowing ids in `b` is a change to the `b` spec (its own ADR), not something this work needs. Recommended: record the id as an `event id` property of the external source, with no `b` tag.
+4. **Where the concepts come from — firmware.** `source type`, `external source` and the relationship type `SOURCED_FROM` ship in firmware, so every instance declares `SOURCED_FROM` and BIBLE §6 lets its letters through; the ones Vinney's instance published on dcosl are their shared twins. `source type`'s first element is firmware's existing `nostr-event` concept, not a new one.
+5. **A newer version of the original — later.** For now a newer version is reported and not taken, as the harness does.
+6. **Trust as a list of people — yes.** A followed list's trust is a point of view or a list of people kept in the graph, read at each run.
+7. **Where the spec lives — OPEN.** Vinney asked whether a spec is needed when firmware describes the concepts properly. Firmware says what an external source *is* (its properties and schema); it does not say what other implementations must do (that the `b` is `inherit`, which way `SOURCED_FROM` points, how "already adopted" is judged, one element per name), and since curated copies are superseded, the drafts that describe them change anyway. Recommended: no new draft; the firmware concepts' descriptions carry the definitions, and the existing drafts (Inherit-From's family table, Assistant Designation's "Curation copies", Stamping) are amended to point at them.
+8. **Who signs — the instance's assistant**, for all three events, like any other element.
 
 ## 6. Where this meets other work
 
@@ -113,6 +115,6 @@ Nothing here retracts the curated copy. A curator's selection of someone else's 
 
 ## 7. Where we paused
 
-- Waiting on David's answers to §5.
-- Then: ratify the settled pieces in docs-mode (a story, an ADR in a new `external-sources` epic, the draft spec, the family row), then P-177's build stories (a)–(d) in the Engineering flow.
+- §5 answered on 2026-12-03 except Q3 (originals with no address) and Q7 (whether a spec is written beside firmware). David may still overturn any answer on the pull request.
+- Next: the `external-sources` epic in the Engineering flow — firmware first, then adopt one item, then following — with the docs changes ratified alongside.
 - The harness keeps running as the reference: `brain adopt <item address> --into <concept>`, `brain follow <concept>`, `brain follow --run` on a 5-minute timer against vinney.tapestry.ninja.
