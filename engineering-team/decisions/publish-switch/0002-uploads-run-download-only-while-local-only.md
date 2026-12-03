@@ -1,6 +1,6 @@
 # ADR 0002: Uploads run download-only while the instance is local-only
 
-**Status:** Accepted
+**Status:** Accepted; Amendment 1 approved (review round 2)
 **Date:** 2026-12-03
 **Story:** `engineering-team/stories/publish-switch/2-router-and-syncs-obey.md`
 
@@ -124,7 +124,8 @@ An `up` stream or sync must not become `down`: that would download what the owne
   - The stream's `start` event carries `downloadOnly: true` and the note.
 - **`up` while local-only** doesn't spawn strfry and doesn't take the one sync slot.
   - `POST` answers `200 { success: false, code: 'local-only', error: LOCAL_ONLY_SYNC_SKIP }`.
-  - The stream answers `409` with the same body, before any SSE header.
+  - The stream answers `409` with the same body, before any SSE header. *(Replaced by Amendment 1 item 1: a `skipped`
+    event on a `200` stream.)*
   - `runStrfrySync` resolves `{ skipped: 'local-only' }` and doesn't reject.
 - **Presets.** `runPreset` records `lastRun.skipped = LOCAL_ONLY_SYNC_SKIP` for a skipped `up` preset, so it counts as
   skipped and not failed. A `both` preset that ran download-only records `lastRun.downloadOnly = true`.
@@ -155,6 +156,7 @@ An `up` stream or sync must not become `down`: that would download what the owne
   - Each enabled router stream and each saved preset shows a badge after its direction: `DOWNLOAD_ONLY_BADGE` for
     `both`, `PAUSED_BADGE` for `up`. Disabled ones show no badge.
 - The section's sync form keeps its direction choice. A run answered `code: 'local-only'` shows the `error` as it is.
+  *(How the stream carries that answer: Amendment 1 item 1.)*
 - Copy, exported as `LOCAL_ONLY_UPLOAD_COPY` from `ui/src/pages/settings/PublishOutsideSwitch.jsx` so the strings live
   beside the switch's own:
   - `UPLOADS_PAUSED`: "Uploads are paused while this instance publishes to its own relay only. Streams and syncs that
@@ -218,3 +220,64 @@ An `up` stream or sync must not become `down`: that would download what the owne
   `publish_nip85_30382.js`. Each gets an `OPEN.md` row.
 - Showing the router's re-apply outcome on the page.
 - Changing preset relays or default directions, the launcher, and any egress control below the app.
+
+## Amendment 1: fixes from review round 1 (2026-12-03)
+
+**Status of A1:** approved by the owner at the Architecture gate of round 2, 2026-12-03 ("Approve, go on"). The owner
+chose item 1's shape at the review gate
+("Send it as an event").
+
+The review is `engineering-team/reviews/publish-switch/2-router-and-syncs-obey.md`. Item 1 is its Blocking 2, and item
+2 is its Blocking 1.
+
+### 1. A skipped `up` sync reaches the page as a stream event (Blocking 2)
+
+**What was wrong.** § 3 had the stream answer a skipped `up` sync with `409` before any SSE header, and § 5 had the page
+show that answer's `error`. The page starts a sync with `EventSource`, which can't read a non-`200` body: it closes with
+no data, and the page's handler returns silently. The owner pressed Start and saw nothing.
+
+**The rule now.** `handleNegentropySyncStream`, for an `up` sync while local-only:
+- answers `200` with the SSE headers;
+- sends one event, `skipped`, whose data is the POST's skip body:
+  `{ success: false, code: 'local-only', error: LOCAL_ONLY_SYNC_SKIP }`;
+- ends the response. It still doesn't spawn strfry and doesn't take the sync slot.
+
+The event is named `skipped`, not `error`, because `error` is also the name `EventSource` gives its own connection
+failures.
+
+The other answers are unchanged:
+- the POST's `200 { success: false, code: 'local-only', … }`;
+- `runStrfrySync`'s `{ skipped: 'local-only' }`;
+- the existing `400` for a bad relay and `409` for a busy slot. A busy slot stays silent on the page as before; that is
+  not this story's.
+
+**The page.** `NegentropySync`'s stream handler listens for `skipped`. On it, it closes the `EventSource` before the
+server's end can trigger a reconnect, stops running, shows `data.error` with `setError`, and adds it to the output as an
+error line. The paused note and badges (§ 5) are unchanged.
+
+**openapi.yaml.** The stream's `409 local-only` entry is replaced by the `skipped` event under its `200`.
+
+**Tests (Phase 3).**
+- S3's `up` case expects `200`, `text/event-stream`, one `skipped` event with that body, the response ended, no spawn,
+  and a free slot.
+- A browser test starts an `up` sync from the sync form while local-only, with the stream mocked to send the `skipped`
+  event, and sees `LOCAL_ONLY_SYNC_SKIP` on the page.
+- O1 drops `local-only` under the stream's `409` and expects the `skipped` event to be documented.
+
+### 2. Story 1's suite must not reach the real router (Blocking 1)
+
+**What was wrong.** § 2 made `handlePutPublishPolicy` start the router re-apply after it answers. Story 1's
+`test/publish-switch-owner.test.js` calls the real PUT handler in a child process and redirects only the settings file.
+Wherever `/var/lib/brainstorm/router-state.json` exists (in the container, or on a bare-metal install), every PUT in
+that suite rewrote `/etc/strfry-router-tapestry.config` under the test's temporary policy and ran `supervisorctl
+restart strfry-router`. On a local-only instance, running the gate briefly opened uploads to outside relays.
+
+**The rule now.** Any suite that calls `handlePutPublishPolicy` stubs `src/api/strfry/routerConfig` in that process, so
+`applyPublishPolicy` is a recorded no-op. Today that is `publish-switch-owner`. Story 2's own R7 keeps the real module,
+with its paths redirected to a temp dir.
+
+The PUT's answer and its re-apply are unchanged. No code changes for this item.
+
+**Test (Phase 3).** `publish-switch-owner` stubs the module in its child and asserts the stub was called once per
+successful PUT. That shows the stub was the module the handler reached.
+
