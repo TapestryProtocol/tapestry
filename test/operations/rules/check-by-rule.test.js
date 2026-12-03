@@ -20,6 +20,10 @@
  *   BR10 complete is false on a page with a cursor, and can be true on the last
  *   BR11 the schema, the description and the catalog's row
  *   BR12 a rule finds a node by its key through TapestryNode, the label the key's index is on
+ *   BR13 a property that has a key and lacks the label TapestryNode is neither listed nor counted
+ *   BR14 a concept's or a node's items are listed once for a rule in a call, and cut in memory
+ *   BR15 two findings of one subject with one id are the rule's error; a scan's read holds no empty key
+ *   BR16 rules repair finds a violation whose subject isn't one node; a whole rule is given every item
  */
 
 const crypto = require('crypto');
@@ -174,10 +178,11 @@ async function seedRuns() {
   if (seeds) return seeds;
   const get = (id, query) => ({ id, method: 'GET', url: `${ROUTE}?${Object.entries(query).flatMap(([key, v]) => (Array.isArray(v) ? v : [v]).map((x) => `${key}=${encodeURIComponent(x)}`)).join('&')}`, caller: 'owner' });
   const copyOf = (ctx, label) => { const file = path.join(tmp(label), 'graph.json'); G.writeState(file, S.readState(ctx.file)); return file; };
-  const pp = copyOf(await PG.preparePropertyParents('check-by-rule'), 'check-by-rule-pp-');
+  const ppx = await PG.preparePropertyParents('check-by-rule');
+  const pp = copyOf(ppx, 'check-by-rule-pp-');
   const wt = copyOf(await W.seedWordTypes('check-by-rule'), 'check-by-rule-wt-');
   const first = [get('all', { scope: 'graph', limit: 200 }), get('one', { scope: 'graph', rules: [PARENT], limit: 200 }), get('page', { scope: 'graph', limit: 4 }), { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' }];
-  seeds = { get, pp, wt, r: P.runOn(pp, first), w: P.runOn(wt, [get('all', { scope: 'graph', limit: 200 })]) };
+  seeds = { get, pp, ppx, wt, r: P.runOn(pp, first), w: P.runOn(wt, [get('all', { scope: 'graph', limit: 200 })]) };
   return seeds;
 }
 const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data; };
@@ -300,6 +305,11 @@ test('BR9 [AC2, AC3, AC7]: through the catalog, pages equal one call\'s answer; 
     assert(x.status === 400 && x.body.code === 'invalid-cursor', `${id} is refused invalid-cursor; got ${x.status} ${show(x.body).slice(0, 300)}`);
   }
   assert(ok(bad, 'good').violations.length === 1, 'and the cursor the check gave carries on');
+  // The fingerprint sorts the names, so the same rules named in another order carry on with the same cursor.
+  const two = ok(P.runOn(pp, [get('two', { scope: 'graph', rules: [PARENT, WORDS], limit: 1 })]), 'two');
+  const other = ok(P.runOn(pp, [get('other', { scope: 'graph', rules: [WORDS, PARENT], limit: 1, cursor: two.cursor })]), 'other');
+  const same = ok(P.runOn(pp, [get('same', { scope: 'graph', rules: [PARENT, WORDS], limit: 1, cursor: two.cursor })]), 'same');
+  assert(two.cursor && other.violations.length === 1 && show(other.violations.map((v) => v.id)) === show(same.violations.map((v) => v.id)) && other.found === 2, `a cursor carries on when the same rules are named in another order; got ${show([other.violations.map((v) => v.id), same.violations.map((v) => v.id)])}`);
 });
 
 test('BR10 [AC3]: complete is false on a page with a cursor, and true on the last page of a check that ran every rule', () => {
@@ -358,6 +368,128 @@ test('BR12 [Decision 8]: a rule finds a node by its key through TapestryNode, th
     for (const m of fs.readFileSync(path.join(dir, f), 'utf8').match(other) || []) hits.push(`${f}: ${m}`);
   }
   assert(hits.length === 0, `each lookup by key must match (x:TapestryNode {tapestryKey: …}) and test any other label in WHERE; got ${show(hits)}`);
+});
+
+test('BR13 [Decision 8]: a property that has a key and lacks the label TapestryNode is neither listed nor counted', async () => {
+  const { get, pp, ppx: ctx } = await seedRuns();
+  const door = ctx.x.hutDoor;
+  const file = path.join(tmp('check-by-rule-nolabel-'), 'graph.json');
+  const state = S.readState(pp);
+  const node = state.nodes.find((n) => n.props && n.props.tapestryKey === door);
+  assert(node && node.labels.includes('Property') && node.labels.includes('TapestryNode'), `the seed's door is a keyed property; got ${show(node)}`);
+  node.labels = node.labels.filter((l) => l !== 'TapestryNode');
+  G.writeState(file, state);
+  const asks = (id) => [get(`${id}-graph`, { scope: 'graph', rules: [PARENT], limit: 200 }), get(`${id}-hut`, { scope: ctx.c.hut, rules: [PARENT], limit: 200 })];
+  const before = P.runOn(pp, asks('b'));
+  const after = P.runOn(file, asks('a'));
+  for (const scope of ['graph', 'hut']) {
+    const b = ok(before, `b-${scope}`);
+    const a = ok(after, `a-${scope}`);
+    assert(b.violations.some((v) => v.subject.key === door), `${scope}: with the label, the door is found`);
+    assert(!a.violations.some((v) => v.subject.key === door) && a.found === b.found - 1, `${scope}: without it, it isn't found; got ${show([a.found, b.found])}`);
+    assert(a.judged === b.judged - 1, `${scope}: and it isn't counted as judged; got ${show([a.judged, b.judged])}`);
+  }
+  // The scan itself, over the graph, a concept and the node: none lists it.
+  const rule = require(path.join(ROOT, 'src/operations/rules/property-has-one-parent.js'));
+  const over = G.readerOver(state);
+  const read = async (c, q) => over(c, q);
+  const out = {};
+  for (const [name, scope] of [['graph', { kind: 'graph' }], ['concept', { kind: 'concept', key: ctx.c.hut }], ['node', { kind: 'node', key: door }]]) {
+    out[name] = (await rule.scan(read, scope)).some((it) => it.node === door);
+    out[`${name}Paged`] = (await rule.scan(read, scope, { after: null, limit: 500 })).some((it) => it.node === door);
+  }
+  assert(show(out) === show({ graph: false, graphPaged: false, concept: false, conceptPaged: false, node: false, nodePaged: false }), `no scan lists it; got ${show(out)}`);
+});
+
+test('BR14 [Decision 3]: a concept\'s or a node\'s items are listed once for a rule in a call, and cut in memory', async () => {
+  const rows = rowsOf(1, 23);
+  for (const scope of [{ kind: 'concept', key: k(900), name: 'made up' }, { kind: 'node', key: k(900), name: 'made up' }]) {
+    const one = made('aa-listed-once', rows);
+    const all = await X().walk(null, scope, [one.rule], { limit: 500, from: null, bounds: { ...BIG, read: 5 } });
+    assert(show(one.calls.scans) === show([null]), `${scope.kind}: one scan, with no page; got ${show(one.calls.scans)}`);
+    assert(show(one.calls.judged) === show([5, 5, 5, 5, 3]), `${scope.kind}: judged five at a time; got ${show(one.calls.judged)}`);
+    const graph = made('aa-listed-once', rows);
+    const ref = await X().walk(null, GRAPH, [graph.rule], { limit: 500, from: null, bounds: { ...BIG, read: 5 } });
+    assert(graph.calls.scans.length > 1 && graph.calls.scans.every((x) => x !== null), `the graph's scan keeps its pages; got ${show(graph.calls.scans)}`);
+    assert(show(idsOf([all])) === show(idsOf([ref])) && all.judged === ref.judged && all.found === ref.found && show(all.notJudged) === show(ref.notJudged), `${scope.kind}: the same findings and counts as read by read`);
+    // Paged, and stopped by the item limit: each call lists once more, and the pages add up.
+    const paged = made('aa-listed-once', rows);
+    const pages = [];
+    let from = null;
+    do { const r = await X().walk(null, scope, [paged.rule], { limit: 2, from, bounds: { ...BIG, read: 5, items: 10 } }); pages.push(r); from = r.next; } while (from && pages.length < 100);
+    assert(show(idsOf(pages)) === show(idsOf([ref])) && last(pages).judged === ref.judged && last(pages).found === ref.found, `${scope.kind}: paged, it gives the same; got ${pages.length} pages`);
+    assert(paged.calls.scans.length === pages.length && paged.calls.scans.every((x) => x === null), `${scope.kind}: one scan a call; got ${paged.calls.scans.length} scans in ${pages.length} calls`);
+  }
+  // A scan that names one subject twice is still the rule's error, wherever the two fall.
+  const twice = made('aa-twice', rowsOf(1, 12));
+  const real = twice.rule.scan;
+  twice.rule.scan = async (...a) => { const items = await real(...a); return [...items, { node: k(3) }]; };
+  let err = null;
+  try { await X().walk(null, { kind: 'concept', key: k(900) }, [twice.rule], { limit: 500, from: null, bounds: { ...BIG, read: 5 } }); } catch (e) { err = e; }
+  assert(err && /twice/.test(err.message), `a subject listed twice is refused; got ${err && err.message}`);
+});
+
+test('BR15 [Decision 4]: two findings of one subject with one id are the rule\'s error; a scan\'s read holds no empty key', async () => {
+  const same = made('aa-same-id', [[k(1), 1]]);
+  same.rule.violations = async (items) => items.flatMap((item) => [{ item, code: 'one', message: 'm' }, { item, code: 'one', message: 'm' }]);
+  let err = null;
+  try { await X().walk(null, GRAPH, [same.rule], { limit: 50, from: null, bounds: BIG }); } catch (e) { err = e; }
+  assert(err && /one id|same id/.test(err.message), `two findings with one id are refused; got ${err && err.message}`);
+  // The read's own condition leaves out a key that is empty, so a read is short only at the rule's end.
+  const { pageClauses, pagedKeys } = RI();
+  for (const page of [undefined, { after: null, limit: 5 }, { after: null, limit: 5, inclusive: true }]) {
+    const c = pageClauses('n.tapestryKey', page);
+    assert(/n\.tapestryKey > \$after/.test(c.where) && c.params.after === '', `from the start, the read asks for keys past the empty one; got ${show(c)}`);
+  }
+  assert(show(pagedKeys(['b', '', 'a'], { after: null, limit: 5 })) === show(['a', 'b']) && show(pagedKeys(['b', '', 'a'])) === show(['a', 'b']), 'and a list cut in memory drops it too');
+  const src = fs.readFileSync(path.join(ROOT, 'src/operations/rules/property-has-one-parent.js'), 'utf8');
+  assert(/typeof k === 'string' && k\)/.test(src), 'rule 11 drops an empty key, as rules 6 and 12 do');
+});
+
+test('BR16 [Decision 2]: rules repair finds a violation whose subject isn\'t one node; a whole rule is given every item', async () => {
+  const script = `
+    const path = require('path');
+    const ROOT = ${JSON.stringify(ROOT)};
+    require(path.join(ROOT, 'src/operations/rules')).loadRules();
+    const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
+    const seen = { part: [], whole: [] };
+    const types = ['IS_A_BAR', 'IS_A_FOO', 'IS:A+BAZ'];
+    const part = {
+      name: 'made-up-types', summary: 'made for the test', refuses: false, refusals: [],
+      subjectOf: (item) => ({ kind: 'type', key: [item.type] }),
+      scan: async () => types.map((type) => ({ type })),
+      violations: async (items) => { seen.part.push(items.map((i) => i.type)); return items.filter((i) => i.type !== 'IS_A_BAR').map((item) => ({ item, code: 'type-not-allowed', message: item.type + ' is not allowed' })); },
+    };
+    // A whole rule compares its items: a type is found only when the scan lists more than one.
+    const whole = { ...part, name: 'made-up-whole', whole: true, violations: async (items) => { seen.whole.push(items.length); return items.length > 1 ? items.map((item) => ({ item, code: 'one-of-many', message: item.type + ' is one of many' })) : []; } };
+    modules.loadRules = () => ({ rules: [part, whole], problems: [] });
+    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+    const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    const repair = require(path.join(ROOT, 'src/operations/catalog/rules/repair.js'));
+    const ctx = { tx: { read: async () => [], run: async () => { throw new Error('nothing is written'); } } };
+    const call = async (violation) => { try { const r = await repair.apply({ violation }, ctx); return { data: r.data, changes: r.changes.length }; } catch (e) { return { code: e.code || null, message: String(e.message).slice(0, 200) }; } };
+    (async () => {
+      const id = X.idOf(part, { item: { type: 'IS:A+BAZ' }, code: 'type-not-allowed' });
+      const out = { id };
+      out.found = await call(id);
+      out.clean = await call(X.idOf(part, { item: { type: 'IS_A_BAR' }, code: 'type-not-allowed' }));
+      out.changed = await call(id.slice(0, -12) + '000000000000');
+      out.gone = await call(X.idOf(part, { item: { type: 'IS_A_QUX' }, code: 'type-not-allowed' }));
+      const wid = X.idOf(whole, { item: { type: 'IS_A_FOO' }, code: 'one-of-many' });
+      out.whole = await call(wid);
+      out.wid = wid;
+      out.seen = seen;
+      process.stdout.write('RESULT:' + JSON.stringify(out));
+    })().catch((e) => { process.stderr.write(String(e.stack)); process.exit(1); });`;
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('check-by-rule-repair-')) });
+  const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(out, `the child answered; got ${String(child.stderr).slice(-600)}`);
+  assert(/^made-up-types:type=IS%3AA%2BBAZ:[0-9a-f]{12}$/.test(out.id), `the id has the second form; got ${out.id}`);
+  assert(out.found.data && out.found.data.outcome === 'left' && out.found.data.left.length === 1 && out.found.data.left[0].id === out.id && out.found.changes === 0, `the violation is found by its subject and its id, and left, since it plans no fix; got ${show(out.found)}`);
+  assert(out.clean.data && out.clean.data.outcome === 'nothing-to-repair' && out.gone.data && out.gone.data.outcome === 'nothing-to-repair', `a subject that breaks nothing, or that the scan no longer lists, has nothing to repair; got ${show([out.clean, out.gone])}`);
+  assert(out.changed.code === 'changed-since-check', `the same subject under another digest has changed since the check; got ${show(out.changed)}`);
+  assert(out.seen.part.every((types) => types.length <= 1), `a rule that isn't whole judges that subject's item alone; got ${show(out.seen.part)}`);
+  assert(out.whole.data && out.whole.data.outcome === 'left' && out.whole.data.left[0].id === out.wid && out.seen.whole.every((n) => n === 3), `a whole rule is given every item, and the violation is found among its findings; got ${show([out.whole, out.seen.whole])}`);
 });
 
 module.exports = { run };

@@ -12,6 +12,7 @@
  *        says why; neither list names a rule that has no scan
  *   SR2  a fresh install runs its list alone, finds nothing, and names each rule it left out, with its number and why
  *   SR3  a rule with a scan that is on neither list is named in leftOut, and says so
+ *   SR4  the install's count of judged leaves out a node no rule could judge, and counts one that two rules judged once
  */
 
 const path = require('path');
@@ -64,6 +65,24 @@ test('SR3 [AC9]: a rule with a scan that is on neither list is named in leftOut,
   assert(got.length === 1 + SEED_LEFT_OUT.length && got[0].rule === 'new-rule-with-a-scan' && got[0].number === 3 && /neither/.test(got[0].why), `the new rule is named first, by its number, and says it is on neither list; got ${show(got)}`);
   assert(!got.some((x) => x.rule === 'no-scan-rule' || x.rule === SEED_RULES[0]), `a rule with no scan and a rule that ran aren't in it; got ${show(got)}`);
   assert(show(leftOutOf([{ name: SEED_RULES[0], scan }], [])) === '[]', 'nothing left out, nothing named');
+});
+
+test('SR4 [Decision 7]: judged leaves out a node no rule could judge, and counts a node two rules judged once', async () => {
+  const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+  const key = (i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  // Each rule's scan of a node lists that node. `cannot` names the nodes a rule can't judge, `breaks` the ones that break it.
+  const rule = (name, cannot, breaks) => ({
+    name, summary: 'made for the test', refuses: false, refusals: [],
+    scan: async (read, scope) => [{ node: scope.key }],
+    violations: async (items) => items.flatMap((item) => (cannot.includes(item.node)
+      ? [{ item, unjudged: true, code: 'no-json', message: 'it has no JSON' }]
+      : breaks.includes(item.node) ? [{ item, code: 'broken', message: 'it breaks the rule', node: { tapestryKey: item.node } }] : [])),
+  });
+  const keys = [key(1), key(2), key(3), key(4)];
+  // Node 1: judged by both. Node 2: judged by one, not by the other. Node 3: judged by neither. Node 4: breaks one.
+  const got = await X.judgeNodes(null, [rule('aa-made', [key(2), key(3)], [key(4)]), rule('bb-made', [key(3)], [])], keys);
+  assert(got.judged === 3, `three nodes were judged by some rule, and the one no rule could judge isn't counted; got ${got.judged}`);
+  assert(got.findings.length === 1 && got.findings[0].subject.key === key(4) && got.findings[0].rule.name === 'aa-made', `the one finding; got ${show(got.findings.map((f) => f.id))}`);
 });
 
 module.exports = { run };
