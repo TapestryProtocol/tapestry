@@ -77,6 +77,6 @@ None open.
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
