@@ -1,6 +1,6 @@
 # Story 2: The router, the syncs and the legacy kind-10040 routes obey the switch
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-02
 **Type:** Feature
 
@@ -23,6 +23,11 @@ taken 2026-12-02 on `staging` `e2cc19b51`):
   (both run `bin/brainstorm-create-and-publish-kind10040.js`) and `POST /api/publish-kind10040-event`
   (`src/algos/nip85/publish_nip85_10040.mjs`), used by the legacy `public/pages/*.html`. They send to the NIP-85 and
   general-purpose relays.
+
+Re-checked 2026-12-03 on this branch after story 1: nothing else on the server sends outside without asking. The
+scheduled downloads (`syncPersonal`, `syncProfiles`, `syncWoT`, the batch sync, the search-index refresh) all run
+`--dir down`. `POST /api/publish-kind30382` writes the owner's scores only to this instance's relay, and they reach
+outside relays through the router's `trustedAssertions` preset, so AC-1 covers them.
 
 **Settled with David (2026-12-02):** while local-only is on, uploading streams, syncs and presets go download-only.
 Nothing the owner saved is refused or lost, so turning local-only off restores them as they were. (ngit issue
@@ -60,7 +65,9 @@ None. Relay configuration only.
 - The switch itself, its storage and the browser and server publishers — story 1.
 - `public/kg/`, a stale built SPA bundle that is still served and publishes without asking the policy; the orphaned
   scripts `src/manage/negentropySync/syncDCoSL.sh` and `src/pipeline/batch/negentropySync.sh`; the unreferenced
-  `setup/strfry-router-tapestry.config`; and the bare-metal systemd router config `setup/strfry-router-install.config`.
+  `setup/strfry-router-tapestry.config`; the bare-metal systemd router config `setup/strfry-router-install.config`; and
+  `src/algos/nip85/publish_nip85_30382.js`, which sends to outside relays without asking but is reached only through
+  `publishNip85_deprecating.sh`, which nothing calls (found in story 1's review).
   Each gets an `OPEN.md` row: remove or gate them in their own change.
 - Changing which relays the presets name, or their default directions.
 
