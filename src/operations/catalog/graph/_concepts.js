@@ -452,11 +452,11 @@ async function ownConcepts(read) {
   return groupBy(rows).map(headerOf);
 }
 
-/** C8b: the headers with these tapestryKeys, by any author. */
+/** C8b: the headers with these tapestryKeys, by any author. It names TapestryNode, whose rule tapestry_key indexes the keys (BIBLE §6). */
 async function headersByKey(read, keys) {
   if (!keys.length) return [];
   const rows = await read(
-    `MATCH (h)
+    `MATCH (h:TapestryNode)
      WHERE h.tapestryKey IN $keys
      OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
      WHERE t.type IN ${HEADER_TAGS}

@@ -45,7 +45,7 @@ module.exports = {
     const { from, to, type } = inputs;
     await N.requireNodes(ctx.tx, [['from', from], ['to', to]]);
     // `type` matched TYPE_PATTERN and passed the guard, so it is a plain name the graph declares.
-    const { counters } = await ctx.tx.run(
+    const { counters, rows } = await ctx.tx.run(
       `MATCH (a:TapestryNode {tapestryKey: $from}) WHERE NOT a:GraphChange
        MATCH (b:TapestryNode {tapestryKey: $to}) WHERE NOT b:GraphChange
        MERGE (a)-[r:\`${type}\`]->(b)
@@ -53,6 +53,8 @@ module.exports = {
       { from, to },
     );
     const added = counters.relationshipsCreated > 0;
+    // It made none and found none: another write deleted a node since it was found.
+    if (!added) await N.requireLink(ctx.tx, rows, [['from', from], ['to', to]]);
     return {
       data: { relationship: { type, from, to }, outcome: added ? 'added' : 'already-there' },
       changes: added ? [{ change: 'relationship-added', type, from, to }] : [],

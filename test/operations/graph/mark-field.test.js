@@ -411,7 +411,27 @@ test('MF16: marking a field no element gives a value for records field-marked al
   assert(S.entriesOf(g).some((e) => e.tapestryKey === d.change.id), 'its entry is kept');
 });
 
-if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+test('MF17: a property node or the first set deleted just before the mark is made fails, and never answers already-marked; nothing is recorded', () => {
+  needDecl();
+  for (const what of ['property node', 'first set']) {
+    const dir = tmp('mark-field-gone-');
+    const seed = FG.seedFields({});
+    const file = seed.file(dir);
+    const s = S.readState(file);
+    const k = seed.keys;
+    const gone = what === 'property node' ? k.dogProp.breed : s.nodes.find((n) => /the-set-of-neo4j-properties-that-are-also-fields$/.test(n.props.uuid || '')).props.tapestryKey;
+    s.failures = { ...(s.failures || {}), vanishBeforeMerge: { key: gone } };
+    require('fs').writeFileSync(file, JSON.stringify(s));
+    const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [post('gone', 'owner', { concept: k.dog, field: 'breed' })] }] }, { dir }));
+    const x = a.req('gone');
+    const after = S.readState(file);
+    assert((after.log || []).some((e) => e.call === 'vanishBeforeMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
+    assert(x.status === 500 && !(x.body && x.body.data), `the ${what} is gone: it fails, as it does when one goes missing after its guard; got ${x.status} ${show(x.body).slice(0, 300)}`);
+    assert(S.entriesOf(after).length === S.entriesOf(s).length, 'nothing recorded');
+  }
+});
 
 module.exports = { run };
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
 void crypto;

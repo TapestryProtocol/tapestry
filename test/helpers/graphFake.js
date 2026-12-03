@@ -119,6 +119,11 @@
  * keeps it, as failures.meanwhile's does; the log gets { call: 'beforeRelDelete' } just before the statement. It fires
  * once, and throws, naming the key, when one of its ends names no node.
  *
+ * Story graph-operations-first-slice #52 (its test plan) adds failures.vanishBeforeMerge { key }: another write deletes
+ * the node keyed `key`, with the tags only it has, and commits just before this transaction's first MERGE of a
+ * relationship, whose MATCH then finds no node. It changes the committed graph and this transaction's alike, so a
+ * rollback keeps it; the log gets { call: 'vanishBeforeMerge', key } just before the statement. It fires once.
+ *
  * Story graph-operations-first-slice #19 (its test plan; ADR graph-operations-first-slice/0019 Decisions 1, 5 and 7)
  * adds ENUMERATES to the types a read over paths may walk, so graph enumerate's and unenumerate's reads of the link
  * into a property, and the rule enumerated-value-allowed's read of a concept's enumerated properties, run. A read that
@@ -737,8 +742,18 @@ function fakeGraph(stateFile) {
         otherWrite([committed, s], f);
         log.splice(log.length - 1, 0, { call: 'beforeRelDelete' });
       };
+      // failures.vanishBeforeMerge (story graph-operations-first-slice #52): another write deletes a node just before
+      // this transaction's first relationship MERGE.
+      const vanishBeforeMerge = (e) => {
+        const f = committed.failures && committed.failures.vanishBeforeMerge;
+        if (!f || e.kind !== 'merge') return;
+        delete committed.failures.vanishBeforeMerge;
+        if (s.failures) delete s.failures.vanishBeforeMerge;
+        for (const st of [committed, s]) vanish(st, f);
+        log.splice(log.length - 1, 0, { call: 'vanishBeforeMerge', key: f.key });
+      };
       const tx = {
-        async run(cypher, params) { const e = entryOf('tx.run', cypher, params); log.push(e); first(); meanwhile(e); beforeRelDelete(e); if (KIND(cypher) === 'detach') shrink(); return exec(s, cypher, params, { write: true }); },
+        async run(cypher, params) { const e = entryOf('tx.run', cypher, params); log.push(e); first(); meanwhile(e); vanishBeforeMerge(e); beforeRelDelete(e); if (KIND(cypher) === 'detach') shrink(); return exec(s, cypher, params, { write: true }); },
         async read(cypher, params) { log.push({ call: 'tx.read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) }); first(); return exec(s, cypher, params).rows; },
       };
       try {
