@@ -97,6 +97,16 @@ Module._resolveFilename = function (request, ...rest) {
   if (typeof request === 'string' && request.startsWith(PREFIX)) request = path.join(ROOT, request.slice(PREFIX.length));
   return orig.call(this, request, ...rest);
 };
+// The PUT re-applies the router after it answers (ADR publish-switch/0002 § 2). Where the router's files exist (the
+// container, a bare-metal install) the real module would rewrite its config and restart it under this test's policy,
+// so it is replaced by a recorder here (ADR publish-switch/0002 Amendment 1 item 2).
+const routerId = require.resolve(path.join(ROOT, 'src/api/strfry/routerConfig.js'));
+const routerStub = new Module(routerId, module); routerStub.filename = routerId; routerStub.loaded = true;
+let reapplied = 0;
+routerStub.exports = new Proxy({ applyPublishPolicy: async () => { reapplied += 1; return { applied: 'stub' }; } }, {
+  get: (t, k) => (k in t ? t[k] : () => { throw new Error('the router stub has no ' + String(k)); }),
+});
+require.cache[routerId] = routerStub;
 const file = process.env.TAPESTRY_SETTINGS_PATH;
 const read = () => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
 const mockRes = () => { const r = { statusCode: 200, body: undefined }; r.status = (c) => { r.statusCode = c; return r; }; r.json = (b) => { r.body = b; return r; }; return r; };
@@ -111,14 +121,17 @@ const out = { results: [], error: null };
       else if (s.op === 'put') {
         if (typeof pp.handlePutPublishPolicy !== 'function') { out.results.push({ missing: 'handlePutPublishPolicy' }); continue; }
         const before = read(); const res = mockRes();
+        const was = reapplied;
         await pp.handlePutPublishPolicy({ method: 'PUT', body: s.body, session: {}, headers: {} }, res);
-        out.results.push({ status: res.statusCode, body: res.body === undefined ? null : res.body, before, after: read() });
+        await new Promise((r) => setTimeout(r, 20));
+        out.results.push({ status: res.statusCode, body: res.body === undefined ? null : res.body, before, after: read(), reapplied: reapplied - was });
       }
       else if (s.op === 'write') fs.writeFileSync(file, s.content);
       else if (s.op === 'dlist') out.results.push(require(path.join(ROOT, 'src/api/dlist-curation')).isLocalOnly());
       else throw new Error('unknown op ' + s.op);
     }
   } catch (e) { out.error = String((e && e.stack) || e); }
+  out.realRouterLoaded = require.cache[routerId] !== routerStub;
   process.stdout.write('\\n@@RESULT@@' + JSON.stringify(out));
 })();
 `;
@@ -143,6 +156,7 @@ function runChild({ env, conf = null, settings = null, steps }) {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp */ }
   assert(data, `the child produced no result (status ${child.status}; stderr: ${String(child.stderr || '').slice(0, 400)})`);
   assert(!data.error, `the child threw: ${String(data.error).slice(0, 600)}`);
+  assert(data.realRouterLoaded === false, 'the real src/api/strfry/routerConfig.js was loaded in place of the stub; this suite must never reach the running router');
   return data.results;
 }
 
@@ -292,6 +306,14 @@ test('E5: a PUT while settings.json cannot be parsed is a 500 and leaves the fil
   assert(x.status === 500 && b.success === false && b.code === 'settings-unreadable' && b.error === UNREADABLE,
     `expected 500 { success: false, code: "settings-unreadable", error: ${show(UNREADABLE)} }, got ${x.status} ${show(x.body)}`);
   assert(x.after === x.before, `the unreadable file must not be overwritten; it became ${x.after}`);
+});
+
+test('E6: each successful PUT reaches the router re-apply once and a refused PUT never does, through this suite\'s stub, so the suite never touches the running router (ADR publish-switch/0002 § 2, Amendment 1 item 2)', async () => {
+  const on = runChild({ env: 'true', settings: { adminPubkeys: [ADMIN] }, steps: [{ op: 'put', body: { allowExternalPublish: true } }, { op: 'put', body: { allowExternalPublish: false } }, { op: 'put', body: { allowExternalPublish: 'true' } }] });
+  const [bad] = runChild({ env: 'false', settings: '{"adminPubkeys": ["ad', steps: [{ op: 'put', body: { allowExternalPublish: true } }] });
+  const got = [...on, bad].map((x) => ({ status: x.status, reapplied: x.reapplied }));
+  const want = [{ status: 200, reapplied: 1 }, { status: 200, reapplied: 1 }, { status: 400, reapplied: 0 }, { status: 500, reapplied: 0 }];
+  assert(show(got) === show(want), `expected ${show(want)}, got ${show(got)}`);
 });
 
 /* ───────────────────────── A — who may PUT ───────────────────────── */

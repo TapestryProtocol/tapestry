@@ -192,7 +192,7 @@ const dirOf = (args) => { const i = args.indexOf('--dir'); return i < 0 ? null :
         const res = mockRes();
         handlers['GET /api/strfry/negentropy-sync/stream']({ query: { relay: s.relay, dir: s.dir, filter: JSON.stringify({ kinds: [1] }) }, localTrusted: true, session: {}, on() {} }, res);
         await res.finished();
-        out.results.push({ status: res.statusCode, body: res.body === undefined ? null : res.body, sse: res.chunks.join(''), spawned: spawns.slice(before).map((x) => ({ dir: dirOf(x.args), relay: x.args[1] })) });
+        out.results.push({ status: res.statusCode, body: res.body === undefined ? null : res.body, sse: res.chunks.join(''), ended: res.ended, contentType: res.headers['Content-Type'] || null, spawned: spawns.slice(before).map((x) => ({ dir: dirOf(x.args), relay: x.args[1] })) });
       } else if (s.op === 'run') {
         let result; let threw = null;
         try { result = await ns.runStrfrySync(s.relay, s.dir, { kinds: [1] }, { timeoutMs: 3000 }); } catch (e) { threw = String(e && e.message); }
@@ -410,15 +410,21 @@ test('S2: an up sync from the Relays page doesn\'t run while local-only, answers
   assert(wrong.length === 0, wrong.join(NL));
 });
 
-test('S3: the streaming sync obeys too — both runs download-only and its start event says so; up answers 409 before any event (AC-3, ADR § 3)', () => {
-  const [both, up] = runChild(CHILD_SYNC, { settings: LOCAL_ONLY, steps: [{ op: 'stream', relay: 'wss://s3a.example', dir: 'both' }, { op: 'stream', relay: 'wss://s3b.example', dir: 'up' }] });
+test('S3: the streaming sync obeys too — both runs download-only and its start event says so; up streams one skipped event with the reason, then ends (AC-3, ADR § 3, Amendment 1 item 1)', () => {
+  const [both, up, status] = runChild(CHILD_SYNC, { settings: LOCAL_ONLY, steps: [{ op: 'stream', relay: 'wss://s3a.example', dir: 'both' }, { op: 'stream', relay: 'wss://s3b.example', dir: 'up' }, { op: 'status' }] });
   const wrong = [];
   if (show(both.spawned.map((x) => x.dir)) !== show(['down'])) wrong.push(`both: strfry must run with --dir down; it ran ${show(both.spawned)}`);
   const start = (both.sse.match(/event: start\ndata: (.*)\n/) || [])[1];
   let startData = null; try { startData = JSON.parse(start); } catch { /* reported */ }
   if (!startData || startData.downloadOnly !== true || startData.note !== SYNC_NOTE) wrong.push(`both: the start event must carry downloadOnly: true and note ${show(SYNC_NOTE)}; it was ${show(start)}`);
   if (up.spawned.length !== 0) wrong.push(`up: strfry must not run; it ran ${show(up.spawned)}`);
-  if (up.status !== 409 || !up.body || up.body.code !== 'local-only' || up.body.error !== SYNC_SKIP || up.sse) wrong.push(`up: expected 409 { success: false, code: "local-only", error: ${show(SYNC_SKIP)} } and no SSE; got ${up.status} ${show(up.body)} sse ${show(up.sse)}`);
+  // An EventSource can't read a non-200 body, so the skip travels as an event on a 200 stream (Amendment 1 item 1).
+  const want = { success: false, code: 'local-only', error: SYNC_SKIP };
+  const events = [...String(up.sse || '').matchAll(/event: (\w+)\ndata: (.*)\n/g)].map((m) => ({ event: m[1], data: m[2] }));
+  if (up.status !== 200 || !String(up.contentType || '').includes('text/event-stream')) wrong.push(`up: expected a 200 text/event-stream answer; got ${up.status} ${show(up.contentType)} body ${show(up.body)}`);
+  if (events.length !== 1 || events[0].event !== 'skipped' || events[0].data !== show(want)) wrong.push(`up: expected exactly one event, skipped, with data ${show(want)}; got ${show(events)}`);
+  if (!up.ended) wrong.push('up: the response must end after the skipped event');
+  if (status.body && status.body.active) wrong.push(`up: the sync slot must stay free; status answered ${show(status.body)}`);
   assert(wrong.length === 0, wrong.join(NL));
 });
 
@@ -575,10 +581,17 @@ test('U2: RelaySettings hands localOnly to the router and sync sections, which s
 
 /* ───────────────────────── O — the docs ───────────────────────── */
 
-test('O1: the API docs describe pausedByLocalOnly, downloadOnly, the local-only skip and the kind-10040 answers (ADR Implementation notes)', () => {
+test('O1: the API docs describe pausedByLocalOnly, downloadOnly, the local-only skip as the stream\'s skipped event, and the kind-10040 answers (ADR Implementation notes, Amendment 1 item 1)', () => {
   const doc = safeRead(OPENAPI);
   const missing = ['pausedByLocalOnly', 'downloadOnly', 'local-only', 'localOnly'].filter((w) => !doc.includes(w));
   assert(missing.length === 0, `openapi.yaml must mention ${missing.map(show).join(', ')}`);
+  const at = doc.indexOf('/api/strfry/negentropy-sync/stream:');
+  const next = doc.slice(at + 1).search(/\n  \/api\//);
+  const route = at < 0 ? '' : doc.slice(at, next < 0 ? undefined : at + 1 + next);
+  assert(route, 'openapi.yaml must document /api/strfry/negentropy-sync/stream');
+  assert(/`skipped`|event: skipped|skipped event/.test(route), 'the stream route must document the skipped event an up sync sends while local-only');
+  const conflict = (route.match(/'409':[\s\S]*?(?=\n        '\d{3}':|$)/) || [''])[0];
+  assert(!/local-only/.test(conflict), `the stream's 409 must no longer name local-only; it reads ${show(conflict.trim().slice(0, 300))}`);
 });
 
 test('O2: the operator docs no longer say the router, syncs and kind-10040 routes ignore the switch, and say uploads run download-only (ADR Consequences)', () => {

@@ -134,3 +134,44 @@ publish-switch-uploads.spec.js (story-1 build on :4179): 4 failed, 1 passed
   X1, X2, X4  no role="status" note with the paused copy (the rows and presets rendered)
   PASS X3 — the negative case (no note, no badge) holds today, as it must after
 ```
+
+## Round 2 (ADR Amendment 1, after review round 1)
+
+**Changed tests**
+- **S3:** the `up` stream now expects:
+  - `200 text/event-stream`;
+  - exactly one `skipped` event whose data is `{ success: false, code: "local-only", error: LOCAL_ONLY_SYNC_SKIP }`;
+  - the response ended;
+  - no spawn;
+  - a free sync slot.
+
+  The `both` half is unchanged. The child's stream result now records `ended` and `contentType`.
+- **O1:** it also expects the stream route in openapi.yaml to document the `skipped` event, and its `409` no longer to
+  name `local-only`.
+- **X5 (new, browser):**
+  - Setup: while local-only, load `presetUp` into the sync form and press Start. The stream is mocked to send the
+    `skipped` event.
+  - The page shows `LOCAL_ONLY_SYNC_SKIP` and the form is idle again.
+  - After 4 s, longer than EventSource's reconnect delay, the stream was still requested only once. This shows the page
+    closed it rather than let the browser reconnect.
+- **`publish-switch-owner` (story 1's suite, the Tester's lane per Amendment 1 item 2):**
+  - its child replaces `src/api/strfry/routerConfig.js` with a recorder in `require.cache` before anything loads;
+  - every scenario asserts that the real module was never loaded;
+  - **E6 (new):** each successful PUT reaches the recorder once, and a refused PUT (400, 500) never does.
+
+**Verification** (on `f9f9f329c`, before the round-2 implementation)
+```
+publish-switch-uploads: 22 passed, 2 failed
+  FAIL  S3   up: expected a 200 text/event-stream answer; got 409 … body {"success":false,"code":"local-only",…}; no events
+  FAIL  O1   the stream route must document the skipped event an up sync sends while local-only
+publish-switch-uploads.spec.js: 5 passed, 1 failed
+  FAIL  X5   the skip message reaches the page — not found (the preset loaded with ⬆️ Upload only, Start pressed, the form
+             back to idle with no message: the round-1 defect)
+publish-switch-owner: 30 passed, 0 failed
+  E6 passes at once: the stub is itself the fix.
+```
+
+**Checking the fix**
+- Re-running the reviewer's container simulation (a preload that fakes `/var/lib/brainstorm/router-state.json` and
+  `supervisorctl`) logs no config write and no restart.
+- With the stub line removed, the suite fails 12 tests.

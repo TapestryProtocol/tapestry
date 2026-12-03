@@ -13,6 +13,7 @@ const { test, expect } = require('@playwright/test');
  *   X2 — local-only: the sync section says so too; each enabled uploading preset says so.               [AC-5]
  *   X3 — outside allowed: neither section shows the note or a badge.                                     [AC-5]
  *   X4 — turning the switch off shows the note on the router section without a reload.                  [AC-5, ADR § 5]
+ *   X5 — starting an up sync while local-only shows the server's skip message from the stream.          [AC-3, AC-5, Amendment 1 item 1]
  *
  * Hermetic by construction: every /api route is mocked and WebSockets are closed. Prerequisites as in
  * publish-switch.spec.js: BRAINSTORM_SERVER_ACCESSIBLE=true and BRAINSTORM_BASE_URL → a server for the BUILT UI;
@@ -31,6 +32,8 @@ const UPLOADS_PAUSED = 'Uploads are paused while this instance publishes to its 
 const DOWNLOAD_ONLY_BADGE = 'download-only for now';
 const PAUSED_BADGE = 'paused for now';
 const LABEL = 'Publish to outside relays';
+// The server's skip copy (ADR § 5, LOCAL_ONLY_SYNC_SKIP), carried by the stream's skipped event (Amendment 1 item 1).
+const SYNC_SKIP = 'Not run: this instance publishes to its own relay only, so nothing is uploaded.';
 
 const stream = (name, dir, enabled = true) => ({
   name, description: '', dir, filter: { kinds: [1], limit: 0 }, urls: [`wss://${name.toLowerCase()}.example`], pluginDown: '', pluginUp: '', enabled,
@@ -169,5 +172,23 @@ test.describe('Uploads pause while local-only (publish-switch #2)', () => {
     await page.getByRole('alert').getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(pausedNote(page)).toBeVisible();
     await expect(streamRow(page, 'bothStream')).toContainText(DOWNLOAD_ONLY_BADGE);
+  });
+
+  test('X5: starting an up sync while local-only shows the server\'s skip message from the stream, and the form stops running (AC-3, AC-5, Amendment 1 item 1)', async ({ page }) => {
+    await mock(page, { policy: { allowExternalPublish: false, source: 'owner' } });
+    let streams = 0;
+    await page.route('**/api/strfry/negentropy-sync/stream**', (r) => {
+      streams += 1;
+      const data = JSON.stringify({ success: false, code: 'local-only', error: SYNC_SKIP });
+      return r.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }, body: `event: skipped\ndata: ${data}\n\n` });
+    });
+    await openRelays(page);
+    await openSync(page);
+    await presetRow(page, 'presetUp').getByRole('button', { name: /Load/ }).click();
+    await page.getByRole('button', { name: /Start Negentropy Sync/ }).click();
+    await expect(page.getByText(SYNC_SKIP).first(), 'the skip message reaches the page').toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: /Start Negentropy Sync/ }), 'the form is no longer running').toBeVisible();
+    await page.waitForTimeout(4000); // longer than EventSource's default reconnect delay
+    expect(streams, 'the page closes the stream on skipped, so the browser does not reconnect and ask again').toBe(1);
   });
 });
