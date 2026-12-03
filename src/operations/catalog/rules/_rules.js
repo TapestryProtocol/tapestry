@@ -10,6 +10,11 @@
  *   findingsIn(read, scope, rules)  each rule's scan, then its violations → { judged, findings: [{ rule, finding }],
  *                                   notJudged }, by the node's tapestryKey, then by rule, then by id; an entry marked
  *                                   unjudged is counted in notJudged, not found (ADR 0047 Decision 5)
+ *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
+ *                                   [{ number, name, status }] (story graph-operations-first-slice #50, ADR
+ *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them
+ *   coverageOf({ ran, book, loaded, problems })  which of them didn't run, and why → { notRun, known }
+ *   completeOf(coverage, notJudged) whether every rule ran and judged everything it counted
  *   idOf(rule, finding)             a finding's id, `<rule>:<node>:<12 hex>` (Decision 3)
  *   parseId(text)                   { rule, node, digest }, or unknown-violation
  *   answerOf(rule, finding)         a finding as check answers it
@@ -19,6 +24,8 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { refusal } = require('../../refusal');
 const { loadRules } = require('../../rules');
 const N = require('../graph/_nodes');
@@ -109,6 +116,61 @@ async function findingsIn(read, scope, rules) {
   const notJudged = [...tally.values()].sort((a, b) => byKey(a.rule, b.rule) || byKey(a.why, b.why));
   return { judged, findings, notJudged };
 }
+
+// ── what a check didn't run (ADR graph-operations-first-slice/0050) ──
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const RULE_FILE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.json$/;
+
+/** The rules a folder of graph-rule element files holds, by file name; a file that can't be read gives its name alone. */
+function readBook(dir) {
+  let files;
+  try { files = fs.readdirSync(dir); } catch { return []; }
+  return files.filter((f) => RULE_FILE.test(f)).sort(byKey).map((f) => {
+    const named = { number: null, name: f.slice(0, -'.json'.length), status: null };
+    let item;
+    try { item = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).graphRule; } catch { return named; }
+    if (!isObject(item)) return named;
+    return {
+      number: Number.isInteger(item.number) ? item.number : null,
+      name: typeof item.name === 'string' && item.name ? item.name : named.name,
+      status: typeof item.status === 'string' ? item.status : null,
+    };
+  });
+}
+
+let book = null;
+/** The rulebook's rules, as the firmware this instance runs holds them, read once. */
+function rulebook() {
+  if (!book) {
+    const { firmwareDir } = require('../../../api/normalize/firmware');
+    const read = readBook(path.join(firmwareDir(), 'concepts', 'graph-rule', 'elements'));
+    if (!read.length) return read; // not kept: a folder that can't be read now may be later
+    book = read;
+  }
+  return book;
+}
+
+/**
+ * Which rules a check didn't run, and why → { notRun: [{ rule, number, why }], known }: those of the book, retired ones
+ * left out, and any the code holds beside them. By number, those with none last, then by name. `known` is false when the
+ * book gave no rule.
+ */
+function coverageOf({ ran, book: rules, loaded, problems }) {
+  const numbers = new Map(rules.filter((r) => r.status !== 'retired').map((r) => [r.name, r.number]));
+  const retired = new Set(rules.filter((r) => r.status === 'retired').map((r) => r.name));
+  const failed = new Set(problems.map((p) => path.basename(String(p.file), '.js')));
+  const code = new Map(loaded.map((r) => [r.name, r]));
+  const names = [...new Set([...numbers.keys(), ...code.keys(), ...failed])].filter((n) => !retired.has(n) && !ran.includes(n));
+  const whyOf = (n) => (failed.has(n) ? 'not-loaded' : !code.has(n) ? 'no-code' : typeof code.get(n).scan !== 'function' ? 'no-scan' : 'not-asked');
+  const numberOf = (n) => (Number.isInteger(numbers.get(n)) ? numbers.get(n) : null);
+  const rank = (n) => (numberOf(n) === null ? Infinity : numberOf(n));
+  names.sort((a, b) => (rank(a) === rank(b) ? byKey(a, b) : rank(a) - rank(b)));
+  return { notRun: names.map((rule) => ({ rule, number: numberOf(rule), why: whyOf(rule) })), known: rules.length > 0 };
+}
+
+/** Whether every rule ran, and judged everything it counted. */
+const completeOf = ({ notRun, known }, notJudged) => known && notRun.length === 0 && notJudged.length === 0;
+
 const nodeKeyOf = (f) => (f && f.node && typeof f.node.tapestryKey === 'string' ? f.node.tapestryKey : (f && f.item && f.item.node) || '');
 
 /**
@@ -181,8 +243,19 @@ const NOT_JUDGED = Object.freeze({
   },
 });
 
+/** One rule a check didn't run (ADR graph-operations-first-slice/0050). */
+const NOT_RUN = Object.freeze({
+  type: 'object',
+  required: ['rule', 'number', 'why'],
+  properties: {
+    rule: { type: 'string', description: "The rule's name" },
+    number: { type: 'integer', nullable: true, description: "Its number in the rulebook; null when that isn't known" },
+    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: the check can't run it yet; no-code: the rulebook has it and no code does; not-loaded: its code failed to load; not-asked: the call named other rules" },
+  },
+});
+
 module.exports = {
-  SCOPE_INPUT, RULES_INPUT, FINDING, NOT_JUDGED,
+  SCOPE_INPUT, RULES_INPUT, FINDING, NOT_JUDGED, NOT_RUN,
   UNKNOWN_SCOPE, UNKNOWN_RULE, NOT_CHECKABLE, UNKNOWN_VIOLATION, CHANGED_SINCE_CHECK, BAD_TARGET, FIRMWARE_CONCEPT,
-  scopeOf, rulesNamed, findingsIn, idOf, parseId, answerOf, nodeKeyOf,
+  scopeOf, rulesNamed, findingsIn, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf, nodeKeyOf,
 };

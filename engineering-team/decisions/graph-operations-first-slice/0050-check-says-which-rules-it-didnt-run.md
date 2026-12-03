@@ -28,14 +28,14 @@ ADR 0041 pictured list-rules reading them. *Cons:* They are as old as the last r
 We chose **Option A**.
 
 1. **`rulebook()`** (`src/operations/catalog/rules/_rules.js`) reads the element files of the active firmware (`firmware.firmwareDir()`), once for each process → `[{ number, name, status }]`. A file whose JSON can't be read is there by its file's name, with no number. A folder that can't be read gives `[]`.
-2. **`coverageOf({ ran, named, book, loaded, problems })`** is pure → `{ notRun, known }`. The rules it counts are those of the book, retired ones left out, and any the code holds that the book doesn't. For each that didn't run:
+2. **`coverageOf({ ran, book, loaded, problems })`** is pure → `{ notRun, known }`. The rules it counts are those of the book, retired ones left out, and any the code holds that the book doesn't. For each that didn't run:
    - `not-loaded`, when its file is among the loader's problems;
    - `no-code`, when the code doesn't hold it;
    - `no-scan`, when its code declares no scan;
    - `not-asked`, otherwise: the call named other rules.
 
    By number, those with none last, then by name. `known` is false when the book gave no rule.
-3. **The answer gains** `notRun: [{ rule, number, why }]` and `complete`, both required. `complete` is true when `known` is true and `notRun` and `notJudged` are empty. Both are the same on every page.
+3. **`completeOf(coverage, notJudged)`** is pure too. **The answer gains** `notRun: [{ rule, number, why }]` and `complete`, both required. `complete` is true when `known` is true and `notRun` and `notJudged` are empty. Both are the same on every page.
 4. **Nothing else changes:** which rules run, the findings, the cursor and its fingerprint, the refusals, `rules repair` and `lifecycle seed-firmware`.
 
 ## Consequences
