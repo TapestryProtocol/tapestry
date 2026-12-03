@@ -96,8 +96,8 @@ TapestryProtocol/tapestry#244)
 
 ## 6. Carry-forward register
 
-- [ ] The owner's outside-publishing switch in a brain's Settings → Relays, and the router and syncs obeying it — Loom
-  G6.7 (§4 #3; story 2 Out of scope). Both stories passed review on branch `G6.7-owner-publish-switch` (2026-12-03); its book is closing; not yet on `staging`.
+- [x] The owner's outside-publishing switch in a brain's Settings → Relays, and the router and syncs obeying it — Loom
+  G6.7 (§4 #3; story 2 Out of scope). Shipped to `staging` in TapestryProtocol/tapestry#249 (merged 2026-12-03), after this book closed.
 - [ ] A shared pre-built starting point, to bring a first launch under the original three minutes (§4 #1).
 - [ ] Making a brain's contents private (§4 #5; story 1 Out of scope).
 - [ ] Story 1's other out-of-scope items: the MCP-or-CLI question for agents, the social switch, a second backend,

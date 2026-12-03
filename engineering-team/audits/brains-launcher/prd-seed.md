@@ -62,7 +62,7 @@ offering for people outside the team. Much of the carry-forward (privacy, backup
 ## 6. Carry-forward & open questions
 
 From audit §6:
-- The owner's outside-publishing switch in a brain's own Settings (Loom G6.7: both stories passed review on branch `G6.7-owner-publish-switch`, 2026-12-03; not yet on `staging`).
+- The owner's outside-publishing switch in a brain's own Settings (Loom G6.7: shipped to `staging` in TapestryProtocol/tapestry#249, 2026-12-03).
 - A faster first launch through a shared pre-built starting point.
 - Private brains.
 - Backups and monitoring; a page for stopped brains; per-brain version pinning; editing the allowlist from the page; a
