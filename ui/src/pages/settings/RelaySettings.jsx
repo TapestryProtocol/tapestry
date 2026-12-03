@@ -3,6 +3,7 @@ import AddOrEditEntryModal from './scheduledTasks/AddOrEditEntryModal.jsx';
 import { validateTagLetter, parseTagValues, mergeTagFilter, tagFiltersFromFilter, applyTagFilters } from '../../utils/tagFilterValidation';
 import { formatTimeToFire, deriveNextTaskLine } from '../../utils/nextTaskCountdown';
 import TaggingPipelinePanel from './taggingPipeline/TaggingPipelinePanel.jsx';
+import PublishOutsideSwitch from './PublishOutsideSwitch';
 
 const RELAY_GROUPS = [
   { key: 'aProfileRelays', label: 'Profile Relays', hint: 'Kind 0 profiles (purplepag.es, etc.)', restart: false },
@@ -2296,6 +2297,8 @@ export default function RelaySettings({ settings, defaults, overrides, onSave, o
 
   return (
     <>
+      {/* The owner's switch sits above the tabs, so it shows on every one of them (ADR publish-switch/0001 § 3). */}
+      <PublishOutsideSwitch />
       <div className="tab-bar" style={{ marginBottom: '1rem' }}>
         {RELAY_TABS.map(tab => (
           <button

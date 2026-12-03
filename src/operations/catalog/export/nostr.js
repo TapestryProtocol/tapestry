@@ -341,7 +341,7 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
         const toSend = [];
         for (const b of inOrder) {
           const a = answers.get(b.entry.key);
-          if (localOnly) a.set(r, { status: 'not-sent', reason: 'this instance publishes to its own relay only (BRAINSTORM_PUBLISH_LOCAL_ONLY is true), so nothing goes to an outside relay' });
+          if (localOnly) a.set(r, { status: 'not-sent', reason: 'this instance is set to publish to its own relay only, so nothing goes to an outside relay' });
           else if (!holds(b)) a.set(r, { status: 'not-sent', reason: "the instance's own relay doesn't hold this letter, so it isn't sent anywhere else" });
           else if (b.outcome === 'unchanged' && b.entry.sentTo.includes(r)) a.set(r, { status: 'held', reason: null });
           else toSend.push(b);

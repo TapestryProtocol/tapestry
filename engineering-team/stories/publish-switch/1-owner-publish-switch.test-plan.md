@@ -114,3 +114,21 @@ publish-switch.spec.js (worktree build served on :4179): 8 failed
   W0  the bundle served by http://localhost:4179 lacks the switch's copy
   W1–W7  the switch is on the Relays page — element(s) not found (the page rendered "⚙️ Settings" with its Relays tabs)
 ```
+
+## Implementation notes (Phase 4)
+
+**After implementation:** `publish-switch-owner` 29 passed, 0 failed; `global-publish-gate` 8 passed, 0 failed; `publish-switch.spec.js` 8 passed against the worktree build on :4179.
+
+The full gate turned up four places where an older suite depended on what this story changes. Each was adjusted without loosening what it checks:
+
+- **The `TAPESTRY_SETTINGS_PATH` pin** (global-publish-gate, assistant-publish-relays, assistant-duty-menu-check, assistant-setup-state) was set when the file loaded. The registry refuses that: a suite may change `process.env` only inside `run()`, and must restore it. The pin now runs at the top of `run()` and is restored in a `finally`. None of the four loads `src/config/settings.js` at file load, so the path is still fixed before the settings module reads it.
+- **honest-publish-reporting B1–B5** drove the real `publishToRelays` with no answer for `/api/publish-policy`. They passed only because the old gate failed open, and Node's relative `fetch` threw. Their harness now answers the policy as open (`allowExternalPublish: true`) and hands every other fetch to the real one. G1 still answers false in its own process.
+- **tagging-pipeline-panel-source PS8** was the tagging-pipeline story's scope guard: RelaySettings may gain only the panel's import. It now also allows `./PublishOutsideSwitch`, with a note citing ADR § 3.
+- **openapi-known-gaps.json** listed `GET /api/publish-policy` as undocumented. It is documented now, so openapi-coverage C3 required the line to go.
+
+**Full-gate failures that are not this story's:**
+- The `operations/export/*` suites: `micromark` is missing from this worktree's node_modules.
+- `router-stream-limit-on-connect` (environmental, per the known nine).
+- The live-stack suites: deploy-safety-status H5, relationship-primitives, event-less-create-set, firmware-concept-elements-sets, the goal/proposal/signal suites, trusted-dictionary, tl-publication-from-pins-publish. These run against the container, which serves the main checkout, not this worktree.
+- tag-detail-curated-view-and-pin-polish AC-7: a `styles.css` opacity pattern; this story does not touch `styles.css`.
+- nip51-list-export-from-pins-publish failed once under full-gate load and passes alone (11/11).

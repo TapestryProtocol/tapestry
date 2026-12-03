@@ -69,6 +69,16 @@ const OWNER_ONLY_REFUSALS = {
 };
 const OWNER_ONLY_KEYS = Object.keys(OWNER_ONLY_REFUSALS);
 
+// Keys these general routes never write, for anyone: each has a route of its own that checks and reacts to the change.
+// - publishPolicy (ADR publish-switch/0001 § 2): PUT /api/publish-policy, owner-only in the route table.
+const OWN_ROUTE_REFUSALS = {
+  publishPolicy: 'Change publishing to outside relays on Settings → Relays.',
+};
+
+function ownRouteKeyIn(keys) {
+  return keys.find((key) => Object.prototype.hasOwnProperty.call(OWN_ROUTE_REFUSALS, key));
+}
+
 function mayChangeOwnerOnlySetting(req) {
   if (req.localTrusted) return true;
   const { getOwnerPubkey } = require('../../utils/config');
@@ -121,6 +131,10 @@ function handleUpdateSettings(req, res) {
     const patch = req.body;
     if (!patch || typeof patch !== 'object') {
       return res.status(400).json({ success: false, error: 'Request body must be a JSON object' });
+    }
+    const ownRoute = ownRouteKeyIn(Object.keys(patch));
+    if (ownRoute) {
+      return res.status(403).json({ success: false, error: OWN_ROUTE_REFUSALS[ownRoute] });
     }
     const ownerOnly = OWNER_ONLY_KEYS.find((key) => Object.prototype.hasOwnProperty.call(patch, key));
     if (ownerOnly && !mayChangeOwnerOnlySetting(req)) {
@@ -175,6 +189,9 @@ function handleResetSetting(req, res) {
       return res.status(400).json({ success: false, error: 'keyPath required' });
     }
     const top = String(keyPath).split('.')[0];
+    if (ownRouteKeyIn([top])) {
+      return res.status(403).json({ success: false, error: OWN_ROUTE_REFUSALS[top] });
+    }
     if (OWNER_ONLY_KEYS.includes(top) && !mayChangeOwnerOnlySetting(req)) {
       return refuseOwnerOnlyChange(res, top);
     }

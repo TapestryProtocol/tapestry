@@ -150,12 +150,25 @@ class FakeRelaySocket {
   close() { this.readyState = 3; }
 }
 
+// The instance's publish policy, as the server would answer it: open. publishToRelays asks /api/publish-policy before
+// every publish and keeps the event here unless the answer says allowExternalPublish: true (ADR publish-switch/0001 § 4,
+// fail-closed; before it the gate failed OPEN, so Node's unanswerable relative fetch let these tests through by accident).
+// Every other fetch goes to the real one. Put back when run() ends.
+const realFetch = global.fetch;
+function openPolicyFetch(url, init) {
+  if (String(url) === '/api/publish-policy') {
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true, allowExternalPublish: true, source: 'owner' }) });
+  }
+  return realFetch(url, init);
+}
+
 let publishToRelays;
 function harness() {
   if (!publishToRelays) {
     require(esmPoolPath()).useWebSocketImplementation(FakeRelaySocket);
     ({ publishToRelays } = require(NOSTR_PUBLISH_JS));
   }
+  global.fetch = openPolicyFetch;
   return publishToRelays;
 }
 
@@ -293,8 +306,7 @@ test('R1 a refused publish leaves no unhandled promise rejection', async () => {
 // ═══ G — the local-only gate is undisturbed ═════════════════════════════════
 
 test('G1 with the local-only guard on, the publish is kept local and no socket is opened', () => {
-  // Own process: isExternalPublishAllowed() caches the policy at module scope, so a gate-on
-  // assertion cannot share a process with the gate-off tests above.
+  // Own process, with its own fetch answering false (the gate-on case), apart from the open policy above.
   const child = `
     global.fetch = async () => ({ ok: true, json: async () => ({ allowExternalPublish: false }) });
     let opened = 0;
@@ -351,6 +363,7 @@ async function run() {
       fail++;
     }
   }
+  global.fetch = realFetch;
   console.log(`\nhonest-publish-reporting: ${pass} passed, ${fail} failed, ${skipped} skipped`);
   return { pass, fail, skipped, failures };
 }

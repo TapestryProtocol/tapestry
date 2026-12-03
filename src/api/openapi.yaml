@@ -4731,6 +4731,62 @@ paths:
                 $ref: '#/components/schemas/SuccessResponse'
 
   # ──────────────────────────────────────────────
+  # Publish policy
+  # ──────────────────────────────────────────────
+  /api/publish-policy:
+    get:
+      tags: [Settings]
+      summary: Whether this instance publishes to outside relays (public)
+      description: >-
+        Public. Read in this order (ADR publish-switch/0001 § 1): a settings file that can't be read means local-only;
+        then the owner's switch in settings.json; then BRAINSTORM_PUBLISH_LOCAL_ONLY in the environment, then in
+        brainstorm.conf, where only the exact string "true" means local-only; otherwise publishing outside.
+      responses:
+        '200':
+          description: The policy and where it comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  allowExternalPublish:
+                    type: boolean
+                  source:
+                    type: string
+                    enum: [owner, configuration, default, unreadable]
+    put:
+      tags: [Settings]
+      summary: Set whether this instance publishes to outside relays (the owner only)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
+        the choice in settings.json, where it wins over the environment and brainstorm.conf. The general settings
+        routes never write it. Answers as GET does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowExternalPublish]
+              additionalProperties: false
+              properties:
+                allowExternalPublish:
+                  type: boolean
+      responses:
+        '200':
+          description: Saved; the policy as GET now answers it
+        '400':
+          description: The body is not exactly { allowExternalPublish true or false } (code bad-request)
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+
+  # ──────────────────────────────────────────────
   # Property
   # ──────────────────────────────────────────────
   /api/property/generate-json-schema:

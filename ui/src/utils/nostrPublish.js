@@ -92,31 +92,33 @@ export async function publishToLocalStrfry(signedEvent, { announce = true } = {}
 }
 
 /**
- * Whether this deployment permits external (non-local) publishing.
+ * Whether this instance lets this publish go to outside relays (ADR publish-switch/0001 § 4, superseding the
+ * fail-open, once-per-page read of event-tagging ADR 0002).
  *
- * The opt-in LOCAL-ONLY guard (event-tagging ADR 0002): a deployment that sets
- * BRAINSTORM_PUBLISH_LOCAL_ONLY=true keeps every publish on the local relay. The
- * default (unset) is external publishing, so existing deployments are unchanged.
+ * The owner can change the policy at any time from Settings → Relays, so it is read afresh on every publish: a page
+ * opened before a change follows it without a reload.
  *
- * FAIL-OPEN: any error / non-200 resolves to `true` (the unset default), so a
- * transient policy-read failure never silently pauses production publishing. The
- * policy is fetched once and cached at module scope.
+ * FAIL-CLOSED: only a 200 whose body says `allowExternalPublish: true` lets an event out. An error, a non-200, a body
+ * that can't be parsed or a missing field keeps the event on this instance: the switch is a promise to the owner.
+ *
+ * @param {{ why?: boolean }} [options] - why: true answers `{ allowed, gate }` instead of a boolean, where `gate` is
+ *   'open', 'local-only' (the server said false) or 'unreadable' (anything else). publishToRelays reports it.
+ * @returns {Promise<boolean|{allowed: boolean, gate: 'open'|'local-only'|'unreadable'}>}
  */
-let _externalPublishAllowed;
-export async function isExternalPublishAllowed() {
-  if (_externalPublishAllowed === undefined) {
-    _externalPublishAllowed = (async () => {
-      try {
-        const resp = await fetch('/api/publish-policy');
-        if (!resp.ok) return true; // fail-open
-        const data = await resp.json();
-        return data?.allowExternalPublish !== false; // only an explicit false suppresses
-      } catch {
-        return true; // fail-open — never let a policy-read failure pause publishing
-      }
-    })();
+export async function isExternalPublishAllowed({ why = false } = {}) {
+  let gate = 'unreadable';
+  try {
+    const resp = await fetch('/api/publish-policy', { cache: 'no-store' });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data?.allowExternalPublish === true) gate = 'open';
+      else if (data?.allowExternalPublish === false) gate = 'local-only';
+    }
+  } catch {
+    gate = 'unreadable';
   }
-  return _externalPublishAllowed;
+  const allowed = gate === 'open';
+  return why ? { allowed, gate } : allowed;
 }
 
 /**
@@ -161,15 +163,16 @@ function classifyRelayOutcome(settled) {
  * @param {string[]} relays - Array of relay URLs
  * @param {{announce?: boolean}} [options] - announce: false leaves the onEventPublished announcement to
  *   the caller (publishEverywhere); every other caller keeps the default
- * @returns {Promise<{successes: string[], failures: string[], details?: Object<string, {status: string, reason: string}>, skippedByGate?: boolean}>}
+ * @returns {Promise<{successes: string[], failures: string[], details?: Object<string, {status: string, reason: string}>, skippedByGate?: boolean, gate?: 'local-only'|'unreadable'}>}
  */
 export async function publishToRelays(signedEvent, relays = PUBLISH_RELAYS, { announce = true } = {}) {
-  // Opt-in LOCAL-ONLY guard (ADR 0002): when on, do not open any socket to an
-  // external relay. Returns a normal result shape (so callers treat local-only as
-  // success), marked skippedByGate so "kept local" is distinguishable from "failed".
-  if (!(await isExternalPublishAllowed())) {
-    console.info('[publish] local-only guard on — external publishing skipped');
-    return { successes: [], failures: [], skippedByGate: true };
+  // The LOCAL-ONLY guard (ADR event-tagging/0002, ADR publish-switch/0001 § 4): when it holds, do not open any socket
+  // to an outside relay. Returns a normal result shape (so callers treat local-only as success), marked skippedByGate
+  // so "kept local" is distinguishable from "failed", and `gate` says whether the server said so or couldn't be read.
+  const policy = await isExternalPublishAllowed({ why: true });
+  if (!policy.allowed) {
+    console.info(`[publish] external publishing skipped (${policy.gate})`);
+    return { successes: [], failures: [], skippedByGate: true, gate: policy.gate };
   }
 
   const pool = new SimplePool();

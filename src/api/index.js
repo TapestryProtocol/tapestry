@@ -662,6 +662,8 @@ async function register(app) {
     // ── Public publish policy (external-publish guard; event-tagging ADR 0002) ──
     const publishPolicyApi = require('./publish-policy');
     app.get('/api/publish-policy', publishPolicyApi.handleGetPublishPolicy);
+    // The owner's switch (publish-switch ADR 0001 § 2): owner-only in the route table.
+    app.put('/api/publish-policy', publishPolicyApi.handlePutPublishPolicy);
 
     // ── Tapestry Property API ──
     const { registerPropertyRoutes } = require('./property');

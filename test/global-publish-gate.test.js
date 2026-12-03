@@ -20,9 +20,15 @@
 
 const fs = require('fs');
 const path = require('path');
-// publish-switch ADR 0001: the publish policy reads settings.json before the environment. Point the settings module at a
-// file that doesn't exist, so a settings.json on the machine running this suite can't decide what it drives through the env.
-if (!process.env.TAPESTRY_SETTINGS_PATH) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-global-publish-gate.json`);
+// publish-switch ADR 0001: the publish policy reads settings.json before the environment. run() points the settings module
+// at a file that doesn't exist, so a settings.json on the machine running this suite can't decide what it drives through
+// the env. The path is fixed when src/config/settings.js first loads, which happens inside run(), not when this file loads.
+function pinNoSettingsFile() {
+  const had = Object.prototype.hasOwnProperty.call(process.env, 'TAPESTRY_SETTINGS_PATH');
+  const saved = process.env.TAPESTRY_SETTINGS_PATH;
+  if (!had) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-global-publish-gate.json`);
+  return () => { if (!had) delete process.env.TAPESTRY_SETTINGS_PATH; else process.env.TAPESTRY_SETTINGS_PATH = saved; };
+}
 
 const REPO_ROOT = path.join(__dirname, '..');
 const HANDLER_REQUIRE = '../src/api/publish-policy';
@@ -170,6 +176,15 @@ t('coverage: the guard lives at the shared primitive (publishEverywhere routes t
 });
 
 async function run() {
+  const restoreSettingsPath = pinNoSettingsFile();
+  try {
+    return await runTests();
+  } finally {
+    restoreSettingsPath();
+  }
+}
+
+async function runTests() {
   console.log('\n--- global publish gate tests (epic event-tagging, Story 2) ---');
   let pass = 0, fail = 0;
   const failures = [];

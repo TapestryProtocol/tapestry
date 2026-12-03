@@ -543,7 +543,10 @@ test('PS8: RelaySettings keeps today\'s four imports (react, ./scheduledTasks/Ad
   const specs = sf.statements.filter((s) => t.isImportDeclaration(s)).map((s) => s.moduleSpecifier.text);
   const missing = TODAY_IMPORTS.filter((s) => !specs.includes(s));
   assert(!missing.length, `RelaySettings lost import(s) ${j(missing)}`);
-  const extra = specs.filter((s) => !TODAY_IMPORTS.includes(s) && s !== PANEL_SPEC);
+  // Later stories that add to the Relays page, each by its own ADR: publish-switch #1 (ADR publish-switch/0001 § 3) puts
+  // the owner's switch above the tab bar.
+  const LATER_IMPORTS = ['./PublishOutsideSwitch'];
+  const extra = specs.filter((s) => !TODAY_IMPORTS.includes(s) && s !== PANEL_SPEC && !LATER_IMPORTS.includes(s));
   assert(!extra.length, `RelaySettings gained import(s) other than the panel's: ${j(extra)}`);
 });
 

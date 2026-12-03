@@ -207,13 +207,9 @@ async function publishToRelays(event, urls) {
   }
 }
 
-/** The deployment's publish policy — the same rule as src/api/publish-policy/index.js. */
+/** The instance's publish policy, from the one reader (publish-switch ADR 0001 § 1). update.js uses it through this export. */
 function isLocalOnly() {
-  const { getConfigFromFile } = require('../../utils/config');
-  const raw = process.env.BRAINSTORM_PUBLISH_LOCAL_ONLY !== undefined
-    ? process.env.BRAINSTORM_PUBLISH_LOCAL_ONLY
-    : getConfigFromFile('BRAINSTORM_PUBLISH_LOCAL_ONLY', 'false');
-  return raw === 'true';
+  return require('../publish-policy').isPublishLocalOnly();
 }
 
 function defaultDeps() {
