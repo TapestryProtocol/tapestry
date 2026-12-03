@@ -16,6 +16,8 @@
  *   scan        async (read, scope) => items — the items a check over `scope` judges: { kind: 'graph' },
  *               { kind: 'concept', key } or { kind: 'node', key }. It lists; it never judges. rules check runs only a
  *               rule that has one.
+ *   fixes       true when a finding of this rule may carry a fix, which rules repair makes; rules list-rules answers it
+ *               as `repaired` (ADR graph-operations-first-slice/0051 Decision 4).
  *
  * The loader reads the folder once. A rule that breaks a rule above is left out and reported, and a guard that names
  * it makes its declaration invalid. Loading opens nothing (ADR graph-operations-foundation/0001 Decision 10): a rule
@@ -47,6 +49,7 @@ function problemsOf(rule, name) {
     }
   }
   if (typeof rule.violations !== 'function') problems.push('it has no violations(items, read)');
+  if (rule.fixes !== undefined && typeof rule.fixes !== 'boolean') problems.push('its fixes, when it has it, must be true or false');
   if (rule.scan !== undefined && typeof rule.scan !== 'function') problems.push('its scan, when it has one, must be a function scan(read, scope)');
   return problems;
 }
@@ -80,4 +83,4 @@ function findRule(name) {
   return loadRules().rules.find((r) => r.name === name) || null;
 }
 
-module.exports = { loadRules, findRule };
+module.exports = { loadRules, findRule, problemsOf };

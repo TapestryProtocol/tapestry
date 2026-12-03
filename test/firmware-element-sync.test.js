@@ -22,6 +22,8 @@
  *   ES9  two of the assistant's elements: the first by address decides
  *   ES10 the assistant is the pubkey given, matched with its colon: a longer pubkey that starts with it is another author
  *   ES11 planElement leaves its inputs as they were
+ *   ES12 elementsNamed, the one lookup (graph-operations-first-slice #51, ADR 0051 Amendment 1): what it sends, and its
+ *        rows by name; nothing is asked with no header or no names
  *   IS1  install.js reads updateElements and hands the decision to element-sync.js
  *   IS2  install.js signs an update with the normalize helpers' regenerateJson, after loading the key there
  *   IS3  install.js reads the elements with runCypher from src/lib/neo4j-driver, and finds the header by its address
@@ -34,6 +36,7 @@
  *   IS8  a lookup that fails is recorded as an error, the element isn't created blindly, and the install goes on
  *   IS9  every lookup finds the header by its address, and every other concept installs as before
  *   IS10 with another author's element read first, the assistant's that differs is the one re-signed (review round 2)
+ *   IS11 install and rules list-rules both look elements up with elementsNamed, and neither holds a lookup of its own
  */
 
 const fs = require('fs');
@@ -141,6 +144,24 @@ t('ES11: planElement leaves its inputs as they were', () => {
   assert(show({ json, found }) === before, 'the file JSON and the rows are unchanged, the rows\' order included');
 });
 
+t('ES12: elementsNamed sends one read, by the header\'s address, and answers the rows by name; with no header, no names or a name that isn\'t text it asks nothing', async () => {
+  const { elementsNamed } = require(SYNC);
+  assert(typeof elementsNamed === 'function', `element-sync.js exports elementsNamed() (ADR graph-operations-first-slice/0051 Amendment 1); it exports ${show(Object.keys(require(SYNC)))}`);
+  const sent = [];
+  const read = async (q, params) => { sent.push([q.replace(/\s+/g, ' ').trim(), params]); return [{ name: 'one', uuid: mine('one'), json: '{}' }, { name: 'two', uuid: mine('two'), json: null }, { name: 'one', uuid: theirs('one'), json: '[]' }]; };
+  const got = await elementsNamed(read, { header: 'h', names: ['one', 'two', 'three'] });
+  assert(sent.length === 1 && show(sent[0][1]) === show({ header: 'h', names: ['one', 'two', 'three'] }), `one read; got ${show(sent)}`);
+  assert(sent[0][0] === "MATCH (h:NostrEvent|TapestryNode {uuid: $header})-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..5]->()-[:HAS_ELEMENT]->(e:NostrEvent|ListItem) WHERE e.name IN $names WITH DISTINCT e OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'}) RETURN e.name AS name, e.uuid AS uuid, head(collect(t.value)) AS json", `the class thread's elements with the names, each with its json tag; got ${sent[0][0]}`);
+  assert(show([...got]) === show([['one', [{ uuid: mine('one'), json: '{}' }, { uuid: theirs('one'), json: '[]' }]], ['two', [{ uuid: mine('two'), json: null }]]]), `the rows by name, a name with none left out; got ${show([...got])}`);
+  for (const args of [{ header: null, names: ['one'] }, { header: 'h', names: [] }]) assert((await elementsNamed(read, args)).size === 0, `nothing for ${show(args)}`);
+  for (const name of [undefined, null]) {
+    let said = null;
+    try { await elementsNamed(read, { header: 'h', names: ['one', name] }); } catch (e) { said = e.message; }
+    assert(/must be text/.test(String(said)), `a name that is ${name} is an error, as the database's missing parameter was: install records it and makes nothing; got ${show(said)}`);
+  }
+  assert(sent.length === 1, 'and nothing asked for any of them');
+});
+
 // ── What install.js uses to act on the decision (Decision 6) ─────────────────────────────────────────────────────
 
 const installSource = () => fs.readFileSync(INSTALL, 'utf8');
@@ -165,6 +186,15 @@ t('IS3: install.js reads the elements with runCypher from src/lib/neo4j-driver, 
   const s = installSource();
   assert(/require\(\s*['"]\.\.\/lib\/neo4j-driver['"]\s*\)/.test(s), 'install.js requires ../lib/neo4j-driver, since /api/neo4j/query\'s CSV answer can\'t carry a JSON value (Decision 6)');
   assert(/\bconceptUuid\s*\(/.test(s), "install.js finds the concept's header by its address, firmware.conceptUuid(slug), never by name (Amendment 1)");
+});
+
+t('IS11: install and rules list-rules both look elements up with elementsNamed, and neither holds a statement of its own for it', () => {
+  for (const [file, from] of [[INSTALL, './element-sync'], [path.join(REPO, 'src/operations/catalog/rules/list-rules.js'), '../../../firmware/element-sync']]) {
+    const s = fs.readFileSync(file, 'utf8');
+    const name = path.basename(file);
+    assert(s.includes(`require('${from}')`) && /\belementsNamed\(/.test(s), `${name} takes elementsNamed from ${from}`);
+    assert(!/function elementsNamed\b/.test(s) && !/NostrEventTag \{type: 'json'\}/.test(s), `${name} has no lookup of its own`);
+  }
 });
 
 // ── Pass 1b itself, run in a child process with its dependencies stubbed (ADR 0041 Amendment 2.4) ────────────────

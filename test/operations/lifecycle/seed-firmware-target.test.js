@@ -480,7 +480,8 @@ test('ST33 [Amendment 3, item 8; review round 1, N7; round 2, R2-N3]: the tripwi
   const NORMALIZE = 'src/api/normalize/index.js';
   const PINNED = [
     // Updated for story graph-operations-first-slice #47 (pass 1a passes each header file's word.wordTypes; ADR 0047 Decision 9), once target.js followed it.
-    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, 'b4cea1c4dec0c0d6d2c7431b4c8b85422e80015aacf4614b7fe6ef43a50a65e0'],
+    // Updated for story graph-operations-first-slice #51 (pass 1b looks elements up with element-sync.js's elementsNamed, which finds what install's own did; ADR 0051 Amendment 1). target.js builds from the files and looks nothing up, so it doesn't change.
+    [INSTALL, 'pass1_bootstrap', /^async function pass1_bootstrap\(/m, /^\/\/ ── Pass 2: Enrich/m, '197c302ff872d1e3b73f71b27e4994e37899f8a84409779137c41bee0e7bcd13'],
     [INSTALL, 'pass2_enrich', /^async function pass2_enrich\(/m, /^\/\/ ── Community references/m, 'bf2a3bc6ebf2a94726dac347562142c34afb8c4f2114fc16b2ff58e4e0261b9c'],
     // Updated for story community-reference #39 (each import pruned after it, a reference the assistant curates itself
     // skipped, seededB set once the stored letter carries the b; ADR community-reference/0035 and its Amendment 1), once
