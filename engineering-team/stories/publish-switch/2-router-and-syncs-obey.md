@@ -79,4 +79,4 @@ None open.
 
 - ADR: `engineering-team/decisions/publish-switch/0002-uploads-run-download-only-while-local-only.md`
 - Test plan: `engineering-team/stories/publish-switch/2-router-and-syncs-obey.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/publish-switch/2-router-and-syncs-obey.md`
