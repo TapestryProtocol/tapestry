@@ -1067,6 +1067,18 @@ function NegentropySync({ settings, localOnly = false }) {
       } catch {}
     });
 
+    // While local-only an up sync is not run; the server says why on the stream (ADR publish-switch/0002 Amendment 1).
+    // Close first, so the server's end of the stream doesn't make the browser reconnect and ask again.
+    evtSource.addEventListener('skipped', (e) => {
+      evtSource.close();
+      setRunning(false);
+      try {
+        const data = JSON.parse(e.data);
+        setError(data.error);
+        setOutput(prev => [...prev, { text: `❌ ${data.error}`, type: 'error' }]);
+      } catch {}
+    });
+
     evtSource.addEventListener('line', (e) => {
       try {
         const data = JSON.parse(e.data);

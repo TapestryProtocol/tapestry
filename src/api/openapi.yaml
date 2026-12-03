@@ -4029,16 +4029,16 @@ paths:
       tags: [Strfry]
       summary: Streaming negentropy sync via SSE
       description: >-
-        Returns Server-Sent Events with progress updates. Owner, admin or a direct-local caller only (src/api/strfry/negentropyAccess.js); 401 when not signed in, 403 for any other signed-in person. While this instance publishes to its own relay only, a `both` sync runs `--dir down` and its `start` event carries `downloadOnly: true` and `note`; an `up` sync answers 409 `{ success: false, code: "local-only", error }` before any event.
+        Returns Server-Sent Events with progress updates. Owner, admin or a direct-local caller only (src/api/strfry/negentropyAccess.js); 401 when not signed in, 403 for any other signed-in person. While this instance publishes to its own relay only, a `both` sync runs `--dir down` and its `start` event carries `downloadOnly: true` and `note`; an `up` sync does not run: the stream answers 200 with one `skipped` event whose data is `{ success: false, code: "local-only", error }`, then ends.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not allowed to run this sync
         '409':
-          description: A sync is already running, or (code local-only) an upload-only sync while this instance publishes to its own relay only
+          description: A sync is already running
         '200':
-          description: SSE stream
+          description: SSE stream (events start, line, done, error; or one skipped event for an upload-only sync while this instance publishes to its own relay only)
           content:
             text/event-stream:
               schema:

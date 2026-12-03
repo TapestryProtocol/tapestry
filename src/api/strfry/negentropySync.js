@@ -182,7 +182,13 @@ function handleNegentropySyncStream(req, res) {
   }
 
   const policy = syncUnderPolicy(askedDir);
-  if (policy.skip) return res.status(409).json(localOnlyAnswers().skipBody);
+  if (policy.skip) {
+    // An EventSource can't read a non-200 body, so the skip travels as one event on a 200 stream, then the stream
+    // ends (ADR publish-switch/0002 Amendment 1 item 1). Nothing spawns and the sync slot stays free.
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+    res.write(`event: skipped\ndata: ${JSON.stringify(localOnlyAnswers().skipBody)}\n\n`);
+    return res.end();
+  }
   const dir = policy.dir;
   const downloadOnly = policy.downloadOnly ? localOnlyAnswers().downloadOnlyBody : {};
 
