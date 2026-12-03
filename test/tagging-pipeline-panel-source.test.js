@@ -525,14 +525,18 @@ test('PS7: today\'s five sub-tabs keep their render lines — router → <Router
     const tag = jsxTag(mine[0].right);
     if (tag !== TODAY_RENDERS[k]) problems.push(`${k}: renders ${j(tag)}, expected ${TODAY_RENDERS[k]}`);
   }
+  // Later stories that add to the Relays page, each by its own ADR: publish-switch #2 (ADR publish-switch/0002 § 5) hands
+  // the router and sync sections localOnly={localOnly}.
+  const LATER_PROPS = ['localOnly={localOnly}'];
   const sync = lines.find((l) => l.key === 'sync');
   if (sync) {
-    const attrs = jsxAttrs(sync.right).map((a) => a.getText(sf).replace(/\s+/g, ''));
+    const attrs = jsxAttrs(sync.right).map((a) => a.getText(sf).replace(/\s+/g, '')).filter((a) => !LATER_PROPS.includes(a));
     if (j(attrs) !== j(['settings={settings}'])) problems.push(`sync: <NegentropySync> takes ${j(attrs)}, expected settings={settings}`);
   }
   for (const k of ['router', 'etl', 'schedule']) {
     const l = lines.find((x) => x.key === k);
-    if (l && jsxAttrs(l.right).length) problems.push(`${k}: <${TODAY_RENDERS[k]}> gained props ${j(jsxAttrs(l.right).map((a) => a.getText(sf)))}`);
+    const gained = l ? jsxAttrs(l.right).map((a) => a.getText(sf)).filter((a) => !(k === 'router' && LATER_PROPS.includes(a.replace(/\s+/g, '')))) : [];
+    if (gained.length) problems.push(`${k}: <${TODAY_RENDERS[k]}> gained props ${j(gained)}`);
   }
   assert(!problems.length, `today's render lines changed: ${problems.join('; ')}`);
 });

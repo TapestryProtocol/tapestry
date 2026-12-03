@@ -37,7 +37,7 @@ curl -s localhost:7778/api/publish-policy
 # variable set -> {"success":true,"allowExternalPublish":false,"source":"configuration"}
 ```
 
-Even with it off, the strfry router's upload streams, negentropy syncs and the legacy kind-10040 routes still send outside until publish-switch story 2; keep them off on a dev box. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
+With it off, the strfry router's streams and the negentropy syncs run download-only, and the legacy kind-10040 routes send to this instance's own relay only. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
 
 ### When a new dep lands
 

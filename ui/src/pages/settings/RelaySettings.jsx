@@ -4,6 +4,7 @@ import { validateTagLetter, parseTagValues, mergeTagFilter, tagFiltersFromFilter
 import { formatTimeToFire, deriveNextTaskLine } from '../../utils/nextTaskCountdown';
 import TaggingPipelinePanel from './taggingPipeline/TaggingPipelinePanel.jsx';
 import PublishOutsideSwitch from './PublishOutsideSwitch';
+import { LOCAL_ONLY_UPLOAD_COPY } from './PublishOutsideSwitch';
 
 const RELAY_GROUPS = [
   { key: 'aProfileRelays', label: 'Profile Relays', hint: 'Kind 0 profiles (purplepag.es, etc.)', restart: false },
@@ -17,6 +18,29 @@ const RELAY_GROUPS = [
   { key: 'aOutboxRelays', label: 'Outbox Relays', hint: 'For outbox model publishing', restart: false },
   { key: 'aTagFederationRelays', label: 'Tag Federation Relays (read-union)', hint: 'Tag reads (the /tags index and profile tag chips) union events from these relays at read time. Empty = local-only (federation OFF). Add trusted relays to surface tags from across the network.', restart: false },
 ];
+
+/**
+ * What local-only does to an enabled stream or preset that uploads (ADR publish-switch/0002 § 5): `both` runs
+ * download-only, `up` is paused. → the badge's words, or null. A disabled one, or a download, gets none.
+ */
+function localOnlyBadge(localOnly, dir, enabled) {
+  if (!localOnly || !enabled) return null;
+  if (dir === 'both') return LOCAL_ONLY_UPLOAD_COPY.DOWNLOAD_ONLY_BADGE;
+  if (dir === 'up') return LOCAL_ONLY_UPLOAD_COPY.PAUSED_BADGE;
+  return null;
+}
+
+function LocalOnlyBadge({ text }) {
+  if (!text) return null;
+  return (
+    <span style={{
+      fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '4px',
+      backgroundColor: 'rgba(251, 191, 36, 0.12)', color: '#fbbf24', whiteSpace: 'nowrap',
+    }}>
+      {text}
+    </span>
+  );
+}
 
 function isValidRelay(url) {
   return /^wss?:\/\/.+/.test(url);
@@ -258,7 +282,7 @@ function ToggleSwitch({ enabled, onChange, disabled }) {
 
 /* ── Router Management ── */
 
-function RouterStatus() {
+function RouterStatus({ localOnly = false }) {
   const [data, setData] = useState(null);
   const [plugins, setPlugins] = useState([]);
   const [presets, setPresets] = useState(null);
@@ -445,6 +469,9 @@ function RouterStatus() {
         The strfry router syncs events between your local relay and external relays.
         Toggle streams on/off to control which relays are active.
       </p>
+      {localOnly && (
+        <p className="settings-hint" role="status" style={{ color: '#fbbf24' }}>{LOCAL_ONLY_UPLOAD_COPY.UPLOADS_PAUSED}</p>
+      )}
 
       {message && (
         <div style={{
@@ -607,6 +634,7 @@ function RouterStatus() {
                         }}>
                           {DIR_LABELS[stream.dir] || stream.dir}
                         </span>
+                        <LocalOnlyBadge text={localOnlyBadge(localOnly, stream.dir, stream.enabled)} />
                         {stream.preset && (
                           <span style={{
                             fontSize: '0.65rem', padding: '0.1rem 0.35rem', borderRadius: '4px',
@@ -906,7 +934,7 @@ const KIND_PRESETS = [
   { label: 'All (no filter)', kinds: [] },
 ];
 
-function NegentropySync({ settings }) {
+function NegentropySync({ settings, localOnly = false }) {
   const allRelays = (() => {
     const relays = settings?.aRelays || {};
     const set = new Set();
@@ -1030,7 +1058,12 @@ function NegentropySync({ settings }) {
     evtSource.addEventListener('start', (e) => {
       try {
         const data = JSON.parse(e.data);
-        setOutput(prev => [...prev, { text: `▶ Started: ${data.command}`, type: 'info' }]);
+        setOutput(prev => [
+          ...prev,
+          { text: `▶ Started: ${data.command}`, type: 'info' },
+          // While local-only a both sync runs download-only, and the server says so (ADR publish-switch/0002 § 3).
+          ...(data.downloadOnly && data.note ? [{ text: data.note, type: 'info' }] : []),
+        ]);
       } catch {}
     });
 
@@ -1197,6 +1230,9 @@ function NegentropySync({ settings }) {
       <p className="settings-hint">
         Run a one-shot negentropy sync between your local strfry and an external relay.
       </p>
+      {localOnly && (
+        <p className="settings-hint" role="status" style={{ color: '#fbbf24' }}>{LOCAL_ONLY_UPLOAD_COPY.UPLOADS_PAUSED}</p>
+      )}
 
       {error && (
         <div style={{
@@ -1483,6 +1519,7 @@ function NegentropySync({ settings }) {
                   <div style={{ opacity: 0.75, wordBreak: 'break-all' }}>
                     {p.relay} · {DIR_LABELS[p.dir] || p.dir} · {presetFilterSummary(p.filter)}
                   </div>
+                  <LocalOnlyBadge text={localOnlyBadge(localOnly, p.dir, !!p.enabled)} />
                   <div style={{ opacity: 0.75 }}><PresetLastRun lastRun={p.lastRun} /></div>
                 </div>
                 <button className="btn-small" onClick={() => handleLoadPreset(p)} disabled={running}>Load</button>
@@ -2294,11 +2331,13 @@ export default function RelaySettings({ settings, defaults, overrides, onSave, o
   const overrideRelays = overrides?.aRelays || {};
 
   const [activeTab, setActiveTab] = useState('router');
+  // From the owner's switch (ADR publish-switch/0002 § 5): the router and sync sections say what it means for uploads.
+  const [localOnly, setLocalOnly] = useState(false);
 
   return (
     <>
       {/* The owner's switch sits above the tabs, so it shows on every one of them (ADR publish-switch/0001 § 3). */}
-      <PublishOutsideSwitch />
+      <PublishOutsideSwitch onPolicy={(policy) => setLocalOnly(policy.allowExternalPublish !== true)} />
       <div className="tab-bar" style={{ marginBottom: '1rem' }}>
         {RELAY_TABS.map(tab => (
           <button
@@ -2311,9 +2350,9 @@ export default function RelaySettings({ settings, defaults, overrides, onSave, o
         ))}
       </div>
 
-      {activeTab === 'router' && <RouterStatus />}
+      {activeTab === 'router' && <RouterStatus localOnly={localOnly} />}
 
-      {activeTab === 'sync' && <NegentropySync settings={settings} />}
+      {activeTab === 'sync' && <NegentropySync settings={settings} localOnly={localOnly} />}
 
       {activeTab === 'config' && (
         <div className="settings-section">

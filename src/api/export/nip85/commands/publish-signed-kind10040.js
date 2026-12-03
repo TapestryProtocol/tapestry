@@ -11,6 +11,12 @@ const path = require('path');
 const fs = require('fs');
 const { exec } = require('child_process');
 const { getConfigFromFile } = require('../../../../utils/config');
+const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../../../publish-policy');
+
+/** What the answer says about where the event goes (ADR publish-switch/0002 § 4): read once, when the request arrives. */
+function localOnlyFields() {
+    return isPublishLocalOnly() ? { localOnly: true, note: LOCAL_ONLY_10040_NOTE } : { localOnly: false };
+}
 const nostrTools = require('nostr-tools');
 
 /**
@@ -109,6 +115,8 @@ async function handlePublishSignedKind10040(req, res) {
         
         console.log(`Executing: ${command}`);
 
+        const where = localOnlyFields();
+
         // Execute the publishing script
         exec(command, { timeout: 30000 }, (error, stdout, stderr) => {
             if (error) {
@@ -137,7 +145,8 @@ async function handlePublishSignedKind10040(req, res) {
                     success: true,
                     message: 'Kind 10040 event published successfully',
                     eventId: signedEvent.id,
-                    details: stdout
+                    details: stdout,
+                    ...where
                 });
             } else {
                 res.status(500).json({

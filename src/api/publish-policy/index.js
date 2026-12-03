@@ -47,6 +47,25 @@ function isPublishLocalOnly() {
   return getPublishPolicy().localOnly;
 }
 
+/**
+ * How a saved direction runs under the policy (ADR publish-switch/0002 § 1). While local-only, `both` runs as `down`
+ * and `up` doesn't run at all (`dir: null`): an upload-only stream or sync must not turn into a download nobody asked
+ * for. `paused` says the direction was changed. The saved direction itself is never rewritten.
+ * @param {'both'|'up'|'down'} dir
+ * @param {boolean} localOnly
+ * @returns {{ dir: 'both'|'up'|'down'|null, paused: boolean }}
+ */
+function directionUnderPolicy(dir, localOnly) {
+  if (!localOnly || dir === 'down') return { dir, paused: false };
+  if (dir === 'both') return { dir: 'down', paused: true };
+  return { dir: null, paused: true };
+}
+
+// ADR publish-switch/0002 § 5: what the syncs and the kind-10040 routes say while local-only.
+const LOCAL_ONLY_SYNC_NOTE = 'Ran download-only: this instance publishes to its own relay only.';
+const LOCAL_ONLY_SYNC_SKIP = 'Not run: this instance publishes to its own relay only, so nothing is uploaded.';
+const LOCAL_ONLY_10040_NOTE = "Sent to this instance's own relay only: it publishes to its own relay only.";
+
 function policyAnswer() {
   const { localOnly, source } = getPublishPolicy();
   return { success: true, allowExternalPublish: !localOnly, source };
@@ -61,6 +80,24 @@ function handleGetPublishPolicy(req, res) {
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
+}
+
+/**
+ * The running router follows the switch with no other action (ADR publish-switch/0002 § 2): after the answer is sent,
+ * re-apply its saved streams under the new policy. Not awaited, and a failure never undoes the saved choice.
+ */
+function reapplyRouter() {
+  let routerConfig;
+  try {
+    routerConfig = require('../strfry/routerConfig');
+  } catch (err) {
+    console.error(`[publish-policy] router re-apply failed: ${err.message}`);
+    return;
+  }
+  Promise.resolve()
+    .then(() => routerConfig.applyPublishPolicy())
+    .then((result) => console.log(`[publish-policy] router re-applied: ${result && result.applied}`))
+    .catch((err) => console.error(`[publish-policy] router re-apply failed: ${err && err.message}`));
 }
 
 const BAD_BODY = 'Send { "allowExternalPublish": true } or { "allowExternalPublish": false }.';
@@ -84,10 +121,21 @@ function handlePutPublishPolicy(req, res) {
       return res.status(500).json({ success: false, code: 'settings-unreadable', error: "This instance's settings file can't be read, so nothing was changed." });
     }
     settings.updateOverrides({ publishPolicy: { allowExternalPublish: body.allowExternalPublish } });
-    return res.json(policyAnswer());
+    res.json(policyAnswer());
+    reapplyRouter();
+    return undefined;
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 }
 
-module.exports = { handleGetPublishPolicy, handlePutPublishPolicy, getPublishPolicy, isPublishLocalOnly };
+module.exports = {
+  handleGetPublishPolicy,
+  handlePutPublishPolicy,
+  getPublishPolicy,
+  isPublishLocalOnly,
+  directionUnderPolicy,
+  LOCAL_ONLY_SYNC_NOTE,
+  LOCAL_ONLY_SYNC_SKIP,
+  LOCAL_ONLY_10040_NOTE,
+};

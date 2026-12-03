@@ -24,6 +24,13 @@ export const PUBLISH_OUTSIDE_COPY = {
 };
 const COPY = PUBLISH_OUTSIDE_COPY;
 
+// The Relays page's sections say what local-only means for uploads (ADR publish-switch/0002 § 5); word for word.
+export const LOCAL_ONLY_UPLOAD_COPY = {
+  UPLOADS_PAUSED: 'Uploads are paused while this instance publishes to its own relay only. Streams and syncs that upload run download-only until you turn on Publish to outside relays above.',
+  DOWNLOAD_ONLY_BADGE: 'download-only for now',
+  PAUSED_BADGE: 'paused for now',
+};
+
 async function readReason(res) {
   try {
     const body = await res.json();
@@ -32,7 +39,11 @@ async function readReason(res) {
   return `HTTP ${res.status}`;
 }
 
-export default function PublishOutsideSwitch() {
+/**
+ * onPolicy (optional): called with { allowExternalPublish, source } after the first read and after each successful
+ * save, so the page can say what local-only means for its other sections without asking the server again.
+ */
+export default function PublishOutsideSwitch({ onPolicy } = {}) {
   const { user, loading: authLoading } = useAuth();
   const isOwner = user?.classification === 'owner';
   const [policy, setPolicy] = useState(null); // { allowExternalPublish, source }
@@ -49,7 +60,10 @@ export default function PublishOutsideSwitch() {
         if (!res.ok) throw new Error(await readReason(res));
         const body = await res.json();
         if (typeof body?.allowExternalPublish !== 'boolean') throw new Error('the answer has no allowExternalPublish');
-        if (!cancelled) setPolicy({ allowExternalPublish: body.allowExternalPublish, source: body.source || null });
+        if (cancelled) return;
+        const read = { allowExternalPublish: body.allowExternalPublish, source: body.source || null };
+        setPolicy(read);
+        onPolicy?.(read);
       } catch (err) {
         if (!cancelled) setLoadError(err.message);
       }
@@ -75,7 +89,9 @@ export default function PublishOutsideSwitch() {
       });
       if (!res.ok) throw new Error(await readReason(res));
       const body = await res.json();
-      setPolicy({ allowExternalPublish: body.allowExternalPublish === true, source: body.source || 'owner' });
+      const saved = { allowExternalPublish: body.allowExternalPublish === true, source: body.source || 'owner' };
+      setPolicy(saved);
+      onPolicy?.(saved);
       setPending(null);
     } catch (err) {
       setError(err.message);
