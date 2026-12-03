@@ -54,7 +54,9 @@ Of the 20 new tests, four pass today. They guard behaviour that already holds an
 ## Test infrastructure
 
 - Test framework: Node's built-in runner, in the launcher's own suite (`deploy/launcher/package.json`,
-  `node --test "test/*.test.js"`). The root gate (`test/test.js`) does not run these, and neither does CI's `test.yml`.
+  `node --test "test/*.test.js"`). The root gate runs them too, through `test/brains-launcher-service.test.js`
+  (registered at `test/registry.js:231`), and so does CI's `test.yml`, which runs `npm test`. Corrected after review
+  round 2; the plan first said neither did.
 - Fake backend in `brains.test.js`: gains an `args` list (each verb's argument), a `saved` map standing in for each
   brain's `.env` value, and `readPublishLocalOnly`. `purge` clears `saved`.
 - `compose.test.js` uses its existing temp-dir setup and edits `.env` directly for the hand-edit cases.

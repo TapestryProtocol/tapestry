@@ -1,6 +1,6 @@
 # Story 2: A brain keeps its publish setting, and a launch can ask to publish outside
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-02
 **Type:** Feature
 **Epic:** brains-launcher
@@ -61,4 +61,4 @@ launch waits for G6.7.
 - Loom task: https://loom.brainstorm.world/t/G6.6
 - ADR: `engineering-team/decisions/brains-launcher/0002-the-brains-env-holds-its-publish-setting.md`
 - Test plan: `engineering-team/stories/brains-launcher/2-keep-the-publish-setting.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/brains-launcher/2-keep-the-publish-setting.md`

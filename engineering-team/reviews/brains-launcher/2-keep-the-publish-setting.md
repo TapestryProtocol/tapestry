@@ -148,20 +148,107 @@
    because its only caller (`http.js:68`) already passes a boolean. It's harmless as defence in depth.
 
 ### Harness friction
-1. The root gate (`test/test.js`) and CI's `.github/workflows/test.yml` don't run `deploy/launcher`'s own suite, so a
-   launcher regression goes unseen unless someone runs `cd deploy/launcher && npm test` by hand. The test plan says so,
-   but it is a standing blind spot for every brains-launcher story, and worth an OPEN.md `meta` row if one doesn't
-   already exist.
+1. ~~The root gate (`test/test.js`) and CI's `.github/workflows/test.yml` don't run `deploy/launcher`'s own suite, so a
+   launcher regression goes unseen unless someone runs `cd deploy/launcher && npm test` by hand.~~ **Retracted in round
+   2: this is wrong.** `test/brains-launcher-service.test.js`, which is registered at `test/registry.js:231`, runs every
+   `deploy/launcher/test/*.test.js` file under `node --test`. Both root gate records for this branch show it passing
+   159/159. CI's `test.yml` runs `npm test` across its two parts, so CI runs the launcher suite as well. I took the
+   claim from the review brief and the test plan without checking it. See round 2, Non-blocking R2-1.
 2. A worktree whose `node_modules` is symlinked to the main checkout fails 8 `operations/export/*` suites on a missing
    `micromark`. That adds to the known local-failure set, and every reviewer has to re-attribute it by hand.
 
-## Verdict
+## Round 1 verdict
 **CHANGES_REQUESTED**
 
 Fix Blocking 1: the checkbox layout at `deploy/launcher/public/page.css:22-24`. Everything else is sound. The logic, the
 read-before-purge ordering, the request-body guard, the tests' coverage of every AC, and the runbook row all hold. I
 recommend tightening Non-blocking 1 in the same round.
 
+---
+
+## Round 2
+
+**Date:** 2026-12-02
+**Diff:** `git diff 1e679c703..d03b0eef1`. One commit, `d03b0eef1`, which changes three files:
+`deploy/launcher/public/page.css` (+1), `deploy/launcher/test/http.test.js` (+2/−1), and ADR 0002 (+10/−2).
+Nothing else changed since round 1.
+
+### Quality gates (re-run by reviewer)
+- [x] **Launcher suite** (`cd deploy/launcher && npm test`): **159 tests, 159 pass, 0 fail, 0 skipped**.
+- [x] **Root gate**, re-run on a clean tree at `d03b0eef1`, because the round-2 diff changes a suite file that the root
+      gate runs (through `brains-launcher-service`) and an ADR that `harness-lint` reads:
+      `20261203T013809Z-14721-2aed started 2026-12-03T01:38:09.261Z on d03b0eef — FAIL, exit 1, 9254 passed, 148 failed, 361 skipped, 488/488 suites`.
+      Record: `tmp/gate-runs/20261203T013809Z-14721-2aed.json` (`git.dirty: false`).
+      - The suites the diff can reach all PASS: `brains-launcher-service` (159/0), `brains-launcher-repo` (31/0),
+        `harness-lint` (85/0) and `harness-stats` (12/0).
+      - The other 37 suites fail for reasons outside this diff. 8 `operations/export/*` suites fail on the missing
+        `micromark` package, as in round 1, and `router-stream-limit-on-connect` fails as it does in every local
+        worktree.
+      - The rest are suites that run against the live `localhost:7778` stack, which serves the main checkout. That stack
+        was unreachable for much of round 1's run (its live checks skipped). In this run it was up and busy: there were
+        `docker exec … ETIMEDOUT` errors, fixtures "already exists" from another session's writes, a near-empty graph
+        ("got 9" concepts), and firmware not installed ("the `set` concept's superset is missing").
+      - One failure needed checking. `tl-weighted-sum-method` L0 GUARD refuses to run because the local stack answers
+        `allowExternalPublish:true`. That is the local dev container's own setting (`BRAINSTORM_PUBLISH_LOCAL_ONLY` is
+        unset in the `tapestry` container). The launcher writes `.env` only for brains it runs on the droplet, so this
+        diff can't reach it.
+      - No failing suite's file mentions `deploy/` or `launcher`.
+- [x] **Browser check** (the same Playwright script as round 1, run against the fixed `public/`). The box measures 13 × 13
+      at the form's left edge, directly beside "Publish to outside relays". It loads unticked, and clicking the label
+      ticks it. The posts are `{"slug":"ticked","publishOutside":true}`, then `{"slug":"unticked","publishOutside":false}`,
+      and Retry sends `{"slug":"oldone"}`. The box clears after a successful launch.
+- [x] **Mutation check** on the tightened test. Round 1's surviving mutant (`page.js:208` →
+      `const publishOutside = true;`) is now killed: 1 test fails ("#2 AC2: the page sends the box…"). See R2-2 for a
+      neighbouring mutant that still survives.
+
+### Each round-1 finding, verified
+| Round-1 finding | Fix in `d03b0eef1` | Verified |
+|---|---|---|
+| **Blocking 1**: checkbox stretched by the page-wide `input` rule | `page.css:23` `label.check input { flex: none; }` | **Resolved.** The box is 13 × 13 and sits beside its label in Chromium. The rule follows `label.check` and wins over the generic `input` rule (`:25`) on specificity. |
+| Blocking 1, second half: `page.css` not in the ADR's file list | ADR 0002 Implementation notes gain a `page.css` bullet saying it was added after round 1 | **Resolved.** The bullet describes both rules accurately. |
+| **Non-blocking 1**: the page test's `/publish-outside/` assertion was vacuous | `http.test.js:227-228` asserts `const publishOutside = $('publish-outside').checked;` | **Resolved.** The mutant is killed, and the regex matches `page.js:208` exactly. |
+| **Non-blocking 2**: ADR said the box isn't sent on a retry, but the launch form reaches the retry path | ADR 0002 Consequences, lines 61-64: "a retry never changes the setting", with the form's retry path named (`brains.js:148`) | **Resolved by documentation**, as the owner approved. The claim holds against the code: a retry of a brain that has run goes through `restore`, which carries the `.env` value; a retry of a never-ran brain reads it before the purge (`brains.js:67`). Neither path reads the request's box (`brains.js:156-165`). `brains.js:148` is the `retrying` line. |
+| **Non-blocking 3**: a brain failed before its `.env` existed retries local-only | ADR 0002 Consequences, lines 65-67 | **Resolved**, with an accuracy nit in R2-3. |
+| Non-blocking 4 (a runbook row for the hand edit) and 5 (`=== true` in `brains.js`) | Left as they are | Accepted; both were optional. |
+
+### New findings (round 2)
+
+#### Blocking
+None.
+
+#### Non-blocking
+- **R2-1. `engineering-team/stories/brains-launcher/2-keep-the-publish-setting.test-plan.md:57`** says "The root gate
+  (`test/test.js`) does not run these, and neither does CI's `test.yml`." That is false. `test/brains-launcher-service.test.js`
+  (registered at `test/registry.js:231`) runs the launcher suite in the root gate, and CI runs `npm test`. My round-1
+  harness-friction item 1 repeated this claim and is retracted above. Asked change, which can wait for the next touch
+  of the file: correct the sentence.
+- **R2-2. `deploy/launcher/test/http.test.js:226`**: `/signedFetch\('POST', '\/api\/brains', \{ slug, publishOutside\b/`
+  also matches `{ slug, publishOutside: true }`, because `\b` matches before the `:`. With `page.js:212` mutated that
+  way, so that the box is read but `true` is always sent, the suite still passes 159/159. This is the same
+  widening-by-the-client risk as round 1's item, one token over. Optional: anchor it as `\{ slug, publishOutside \}\)`.
+- **R2-3. ADR 0002 lines 65-66**: the parenthetical names one way a brain fails with no `.env`: the launcher restarting
+  while the brain is queued. A restart between the purge and the create, during Start fresh or the retry of a brain
+  that never ran (`brains.js:67-72`), ends the same way: `reconcile()` marks it failed and the next Retry finds no
+  `.env`. That case is a brain that was publishing outside and comes back local-only, which is still the safe
+  direction. Optional: write "for example" in front of the parenthetical, or name both cases.
+
+#### Harness friction
+1. The review brief's "Environment facts" said the root gate and CI don't run the launcher suite. The test plan says
+   the same (R2-1), and I repeated it in round 1 without checking. The brief and the test plan shared one
+   unverified claim. This is a candidate `meta` row.
+2. The local `:7778` stack's live-tier suites give a different failing set on every run, depending on whether the stack
+   is up and what other sessions are writing to it: 17 failed suites in round 1 and 37 in round 2, on diffs that can't
+   reach the stack. Telling which failures are environmental takes per-suite reading each time.
+
+## Verdict
+**PASS**
+
+Round 1's blocking item is fixed and verified in the browser. Every acceptance criterion has a passing test that
+discriminates. The diff matches ADR 0002, `page.css` included. The launcher suite is 159/159, both directly and inside
+the root gate. R2-1 to R2-3 are optional.
+
 ## On PASS (same commit)
-- [ ] Story `**Status:**` flipped to `Done` in place. *(N/A: CHANGES_REQUESTED.)*
-- [ ] Completion detection performed. *(N/A: CHANGES_REQUESTED.)*
+- [ ] Story `**Status:**` flipped to `Done` in place. *(To be applied by the orchestrating session, which per its brief
+      owns the story file. The Reviewer was told not to edit it.)*
+- [ ] Completion detection performed. *(Reported to the orchestrating session in chat, not recorded here, per the
+      template.)*
