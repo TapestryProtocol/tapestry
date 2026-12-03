@@ -1,6 +1,6 @@
 # ADR 0001: External sources in firmware — two concepts and a relationship type, added to v1.0.0, with the enumeration target found by address
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-03
 **Story:** `engineering-team/stories/external-sources/1-firmware-knows-external-sources.md`
 

@@ -45,6 +45,6 @@ As the owner of a Tapestry instance, I want my instance to know what an external
 - Test Design applies (not docs-mode).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/external-sources/0001-firmware-external-sources.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
