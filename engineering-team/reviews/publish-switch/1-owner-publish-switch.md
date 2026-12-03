@@ -346,3 +346,69 @@ The round-1 blocker and both chosen non-blocking items are resolved. Every rewri
 code and the ADR. The Node suites (29/8/10/13) and the browser spec (8/8) are green. The one remaining blocker is a
 single line of review bookkeeping at story line 97, which makes `harness-lint`, and so the required CI gate, fail.
 Remove the parenthetical, confirm `harness-lint` is clean, and nothing else stands in the way of a PASS.
+
+## Round 3
+
+**Reviewed:** `git diff edbd030fa..a3ecd7c98`, which touches 3 files and 6 lines: `docs/CONFIGURATION.md`, `docs/DEVELOPMENT.md` and the
+story's Review link. No code changed, so the full gate was not rerun. Rounds 1–2 ran it on the code, and nothing in this diff
+can reach a code path. Each fixed statement was checked again against the code, including the wording this review suggested
+in round 2.
+
+### Gate (run by the Reviewer on a clean tree at `a3ecd7c98`)
+
+- `bash scripts/harness-lint.sh`: `harness-lint: clean (0 violations)`, exit 0. The only lines are pre-existing WAIVED rows
+  (L2, L3, L5). None mentions publish-switch.
+- `node -e 'require("./test/harness-lint.test.js").run()…'`: **85 passed, 0 failed**. This includes the shallow-clone check
+  of HEAD. In round 2 it was 82/3.
+- `node test/publish-switch-owner.test.js`: **29 passed, 0 failed**. Same as round 2.
+
+### Round-2 items
+
+- **Blocking 1 (L14, a verdict in the story's Review link): resolved.**
+  - `engineering-team/stories/publish-switch/1-owner-publish-switch.md:97` now reads exactly
+    ``- Review: `engineering-team/reviews/publish-switch/1-owner-publish-switch.md` ``, as asked.
+  - `harness-lint` is clean, and its suite is 85/0.
+- **A (CONFIGURATION.md omits the self-Map): resolved.** `docs/CONFIGURATION.md:29` now lists
+  "self-Map (also `/api/sba/self-map`)". Both routes were checked again:
+  - `/api/assistant/self-map` (`src/api/index.js:633`) uses `handleSelfMap`.
+  - `/api/sba/self-map` (`src/api/index.js:647`) uses `createSelfMapHandler(d)` (`src/api/sba/index.js:67`). Its `d`
+    overrides only `getAssistantKeys` (`src/api/sba/index.js:34`).
+  - Both therefore get `isLocalOnly` from `defaultDeps()`, which is
+    `require('../publish-policy').isPublishLocalOnly()` (`src/api/assistant/selfMapPublish.js:102`, merged at `:377`).
+  - That value is read at `:218`, and when it says local-only every outside relay is `skipped` (`:278-279`).
+  - Listing the self-Map as obeying does not conflict with `:31`'s "legacy kind-10040 routes … still send outside". Those
+    are different routes.
+  - `OPERATIONS.md:431` says "the Assistant's publishes", which still covers the self-Map. Nothing contradicts it.
+- **B (the `source` in DEVELOPMENT.md's verify example): resolved.** `docs/DEVELOPMENT.md:35-38` now shows both answers.
+  - "switch used → `source":"owner"`" matches row 2 of `getPublishPolicy()` (`src/api/publish-policy/index.js:38`). When the
+    switch is off, `allowExternalPublish` is `false`.
+  - "variable set → `"source":"configuration"`" matches rows 3–4 (`:40`, `:43`). With
+    `BRAINSTORM_PUBLISH_LOCAL_ONLY=true`, `localOnly` is true, so the answer is `allowExternalPublish:false`.
+  - Both strings follow `policyAnswer()`'s key order (`:51-54`).
+- **C (DEVELOPMENT.md omits the kind-10040 routes): resolved.** `docs/DEVELOPMENT.md:40` now names "the strfry router's upload
+  streams, negentropy syncs and the legacy kind-10040 routes". That matches `docs/CONFIGURATION.md:31` and `OPERATIONS.md:431`
+  word for word on the set.
+- **D (the "unreadable" UI copy is unpinned): not addressed.** It remains optional, as do round-1 non-blocking 2 and 4–7.
+
+### Scope check
+
+- `git diff --stat edbd030fa..a3ecd7c98` lists only the 3 files above.
+- Across the whole change, `git diff --stat e2cc19b51..HEAD` lists 37 files, the same set as round 2. Nothing new was added.
+- No code, no `package.json` change, no tooling, no SBA literal and no concept definitions. No firmware reinstall is needed.
+
+### New findings
+
+None, blocking or non-blocking.
+
+### Bookkeeping for the session (not applied here)
+
+- The brief for this round says to change nothing but this file and not to commit. Applying the PASS is left to the session.
+- In the same commit as this review, set `**Status:** Done` at
+  `engineering-team/stories/publish-switch/1-owner-publish-switch.md:3`. It currently reads `Approved`.
+- Leave the story's Review link at `:97` exactly as it is, with no verdict or round text (L14).
+- Completion detection: the book `engineering-team/audits/publish-switch/book.md` is **not** complete. Story 2
+  (`stories/publish-switch/2-router-and-syncs-obey.md`, the router, syncs and legacy kind-10040 routes) is still open, so
+  there is no close-book offer.
+
+### Verdict
+**PASS**

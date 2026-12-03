@@ -1,6 +1,6 @@
 # Story 1: The owner's switch for publishing to outside relays
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-02
 **Type:** Feature
 
