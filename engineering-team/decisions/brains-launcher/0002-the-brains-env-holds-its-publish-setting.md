@@ -58,8 +58,13 @@ whatever the brain reads today is what it reads after.
 ## Consequences
 
 - An owner's choice, made at launch or by a one-time `.env` edit, lasts until they change it.
-- A retry and a fresh start keep the brain's earlier choice; the request's box is not consulted for them, since Retry
-  and Start fresh send no box. Changing it after launch stays with G6.7.
+- A retry and a fresh start keep the brain's earlier choice, and the request's box is never consulted for them. The
+  Retry and Start fresh buttons send no box. Launching from the form under the name of one's own failed brain also
+  takes the retry path (`brains.js:148`), so the box ticked or left there is ignored too: a retry never changes the
+  setting. Changing it after launch stays with G6.7.
+- A brain that failed before its first `.env` was written (the launcher restarted while it was still queued, and
+  `reconcile()` marked it failed) has no value to keep, so its retry launches local-only. That loses a tick in the safe
+  direction.
 - When G6.7 stores the owner's switch in `settings.json`, that value wins over the environment, and this line only sets
   a new brain's starting point. Nothing here needs undoing then.
 - A malformed or missing field in the create request means local-only. Only the JSON value `true` turns publishing
@@ -87,6 +92,9 @@ whatever the brain reads today is what it reads after.
 - `deploy/launcher/public/index.html` — an unticked checkbox `#publish-outside` in the launch form, labelled "Publish to
   outside relays", with a line under it: "Your brain's Assistant profile and the other events it publishes also go to
   public relays. Left unticked, they stay on your brain's own relay."
+- `deploy/launcher/public/page.css` — `label.check` lays the box and its label out on one line, and
+  `label.check input { flex: none; }` keeps the page-wide `input` rule (`flex: 0 1 14rem`) from stretching the box.
+  Added after review round 1.
 - `deploy/launcher/public/page.js:211` — post `{ slug, publishOutside: <the box's checked> }`. Retry (line 110) stays
   `{ slug }`.
 - `deploy/RUNBOOK.md` — the "Do new brains publish outside?" row: local-only stays the default; a launch can tick

@@ -224,6 +224,7 @@ test('#2 AC1/AC2: the launch form has an unticked "Publish to outside relays" bo
 test('#2 AC2: the page sends the box with the launch, and Retry still sends the name alone', async () => withServer(async ({ call }) => {
   const js = (await call('GET', '/page.js')).text;
   assert.match(js, /signedFetch\('POST', '\/api\/brains', \{ slug, publishOutside\b/, 'the launch must post { slug, publishOutside }');
-  assert.match(js, /publish-outside/, 'publishOutside must be read from the #publish-outside box');
+  assert.match(js, /const publishOutside = \$\('publish-outside'\)\.checked;/,
+    'publishOutside must be read from the #publish-outside box when the form is sent');
   assert.match(js, /signedFetch\('POST', '\/api\/brains', \{ slug: b\.slug \}\)/, 'Retry posts the name alone');
 }));
