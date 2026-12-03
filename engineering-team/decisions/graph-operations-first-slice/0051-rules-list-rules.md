@@ -1,6 +1,6 @@
 # ADR 0051: `rules list-rules` reads the firmware's graph-rule files, and compares the graph's elements with them
 
-**Status:** Accepted (by Avi, 2026-12-03; David reviews it in the pull request)
+**Status:** Proposed (Avi approved building it on 2026-12-03; David reviews the decision in the pull request)
 **Date:** 2026-12-03
 **Story:** `engineering-team/stories/graph-operations-first-slice/51-rules-list-rules.md`
 **Builds on:** ADR graph-operations-first-slice/0050 (`rulebook`)
