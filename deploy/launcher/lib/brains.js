@@ -60,14 +60,16 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     registry.transition(slug, 'failed', { lastError: errorText(err) });
   }
 
-  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false } = {}) {
+  async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, publishLocalOnly = 'true' } = {}) {
     try {
       if (purgeFirst) {
+        // Retry and Start fresh send no choice: keep the brain's own, read before the purge deletes its .env (ADR 0002).
+        publishLocalOnly = backend.readPublishLocalOnly(slug) ?? 'true';
         setPhase('deleting the old data');
         await backend.purge(slug);
       }
       setPhase('starting');
-      await backend.create({ slug, ownerPubkey, imageTag, onPhase: setPhase });
+      await backend.create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase: setPhase });
       registry.transition(slug, 'running', { everRunning: true, lastError: null });
     } catch (err) {
       fail(slug, err);
@@ -137,7 +139,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     },
 
     /** New brain, or retry when the signer owns a failed one under this name. */
-    async create(owner, slug) {
+    async create(owner, slug, { publishOutside = false } = {}) {
       const bad = checkSlug(slug);
       if (bad) throw new Refusal(400, bad.code, bad.message);
       const disk = await freeDiskGb();
@@ -167,7 +169,8 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
           slug, ownerPubkey: owner, status: 'creating', imageTag, createdAt: iso(now()),
           destroyedAt: null, reapAfter: null, lastError: null, everRunning: false,
         });
-        schedule(slug, 'starting', (setPhase) => runCreate(slug, owner, imageTag, setPhase));
+        const publishLocalOnly = publishOutside === true ? 'false' : 'true';
+        schedule(slug, 'starting', (setPhase) => runCreate(slug, owner, imageTag, setPhase, { publishLocalOnly }));
       }
       return { slug, status: 'creating' };
     },

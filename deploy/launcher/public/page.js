@@ -205,15 +205,17 @@
   $('launch').addEventListener('submit', async (e) => {
     e.preventDefault();
     const slug = $('slug').value.trim();
+    const publishOutside = $('publish-outside').checked;
     const submit = e.target.querySelector('button');
     submit.disabled = true;
     try {
-      const { status, json } = await signedFetch('POST', '/api/brains', { slug });
+      const { status, json } = await signedFetch('POST', '/api/brains', { slug, publishOutside });
       if (status >= 400) {
         $('launch-error').textContent = json.message || 'That did not work.';
       } else {
         $('launch-error').textContent = '';
         $('slug').value = '';
+        $('publish-outside').checked = false;
         await refresh();
       }
     } catch {
