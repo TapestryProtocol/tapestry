@@ -125,9 +125,13 @@ export default function ConceptDetail() {
       setDeclareStatus('Publishing to the community relay…');
       const r = await publishToRelays(data.event, CONCEPT_PUBLISH_RELAYS);
       if (r?.skippedByGate) {
+        // gate 'unreadable': the publish setting couldn't be read, so it was kept here (ADR publish-switch/0001 § 4).
+        const why = r.gate === 'unreadable'
+          ? "this instance's publish setting couldn't be read"
+          : 'external publishing is off for this deployment';
         setDeclareStatus(already
-          ? 'Already self-declared — kept local (external publishing is off).'
-          : 'Self-declared locally — external publishing is off for this deployment.');
+          ? `Already self-declared — kept local (${why}).`
+          : `Self-declared locally — ${why}.`);
       } else if (r?.successes?.length > 0) {
         setDeclareStatus(already
           ? 'Already self-declared — re-broadcast to the community relay.'

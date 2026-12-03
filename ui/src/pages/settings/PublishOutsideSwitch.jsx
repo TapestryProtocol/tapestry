@@ -33,7 +33,7 @@ async function readReason(res) {
 }
 
 export default function PublishOutsideSwitch() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const isOwner = user?.classification === 'owner';
   const [policy, setPolicy] = useState(null); // { allowExternalPublish, source }
   const [loadError, setLoadError] = useState(null);
@@ -98,7 +98,8 @@ export default function PublishOutsideSwitch() {
       </label>
       <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.description}</p>
       {sourceLine && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{sourceLine}</p>}
-      {!isOwner && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.ownerOnly}</p>}
+      {/* Not while sign-in is still loading: the owner would see "Only the owner…" for a moment. */}
+      {!authLoading && !isOwner && <p className="settings-hint" style={{ margin: '0.5rem 0 0' }}>{COPY.ownerOnly}</p>}
       {loadError && <p className="settings-hint" role="status" style={{ margin: '0.5rem 0 0' }}>{COPY.loadFailedPrefix}{loadError}</p>}
       {pending !== null && (
         <div role="alert" style={{ marginTop: '0.75rem' }}>

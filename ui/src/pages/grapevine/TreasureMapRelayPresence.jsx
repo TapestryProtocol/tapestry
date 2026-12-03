@@ -180,7 +180,11 @@ export default function TreasureMapRelayPresence({ event, inLocal, onImportLocal
       if (direction === 'push') {
         const result = await publishToRelays(event, [url]);
         if (result?.skippedByGate) {
-          setSyncing(prev => ({ ...prev, [url]: { busy: false, error: null, note: 'kept local — external publishing is off for this instance' } }));
+          // gate 'unreadable': the publish setting couldn't be read, so it was kept here (ADR publish-switch/0001 § 4).
+          const note = result.gate === 'unreadable'
+            ? "kept local — this instance's publish setting couldn't be read"
+            : 'kept local — external publishing is off for this instance';
+          setSyncing(prev => ({ ...prev, [url]: { busy: false, error: null, note } }));
           return;
         }
         // Deliberately NOT trusting result.successes. SimplePool.publish() returns an ARRAY of
