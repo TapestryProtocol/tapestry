@@ -7,9 +7,17 @@
  *   scopeOf(read, scope)            the parsed scope, { kind, key?, name? } (Decision 4), or unknown-node
  *   rulesNamed(names)               the rules to run, each with a scan: every such rule when names is left out, else
  *                                   unknown-rule or not-checkable (Decision 5)
- *   findingsIn(read, scope, rules)  each rule's scan, then its violations → { judged, findings: [{ rule, finding }],
- *                                   notJudged }, by the node's tapestryKey, then by rule, then by id; an entry marked
- *                                   unjudged is counted in notJudged, not found (ADR 0047 Decision 5)
+ *   walk(read, scope, rules, { limit, from, bounds, now })  the check itself, rule by rule, a read of items at a time,
+ *                                   until the page is full, a limit is met or the rules end → { page: [{ rule, finding,
+ *                                   subject, id }], judged, found, notJudged, next, stopped }; an entry marked unjudged
+ *                                   is counted in notJudged, not found (story graph-operations-first-slice #53, ADR
+ *                                   graph-operations-first-slice/0053 Decision 4; ADR 0047 Decision 5)
+ *   WALK                            its bounds: 500 items a read, 20,000 items and 20 seconds a call
+ *   inOrder(rules)                  the rules by their number in the rulebook, then by name
+ *   judgeNodes(read, rules, keys)   each rule over each node's own scope, all judged in one call for a rule →
+ *                                   { judged, findings }, in the walk's order; lifecycle seed-firmware's check
+ *   withNodes(read, findings)       the same findings, each about one node given its `node` when the rule gave none
+ *   subjectOfFinding(rule, finding) what a finding is about, { kind, key }
  *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
  *                                   [{ number, name, status }] (story graph-operations-first-slice #50, ADR
  *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them, and
@@ -17,8 +25,10 @@
  *                                   is the folder
  *   coverageOf({ ran, book, loaded, problems })  which of them didn't run, and why → { notRun, known }
  *   completeOf(coverage, notJudged) whether every rule ran and judged everything it counted
- *   idOf(rule, finding)             a finding's id, `<rule>:<node>:<12 hex>` (Decision 3)
- *   parseId(text)                   { rule, node, digest }, or unknown-violation
+ *   idOf(rule, finding)             a finding's id, `<rule>:<tapestryKey>:<12 hex>` (Decision 3), or
+ *                                   `<rule>:<kind>=<part>+<part>:<12 hex>` for a subject that isn't one node (ADR 0053
+ *                                   Decision 2); `rule` is the rule, or its name
+ *   parseId(text)                   { rule, subject, text, digest }, or unknown-violation
  *   answerOf(rule, finding)         a finding as check answers it
  *   the refusals both declare
  *
@@ -29,7 +39,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { refusal } = require('../../refusal');
-const { loadRules } = require('../../rules');
+const { loadRules, subjectOf, subjectText } = require('../../rules');
 const N = require('../graph/_nodes');
 
 const KEY_BODY = N.KEY_PATTERN.replace(/^\^/, '').replace(/\$$/, '');
@@ -50,7 +60,7 @@ const D = (code, status, when) => Object.freeze({ code, status, when });
 const UNKNOWN_SCOPE = D('unknown-node', 404, 'A scope that names no node of the graph: a change entry and a tag are not one; the refusal names the scope');
 const UNKNOWN_RULE = D('unknown-rule', 400, 'A rule the rulebook\'s code holds none of; the refusal names it and the rules there are');
 const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run yet: it declares no scan (A10.31 runs the rest)');
-const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t a finding\'s id, <rule>:<tapestryKey>:<12 hex digits>, as rules check gives one');
+const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t a finding\'s id, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>, as rules check gives one');
 const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the finding's id as it is now, so check again");
 const BAD_TARGET = D('bad-target', 400, 'Neither a violation nor a rule and a scope, or both: a repair takes one violation, or a rule and a scope together');
 const FIRMWARE_CONCEPT = D('firmware-concept', 409, "A violation in a firmware concept, repaired only with firmwareOverride: true; the refusal names the concept");
@@ -89,34 +99,192 @@ function rulesNamed(names, input = 'rules') {
   return out;
 }
 
+// ── the walk (ADR graph-operations-first-slice/0053 Decision 4) ──
+/** A call's bounds: the items one read asks for, and the items and the milliseconds after which a call stops. Nothing has timed them yet. */
+const WALK = Object.freeze({ read: 500, items: 20000, ms: 20000 });
+
+/** The rules by their number in the rulebook, those with none last, then by name. */
+function inOrder(rules) {
+  const numbers = new Map(rulebook().map((r) => [r.name, r.number]));
+  const rank = (r) => (Number.isInteger(numbers.get(r.name)) ? numbers.get(r.name) : Infinity);
+  return [...rules].sort((a, b) => (rank(a) === rank(b) ? byKey(a.name, b.name) : rank(a) - rank(b)));
+}
+
+/** What a finding is about: its item's subject. */
+const subjectOfFinding = (rule, finding) => subjectOf(rule, finding && finding.item);
+
 /**
- * Each rule's scan, then its violations, over `read` → { judged, findings: [{ rule, finding }], notJudged: [{ rule, why,
- * count }] }. An entry a rule marks `unjudged: true` is a node it couldn't judge, not a finding: it is counted in
- * notJudged, by its code, and left out of judged (ADR graph-operations-first-slice/0047 Decision 5).
+ * What a rule's violations say of `items`, by subject, in the items' order → [{ text, subject, unjudged: [codes],
+ * findings: [{ rule, finding, subject, id }] }], a subject's findings by id. A subject named twice by one scan, or an
+ * entry about no item of the scan, is the rule's error.
  */
-async function findingsIn(read, scope, rules) {
-  let judged = 0;
-  const findings = [];
-  const tally = new Map();
-  for (const rule of rules) {
-    const items = await rule.scan(read, scope);
-    let unjudged = 0;
-    for (const finding of await rule.violations(items, read)) {
-      if (finding && finding.unjudged === true) {
-        unjudged++;
-        const at = `${rule.name}|${finding.code}`;
-        const t = tally.get(at) || { rule: rule.name, why: String(finding.code), count: 0 };
-        t.count++;
-        tally.set(at, t);
-        continue;
-      }
-      findings.push({ rule: rule.name, finding });
-    }
-    judged += items.length - unjudged;
+function bySubject(rule, items, entries) {
+  const out = new Map();
+  for (const item of items) {
+    const subject = subjectOf(rule, item);
+    const text = subjectText(subject);
+    if (out.has(text)) throw new Error(`${rule.name}: its scan lists ${text} twice, where it lists one item for each subject`);
+    out.set(text, { text, subject, unjudged: [], findings: [] });
   }
-  findings.sort((a, b) => byKey(nodeKeyOf(a.finding), nodeKeyOf(b.finding)) || byKey(a.rule, b.rule) || byKey(idOf(a.rule, a.finding), idOf(b.rule, b.finding)));
-  const notJudged = [...tally.values()].sort((a, b) => byKey(a.rule, b.rule) || byKey(a.why, b.why));
-  return { judged, findings, notJudged };
+  for (const entry of entries || []) {
+    const subject = subjectOfFinding(rule, entry);
+    const at = out.get(subjectText(subject));
+    if (!at) throw new Error(`${rule.name}: it judged ${subjectText(subject)}, which its scan didn't list`);
+    if (entry && entry.unjudged === true) at.unjudged.push(String(entry.code));
+    else at.findings.push({ rule, finding: entry, subject, id: idOf(rule, entry) });
+  }
+  for (const at of out.values()) at.findings.sort((x, y) => byKey(x.id, y.id));
+  return [...out.values()];
+}
+
+/**
+ * The check, from the start or from where the last call stopped → { page, judged, found, notJudged, next, stopped }.
+ *
+ * It goes through `rules` in the rulebook's order. For each it reads `bounds.read` items at a time, in the order of
+ * their subjects, and judges each read with one call of the rule's violations. A rule marked `whole` is read and judged
+ * in one go, and its findings are then taken a page at a time. It stops when the next finding doesn't fit the page
+ * (`page-full`), when `bounds.items` items have been handed to the rules in this call (`item-limit`), or when `bounds.ms`
+ * have passed (`time-limit`); the last two are looked at before each read. A full page doesn't end the call by itself:
+ * the walk goes on past items that break nothing.
+ *
+ * `judged`, `found` and `notJudged` count from the check's start to the end of this page. `next` is null at the end,
+ * else what the next call takes as `from`: { at: [rule, subject, id], judged, found, notJudged }. In `at`, a null subject
+ * is the rule's start; a null id means the subject is finished; an id means the page filled inside the subject, so the
+ * next call judges it again, drops its findings up to that id, and doesn't count it twice.
+ */
+async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now = Date.now } = {}) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`a walk's limit must be a whole number from 1; got ${show(limit)}`);
+  const ordered = inOrder(rules);
+  const started = now();
+  let budget = bounds.items;
+  let judged = from ? from.judged : 0;
+  let found = from ? from.found : 0;
+  const tally = new Map((from ? from.notJudged : []).map((t) => [`${t.rule}|${t.why}`, { rule: t.rule, why: t.why, count: t.count }]));
+  const page = [];
+
+  const count = (rule, at) => {
+    if (!at.unjudged.length) { judged++; return; }
+    for (const why of at.unjudged) {
+      const key = `${rule.name}|${why}`;
+      const t = tally.get(key) || { rule: rule.name, why, count: 0 };
+      t.count++;
+      tally.set(key, t);
+    }
+  };
+  const notJudged = () => [...tally.values()].sort((a, b) => byKey(a.rule, b.rule) || byKey(a.why, b.why));
+  const answer = (stopped, at) => ({
+    page, judged, found, notJudged: notJudged(),
+    next: at ? { at, judged, found, notJudged: notJudged() } : null,
+    stopped,
+  });
+  const put = (f) => { page.push(f); found++; };
+  /** Why the walk can't read again, or null. */
+  const spent = () => (budget <= 0 ? 'item-limit' : now() - started >= bounds.ms ? 'time-limit' : null);
+
+  let index = from ? ordered.findIndex((r) => r.name === from.at[0]) : 0;
+  if (index < 0) throw new Error(`a walk's place names ${show(from.at[0])}, which isn't one of its rules`);
+  let after = from ? from.at[1] : null; // the last subject finished, or the one the page filled inside
+  let within = from ? from.at[2] : null; // the id the page filled at, inside `after`
+
+  for (; index < ordered.length; index++, after = null, within = null) {
+    const rule = ordered[index];
+
+    if (rule.whole === true) {
+      const first = after === null;
+      // A whole rule is one read: with the page full, the next call runs it.
+      if (page.length >= limit) return answer('page-full', [rule.name, after, within]);
+      const why = spent();
+      if (why) return answer(why, [rule.name, after, within]);
+      const items = await rule.scan(read, scope);
+      budget -= items.length;
+      const subjects = bySubject(rule, items, items.length ? await rule.violations(items, read) : []).sort((x, y) => byKey(x.text, y.text));
+      // Its items are counted on the call that starts it, and on no later one.
+      if (first) for (const at of subjects) count(rule, at);
+      const left = subjects.flatMap((at) => at.findings.map((f) => ({ text: at.text, f })))
+        .filter(({ text, f }) => first || text > after || (text === after && within !== null && f.id > within));
+      for (const { text, f } of left) {
+        if (page.length >= limit) return answer('page-full', [rule.name, after, within]);
+        put(f);
+        after = text;
+        within = f.id;
+      }
+      continue;
+    }
+
+    let inclusive = within !== null;
+    for (;;) {
+      const why = spent();
+      if (why) return answer(why, [rule.name, after, within]);
+      const size = Math.min(bounds.read, budget);
+      const items = await rule.scan(read, scope, { after, limit: size, inclusive });
+      if (!items.length) break;
+      if (items.length > size) throw new Error(`${rule.name}: its scan listed ${items.length} items, where it was asked for ${size} at most`);
+      budget -= items.length;
+      const subjects = bySubject(rule, items, await rule.violations(items, read));
+      for (const at of subjects) {
+        const again = inclusive && at.text === after; // the subject the page filled inside, judged again
+        if (after !== null && !again && !(at.text > after)) throw new Error(`${rule.name}: its scan listed ${at.text} after ${after}, where its subjects rise`);
+        const left = again ? at.findings.filter((f) => f.id > within) : at.findings;
+        if (left.length && page.length >= limit) return answer('page-full', [rule.name, after, within]);
+        if (!again) count(rule, at);
+        after = at.text;
+        inclusive = false;
+        within = null;
+        for (let i = 0; i < left.length; i++) {
+          if (page.length >= limit) return answer('page-full', [rule.name, after, left[i - 1].id]);
+          put(left[i]);
+        }
+      }
+      if (items.length < size) break;
+    }
+  }
+  return answer(null, null);
+}
+
+/**
+ * Each rule over each node's own scope, as a check over that node would list it, all of a rule's items judged in one
+ * call → { judged, findings: [{ rule, finding, subject, id }] }: `judged` the number of subjects some rule judged, and
+ * the findings in the walk's order, each id once. lifecycle seed-firmware runs it over the firmware's own nodes (ADR
+ * 0053 Decision 7).
+ */
+async function judgeNodes(read, rules, keys) {
+  const judged = new Set();
+  const findings = [];
+  for (const rule of inOrder(rules)) {
+    const items = [];
+    const listed = new Set();
+    for (const key of keys) {
+      for (const item of await rule.scan(read, { kind: 'node', key })) {
+        const text = subjectText(subjectOf(rule, item));
+        if (!listed.has(text)) { listed.add(text); items.push(item); }
+      }
+    }
+    const seen = new Set();
+    for (const at of bySubject(rule, items, items.length ? await rule.violations(items, read) : []).sort((x, y) => byKey(x.text, y.text))) {
+      if (!at.unjudged.length) judged.add(at.text);
+      for (const f of at.findings) if (!seen.has(f.id)) { seen.add(f.id); findings.push(f); }
+    }
+  }
+  return { judged: judged.size, findings };
+}
+
+/**
+ * The same findings, each about one node given its `node`, as reads answer one, when its rule gave none: one read for
+ * them all. A node that is gone is answered by its key alone.
+ */
+async function withNodes(read, findings) {
+  const R = require('../../reads');
+  const lacking = findings.filter((x) => !(x.finding && x.finding.node)).map((x) => subjectOfFinding(x.rule, x.finding)).filter((sub) => sub.kind === 'node').map((sub) => sub.key);
+  if (!lacking.length) return findings;
+  const rows = await read(`UNWIND $keys AS key MATCH (n:TapestryNode {tapestryKey: key}) WHERE NOT n:GraphChange RETURN ${R.nodeColumns('n')}`, { keys: [...new Set(lacking)] });
+  const own = R.ownKeys();
+  const nodes = new Map(rows.filter((r) => typeof r.tapestryKey === 'string').map((r) => [r.tapestryKey, R.nodeOf(r, own)]));
+  return findings.map((x) => {
+    if (x.finding && x.finding.node) return x;
+    const subject = subjectOfFinding(x.rule, x.finding);
+    if (subject.kind !== 'node') return x;
+    return { ...x, finding: { ...x.finding, node: nodes.get(subject.key) || R.nodeOf({ tapestryKey: subject.key }, own) } };
+  });
 }
 
 // ── what a check didn't run (ADR graph-operations-first-slice/0050) ──
@@ -183,36 +351,54 @@ function coverageOf({ ran, book: rules, loaded, problems }) {
 /** Whether every rule ran, and judged everything it counted. */
 const completeOf = ({ notRun, known }, notJudged) => known && notRun.length === 0 && notJudged.length === 0;
 
-const nodeKeyOf = (f) => (f && f.node && typeof f.node.tapestryKey === 'string' ? f.node.tapestryKey : (f && f.item && f.item.node) || '');
+const ruleOf = (rule) => (typeof rule === 'string' ? loadRules().rules.find((r) => r.name === rule) || { name: rule } : rule);
 
 /**
  * A finding's id (Decision 3): the same for the same finding on the same graph, and new when the node's parents change.
  * A finding that carries a `key` (word-types-hold-concept-keys) is also told apart by that key and its concepts, so a
  * node's findings for two concepts have two ids; a finding with no `key`, as rule 11's, has the id it always had (ADR
  * graph-operations-first-slice/0047 Decision 5).
+ *
+ * Its middle is the subject's text (ADR graph-operations-first-slice/0053 Decision 2): a node's tapestryKey, with the
+ * digest it always had, or <kind>=<part>+<part> for any other subject, whose digest covers the subject in place of the
+ * node. `rule` is the rule, or its name.
  */
 function idOf(rule, finding) {
-  const node = nodeKeyOf(finding);
+  const r = ruleOf(rule);
+  const subject = subjectOfFinding(r, finding);
   const parents = (finding.parents || []).map((p) => p.tapestryKey).sort(byKey);
   const about = typeof finding.key === 'string'
     ? { key: finding.key, concepts: (finding.concepts || []).map((c) => c && c.tapestryKey).filter((k) => typeof k === 'string').sort(byKey) }
     : {};
-  const digest = crypto.createHash('sha256').update(JSON.stringify({ code: finding.code, node, parents, ...about })).digest('hex').slice(0, 12);
-  return `${rule}:${node}:${digest}`;
+  const of = subject.kind === 'node' ? { node: subject.key } : { subject: subjectText(subject) };
+  const digest = crypto.createHash('sha256').update(JSON.stringify({ code: finding.code, ...of, parents, ...about })).digest('hex').slice(0, 12);
+  return `${r.name}:${subjectText(subject)}:${digest}`;
 }
 
-/** A violation's parts, or unknown-violation. */
+const ID_RULE = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*';
+// A part as encodeURIComponent leaves one: never empty, and with no `:` and no `+`.
+const ID_PART = "[A-Za-z0-9_.!~*'()%-]+";
+const ID_NODE = new RegExp(`^(${ID_RULE}):(${KEY_BODY}):([0-9a-f]{12})$`);
+const ID_OTHER = new RegExp(`^(${ID_RULE}):(${ID_RULE})=(${ID_PART}(?:\\+${ID_PART})*):([0-9a-f]{12})$`);
+
+/** A violation's parts → { rule, subject: { kind, key }, text, digest }, `text` the subject as the id holds it; or unknown-violation. */
 function parseId(text) {
-  const m = new RegExp(`^([a-z][a-z0-9]*(?:-[a-z0-9]+)*):(${KEY_BODY}):([0-9a-f]{12})$`).exec(String(text));
-  if (!m) throw refusal(UNKNOWN_VIOLATION.code, `${show(text)} isn't a finding's id. An id is <rule>:<tapestryKey>:<12 hex digits>, as rules check gives one. Nothing changed.`, { input: 'violation' });
-  return { rule: m[1], node: m[2], digest: m[3] };
+  const node = ID_NODE.exec(String(text));
+  if (node) return { rule: node[1], subject: { kind: 'node', key: node[2] }, text: node[2], digest: node[3] };
+  const other = ID_OTHER.exec(String(text));
+  if (!other || other[2] === 'node') {
+    throw refusal(UNKNOWN_VIOLATION.code, `${show(text)} isn't a finding's id. An id is <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a finding that isn't about one node, as rules check gives one. Nothing changed.`, { input: 'violation' });
+  }
+  return { rule: other[1], subject: { kind: other[2], key: other[3] }, text: `${other[2]}=${other[3]}`, digest: other[4] };
 }
 
-/** A finding as check answers it. */
+/** A finding as check answers it. `node` is null when the finding carries none: withNodes fills one for a subject that is a node. */
 function answerOf(rule, f) {
+  const r = ruleOf(rule);
   return {
-    id: idOf(rule, f), rule, code: f.code, message: f.message,
-    node: f.node, primary: f.primary === true, concepts: f.concepts || [], parents: f.parents || [],
+    id: idOf(r, f), rule: r.name, code: f.code, message: f.message,
+    subject: subjectOfFinding(r, f),
+    node: f.node || null, primary: f.primary === true, concepts: f.concepts || [], parents: f.parents || [],
     key: typeof f.key === 'string' ? f.key : null,
     fix: f.fix || null, choice: f.choice || null,
   };
@@ -229,13 +415,22 @@ const PARENT = Object.freeze({
 });
 const FINDING = Object.freeze({
   type: 'object',
-  required: ['id', 'rule', 'code', 'message', 'node', 'fix', 'choice'],
+  required: ['id', 'rule', 'code', 'message', 'subject', 'node', 'fix', 'choice'],
   properties: {
-    id: { type: 'string', description: "The finding's id, <rule>:<tapestryKey>:<12 hex digits>, which rules repair takes as violation" },
+    id: { type: 'string', description: "The finding's id, which rules repair takes as violation: <rule>:<tapestryKey>:<12 hex digits> for a finding about one node, <rule>:<kind>=<part>+<part>:<12 hex digits> for any other" },
     rule: { type: 'string' },
     code: { type: 'string', description: 'What breaks the rule, such as more-than-one-parent' },
     message: { type: 'string' },
-    node: { type: 'object', description: 'The node, as reads answer one: tapestryKey, name, address, author, own' },
+    subject: {
+      type: 'object',
+      required: ['kind', 'key'],
+      description: 'What the finding is about (ADR graph-operations-first-slice/0053 Decision 1)',
+      properties: {
+        kind: { type: 'string', description: 'node for one node; a later rule may name a link, a link type, a concept or a field' },
+        key: { type: 'string', description: "The node's tapestryKey; for any other kind, its parts as the id holds them, each URI-encoded and joined by +" },
+      },
+    },
+    node: { type: 'object', nullable: true, description: "The node, as reads answer one: tapestryKey, name, address, author, own; null when the subject isn't one node" },
     primary: { type: 'boolean', description: "Whether the node is a concept's primary property" },
     concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
     parents: { type: 'array', items: PARENT },
@@ -251,7 +446,7 @@ const NOT_JUDGED = Object.freeze({
   properties: {
     rule: { type: 'string' },
     why: { type: 'string', description: 'Why the rule couldn\'t judge them: for word-types-hold-concept-keys, no-json (no json tag, and no sections kept beside it) or unreadable-json' },
-    count: { type: 'integer', minimum: 1, description: 'How many items, across all pages' },
+    count: { type: 'integer', minimum: 1, description: 'How many items so far, up to the end of this page' },
   },
 });
 
@@ -269,5 +464,7 @@ const NOT_RUN = Object.freeze({
 module.exports = {
   SCOPE_INPUT, RULES_INPUT, FINDING, NOT_JUDGED, NOT_RUN,
   UNKNOWN_SCOPE, UNKNOWN_RULE, NOT_CHECKABLE, UNKNOWN_VIOLATION, CHANGED_SINCE_CHECK, BAD_TARGET, FIRMWARE_CONCEPT,
-  scopeOf, rulesNamed, findingsIn, bookItems, bookDir, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf, nodeKeyOf,
+  WALK,
+  scopeOf, rulesNamed, walk, inOrder, judgeNodes, withNodes, subjectOfFinding, subjectText,
+  bookItems, bookDir, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf,
 };

@@ -130,7 +130,8 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     firmware.firmwareDir = real;
     const after = X.rulebook().length;
     const book = X.rulebook().filter((r) => r.status !== 'retired');
-    const all = book.map((r) => ({ name: r.name, scan: async () => [1], violations: async () => [] }));
+    // Story graph-operations-first-slice #53 (ADR 0053 Decision 1): an item says what it is about, and so does an entry.
+    const all = book.map((r) => ({ name: r.name, scan: async () => [{ node: '00000000-0000-4000-8000-000000000001' }], violations: async () => [] }));
     rules.loadRules().rules; // loaded for real, then answered for below
     const shape = { rules: all, problems: [] };
     const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
@@ -141,7 +142,7 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
     const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
     (async () => {
       const whole = await check.run({ scope: 'graph', limit: 50 });
-      all[0].violations = async () => [{ unjudged: true, code: 'no-json' }];
+      all[0].violations = async (items) => items.map((item) => ({ item, unjudged: true, code: 'no-json' }));
       const unjudged = await check.run({ scope: 'graph', limit: 50 });
       all[0].violations = async () => [];
       shape.problems = [{ file: 'rules/lost.js', problem: 'it failed to load' }];

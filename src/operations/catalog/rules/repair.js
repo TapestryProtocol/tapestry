@@ -10,8 +10,10 @@
  * entry. It changes the instance's own concepts, and firmware's only with firmwareOverride; another author's concept,
  * and every finding with no fix, are left, with why and the way on. Nothing is signed.
  *
- * A violation is found by its id among its node's findings, since a rule may name one node more than once; an entry a
- * rule marks unjudged is no finding, here as in rules check (story #47, ADR graph-operations-first-slice/0047 Decision 6).
+ * A violation is found by its id among its subject's findings, since a rule may name one node more than once; an entry
+ * a rule marks unjudged is no finding, here as in rules check (story #47, ADR graph-operations-first-slice/0047 Decision
+ * 6). An id has two forms, one for a finding about one node and one for any other (story #53, ADR
+ * graph-operations-first-slice/0053 Decision 2).
  */
 
 const { refusal } = require('../../refusal');
@@ -59,12 +61,12 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Fix one violation, or every violation of one rule in a scope; the choices it leaves, with the way on',
   description: [
-    'Takes `violation`, a finding\'s id as `rules check` gives it, or `rule` and `scope` together (a scope as `rules check` takes one). Today it repairs property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. The findings of word-types-hold-concept-keys carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
+    'Takes `violation`, a finding\'s id as `rules check` gives it, or `rule` and `scope` together (a scope as `rules check` takes one). Today it repairs property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. The findings of word-types-hold-concept-keys and of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
     "It judges again in its own transaction, after locking each concept it may change, so it writes on the graph as it is: a violation is found by its id among its node's findings; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its finding's id now; one that is gone answers `nothing-to-repair`. It changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. Every finding it doesn't fix is answered in `left`, with why and the way on.",
     'At most 100 fixes a call: `remaining` says how many more there are, and the next call fixes them. The answer names the relationship elements that still record a removed link, which `graph delete-node` deletes. One change entry records every link taken off; nothing is signed.',
   ].join('\n\n'),
   inputs: {
-    violation: { schema: { type: 'string', minLength: 1, maxLength: 300 }, description: "A finding's id, <rule>:<tapestryKey>:<12 hex digits>, as rules check gives it; or give rule and scope instead" },
+    violation: { schema: { type: 'string', minLength: 1, maxLength: 300 }, description: "A finding's id as rules check gives it, <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a finding that isn't about one node; or give rule and scope instead" },
     rule: { schema: { type: 'string', pattern: RULE_NAME }, description: 'The rule whose violations to repair, with scope' },
     scope: { ...X.SCOPE_INPUT, required: false },
     firmwareOverride: { schema: { type: 'boolean', default: false }, description: "True to repair a firmware concept's violations too (--firmwareOverride true on a command line); false by default" },
@@ -105,7 +107,9 @@ module.exports = {
     if (hasViolation) {
       wanted = X.parseId(inputs.violation);
       [rule] = X.rulesNamed([wanted.rule], 'violation');
-      scope = { kind: 'node', key: wanted.node };
+      // A finding about one node is looked for in that node's scope; any other, among the rule's items over the graph
+      // (ADR graph-operations-first-slice/0053 Decision 2).
+      scope = wanted.subject.kind === 'node' ? { kind: 'node', key: wanted.subject.key } : { kind: 'graph' };
     } else {
       [rule] = X.rulesNamed([inputs.rule], 'rule');
       scope = await X.scopeOf(read, inputs.scope);
@@ -117,16 +121,19 @@ module.exports = {
     const allowed = (f) => ownConcept(f) && (!f.fix.firmware || override);
 
     // 2 and 3. The candidates, judged once; 4. the locks on the concepts the allowed fixes change.
-    const items = await rule.scan(read, scope);
-    // An entry a rule marks unjudged is a node it couldn't judge, not a finding (ADR 0047 Decision 6).
-    const findingsOf = async (xs) => (await rule.violations(xs, read)).filter((f) => !(f && f.unjudged === true));
+    const textOf = (f) => X.subjectText(X.subjectOfFinding(rule, f));
+    const listed = await rule.scan(read, scope);
+    const items = wanted && wanted.subject.kind !== 'node' ? listed.filter((item) => textOf({ item }) === wanted.text) : listed;
+    // An entry a rule marks unjudged is a node it couldn't judge, not a finding (ADR 0047 Decision 6). A finding about
+    // one node whose rule gave it no `node` is given one, as rules check answers it (ADR 0053 Decision 1).
+    const findingsOf = async (xs) => (await X.withNodes(read, (await rule.violations(xs, read)).filter((f) => !(f && f.unjudged === true)).map((finding) => ({ rule, finding })))).map((x) => x.finding);
     const first = await findingsOf(items);
     const locked = [...new Set(first.filter(allowed).slice(0, MAX_FIXES).map((f) => f.fix.concept))].sort(byKey);
     for (const key of locked) await S.lockNode(tx, key);
 
     // 5. Judged again, on the graph as it is now.
     const now = await findingsOf(items);
-    const idOf = (f) => X.idOf(rule.name, f);
+    const idOf = (f) => X.idOf(rule, f);
     const leftOf = (f) => {
       if (f.fix && !ownConcept(f)) {
         return { id: idOf(f), node: f.node, why: `the concept ${f.fix.concept} isn't this instance's own: its property tree is its author's claim (design D4)`, wayOn: "rules repair changes only the instance's own concepts, and firmware's with firmwareOverride. The concept's author changes it, in their own letters." };
@@ -144,7 +151,7 @@ module.exports = {
     let remaining = 0;
     if (wanted) {
       // Found by its id among the node's findings: a rule may name one node more than once (ADR 0047 Decision 6).
-      const mine = now.filter((x) => x.node && x.node.tapestryKey === wanted.node);
+      const mine = now.filter((x) => textOf(x) === wanted.text);
       if (!mine.length) return { data: { outcome: 'nothing-to-repair', fixed: [], left: [], remaining: 0 }, changes: [] };
       const f = mine.find((x) => idOf(x) === inputs.violation);
       if (!f) {

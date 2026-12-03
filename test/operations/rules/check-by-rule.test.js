@@ -19,6 +19,7 @@
  *   BR9  through the catalog: pages equal one call's answer; an old cursor is refused
  *   BR10 complete is false on a page with a cursor, and can be true on the last
  *   BR11 the schema, the description and the catalog's row
+ *   BR12 a rule finds a node by its key through TapestryNode, the label the key's index is on
  */
 
 const crypto = require('crypto');
@@ -347,6 +348,16 @@ test('BR11 [AC10]: the schema, the description and the catalog\'s row', async ()
   for (const w of ['`stopped`', '0053', SETS]) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
   const repair = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'repair');
   assert(/<kind>=/.test(repair.inputs.violation.description), `rules repair says an id has two forms; got ${show(repair.inputs.violation.description)}`);
+});
+
+test('BR12 [Decision 8]: a rule finds a node by its key through TapestryNode, the label the key\'s index is on', () => {
+  const dir = path.join(ROOT, 'src/operations/rules');
+  const other = /\(\w*:(?!TapestryNode\b)[\w:|]+ \{tapestryKey:/g;
+  const hits = [];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js')).sort()) {
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').match(other) || []) hits.push(`${f}: ${m}`);
+  }
+  assert(hits.length === 0, `each lookup by key must match (x:TapestryNode {tapestryKey: …}) and test any other label in WHERE; got ${show(hits)}`);
 });
 
 module.exports = { run };
