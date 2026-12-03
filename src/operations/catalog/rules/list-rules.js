@@ -12,7 +12,6 @@
 
 const graph = require('../../graph');
 const { loadRules } = require('../../rules');
-const K = require('../graph/_concepts');
 const E = require('../graph/_elements');
 const X = require('./_rules');
 
@@ -47,31 +46,15 @@ const RULE = Object.freeze({
   },
 });
 
-/** The elements firmware install would look at for each name, by the pattern of its own elementsNamed (src/firmware/install.js): those named so in the class thread of the instance's own graph rule concept → Map<name, [{ uuid, json }]>. */
-async function elementsNamed(read, header, names) {
-  const { INIT, PROP, TERM } = K.rel();
-  const rows = await read(
-    `MATCH (h:NostrEvent|TapestryNode {uuid: $header})-[:${INIT}]->(:Superset)-[:${PROP}*0..5]->()-[:${TERM}]->(e:NostrEvent|ListItem)
-     WHERE e.name IN $names
-     WITH DISTINCT e
-     OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-     RETURN e.name AS name, e.uuid AS uuid, head(collect(t.value)) AS json`,
-    { header, names },
-  );
-  const out = new Map();
-  for (const r of rows) out.set(r.name, [...(out.get(r.name) || []), { uuid: r.uuid, json: r.json }]);
-  return out;
-}
-
 /** What the next firmware install would find for each rule of the book → Map<name, same | differs | missing | blocked>; empty with nothing to compare. */
 async function installedOf(read, book) {
   const firmware = require('../../../api/normalize/firmware');
-  const { planElement } = require('../../../firmware/element-sync');
+  const { planElement, elementsNamed } = require('../../../firmware/element-sync');
   const files = book.filter((r) => r.json);
   const header = files.length ? firmware.conceptUuid('graph-rule') : null;
   if (!header) return new Map();
   const nameOf = (r) => E.installName(r.json) || r.name; // the name install gives the element
-  const found = await elementsNamed(read, header, files.map(nameOf));
+  const found = await elementsNamed(read, { header, names: files.map(nameOf) });
   const ta = firmware.getTAPubkey();
   return new Map(files.map((r) => [r.name, INSTALLED[planElement({ json: r.json, found: found.get(nameOf(r)) || [], ta }).action]]));
 }
@@ -107,7 +90,7 @@ module.exports = {
   description: [
     "Answers each rule of the rulebook, `docs/GRAPH_RULES.md`, by number, retired ones too: what it says, its kind, whether it refuses a write or only reports, what enforces it, its status and its source, in the rulebook's words.",
     'Then what this instance does with it. `refuses` and `refusals` are its rule file\'s; `refuses` is null for a rule with none loaded, though something else may enforce it. `checked` is whether `rules check` can run it, and `repaired` whether `rules repair` makes a fix for some of its findings. Go by these two where a rule\'s own words say something is still to come.',
-    "Then the graph's own copy, the element firmware installs for each rule. `installed` is what the next firmware install would find: `same`, it holds what the rule's file does; `differs`, the instance's own element holds other JSON, or JSON that can't be read, so install would sign it again; `missing`, there is none, so install would make it; `blocked`, only another author's element has the name, so install would leave it; or null, when there is nothing to compare: the rule's file can't be read, the rulebook lacks the rule, or the instance has no assistant key.",
+    "Then the graph's own copy, the element firmware installs for each rule. `installed` is what the next firmware install would find: `same`, it holds what the rule's file does; `differs`, the instance's own element holds other JSON, or JSON that can't be read, so install would sign it again; `missing`, there is none, so install would make it; `blocked`, only another author's element has the name, so install would leave it; or null, when there is nothing to compare: the rule's file can't be read, the rulebook lacks the rule, or the instance has no SBA key.",
     "The rules come from the files of the firmware this instance runs, so they are as new as its code, whatever the graph holds. `bookRead` is false when none of those files can be read: the answer then has no numbers and no words, and holds the rules the code holds, with any named by a file that couldn't be read. With some unreadable, only theirs are missing. It changes nothing and records nothing.",
   ].join('\n\n'),
   inputs: {},

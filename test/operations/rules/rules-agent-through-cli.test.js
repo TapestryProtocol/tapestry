@@ -28,6 +28,7 @@ const { spawn } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
+const { RULES } = require('../../helpers/rulebook');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent repairs a property hung under two parents through the external CLI');
@@ -142,7 +143,7 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   const again = await cli(['rules', 'check', '--scope', robot, '--rules', 'property-has-one-parent'], env);
   // Story graph-operations-first-slice #50 (ADR 0050), CR8: a check that finds nothing says what it didn't run.
   const cleanCheck = json(again.stdout).data;
-  assert(cleanCheck.found === 0 && cleanCheck.complete === false && cleanCheck.notRun.length === 11 && cleanCheck.notRun.some((x) => x.rule === 'word-types-hold-concept-keys' && x.why === 'not-asked'), `the agent is told the eleven rules it didn't run, and that it isn't complete; got ${show(cleanCheck).slice(0, 400)}`);
+  assert(cleanCheck.found === 0 && cleanCheck.complete === false && cleanCheck.notRun.length === RULES - 1 && cleanCheck.notRun.some((x) => x.rule === 'word-types-hold-concept-keys' && x.why === 'not-asked'), `the agent is told the rules it didn't run, and that it isn't complete; got ${show(cleanCheck).slice(0, 400)}`);
   const a = json(again.stdout);
   assert(again.code === 0 && a && a.data.found === 0, `check again: nothing wrong; ${said(again)}`);
 
@@ -151,7 +152,7 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   needDecl(listed, path.join(ROOT, 'src/operations/catalog/rules/list-rules.js'), 'list-rules', 'Decision 1 of ADR 0051');
   const rulesHeld = json(listed.stdout).data.rules;
   const named = rulesHeld.find((x) => x.name === cleanCheck.notRun[0].rule);
-  assert(listed.code === 0 && rulesHeld.length === 12 && named && named.number === cleanCheck.notRun[0].number && named.says && named.checked === false, `rules list-rules says what the first rule the check didn't run asks for; ${said(listed)}`);
+  assert(listed.code === 0 && rulesHeld.length === RULES && named && named.number === cleanCheck.notRun[0].number && named.says && named.checked === false, `rules list-rules says what the first rule the check didn't run asks for; ${said(listed)}`);
 
   const changed = await cli(['graph', 'update-property', '--property', field, '--description', 'The venture the robot works on'], env);
   assert(changed.code === 0 && mine(json(changed.stdout)), `update-property now changes venture, as the agent's own; ${said(changed)}`);

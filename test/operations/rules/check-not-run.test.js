@@ -14,6 +14,7 @@ const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const PG = require('../../helpers/propertyParentsGraph');
 const G = require('../../helpers/graphFake');
+const rulebook = require('../../helpers/rulebook');
 
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: what rules check didn\'t run');
@@ -25,8 +26,7 @@ const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'
 
 /** The rulebook's entries, read here from its own text: [number, name, status]. */
 function entries() {
-  const { parseRulebook } = require(path.join(ROOT, 'src/firmware/graph-rules.js'));
-  return parseRulebook(fs.readFileSync(path.join(ROOT, 'docs/GRAPH_RULES.md'), 'utf8')).entries.map((e) => ({ number: e.number, name: e.name, status: String(e.fields.status).replace(/\.$/, '') }));
+  return rulebook.entries().map((e) => ({ number: e.number, name: e.name, status: String(e.fields.status).replace(/\.$/, '') }));
 }
 const get = (id, query) => ({ id, method: 'GET', url: `${ROUTE}?${Object.entries(query).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map((x) => `${k}=${encodeURIComponent(x)}`)).join('&')}`, caller: 'admin' });
 const why = (d) => Object.fromEntries((d.notRun || []).map((x) => [x.rule, x.why]));
@@ -51,12 +51,11 @@ async function mainRun() {
 }
 const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data; };
 
-test('CR1: over the whole graph it names the ten rules it didn\'t run, by number, with why, and isn\'t complete', async () => {
+test('CR1: over the whole graph it names each rule it didn\'t run, by number, with why, and isn\'t complete', async () => {
   const d = ok((await mainRun()).r, 'all');
   const book = entries();
-  assert(book.length === 12, `the rulebook has 12 entries; got ${book.length}`);
   const want = book.filter((e) => ![PARENT, WORDS].includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
-  assert(show(d.notRun) === show(want), `the other ten, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
+  assert(show(d.notRun) === show(want), `the others, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
   assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
   assert(show([...d.rules].sort()) === show([PARENT, WORDS]), `it ran the two it did before (AC3); got ${show(d.rules)}`);
 });
@@ -64,10 +63,10 @@ test('CR1: over the whole graph it names the ten rules it didn\'t run, by number
 test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {
   const { r, ctx } = await mainRun();
   const d = ok(r, 'named');
-  assert(d.notRun.length === 11 && why(d)[WORDS] === 'not-asked' && !(PARENT in why(d)), `eleven, ${WORDS} not-asked; got ${show(d.notRun)}`);
+  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && !(PARENT in why(d)), `all but one, ${WORDS} not-asked; got ${show(d.notRun)}`);
   assert(d.complete === false && d.found === ctx.FINDINGS.length, `its findings are as they were; got ${show({ complete: d.complete, found: d.found })}`);
   const n = ok(r, 'node');
-  assert(n.notRun.length === 10 && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
+  assert(n.notRun.length === rulebook.RULES - 2 && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
 });
 
 test('CR3: every page has them', async () => {
@@ -75,7 +74,7 @@ test('CR3: every page has them', async () => {
   const one = ok(r, 'page1');
   const two = ok(second, 'page2');
   assert(typeof one.cursor === 'string', 'the first page has a cursor, so the path under test ran');
-  assert(show(one.notRun) === show(two.notRun) && one.notRun.length === 10 && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);
+  assert(show(one.notRun) === show(two.notRun) && one.notRun.length === rulebook.RULES - 2 && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);
 });
 
 test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order, and when it is complete', () => {
@@ -149,8 +148,8 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(out, `the child answered; got ${String(child.stderr).slice(-400)}`);
-  assert(out.before === 0 && out.after === 12, `an empty book isn't kept: the next call reads the twelve; got ${show(out)}`);
-  assert(show(out.whole) === show([true, []]), `with all twelve run and nothing unjudged it is complete: the path to true is there; got ${show(out.whole)}`);
+  assert(out.before === 0 && out.after === rulebook.RULES, `an empty book isn't kept: the next call reads the rulebook; got ${show(out)}`);
+  assert(show(out.whole) === show([true, []]), `with every rule run and nothing unjudged it is complete: the path to true is there; got ${show(out.whole)}`);
   assert(show(out.unjudged) === show([false, 1]), `one thing unjudged, and it isn't; got ${show(out.unjudged)}`);
   assert(show(out.failed) === show([false, [{ rule: 'lost', number: null, why: 'not-loaded' }]]), `a rule file that failed to load is named; got ${show(out.failed)}`);
 });
@@ -159,7 +158,7 @@ test('CR6: the book the check reads is the rulebook', () => {
   const { rulebook } = X();
   const want = entries().sort((a, b) => (a.name < b.name ? -1 : 1));
   const got = [...rulebook()].sort((a, b) => (a.name < b.name ? -1 : 1));
-  assert(want.length === 12 && show(got.map((x) => [x.number, x.name, x.status])) === show(want.map((x) => [x.number, x.name, x.status])), `each entry's number, name and status; got ${show(got)}`);
+  assert(show(got.map((x) => [x.number, x.name, x.status])) === show(want.map((x) => [x.number, x.name, x.status])), `each entry's number, name and status; got ${show(got)}`);
 });
 
 test('CR7: the schema declares both, required; the description, the command and the catalog say them', async () => {
@@ -172,7 +171,7 @@ test('CR7: the schema declares both, required; the description, the command and 
   assert(/notRun/.test(e.description) && /complete/.test(e.description), `the description says what they mean; got ${show(e.description).slice(0, 300)}`);
   const c = r.cmd('cli');
   const d = JSON.parse(c.stdout).data;
-  assert(c.code === 0 && d.notRun.length === 10 && d.complete === false, `the command answers them; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
+  assert(c.code === 0 && d.notRun.length === rulebook.RULES - 2 && d.complete === false, `the command answers them; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
   for (const w of ['`notRun`', '`complete`', '0050']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
 });

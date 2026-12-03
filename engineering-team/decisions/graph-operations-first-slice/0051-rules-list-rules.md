@@ -31,7 +31,7 @@ We chose **Option A**.
 2. **`bookItems(dir)`** (`_rules.js`) is `readBook` with each file's JSON kept → `[{ number, name, status, json }]`. `readBook` and `rulebook` answer what they did.
 3. **The rules** are the book's, retired ones too, and any the code holds that the book doesn't. By number, those with none last, then by name.
 4. **`fixes: true`** is a rule's optional declaration that `rules repair` makes a fix for some of its findings (`src/operations/rules/index.js`). `property-has-one-parent` has it. `repaired` answers it.
-5. **`installed`** is what the next firmware install would do with the rule's file: `same` (nothing), `differs` (sign it again as the file has it: the element holds other JSON, or JSON that can't be read), `missing` (make it) or `blocked` (nothing, since only another author's element has the name). It is install's own comparison (`planElement`, ADR 0041 Decision 6) over install's own lookup: the elements with the name install gives the file's element (`installName`), in the class thread of the instance's own graph rule concept, each with its `json` tag, by the labels install's read uses. `null` when there is nothing to compare: no file that can be read, or no assistant key.
+5. **`installed`** is what the next firmware install would do with the rule's file: `same` (nothing), `differs` (sign it again as the file has it: the element holds other JSON, or JSON that can't be read), `missing` (make it) or `blocked` (nothing, since only another author's element has the name). It is install's own comparison (`planElement`, ADR 0041 Decision 6) over install's own lookup: the elements with the name install gives the file's element (`installName`), in the class thread of the instance's own graph rule concept, each with its `json` tag, by the labels install's read uses. `null` when there is nothing to compare: no file that can be read, or no SBA key.
 6. **The answer:** `{ bookRead, rules: [{ number, name, says, kind, refusesOrReports, enforcedBy, status, source, refuses, refusals: [{ code, status, when }], checked, repaired, installed }] }`. A rule with no words (its file can't be read, or the book lacks it) has null for each. `bookRead` is whether any file could be read.
 
 ## Consequences
@@ -47,6 +47,12 @@ We chose **Option A**.
 
 - `_rules.js`: `bookItems`. `list-rules.js`: the operation. `rules/index.js` and `property-has-one-parent.js`: `fixes`.
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: the row.
+
+## Amendment 1 (2026-12-03, from the pull request's review)
+
+1. **One lookup.** Decision 5's lookup was a copy of install's. `elementsNamed` (`src/firmware/element-sync.js`, beside `planElement`) is now the one both use: a read function, the header's address and the names → the rows by name. Install calls it with one name, through the driver as before. It answers what install's own did, checked on a throwaway Neo4j. A name that isn't text is an error before anything is read, as the database's refusal of it was. `src/firmware/target.js` looks nothing up, so it doesn't change, and ST33's digest of install's pass 1 is updated.
+2. **The instance's key is the SBA's** in the operation's description (ADR assistant-terms/0001 Decision 3).
+3. **The rules suites say how many rules there are in one place,** `test/helpers/rulebook.js`.
 
 ## Out of scope
 

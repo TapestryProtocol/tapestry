@@ -17,6 +17,7 @@ const P = require('../../helpers/propertyGraph');
 const PG = require('../../helpers/propertyParentsGraph');
 const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
+const { entries } = require('../../helpers/rulebook');
 
 const { ROOT, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: rules list-rules');
@@ -32,12 +33,8 @@ const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'
 const fileOf = (name) => JSON.parse(fs.readFileSync(path.join(ELEMENTS, `${name}.json`), 'utf8'));
 const need = () => { if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/rules/list-rules.js does not exist yet (ADR graph-operations-first-slice/0051 Decision 1)'); };
 
-/** The rulebook's entries, read here from its own text. */
-function entries() {
-  const { parseRulebook } = require(path.join(ROOT, 'src/firmware/graph-rules.js'));
-  return parseRulebook(fs.readFileSync(path.join(ROOT, 'docs/GRAPH_RULES.md'), 'utf8')).entries;
-}
 /** The rules this checkout's code holds, by name. */
+const codeFiles = () => fs.readdirSync(path.join(ROOT, 'src/operations/rules')).filter((f) => f.endsWith('.js') && f !== 'index.js');
 const codeRules = () => new Map(require(path.join(ROOT, 'src/operations/rules')).loadRules().rules.map((r) => [r.name, r]));
 
 /** A graph with the graph rule concept → { b, s, sup, set, element(name, opts) }. */
@@ -104,10 +101,10 @@ function mainRun() {
   return main;
 }
 
-test('LR1: the twelve rules, by number, each field the rulebook\'s own words', () => {
+test('LR1: the rulebook\'s rules, by number, each field the rulebook\'s own words', () => {
   const d = ok(mainRun().r, 'all');
   const book = entries();
-  assert(book.length === 12 && d.bookRead === true, `the rulebook has 12 entries, read; got ${book.length}, ${show(d.bookRead)}`);
+  assert(d.bookRead === true, `the rulebook was read; got ${show(d.bookRead)}`);
   assert(show(d.rules.map((r) => r.number)) === show(book.map((e) => e.number).sort((a, b) => a - b)), `by number; got ${show(d.rules.map((r) => r.number))}`);
   for (const e of book) {
     const got = byName(d)[e.name];
@@ -157,7 +154,7 @@ test('LR4: installed is what a firmware install would find: same, differs, missi
   assert(unchanged && show(r.spy || []) === '[]', 'it changed nothing and signed nothing');
 });
 
-test('LR5: with no assistant key there is nothing to compare', () => {
+test('LR5: with no SBA key there is nothing to compare', () => {
   need();
   const dir = tmp('list-rules-nokey-');
   const g = graph();
@@ -165,7 +162,7 @@ test('LR5: with no assistant key there is nothing to compare', () => {
   const env = S.childEnv(dir);
   delete env.TA_PUBKEY;
   const d = ok(runOver(g.s, dir, [get('all')], [], env), 'all');
-  assert(d.rules.length === 12 && d.rules.every((r) => r.installed === null), `null for each; got ${show(d.rules.map((r) => r.installed))}`);
+  assert(d.rules.length === entries().length && d.rules.every((r) => r.installed === null), `null for each; got ${show(d.rules.map((r) => r.installed))}`);
 });
 
 /** list-rules' run over a firmware folder, with the graph's read answering no rows → { d, asked }. */
@@ -190,7 +187,7 @@ test('LR6: when the rulebook\'s files can\'t be read it answers the rules the co
   const dir = tmp('list-rules-nobook-');
   const out = runOverBook(dir, path.join(dir, 'nowhere'));
   assert(out.d.bookRead === false && out.asked.length === 0, `the book wasn't read, and no element was looked for; got ${show([out.d.bookRead, out.asked])}`);
-  assert(show(out.d.rules.map((r) => r.name)) === show([...codeRules().keys()].sort()) && out.d.rules.length === 10, `the code's ten, by name; got ${show(out.d.rules.map((r) => r.name))}`);
+  assert(show(out.d.rules.map((r) => r.name)) === show([...codeRules().keys()].sort()) && out.d.rules.length === codeFiles().length, `the code's rules, one a file, by name; got ${show(out.d.rules.map((r) => r.name))}`);
   for (const r of out.d.rules) {
     for (const f of ['number', 'says', 'kind', 'refusesOrReports', 'enforcedBy', 'status', 'source', 'installed']) assert(r[f] === null, `${r.name}'s ${f} is null; got ${show(r[f])}`);
     assert(typeof r.refuses === 'boolean', `${r.name} still says whether it refuses; got ${show(r.refuses)}`);
@@ -200,7 +197,7 @@ test('LR6: when the rulebook\'s files can\'t be read it answers the rules the co
   fs.mkdirSync(some);
   for (const [f, text] of [['bad', '{'], ['none', 'null'], ['list', '[1]'], ['number', '7'], ['no-rule', '{"word":{}}']]) fs.writeFileSync(path.join(some, `${f}.json`), text);
   const none = runOverBook(dir, some);
-  assert(none.d.bookRead === false && none.asked.length === 0 && none.d.rules.length === 15, `five names, none read; got ${show([none.d.bookRead, none.asked, none.d.rules.length])}`);
+  assert(none.d.bookRead === false && none.asked.length === 0 && none.d.rules.length === codeFiles().length + 5, `five names, none read; got ${show([none.d.bookRead, none.asked, none.d.rules.length])}`);
   fs.writeFileSync(path.join(some, 'good.json'), JSON.stringify({ word: { name: 'graph rule: good one' }, graphRule: { name: 'good', number: 1, status: 'enforced', says: 'x' } }));
   const one = runOverBook(dir, some);
   const rows = byName(one.d);
@@ -241,11 +238,12 @@ test('LR8: for the owner and admins; no inputs; the list, /docs, the command and
   const s = e.result.schema;
   assert(show(s.required) === show(['bookRead', 'rules']) && show(s.properties.rules.items.required) === show(FIELDS), `its schema; got ${show(s).slice(0, 400)}`);
   assert(show(s.properties.rules.items.properties.installed.enum) === show(['same', 'differs', 'missing', 'blocked', null]), `installed's values; got ${show(s.properties.rules.items.properties.installed)}`);
+  assert(/no SBA key/.test(e.description) && !/assistant/i.test(e.description), `its description calls the instance's key the SBA's (ADR assistant-terms/0001 Decision 3); got ${show(e.description)}`);
   const { withOperationDocs } = require(path.join(ROOT, 'src/operations/openapi.js'));
   const doc = withOperationDocs({ openapi: '3.0.3', info: { title: 't', version: '1' }, tags: [], paths: {} }).paths[ROUTE];
   assert(doc && doc.get && String(doc.get.description).includes('tapestry rules list-rules') && !(doc.get.parameters || []).length, `/docs has it, with its command and no parameters; got ${show(doc).slice(0, 300)}`);
   const c = r.cmd('cli');
-  assert(c.code === 0 && JSON.parse(c.stdout).data.rules.length === 12, `the command answers it; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
+  assert(c.code === 0 && JSON.parse(c.stdout).data.rules.length === entries().length, `the command answers it; got ${c.code} ${String(c.stdout).slice(0, 200)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-rules` |')) || '';
   for (const w of [ROUTE, '0051', '`installed`']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
 });

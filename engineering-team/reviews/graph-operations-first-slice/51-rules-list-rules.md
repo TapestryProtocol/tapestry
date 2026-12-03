@@ -39,6 +39,10 @@ None.
 2. A file whose name isn't kebab-case would be installed and not listed. The builder makes none.
 3. The database's plan for the read wasn't checked. It starts at the header's address, which has an index.
 
+### From the pull request's review (2026-12-03)
+
+Three notes on the pull request, none blocking, fixed as ADR 0051 Amendment 1 says: the copied lookup, "assistant key" for the SBA's, and the count of rules written in several tests. A second read by Claude Fable, of the fix alone: PASS, nothing blocking. Of twelve mutations, eleven were caught; the one left is a lookup written again in install so as to pass IS11's check of the text. Its points are fixed: a name that isn't text, the count of the code's rules, which had become a comparison with itself, and these records.
+
 ### Harness friction
 
 1. none
