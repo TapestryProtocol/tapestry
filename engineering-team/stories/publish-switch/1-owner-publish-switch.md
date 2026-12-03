@@ -92,6 +92,6 @@ None open. The precedence question the Loom task left for the ADR was settled wi
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/publish-switch/0001-the-owners-switch-lives-in-settings-json.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
