@@ -494,6 +494,7 @@ function runBin10040({ settings, relayUrl }) {
   fs.writeFileSync(settingsFile, JSON.stringify(settings));
   const env = { ...process.env, BRAINSTORM_CONF_PATH: confFile, TAPESTRY_SETTINGS_PATH: settingsFile, BRAINSTORM_BASE_DIR: dir, PS_SOCKETS: sockets };
   delete env[VAR];
+  delete env.BRAINSTORM_RELAY_URL; // the brainstorm.conf above decides it; the gate's own environment may set one
   const child = spawnSync(process.execPath, ['-r', preload, BIN_10040, eventFile], { cwd: REPO, env, encoding: 'utf8', timeout: 60000 });
   const opened = fs.readFileSync(sockets, 'utf8').split(NL).filter(Boolean);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* temp */ }
