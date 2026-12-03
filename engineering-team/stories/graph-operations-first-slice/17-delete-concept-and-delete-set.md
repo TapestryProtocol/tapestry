@@ -99,7 +99,7 @@ Run on a Mac with every service endpoint dead. No full `npm test` ran here, sinc
 ### On Neo4j 5.26.10 (2026-12-02)
 
 A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install, so the test plan's reinstall, backup and staging checks have not run.
-- **Two writes at once, each paused at a chosen statement,** 121 runs, with the graph checked after each for elements of no concept, sets with no parent, tags of nothing, stray locks and half-deleted concepts: none found.
+- **Two writes at once, each paused at a chosen statement,** 116 runs, with the graph checked after each for elements of no concept, sets with no parent, tags of nothing, stray locks and half-deleted concepts: none found.
   - delete-concept beside create-element, create-set, link-set both ways, add-relationship, remove-relationship, add-property, enumerate, add-to-concept three ways, update-concept and another delete-concept: 76 runs.
   - delete-set beside create-element, move-element, create-set, link-set, unlink-set, add-relationship and another delete-set: 28 runs.
   - The same with 120 links on the header, the superset and the JSON schema: 9 runs.
