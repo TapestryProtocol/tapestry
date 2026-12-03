@@ -99,7 +99,7 @@ Run on a Mac with every service endpoint dead. No full `npm test` ran here, sinc
 
 ### On Neo4j 5.26.10 (2026-12-02)
 
-A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install, so the test plan's reinstall, backup and staging checks have not run. Run twice, before and after the final review's fixes; the second run is the one below. Two changes came after it: the label the firmware concepts are found by was changed and then changed back, and one test was added.
+A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install. The scratch stack below has those. Run twice, before and after the final review's fixes; the second run is the one below. Two changes came after it: the label the firmware concepts are found by was changed and then changed back, and one test was added.
 - **Two writes at once, each paused at a chosen statement,** 116 runs, with the graph checked after each for elements of no concept, sets with no parent, tags of nothing, stray locks and half-deleted concepts: none found.
   - delete-concept beside create-element, create-set, link-set both ways, add-relationship to four of its nodes, remove-relationship, add-property, enumerate, add-to-concept three ways, update-concept and another delete-concept: 76 runs.
   - delete-set beside create-element, move-element, create-set, link-set, unlink-set, add-relationship and another delete-set: 28 runs.
@@ -109,6 +109,19 @@ A throwaway database alone, from a local image, with this story's seed loaded (4
 - **A delete took 49 to 88 ms.**
 - **EXPLAIN** of the 24 statements a delete runs: one scan of every node, in `K.headersByKey` (ledger). The firmware concepts' addresses were scanned by label, since this database lacked the index `tapestry_node_uuid`, which the control panel makes when it starts. The statements name the label it is on.
 - **Confirmed:** link-set answered `already-linked` and add-relationship `already-there` for a node deleted meanwhile (ledger row `2026-12-02-link-writes-misreport-vanished-node`).
+
+### On a scratch stack (2026-12-02, after the merge)
+
+A throwaway instance on staging's `e2cc19b51`, from a local image at `3cfcc763a` with `e2cc19b51`'s `src/` mounted, capped at 2.4 GB. 43 checks, 0 failed. It is removed.
+- **A delete took what its dry run listed,** and the graph lost exactly that many nodes. Each thing tried that should stop a delete did: a concept under it, a plain link, an element, a set, and a firmware concept.
+- **A firmware reinstall (L6)** left the deleted concept and set gone, and no concept came or went.
+- **Backup and restore (L7), on the same instance.** A backup from before a delete brought the concept back, every part the same. One from after it kept the concept gone, its entry whole, and a repeat `already-gone`.
+- **A lettered concept (L8),** made by today's create-concept: deleted, with its 8 letters named, and the relay held as many events of its author as before.
+- **Found: a concept brought back from its letters comes back unwired.** `import nostr` of the header's letter, or of all eight, made the nodes with new tapestryKeys and none of the wiring. delete-concept then refuses `no-superset`. `POST /api/normalize/skeleton`, which that refusal names, wired it (it signs letters), and it then deleted clean.
+- **An admin agent through nginx and the external CLI (L9)** previewed, was refused `not-empty`, deleted the set and then the concept, each recorded as its own. Someone not signed in got 401.
+- **`rules check`** named the ten rules it doesn't run (story 50). It found 6 things in firmware's own concepts before the reinstall and 0 after, so they came with the first install.
+
+Not run: a hosted instance, a restore on a second machine (L7's fresh stack), and an instance with a web of trust.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0017-delete-concept-and-delete-set.md`

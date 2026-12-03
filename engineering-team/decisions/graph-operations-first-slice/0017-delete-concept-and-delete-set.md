@@ -122,7 +122,7 @@ Each reason is `{ code, kind, count, nodes, message, clearedByWithLinks }`. `nod
 - **A race it accepts,** as rule 10 does: a field given a reference to a part by a write that commits while the delete runs. `rules check` is to find it.
 - **An entry is as large as its concept:** eight or more nodes with their JSON.
 - **Undo is by hand** from the entry, or a backup. A follow-up task asks for an operation that puts an entry's nodes back.
-- **A letter already sent stays.** Importing it makes the node again, with a new tapestryKey. A page that reads the relay may still show the concept.
+- **A letter already sent stays.** Importing it makes the node again, with a new tapestryKey and without the concept's wiring. Such a concept is refused `no-superset` until `POST /api/normalize/skeleton` wires it (story 17, Evidence). A page that reads the relay may still show the concept.
 - **An existing fault, left alone:** when a node it matched is deleted meanwhile, link-set answers `already-linked` and add-relationship `already-there` (`link-set.js:79`, `add-relationship.js:53`). A ledger row records it.
 - **Firmware reinstall required?** No.
 
