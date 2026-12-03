@@ -2059,7 +2059,30 @@ test('G4: the one-shot Start has no stall rule: after a relay NOTICE and silence
 }, { timeoutMs: 30000 });
 
 // ── runner ──────────────────────────────────────────────────────────────────────────────
+// publish-switch ADR 0002: the router config and the sync commands now follow the publish policy, which reads
+// settings.json, then BRAINSTORM_PUBLISH_LOCAL_ONLY. run() points the settings module at a file that doesn't exist and
+// removes the variable, so this machine's own policy can't change what this suite observes; both are put back when run()
+// ends. The settings path is fixed when src/config/settings.js first loads, which happens inside run().
+function pinOpenPublishPolicy() {
+  const saved = { TAPESTRY_SETTINGS_PATH: process.env.TAPESTRY_SETTINGS_PATH, BRAINSTORM_PUBLISH_LOCAL_ONLY: process.env.BRAINSTORM_PUBLISH_LOCAL_ONLY };
+  const had = Object.fromEntries(Object.keys(saved).map((k) => [k, Object.prototype.hasOwnProperty.call(process.env, k)]));
+  if (!had.TAPESTRY_SETTINGS_PATH) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-negentropy-sync-presets.json`);
+  delete process.env.BRAINSTORM_PUBLISH_LOCAL_ONLY;
+  return () => {
+    for (const k of Object.keys(saved)) { if (had[k]) process.env[k] = saved[k]; else delete process.env[k]; }
+  };
+}
+
 async function run() {
+  const restorePublishPolicy = pinOpenPublishPolicy();
+  try {
+    return await runTests();
+  } finally {
+    restorePublishPolicy();
+  }
+}
+
+async function runTests() {
   console.log('\n--- negentropy sync presets tests (relay-stream-gaps #3) ---');
   let pass = 0;
   let fail = 0;

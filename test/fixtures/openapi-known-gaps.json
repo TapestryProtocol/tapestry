@@ -125,7 +125,6 @@
   "GET /api/profile-tags/wot-tags",
   "POST /api/publish-kind10040-event",
   "POST /api/publish-kind30382",
-  "GET /api/publish-policy",
   "POST /api/publish-signed-kind10040",
   "GET /api/ranking-status",
   "GET /api/reactions/external",

@@ -15,6 +15,9 @@ import {
 } from './profileChecklistCopy';
 import { wordsFor } from '../../utils/whichAssistant';
 
+// Where the owner's switch for publishing to outside relays lives (ADR publish-switch/0001 § 3).
+const PUBLISH_SWITCH_PATH = '/tapestry/settings/relays';
+
 /**
  * /assistant/profile — Your Tapestry Assistant's Profile, as a checklist (assistant-profile-checklist #2, ADR 0002; the
  * avatar panel's fix from #3, ADR 0003 sub-decision 9).
@@ -94,6 +97,8 @@ export function ProfileChecklistPanel() {
   const say = wordsFor(target.which);
   const attention = useAssistantAttention();
   const hasAssistant = !loading && !!user && target.hasAssistant;
+  // Only the owner can change the publish switch, so only the owner is sent to it (ADR publish-switch/0001 § 5).
+  const isOwner = !!user && user.classification === 'owner';
 
   const phase = hasAssistant ? attention.phase : 'idle';
   const action = phase === 'answered' && attention.answered ? attention.actions.profile : undefined;
@@ -243,6 +248,11 @@ export function ProfileChecklistPanel() {
           <Panel key={item.key} item={item} state={state} line={line} domain={instance && instance.domain} say={say}>
             {item.key === 'avatar' && avatarControls(row, state)}
             {fix && fixButton(item.key, fix.fix, fix.label)}
+            {item.key === 'visible' && row && row.reason === 'local-only-mode' && isOwner && (
+              <p className="bs-profile-check-line">
+                <Link to={PUBLISH_SWITCH_PATH}>{say(COPY.panels.visible.settingsLink)}</Link>
+              </p>
+            )}
             {resultOf(item.key)}
           </Panel>
         );

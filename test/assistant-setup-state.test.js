@@ -34,6 +34,15 @@
 
 const fs = require('fs');
 const path = require('path');
+// publish-switch ADR 0001: the publish policy reads settings.json before the environment. run() points the settings module
+// at a file that doesn't exist, so a settings.json on the machine running this suite can't decide what it drives through
+// the env. The path is fixed when src/config/settings.js first loads, which happens inside run(), not when this file loads.
+function pinNoSettingsFile() {
+  const had = Object.prototype.hasOwnProperty.call(process.env, 'TAPESTRY_SETTINGS_PATH');
+  const saved = process.env.TAPESTRY_SETTINGS_PATH;
+  if (!had) process.env.TAPESTRY_SETTINGS_PATH = path.join(require('os').tmpdir(), `no-settings-${process.pid}-assistant-setup-state.json`);
+  return () => { if (!had) delete process.env.TAPESTRY_SETTINGS_PATH; else process.env.TAPESTRY_SETTINGS_PATH = saved; };
+}
 
 const REPO = path.resolve(__dirname, '..');
 const RESOLVER = path.join(REPO, 'src/api/assistant/profileState.js');
@@ -533,6 +542,15 @@ test('H2: an anonymous call\'s hasProfile agrees with what the instance\'s local
 });
 
 async function run() {
+  const restoreSettingsPath = pinNoSettingsFile();
+  try {
+    return await runTests();
+  } finally {
+    restoreSettingsPath();
+  }
+}
+
+async function runTests() {
   console.log('\n=== assistant-setup-state (assistant-profile #1) ===');
   let pass = 0, fail = 0, skipped = 0;
   const failures = [];

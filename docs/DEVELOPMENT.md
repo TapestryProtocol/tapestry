@@ -20,20 +20,24 @@ docker compose exec tapestry supervisorctl restart brainstorm
 
 By default the app publishes signed events to **public relays** as well as your local strfry — so anything you publish while testing (tags, follows, pins, notes) is signed with **your dev key** and lands on the live network, where others can pick it up. Irreversible.
 
-Turn on the **local-only guard** so every publish stays on your local relay. In `docker-compose.override.yml` (gitignored, per-machine) under the `tapestry` service:
+Keep every publish on your local relay: sign in as the owner and turn off **"Publish to outside relays"** at the top of **Settings → Relays**. That switch wins over everything else.
+
+On a fresh instance where nobody has used the switch yet, you can instead start it off in `docker-compose.override.yml` (gitignored, per-machine) under the `tapestry` service. Once the switch has been used, this variable no longer decides anything:
 
 ```yaml
     environment:
       - BRAINSTORM_PUBLISH_LOCAL_ONLY=true
 ```
 
-Recreate (`docker compose up -d`) and **verify** (the client fails open, so confirm rather than assume):
+Recreate (`docker compose up -d`) and **verify** — read the answer, not the variable:
 
 ```bash
-curl -s localhost:7778/api/publish-policy   # -> {"success":true,"allowExternalPublish":false}
+curl -s localhost:7778/api/publish-policy
+# switch used  -> {"success":true,"allowExternalPublish":false,"source":"owner"}
+# variable set -> {"success":true,"allowExternalPublish":false,"source":"configuration"}
 ```
 
-Default (unset) publishes externally like production; this only affects machines that set it. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
+With it off, the strfry router's streams and the negentropy syncs run download-only, and the legacy kind-10040 routes send to this instance's own relay only. Full reference: [CONFIGURATION.md → Publish policy](./CONFIGURATION.md#publish-policy-external-publish-guard).
 
 ### When a new dep lands
 

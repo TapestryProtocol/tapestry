@@ -101,6 +101,8 @@ export const PROFILE_CHECKLIST_COPY = {
         unreachable: 'Could not check: no outside relay answered.',
       },
       fix: 'Publish to outside relays',
+      // Shown to the owner only, under the 'local-only-mode' line (ADR publish-switch/0001 § 5): the switch lives there.
+      settingsLink: 'Change this in Settings → Relays',
     },
   },
   // The avatar panel's fix (story 3 § Copy), keyed by stampedAvatar.js's reasons for the three failures.

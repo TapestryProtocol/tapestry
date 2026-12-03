@@ -355,7 +355,19 @@ function generateConfig(streams, connectionTimeout = 20) {
  */
 function buildConfigFromState(state) {
   const { streams, skipped } = vetStreamsForConfig(state && state.streams);
-  return { configText: generateConfig(streams), skipped };
+  // The publish policy (ADR publish-switch/0002 § 2): while local-only, a `both` stream runs as `down` and an `up` stream
+  // is left out. Read here, where every path that writes the config passes; the saved state is never rewritten.
+  const { isPublishLocalOnly, directionUnderPolicy } = require('../publish-policy');
+  const localOnly = isPublishLocalOnly();
+  const paused = [];
+  const running = [];
+  for (const stream of streams) {
+    const { dir, paused: changed } = directionUnderPolicy(stream.dir, localOnly);
+    if (changed && stream.enabled !== false) paused.push({ name: stream.name, dir: stream.dir });
+    if (dir === null) continue;
+    running.push(dir === stream.dir ? stream : { ...stream, dir });
+  }
+  return { configText: generateConfig(running), skipped, paused };
 }
 
 // ── Applying a change: in-place reload, confirmed from the router's log ──
@@ -496,21 +508,21 @@ function restartRouter() {
  * (ADR relay-stream-gaps/0001 Amendment 1).
  */
 async function applyConfig(state, prev) {
-  const { configText, skipped } = buildConfigFromState(state);
+  const { configText, skipped, paused } = buildConfigFromState(state);
   const proc = await getRouterProcessStatus();
   if (proc.status !== 'running') {
     fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
     await restartRouter();
-    return { applied: 'restarted', why: 'not-running', skipped };
+    return { applied: 'restarted', why: 'not-running', skipped, paused };
   }
 
   const offset = logSize(ROUTER_LOG_PATH);
   fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8'); // in place: see the comment above
   const outcome = await waitForReload(offset);
-  if (outcome === 'loaded') return { applied: 'reloaded', skipped };
+  if (outcome === 'loaded') return { applied: 'reloaded', skipped, paused };
   if (outcome === 'timeout') {
     await restartRouter();
-    return { applied: 'restarted', why: 'no-reload', skipped };
+    return { applied: 'restarted', why: 'no-reload', skipped, paused };
   }
 
   saveState(prev);
@@ -551,6 +563,12 @@ function skippedReport(skipped) {
     skipped,
     warning: `Left out of the router config because their saved values are not valid: ${skipped.map((s) => s.name).join(', ')}. See the server log.`,
   };
+}
+
+/** The answer's field for streams the publish policy changed (ADR publish-switch/0002 § 2): empty when none. */
+function pausedReport(paused) {
+  if (!paused || paused.length === 0) return {};
+  return { pausedByLocalOnly: paused.map((p) => p.name) };
 }
 
 // ── API Handlers ─────────────────────────────────────────────
@@ -621,7 +639,7 @@ async function handleUpdateRouterConfig(req, res) {
       const state = { streams: sanitizedStreams };
       saveState(state);
       const result = await applyConfig(state, prev);
-      res.json({ success: true, message: appliedMessage('Router config updated', result), applied: result.applied, ...skippedReport(result.skipped) });
+      res.json({ success: true, message: appliedMessage('Router config updated', result), applied: result.applied, ...skippedReport(result.skipped), ...pausedReport(result.paused) });
     });
   } catch (err) {
     console.error('handleUpdateRouterConfig error:', err);
@@ -660,6 +678,7 @@ async function handleToggleStream(req, res) {
         applied: result.applied,
         stream: { name, enabled },
         ...skippedReport(result.skipped),
+        ...pausedReport(result.paused),
       });
     });
   } catch (err) {
@@ -714,7 +733,7 @@ async function handleListPlugins(req, res) {
 async function handleRestartRouter(req, res) {
   if (!requireOwnerOrLocal(req, res)) return;
   try {
-    const { configText, skipped } = buildConfigFromState(ensureState());
+    const { configText, skipped, paused } = buildConfigFromState(ensureState());
     fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
     const result = await new Promise((resolve, reject) => {
       exec('supervisorctl restart strfry-router', { timeout: 10000 }, (err, stdout) => {
@@ -722,7 +741,7 @@ async function handleRestartRouter(req, res) {
         else resolve(stdout.trim());
       });
     });
-    res.json({ success: true, message: result, ...skippedReport(skipped) });
+    res.json({ success: true, message: result, ...skippedReport(skipped), ...pausedReport(paused) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -765,6 +784,7 @@ async function handleRestoreDefaults(req, res) {
         message: appliedMessage(`Restored ${state.streams.length} preset stream(s) (${enabledCount} enabled)`, result),
         applied: result.applied,
         ...skippedReport(result.skipped),
+        ...pausedReport(result.paused),
       });
     });
   } catch (err) {
@@ -781,17 +801,30 @@ async function handleRestoreDefaults(req, res) {
 async function initRouter() {
   try {
     const state = ensureState();
-    const { configText, skipped } = buildConfigFromState(state);
+    const { configText, skipped, paused } = buildConfigFromState(state);
     fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
     const enabledCount = state.streams.filter(s => s.enabled).length;
-    console.log(`[router] Initialized: ${state.streams.length} streams (${enabledCount} enabled${skipped.length ? `, ${skipped.length} left out — see warnings above` : ''})`);
+    console.log(`[router] Initialized: ${state.streams.length} streams (${enabledCount} enabled${skipped.length ? `, ${skipped.length} left out — see warnings above` : ''}${paused.length ? `, ${paused.length} upload-paused: this instance publishes to its own relay only` : ''})`);
   } catch (e) {
     console.warn('[router] Init failed:', e.message);
   }
 }
 
+/**
+ * Re-apply the saved streams under the publish policy as it is now (ADR publish-switch/0002 § 2): the same in-place
+ * rewrite, confirmed reload and restart fallback as a save, with nothing saved. PUT /api/publish-policy calls it after
+ * the owner changes the switch. → applyConfig's result.
+ */
+function applyPublishPolicy() {
+  return withRouterLock(async () => {
+    const state = ensureState();
+    return applyConfig(state, cloneState(state));
+  });
+}
+
 module.exports = {
   generateConfig,
+  applyPublishPolicy,
   sanitizeStreamFilter,
   handleUpdateRouterConfig,
   handleToggleStream,

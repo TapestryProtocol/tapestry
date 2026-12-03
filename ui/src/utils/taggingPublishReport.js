@@ -15,6 +15,8 @@
  */
 
 const LOCAL_ONLY_REASON = 'local-only publish mode';
+// The browser couldn't read the policy, so it kept the event here (ADR publish-switch/0001 § 4).
+const UNREADABLE_REASON = "this instance's publish setting couldn't be read, so it was kept here";
 const NO_RESULT_REASON = 'no publish result';
 const NO_LOCAL_REASON = "no answer from this instance's relay";
 
@@ -26,7 +28,7 @@ export function relayLine(row) {
     case 'refused': return reason ? `rejected: ${reason}` : 'rejected';
     case 'unreachable': return reason ? `unreachable: ${reason}` : 'unreachable';
     case 'timeout': return reason ? `timed out: ${reason}` : 'timed out';
-    case 'skipped': return `skipped (${LOCAL_ONLY_REASON})`;
+    case 'skipped': return `skipped (${reason || LOCAL_ONLY_REASON})`;
     // A relay the server would not connect to (assistant-outbox-relays ADR 0003 Amendment 1).
     case 'not-sent': return reason ? `not sent: ${reason}` : 'not sent';
     default: return String(row && row.status);
@@ -48,7 +50,7 @@ export function describeTaggingPublish({ name, subject: given, local, external, 
   const skipped = ext.skippedByGate === true;
   const details = ext.details && typeof ext.details === 'object' ? ext.details : {};
   const rows = list.map((relay) => {
-    if (skipped) return { relay, status: 'skipped', reason: LOCAL_ONLY_REASON };
+    if (skipped) return { relay, status: 'skipped', reason: ext.gate === 'unreadable' ? UNREADABLE_REASON : LOCAL_ONLY_REASON };
     const d = details[relay];
     if (d && typeof d === 'object' && d.status) return { relay, status: String(d.status), reason: d.reason ? String(d.reason) : '' };
     return { relay, status: 'unreachable', reason: NO_RESULT_REASON };

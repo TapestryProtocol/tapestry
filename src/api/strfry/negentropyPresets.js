@@ -264,8 +264,12 @@ async function runPreset(preset) {
     }
     if (!synced) {
       outcome = { ok: false, skipped: MANUAL_SYNC_SKIP };
+    } else if (synced.skipped === 'local-only') {
+      // ADR publish-switch/0002 § 3: an upload-only preset doesn't run while local-only — skipped, not failed.
+      outcome = { ok: false, skipped: require('../publish-policy').LOCAL_ONLY_SYNC_SKIP };
     } else {
       outcome = parseSyncOutput(synced.output, synced.exitCode, synced.stalled ? 'stalled' : synced.timedOut ? 'timeout' : undefined);
+      if (synced.downloadOnly) outcome.downloadOnly = true; // a both preset narrowed to down while local-only
     }
   } catch (err) {
     outcome = { ok: false, error: (err && err.message) || String(err) };
@@ -274,6 +278,7 @@ async function runPreset(preset) {
   const lastRun = { startedAt, finishedAt: nowSec(), since, ok: outcome.ok === true, added: outcome.added ?? null, sent: outcome.up ?? null };
   if (outcome.error) lastRun.error = outcome.error;
   if (outcome.skipped) lastRun.skipped = outcome.skipped;
+  if (outcome.downloadOnly) lastRun.downloadOnly = true;
   console.log(`[negentropy-presets] ${JSON.stringify(ran.name)}: ${lastRun.ok ? `${lastRun.added} in, ${lastRun.sent} out` : lastRun.skipped ? `skipped: ${lastRun.skipped}` : `failed: ${lastRun.error}`}`);
 
   try {

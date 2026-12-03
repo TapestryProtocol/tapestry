@@ -352,6 +352,17 @@ if (relayUrl && !explicitRelayUrls.includes(relayUrl)) {
   explicitRelayUrls.push(relayUrl);
 }
 
+// While this instance publishes to its own relay only (ADR publish-switch/0002 § 4), send to its own relay alone.
+const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../../api/publish-policy/index.js');
+if (isPublishLocalOnly()) {
+  explicitRelayUrls.splice(0, explicitRelayUrls.length, ...(relayUrl ? [relayUrl] : []));
+  console.log(LOCAL_ONLY_10040_NOTE);
+  if (!explicitRelayUrls.length) {
+    console.log('No BRAINSTORM_RELAY_URL is configured, so the event was sent nowhere.');
+    process.exit(0);
+  }
+}
+
 // Get the owner public key from configuration or environment
 const ownerPubkey = getConfigFromFile('BRAINSTORM_OWNER_PUBKEY') || process.env.BRAINSTORM_OWNER_PUBKEY;
 
