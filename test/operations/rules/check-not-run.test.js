@@ -86,11 +86,11 @@ test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order,
     { number: 4, name: 'd', status: 'retired' }, { number: 5, name: 'e', status: 'enforced' }, { number: null, name: 'odd', status: null },
   ];
   const loaded = [{ name: 'a', scan }, { name: 'c' }, { name: 'extra', scan }];
-  const problems = [{ file: 'rules/e.js', problem: 'it failed to load' }];
+  const problems = [{ file: 'rules/e.js', problem: 'it failed to load' }, { file: 'rules/lost.js', problem: 'it has no summary' }];
   const got = coverageOf({ ran: ['a'], book, loaded, problems });
   assert(show(got.notRun) === show([
     { rule: 'b', number: 2, why: 'no-code' }, { rule: 'c', number: 3, why: 'no-scan' }, { rule: 'e', number: 5, why: 'not-loaded' },
-    { rule: 'extra', number: null, why: 'not-asked' }, { rule: 'odd', number: null, why: 'no-code' },
+    { rule: 'extra', number: null, why: 'not-asked' }, { rule: 'lost', number: null, why: 'not-loaded' }, { rule: 'odd', number: null, why: 'no-code' },
   ]) && got.known === true, `by number, then by name, the retired one left out (Decision 2); got ${show(got)}`);
   const whole = coverageOf({ ran: ['a', 'c'], book: [{ number: 1, name: 'a', status: 'enforced' }, { number: 3, name: 'c', status: 'enforced' }], loaded: [{ name: 'a', scan }, { name: 'c', scan }], problems: [] });
   assert(show(whole) === show({ notRun: [], known: true }), `nothing missing; got ${show(whole)}`);
@@ -105,11 +105,54 @@ test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order,
 test('CR5: a file that isn\'t JSON is a rule by its file\'s name; a folder that can\'t be read gives no rule', () => {
   const { readBook } = X();
   const dir = tmp('check-not-run-book-');
-  fs.writeFileSync(path.join(dir, 'good-rule.json'), JSON.stringify({ graphRule: { name: 'good-rule', number: 2, status: 'enforced' } }));
+  fs.writeFileSync(path.join(dir, 'a-file.json'), JSON.stringify({ graphRule: { name: 'good-rule', number: 2, status: 'enforced' } }));
   fs.writeFileSync(path.join(dir, 'bad-rule.json'), '{');
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'x');
-  assert(show(readBook(dir)) === show([{ number: null, name: 'bad-rule', status: null }, { number: 2, name: 'good-rule', status: 'enforced' }]), `both; got ${show(readBook(dir))}`);
+  assert(show(readBook(dir)) === show([{ number: 2, name: 'good-rule', status: 'enforced' }, { number: null, name: 'bad-rule', status: null }]), `both; got ${show(readBook(dir))}`);
   assert(show(readBook(path.join(dir, 'nowhere'))) === show([]), `none; got ${show(readBook(path.join(dir, 'nowhere')))}`);
+});
+
+test('CR9: what went unjudged, and a rule file that failed to load, reach the answer; a book that couldn\'t be read is read again', async () => {
+  const { spawnSync } = require('child_process');
+  const dir = tmp('check-not-run-answer-');
+  const empty = path.join(dir, 'firmware');
+  const script = `
+    const path = require('path');
+    const ROOT = ${JSON.stringify(ROOT)};
+    const rules = require(path.join(ROOT, 'src/operations/rules'));
+    const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    const firmware = require(path.join(ROOT, 'src/api/normalize/firmware'));
+    const real = firmware.firmwareDir;
+    firmware.firmwareDir = () => ${JSON.stringify(empty)};
+    const before = X.rulebook().length;
+    firmware.firmwareDir = real;
+    const after = X.rulebook().length;
+    const book = X.rulebook().filter((r) => r.status !== 'retired');
+    const all = book.map((r) => ({ name: r.name, scan: async () => [1], violations: async () => [] }));
+    rules.loadRules().rules; // loaded for real, then answered for below
+    const shape = { rules: all, problems: [] };
+    const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
+    modules.loadRules = () => shape;
+    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+    const graph = require(path.join(ROOT, 'src/operations/graph'));
+    graph.read = async () => [];
+    const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
+    (async () => {
+      const whole = await check.run({ scope: 'graph', limit: 50 });
+      all[0].violations = async () => [{ unjudged: true, code: 'no-json' }];
+      const unjudged = await check.run({ scope: 'graph', limit: 50 });
+      all[0].violations = async () => [];
+      shape.problems = [{ file: 'rules/lost.js', problem: 'it failed to load' }];
+      const failed = await check.run({ scope: 'graph', limit: 50 });
+      process.stdout.write('RESULT:' + JSON.stringify({ before, after, whole: [whole.complete, whole.notRun], unjudged: [unjudged.complete, unjudged.notJudged.length], failed: [failed.complete, failed.notRun] }));
+    })();`;
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
+  const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(out, `the child answered; got ${String(child.stderr).slice(-400)}`);
+  assert(out.before === 0 && out.after === 12, `an empty book isn't kept: the next call reads the twelve; got ${show(out)}`);
+  assert(show(out.whole) === show([true, []]), `with all twelve run and nothing unjudged it is complete: the path to true is there; got ${show(out.whole)}`);
+  assert(show(out.unjudged) === show([false, 1]), `one thing unjudged, and it isn't; got ${show(out.unjudged)}`);
+  assert(show(out.failed) === show([false, [{ rule: 'lost', number: null, why: 'not-loaded' }]]), `a rule file that failed to load is named; got ${show(out.failed)}`);
 });
 
 test('CR6: the book the check reads is the rulebook', () => {

@@ -152,15 +152,15 @@ function rulebook() {
 
 /**
  * Which rules a check didn't run, and why → { notRun: [{ rule, number, why }], known }: those of the book, retired ones
- * left out, and any the code holds beside them. By number, those with none last, then by name. `known` is false when the
+ * left out (a retired rule has no code: src/firmware/graph-rules.js refuses one that does), and any the code holds beside
+ * them. By number, those with none last, then by name. `known` is false when the
  * book gave no rule.
  */
 function coverageOf({ ran, book: rules, loaded, problems }) {
   const numbers = new Map(rules.filter((r) => r.status !== 'retired').map((r) => [r.name, r.number]));
-  const retired = new Set(rules.filter((r) => r.status === 'retired').map((r) => r.name));
   const failed = new Set(problems.map((p) => path.basename(String(p.file), '.js')));
   const code = new Map(loaded.map((r) => [r.name, r]));
-  const names = [...new Set([...numbers.keys(), ...code.keys(), ...failed])].filter((n) => !retired.has(n) && !ran.includes(n));
+  const names = [...new Set([...numbers.keys(), ...code.keys(), ...failed])].filter((n) => !ran.includes(n));
   const whyOf = (n) => (failed.has(n) ? 'not-loaded' : !code.has(n) ? 'no-code' : typeof code.get(n).scan !== 'function' ? 'no-scan' : 'not-asked');
   const numberOf = (n) => (Number.isInteger(numbers.get(n)) ? numbers.get(n) : null);
   const rank = (n) => (numberOf(n) === null ? Infinity : numberOf(n));
@@ -250,7 +250,7 @@ const NOT_RUN = Object.freeze({
   properties: {
     rule: { type: 'string', description: "The rule's name" },
     number: { type: 'integer', nullable: true, description: "Its number in the rulebook; null when that isn't known" },
-    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: the check can't run it yet; no-code: the rulebook has it and no code does; not-loaded: its code failed to load; not-asked: the call named other rules" },
+    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: the check can't run it yet; no-code: the rulebook has it and no rule file does, whatever else enforces it; not-loaded: its rule file failed to load, or was left out as invalid; not-asked: the call named other rules" },
   },
 });
 

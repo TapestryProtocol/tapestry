@@ -27,7 +27,7 @@ ADR 0041 pictured list-rules reading them. *Cons:* They are as old as the last r
 
 We chose **Option A**.
 
-1. **`rulebook()`** (`src/operations/catalog/rules/_rules.js`) reads the element files of the active firmware (`firmware.firmwareDir()`), once for each process → `[{ number, name, status }]`. A file whose JSON can't be read is there by its file's name, with no number. A folder that can't be read gives `[]`.
+1. **`rulebook()`** (`src/operations/catalog/rules/_rules.js`) reads the element files of the active firmware (`firmware.firmwareDir()`), by `readBook(dir)`, once for each process that finds some → `[{ number, name, status }]`. A file whose JSON can't be read is there by its file's name, with no number. A folder that can't be read gives `[]`.
 2. **`coverageOf({ ran, book, loaded, problems })`** is pure → `{ notRun, known }`. The rules it counts are those of the book, retired ones left out, and any the code holds that the book doesn't. For each that didn't run:
    - `not-loaded`, when its file is among the loader's problems;
    - `no-code`, when the code doesn't hold it;
@@ -43,12 +43,13 @@ We chose **Option A**.
 - An answer with no findings says what it doesn't cover. Today `complete` is always false.
 - A rule that gains a scan leaves `notRun` by itself.
 - `complete` doesn't count what a rule leaves out without saying so. The description says this.
+- `complete` trusts the element files. A firmware that held only some of them, with every rule on it run, would answer true. The test that holds the files to the rulebook (ADR 0041) guards what ships.
 - A reader that refuses unknown fields would refuse the answer. None is known.
 - **Firmware reinstall required?** No.
 
 ## Implementation notes
 
-- `src/operations/catalog/rules/_rules.js`: `rulebook`, `coverageOf`, `NOT_RUN`.
+- `src/operations/catalog/rules/_rules.js`: `readBook`, `rulebook`, `coverageOf`, `completeOf`, `NOT_RUN`.
 - `src/operations/catalog/rules/check.js`: the two fields, the schema and the description.
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: the `check` row.
 
