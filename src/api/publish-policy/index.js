@@ -5,7 +5,8 @@
  * endpoint, every server-side publisher and, through GET /api/publish-policy, the browser's publish path answer from it,
  * so none can read it differently. In this order:
  *
- *   1. settings.json exists and can't be read or parsed   → local-only, source 'unreadable' (fail closed)
+ *   1. settings.json exists and can't be read or parsed, or isn't a JSON object
+ *                                                          → local-only, source 'unreadable' (fail closed)
  *   2. settings.json holds publishPolicy.allowExternalPublish as a boolean, the owner's switch
  *                                                          → !value, source 'owner'
  *   3. process.env.BRAINSTORM_PUBLISH_LOCAL_ONLY is defined → === 'true', source 'configuration'

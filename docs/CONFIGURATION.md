@@ -17,7 +17,7 @@ Set in `docker-compose.yml` under `environment`:
 
 Whether this instance sends its events to relays other than its own strfry. The owner sets it with the **"Publish to outside relays"** switch at the top of **Settings → Relays** (publish-switch ADR 0001, after event-tagging ADR 0002). `src/api/publish-policy/index.js` is the one reader, and it decides in this order:
 
-1. `settings.json` exists but can't be read or parsed → **local only** (`source: "unreadable"`).
+1. `settings.json` exists but can't be read or parsed, or doesn't hold a JSON object (`null`, `[]`, a bare string or number) → **local only** (`source: "unreadable"`). The switch then refuses to save rather than overwrite the file's other settings, so the page can't fix it: repair it in the container (`docker exec tapestry cat /var/lib/brainstorm/settings.json`, then rewrite it as a JSON object, `{}` at the least) and the next read picks it up with no restart.
 2. `settings.json` holds `publishPolicy.allowExternalPublish`, which the switch writes → **the owner's choice wins** (`source: "owner"`).
 3. `BRAINSTORM_PUBLISH_LOCAL_ONLY` in the environment, then in `/etc/brainstorm.conf` → local only when exactly `true` (`source: "configuration"`).
 4. Otherwise → publish outside (`source: "default"`).

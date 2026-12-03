@@ -220,6 +220,16 @@ test('R4: a settings.json that exists but cannot be parsed fails closed: local-o
   ]);
 });
 
+test('R4b: a settings.json that parses to something other than an object (null, an array, a string, a number, a boolean) fails closed the same way, so it can never fall through to publishing outside (ADR § 1 row 1; ledger 2026-12-03-settings-json-null-reads-not-set)', async () => {
+  expectPolicy([
+    { env: undefined, settings: 'null', want: { localOnly: true, source: 'unreadable' } },
+    { env: 'false', settings: '[]', want: { localOnly: true, source: 'unreadable' } },
+    { env: undefined, settings: '"off"', want: { localOnly: true, source: 'unreadable' } },
+    { env: undefined, settings: '42', want: { localOnly: true, source: 'unreadable' } },
+    { env: undefined, settings: 'true', want: { localOnly: true, source: 'unreadable' } },
+  ]);
+});
+
 test('R5: the reader reads the file at call time, so a change reaches the next call in the same process with no restart (AC-1, AC-4)', async () => {
   const r = runChild({
     env: 'false',
@@ -306,6 +316,19 @@ test('E5: a PUT while settings.json cannot be parsed is a 500 and leaves the fil
   assert(x.status === 500 && b.success === false && b.code === 'settings-unreadable' && b.error === UNREADABLE,
     `expected 500 { success: false, code: "settings-unreadable", error: ${show(UNREADABLE)} }, got ${x.status} ${show(x.body)}`);
   assert(x.after === x.before, `the unreadable file must not be overwritten; it became ${x.after}`);
+});
+
+test('E5b: a PUT while settings.json parses to something other than an object is the same 500 and leaves the file as it was (ADR § 2 row 3; ledger 2026-12-03-settings-json-null-reads-not-set)', async () => {
+  const wrong = [];
+  for (const content of ['null', '[]', '"off"']) {
+    const [x] = runChild({ env: 'false', settings: content, steps: [{ op: 'put', body: { allowExternalPublish: true } }] });
+    const b = x.body || {};
+    if (!(x.status === 500 && b.success === false && b.code === 'settings-unreadable' && b.error === UNREADABLE)) {
+      wrong.push(`settings ${show(content)}: expected 500 "settings-unreadable", got ${x.status} ${show(x.body)}`);
+    }
+    if (x.after !== x.before) wrong.push(`settings ${show(content)}: the file must not be overwritten; it became ${x.after}`);
+  }
+  assert(wrong.length === 0, wrong.join(NL));
 });
 
 test('E6: each successful PUT reaches the router re-apply once and a refused PUT never does, through this suite\'s stub, so the suite never touches the running router (ADR publish-switch/0002 § 2, Amendment 1 item 2)', async () => {
