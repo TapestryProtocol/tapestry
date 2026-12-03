@@ -412,6 +412,10 @@ const suites = [
   // the old create-concept route in a sandbox, Pass 1 in a child, and graph create-concept over a fake graph. The rule
   // word-types-hold-concept-keys and its rules check suites live under test/operations/rules/.
   { file: 'firmware-nodes-hold-their-concepts-keys.test.js' },
+  // external-sources #1: firmware knows external sources — source-type, external-source and SOURCED_FROM (ADR
+  // external-sources/0001). Stack-free in every run: firmware's files, today's install routes in a sandbox, the
+  // enumeration helper, and importEventDirect over the Cypher engine. Its import half is under test/operations/import/.
+  { file: 'external-sources-firmware.test.js' },
   // graph-operations-first-slice #44: the Concepts page and the Dashboard's Concepts tile show a concept with no event,
   // as graph create-concept makes one, and its row offers no Disposition… until it has one. Stack-free in every run;
   // its live checks run only against a scratch container (tapestry-scratch…).

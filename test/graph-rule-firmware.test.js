@@ -162,10 +162,12 @@ t("GF7 (AC5): only graph-rule sets updateElements, and the manifest's sets, elem
   assert(!/"graph-rule"/.test(elsewhere), 'graph-rule is under none of the manifest\'s sets, elements or enumerations, sets.words included (Decision 1)');
 });
 
-t("GF8 (AC1): the changelog's first entry adds graph-rule", () => {
-  const first = (manifest().changelog || [])[0] || {};
-  assert(first.version === '1.0.0' && first.date === '2026-11-15', `the first changelog entry is 1.0.0, 2026-11-15 (Decision 1); got ${show({ version: first.version, date: first.date })}`);
-  assert(Array.isArray(first.changes) && first.changes.some((c) => /graph-rule/.test(c)), `one of its changes names graph-rule; got ${short(first.changes)}`);
+t("GF8 (AC1): the changelog has the 1.0.0, 2026-11-15 entry that adds graph-rule", () => {
+  // Re-aimed by external-sources #1 (ADR external-sources/0001 Decision 3): a later entry now comes first, so the
+  // graph-rule entry is found by its date and its words, not as changelog[0].
+  const entry = (manifest().changelog || []).find((c) => c && c.date === '2026-11-15') || {};
+  assert(entry.version === '1.0.0', `the 2026-11-15 changelog entry is version 1.0.0 (Decision 1); got ${show({ version: entry.version, date: entry.date })}`);
+  assert(Array.isArray(entry.changes) && entry.changes.some((c) => /graph-rule/.test(c)), `one of its changes names graph-rule; got ${short(entry.changes)}`);
 });
 
 t('GF9 (AC2, AC3): every element validates against the concept\'s JSON Schema', () => {

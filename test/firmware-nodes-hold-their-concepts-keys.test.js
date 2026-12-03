@@ -53,7 +53,8 @@ const PROPERTY = path.join(REPO, 'src/api/property/index.js');
 const CONCEPTS_JS = path.join(REPO, 'src/operations/catalog/graph/_concepts.js');
 const CHILD = path.join(__dirname, 'helpers/pass1bChild.js');
 const WANT = ['word', 'validationTool', 'jsonSchema'];
-// The eight headers firmware's manifest makes elements of another concept (ADR 0047 fact 10, Decision 9).
+// The nine headers firmware's manifest makes elements of another concept (ADR 0047 fact 10, Decision 9; nostr-event
+// joined by external-sources ADR 0001 Decision 4).
 const HEADER_KEYS = {
   word: ['nodeType'],
   image: ['nodeType'],
@@ -63,6 +64,7 @@ const HEADER_KEYS = {
   tapestry: ['graphType'],
   'json-schema': ['validationToolType'],
   'image-validation-script': ['validationToolType'],
+  'nostr-event': ['sourceType'],
 };
 
 function assert(c, m) { if (!c) throw new Error(m); }
@@ -110,7 +112,7 @@ t('FN3 [AC3, Decisions 9 and 10]: each installed header file holds [word, concep
       (want[e.concept] = want[e.concept] || []).push(keyOf(categoryToSlug(category)));
     }
   }
-  assert(show(Object.keys(want).sort()) === show(Object.keys(HEADER_KEYS).sort()), `the manifest wires the eight headers the ADR names into another concept; got ${show(want)}`);
+  assert(show(Object.keys(want).sort()) === show(Object.keys(HEADER_KEYS).sort()), `the manifest wires the nine headers the ADRs name into another concept; got ${show(want)}`);
   for (const [slug, keys] of Object.entries(HEADER_KEYS)) assert(show(want[slug]) === show(keys), `${slug}'s header is wired into ${show(keys)}; the manifest says ${show(want[slug])}`);
   const off = [];
   for (const c of installed()) {

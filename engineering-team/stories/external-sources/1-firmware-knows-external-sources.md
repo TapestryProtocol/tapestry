@@ -46,5 +46,5 @@ As the owner of a Tapestry instance, I want my instance to know what an external
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/external-sources/0001-firmware-external-sources.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/external-sources/1-firmware-knows-external-sources.test-plan.md`
 - Review: (filled in after Review phase)

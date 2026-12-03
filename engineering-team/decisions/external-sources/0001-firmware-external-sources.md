@@ -130,3 +130,17 @@ Regression is the full `npm test`, read through `npm run gate:status`.
 - Keeping a header's tags across reinstall (OPEN.md row 8) and fixing `create-element`'s name lookup (option 4C).
 - Making the copies on dcosl these concepts' shared twins.
 - The firmware release work (Loom A10.45–A10.53).
+
+## Amendment 1 (2026-12-03, from Test Design)
+
+Found while writing story 1's tests.
+
+1. **Both ends by address.** Pass 1d¾ finds the *enumerating* concept by name too (`WHERE h.name = $name`, with the name made from the plural's slug, `install.js:766-770`), so on an instance that imported Vinney's shared `source type` the same arbitrary pick can happen on that side. Decision 6 covers both ends: the enumerating concept's header is `39998:<TA>:<categoryToSlug(plural)>` and the target's is `39998:<TA>:<slugify(entry.concept)>`, each matched by `uuid`.
+2. **A pure helper, so both can be tested without the stack.** `src/firmware/enumerations.js` (new, no requires):
+   - `enumerationEnds(enumerations, ta)` → one entry per manifest enumeration: `{ enumeratingPlural, enumeratingUuid, concept, targetUuid, sourcePath, destinationPath, enforce }`. `slugify` lowercases, trims, and turns runs of spaces into one hyphen, so `external-source` and `external source` give one address; `categoryToSlug` is the one in `src/api/normalize/firmware.js` (copied as a pure function, or passed in).
+   - `enforcesWordTypeConditionals(enumerations, targetConcept, destPath)` → whether the entry with that target (compared by slug) and that destination path has `enforce-wordType-conditionals: true`.
+
+   Pass 1d¾ iterates `enumerationEnds(manifest.enumerations, firmware.getTAPubkey())`; normalize's `shouldEnforceWordTypeConditionals` returns `enforcesWordTypeConditionals(manifestEnumerations, targetConceptName, destPath)`.
+3. **Tests that pass before the change, on purpose:** AC-5 (the inherit `b` on an external source) and AC-6 (a reinstall over a hand-made external source) hold on today's code; their tests guard them.
+
+Nothing else in the Decision changes.
