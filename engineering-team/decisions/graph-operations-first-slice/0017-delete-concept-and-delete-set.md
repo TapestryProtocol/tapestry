@@ -142,3 +142,7 @@ Each reason is `{ code, kind, count, nodes, message, clearedByWithLinks }`. `nod
 - Undo, retracting letters, many concepts in one call, deleting what is under a concept.
 - The cleanup checks (A10.31).
 - Fixing link-set's and add-relationship's answer for a vanished node.
+
+## Amendment 1 (2026-12-02, from the check on Neo4j 5.26.10)
+
+Context 5 is confirmed. A write that joins a node this delete has locked or deleted waits, then finds the node gone. A write that joined a part nothing locks, and committed first, makes the counts differ, and the delete fails whole. Both hold for a part with 120 relationships. The possible deadlock of Decision 9 ends with add-to-concept run again and refused. The story's Evidence has the runs.

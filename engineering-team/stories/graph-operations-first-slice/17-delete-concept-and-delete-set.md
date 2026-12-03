@@ -82,6 +82,33 @@ For David, at review:
 3. **Who may call it?** Proposed: the owner and admins, `withLinks` included, as delete-node.
 4. **Is an own concept whose header is the owner's key's deletable?** Proposed: yes, as delete-node counts a node as the instance's own.
 
+## Deviations
+
+- **AC11 no longer names BIBLE.** It lists no operation of the graph group, `delete-node` among them.
+- **delete-node shares only the code that makes its record** (`_removal.js`'s `recordsOf`). Its reads and its delete stay its own, so its suite passes unchanged (40 of 40).
+- **The messages keep the task's id,** "(A10.17)", and lose "to come", since delete-node's suite asks for it.
+
+## Evidence
+
+### The suites (2026-12-02)
+
+Run on a Mac with every service endpoint dead. No full `npm test` ran here, since this machine runs other Tapestry instances.
+- **Every file under `test/operations/`:** 121 of 121 files, 1,633 passed, 0 failed, 20 skipped (the live ones).
+- **The new suites:** delete-concept 54, delete-set 30, an agent through the external CLI 2. The Tester wrote them from the ADR, without reading the code.
+
+### On Neo4j 5.26.10 (2026-12-02)
+
+A throwaway database alone, from a local image, with this story's seed loaded (4,540 nodes) and the operations called in the same process. It had no relay, no web server and no firmware install, so the test plan's reinstall, backup and staging checks have not run.
+- **Two writes at once, each paused at a chosen statement,** 121 runs, with the graph checked after each for elements of no concept, sets with no parent, tags of nothing, stray locks and half-deleted concepts: none found.
+  - delete-concept beside create-element, create-set, link-set both ways, add-relationship, remove-relationship, add-property, enumerate, add-to-concept three ways, update-concept and another delete-concept: 76 runs.
+  - delete-set beside create-element, move-element, create-set, link-set, unlink-set, add-relationship and another delete-set: 28 runs.
+  - The same with 120 links on the header, the superset and the JSON schema: 9 runs.
+  - A forced deadlock with add-to-concept: 3 runs. Neo4j stopped add-to-concept's first try, and it was then refused.
+- **A link joined or left a part nothing locks,** such as the JSON schema: the delete failed whole and said to try again.
+- **The entry alone rebuilt** lamp, drum, cup, flute and tray (8 to 14 nodes) exactly, 5 of 5. Each dry run had answered what the delete then took.
+- **A delete took 48 to 71 ms.**
+- **Confirmed:** link-set answered `already-linked` and add-relationship `already-there` for a node deleted meanwhile (ledger row `2026-12-02-link-answers-already-there-for-a-vanished-node`).
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0017-delete-concept-and-delete-set.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/17-delete-concept-and-delete-set.test-plan.md`
