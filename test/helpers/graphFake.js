@@ -119,6 +119,12 @@
  * keeps it, as failures.meanwhile's does; the log gets { call: 'beforeRelDelete' } just before the statement. It fires
  * once, and throws, naming the key, when one of its ends names no node.
  *
+ * Story graph-operations-first-slice #52 (its test plan) adds failures.beforeRelMerge { vanish, drop, add }: another
+ * write commits just before this transaction's first MERGE of a relationship. It deletes the node keyed `vanish`, with
+ * the tags only it has, so that the MERGE's MATCH finds no node; `drop` and `add` are beforeRelDelete's. It changes the
+ * committed graph and this transaction's alike, so a rollback keeps it; the log gets { call: 'beforeRelMerge' } just
+ * before the statement. It fires once.
+ *
  * Story graph-operations-first-slice #19 (its test plan; ADR graph-operations-first-slice/0019 Decisions 1, 5 and 7)
  * adds ENUMERATES to the types a read over paths may walk, so graph enumerate's and unenumerate's reads of the link
  * into a property, and the rule enumerated-value-allowed's read of a concept's enumerated properties, run. A read that
@@ -611,7 +617,7 @@ function vanish(state, { key, add = [] }) {
 }
 
 /**
- * failures.beforeRelDelete's other write (story graph-operations-first-slice #23), in each of `states` alike: each
+ * The other write of failures.beforeRelDelete (story graph-operations-first-slice #23) and beforeRelMerge (#52), in each of `states` alike: each
  * relationship of `drop`, { type, from, to } by tapestryKey, goes, every copy, and each of `add` comes, with the same
  * eid in every state.
  */
@@ -621,7 +627,7 @@ function otherWrite(states, { drop = [], add = [] } = {}) {
   for (const st of states) {
     const eidOf = (key) => {
       const n = st.nodes.find((x) => x.props.tapestryKey === key && !x.labels.includes('GraphChange'));
-      if (!n) throw new Error(`failures.beforeRelDelete names ${key}, which no node has`);
+      if (!n) throw new Error(`failures.beforeRelDelete or beforeRelMerge names ${key}, which no node has`);
       return n.eid;
     };
     for (const d of drop) {
@@ -737,8 +743,19 @@ function fakeGraph(stateFile) {
         otherWrite([committed, s], f);
         log.splice(log.length - 1, 0, { call: 'beforeRelDelete' });
       };
+      // failures.beforeRelMerge (story graph-operations-first-slice #52): another write commits just before this
+      // transaction's first relationship MERGE.
+      const beforeRelMerge = (e) => {
+        const f = committed.failures && committed.failures.beforeRelMerge;
+        if (!f || e.kind !== 'merge' || !/\bMERGE \(\w+\)-\[/.test(e.query)) return;
+        delete committed.failures.beforeRelMerge;
+        if (s.failures) delete s.failures.beforeRelMerge;
+        if (f.vanish) for (const st of [committed, s]) vanish(st, { key: f.vanish });
+        otherWrite([committed, s], f);
+        log.splice(log.length - 1, 0, { call: 'beforeRelMerge' });
+      };
       const tx = {
-        async run(cypher, params) { const e = entryOf('tx.run', cypher, params); log.push(e); first(); meanwhile(e); beforeRelDelete(e); if (KIND(cypher) === 'detach') shrink(); return exec(s, cypher, params, { write: true }); },
+        async run(cypher, params) { const e = entryOf('tx.run', cypher, params); log.push(e); first(); meanwhile(e); beforeRelMerge(e); beforeRelDelete(e); if (KIND(cypher) === 'detach') shrink(); return exec(s, cypher, params, { write: true }); },
         async read(cypher, params) { log.push({ call: 'tx.read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) }); first(); return exec(s, cypher, params).rows; },
       };
       try {

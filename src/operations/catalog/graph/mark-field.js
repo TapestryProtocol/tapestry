@@ -82,7 +82,7 @@ module.exports = {
     if (elements.length > F.MAX_ELEMENTS) throw F.tooManyElements(concept);
     const property = F.propertyName(concept.oKey, inputs.field);
     const mark = { concept: concept.key, field: inputs.field, property, node };
-    const { counters } = await tx.run(
+    const { counters, rows } = await tx.run(
       `MATCH (s:TapestryNode {tapestryKey: $set}) WHERE NOT s:GraphChange
        MATCH (p:TapestryNode {tapestryKey: $node}) WHERE NOT p:GraphChange
        MERGE (s)-[r:${F.markType()}]->(p)
@@ -90,6 +90,8 @@ module.exports = {
       { set: set.key, node },
     );
     if (!counters.relationshipsCreated) {
+      // It made none and found none: another write deleted one of the two since it was found.
+      if (!N.linkFound(rows)) throw new Error('the field\'s property node or the first set went missing after its guard passed');
       // Already marked: it writes nothing else, and map-fields is the catch-up (Decision 7, step 5).
       const carried = elements.filter((e) => e.copies[property] !== undefined).length;
       return { data: { mark, outcome: 'already-marked', carried, skipped: [] }, changes: [] };

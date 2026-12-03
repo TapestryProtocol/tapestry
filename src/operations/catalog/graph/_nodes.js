@@ -10,6 +10,8 @@
  * as its author wrote it (design D4): graph update-node and delete-node (A10.26) now, and merge-nodes (A10.25) and
  * copy-node (A10.24) when they are built.
  *
+ *   linkFound(rows), requireLink(tx, rows, wanted)  whether a link's MERGE found its nodes, and unknown-node for the one
+ *                                     that went meanwhile (story graph-operations-first-slice #52)
  *   factsOf(key, node)                a node read whole, its properties and _labels, as whoseNode answers it
  *   whoseNode(read, key)              U0: { key, uuid, name, author, hasLetter, labels, person, placeholder, own,
  *                                     record }, or null for no node
@@ -73,6 +75,16 @@ async function requireNodes(tx, wanted) {
     const rows = await tx.read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN n.tapestryKey AS key LIMIT 1', { key });
     if (!rows.length) throw refusal('unknown-node', `No node of this graph has the tapestryKey ${key}, which ${input} names.`, { input });
   }
+}
+
+/** Whether a link's MERGE, RETURN count(r) AS n, found its two nodes: it made the link or the link was there. */
+const linkFound = (rows) => rows.length > 0 && Number(rows[0].n) > 0;
+
+/** After a link's MERGE made nothing: unknown-node for the first of `wanted` ([input, key]) that is gone, when it found no link either. */
+async function requireLink(tx, rows, wanted) {
+  if (linkFound(rows)) return;
+  await requireNodes(tx, wanted);
+  throw new Error(`the link of ${wanted.map(([, key]) => key).join(' and ')} found no nodes to join, and both are there`);
 }
 
 // ── whose node it is (ADR graph-operations-first-slice/0021 Decision 3) ──
@@ -220,6 +232,6 @@ async function removalOf(read, key, change) {
 
 module.exports = {
   KEY_PATTERN, TYPE_PATTERN, keyInput, typeInput, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, RELATIONSHIP,
-  requireNodes, factsOf, whoseNode, refuseUnlessOwn, requireOwn, labelOf,
+  requireNodes, linkFound, requireLink, factsOf, whoseNode, refuseUnlessOwn, requireOwn, labelOf,
   U0, relationshipsOf, wholeNodeOf, storedOf, removalOf,
 };
