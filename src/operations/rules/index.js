@@ -129,9 +129,9 @@ function limitOf(page) {
   return page.limit;
 }
 
-/** `keys`, each once, in order, cut to `page`: past `after` (from it when inclusive), at most `limit`; all of them with no page. */
+/** `keys`, each once and none empty, in order, cut to `page`: past `after` (from it when inclusive), at most `limit`; all of them with no page. */
 function pagedKeys(keys, page) {
-  const sorted = [...new Set(keys)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const sorted = [...new Set(keys.filter((k) => typeof k === 'string' && k))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const limit = limitOf(page);
   if (limit === null) return sorted;
   const after = typeof page.after === 'string' ? page.after : null;
@@ -146,12 +146,14 @@ function pagedKeys(keys, page) {
  */
 function pageClauses(expr, page) {
   const limit = limitOf(page);
-  if (limit === null) return { where: `${expr} IS NOT NULL`, tail: ' ORDER BY key', params: {} };
+  // From the start, the read asks for keys past the empty one: a key that is missing or empty is no item, and left out
+  // here it can't make a read short before the rule's end.
+  if (limit === null) return { where: `${expr} > $after`, tail: ' ORDER BY key', params: { after: '' } };
   const after = typeof page.after === 'string' ? page.after : null;
   return {
-    where: after === null ? `${expr} IS NOT NULL` : `${expr} ${page.inclusive === true ? '>=' : '>'} $after`,
+    where: after === null ? `${expr} > $after` : `${expr} ${page.inclusive === true ? '>=' : '>'} $after`,
     tail: ` ORDER BY key LIMIT ${limit}`,
-    params: after === null ? {} : { after },
+    params: { after: after === null ? '' : after },
   };
 }
 

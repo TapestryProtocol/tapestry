@@ -70,18 +70,20 @@ function grouped(rows, col) {
 async function scan(read, scope, page) {
   const { MEMBER, PRIMARY, SCHEMA } = rels();
   const { pagedKeys, pageClauses } = require('./index');
-  const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string');
+  const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
   let keys = [];
   if (!isObject(scope) || scope.kind === 'graph') {
-    // The whole graph is read a page at a time, in key order; a concept's or a node's items are few, and cut below.
+    // The whole graph is read a page at a time, in key order; a concept's or a node's items are listed whole, and cut
+    // below. Each read lists a property only when it has the label TapestryNode, as the judging reads find it (ADR
+    // graph-operations-first-slice/0053 Decision 8).
     const { where, tail, params } = pageClauses('p.tapestryKey', page);
-    keys = keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(x:TapestryNode) WHERE ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
+    keys = keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(x:TapestryNode) WHERE p:TapestryNode AND ${where} RETURN DISTINCT p.tapestryKey AS key${tail}`, params));
   } else if (scope.kind === 'concept') {
     const params = { key: scope.key };
     keys = [
-      ...keysOf(await read(`MATCH (pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) RETURN DISTINCT pp.tapestryKey AS key`, params)),
-      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}*1..${MAX_DEPTH}]->(pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) RETURN DISTINCT p.tapestryKey AS key`, params)),
-      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(js:JSONSchema)-[:${SCHEMA}]->(h:TapestryNode {tapestryKey: $key}) RETURN DISTINCT p.tapestryKey AS key`, params)),
+      ...keysOf(await read(`MATCH (pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) WHERE pp:TapestryNode RETURN DISTINCT pp.tapestryKey AS key`, params)),
+      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}*1..${MAX_DEPTH}]->(pp:Property)-[:${PRIMARY}]->(h:TapestryNode {tapestryKey: $key}) WHERE p:TapestryNode RETURN DISTINCT p.tapestryKey AS key`, params)),
+      ...keysOf(await read(`MATCH (p:Property)-[:${MEMBER}]->(js:JSONSchema)-[:${SCHEMA}]->(h:TapestryNode {tapestryKey: $key}) WHERE p:TapestryNode RETURN DISTINCT p.tapestryKey AS key`, params)),
     ];
   } else if (scope.kind === 'node') {
     keys = keysOf(await read('MATCH (p:TapestryNode {tapestryKey: $key}) WHERE p:Property AND NOT p:GraphChange RETURN p.tapestryKey AS key', { key: scope.key }));

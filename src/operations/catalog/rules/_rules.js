@@ -100,7 +100,7 @@ function rulesNamed(names, input = 'rules') {
 }
 
 // ── the walk (ADR graph-operations-first-slice/0053 Decision 4) ──
-/** A call's bounds: the items one read asks for, and the items and the milliseconds after which a call stops. Nothing has timed them yet. */
+/** A call's bounds: the items one read asks for, and the items and the milliseconds after which a call stops. ADR 0053's section Measured says what one graph showed. */
 const WALK = Object.freeze({ read: 500, items: 20000, ms: 20000 });
 
 /** The rules by their number in the rulebook, those with none last, then by name. */
@@ -115,8 +115,8 @@ const subjectOfFinding = (rule, finding) => subjectOf(rule, finding && finding.i
 
 /**
  * What a rule's violations say of `items`, by subject, in the items' order → [{ text, subject, unjudged: [codes],
- * findings: [{ rule, finding, subject, id }] }], a subject's findings by id. A subject named twice by one scan, or an
- * entry about no item of the scan, is the rule's error.
+ * findings: [{ rule, finding, subject, id }] }], a subject's findings by id. A subject named twice by one scan, an
+ * entry about no item of the scan, or two findings of one subject with one id, is the rule's error.
  */
 function bySubject(rule, items, entries) {
   const out = new Map();
@@ -133,15 +133,21 @@ function bySubject(rule, items, entries) {
     if (entry && entry.unjudged === true) at.unjudged.push(String(entry.code));
     else at.findings.push({ rule, finding: entry, subject, id: idOf(rule, entry) });
   }
-  for (const at of out.values()) at.findings.sort((x, y) => byKey(x.id, y.id));
+  for (const at of out.values()) {
+    at.findings.sort((x, y) => byKey(x.id, y.id));
+    // A place in the walk is a subject and an id, so one subject's findings each need their own.
+    const twice = at.findings.find((f, i) => i > 0 && f.id === at.findings[i - 1].id);
+    if (twice) throw new Error(`${rule.name}: it gave two findings of ${at.text} one id, ${twice.id}, where each finding has its own`);
+  }
   return [...out.values()];
 }
 
 /**
  * The check, from the start or from where the last call stopped → { page, judged, found, notJudged, next, stopped }.
  *
- * It goes through `rules` in the rulebook's order. For each it reads `bounds.read` items at a time, in the order of
- * their subjects, and judges each read with one call of the rule's violations. A rule marked `whole` is read and judged
+ * It goes through `rules` in the rulebook's order. For each it takes `bounds.read` items at a time, in the order of
+ * their subjects (over the graph, a read of the rule's scan each time; over a concept or a node, one scan a call, cut
+ * here), and judges each read with one call of the rule's violations. A rule marked `whole` is read and judged
  * in one go, and its findings are then taken a page at a time. It stops when the next finding doesn't fit the page
  * (`page-full`), when `bounds.items` items have been handed to the rules in this call (`item-limit`), or when `bounds.ms`
  * have passed (`time-limit`); the last two are looked at before each read. A full page doesn't end the call by itself:
@@ -212,11 +218,24 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
     }
 
     let inclusive = within !== null;
+    // The whole graph is read a page at a time by the rule's own scan. A concept's or a node's items are listed once
+    // for the rule in this call, and cut here: the scan of one lists it whole whatever page it is given.
+    const paged = !scope || scope.kind === 'graph';
+    let listed = null;
+    const itemsOf = async (size) => {
+      if (paged) return rule.scan(read, scope, { after, limit: size, inclusive });
+      if (listed === null) {
+        listed = (await rule.scan(read, scope)).map((item) => ({ item, text: subjectText(subjectOf(rule, item)) })).sort((x, y) => byKey(x.text, y.text));
+        const twice = listed.find((x, i) => i > 0 && x.text === listed[i - 1].text);
+        if (twice) throw new Error(`${rule.name}: its scan lists ${twice.text} twice, where it lists one item for each subject`);
+      }
+      return listed.filter((x) => after === null || (inclusive ? x.text >= after : x.text > after)).slice(0, size).map((x) => x.item);
+    };
     for (;;) {
       const why = spent();
       if (why) return answer(why, [rule.name, after, within]);
       const size = Math.min(bounds.read, budget);
-      const items = await rule.scan(read, scope, { after, limit: size, inclusive });
+      const items = await itemsOf(size);
       if (!items.length) break;
       if (items.length > size) throw new Error(`${rule.name}: its scan listed ${items.length} items, where it was asked for ${size} at most`);
       budget -= items.length;

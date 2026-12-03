@@ -123,7 +123,8 @@ module.exports = {
     // 2 and 3. The candidates, judged once; 4. the locks on the concepts the allowed fixes change.
     const textOf = (f) => X.subjectText(X.subjectOfFinding(rule, f));
     const listed = await rule.scan(read, scope);
-    const items = wanted && wanted.subject.kind !== 'node' ? listed.filter((item) => textOf({ item }) === wanted.text) : listed;
+    // A whole rule compares its items with each other, so it is given them all; any other is given that subject's.
+    const items = wanted && wanted.subject.kind !== 'node' && rule.whole !== true ? listed.filter((item) => textOf({ item }) === wanted.text) : listed;
     // An entry a rule marks unjudged is a node it couldn't judge, not a finding (ADR 0047 Decision 6). A finding about
     // one node whose rule gave it no `node` is given one, as rules check answers it (ADR 0053 Decision 1).
     const findingsOf = async (xs) => (await X.withNodes(read, (await rule.violations(xs, read)).filter((f) => !(f && f.unjudged === true)).map((finding) => ({ rule, finding })))).map((x) => x.finding);
