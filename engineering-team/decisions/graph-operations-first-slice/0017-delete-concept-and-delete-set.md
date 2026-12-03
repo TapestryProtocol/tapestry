@@ -146,3 +146,11 @@ Each reason is `{ code, kind, count, nodes, message, clearedByWithLinks }`. `nod
 ## Amendment 1 (2026-12-02, from the check on Neo4j 5.26.10)
 
 Context 5 is confirmed. A write that joins a node this delete has locked or deleted waits, then finds the node gone. A write that joined a part nothing locks, and committed first, makes the counts differ, and the delete fails whole. Both hold for a part with 120 relationships. The possible deadlock of Decision 9 ends with add-to-concept run again and refused. The story's Evidence has the runs.
+
+## Amendment 2 (2026-12-02, from the final review)
+
+1. **Every part is locked,** which changes Decision 9. The header, then its supersets, then, once they are known, the other parts in tapestryKey order, in one statement. Equal counts don't prove the same relationships: one taken off and one added between the read and the delete passed the check. With every part locked, a write that adds a link waits for the delete, and then finds the node gone. One that takes a link off changes the counts. Run again on Neo4j 5.26.10, the writes that joined an unlocked part, which had made the delete fail whole, now wait.
+2. **A graph's JSON held in the store** is read only for a graph element that isn't one of a concept's own graphs, which changes Decision 6. Each concept has three, so on an instance that keeps them in the store the read would pass its bound and stop every delete. Their inline JSON is still searched.
+3. **`not-a-set`** covers a node wired to a header as its superset that lacks the `Superset` label (Decision 12).
+4. **The ways on are true ones.** A concept wired to this one's shared definition stops being in the way only when it is deleted, since no operation takes a `b` out (A10.44.a). Another author's element stays (Consequences). `too-many-relationships` says that elements, sets and properties can be taken out first. `claimed` counts letters, not links.
+5. **The statements name labels that have an index,** where one does. The firmware concepts are found by address among concept headers, which have no index on it and are few. `K.headersByKey`, an earlier helper, still reads every node (ledger row `2026-12-02-headers-by-key-scans-every-node`).

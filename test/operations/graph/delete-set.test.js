@@ -450,7 +450,7 @@ test('DS26: nothing is signed; an admin\'s delete is the admin\'s; the command d
   assert(c.code === 0 && JSON.parse(c.stdout).data.outcome === 'deleted' && show(JSON.parse(c.stdout).data.change.by) === show({ role: 'local', pubkey: null }) && !nodeOf(after, p.set.trunks), `the command's; got ${c.code} ${c.stdout.slice(0, 300)} ${c.stderr.slice(0, 200)}`);
 });
 
-test('DS27: it is listed with no guard, repeatKey [set], its three inputs and every refusal, has its /docs entry, and the catalog\'s row and BIBLE name it', async () => {
+test('DS27: it is listed with no guard, repeatKey [set], its three inputs and every refusal, has its /docs entry, and the catalog\'s row names it', async () => {
   needDecl();
   const { a } = await main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'delete-set');
@@ -472,6 +472,24 @@ test('DS27: it is listed with no guard, repeatKey [set], its three inputs and ev
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `delete-set` |')) || '';
   for (const word of ['`set`', '`withLinks', '`dryRun', '`not-empty`', '`in-use`', '`claimed`', '`still-linked`', '`not-a-set`', '`firmware-node`', '`too-many-relationships`', '`already-gone`', '0017']) assert(row.includes(word), `delete-set's §2 row names ${word}; got ${show(row)}`);
+});
+
+test('DS31: a superset that only a Set label names, wired to its header, is not-a-set, switch or no switch', async () => {
+  needDecl();
+  const { file, p } = await G.fresh('delete-set-superset-as-set', {
+    mutate: (s, q, b) => {
+      const x = b.byKey(q.made.lamp.nodes.superset);
+      x.labels = x.labels.filter((l) => l !== 'Superset').concat('Set');
+      s.rels = s.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === x.eid && r.from === b.byKey(q.k.supersets.superset).eid));
+    },
+  });
+  const key = p.made.lamp.nodes.superset;
+  const a = G.runOn(file, [del('real', { set: key, withLinks: true }), del('dry', { set: key, dryRun: true })]);
+  for (const id of ['real', 'dry']) {
+    const x = a.req(id);
+    assert(x.status === 409 && x.body.code === 'not-a-set' && /delete-concept/.test(x.body.error), `${id}: not-a-set, naming graph delete-concept (Decision 12); got ${x.status} ${show(x.body).slice(0, 400)}`);
+  }
+  assert(nodeOf(G.readState(file), key), 'and it stays');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

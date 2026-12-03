@@ -717,8 +717,65 @@ test('DC44: past 10,000 graph elements to read, what lists it can\'t be told, so
   assert(nodeOf(G.readState(file), key) && G.entriesSince(before, G.readState(file)).length === 0, 'and lamp stays, with no entry');
 });
 
+// ── the final review's gaps ──
+test('DC54: what the final review found the suites missed: letters counted once, ways on that are true, unreadable graph JSON, limits that aren\'t a field\'s, and withLinks recorded only when it took some', async () => {
+  needDecl();
+  const CASES = [
+    // [what, concept, the change, what must hold of the answer]
+    ['one letter that points at it twice is one letter', 'lamp', (s, p, b) => {
+      const x = b.lettered({ uuid: `39999:${OTHER}:twice`, labels: ['ListItem'], name: 'Twice', author: OTHER, tags: [['d', 'twice'], ['a', 'x'], ['e', 'y']] });
+      for (const t of b.tagsOf(x).filter((y) => ['a', 'e'].includes(y.props.type))) b.link(t, 'REFERENCES', b.byKey(headerOf(p, 'lamp')));
+    }, (d) => { const r = d.reasons.find((y) => y.kind === 'letters'); return r && r.count === 1 && /^1 letter by another author/.test(r.message); }],
+    ['another author\'s element: the way on says it stays', 'lamp', (s, p, b) => {
+      const x = b.lettered({ uuid: `39999:${OTHER}:theirs`, labels: ['ListItem'], name: 'Theirs', author: OTHER, tags: [['d', 'theirs']] });
+      b.link(b.byKey(p.made.lamp.nodes.superset), 'HAS_ELEMENT', x);
+    }, (d) => { const r = d.reasons.find((y) => y.kind === 'elements'); return r && /another author's element stays/.test(r.message) && /raw delete-node/.test(r.message); }],
+    ['an own element: the way on doesn\'t say that', 'fish', () => {}, (d) => { const r = d.reasons.find((y) => y.kind === 'elements'); return r && !/another author/.test(r.message) && /remove-from-concept/.test(r.message); }],
+    ['a wired concept: the way on is to delete it, and not to wire it again', 'chair', () => {}, (d) => { const r = d.reasons.find((y) => y.kind === 'shared-definition'); return r && /delete-concept/.test(r.message) && !/wire-to-shared/.test(r.message); }],
+    ['graph JSON that doesn\'t parse and holds an address is a list of it', 'lamp', (s, p, b) => {
+      const n = b.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:broken-map`, name: 'broken map', pubkey: TA, tapestryKey: b.key() });
+      b.link(b.byKey(p.k.supersets.graph), 'HAS_ELEMENT', n);
+      b.link(n, 'HAS_TAG', b.add(['NostrEventTag', 'TapestryNode'], { uuid: 'broken map json', type: 'json', value: `{"graph": ["${p.addr.lamp}"`, tapestryKey: b.key() }));
+    }, (d) => d.reasons.some((y) => y.kind === 'listed')],
+    ['an ENUMERATES into a part that is no field is a plain link', 'lamp', (s, p, b) => b.link(b.byKey(p.made.toy.nodes.superset), 'ENUMERATES', b.byKey(p.made.lamp.nodes.conceptGraph)), (d) => { const r = d.reasons.find((y) => y.kind === 'links'); return r && r.clearedByWithLinks === true && /ENUMERATES/.test(r.message); }],
+  ];
+  for (const [what, id, mutate, holds] of CASES) {
+    const { file, p } = await G.fresh('delete-concept-gap', { mutate });
+    const x = G.runOn(file, [del('dry', { concept: headerOf(p, id), dryRun: true })]).req('dry');
+    assert(x.status === 200 && x.body.data.outcome === 'blocked', `${what}: blocked; got ${x.status} ${show(x.body).slice(0, 400)}`);
+    assert(holds(x.body.data), `${what}; got ${show(x.body.data.reasons).slice(0, 700)}`);
+  }
+  const { file, p } = await G.fresh('delete-concept-switch');
+  const a = G.runOn(file, [del('none', { concept: headerOf(p, 'lamp'), withLinks: true }), del('some', { concept: headerOf(p, 'cup'), withLinks: true })]);
+  const [none] = changesOf(a.req('none').body.data, 'concept-deleted');
+  const [some] = changesOf(a.req('some').body.data, 'concept-deleted');
+  assert(none && !('withLinks' in none), `lamp has no plain link, so its entry doesn't say the switch took any (Decision 10); got ${show(none)}`);
+  assert(some && some.withLinks === true, `cup had some, so its entry says so; got ${show(some)}`);
+});
+
+test('DC55: a field of a part\'s own that names another of its parts is no field elsewhere, so it doesn\'t stop it', async () => {
+  needDecl();
+  const field = async (id) => {
+    const { file, p } = await G.fresh('delete-concept-own-value', {
+      mutate: (s, q, b) => {
+        // the header joins place, whose field kind is limited to interest's elements, and names the header itself
+        b.link(b.byKey(q.made.place.nodes.superset), 'HAS_ELEMENT', b.byKey(headerOf(q, id)));
+        b.link(b.byKey(q.made.interest.nodes.superset), 'HAS_ELEMENT', b.byKey(headerOf(q, id)));
+        b.editJson(b.byKey(headerOf(q, id)), (j) => { j.place = { name: id, slug: id, description: 'x', kind: `tapestry:${headerOf(q, id)}` }; });
+      },
+    });
+    return G.runOn(file, [del('dry', { concept: headerOf(p, id), dryRun: true })]).req('dry');
+  };
+  const x = await field('lamp');
+  assert(x.status === 200 && x.body.data.outcome === 'would-delete' && x.body.data.reasons.length === 0, `its own value doesn't stop it; got ${x.status} ${show(x.body).slice(0, 500)}`);
+  // The same field on another node does: the path under test ran.
+  const { file, p } = await G.fresh('delete-concept-other-value');
+  const w = G.runOn(file, [del('dry', { concept: headerOf(p, 'wheel'), dryRun: true })]).req('dry');
+  assert(w.body.data.reasons.some((r) => r.kind === 'field-value'), `another node's value does (wheel); got ${show(w.body).slice(0, 400)}`);
+});
+
 // ── Decision 9: the locks, and the races the counts catch ──
-test('DC45: before it deletes it locks the header, then its supersets in tapestryKey order, and nothing else; a repeat deletes nothing', async () => {
+test('DC45: before it deletes it locks the header, then its supersets, then its other parts, each in tapestryKey order, and nothing else; a repeat deletes nothing', async () => {
   needDecl();
   const { file, p } = await G.fresh('delete-concept-locks');
   const key = headerOf(p, 'harp');
@@ -731,7 +788,9 @@ test('DC45: before it deletes it locks the header, then its supersets in tapestr
   const writes = one.statements.slice(0, firstDelete).filter((x) => x.kind === 'write');
   assert(writes.length > 0 && writes.every((x) => Array.isArray(x.keys)), `before that it writes only locks (Decision 2); got ${show(writes)}`);
   const locked = writes.filter((x) => x.lock === 'set').flatMap((x) => x.keys);
-  assert(show(locked) === show([key, ...supersets]), `the header, then the supersets in tapestryKey order (Decision 9); got ${show(locked)}, wanted ${show([key, ...supersets])}`);
+  const rest = sorted(partsOf((await G.prepared()).state, key).map((x) => x.key).filter((x) => x !== key && !supersets.includes(x)));
+  const wanted = [key, ...supersets, ...rest];
+  assert(rest.length === 6 && show(locked) === show(wanted), `the header, then the supersets, then the other parts, each in tapestryKey order (Decision 9, Amendment 2); got ${show(locked)}, wanted ${show(wanted)}`);
   assert(show(sorted(writes.filter((x) => x.lock === 'cleared').flatMap((x) => x.keys))) === show(sorted(locked)), 'each lock is cleared again, so it leaves no trace');
   const header = one.statements.findIndex((x) => (x.keys || []).includes(key));
   assert(one.statements.slice(0, header).every((x) => x.kind === 'read'), 'nothing is written before the header\'s lock');

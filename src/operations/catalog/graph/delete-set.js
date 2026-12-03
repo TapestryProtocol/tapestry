@@ -108,7 +108,8 @@ module.exports = {
     const concepts = await D.conceptsFor(read, [key]);
     const hit = X.changedElsewhere({ conceptUuids: concepts.addresses.get(key) || [], labels: f.labels, uuid: f.uuid });
     const isSet = !!hit && hit.slug === 'set' && S.kindOf({ uuid: f.uuid, labels: f.labels }) === 'set';
-    if (!isSet || await wiredAsCore(read, key)) throw notASet(f, isSet ? { slug: 'properties-set', what: "a concept's properties set" } : hit);
+    const wired = isSet ? await wiredAsCore(read, key) : null;
+    if (!isSet || wired) throw notASet(f, wired ? { slug: 'core', what: wired === K.rel().INIT ? "wired as a concept's superset" : `wired to a concept header by ${wired}, as a core node is` } : hit);
     N.refuseUnlessOwn(f, { input: 'set' });
     const file = S.firmwareSetOf(f.uuid);
     const label = labelOf(f.name, f.uuid || key);
@@ -121,12 +122,12 @@ module.exports = {
   },
 };
 
-/** Whether a node is wired to a concept header as one of its core nodes, as an imported properties set labelled Set is. */
+/** The type by which a node is wired to a concept header as one of its core nodes, as an imported properties set or superset labelled Set is; or null. */
 async function wiredAsCore(read, key) {
   const T = K.rel();
   const rows = await read(
-    `MATCH (n:TapestryNode {tapestryKey: $key})-[:${[T.SCHEMA, T.PRIMARY, T.PROPERTIES, T.TREE, T.CORE, T.GRAPH].join('|')}]->(h) RETURN h.tapestryKey AS key LIMIT 1`,
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${[T.INIT, T.SCHEMA, T.PRIMARY, T.PROPERTIES, T.TREE, T.CORE, T.GRAPH].join('|')}]-(h) RETURN type(r) AS type LIMIT 1`,
     { key },
   );
-  return rows.length > 0;
+  return rows.length ? rows[0].type : null;
 }

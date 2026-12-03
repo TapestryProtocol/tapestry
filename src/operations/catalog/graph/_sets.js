@@ -260,6 +260,11 @@ async function lockNode(tx, key) {
   await tx.run(LOCK_STATEMENT, { rows: [{ key, props: { [LOCK_PROPERTY]: null } }] });
 }
 
+/** lockNode's lock on each of `keys`, in the order given, in two statements (story graph-operations-first-slice #17, ADR 0017 Amendment 2). */
+async function lockNodes(tx, keys) {
+  for (const value of [true, null]) await tx.run(LOCK_STATEMENT, { rows: keys.map((key) => ({ key, props: { [LOCK_PROPERTY]: value } })) });
+}
+
 // ── firmware's links and firmware's prune (Decision 6) ──
 /**
  * src/firmware/install.js:123's categoryToSlug, copied (it is private there): a manifest category, a plural, to the
@@ -595,6 +600,7 @@ module.exports = {
   chain,
   requireEnds,
   lockNode,
+  lockNodes,
   firmwareLinks,
   descriptorsOf,
   isFirmwareLink,

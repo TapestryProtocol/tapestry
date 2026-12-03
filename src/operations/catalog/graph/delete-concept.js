@@ -4,7 +4,7 @@
  * Concepts; story graph-operations-first-slice #17, AC1–AC8, AC10 and AC11; ADR graph-operations-first-slice/0017).
  *
  * A write through the write path (src/operations/write.js), with no guard. In one transaction it locks the header and
- * its supersets, finds the concept's parts, refuses what isn't the instance's own to delete, reads the parts whole, works
+ * its supersets, finds the concept's parts and locks the rest of them, refuses what isn't the instance's own to delete, reads the parts whole, works
  * out everything in the way, and deletes them when nothing is. Its entry names the concept and holds each node as it
  * was. A dry run answers what the call would do, and locks nothing. It signs nothing.
  */
@@ -94,7 +94,7 @@ module.exports = {
     const key = inputs.concept;
     const dryRun = inputs.dryRun === true;
 
-    // 1. Installed. 2. The locks (Decision 9): the header, then its supersets.
+    // 1. Installed. 2. The locks (Decision 9): the header, then its supersets, then the rest of its parts once they are known.
     await D.requireInstalled(read);
     if (!dryRun) {
       await D.lockNodes(tx, [key]);
@@ -107,6 +107,8 @@ module.exports = {
     const concept = await D.conceptParts(read, key);
     if (!concept) return repeatOf(read, key);
     const keys = concept.parts.map((p) => p.key);
+    // The other parts' locks: a link made to one now waits for this delete, so nothing unjudged can join it (Amendment 2).
+    if (!dryRun) await D.lockNodes(tx, keys.filter((k) => k !== key && !concept.roles.superset.includes(k)).sort());
     const whole = await D.nodesWhole(read, keys);
     const facts = D.factsFor(concept.parts, whole);
 
@@ -121,7 +123,7 @@ module.exports = {
     if (nameKeyed(String(name || ''))) throw refusal(NAME_KEYED.code, `${label} is one the server finds by its name for its own features, so deleting it would break what looks it up. Nothing changed.`, { input: 'concept' });
     const concepts = await D.conceptsFor(read, keys);
     const shared = await D.sharedPart(read, concept, { nodes: facts, conceptsOf: concepts.addresses });
-    if (shared) throw refusal(D.SHARED_PART.code, `${label} has a part that isn't only its own: ${shared.why}. Deleting the concept would take that too, or leave it half wired. Nothing changed. rules check names a property under two parents, and rules repair takes off an extra link to a JSON schema.`, { input: 'concept' });
+    if (shared) throw refusal(D.SHARED_PART.code, `${label} has a part that isn't only its own: ${shared.why}. Deleting the concept would take that too, or leave it half wired. Nothing changed.${shared.property ? ' rules check names a property under two parents, and rules repair takes off an extra link to a JSON schema.' : ''}`, { input: 'concept' });
     if (!concept.roles.superset.length) throw refusal(D.NO_SUPERSET.code, `${label} has no superset, through which its elements are found, so whether it has any can't be told (BIBLE §10, rule 1). Nothing changed. POST /api/normalize/skeleton makes it one.`, { input: 'concept' });
 
     // 5 to 8.

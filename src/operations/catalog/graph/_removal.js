@@ -5,7 +5,7 @@
  * record with recordsOf.
  *
  *   conceptParts(read, header)        a concept's parts (Decision 3) → { roles, header, parts: [{ key, role }], missing,
- *                                     doubled, loose }, loose being what hangs under a part and isn't a property node
+ *                                     doubled }
  *   sharedPart(read, parts, opts)     the first part that is another concept's too, or isn't what its wiring says, with
  *                                     why; or null
  *   countOf(read, keys)               how many relationships the nodes have, each once
@@ -16,7 +16,7 @@
  *   remove(tx, gathered, seen, label) the delete, its counts held to what gather read (Decision 4)
  *   reasonsOf(read, …)                everything in the way, in order (Decisions 5 and 6)
  *   lettersOf(read, …)                the letters that stay (Decision 11)
- *   lockNodes(tx, keys)               a lock on each node, in the order given, in one statement each way
+ *   lockNodes(tx, keys)               a lock on each node, in the order given, and cleared again: two statements in all
  *   the refusals both declare, their inputs, and their answers' schemas
  *
  * Like the other helpers it opens nothing when it loads, and it never signs, publishes or reads a secret key.
@@ -58,7 +58,7 @@ const NOT_EMPTY = D('not-empty', 409, 'It holds elements, sets or other concepts
 const IN_USE = D('in-use', 409, "Something else depends on it: a field whose allowed values are its elements, a field elsewhere whose value names one of its nodes, a graph element such as a tapestry that lists one, or another of the instance's concepts wired to it as its shared definition; or that can't be told; the refusal names how many, the first five and the way on");
 const CLAIMED = D('claimed', 409, "Another author's letter points at one of its nodes: that is its author's claim (design D4); the refusal names how many, and the first five");
 const STILL_LINKED = D('still-linked', 409, 'A plain link, one of any type the class threads, the concept wiring and the import don\'t use, joins one of its nodes to another node, and withLinks is not true; the refusal names how many, and the first five');
-const TOO_MANY = D('too-many-relationships', 409, `A delete that would remove more than ${count(CAP)} relationships, its tags' counted: each goes into its change entry; raw delete-node (A10.30, the owner's) removes any node`);
+const TOO_MANY = D('too-many-relationships', 409, `A delete that would remove more than ${count(CAP)} relationships, its tags' and those to its elements and sets counted: each goes into its change entry; taking its elements, sets or properties out first leaves fewer`);
 
 /** The inputs both take, beside the one that names what to delete. */
 const INPUTS = Object.freeze({
@@ -72,14 +72,14 @@ const notInstalled = (what) => refusal(NOT_INSTALLED.code, `${what}: the firmwar
 async function requireInstalled(read) {
   if (!K.assistant()) throw notInstalled("This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own");
   const uuid = K.firmwareUuid('concept-header');
-  const rows = uuid ? await read('MATCH (h:NostrEvent|TapestryNode {uuid: $uuid}) RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
+  const rows = uuid ? await read('MATCH (h:ConceptHeader|ListHeader {uuid: $uuid}) RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
   if (!rows.length) throw notInstalled(`This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'})`);
 }
 
 // ── the locks (Decisions 9 and 12) ──
 /** A write lock on each node until the transaction ends, in the order given, as S.lockNode takes one. */
 async function lockNodes(tx, keys) {
-  for (const key of keys) await S.lockNode(tx, key);
+  if (keys.length) await S.lockNodes(tx, keys);
 }
 
 // ── a concept's parts (Decision 3) ──
@@ -124,19 +124,17 @@ async function conceptParts(read, header) {
   // The properties, a level at a time, so a loop ends and nothing is too deep to be found.
   const at = new Map([[header, 'conceptHeader']]);
   for (const [role, keys] of Object.entries(roles)) for (const k of keys) if (!at.has(k)) at.set(k, role);
-  const loose = [];
   let level = [...roles.jsonSchema, ...roles.primaryProperty];
   while (level.length) {
     const under = await read(
       `MATCH (c:TapestryNode)-[:${T.MEMBER}]->(p:TapestryNode)
        WHERE p.tapestryKey IN $keys AND NOT c:GraphChange
-       RETURN DISTINCT c.tapestryKey AS key, c:Property AS property, coalesce(c.tapestryValue, c.name) AS name, c.uuid AS uuid, p.tapestryKey AS parent`,
+       RETURN DISTINCT c.tapestryKey AS key, c:Property AS property`,
       { keys: level },
     );
     level = [];
     for (const r of under) {
-      if (!text(r.key) || at.has(r.key)) continue;
-      if (r.property !== true) { loose.push(r); continue; }
+      if (!text(r.key) || at.has(r.key) || r.property !== true) continue; // what isn't a property is sharedPart's to refuse
       at.set(r.key, 'property');
       level.push(r.key);
     }
@@ -151,7 +149,6 @@ async function conceptParts(read, header) {
     parts,
     missing: Object.keys(roles).filter((r) => !roles[r].length),
     doubled: Object.keys(roles).filter((r) => roles[r].length > 1),
-    loose,
   };
 }
 
@@ -162,10 +159,6 @@ async function conceptParts(read, header) {
 async function sharedPart(read, concept, { nodes, conceptsOf }) {
   const T = K.rel();
   const named = (key) => N.labelOf(nodes.get(key) || { key });
-  if (concept.loose.length) {
-    const l = concept.loose[0];
-    return { part: l.parent, why: `${l.name ? `"${l.name}" (${l.uuid || l.key})` : (l.uuid || l.key)}, which isn't a property node, hangs under ${named(l.parent)}` };
-  }
   for (const { key, role } of concept.parts) {
     if (!ROLE_SLUGS[role]) continue;
     const f = nodes.get(key);
@@ -186,7 +179,7 @@ async function sharedPart(read, concept, { nodes, conceptsOf }) {
   );
   if (!out.length) return null;
   const o = out[0];
-  return { part: o.part, why: `${named(o.part)} has ${o.type} ${o.out === true ? 'to' : 'from'} ${o.name ? `"${o.name}" (${o.at})` : o.at}, which isn't part of it` };
+  return { part: o.part, why: `${named(o.part)} has ${o.type} ${o.out === true ? 'to' : 'from'} ${o.name ? `"${o.name}" (${o.at})` : o.at}, which isn't part of it`, property: o.type === T.MEMBER };
 }
 
 // ── reading what goes (Decision 4) ──
@@ -335,14 +328,14 @@ async function remove(tx, { keys, tags }, seen, label) {
 
 // ── what is in the way (Decisions 5 and 6) ──
 const KINDS = Object.freeze({
-  elements: { code: 'not-empty', way: 'graph remove-from-concept, move-element or delete-node takes an element out' },
+  elements: { code: 'not-empty', way: 'graph remove-from-concept, move-element or delete-node takes an element out', theirs: "another author's element stays while its author's letter claims it: raw delete-node (A10.30, to come) is the owner's way" },
   sets: { code: 'not-empty', way: 'graph delete-set deletes an empty set, and unlink-set takes one out from under a parent' },
   concepts: { code: 'not-empty', way: "graph unlink-set takes another concept's superset out from under it, and graph delete-concept deletes that concept" },
   enumerates: { code: 'in-use', way: 'graph unenumerate takes the link out' },
-  'shared-definition': { code: 'in-use', way: 'wire that concept elsewhere (graph wire-to-shared), in its own letter' },
+  'shared-definition': { code: 'in-use', way: "deleting that concept (graph delete-concept) ends it: no operation takes a b pointer out yet (A10.44.a)" },
   listed: { code: 'in-use', way: "graph update-node takes it out of that element's JSON" },
   'field-value': { code: 'in-use', way: "graph update-node gives the field another value, and graph unenumerate takes the field's link out" },
-  'not-checked': { code: 'in-use', way: 'there are too many to read in one call, so whether one names it is not known' },
+  'not-checked': { code: 'in-use', way: 'whether one of them names it is not known, so it stays' },
   letters: { code: 'claimed', way: "it is their author's to take back; raw delete-node (A10.30, to come) is the owner's way" },
   links: { code: 'still-linked', way: 'withLinks: true takes them with it, and graph remove-relationship takes one out' },
 });
@@ -354,7 +347,7 @@ const WHAT = Object.freeze({
   'shared-definition': ["concept wired to it as its shared definition", "concepts wired to it as their shared definition"],
   listed: ['graph element that lists one of its nodes', 'graph elements that list its nodes'],
   'field-value': ['node with a field that names one of its nodes', 'nodes with a field that names one of its nodes'],
-  'not-checked': ['place not checked', 'places not checked'],
+  'not-checked': ['concept whose elements are too many to read in one call', 'concepts whose elements are too many to read in one call'],
   letters: ["letter by another author that points at it", "letters by other authors that point at it"],
   links: ['plain link to another node', 'plain links to other nodes'],
 });
@@ -374,7 +367,7 @@ function reason(kind, rows, n, types = null) {
     kind,
     count: n,
     nodes: nodes.slice(0, MAX_NAMED),
-    message: `${count(n)} ${WHAT[kind][n === 1 ? 0 : 1]}${how}${first}. The way on: ${KINDS[kind].way}`,
+    message: `${count(n)} ${WHAT[kind][n === 1 ? 0 : 1]}${how}${first}. The way on: ${KINDS[kind].way}${KINDS[kind].theirs && nodes.some((x) => !x.own) ? `; ${KINDS[kind].theirs}` : ''}`,
     clearedByWithLinks: kind === 'links',
   };
 }
@@ -407,7 +400,7 @@ async function reasonsOf(read, { gathered, parts, facts }) {
   const havers = new Map();
   if (tagEnds.length) {
     for (const r of await read(
-      `MATCH (o)-[:HAS_TAG]->(t:${TAG}) WHERE t.tapestryKey IN $keys
+      `MATCH (o)-[:HAS_TAG]->(t:${TAG}:TapestryNode) WHERE t.tapestryKey IN $keys
        RETURN t.tapestryKey AS tag, o.tapestryKey AS tapestryKey, coalesce(o.tapestryValue, o.name) AS name, o.uuid AS address, o.pubkey AS author`,
       { keys: tagEnds },
     )) { if (!havers.has(r.tag)) havers.set(r.tag, []); havers.get(r.tag).push(r); }
@@ -423,7 +416,7 @@ async function reasonsOf(read, { gathered, parts, facts }) {
       // A tag with no event that has it is nobody's letter: a plain link.
       const pointing = (r.labels || []).includes(TAG) ? havers.get(r.tapestryKey) || [] : [r];
       const others = pointing.filter((p) => !isOwn(p));
-      if (others.length) { for (const p of others) found.letters.rows.push(p); found.letters.n++; continue; }
+      if (others.length) { found.letters.rows.push(...others); found.letters.n = new Set(found.letters.rows.map((p) => p.tapestryKey || p.address)).size; continue; }
       const pointer = r.type === 'INHERITS_FROM' || (isObject(r.properties) && r.properties.source === 'b-tag');
       if (pointer && pointing.length) { put('shared-definition', pointing[0]); continue; }
     }
@@ -436,21 +429,22 @@ async function reasonsOf(read, { gathered, parts, facts }) {
     if (!goes) put('links', r, r.type);
   }
 
-  // A graph that lists one of its addresses (Decision 6).
+  // A graph that lists one of its addresses (Decision 6). Another concept's own graph whose JSON is in the store isn't
+  // read there: it lists that concept's nodes, and reading every one would pass the bound (Amendment 2).
   const addresses = uniq(parts.map((p) => facts.get(p.key) && facts.get(p.key).uuid).filter(text));
   const graphs = K.firmwareUuid('graph');
   if (graphs && addresses.length) {
     const rows = await read(
-      `MATCH (h:TapestryNode {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-       WHERE (h:ConceptHeader OR h:ListHeader) AND NOT e.tapestryKey IN $keys
+      `MATCH (h:ConceptHeader|ListHeader {uuid: $graph})-[:${T.INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
+       WHERE NOT e.tapestryKey IN $keys
        WITH DISTINCT e
        MATCH (e)-[:HAS_TAG]->(t:${TAG} {type: 'json'})
-       WHERE t.value STARTS WITH 'lmdb:' OR size([a IN $addresses WHERE t.value CONTAINS a]) > 0
+       WHERE (t.value STARTS WITH 'lmdb:' AND NOT (e)-[:${[T.TREE, T.CORE, T.GRAPH].join('|')}]->()) OR size([a IN $addresses WHERE t.value CONTAINS a]) > 0
        RETURN ${R.nodeColumns('e')}, t.value AS json
        LIMIT ${CAP + 1}`,
       { graph: graphs, keys: gathered.keys, addresses },
     );
-    if (rows.length > CAP) put('not-checked', { tapestryKey: null });
+    if (rows.length > CAP) put('not-checked', (await read(`MATCH (h:ConceptHeader|ListHeader {uuid: $graph}) RETURN ${R.nodeColumns('h')} LIMIT 1`, { graph: graphs }))[0] || {});
     const wanted = new Set(addresses);
     for (const r of rows.slice(0, CAP)) {
       const { json, problem } = F.readJson(r.json);
@@ -545,8 +539,8 @@ async function lettersOf(read, { parts, facts }) {
   if (!relationship || !addresses.length) return out;
   const { INIT, PROP, TERM } = S.aliases();
   const rows = await read(
-    `MATCH (h:TapestryNode {uuid: $relationship})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
-     WHERE (h:ConceptHeader OR h:ListHeader) AND e.pubkey IN $own AND NOT e.tapestryKey IN $keys
+    `MATCH (h:ConceptHeader|ListHeader {uuid: $relationship})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e:TapestryNode)
+     WHERE e.pubkey IN $own AND NOT e.tapestryKey IN $keys
      WITH DISTINCT e
      MATCH (e)-[:HAS_TAG]->(t:${TAG})
      WHERE t.type IN ['nodeFrom', 'nodeTo'] AND t.value IN $addresses
@@ -569,7 +563,7 @@ const whoOf = (by) => (by && by.role === 'local' ? 'the command inside the insta
 /** The note of an answer: what went or would go, and what stays. */
 function noteOf({ dryRun, reasons, letters, caches, what }) {
   if (dryRun && reasons.length) return `Nothing changed: a dry run. ${what} can't be deleted until everything in reasons is out of the way${reasons.every((r) => r.clearedByWithLinks) ? ', which withLinks: true does' : ''}.`;
-  const notes = [dryRun ? `Nothing changed: a dry run. The same call without dryRun deletes ${what}.` : `Deleted from this instance's graph only: nothing was signed or sent anywhere.`];
+  const notes = [dryRun ? `Nothing changed: a dry run. The same call without dryRun deletes ${what.charAt(0).toLowerCase()}${what.slice(1)}.` : `Deleted from this instance's graph only: nothing was signed or sent anywhere.`];
   if (letters.length) notes.push(`${count(letters.length)} letter${letters.length === 1 ? '' : 's'} in letters ${dryRun ? 'would stay' : 'stay'}.`);
   else notes.push('It had no letter, so nothing of it was sent anywhere.');
   if (caches.length) notes.push("The store keeps the cached copy of each node in caches until cache rebuild (A10.36) drops it.");
@@ -655,7 +649,7 @@ async function carryOut(ctx, inputs, { parts, facts, whole, conceptsOf, label, i
   const read = (cypher, params) => tx.read(cypher, params);
   const keys = parts.map((p) => p.key);
   const dryRun = inputs.dryRun === true;
-  const tooMany = (total) => refusal(TOO_MANY.code, `${label} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. Nothing changed. raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input });
+  const tooMany = (total) => refusal(TOO_MANY.code, `${label} has ${count(total)} relationships to remove, its tags' among them, more than the ${count(CAP)} one call removes: each goes into its change entry. If it holds elements or sets, take them out first, and graph remove-property takes its properties out; then it has fewer. Nothing changed.`, { input });
 
   const counted = await countOf(read, keys);
   if (counted > CAP) throw tooMany(counted);
@@ -726,8 +720,7 @@ function factsFor(parts, whole) {
 }
 
 module.exports = {
-  CAP, INPUTS, RESULT, OUTCOME, ROLE_WORDS,
+  INPUTS, RESULT,
   NOT_INSTALLED, SHARED_PART, NO_SUPERSET, NOT_EMPTY, IN_USE, CLAIMED, STILL_LINKED, TOO_MANY,
-  requireInstalled, lockNodes, conceptParts, sharedPart, countOf, nodesWhole, gather, recordsOf, remove, reasonsOf, lettersOf,
-  carryOut, goneAnswer, conceptsFor, factsFor, propsOf, sortKeys, labelsOf,
+  requireInstalled, lockNodes, conceptParts, sharedPart, nodesWhole, recordsOf, carryOut, goneAnswer, conceptsFor, factsFor,
 };
