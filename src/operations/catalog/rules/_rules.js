@@ -12,7 +12,9 @@
  *                                   unjudged is counted in notJudged, not found (ADR 0047 Decision 5)
  *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
  *                                   [{ number, name, status }] (story graph-operations-first-slice #50, ADR
- *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them
+ *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them, and
+ *                                   bookItems(dir) keeps each file's JSON (ADR graph-operations-first-slice/0051); bookDir()
+ *                                   is the folder
  *   coverageOf({ ran, book, loaded, problems })  which of them didn't run, and why → { notRun, known }
  *   completeOf(coverage, notJudged) whether every rule ran and judged everything it counted
  *   idOf(rule, finding)             a finding's id, `<rule>:<node>:<12 hex>` (Decision 3)
@@ -121,29 +123,39 @@ async function findingsIn(read, scope, rules) {
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const RULE_FILE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.json$/;
 
-/** The rules a folder of graph-rule element files holds, by file name; a file that can't be read gives its name alone. */
-function readBook(dir) {
+/** The rules a folder of graph-rule element files holds, by file name, each with its file's JSON → [{ number, name, status, json }]; a file that can't be read gives its name alone. */
+function bookItems(dir) {
   let files;
   try { files = fs.readdirSync(dir); } catch { return []; }
   return files.filter((f) => RULE_FILE.test(f)).sort(byKey).map((f) => {
-    const named = { number: null, name: f.slice(0, -'.json'.length), status: null };
-    let item;
-    try { item = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).graphRule; } catch { return named; }
+    const named = { number: null, name: f.slice(0, -'.json'.length), status: null, json: null };
+    let json;
+    try { json = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return named; }
+    const item = isObject(json) ? json.graphRule : null;
     if (!isObject(item)) return named;
     return {
       number: Number.isInteger(item.number) ? item.number : null,
       name: typeof item.name === 'string' && item.name ? item.name : named.name,
       status: typeof item.status === 'string' ? item.status : null,
+      json,
     };
   });
+}
+
+/** The same, without the JSON. */
+const readBook = (dir) => bookItems(dir).map(({ number, name, status }) => ({ number, name, status }));
+
+/** The folder of the firmware this instance runs that holds them. */
+function bookDir() {
+  const { firmwareDir } = require('../../../api/normalize/firmware');
+  return path.join(firmwareDir(), 'concepts', 'graph-rule', 'elements');
 }
 
 let book = null;
 /** The rulebook's rules, as the firmware this instance runs holds them, read once. */
 function rulebook() {
   if (!book) {
-    const { firmwareDir } = require('../../../api/normalize/firmware');
-    const read = readBook(path.join(firmwareDir(), 'concepts', 'graph-rule', 'elements'));
+    const read = readBook(bookDir());
     if (!read.length) return read; // not kept: a folder that can't be read now may be later
     book = read;
   }
@@ -257,5 +269,5 @@ const NOT_RUN = Object.freeze({
 module.exports = {
   SCOPE_INPUT, RULES_INPUT, FINDING, NOT_JUDGED, NOT_RUN,
   UNKNOWN_SCOPE, UNKNOWN_RULE, NOT_CHECKABLE, UNKNOWN_VIOLATION, CHANGED_SINCE_CHECK, BAD_TARGET, FIRMWARE_CONCEPT,
-  scopeOf, rulesNamed, findingsIn, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf, nodeKeyOf,
+  scopeOf, rulesNamed, findingsIn, bookItems, bookDir, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf, nodeKeyOf,
 };

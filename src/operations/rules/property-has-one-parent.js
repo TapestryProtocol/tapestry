@@ -248,4 +248,5 @@ module.exports = {
   refusals: [],
   violations,
   scan,
+  fixes: true,
 };

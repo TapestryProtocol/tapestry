@@ -113,6 +113,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
 50. `stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.md` — `rules check` names each rule of
     the rulebook it didn't run, with why, and says whether its answer is complete (part of Loom A10.31, with no subtask
     yet, so it takes the next number free).
+51. `stories/graph-operations-first-slice/51-rules-list-rules.md` — `rules list-rules` answers the rulebook's rules,
+    what the operations do with each, and whether the graph's element for it is up to date (part of Loom A10.31, with no
+    subtask yet, so it takes the next number free).
 
 ## Key facts / guardrails
 

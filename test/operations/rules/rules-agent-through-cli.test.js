@@ -146,6 +146,13 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   const a = json(again.stdout);
   assert(again.code === 0 && a && a.data.found === 0, `check again: nothing wrong; ${said(again)}`);
 
+  // Story graph-operations-first-slice #51 (ADR 0051), LR9: the agent reads what a rule it was told of asks for.
+  const listed = await cli(['rules', 'list-rules'], env);
+  needDecl(listed, path.join(ROOT, 'src/operations/catalog/rules/list-rules.js'), 'list-rules', 'Decision 1 of ADR 0051');
+  const rulesHeld = json(listed.stdout).data.rules;
+  const named = rulesHeld.find((x) => x.name === cleanCheck.notRun[0].rule);
+  assert(listed.code === 0 && rulesHeld.length === 12 && named && named.number === cleanCheck.notRun[0].number && named.says && named.checked === false, `rules list-rules says what the first rule the check didn't run asks for; ${said(listed)}`);
+
   const changed = await cli(['graph', 'update-property', '--property', field, '--description', 'The venture the robot works on'], env);
   assert(changed.code === 0 && mine(json(changed.stdout)), `update-property now changes venture, as the agent's own; ${said(changed)}`);
 
