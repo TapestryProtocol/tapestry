@@ -75,6 +75,20 @@ module.exports = {
     const ta = K.assistant();
     const ref = (c) => ({ tapestryKey: c.key, name: c.names.singular || c.name || null, address: c.uuid || null, own: !!ta && c.author === ta, firmware: K.isFirmware(c.uuid) });
     const many = (cs) => cs.map(named).join(', ');
+    // Built once, so a check judges every own concept against every other in one pass (story
+    // graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 7): each concept by its
+    // tapestryKey, and the holders of each slug and of each key, in the order ownConcepts read them.
+    const byTapestryKey = new Map();
+    const holders = { slug: new Map(), oKey: new Map() };
+    for (const c of own) {
+      if (!byTapestryKey.has(c.key)) byTapestryKey.set(c.key, c);
+      for (const field of ['slug', 'oKey']) {
+        if (typeof c[field] !== 'string') continue;
+        if (!holders[field].has(c[field])) holders[field].set(c[field], []);
+        holders[field].get(c[field]).push(c);
+      }
+    }
+    const others = (field, self) => (typeof self[field] === 'string' ? holders[field].get(self[field]).filter((c) => c !== self) : []);
     for (const item of list) {
       if (item.repeat === true) {
         if (own.some((c) => c.slug === item.slug)) continue;
@@ -82,14 +96,14 @@ module.exports = {
         if (holder) out.push(keyTaken(item, item.key, holder));
         continue;
       }
-      const self = typeof item.concept === 'string' ? own.find((c) => c.key === item.concept) : null;
+      const self = typeof item.concept === 'string' ? byTapestryKey.get(item.concept) || null : null;
       if (!self) continue;
       const check = item.slug === undefined && item.key === undefined;
       if (check) {
         // A check's item (story graph-operations-first-slice #54): every other holder is named. No closing full stop,
         // as rule 11's: rules repair goes on after a finding's message.
-        const bySlug = typeof self.slug === 'string' ? own.filter((c) => c !== self && c.slug === self.slug) : [];
-        const byKey = typeof self.oKey === 'string' ? own.filter((c) => c !== self && c.oKey === self.oKey) : [];
+        const bySlug = others('slug', self);
+        const byKey = others('oKey', self);
         if (bySlug.length) {
           out.push({
             item, code: 'slug-in-use', concepts: bySlug.map(ref), fix: null,
