@@ -101,7 +101,8 @@ async function mainRun() {
     get('node-element', { scope: ctx.el.lapsang, rules: [RULE] }),
     get('node-unhooked', { scope: ctx.x.unhooked, rules: [RULE] }),
     get('r-unknown-rule', { scope: 'graph', rules: ['no-such-rule'] }),
-    get('r-not-checkable', { scope: 'graph', rules: ['class-thread-acyclic'] }),
+    // Story graph-operations-first-slice #54 gives class-thread-acyclic a scan: element-fits-schema still has none.
+    get('r-not-checkable', { scope: 'graph', rules: ['element-fits-schema'] }),
     get('r-nobody', { scope: NOBODY }),
     get('r-entry', { scope: entry.props.tapestryKey }),
     get('r-tag', { scope: tag.props.tapestryKey }),
@@ -181,12 +182,13 @@ test('CK5 [AC5, Decision 5]: rules: every rule with a scan when left out; unknow
   // Story graph-operations-first-slice #47 (ADR 0047 Decision 5): left out, rules are every rule with a scan. Story #53
   // (ADR 0053 Decision 6) gives set-has-a-parent one.
   const all = ok(r, 'graph-all');
-  assert(show(all.rules) === show([RULE, 'set-has-a-parent', 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
+  // Story #54 (ADR 0054) gives rules 2, 3, 4 and 5 one each.
+  assert(show(all.rules) === show(['class-thread-acyclic', 'concept-slug-unique', 'field-mark-allowed', RULE, 'relationship-type-allowed', 'set-has-a-parent', 'word-types-hold-concept-keys']), `left out, rules are every rule with a scan; got ${show(all.rules)}`);
   assert(show(all.violations.filter((v) => v.rule === RULE).map((v) => v.node.tapestryKey)) === show(keysOf(ok(r, 'graph'))), `run beside the other rule, ${RULE} finds what it finds alone`);
   const u = refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   assert(/no-such-rule/.test(u.error) && u.error.includes(RULE), `unknown-rule names the rule asked for and the rules there are; got ${show(u.error)}`);
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');
-  assert(/class-thread-acyclic/.test(n.error) && /A10\.31/.test(n.error), `not-checkable names the rule and A10.31; got ${show(n.error)}`);
+  assert(/element-fits-schema/.test(n.error) && /A10\.31/.test(n.error), `not-checkable names the rule and A10.31; got ${show(n.error)}`);
 });
 
 test('CK6 [AC5, Decision 4]: unknown-node for a scope naming no node, a change entry or a tag; missing-input for no scope', async () => {

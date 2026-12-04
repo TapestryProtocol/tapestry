@@ -9,7 +9,8 @@
  * fake graph, as seed-firmware.test.js does.
  *
  *   SR1  every rule with a scan is on the install's list or its left-out list, and on one only; each left-out rule
- *        says why; neither list names a rule that has no scan
+ *        says why; neither list names a rule that has no scan; rules 3, 4 and 5 are on the list, and rule 2 is left out
+ *        (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 10)
  *   SR2  a fresh install runs its list alone, finds nothing, and names each rule it left out, with its number and why
  *   SR3  a rule with a scan that is on neither list is named in leftOut, and says so
  *   SR4  the install's count of judged leaves out a node no rule could judge, and counts one that two rules judged once
@@ -41,6 +42,10 @@ test('SR1 [AC9, Decision 7]: every rule with a scan is on the install\'s list or
   assert(new Set([...SEED_RULES, ...left]).size === SEED_RULES.length + left.length, 'no rule is named twice');
   for (const x of SEED_LEFT_OUT) assert(typeof x.why === 'string' && x.why.trim().length > 20, `${x.rule} says why it is left out; got ${show(x.why)}`);
   for (const name of ['property-has-one-parent', 'word-types-hold-concept-keys']) assert(SEED_RULES.includes(name), `${name} runs at an install, as before`);
+  // Story graph-operations-first-slice #54 (ADR graph-operations-first-slice/0054 Decision 10).
+  for (const name of ['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic']) assert(SEED_RULES.includes(name), `${name} runs at an install (story 54)`);
+  const two = SEED_LEFT_OUT.find((x) => x.rule === 'relationship-type-allowed');
+  assert(two && /reserved/.test(two.why), `relationship-type-allowed is left out, since every type firmware makes is reserved; got ${show(two)}`);
 });
 
 test('SR2 [AC9]: a fresh install runs its list alone, finds nothing, and names what it left out', () => {
@@ -52,6 +57,7 @@ test('SR2 [AC9]: a fresh install runs its list alone, finds nothing, and names w
   assert(rc.findings === 0 && show(rc.first) === '[]' && rc.more === false && rc.judged > 0 && !rc.problem, `a fresh install breaks none of them; got ${show(rc).slice(0, 500)}`);
   const want = SEED_LEFT_OUT.map((x) => ({ rule: x.rule, number: numberOf(x.rule), why: x.why })).sort((x, y) => x.number - y.number || byKey(x.rule, y.rule));
   assert(show(rc.leftOut) === show(want), `leftOut names each, by number, with why; got ${show(rc.leftOut)}, wanted ${show(want)}`);
+  assert(rc.leftOut.some((x) => x.rule === 'relationship-type-allowed' && x.number === 2), `leftOut names rule 2 (story 54); got ${show(rc.leftOut)}`);
   const e = F.data(a, 'list').operations.find((o) => o.group === 'lifecycle' && o.name === 'seed-firmware');
   assert(/leftOut/.test(show(e.result.schema.properties.rulesCheck)) && /leftOut/.test(e.description), `the declaration says leftOut; got ${show(e.result.schema.properties.rulesCheck)}`);
 });

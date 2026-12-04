@@ -20,6 +20,10 @@
  *       refused tangled-tree; rules check on robot names venture, with a fix; rules repair by its id repairs it, as the
  *       agent's own; check again finds nothing; update-property changes venture; the repair again finds nothing to
  *       repair; and venture's history is the change, the repair and the add, each the agent's own
+ *   XR2 (story graph-operations-first-slice #53) the agent pages a check of the whole graph to the end
+ *   XR3 (story graph-operations-first-slice #54, AC10) the agent checks test/helpers/rulesCheckGraph.js's graph, which
+ *       breaks each of rules 2 to 5, reads each finding, its subject, details and way on, and is left the loop it
+ *       asks rules repair to fix
  */
 
 const fs = require('fs');
@@ -29,6 +33,7 @@ const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
 const { RULES } = require('../../helpers/rulebook');
+const RG = require('../../helpers/rulesCheckGraph');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent repairs a property hung under two parents through the external CLI');
@@ -208,6 +213,38 @@ test('XR2 [story 53, AC10]: the agent pages a check of the whole graph to the en
   assert(end.cursor === null && end.stopped === null && end.found === 3 && end.judged === whole.judged, `the last page has no cursor, and the totals; got ${show({ cursor: end.cursor, stopped: end.stopped, found: end.found, judged: end.judged })}`);
   for (const p of pages.slice(0, -1)) assert(p.stopped === 'page-full' && p.complete === false && p.violations.length === 1 && p.violations[0].subject.kind === 'node', `a page with a cursor says why it stopped, and isn't complete; got ${show({ stopped: p.stopped, complete: p.complete })}`);
   assert(pages.map((p) => p.found).every((n, i, all) => i === 0 || n >= all[i - 1]), `found counts so far; got ${show(pages.map((p) => p.found))}`);
+});
+
+// Story graph-operations-first-slice #54 (ADR graph-operations-first-slice/0054): the four rules the check gained.
+test('XR3 [story 54, AC10]: the agent checks a graph that breaks each of rules 2 to 5 and reads each finding, its subject, details and way on', async () => {
+  const owner = makeKey();
+  const admin = makeKey();
+  const g = RG.rulesCheckGraph();
+  const file = g.file(tmp('rules-agent-four-'));
+  const inst = await startInstance(owner, admin, file);
+  const keyFile = path.join(tmp('rules-agent-four-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
+  const step = async (what, args) => {
+    const r = await cli(args, env);
+    assert(r.code === 0, `the agent's ${what} must succeed; ${said(r)}`);
+    return json(r.stdout).data;
+  };
+  const FOUR = ['relationship-type-allowed', 'field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic'];
+  const d = await step('check of the four rules', ['rules', 'check', '--scope', 'graph', ...FOUR.flatMap((r) => ['--rules', r]), '--limit', '200']);
+  const of = (rule) => d.violations.filter((v) => v.rule === rule);
+  assert(d.cursor === null && show(FOUR.map((r) => of(r).length)) === show([5, 7, 4, 6]), `one call finds each rule's breaks; got ${show(FOUR.map((r) => of(r).length))}`);
+  for (const v of d.violations) assert(v.subject && v.subject.kind && v.subject.key && 'details' in v && v.fix === null && v.choice && v.choice.why && v.choice.wayOn, `each finding has its subject, details, and why and the way on; got ${show(v).slice(0, 400)}`);
+  const mentions = of('relationship-type-allowed').find((v) => v.subject.kind === 'type' && v.subject.key === 'MENTIONS');
+  assert(mentions && mentions.details.count === 3 && mentions.details.examples.length === 2 && /remove-relationship/.test(mentions.choice.wayOn), `the type MENTIONS: three links, two of them shown, and how to take them out; got ${show(mentions)}`);
+  assert(of('field-mark-allowed').every((v) => v.subject.kind === 'node' && v.node && v.key), 'a mark\'s finding names its node and its property');
+  assert(of('concept-slug-unique').every((v) => v.subject.kind === 'node' && v.concepts.length >= 1), 'a slug\'s or a key\'s finding names the other holder');
+  const loop = of('class-thread-acyclic');
+  assert(loop.every((v) => v.subject.kind === 'link' && v.details.type === 'IS_A_SUPERSET_OF' && v.subject.key === `${v.details.from}+IS_A_SUPERSET_OF+${v.details.to}`), `a loop's finding is about its link; got ${show(loop.map((v) => v.subject))}`);
+  assert(d.notJudged.some((x) => x.rule === 'relationship-type-allowed' && x.why === 'reserved-type') && d.complete === false, `the reserved types are counted, and the check isn't complete; got ${show([d.notJudged, d.complete])}`);
+  const left = await step('repair of a loop', ['rules', 'repair', '--violation', loop[0].id]);
+  assert(left.outcome === 'left' && left.left[0].id === loop[0].id && /unlink-set/.test(left.left[0].wayOn), `rules repair leaves the loop, with the way on; got ${show(left)}`);
 });
 
 async function runAll() {
