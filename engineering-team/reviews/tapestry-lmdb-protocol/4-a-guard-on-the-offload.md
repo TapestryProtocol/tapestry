@@ -164,3 +164,33 @@ The session applies these. The reviewer leaves them unticked.
 
 - [ ] Story `**Status:**` flipped to `Done` in place.
 - [ ] Completion detection performed; the result and any book arithmetic recorded in the run journal (Direction) or the chat (human-gated) — never in this file. `/close-book` offered if the book looks complete.
+
+## Re-check (2026-12-04)
+
+Commit `2c6c4d1e7`, on top of this review's `9527eb0dd`, changes one line, `BIBLE.md:2056`, and nothing else (`git show --stat`: one file, one insertion, one deletion). It takes the wording that non-blocking 1 and 2 offered. Read only: no gate run for a one-line prose change, and no request to any instance.
+
+1. **Non-blocking 1 holds.** "The routes keep their paths and their entries in the route table, and stay registered ahead of `POST /api/tapestry-key/:key` (`src/api/tapestry-key/index.js`), which would otherwise take a request to either."
+   - The entries are there, unchanged: `src/middleware/routeAccess.js:477–478`, both `OWNER_ACTION`, with `/:key` at `:472`. The table claims no order (`:26–27`), and the sentence no longer gives it one.
+   - Registration order is what holds `/:key` off: `index.js:380–381`, before `:387`. No other module registers those paths (`src/api/index.js:747–749` registers this one), and no route in `src/` or `bin/` has a catch-all, param-first or regex path that could take them first.
+   - The percent-encoded spelling in non-blocking 3 is untouched by this, and stands as written there.
+2. **Non-blocking 2 holds for every body a caller in the repo sends, but still overstates for one kind of JSON.** "…and change nothing, whatever JSON the request holds."
+   - **True** for a JSON object or array, and for an empty body. The malformed body that non-blocking 2 found is no longer claimed, since it isn't JSON.
+   - **True too for a body of another content type,** such as `text/plain`. `express.json()` doesn't parse it (`node_modules/body-parser/lib/types/json.js:120–124`), the body stays `{}` (`:108`), and the route answers 410. That is not an overstatement.
+   - **Not true for JSON the parser refuses.** It refuses it before auth (`bin/control-panel.js:124`, `authMiddleware` at `:324`), so for anyone, the owner included:
+     - a bare JSON value sent as `application/json` (`42`, `"x"`, `true`, `null`) gets 400 from strict mode (`json.js:81–88`, `node_modules/body-parser/lib/read.js:128–133`);
+     - a charset that isn't UTF gets 415 (`json.js:127–135`);
+     - a `Content-Encoding` other than gzip, deflate or identity gets 415 (`read.js:180–184`);
+     - a body over 100 MB gets 413 (`node_modules/raw-body/index.js:162–163`, `:259–260`).
+   - **The unchanged sentence before it has the same gap.** "Anyone else is turned away first, as before, with 401 or 403." A visitor who sends one of those bodies gets the parser's 400, 413 or 415 instead. The first pass marked that claim true; it should have tied it to non-blocking 2.
+   - **What the probe got.** An in-process probe confirmed each case. It ran the app's two parsers, with its options and in its order, ahead of a stub route on a scratch path, and called no tapestry-key route.
+     - 410: an object, an array, an empty body, and `text/plain`, octet-stream, form and untyped bodies.
+     - 400: each bare value, and a malformed body.
+     - 415: `charset=latin1`, and `Content-Encoding: br`.
+     - 413: an array over 100 MB.
+   - **Still non-blocking.** Nothing changes in any of these cases, so AC1 holds. Every caller in the repo sends an object or no body: `public/kg/` sends `{ elementId }` to `offload` and nothing to `offload-all`, and G3's four bodies are objects or empty.
+   - **Optional, exact:** "whatever body the app's parsers accept" here, and for the sentence before it, "(a body the parsers refuse gets their 400, 413 or 415 first, from anyone)". Leaving both as they are is also reasonable, since no caller reaches the gap.
+3. **Round 2 holds.** `424349c39`, on top of `2c6c4d1e7`, again changes only `BIBLE.md:2056` (one file, one insertion, one deletion). It takes the optional wording for the first sentence. It gives the parsers' refusals a sentence of their own instead of the parenthetical: "A body the parsers refuse gets their 400, 413 or 415 ahead of both, from anyone, as on any route." With that sentence there, the 401-or-403 sentence before it holds as it stands.
+   - **Those are the only refusals a client's body can cause, in either parser.** The urlencoded parser's are `node_modules/body-parser/lib/types/urlencoded.js:111` (415), `:163` (413) and `:181` (400). `:286` is the simple parser, which the app doesn't use (`extended: true`, `bin/control-panel.js:125`). The other statuses are `read.js:113`'s 403, which needs a `verify` option the app doesn't set, and raw-body's 500s (`node_modules/raw-body/index.js:179`, `:185`), which no body can cause.
+   - **"As on any route" is true.** Both parsers are app-wide and run before auth (`bin/control-panel.js:124–125`, `:324`). Only `cors` is ahead of them (`:117`), and its `origin: true` refuses nothing.
+
+**Verdict unchanged: PASS.**
