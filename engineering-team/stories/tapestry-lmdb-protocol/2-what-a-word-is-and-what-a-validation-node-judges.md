@@ -191,6 +191,6 @@ The wording below stands too.
 - Epic: [tapestry-lmdb-protocol](../../epics/tapestry-lmdb-protocol.md)
 - Book: [tapestry-lmdb-protocol](../../audits/tapestry-lmdb-protocol/book.md)
 - Rests on: [ADR tapestry-lmdb-protocol/0001](../../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)
-- ADR: [tapestry-lmdb-protocol/0002](../../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md) (proposed 2026-12-04)
+- ADR: [tapestry-lmdb-protocol/0002](../../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md) (accepted 2026-12-04)
 - Test plan: none (docs mode)
 - Review: (filled in after Review)

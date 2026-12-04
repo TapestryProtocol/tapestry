@@ -1,7 +1,7 @@
 # ADR 0002: A node is a Word if and only if its validation node is a JSON Schema, and a validation node judges the element's whole node
 
-**Status:** Proposed
-**Date:** 2026-12-04
+**Status:** Accepted
+**Date:** 2026-12-04 (accepted by the owner at the architecture gate that day)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54, subtask A10.54.b. This is the second of the three ADRs that answer A10.54.
