@@ -45,7 +45,7 @@ rendering conventions the later authoring features will build on.
    *(Done)*
 8. `stories/tapestries/8-graph-only-concepts-in-tapestries.md` — **Graph-only concepts in
    tapestries**: the concept picker and a tapestry's page read concepts from the graph, so a
-   concept with no event can be a member. *(Approved)*
+   concept with no event can be a member. *(Done)*
 
 Future (not yet storied): the rest of Edit a Tapestry — changing how concepts connect
 (integrations), editing title/description; editing tapestries published by someone else

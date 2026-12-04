@@ -1,6 +1,6 @@
 # Story 8: Graph-only concepts in tapestries
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Bug
 
@@ -53,4 +53,4 @@ None open. Three were settled by default when the story was drafted, for the own
 
 - ADR: `engineering-team/decisions/tapestries/0008-graph-first-concept-reads.md`
 - Test plan: `engineering-team/stories/tapestries/8-graph-only-concepts-in-tapestries.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestries/8-graph-only-concepts-in-tapestries.md` (PASS, 2026-12-04)
