@@ -16,8 +16,9 @@
  *
  * As a check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5), its scan lists
  * the types in use, one item { type } for each, with no from or to: that shape tells a check's item from a guard's.
- * Over the graph it pages db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
- * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Judging them:
+ * Over the graph it reads db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
+ * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Each reads its types whole and pages them in
+ * memory, in the order of their subjects' text (Amendment 1). Judging them:
  *   reserved    an entry that isn't a finding, counted in notJudged as reserved-type: no link records who made it, so
  *               the rule can't say whether its maker was the operation that may;
  *   declared    nothing;
@@ -172,31 +173,34 @@ async function typesOn(read, keys, one) {
 }
 
 /**
- * The type a page starts after: the walk gives a subject's text, type=<name through encodeURIComponent> (ADR
- * graph-operations-first-slice/0053 Decision 3), and the read pages by the name itself.
+ * `types`, each once, in the order of their subjects' text and cut to `page` (ADR graph-operations-first-slice/0053
+ * Decision 3): past the subject `after`, from it when `inclusive`, at most `limit`; all of them with no page. The walk
+ * orders and pages by that text, type=<name through encodeURIComponent>, and the encoding changes the order of some
+ * names (BACK`TICK, written %60, comes before BACK_TICK), so the types are ordered here, in memory, and never by name
+ * in Cypher (ADR graph-operations-first-slice/0054 Amendment 1).
  */
-function pageByName(page) {
-  if (!page || typeof page !== 'object' || typeof page.after !== 'string') return page;
-  const PREFIX = 'type=';
-  if (!page.after.startsWith(PREFIX)) throw new Error(`${NAME}: a page's after is a subject's text, ${PREFIX}<name>; got ${JSON.stringify(page.after)}`);
-  const { subjectParts } = require('./index');
-  return { ...page, after: subjectParts({ kind: 'type', key: page.after.slice(PREFIX.length) })[0] };
+function pagedTypes(types, page) {
+  const { subjectOf, subjectText, pagedKeys } = require('./index');
+  const byText = new Map();
+  for (const type of types) if (typeof type === 'string' && type) byText.set(subjectText(subjectOf(module.exports, { type })), type);
+  return pagedKeys([...byText.keys()], page).map((text) => ({ type: byText.get(text) }));
 }
 
-/** The items a check over `scope` judges: { type } for each relationship type in use there, in the order of their names. */
+/**
+ * The items a check over `scope` judges: { type } for each relationship type in use there, in the order of their
+ * subjects' text. Every scope reads its types whole, and pages them in memory: their number is the number of types in
+ * use, never the number of links.
+ */
 async function scan(read, scope, page) {
-  const { pagedKeys, pageClauses } = require('./index');
-  const items = (types) => types.filter((t) => typeof t === 'string' && t).map((type) => ({ type }));
   if (!scope || scope.kind === 'graph') {
-    const { where, tail, params } = pageClauses('key', pageByName(page));
-    return items((await read(`CALL db.relationshipTypes() YIELD relationshipType AS key WHERE ${where} RETURN key${tail}`, params)).map((r) => r.key));
+    return pagedTypes((await read('CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key', {})).map((r) => r.key), page);
   }
   if (typeof scope.key !== 'string' || !scope.key) return [];
   if (scope.kind === 'concept') {
     const { conceptNodeKeys } = require('../catalog/graph/_concepts');
-    return items(pagedKeys(await typesOn(read, await conceptNodeKeys(read, scope.key), false), pageByName(page)));
+    return pagedTypes(await typesOn(read, await conceptNodeKeys(read, scope.key), false), page);
   }
-  return items(pagedKeys(await typesOn(read, [scope.key], true), pageByName(page)));
+  return pagedTypes(await typesOn(read, [scope.key], true), page);
 }
 
 /** A check's items judged → the findings, and an entry for each reserved type. */
