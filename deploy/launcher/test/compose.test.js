@@ -13,7 +13,7 @@ const config = {
   neo4jHeapMb: 768, neo4jCacheMb: 512, neo4jTxMaxMb: 384, readyTimeoutSeconds: 0.05, readyPollSeconds: 0,
 };
 
-function setup({ ready = () => true, failOn = () => false } = {}) {
+function setup({ ready = () => true, failOn = () => false, answer = () => '' } = {}) {
   const brainsDir = tempDir();
   const commands = [];
   const argvs = [];
@@ -25,7 +25,7 @@ function setup({ ready = () => true, failOn = () => false } = {}) {
     if (line.includes('/api/ready') && !ready(line)) throw new Error('not ready');
     const failure = failOn(line);
     if (failure) throw new Error(failure === true ? `failed: ${line}` : failure);
-    return { stdout: '', stderr: '' };
+    return { stdout: answer(line), stderr: '' };
   };
   const backend = createComposeBackend({
     brainsDir, caddyContainer: 'edge-caddy', template: 'name: brain-${SLUG}\n', getConfig: () => config, run, sleep: async () => {},
@@ -170,6 +170,30 @@ test('pullImages pulls both images at the tag', async () => {
   const { backend, commands } = setup();
   await backend.pullImages('sha-abc');
   assert.deepEqual(commands, ['docker pull img:sha-abc', 'docker pull search:sha-abc']);
+});
+
+test('containerId reads the id of the brain\'s tapestry container', async () => {
+  const { backend, argvs } = setup({ answer: (line) => (line.startsWith('docker inspect') ? 'f00d1234\n' : '') });
+  assert.equal(await backend.containerId('avi'), 'f00d1234');
+  assert.deepEqual(argvs, [['docker', 'inspect', '--format', '{{.Id}}', 'brain-avi-tapestry']]);
+});
+
+test('containerId is null when there is no container to read', async () => {
+  const { backend } = setup({ failOn: (line) => line.startsWith('docker inspect') && 'Error: No such object: brain-avi-tapestry' });
+  assert.equal(await backend.containerId('avi'), null);
+});
+
+test('imageBuild reads the commit an image was built from, from its revision label', async () => {
+  const sha = '0b87cc21e9a1f2b3c4d5e6f708192a3b4c5d6e7f';
+  const { backend, argvs } = setup({ answer: () => `${sha}\n` });
+  assert.equal(await backend.imageBuild('dogfood'), sha);
+  assert.deepEqual(argvs, [['docker', 'image', 'inspect', '--format', '{{index .Config.Labels "org.opencontainers.image.revision"}}', 'img:dogfood']]);
+});
+
+test('imageBuild is null for an image with no label, and for one it cannot read', async () => {
+  assert.equal(await setup({ answer: () => '<no value>\n' }).backend.imageBuild('dogfood'), null);
+  assert.equal(await setup({ answer: () => '\n' }).backend.imageBuild('dogfood'), null);
+  assert.equal(await setup({ failOn: () => true }).backend.imageBuild('dogfood'), null);
 });
 
 test('readLog gives the tail, and nothing when there is no log', async () => {
