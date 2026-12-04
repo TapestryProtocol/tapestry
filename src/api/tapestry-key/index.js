@@ -12,7 +12,6 @@
 const crypto = require('crypto');
 const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const store = require('../../lib/tapestry-store');
-const { toLmdbRef } = require('../../lib/tapestry-resolve');
 const { deriveByKey, deriveAll, registeredLabels } = require('../../lib/tapestry-derive');
 const { registerAll } = require('../../lib/derivers');
 
@@ -203,75 +202,31 @@ async function handlePut(req, res) {
   }
 }
 
-// ── Offload ──
+// ── Offload: closed ──
 
 /**
  * POST /api/tapestry-key/offload
- * Move a NostrEventTag's inline value into LMDB, replacing it with an lmdb: pointer.
+ * POST /api/tapestry-key/offload-all
  *
- * Body: { elementId: string }
- *   elementId: the Neo4j elementId of the NostrEventTag node to offload
+ * Closed to every caller: the owner, an admin and a direct-local caller alike
+ * (story tapestry-lmdb-protocol #4). Both routes moved a `json` tag's content
+ * out of Neo4j into the Tapestry LMDB and left an `lmdb:` pointer in the tag.
+ * That can lose the content: the store is on no volume and in no backup, and
+ * the node's next derive writes over the entry. ADR tapestry-lmdb-protocol/0001
+ * holds the rule (Decision 9, as Amendment 2 reads it). What the offload
+ * becomes is still the owner's to decide (Decision 13, e).
  *
- * The tag must have type="json" and an inline (non-lmdb:) value.
- * The parent NostrEvent's tapestryKey is used as the LMDB key.
+ * Both stay registered, ahead of POST /api/tapestry-key/:key, which would
+ * otherwise store a request's `data` under the key "offload" or "offload-all".
+ * They read nothing and write nothing, whatever the body holds. The route
+ * table still turns away anyone who is not the owner, an admin or direct-local.
  */
-async function handleOffload(req, res) {
-  try {
-    const { elementId } = req.body;
-    if (!elementId) {
-      return res.status(400).json({ success: false, error: 'elementId is required.' });
-    }
+const OFFLOAD_CLOSED = 'The offload is closed. It moved a json tag\'s content out of Neo4j into the Tapestry LMDB, '
+  + 'where it can be lost: the store is on no volume and in no backup, and the node\'s next derive writes over '
+  + 'the entry. See BIBLE §29.';
 
-    // Fetch the tag and its parent event's tapestryKey
-    const rows = await runCypher(`
-      MATCH (ev)-[:HAS_TAG]->(tag)
-      WHERE elementId(tag) = $elementId AND tag.type = 'json'
-      RETURN tag.value AS value, ev.tapestryKey AS tapestryKey, elementId(tag) AS tagId
-    `, { elementId });
-
-    if (rows.length === 0) {
-      return res.status(404).json({ success: false, error: 'NostrEventTag not found or not type=json.' });
-    }
-
-    const { value, tapestryKey } = rows[0];
-
-    if (!tapestryKey) {
-      return res.status(400).json({ success: false, error: 'Parent NostrEvent has no tapestryKey. Run initialize first.' });
-    }
-
-    if (typeof value === 'string' && value.startsWith('lmdb:')) {
-      return res.json({ success: true, data: { alreadyOffloaded: true, tapestryKey } });
-    }
-
-    // Parse the inline JSON
-    let parsed;
-    try {
-      parsed = JSON.parse(value);
-    } catch {
-      return res.status(400).json({ success: false, error: 'Tag value is not valid JSON.' });
-    }
-
-    // Write to LMDB
-    const envelope = await store.put(tapestryKey, parsed, { rebuiltFrom: 'offload' });
-
-    // Replace inline value with LMDB pointer
-    const ref = toLmdbRef(tapestryKey);
-    await writeCypher(`
-      MATCH (tag) WHERE elementId(tag) = $elementId
-      SET tag.value = $ref
-    `, { elementId, ref });
-
-    // Update parent's timestamp
-    await writeCypher(`
-      MATCH (n { tapestryKey: $tapestryKey })
-      SET n.tapestryJsonUpdatedAt = $ts
-    `, { tapestryKey, ts: envelope.updatedAt });
-
-    res.json({ success: true, data: { tapestryKey, lmdbRef: ref, updatedAt: envelope.updatedAt } });
-  } catch (err) {
-    console.error('[tapestry-key] offload error:', err.message);
-    res.status(500).json({ success: false, error: err.message });
-  }
+function handleOffloadClosed(req, res) {
+  res.status(410).json({ success: false, error: OFFLOAD_CLOSED });
 }
 
 // ── Resolve ──
@@ -311,60 +266,6 @@ async function handleResolve(req, res) {
     res.status(404).json({ success: false, error: 'No tapestryJSON found (LMDB or inline).' });
   } catch (err) {
     console.error('[tapestry-key] resolve error:', err.message);
-    res.status(500).json({ success: false, error: err.message });
-  }
-}
-
-// ── Bulk Offload ──
-
-/**
- * POST /api/tapestry-key/offload-all
- * Offload all inline json tags to LMDB in one batch.
- * Returns count of tags offloaded.
- */
-async function handleOffloadAll(req, res) {
-  try {
-    // Find all json tags that are still inline (not lmdb: prefixed)
-    const tags = await runCypher(`
-      MATCH (ev)-[:HAS_TAG]->(tag {type: 'json'})
-      WHERE NOT tag.value STARTS WITH 'lmdb:'
-        AND ev.tapestryKey IS NOT NULL
-      RETURN elementId(tag) AS tagId, tag.value AS value, ev.tapestryKey AS tapestryKey
-    `);
-
-    if (tags.length === 0) {
-      return res.json({ success: true, data: { offloaded: 0, message: 'All json tags are already offloaded.' } });
-    }
-
-    let offloaded = 0;
-    let errors = 0;
-
-    for (const { tagId, value, tapestryKey } of tags) {
-      try {
-        const parsed = JSON.parse(value);
-        const envelope = await store.put(tapestryKey, parsed, { rebuiltFrom: 'offload-all' });
-        const ref = toLmdbRef(tapestryKey);
-
-        await writeCypher(`
-          MATCH (tag) WHERE elementId(tag) = $tagId
-          SET tag.value = $ref
-        `, { tagId, ref });
-
-        await writeCypher(`
-          MATCH (n { tapestryKey: $tapestryKey })
-          SET n.tapestryJsonUpdatedAt = $ts
-        `, { tapestryKey, ts: envelope.updatedAt });
-
-        offloaded++;
-      } catch (err) {
-        console.error(`[tapestry-key] offload-all: failed for tag ${tagId}:`, err.message);
-        errors++;
-      }
-    }
-
-    res.json({ success: true, data: { offloaded, errors, total: tags.length } });
-  } catch (err) {
-    console.error('[tapestry-key] offload-all error:', err.message);
     res.status(500).json({ success: false, error: err.message });
   }
 }
@@ -476,8 +377,8 @@ function registerTapestryKeyRoutes(app) {
   app.get('/api/tapestry-key/status', handleStatus);
   app.post('/api/tapestry-key/initialize', handleInitialize);
   app.get('/api/tapestry-key/offload-status', handleOffloadStatus);
-  app.post('/api/tapestry-key/offload', handleOffload);
-  app.post('/api/tapestry-key/offload-all', handleOffloadAll);
+  app.post('/api/tapestry-key/offload', handleOffloadClosed);
+  app.post('/api/tapestry-key/offload-all', handleOffloadClosed);
   app.get('/api/tapestry-key/derive-status', handleDeriveStatus);
   app.post('/api/tapestry-key/derive-all/:label', handleDeriveAll);
   app.post('/api/tapestry-key/derive/:key', handleDerive);
@@ -490,5 +391,5 @@ module.exports = {
   registerTapestryKeyRoutes,
   readTapestryKeyCounts,
   handleStatus, handleInitialize, handleGet, handlePut,
-  handleOffload, handleOffloadAll, handleOffloadStatus, handleResolve,
+  handleOffloadClosed, handleOffloadStatus, handleResolve,
 };

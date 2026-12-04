@@ -21,9 +21,12 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 2. **What a Word is, and what a validation node judges** (C1, C2). Not planned yet.
 3. **The pointer,** `lmdb:<tapestryKey>` (C7, C8, C9). Not planned yet.
 
+**A guard ahead of the builds,** in code:
+
+4. **A guard on the offload** ([story](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md), [test plan](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md), [review](../reviews/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md)). Both offload routes refuse and both buttons go, until the owner decides what the offload becomes (ADR 0001, Decision 13, e). Two buttons and two routes could lose a node's content (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). The owner made it a story of this epic on 2026-12-03 and approved it on 2026-12-04, with no Architecture phase. Done; reaches staging with its PR.
+
 **To come,** numbered when they are planned:
 
-- **A guard on the offload,** ahead of the builds. Two buttons and two routes can lose a node's content today, and a guard is code (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). Whether it is a story here or a task of its own is the owner's to say.
 - **The glossary.** The entries of the owner's glossary that the three ADRs change, on david.tapestry.ninja, each edit with his yes. It is one pass after the third ADR is accepted, as a story of its own (the owner, 2026-12-01).
 - **The builds,** which the handoff doc's §7 outlines and proposal P-168 lists:
   - the LMDB on the data volume and in `lifecycle backup`;

@@ -196,6 +196,7 @@ const suites = [
   { file: 'recognizable-published-ta-profile.test.js' },
   { file: 'stamped-composite-avatar.test.js' },
   { file: 'tapestry-key-put-await.test.js' },
+  { file: 'offload-guard.test.js' },
   { file: 'add-a-concept-to-a-tapestry.test.js' },
   { file: 'take-a-concept-back-out.test.js' },
   { file: 'brain-first-tapestry-authoring.test.js' },

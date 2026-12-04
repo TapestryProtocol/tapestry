@@ -127,14 +127,12 @@ Now, when you visit the Neo4j browser you should see these under "Database infor
 - Click the "Install Firmware" button
 - This will take a little while, but will live update when it's complete
 
-Once finished, you may see some subtle warnings on the dashboard:
+Once finished, the dashboard may show:
 > 168 of 2045 nodes need a tapestryKey
-> 259 of 259 JSON tags still inline in Neo4j
+> All 259 JSON tags are inline in Neo4j
 
-Both are harmless and expected for now.
-
-- **The first line:** click its blue button.
-- **The second line:** leave it as it is, and don't click its "Offload N tags" button. A JSON tag inline in Neo4j is where it should be, and offloading one can lose its content (BIBLE.md §29, "Write / derive path").
+- **The first line** is a subtle warning, harmless and expected for now: click its blue button.
+- **The second line** needs nothing. A JSON tag inline in Neo4j is where it should be. The offload, which moved a tag's JSON into the LMDB, is closed, because it can lose that content (BIBLE.md §29, "Write / derive path").
 
 ---
 
