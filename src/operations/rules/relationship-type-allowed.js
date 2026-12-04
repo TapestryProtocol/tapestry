@@ -18,7 +18,7 @@
  * the types in use, one item { type } for each, with no from or to: that shape tells a check's item from a guard's.
  * Over the graph it reads db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
  * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Each reads its types whole and pages them in
- * memory, in the order of their subjects' text (Amendment 1). Judging them:
+ * memory, in the order of their subjects' text (Amendment 1). Judging them, with the guard's own verdictOf:
  *   reserved    an entry that isn't a finding, counted in notJudged as reserved-type: no link records who made it, so
  *               the rule can't say whether its maker was the operation that may;
  *   declared    nothing;
@@ -203,20 +203,41 @@ async function scan(read, scope, page) {
   return pagedTypes(await typesOn(read, [scope.key], true), page);
 }
 
+/** The types the graph declares and its relationship type concept's handle, read once, when first asked for. */
+function declaredOnce(read) {
+  let got = null;
+  return async () => {
+    if (!got) { const handle = conceptHandle(); got = { handle, declared: await declaredTypes(read, handle) }; }
+    return got;
+  };
+}
+
+/**
+ * A type's verdict, one definition for the guard and the check (story graph-operations-first-slice #54, ADR
+ * graph-operations-first-slice/0054 Decision 5): reserved-type, with what makes it; undeclared-type, with whether the
+ * graph holds the relationship type concept and its handle; or null when the graph declares it. graph() is
+ * declaredOnce's. Each words the verdict in its own message.
+ */
+async function verdictOf(type, graph) {
+  const maker = reservedBy(type);
+  if (maker) return { code: 'reserved-type', maker };
+  const { declared, handle } = await graph();
+  if (declared.aliases.has(type)) return null;
+  return { code: 'undeclared-type', found: declared.found, handle };
+}
+
 /** A check's items judged → the findings, and an entry for each reserved type. */
-async function checked(items, read) {
+async function checked(items, read, graph) {
   const out = [];
-  let declared = null;
-  let handle = null;
   for (const item of items) {
     const { type } = item;
-    const maker = reservedBy(type);
-    if (maker) {
-      out.push({ item, unjudged: true, code: 'reserved-type', message: `${type} is reserved, made by ${maker}, and no link records who made it, so the rule can't say whether its maker was one that may` });
+    const v = await verdictOf(type, graph);
+    if (!v) continue;
+    if (v.code === 'reserved-type') {
+      out.push({ item, unjudged: true, code: 'reserved-type', message: `${type} is reserved, made by ${v.maker}, and no link records who made it, so the rule can't say whether its maker was one that may` });
       continue;
     }
-    if (!declared) { handle = conceptHandle(); declared = await declaredTypes(read, handle); }
-    if (declared.aliases.has(type)) continue;
+    const { handle } = v;
     const counted = await read(`MATCH ()-[r:${quoted(type)}]->() RETURN count(r) AS count`, {});
     const count = counted.length ? Number(counted[0].count) || 0 : 0;
     if (!count) continue;
@@ -227,7 +248,7 @@ async function checked(items, read) {
       item,
       code: 'undeclared-type',
       // No closing full stop, as rule 11's: rules repair goes on after a finding's message.
-      message: declared.found
+      message: v.found
         ? `${links}, which this graph doesn't declare as an element of its relationship type concept (${handle})`
         : `${links}, and this graph declares no types: its relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph`,
       details: { count, examples },
@@ -255,24 +276,23 @@ module.exports = {
 
   async violations(items, read) {
     const out = [];
+    const graph = declaredOnce(read);
     const checks = (items || []).filter(isCheckItem);
-    if (checks.length) out.push(...await checked(checks, read));
-    let declared = null;
-    let handle;
+    if (checks.length) out.push(...await checked(checks, read, graph));
     for (const item of items || []) {
       if (isCheckItem(item)) continue;
       const type = item && typeof item.type === 'string' ? item.type : '';
-      const maker = reservedBy(type);
-      if (maker) {
-        out.push({ item, code: 'reserved-type', message: `${type} is reserved: it is made by ${maker}, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.` });
+      const v = await verdictOf(type, graph);
+      if (!v) continue;
+      if (v.code === 'reserved-type') {
+        out.push({ item, code: 'reserved-type', message: `${type} is reserved: it is made by ${v.maker}, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.` });
         continue;
       }
-      if (!declared) { handle = conceptHandle(); declared = await declaredTypes(read, handle); }
-      if (declared.aliases.has(type)) continue;
+      const { handle } = v;
       out.push({
         item,
         code: 'undeclared-type',
-        message: declared.found
+        message: v.found
           ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}), then add relationships of it.`
           : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first.`,
       });
