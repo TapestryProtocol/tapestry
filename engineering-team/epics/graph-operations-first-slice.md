@@ -110,18 +110,21 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     of each concept whose class thread reaches it: the rule `word-types-hold-concept-keys`, which `rules check` runs
     and which only reports; and firmware's nodes and each new concept's JSON schema get their keys. The owner's question
     at story 46's planning, with no Loom task yet, so it takes the next number free.
-52. `stories/graph-operations-first-slice/52-headers-by-index-and-vanished-nodes.md` — a link write says when a node it
-    needs is gone, and concept headers are read by their index: two ledger rows from story 17, with no Loom task, so it
-    takes the next number free.
 50. `stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.md` — `rules check` names each rule of
     the rulebook it didn't run, with why, and says whether its answer is complete (part of Loom A10.31, with no subtask
     yet, so it takes the next number free).
 51. `stories/graph-operations-first-slice/51-rules-list-rules.md` — `rules list-rules` answers the rulebook's rules,
     what the operations do with each, and whether the graph's element for it is up to date (part of Loom A10.31, with no
     subtask yet, so it takes the next number free).
+52. `stories/graph-operations-first-slice/52-headers-by-index-and-vanished-nodes.md` — a link write says when a node it
+    needs is gone, and concept headers are read by their index: two ledger rows from story 17, with no Loom task, so it
+    takes the next number free.
 53. `stories/graph-operations-first-slice/53-check-goes-rule-by-rule.md` — `rules check` goes rule by rule and stops at a
     limit, a finding can be about more than one node, rule 6 gains a scan, and `lifecycle seed-firmware` keeps its own
     list of rules (part of Loom A10.31; 52 is taken by another branch's story).
+54. `stories/graph-operations-first-slice/54-check-runs-rules-2-to-5.md` — `rules check` runs rules 2, 3, 4 and 5, a
+    finding carries `details`, a whole rule has a ceiling, and the install runs rules 3, 4 and 5 (part of Loom A10.31;
+    rule 1 waits for the rulebook's wording).
 
 ## Key facts / guardrails
 
