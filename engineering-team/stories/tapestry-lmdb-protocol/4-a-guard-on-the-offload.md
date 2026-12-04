@@ -78,6 +78,13 @@ None. No concept and no firmware definition changes, so no firmware reinstall is
 - **Two suites run the real `offload-all` route today** to stage an instance with offloaded tags: `seed-firmware` (SF33) and `seed-firmware-record` (SR7). AC4's last line is for them.
 - **Never run an offload on any instance to test this.** Staging is checked by reading: the status route, the two pages, and the API reference.
 
+## Deviations
+
+- **Implementation judgment calls** (Implementation, 2026-12-04):
+  - **Inline is green.** With every `json` tag inline, the Dashboard's row shows 🟢 and green text, as its first line does when every node has a key. AC3 rules out a warning colour or light for inline; green says there is nothing to do. With any tag offloaded, the row shows 🟡 and amber, and a node's Overview page shows ⚠️ and amber: the caution colour the Dashboard already uses.
+  - **One handler for both routes.** `handleOffloadClosed` answers both paths. `handleOffload` and `handleOffloadAll` are no longer exported; nothing imported them.
+  - **The ledger row's body is left as written.** Its line citations were right on 2026-12-01, and some have moved since (the route table's offload entries are now at `src/middleware/routeAccess.js:477–478`). Only its Status and Done lines changed.
+
 ## Linked artifacts
 - Test plan: `engineering-team/stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md`
 - Review: (filled in after Review)

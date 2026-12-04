@@ -5325,40 +5325,48 @@ paths:
   /api/tapestry-key/offload:
     post:
       tags: [Tapestry Key]
-      summary: Offload a single tag's inline JSON to LMDB
+      summary: Closed. It offloaded one json tag's JSON to the LMDB, and now refuses every caller
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        Closed (story tapestry-lmdb-protocol #4). This route moved one `json` tag's inline JSON out of Neo4j into the
+        Tapestry LMDB and left an `lmdb:` pointer in the tag. That can lose the content: the store is on no volume and
+        in no backup, and the node's next derive writes over the entry (BIBLE §29, "Write / derive path"). It refuses
+        the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing. Anyone else
+        is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for any other
+        signed-in person. What the offload becomes is the owner's to decide.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner or an admin
-        '200':
-          description: JSON offloaded
+        '410':
+          description: The offload is closed, for every caller (BIBLE §29). Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/tapestry-key/offload-all:
     post:
       tags: [Tapestry Key]
-      summary: Offload all inline json tags to LMDB
+      summary: Closed. It offloaded every inline json tag to the LMDB, and now refuses every caller
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        Closed (story tapestry-lmdb-protocol #4). This route moved every inline `json` tag on the instance out of Neo4j
+        into the Tapestry LMDB and left an `lmdb:` pointer in each. That can lose the content: the store is on no
+        volume and in no backup, and a node's next derive writes over its entry (BIBLE §29, "Write / derive path"). It
+        refuses the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing.
+        Anyone else is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for
+        any other signed-in person. What the offload becomes is the owner's to decide.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner or an admin
-        '200':
-          description: All offloaded
+        '410':
+          description: The offload is closed, for every caller (BIBLE §29). Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/tapestry-key/derive-status:
     get:
