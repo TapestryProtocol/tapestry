@@ -228,8 +228,11 @@ async function firstSetOf(read) {
  * only when its node hangs on the concept's section node, so one on the word section's child, or a level down,
  * yields nothing. Each concept it reads (S1) is kept in `concepts`, a Map by the header's key, which a caller may pass
  * to read the concepts with it: field-mark-allowed's check does (story graph-operations-first-slice #54).
+ * A concept whose header names no key has no section to find by name, so its marks yield nothing. Given `keyless`, a
+ * mark one level below such a concept's primary property is kept, with oKey and property null, for field-mark-allowed's
+ * check to judge as its guard would (ADR graph-operations-first-slice/0054 Decision 6).
  */
-async function marksOf(read, { concept = null, concepts = new Map() } = {}) {
+async function marksOf(read, { concept = null, concepts = new Map(), keyless = false } = {}) {
   const set = firstSetAddress();
   if (!set) return [];
   const T = types();
@@ -247,7 +250,13 @@ async function marksOf(read, { concept = null, concepts = new Map() } = {}) {
     if (typeof r.node !== 'string' || typeof r.field !== 'string' || typeof r.concept !== 'string') continue;
     if (!concepts.has(r.concept)) concepts.set(r.concept, await conceptOf(read, r.concept));
     const c = concepts.get(r.concept);
-    if (!c || !c.oKey) continue;
+    if (!c) continue;
+    if (!c.oKey) {
+      if (!keyless || r.parentKey === r.ppKey || seen.has(`${c.key} ${r.node}`)) continue;
+      seen.add(`${c.key} ${r.node}`);
+      out.push({ concept: c.key, uuid: c.uuid, oKey: null, field: r.field, property: null, node: r.node });
+      continue;
+    }
     const onSection = c.wrapped ? r.parentKey === r.ppKey : r.parentKey !== r.ppKey && r.parentName === c.oKey;
     if (!onSection || seen.has(`${c.key} ${r.node}`)) continue;
     seen.add(`${c.key} ${r.node}`);
