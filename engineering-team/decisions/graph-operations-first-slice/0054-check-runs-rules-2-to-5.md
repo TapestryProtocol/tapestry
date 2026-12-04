@@ -97,6 +97,7 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 
 - `SEED_RULES` gains rules 3, 4 and 5. Firmware ships no marks, so rule 3 lists nothing today and catches a bad mark if firmware ever ships one. Firmware's 46 concepts have 46 slugs and 46 keys. Firmware's class threads have no loop.
 - `SEED_LEFT_OUT` gains rule 2: every type firmware makes is reserved, so it can judge nothing on firmware's own nodes.
+- The install's `judged` stays a number of firmware nodes. Rule 5's items over a node are the node's links, so `judgeNodes` counts a node once some rule has judged an item its scan of that node listed. For rules 6, 11 and 12 that item is the node itself, so their count is as before.
 
 ### Decision 11: `complete`
 
@@ -120,7 +121,7 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 - `src/operations/rules/index.js`: the ceiling, `WHOLE_LIMIT`, and `ceilingOf`.
 - `src/operations/rules/word-types-hold-concept-keys.js` and `src/operations/catalog/graph/_concepts.js`: rule 12's list of a concept's nodes moves into a helper, `conceptNodeKeys`, which rule 2 uses too.
 - `src/operations/catalog/graph/_fields.js`: `marksOf` can share its concepts with the caller. `_sets.js`: the walk above many nodes, `above`, and the strongly connected groups, `loopsOf`.
-- `src/operations/catalog/rules/_rules.js`: `details` in `answerOf` and `FINDING`. `check.js` and `repair.js`: their descriptions.
+- `src/operations/catalog/rules/_rules.js`: `details` in `answerOf` and `FINDING`, and `judgeNodes` counting nodes. `check.js` and `repair.js`: their descriptions.
 - `src/operations/catalog/lifecycle/_seed.js`: the two lists.
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: the `check` and `repair` rows.
 - `test/helpers/cypherEngine.js`: `CALL db.relationshipTypes()` and a doubled backtick in a quoted name. `test/helpers/graphFake.js` hands rule 2's reads to it.
