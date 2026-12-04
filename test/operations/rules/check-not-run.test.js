@@ -24,7 +24,8 @@ const PARENT = 'property-has-one-parent';
 const WORDS = 'word-types-hold-concept-keys';
 // Story graph-operations-first-slice #53 (ADR 0053 Decision 6) gives set-has-a-parent a scan, so three rules run.
 const SETS = 'set-has-a-parent';
-const RAN = [PARENT, SETS, WORDS];
+// Story #54 (ADR 0054) gives rules 2, 3, 4 and 5 one each, so seven run.
+const RAN = ['class-thread-acyclic', 'concept-slug-unique', 'field-mark-allowed', PARENT, 'relationship-type-allowed', SETS, WORDS];
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
 
 /** The rulebook's entries, read here from its own text: [number, name, status]. */
@@ -60,7 +61,7 @@ test('CR1: over the whole graph it names each rule it didn\'t run, by number, wi
   const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
   assert(show(d.notRun) === show(want), `the others, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
   assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
-  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the three that have a scan, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
+  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the seven that have a scan, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
 });
 
 test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {

@@ -83,7 +83,10 @@ test('SC1 [AC8]: the whole graph: the three sets under no superset or set, by ta
   assert(show(d.rules) === show([NAME]) && show(d.notJudged) === '[]', `the rule named, and nothing left unjudged; got ${show([d.rules, d.notJudged])}`);
   const all = ok(m.r, 'all');
   assert(all.rules.includes(NAME) && all.violations.filter((v) => v.rule === NAME).length === 3, `with no rules named it runs too; got ${show(all.rules)}`);
-  assert(all.violations.findIndex((v) => v.rule !== NAME) === -1 || all.violations.findIndex((v) => v.rule !== NAME) >= 3, 'and rule 6 comes before rules 11 and 12');
+  // Story graph-operations-first-slice #54: rules 2 to 5 run too, before rule 6; this graph's Loop A, B and C break rule 5.
+  const NUMBER = { 'relationship-type-allowed': 2, 'field-mark-allowed': 3, 'concept-slug-unique': 4, 'class-thread-acyclic': 5, [NAME]: 6, 'property-has-one-parent': 11, 'word-types-hold-concept-keys': 12 };
+  const numbers = all.violations.map((v) => NUMBER[v.rule]);
+  assert(numbers.every((n, i) => Number.isInteger(n) && (i === 0 || numbers[i - 1] <= n)), `in the rulebook's order: rule 6 after rules 2 to 5 and before rules 11 and 12; got ${show(all.violations.map((v) => v.rule))}`);
 });
 
 test('SC2 [AC8, Decision 6]: a concept: the sets of its class thread and among its elements', () => {

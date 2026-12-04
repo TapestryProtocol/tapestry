@@ -140,7 +140,7 @@ async function mainRun() {
     post('r-bad-digest', { violation: `${RULE}:${ctx.x.teamLead}:zz` }),
     post('r-violation-rule', { violation: `no-such-rule:${ctx.x.teamLead}:0123456789ab` }),
     post('r-unknown-rule', { rule: 'no-such-rule', scope: 'graph' }),
-    post('r-not-checkable', { rule: 'class-thread-acyclic', scope: 'graph' }),
+    post('r-not-checkable', { rule: 'element-fits-schema', scope: 'graph' }),
     post('r-nobody', { rule: RULE, scope: NOBODY }),
     post('visitor', { violation: id(ctx.x.teamLead) }, 'visitor'),
     post('stranger', { violation: id(ctx.x.teamLead) }, 'stranger'),
