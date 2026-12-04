@@ -1,6 +1,6 @@
 # Story 2: Ratify what a Word is, and what a validation node judges
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-03
 **Type:** Doc
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
@@ -146,6 +146,15 @@ None changes. Nine firmware concepts are named in prose. The local stack did not
    - §5's row on rule 8: "The superset of a concept whose elements aren't Words sits outside Word's."
 3. **C2's line for the Reduced state.** Drafting gives a Word three lines: Packed, Expanded and Reduced ("no property is required"). The Reduced state is the research half's, and ADR 0001 ratified Packed and Expanded only. The recommendation is to ratify the first two lines, as AC-3 has them, and leave the third with the research half.
 4. **Loom.** A10.54.b is proposed, with no owner and no decider, and it waits on A10.54.a, which Loom also shows as proposed. Nothing is claimed or written there without the owner's word. He says whether this session claims the subtask and records the pull request as its evidence, or leaves Loom to him.
+
+**Settled by the owner at the planning gate, 2026-12-04** ("Approved. Enter architecture"):
+
+1. The ADR records questions 4 and 1 as open, with what the handoff doc says so far, and decides neither.
+2. The two drafting positions are recorded as drafting's, and neither is ratified.
+3. C2's line for the Reduced state stays with the research half.
+4. Loom had no recommendation, and the answer chose none, so nothing is claimed or written there. The question comes back at the architecture gate.
+
+The wording below stands too.
 
 **Wording, for the owner to change if he wants.**
 
