@@ -171,20 +171,32 @@ async function typesOn(read, keys, one) {
   return rows.map((r) => r.key);
 }
 
+/**
+ * The type a page starts after: the walk gives a subject's text, type=<name through encodeURIComponent> (ADR
+ * graph-operations-first-slice/0053 Decision 3), and the read pages by the name itself.
+ */
+function pageByName(page) {
+  if (!page || typeof page !== 'object' || typeof page.after !== 'string') return page;
+  const PREFIX = 'type=';
+  if (!page.after.startsWith(PREFIX)) throw new Error(`${NAME}: a page's after is a subject's text, ${PREFIX}<name>; got ${JSON.stringify(page.after)}`);
+  const { subjectParts } = require('./index');
+  return { ...page, after: subjectParts({ kind: 'type', key: page.after.slice(PREFIX.length) })[0] };
+}
+
 /** The items a check over `scope` judges: { type } for each relationship type in use there, in the order of their names. */
 async function scan(read, scope, page) {
   const { pagedKeys, pageClauses } = require('./index');
   const items = (types) => types.filter((t) => typeof t === 'string' && t).map((type) => ({ type }));
   if (!scope || scope.kind === 'graph') {
-    const { where, tail, params } = pageClauses('key', page);
+    const { where, tail, params } = pageClauses('key', pageByName(page));
     return items((await read(`CALL db.relationshipTypes() YIELD relationshipType AS key WHERE ${where} RETURN key${tail}`, params)).map((r) => r.key));
   }
   if (typeof scope.key !== 'string' || !scope.key) return [];
   if (scope.kind === 'concept') {
     const { conceptNodeKeys } = require('../catalog/graph/_concepts');
-    return items(pagedKeys(await typesOn(read, await conceptNodeKeys(read, scope.key), false), page));
+    return items(pagedKeys(await typesOn(read, await conceptNodeKeys(read, scope.key), false), pageByName(page)));
   }
-  return items(pagedKeys(await typesOn(read, [scope.key], true), page));
+  return items(pagedKeys(await typesOn(read, [scope.key], true), pageByName(page)));
 }
 
 /** A check's items judged → the findings, and an entry for each reserved type. */
