@@ -29,6 +29,9 @@
  *   QR11 rules repair with an id of each rule leaves the finding, with why and the way on, and writes nothing
  *   QR12 a check of the graph runs seven rules, notRun names 1, 7, 8, 9 and 10; the schema, the description and the
  *        catalog's row say details and the four rules
+ *   QR13 rule 2: its findings over the graph taken a page of one at a time equal one call's (proven missing on a real
+ *        Neo4j: its scan compared a type's name with the subject's text the walk pages by)
+ *   QR14 rule 4 judges 20,000 own concepts in one pass, by slug and by key, well inside a second
  */
 
 const fs = require('fs');
@@ -133,7 +136,8 @@ const ROOT = ${JSON.stringify(ROOT)};
     // QR1, QR2: rule 2's scan, pages, and the guard.
     out.types = (await r2.scan(read, { kind: 'graph' })).map((i) => i.type);
     out.typesFirst = (await r2.scan(read, { kind: 'graph' }, { after: null, limit: 3, inclusive: false })).map((i) => i.type);
-    out.typesPast = (await r2.scan(read, { kind: 'graph' }, { after: out.typesFirst[2], limit: 3, inclusive: false })).map((i) => i.type);
+    // A page's after is a subject's text, as the walk gives it: type=<name>, the name through encodeURIComponent.
+    out.typesPast = (await r2.scan(read, { kind: 'graph' }, { after: 'type=' + encodeURIComponent(out.typesFirst[2]), limit: 3, inclusive: false })).map((i) => i.type);
     const edge = { from: k.rover, to: k.fido };
     out.guardReserved = (await r2.violations([{ type: 'HAS_ELEMENT', ...edge }], read)).map((f) => ({ code: f.code, unjudged: f.unjudged === true }));
     out.guardUndeclared = (await r2.violations([{ type: 'MENTIONS', ...edge }], read)).map((f) => ({ code: f.code, unjudged: f.unjudged === true }));
@@ -163,6 +167,34 @@ const ROOT = ${JSON.stringify(ROOT)};
     } while (from && calls < 50);
     out.pagedIds = pagedIds;
     out.perCall = perCall;
+
+    // QR13: rule 2's findings over the graph, a page of one at a time, against one walk.
+    const w2 = await X.walk(read, { kind: 'graph' }, [r2], { limit: 1000 });
+    out.r2OneIds = w2.page.map((f) => f.id);
+    out.r2PagedIds = [];
+    let from2 = null;
+    let calls2 = 0;
+    do {
+      const w = await X.walk(read, { kind: 'graph' }, [r2], { limit: 1, from: from2 });
+      for (const f of w.page) out.r2PagedIds.push(f.id);
+      from2 = w.next;
+      calls2++;
+    } while (from2 && calls2 < 50);
+
+    // QR14: rule 4 over 20,000 own concepts, two sharing a slug and two a key, its one read answered directly.
+    const ta = require(ROOT + '/src/operations/catalog/graph/_concepts.js').assistant();
+    const pad = (i) => String(i).padStart(12, '0');
+    const own = Array.from({ length: 20000 }, (_, i) => {
+      const slug = i === 7 || i === 19000 ? 'clash' : 'c-' + i;
+      const oKey = i === 8 || i === 19001 ? 'clashKey' : 'c' + i;
+      const json = { conceptHeader: { oNames: { singular: 'c ' + i, plural: 'cs ' + i }, oSlugs: { singular: slug, plural: slug + 's' }, oKeys: { singular: oKey, plural: oKey + 's' } } };
+      return { key: '00000000-0000-4000-8000-' + pad(i), uuid: '39998:' + ta + ':c-' + i, name: 'c ' + i, author: ta, hasLetter: false, type: 'json', value: JSON.stringify(json), value1: null };
+    });
+    let ownReads = 0;
+    const ownRead = async (c) => { ownReads++; return /HAS_TAG/.test(c) && /h\\.pubkey = \\$ta/.test(c) ? own : []; };
+    const t4 = Date.now();
+    const f4 = await r4.violations(own.map((r) => ({ concept: r.key })), ownRead);
+    out.wide4 = { ms: Date.now() - t4, reads: ownReads, codes: f4.map((f) => f.code + ':' + f.concepts.length).sort() };
 
     // QR9: the ceiling, over a read that answers 20,001 rows.
     const many = (n) => Array.from({ length: n }, (_, i) => String(i).padStart(12, '0'));
@@ -398,6 +430,19 @@ test('QR10 [AC2, Decision 6, Decision 8]: reads grow with the depth and the mark
   const [one, six] = x.markReads;
   assert(one.items === 1 && six.items === 6, `one mark, then six of dog's; got ${show(x.markReads)}`);
   assert(six.reads === one.reads && one.reads <= 3, `six marks of one concept take the reads one does; got ${show(x.markReads)}`);
+});
+
+test('QR13 [AC1, Decision 5, Decision 3 of ADR 0053]: rule 2: its findings a page of one at a time equal one call\'s', () => {
+  const x = directRun();
+  assert(x.r2OneIds.length === 5, `MENTIONS and the four odd names; got ${show(x.r2OneIds)}`);
+  assert(show(x.r2PagedIds) === show(x.r2OneIds), `pages of one give one walk's findings, in order; got ${show(x.r2PagedIds)}`);
+});
+
+test('QR14 [AC3, Decision 7]: rule 4 judges 20,000 own concepts in one pass, by slug and by key', () => {
+  const x = directRun();
+  assert(show(x.wide4.codes) === show(['key-in-use:1', 'key-in-use:1', 'slug-in-use:1', 'slug-in-use:1']) && x.wide4.reads === 1, `two share a slug and two a key, each naming the other, from one read; got ${show(x.wide4)}`);
+  // Two maps, by slug and by key: no comparison of every concept with every other (about 4 seconds at 20,000 on a laptop).
+  assert(x.wide4.ms < 1500, `in one pass, well inside a second and a half; got ${x.wide4.ms} ms`);
 });
 
 test('QR11 [AC7]: rules repair leaves a finding of each rule, with why and the way on, and writes nothing', () => {
