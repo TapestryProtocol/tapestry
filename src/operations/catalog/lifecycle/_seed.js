@@ -740,9 +740,15 @@ async function refreshCache(written) {
  * itself: it is put on this one, or on SEED_LEFT_OUT with why, and test/operations/lifecycle/seed-firmware-rules.test.js
  * fails until it is on one.
  */
-const SEED_RULES = Object.freeze(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']);
+const SEED_RULES = Object.freeze([
+  'set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys',
+  // Story graph-operations-first-slice #54 (ADR graph-operations-first-slice/0054 Decision 10).
+  'field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic',
+]);
 /** Each other rule that has a scan, and why an install doesn't run it: [{ rule, why }]. */
-const SEED_LEFT_OUT = Object.freeze([]);
+const SEED_LEFT_OUT = Object.freeze([
+  Object.freeze({ rule: 'relationship-type-allowed', why: "Every relationship type firmware makes is reserved, so it would judge none of the firmware's own links: it would only count them, as reserved types (ADR graph-operations-first-slice/0054 Decision 10)" }),
+]);
 const ON_NEITHER = "It has a scan and is on neither of the install's lists, SEED_RULES and SEED_LEFT_OUT in _seed.js: put it on one";
 
 /**

@@ -15,7 +15,8 @@
  *   WALK                            its bounds: 500 items a read, 20,000 items and 20 seconds a call
  *   inOrder(rules)                  the rules by their number in the rulebook, then by name
  *   judgeNodes(read, rules, keys)   each rule over each node's own scope, all judged in one call for a rule →
- *                                   { judged, findings }, in the walk's order; lifecycle seed-firmware's check
+ *                                   { judged, findings }, in the walk's order, judged counting nodes; lifecycle
+ *                                   seed-firmware's check
  *   withNodes(read, findings)       the same findings, each about one node given its `node` when the rule gave none
  *   subjectOfFinding(rule, finding) what a finding is about, { kind, key }
  *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
@@ -262,25 +263,27 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
 
 /**
  * Each rule over each node's own scope, as a check over that node would list it, all of a rule's items judged in one
- * call → { judged, findings: [{ rule, finding, subject, id }] }: `judged` the number of subjects some rule judged, and
- * the findings in the walk's order, each id once. lifecycle seed-firmware runs it over the firmware's own nodes (ADR
- * 0053 Decision 7).
+ * call → { judged, findings: [{ rule, finding, subject, id }] }: `judged` the number of the nodes given that some rule
+ * judged an item of, and the findings in the walk's order, each id once. A node's items can be about something else, a
+ * link of it for class-thread-acyclic (ADR graph-operations-first-slice/0054), so judged counts the nodes, not the
+ * subjects. lifecycle seed-firmware runs it over the firmware's own nodes (ADR 0053 Decision 7).
  */
 async function judgeNodes(read, rules, keys) {
   const judged = new Set();
   const findings = [];
   for (const rule of inOrder(rules)) {
     const items = [];
-    const listed = new Set();
+    const listedBy = new Map();
     for (const key of keys) {
       for (const item of await rule.scan(read, { kind: 'node', key })) {
         const text = subjectText(subjectOf(rule, item));
-        if (!listed.has(text)) { listed.add(text); items.push(item); }
+        if (!listedBy.has(text)) { listedBy.set(text, new Set()); items.push(item); }
+        listedBy.get(text).add(key);
       }
     }
     const seen = new Set();
     for (const at of bySubject(rule, items, items.length ? await rule.violations(items, read) : []).sort((x, y) => byKey(x.text, y.text))) {
-      if (!at.unjudged.length) judged.add(at.text);
+      if (!at.unjudged.length) for (const key of listedBy.get(at.text) || []) judged.add(key);
       for (const f of at.findings) if (!seen.has(f.id)) { seen.add(f.id); findings.push(f); }
     }
   }

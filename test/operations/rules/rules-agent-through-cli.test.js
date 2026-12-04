@@ -238,7 +238,7 @@ test('XR3 [story 54, AC10]: the agent checks a graph that breaks each of rules 2
   for (const v of d.violations) assert(v.subject && v.subject.kind && v.subject.key && 'details' in v && v.fix === null && v.choice && v.choice.why && v.choice.wayOn, `each finding has its subject, details, and why and the way on; got ${show(v).slice(0, 400)}`);
   const mentions = of('relationship-type-allowed').find((v) => v.subject.kind === 'type' && v.subject.key === 'MENTIONS');
   assert(mentions && mentions.details.count === 3 && mentions.details.examples.length === 2 && /remove-relationship/.test(mentions.choice.wayOn), `the type MENTIONS: three links, two of them shown, and how to take them out; got ${show(mentions)}`);
-  assert(of('field-mark-allowed').every((v) => v.subject.kind === 'node' && v.node && v.key), 'a mark\'s finding names its node and its property');
+  assert(of('field-mark-allowed').every((v) => v.subject.kind === 'node' && v.node && (v.key || v.code === 'mark-without-field')), 'a mark\'s finding names its node, and its property when the node yields one');
   assert(of('concept-slug-unique').every((v) => v.subject.kind === 'node' && v.concepts.length >= 1), 'a slug\'s or a key\'s finding names the other holder');
   const loop = of('class-thread-acyclic');
   assert(loop.every((v) => v.subject.kind === 'link' && v.details.type === 'IS_A_SUPERSET_OF' && v.subject.key === `${v.details.from}+IS_A_SUPERSET_OF+${v.details.to}`), `a loop's finding is about its link; got ${show(loop.map((v) => v.subject))}`);

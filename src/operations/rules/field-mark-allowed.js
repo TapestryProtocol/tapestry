@@ -29,8 +29,8 @@
  * then judges in memory, as the guard does, for each concept whose section the node hangs on:
  *   mark-without-field  the node hangs on no concept's section, so the mark yields nothing (a check's code alone);
  *   unknown-field, not-plain, unusable-name, property-taken   as the guard's.
- * A marked field isn't looked for on elements, as the guard skips it. Each finding names the property (`key`) and its
- * concept (`concepts`), so a node on two concepts' sections gives two findings with two ids.
+ * A marked field isn't looked for on elements, as the guard skips it. Each finding but mark-without-field names the
+ * property (`key`) and its concept (`concepts`), so a node on two concepts' sections gives two findings with two ids.
  */
 
 const F = require('../catalog/graph/_fields');
