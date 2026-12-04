@@ -386,8 +386,11 @@ test('S6: useConceptOptions.js exists (the extracted kind-39998 loader) and useC
   const src = readSafe(USE_OPTIONS);
   assert(src !== null,
     'ui/src/pages/tapestries/useConceptOptions.js missing — move toConcept + the queryRelay({kinds:[39998], authors:[taPubkey]}) effect out of useCreateTapestry.js verbatim (ADR 0005 Decision 4); return { concepts, conceptsLoading, conceptsError }.');
-  assert(/queryRelay/.test(src) && /39998/.test(src) && /searchText/.test(src),
-    'useConceptOptions.js must carry the kind-39998 strfry scan and the searchText blob — the same options + typeahead data create uses.');
+  // Re-aimed by tapestries #8 (ADR tapestries/0008): the option builder, searchText included, moved
+  // out of the hook into the pure conceptOptions.mjs so both sources share it. The hook keeps the scan.
+  const optionsModule = readSafe(path.join(ROOT, 'ui/src/pages/tapestries/conceptOptions.mjs')) || '';
+  assert(/queryRelay/.test(src) && /39998/.test(src) && /searchText/.test(src + optionsModule),
+    'useConceptOptions.js must carry the kind-39998 strfry scan, and it or conceptOptions.mjs the searchText blob — the same options + typeahead data create uses.');
   const hook = readSafe(USE_CREATE);
   assert(hook !== null && /useConceptOptions/.test(hook),
     'useCreateTapestry.js does not consume useConceptOptions — leaving two copies of the loader to drift defeats the extraction (create must keep working unchanged THROUGH the shared hook).');

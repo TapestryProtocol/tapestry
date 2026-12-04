@@ -86,6 +86,8 @@ Server:
 - File: `src/lib/conceptHeaders.js` (new, CommonJS) — `CONCEPT_HEADERS_CYPHER`, `shapeConceptHeaders(rows, resolve)` and `listConceptHeaders(deps)`, on the pattern of `src/lib/conceptCoreNodes.js`: `runCypher` and `resolveValue` lazy-required or injected through `deps`, and `coerceJson` reused from `conceptCoreNodes.js`. The Cypher matches `(h:ConceptHeader)`, optionally its `json` tag, and returns `h.uuid AS handle, h.name AS name, head(collect(DISTINCT j.value)) AS json`, ordered by name. A header whose JSON is missing or unparseable is returned with `json: null`, not dropped. The query groups by header, so a header with two `json` tags is one row; `mergeConceptOptions` keeps one option per handle regardless (six handles on the measured instance come back twice from `/summaries`).
 - File: `src/api/concept-graph/index.js` — add `handleConceptHeaders` and register `GET /api/concept-graph/concept-headers` beside the other four routes; answer `{ success, count, headers }`. Add it to the file's header comment.
 - File: `BIBLE.md` — one row for the new route in the concept-graph table (near line 577).
+- File: `src/middleware/routeAccess.js` — `'GET /api/concept-graph/concept-headers': PUBLIC_READ`, beside the other concept-graph reads. Without an entry the route table fails closed and a visitor gets 401. *(Added at Test Design, 2026-12-03: the first draft of these notes missed the route table.)*
+- File: `src/api/openapi.yaml` — a path entry for the new route. `test/fixtures/openapi-known-gaps.json` only shrinks, so the route is documented, not listed as a gap. *(Added at Test Design, 2026-12-03.)*
 
 Client:
 

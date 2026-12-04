@@ -52,5 +52,5 @@ None open. Three were settled by default when the story was drafted, for the own
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestries/0008-graph-first-concept-reads.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestries/8-graph-only-concepts-in-tapestries.test-plan.md`
 - Review: (filled in after Review phase)

@@ -216,6 +216,12 @@ test.describe('Take a concept back out of a Tapestry (tapestries #6)', () => {
     // strfry scans, dispatched on the PARSED filter (never substring-matching the whole
     // URL): kind-39998 → concept headers; the element's #d → the tapestry (the published
     // body once one landed); a *-concept-graph #d → that import; anything else → empty.
+    // The graph reads (tapestries #8, ADR tapestries/0008) answer empty here, so this spec's concepts
+    // and imports come from its relay mocks alone, whatever graph the server under test holds.
+    await page.route('**/api/concept-graph/**', (g) => g.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(g.request().url().includes('concept-headers') ? { success: true, count: 0, headers: [] } : { success: true, found: false, nodes: {} }),
+    }));
     await page.route('**/api/strfry/scan**', (r) => {
       let filter = {};
       try {
