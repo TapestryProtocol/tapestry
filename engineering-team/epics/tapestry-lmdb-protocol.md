@@ -23,7 +23,7 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 
 **A guard ahead of the builds,** in code:
 
-4. **A guard on the offload** ([story](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md)). Both offload routes refuse and both buttons go, until the owner decides what the offload becomes (ADR 0001, Decision 13, e). Two buttons and two routes could lose a node's content (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). The owner made it a story of this epic on 2026-12-03 and approved it on 2026-12-04, with no Architecture phase.
+4. **A guard on the offload** ([story](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md), [test plan](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md), [review](../reviews/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md)). Both offload routes refuse and both buttons go, until the owner decides what the offload becomes (ADR 0001, Decision 13, e). Two buttons and two routes could lose a node's content (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). The owner made it a story of this epic on 2026-12-03 and approved it on 2026-12-04, with no Architecture phase. Done; reaches staging with its PR.
 
 **To come,** numbered when they are planned:
 

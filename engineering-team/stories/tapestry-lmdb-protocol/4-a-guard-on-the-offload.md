@@ -1,6 +1,6 @@
 # Story 4: A guard on the offload: both routes refuse and both buttons go, until the owner decides what the offload becomes
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Bug
 **Ledger:** `2026-12-01-offload-can-lose-node-content`
@@ -87,6 +87,6 @@ None. No concept and no firmware definition changes, so no firmware reinstall is
 
 ## Linked artifacts
 - Test plan: `engineering-team/stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md`
-- Review: (filled in after Review)
+- Review: `engineering-team/reviews/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md`
 
 Link by path only — never record verdicts or round history in this file. Outcomes live in the review file.
