@@ -40,7 +40,7 @@ As an agent or the owner, I want a check to find a link of an undeclared type, a
 - Rule 1, `tapestry-key-unique`. A rule file for it changes the rulebook's entry 1 and its firmware item. It waits for the story that changes the rulebook's wording (ADR 0054 Decision 1).
 - Any change to `docs/GRAPH_RULES.md` or to the firmware. The rulebook's entries 2 to 5 still say the check will run them later.
 - A repair for any finding of rules 2 to 5.
-- What `complete` means. It stays false once rule 2 counts a reserved type in `notJudged` (ADR 0054 Decision 8).
+- What `complete` means. It stays false once rule 2 counts a reserved type in `notJudged` (ADR 0054 Decision 11).
 - Proving the new reads on Neo4j 5.26, and their timings on a large graph.
 
 ## Open questions

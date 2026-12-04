@@ -62,7 +62,7 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 ### Decision 5: Rule 2, `relationship-type-allowed`, paged by type
 
 - **Scan.** Over the graph, `CALL db.relationshipTypes() YIELD relationshipType AS key WHERE key > $after RETURN key ORDER BY key LIMIT <n>`. Over a concept, the types on the links of the nodes rule 12 lists for it, read through one helper both rules use. Over a node, the types on its links. Items `{ type }`. Amendment 1 replaces this read and orders the types in memory.
-- **Judging a page.** The two reads of the declared types, once. For each type that is neither reserved nor declared, one count, `MATCH ()-[r:<TYPE>]->() RETURN count(r)`, and one read of two links, `MATCH (a)-[r:<TYPE>]->(b) RETURN a.tapestryKey AS from, b.tapestryKey AS to LIMIT 2`. The type is written into the text between backticks, each backtick in it doubled. The reads grow with the undeclared types in use, and never with links or nodes.
+- **Judging a page.** The two reads of the declared types, once. The guard and the check call one function for a type's verdict, `verdictOf`: reserved, then declared. For each type that is neither reserved nor declared, one count, `MATCH ()-[r:<TYPE>]->() RETURN count(r)`, and one read of two links, `MATCH (a)-[r:<TYPE>]->(b) RETURN a.tapestryKey AS from, b.tapestryKey AS to LIMIT 2`. The type is written into the text between backticks, each backtick in it doubled. The reads grow with the undeclared types in use, and never with links or nodes.
 - **Finding.** `undeclared-type`, with `details: { count, examples: [{ from, to }] }`. Over a concept or a node, the graph's count. A type no link uses any more gives none.
 - **Not judged.** A reserved type in use, counted with why `reserved-type`: no link records who made it, so the rule can't say whether its maker was the operation that may.
 - **Way on.** Declare the type as an element of the relationship type concept. `graph remove-relationship` takes its links out once it is declared (Context 8).
@@ -70,20 +70,20 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 ### Decision 6: Rule 3, `field-mark-allowed`, paged by the marked node
 
 - **Scan.** Over the graph, every element of the first set, whether or not it leads back to a concept: `MATCH (s:TapestryNode {uuid: $set})-[:HAS_ELEMENT]->(p:TapestryNode)`, paged by `p.tapestryKey`. Over a concept, the elements of the first set in its property tree. Over a node, the node when the first set holds it. With no first set there are no marks, and nothing is listed.
-- **Judging a page.** `marksOf` once, which costs one read and one for each marked concept, as the guard's does. Then the guard's checks, in memory: the mark names its node, so `propertyNodeOf`'s read for each mark isn't made. A marked field isn't looked for on elements, as the guard skips it.
-- **Findings.** `mark-without-field`, new and given only by a check: the node hangs on no concept's section, so the mark yields nothing. Otherwise the guard's `unknown-field`, `not-plain`, `unusable-name` or `property-taken`. Each carries `key`, the property name, and `concepts`, its concept, so a node on two concepts' sections gives two findings with two ids, as rule 12's are told apart.
+- **Judging a page.** `marksOf` once, which costs one read and one for each marked concept, as the guard's does. Then the guard's own verdict, `verdictOf`, which the guard and the check both call, in memory: the mark names its node, so `propertyNodeOf`'s read for each mark isn't made. A marked field isn't looked for on elements, as the guard skips it.
+- **Findings.** `mark-without-field`, new and given only by a check: the node hangs on no concept's section, so the mark yields nothing. Otherwise the guard's `unknown-field`, `not-plain`, `unusable-name` or `property-taken`. Each carries `key`, the property name, and `concepts`, its concept, so a node on two concepts' sections gives two findings with two ids, as rule 12's are told apart. A mark on a concept whose header names no key gets the guard's verdict, `unknown-field`, with no `key`.
 - **Way on.** `graph unmark-field`, then `graph map-fields`.
 
 ### Decision 7: Rule 4, `concept-slug-unique`, whole
 
-- **Scan.** Over the graph, the instance's own concepts (`ownConcepts`). Over a concept or a node, that header when it is the instance's own. Items `{ concept }`.
+- **Scan.** Over the graph, the instance's own concept headers, by key alone, in a read of its own: `ownConcepts` reads each header's tags too, which a list of 20,000 doesn't need. Over a concept or a node, that header when it is the instance's own. Items `{ concept }`.
 - **Judging.** The own concepts read once more, then two maps in memory, by slug and by key.
-- **Findings.** `slug-in-use` and `key-in-use`, one for each concept of a clash, with every other holder in `concepts`, by key. Another author's concept isn't the rule's (design D4), and isn't counted.
+- **Findings.** `slug-in-use` and `key-in-use`, one for each concept of a clash, with every other holder in `concepts`, by tapestryKey. Another author's concept isn't the rule's (design D4), and isn't counted.
 - **Way on.** `graph update-concept --slug` for a slug. A key never changes, and no operation gives a concept another one yet.
 
 ### Decision 8: Rule 5, `class-thread-acyclic`, whole
 
-- **Scan.** Over the graph, each class-thread link between two sets or supersets that have an address, once. Over a concept, the links under its superset. Over a node, the links into it and out of it. Items `{ set, parent }`.
+- **Scan.** Over the graph, each class-thread link between two sets or supersets that have an address, once. Over a concept, the links under its superset. Over a node, the links into it and out of it, in two reads, each link once: a set under itself is in both. Items `{ set, parent }`.
 - **Judging more than one item.** The ends in one read (`S.nodesOf`), then the class thread above all the parents together, a level at a time (`S.parentsOf`), 5,000 keys a read. The reads grow with the thread's depth. A link is on a loop when its two ends fall in one strongly connected group of that map, found in one pass. The chain the message names comes from the same map. One item is judged as the guard judges it, with the guard's reads.
 - **Finding.** `cycle`, one for each link on a loop, naming the chain (twelve nodes at most), with `details: { from, type, to }`.
 - **Not judged.** A link with an end that has no address, or that isn't a set or a superset, isn't listed, as rule 6 leaves out card sets.
@@ -91,7 +91,9 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 
 ### Decision 9: A ceiling for a whole rule
 
-- A whole rule's scan reads at most 20,001 items. Past 20,000 it lists one item, which `violations` counts as not judged, why `too-many-to-compare`. So one call never holds more than 20,000 of a rule's items in memory. The number matches the walk's item limit.
+- A whole rule's scan reads at most 20,001 items, in every scope. Past 20,000 it lists one item, which `violations` counts as not judged, why `too-many-to-compare`. So one call never holds more than 20,000 of a rule's items in memory. The number matches the walk's item limit.
+- Rule 5's two reads over a node are each read to 20,001 and counted together. Rule 4 over a concept or a node lists one header at most.
+- The rows are counted before any row with no key is left out, so such a row can't hide the ceiling.
 
 ### Decision 10: The install's lists
 
@@ -111,16 +113,17 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 - **A whole rule is one read with no time limit,** as ADR 0053 says. The ceiling bounds its size, and nothing bounds its time.
 - **Rule 5's scan over a concept follows a path of any length,** as rule 6's does. A thread with many paths to one set could be slow.
 - **Rule 3 makes one read for each marked concept.** Marks are the owner's own acts, so there are few.
-- **The install makes three more reads for each firmware node,** one for each rule it gains, and one call of each rule's `violations`.
+- **The install makes four more reads for each firmware node,** one for each of rules 3 and 4 and two for rule 5, and one call of each rule's `violations`.
 - **The rulebook lags further.** Entries 2 to 5 say the check will run them, until the rules' wording changes in one pass.
 - **Firmware reinstall required?** No.
 
 ## Implementation notes
 
 - `src/operations/rules/relationship-type-allowed.js`, `field-mark-allowed.js`, `concept-slug-unique.js`, `class-thread-acyclic.js`: a scan, `subjectOf`, `whole` for rules 4 and 5, and the check's path in `violations`.
-- `src/operations/rules/index.js`: the ceiling, `WHOLE_LIMIT`, and `ceilingOf`.
+- `src/operations/rules/index.js`: the ceiling, `WHOLE_LIMIT`, and `ceilingOf`, which counts the rows a scan read.
+- `relationship-type-allowed.js` and `field-mark-allowed.js`: `verdictOf`, which the guard and the check both call.
 - `src/operations/rules/word-types-hold-concept-keys.js` and `src/operations/catalog/graph/_concepts.js`: rule 12's list of a concept's nodes moves into a helper, `conceptNodeKeys`, which rule 2 uses too.
-- `src/operations/catalog/graph/_fields.js`: `marksOf` can share its concepts with the caller. `_sets.js`: the walk above many nodes, `above`, and the strongly connected groups, `loopsOf`.
+- `src/operations/catalog/graph/_fields.js`: `marksOf` can share its concepts with the caller, and keeps a keyless concept's marks for the check when asked. `_sets.js`: the walk above many nodes, `above`, and the strongly connected groups, `loopsOf`.
 - `src/operations/catalog/rules/_rules.js`: `details` in `answerOf` and `FINDING`, and `judgeNodes` counting nodes. `check.js` and `repair.js`: their descriptions.
 - `src/operations/catalog/lifecycle/_seed.js`: the two lists.
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: the `check` and `repair` rows.
@@ -151,5 +154,19 @@ The proofs on a throwaway Neo4j 5.26 found that Decision 5's read can't page the
 1. **This replaces Decision 5's scan.** Over the graph, `CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key`: every type in use, with no page in Cypher. Over a concept or a node, the same reads of types as before. In every scope the scan orders the types by their subjects' text in memory, and lists those past the subject the walk gives, at most the page's limit.
 2. **It stays bounded.** `db.relationshipTypes()` lists only the types in use, so the read grows with the number of types in use, tens or hundreds on a brain, and never with links or nodes.
 3. **What doesn't change.** The judging, the findings, their ids and `details`, and the guard. Test plan QR15 checks the pair above: each scope's order, a page of one at a time, and the walk, whole and paged.
+
+**Ratification:** with the rest of this ADR, at review.
+
+## Amendment 2 (2026-12-04, at review) — the text corrected to match the code
+
+The review of story 54 found five places where the code fell short of the decisions above. The code now does what they say, and their text is corrected in place:
+
+1. **Rule 5 over a node** listed a set under itself twice, and a check over it failed. Decision 8 now says it reads the node's links in two reads, each link once.
+2. **The ceiling** held for the graph scope only. Decision 9 now says it holds in every scope, and that rows are counted before any is left out.
+3. **Rule 4's other holders** followed the database's order. They are sorted by tapestryKey, as Decision 7 says. Decision 7 also names the scan's own read, which isn't `ownConcepts`.
+4. **Rules 2 and 3** each kept a copy of their guard's tests in the check. Each now has one verdict function, which the guard and the check both call (Decisions 5 and 6).
+5. **A mark on a concept whose header names no key** was reported as hanging on no section. It now gets the guard's verdict, `unknown-field` (Decision 6).
+
+None of these changes a decision. The install makes one more read for each firmware node than the Consequences first said, as rule 5 reads a node's links in two reads.
 
 **Ratification:** with the rest of this ADR, at review.
