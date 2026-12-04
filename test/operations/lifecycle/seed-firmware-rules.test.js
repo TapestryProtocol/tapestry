@@ -14,6 +14,9 @@
  *   SR2  a fresh install runs its list alone, finds nothing, and names each rule it left out, with its number and why
  *   SR3  a rule with a scan that is on neither list is named in leftOut, and says so
  *   SR4  the install's count of judged leaves out a node no rule could judge, and counts one that two rules judged once
+ *   SR5  a rule whose items over a node are links: a link two nodes list counts both of them, and a node whose only
+ *        link wasn't judged isn't counted (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054
+ *        Decision 10)
  */
 
 const path = require('path');
@@ -89,6 +92,21 @@ test('SR4 [Decision 7]: judged leaves out a node no rule could judge, and counts
   const got = await X.judgeNodes(null, [rule('aa-made', [key(2), key(3)], [key(4)]), rule('bb-made', [key(3)], [])], keys);
   assert(got.judged === 3, `three nodes were judged by some rule, and the one no rule could judge isn't counted; got ${got.judged}`);
   assert(got.findings.length === 1 && got.findings[0].subject.key === key(4) && got.findings[0].rule.name === 'aa-made', `the one finding; got ${show(got.findings.map((f) => f.id))}`);
+});
+
+test('SR5 [ADR 0054 Decision 10]: judged counts the nodes whose links some rule judged, each node that listed one', async () => {
+  const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+  const key = (i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+  // Node 1 and node 2 each list the link between them; node 3 lists its link to node 4, which the rule can't judge.
+  const listed = { [key(1)]: [[key(1), key(2)]], [key(2)]: [[key(1), key(2)]], [key(3)]: [[key(3), key(4)]] };
+  const rule = {
+    name: 'links-made', summary: 'made for the test', refuses: false, refusals: [],
+    scan: async (read, scope) => (listed[scope.key] || []).map(([from, to]) => ({ from, to })),
+    subjectOf: (item) => ({ kind: 'link', key: [item.from, 'LINKS', item.to] }),
+    violations: async (items) => items.flatMap((item) => (item.from === key(3) ? [{ item, unjudged: true, code: 'no-json', message: 'it has no JSON' }] : [])),
+  };
+  const got = await X.judgeNodes(null, [rule], [key(1), key(2), key(3)]);
+  assert(got.judged === 2 && got.findings.length === 0, `nodes 1 and 2, which both listed the judged link, and not node 3; got ${show(got)}`);
 });
 
 module.exports = { run };

@@ -35,6 +35,19 @@
  *   QR15 rule 2 with BACK`TICK beside BACK_TICK, whose order by name and by subject text differ: each scope lists its
  *        types by subject text and pages them from the subject the walk gives; the walk, whole and a page of one at a
  *        time, finds both (proven on a real Neo4j: the walk threw when the scan listed by name)
+ *
+ * From the review (engineering-team/reviews/graph-operations-first-slice/54-check-runs-rules-2-to-5.md):
+ *   QR16 rule 5 over one node: a set under itself gives its link once, through a check and through a repair by rule
+ *        and scope; a node on a loop of three gives its two links on it, which takes the walk above past one level
+ *   QR17 the ceiling: rule 5's scan over a concept and over a node lists one item past 20,000 too, from reads of 20,001
+ *        at most; exactly 20,000 items are all listed; rule 4's item past the ceiling is counted, and judged for
+ *        nothing else, though the concepts it names clash
+ *   QR18 rule 2: a type that reaches a node or a concept by an incoming link alone is listed; a type no link uses gives
+ *        nothing
+ *   QR19 rule 3: a marked node that isn't a property gives mark-without-field; a mark on a concept whose header has no
+ *        key gets the guard's verdict
+ *   QR20 rule 4 names the other holders by tapestryKey, whatever order it reads them in; a finding's details that
+ *        aren't an object answer null
  */
 
 const fs = require('fs');
@@ -93,6 +106,8 @@ function mainRun() {
     get('r5-ping', { scope: k.Ping, rules: R5 }),
     get('r5-widget', { scope: k.widget, rules: R5 }),
     get('r5-card', { scope: k.Card, rules: R5 }),
+    get('r5-selfie', { scope: k.Selfie, rules: R5 }),
+    get('r5-triA', { scope: k['Tri A'], rules: R5 }),
     get('page45', { scope: 'graph', rules: [R4, R5], limit: 1 }),
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ]);
@@ -103,6 +118,7 @@ function mainRun() {
     post('fix4', { violation: firstOf(R4) }),
     post('fix5', { violation: firstOf(R5) }),
     get('next45', { scope: 'graph', rules: [R4, R5], limit: 1, cursor: ok(first, 'page45').cursor || 'none' }),
+    post('fix5-selfie', { rule: R5, scope: k.Selfie }),
   ]);
   MAIN = { g, k, file, before, after: S.readState(file), r: first, second };
   return MAIN;
@@ -231,6 +247,66 @@ const ROOT = ${JSON.stringify(ROOT)};
     const t4 = Date.now();
     const f4 = await r4.violations(own.map((r) => ({ concept: r.key })), ownRead);
     out.wide4 = { ms: Date.now() - t4, reads: ownReads, codes: f4.map((f) => f.code + ':' + f.concepts.length).sort() };
+
+    // QR17: the ceiling over a concept and a node, at exactly 20,000, and rule 4's item past it.
+    const keyAt = (i, mid) => '00000000-0000-4000-' + mid + '-' + String(i).padStart(12, '0');
+    const stub = (n, asked) => async (c) => {
+      asked.push(c);
+      if (/IS_A_SUPERSET_OF/.test(c) && /AS parentKey/.test(c)) return Array.from({ length: n }, (_, i) => ({ parentKey: keyAt(i, '8000'), setKey: keyAt(i, '9000') }));
+      if (/h\\.pubkey = \\$ta/.test(c) && !/HAS_TAG/.test(c)) return Array.from({ length: n }, (_, i) => ({ key: keyAt(i, '8000') }));
+      return [];
+    };
+    out.ceilingScopes = {};
+    for (const [name, scope] of [['concept', { kind: 'concept', key: k.widget }], ['node', { kind: 'node', key: k.Ping }]]) {
+      const asked = [];
+      const items = await r5.scan(stub(20001, asked), scope);
+      out.ceilingScopes[name] = { items: items.length, past: items.filter(I.isPastCeiling).length, reads: asked.length, limited: asked.length > 0 && asked.every((c) => /LIMIT 20001\\b/.test(c)) };
+    }
+    out.exact = {};
+    for (const r of [r4, r5]) {
+      const items = await r.scan(stub(20000, []), { kind: 'graph' });
+      out.exact[r.name] = { items: items.length, past: items.filter(I.isPastCeiling).length };
+    }
+    const clash = (i) => ({ key: keyAt(i, '8000'), uuid: '39998:' + ta + ':clash-' + i, name: 'clash ' + i, author: ta, hasLetter: false, type: 'json', value: JSON.stringify({ conceptHeader: { oNames: { singular: 'clash ' + i, plural: 'clashes ' + i }, oSlugs: { singular: 'clash', plural: 'clashes' }, oKeys: { singular: 'clash' + i, plural: 'clashes' + i } } }), value1: null });
+    const pastRead = async (c) => (/HAS_TAG/.test(c) && /h\\.pubkey = \\$ta/.test(c) ? [clash(0), clash(1)] : /h\\.pubkey = \\$ta/.test(c) ? Array.from({ length: 20001 }, (_, i) => ({ key: keyAt(i, '8000') })) : []);
+    const pastItems = await r4.scan(pastRead, { kind: 'graph' });
+    out.past4 = { items: pastItems.length, judged: (await r4.violations(pastItems, pastRead)).map((f) => ({ code: f.code, unjudged: f.unjudged === true })) };
+
+    // QR18: rule 2, a type that reaches rover, and so dog, by an incoming link alone; a type no link uses.
+    const inc = JSON.parse(JSON.stringify(state));
+    const stranger = { eid: inc.nextEid++, labels: ['TapestryNode'], props: { tapestryKey: keyAt(170, 'a000'), uuid: '39999:' + ta + ':stranger', name: 'stranger' } };
+    inc.nodes.push(stranger);
+    inc.rels.push({ eid: inc.nextEid++, type: 'POINTS_AT', from: stranger.eid, to: inc.nodes.find((n) => n.props.tapestryKey === k.rover).eid, props: {} });
+    const readInc = counted(inc);
+    out.incoming = { node: (await r2.scan(readInc, { kind: 'node', key: k.rover })).map((i) => i.type), concept: (await r2.scan(readInc, { kind: 'concept', key: k.dog })).map((i) => i.type) };
+    out.noLinks = (await r2.violations([{ type: 'GHOST' }], async (c) => (/count\\(r\\)/.test(c) ? [{ count: 0 }] : []))).map((f) => f.code);
+
+    // QR19: rule 3, a marked node that isn't a property; a mark on a concept whose header has no key.
+    const Fd = require(ROOT + '/src/operations/catalog/graph/_fields.js');
+    const odd = JSON.parse(JSON.stringify(state));
+    const firstSet = odd.nodes.find((n) => n.props.uuid === Fd.firstSetAddress());
+    const plain = { eid: odd.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { tapestryKey: keyAt(171, 'a000'), uuid: '39999:' + ta + ':not-a-property', name: 'not a property' } };
+    odd.nodes.push(plain);
+    odd.rels.push({ eid: odd.nextEid++, type: Fd.types().TERM, from: firstSet.eid, to: plain.eid, props: {} });
+    const readOdd = counted(odd);
+    const oddItems = await r3.scan(readOdd, { kind: 'graph' });
+    out.notProperty = { listed: oddItems.some((i) => i.mark === plain.props.tapestryKey), codes: (await r3.violations(oddItems, readOdd)).filter((f) => f.item.mark === plain.props.tapestryKey).map((f) => f.code) };
+    const keyless = JSON.parse(JSON.stringify(state));
+    const dogHeader = keyless.nodes.find((n) => n.props.tapestryKey === k.dog);
+    const headerTag = keyless.rels.filter((r) => r.type === 'HAS_TAG' && r.from === dogHeader.eid).map((r) => keyless.nodes.find((n) => n.eid === r.to)).find((t) => t && t.props.type === 'json');
+    const hj = JSON.parse(headerTag.props.value);
+    delete hj.conceptHeader.oKeys;
+    headerTag.props.value = JSON.stringify(hj);
+    const readKeyless = counted(keyless);
+    out.keyless = {
+      check: (await r3.violations([{ mark: k.dogProp.breed }], readKeyless)).map((f) => f.code),
+      guard: (await r3.violations([{ concept: k.dog, field: 'breed' }], readKeyless)).map((f) => f.code),
+    };
+
+    // QR20: rule 4's other holders, read in the order c, a, b.
+    const three = ['c', 'a', 'b'].map((x) => ({ key: keyAt(160, 'b000').slice(0, -1) + x, uuid: '39998:' + ta + ':three-' + x, name: 'three ' + x, author: ta, hasLetter: false, type: 'json', value: JSON.stringify({ conceptHeader: { oNames: { singular: 'three ' + x, plural: 'threes ' + x }, oSlugs: { singular: 'three', plural: 'threes' }, oKeys: { singular: 'three' + x, plural: 'threes' + x } } }), value1: null }));
+    const onA = (await r4.violations([{ concept: three[1].key }], async (c) => (/HAS_TAG/.test(c) && /h\\.pubkey = \\$ta/.test(c) ? three : []))).find((f) => f.code === 'slug-in-use');
+    out.byKey4 = { keys: three.map((c) => c.key), concepts: onA ? onA.concepts.map((c) => c.tapestryKey) : null, message: onA ? onA.message : null };
 
     // QR9: the ceiling, over a read that answers 20,001 rows.
     const many = (n) => Array.from({ length: n }, (_, i) => String(i).padStart(12, '0'));
@@ -526,6 +602,56 @@ test('QR12 [AC6, AC10]: a check of the graph runs seven rules and names the five
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => /^\|\s*`?rules check`?/.test(l) || /\|\s*`check`\s*\|/.test(l)) || '';
   for (const word of ['details', R2, R3, R4, R5]) assert(row.includes(word), `the catalog's row for rules check says ${word}; got ${show(row.slice(0, 300))}`);
+});
+
+test('QR16 [AC4, Decision 8; review finding 1]: rule 5 over one node: a set under itself once; a node on a loop of three', () => {
+  const m = mainRun();
+  const n = m.g.names;
+  const graphIds = new Set(ok(m.r, 'r5').violations.map((v) => v.id));
+  const selfie = ok(m.r, 'r5-selfie');
+  assert(selfie.scope.kind === 'node' && selfie.found === 1 && selfie.violations.length === 1 && `${n[selfie.violations[0].details.from]}>${n[selfie.violations[0].details.to]}` === 'Selfie>Selfie' && graphIds.has(selfie.violations[0].id), `Selfie's link to itself, once, with the graph's id; got ${show(selfie).slice(0, 400)}`);
+  assert(selfie.judged === 2, `Selfie's two links: from dog's superset, and to itself; got ${selfie.judged}`);
+  const fix = ok(m.second, 'fix5-selfie');
+  assert(fix.outcome === 'left' && fix.fixed.length === 0 && fix.left.length === 1 && fix.left[0].id === selfie.violations[0].id, `a repair by rule and scope leaves it once; got ${show(fix).slice(0, 500)}`);
+  const tri = ok(m.r, 'r5-triA');
+  const got = tri.violations.map((v) => `${n[v.details.from]}>${n[v.details.to]}`).sort(byKey);
+  assert(tri.judged === 3 && show(got) === show(['Tri A>Tri B', 'Tri C>Tri A']) && tri.violations.every((v) => graphIds.has(v.id)), `Tri A's links: from pet's superset, from Tri C and to Tri B, the last two on the loop of three; got ${show([tri.judged, got])}`);
+});
+
+test('QR17 [AC5, Decision 9; review finding 2]: the ceiling holds over a concept and a node, and at 20,000 exactly', () => {
+  const x = directRun();
+  for (const name of ['concept', 'node']) {
+    const c = x.ceilingScopes[name];
+    assert(c.items === 1 && c.past === 1 && c.limited, `rule 5 over a ${name}: reads of 20,001 at most, and one item past the ceiling; got ${show(c)}`);
+  }
+  for (const name of [R4, R5]) assert(show(x.exact[name]) === show({ items: 20000, past: 0 }), `${name}: 20,000 items are all listed; got ${show(x.exact[name])}`);
+  assert(x.past4.items === 1 && show(x.past4.judged) === show([{ code: 'too-many-to-compare', unjudged: true }]), `rule 4's item past the ceiling is counted, and gives no finding though the concepts it names clash; got ${show(x.past4)}`);
+});
+
+test('QR18 [AC1, Decision 5; review finding 6]: rule 2 lists a type that reaches its scope by an incoming link alone', () => {
+  const x = directRun();
+  assert(x.incoming.node.includes('POINTS_AT') && x.incoming.concept.includes('POINTS_AT'), `POINTS_AT, from a node outside dog to rover, is on rover's links and on dog's nodes' links; got ${show(x.incoming)}`);
+  assert(show(x.noLinks) === '[]', `a type no link uses gives nothing; got ${show(x.noLinks)}`);
+});
+
+test('QR19 [AC2, Decision 6; review findings 5 and 6]: rule 3: a mark that isn\'t a property; a mark on a keyless concept', () => {
+  const x = directRun();
+  assert(x.notProperty.listed && show(x.notProperty.codes) === show(['mark-without-field']), `a marked node that isn't a property is listed, and hangs on no section; got ${show(x.notProperty)}`);
+  assert(show(x.keyless.check) === show(x.keyless.guard) && show(x.keyless.guard) === show(['unknown-field']), `breed, marked on dog whose header names no key: the check's verdict is the guard's; got ${show(x.keyless)}`);
+});
+
+test('QR20 [AC3, AC6, Decision 7; review findings 3 and 6]: rule 4 names the other holders by key; details that aren\'t an object are null', () => {
+  const x = directRun();
+  const [c, a, b] = x.byKey4.keys;
+  assert(show(x.byKey4.concepts) === show([b, c]), `read c, a, b, the finding on a names b, then c; got ${show(x.byKey4.concepts)}`);
+  assert(x.byKey4.message && x.byKey4.message.indexOf('three b') >= 0 && x.byKey4.message.indexOf('three b') < x.byKey4.message.indexOf('three c'), `and its message too; got ${show(x.byKey4.message)}`);
+  const m = mainRun();
+  const { answerOf } = X();
+  const rule = INDEX().findRule(R4);
+  const f = (details) => ({ item: { concept: m.k.lamp }, code: 'slug-in-use', message: 'a test finding', details });
+  for (const [d, want] of [[[1, 2], null], ['text', null], [3, null], [null, null], [{ count: 1 }, { count: 1 }]]) {
+    assert(show(answerOf(rule, f(d)).details) === show(want), `details ${show(d)} answers ${show(want)}; got ${show(answerOf(rule, f(d)).details)}`);
+  }
 });
 
 module.exports = { run };
