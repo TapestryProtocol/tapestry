@@ -1,6 +1,6 @@
 # Story 54: `rules check` runs rules 2, 3, 4 and 5
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-04
 **Type:** Feature
 **Loom:** part of A10.31, https://loom.brainstorm.world/t/A10.31
