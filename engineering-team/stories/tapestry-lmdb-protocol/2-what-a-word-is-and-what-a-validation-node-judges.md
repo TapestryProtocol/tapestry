@@ -201,6 +201,6 @@ Small calls made at Implementation, each inside the ADR's decisions:
 - Epic: [tapestry-lmdb-protocol](../../epics/tapestry-lmdb-protocol.md)
 - Book: [tapestry-lmdb-protocol](../../audits/tapestry-lmdb-protocol/book.md)
 - Rests on: [ADR tapestry-lmdb-protocol/0001](../../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)
-- ADR: [tapestry-lmdb-protocol/0002](../../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md) (accepted 2026-12-04)
+- ADR: [tapestry-lmdb-protocol/0002](../../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md) (accepted 2026-12-04; its Amendment 1 waits for the owner's acceptance)
 - Test plan: none (docs mode)
 - Review: [reviews/tapestry-lmdb-protocol/2](../../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)
