@@ -16,8 +16,8 @@
  * The check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 7). Its scan lists
  * the instance's own concepts, { concept } for each, and it is whole: a concept is judged against every other. Over a
  * concept or a node, that header when it is the instance's own. Judged, a check's item gives slug-in-use and key-in-use,
- * each naming every other holder in `concepts`, with no fix and the way on. Past 20,000 own concepts the scan lists one,
- * counted in notJudged as too-many-to-compare (Decision 9).
+ * each naming every other holder in `concepts`, by tapestryKey, with no fix and the way on. Past 20,000 own concepts
+ * the scan lists one, counted in notJudged as too-many-to-compare (Decision 9).
  */
 
 const NAME = 'concept-slug-unique';
@@ -78,7 +78,7 @@ module.exports = {
     const many = (cs) => cs.map(named).join(', ');
     // Built once, so a check judges every own concept against every other in one pass (story
     // graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 7): each concept by its
-    // tapestryKey, and the holders of each slug and of each key, in the order ownConcepts read them.
+    // tapestryKey, and the holders of each slug and of each key, by tapestryKey, whatever order the read gave them in.
     const byTapestryKey = new Map();
     const holders = { slug: new Map(), oKey: new Map() };
     for (const c of own) {
@@ -89,6 +89,8 @@ module.exports = {
         holders[field].get(c[field]).push(c);
       }
     }
+    const byKey = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    for (const field of ['slug', 'oKey']) for (const list of holders[field].values()) list.sort(byKey);
     const others = (field, self) => (typeof self[field] === 'string' ? holders[field].get(self[field]).filter((c) => c !== self) : []);
     for (const item of list) {
       if (item.repeat === true) {
@@ -104,7 +106,7 @@ module.exports = {
         // A check's item (story graph-operations-first-slice #54): every other holder is named. No closing full stop,
         // as rule 11's: rules repair goes on after a finding's message.
         const bySlug = others('slug', self);
-        const byKey = others('oKey', self);
+        const byOKey = others('oKey', self);
         if (bySlug.length) {
           out.push({
             item, code: 'slug-in-use', concepts: bySlug.map(ref), fix: null,
@@ -112,17 +114,16 @@ module.exports = {
             choice: { why: WHY, wayOn: 'Give all but one of them another slug with graph update-concept (--slug).' },
           });
         }
-        if (byKey.length) {
+        if (byOKey.length) {
           out.push({
-            item, code: 'key-in-use', concepts: byKey.map(ref), fix: null,
-            message: `${named(self)} has the key ${self.oKey}, which elements' JSON is filed under, as ${many(byKey)} ${byKey.length === 1 ? 'does' : 'do'}: two of this instance's concepts can't share a key (BIBLE §10, rule 10)`,
+            item, code: 'key-in-use', concepts: byOKey.map(ref), fix: null,
+            message: `${named(self)} has the key ${self.oKey}, which elements' JSON is filed under, as ${many(byOKey)} ${byOKey.length === 1 ? 'does' : 'do'}: two of this instance's concepts can't share a key (BIBLE §10, rule 10)`,
             choice: { why: WHY, wayOn: "A concept's key never changes, and no operation gives a concept another one yet. To end the clash, delete all but one of them with graph delete-concept once nothing depends on it, and make it again under another name." },
           });
         }
         continue;
       }
-      const slug = check ? self.slug : item.slug;
-      const key = check ? self.oKey : item.key;
+      const { slug, key } = item;
       if (typeof slug === 'string') {
         const holder = own.find((c) => c !== self && c.slug === slug);
         if (holder) out.push(slugTaken(item, slug, holder));
