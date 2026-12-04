@@ -32,6 +32,9 @@
  *   QR13 rule 2: its findings over the graph taken a page of one at a time equal one call's (proven missing on a real
  *        Neo4j: its scan compared a type's name with the subject's text the walk pages by)
  *   QR14 rule 4 judges 20,000 own concepts in one pass, by slug and by key, well inside a second
+ *   QR15 rule 2 with BACK`TICK beside BACK_TICK, whose order by name and by subject text differ: each scope lists its
+ *        types by subject text and pages them from the subject the walk gives; the walk, whole and a page of one at a
+ *        time, finds both (proven on a real Neo4j: the walk threw when the scan listed by name)
  */
 
 const fs = require('fs');
@@ -180,6 +183,39 @@ const ROOT = ${JSON.stringify(ROOT)};
       from2 = w.next;
       calls2++;
     } while (from2 && calls2 < 50);
+
+    // QR15: rule 2 with BACK\`TICK beside BACK_TICK: by name BACK_TICK comes first, by subject text (the backtick written
+    // %60) BACK\`TICK does. Each scope's types, whole and a page of one at a time, and the walk, whole and paged.
+    const flip = JSON.parse(JSON.stringify(state));
+    const eidOf = (key) => flip.nodes.find((n) => n.props.tapestryKey === key).eid;
+    flip.rels.push({ eid: flip.nextEid++, type: 'BACK_TICK', from: eidOf(k.fido), to: eidOf(k.rex), props: {} });
+    const readFlip = counted(flip);
+    const textOf = (t) => 'type=' + encodeURIComponent(t);
+    out.flip = { scopes: {} };
+    try {
+      for (const [name, scope] of [['graph', { kind: 'graph' }], ['node', { kind: 'node', key: k.fido }], ['concept', { kind: 'concept', key: k.dog }]]) {
+        const whole = (await r2.scan(readFlip, scope)).map((i) => i.type);
+        const paged = [];
+        let after = null;
+        for (let n = 0; n < 100; n++) {
+          const page = (await r2.scan(readFlip, scope, { after, limit: 1, inclusive: false })).map((i) => i.type);
+          if (!page.length) break;
+          paged.push(...page);
+          after = textOf(page[page.length - 1]);
+        }
+        out.flip.scopes[name] = { whole, texts: whole.map(textOf), paged };
+      }
+      out.flip.oneIds = (await X.walk(readFlip, { kind: 'graph' }, [r2], { limit: 1000 })).page.map((f) => f.id);
+      out.flip.pagedIds = [];
+      let fromF = null;
+      let callsF = 0;
+      do {
+        const w = await X.walk(readFlip, { kind: 'graph' }, [r2], { limit: 1, from: fromF });
+        for (const f of w.page) out.flip.pagedIds.push(f.id);
+        fromF = w.next;
+        callsF++;
+      } while (fromF && callsF < 50);
+    } catch (e) { out.flip.error = String((e && e.message) || e); }
 
     // QR14: rule 4 over 20,000 own concepts, two sharing a slug and two a key, its one read answered directly.
     const ta = require(ROOT + '/src/operations/catalog/graph/_concepts.js').assistant();
@@ -443,6 +479,25 @@ test('QR14 [AC3, Decision 7]: rule 4 judges 20,000 own concepts in one pass, by 
   assert(show(x.wide4.codes) === show(['key-in-use:1', 'key-in-use:1', 'slug-in-use:1', 'slug-in-use:1']) && x.wide4.reads === 1, `two share a slug and two a key, each naming the other, from one read; got ${show(x.wide4)}`);
   // Two maps, by slug and by key: no comparison of every concept with every other (about 4 seconds at 20,000 on a laptop).
   assert(x.wide4.ms < 1500, `in one pass, well inside a second and a half; got ${x.wide4.ms} ms`);
+});
+
+test('QR15 [AC1, Amendment 1]: rule 2 lists types by subject text, so BACK`TICK beside BACK_TICK pages and walks', () => {
+  const x = directRun();
+  const f = x.flip;
+  assert(!f.error, `rule 2 ran over the graph with both names; got ${f.error}`);
+  const BT = 'BACK`TICK';
+  for (const name of ['graph', 'node', 'concept']) {
+    const sc = f.scopes[name];
+    assert(show(sc.texts) === show([...sc.texts].sort(byKey)), `${name}: its types in the order of their subjects' text; got ${show(sc.whole)}`);
+    assert(show(sc.paged) === show(sc.whole), `${name}: a page of one at a time, from the subject the walk gives, lists them all once; got ${show(sc.paged)}`);
+  }
+  for (const name of ['graph', 'node']) {
+    const w = f.scopes[name].whole;
+    assert(w.indexOf(BT) >= 0 && w.indexOf(BT) + 1 === w.indexOf('BACK_TICK'), `${name}: ${BT} just before BACK_TICK, a page boundary between them; got ${show(w)}`);
+  }
+  const found = f.oneIds.map((id) => decodeURIComponent(id.split(':')[1].replace(/^type=/, ''))).sort(byKey);
+  assert(found.includes(BT) && found.includes('BACK_TICK') && f.oneIds.length === 6, `one walk finds both, beside MENTIONS and the other three; got ${show(found)}`);
+  assert(show(f.pagedIds) === show(f.oneIds), `pages of one give one walk's findings, in order; got ${show(f.pagedIds)}`);
 });
 
 test('QR11 [AC7]: rules repair leaves a finding of each rule, with why and the way on, and writes nothing', () => {
