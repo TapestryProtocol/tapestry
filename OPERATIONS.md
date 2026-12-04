@@ -1298,7 +1298,7 @@ Each job that reads a deploy secret names a GitHub environment, with an `environ
 | `staging` | `DEPLOY_*_STAGING` | `deploy-staging.yml` | `staging` |
 | `tags` | `DEPLOY_*_TAGS` | `deploy-tags.yml` | `feat/tags` |
 | `magic-carpet` | `DEPLOY_*_MAGIC_CARPET` | `deploy-magic-carpet.yml` | `feature-magic-carpet` |
-| `ninja` | `DEPLOY_*_NINJA` | `publish-image.yml` | `staging`, and `main` when run by hand |
+| `ninja` | `DEPLOY_*_NINJA` | `publish-image.yml`, only its `roll` job, which runs only when started by hand (the droplet's timer rolls the brains each night) | `staging` and `main` |
 
 **A deploy target's `DEPLOY_` secrets belong in its environment, limited to its deploy branch.** GitHub gives a repository-level secret to any workflow that names it, on any branch. It gives an environment's secrets only to a job that names the environment, and only from the branches the environment allows (Settings → Environments → the environment → Deployment branches and tags → Selected branches and tags). A branch limit is as strong as the rules on the branch it allows: whoever may push to that branch can change the workflow that runs there. [§4](#4-branch-protection-rulesets) describes the rulesets, and the live settings are what count. An environment can also ask for an approval before each run (Required reviewers), which suits `tapestry`. A run then waits for that approval, and `/cycle-staging` and `/cycle-prod` wait with it.
 

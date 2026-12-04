@@ -17,7 +17,8 @@ const requests = {
 function finish(result) {
   if (result.brains) {
     for (const b of result.brains) {
-      console.log([b.slug, b.status, b.ownerLabel, b.url].join('  '));
+      // The build it runs, by its commit, and when it moved onto it; a dash until a roll or a start has recorded one.
+      console.log([b.slug, b.status, b.ownerLabel, b.url, b.build ? b.build.slice(0, 9) : '-', b.updatedAt ?? '-'].join('  '));
     }
   }
   if (result.reaped) console.log(result.reaped.length ? `reaped: ${result.reaped.join(', ')}` : 'nothing to reap');

@@ -12,6 +12,9 @@
  *   purge(slug)                                        delete it and its data
  *   ensureUp(slug)                                     make sure it is up, without waiting for ready
  *   pullImages(imageTag)                               fetch an image version ahead of time
+ *   containerId(slug)                                  the id of the brain's main container, or null; a roll compares
+ *                                                      it before and after to tell whether the brain restarted
+ *   imageBuild(imageTag)                               the commit the box's image at that tag was built from, or null
  *   readLog(slug), readPassword(slug)                  what the owner may see
  *   readPublishLocalOnly(slug)                         the brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it,
  *                                                      or null; read before a purge so the value can be carried over
@@ -23,6 +26,7 @@ const { promisify } = require('node:util');
 const { renderBrain, parseEnv } = require('../lib/render');
 
 const LOG_TAIL_LINES = 40;
+const REVISION_LABEL = 'org.opencontainers.image.revision';
 const QUICK = { timeout: 60 * 1000 };
 const SLOW = { maxBuffer: 8 * 1024 * 1024, timeout: 20 * 60 * 1000 };
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -156,6 +160,26 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       const { image, searchImage } = getConfig();
       await run('docker', ['pull', `${image}:${imageTag}`], SLOW);
       await run('docker', ['pull', `${searchImage}:${imageTag}`], SLOW);
+    },
+
+    async containerId(slug) {
+      try {
+        const { stdout } = await run('docker', ['inspect', '--format', '{{.Id}}', `${project(slug)}-tapestry`], QUICK);
+        return stdout.trim() || null;
+      } catch {
+        return null;
+      }
+    },
+
+    async imageBuild(imageTag) {
+      const { image } = getConfig();
+      try {
+        const { stdout } = await run('docker', ['image', 'inspect', '--format', `{{index .Config.Labels "${REVISION_LABEL}"}}`, `${image}:${imageTag}`], QUICK);
+        const sha = stdout.trim();
+        return /^[0-9a-f]{7,64}$/.test(sha) ? sha : null;
+      } catch {
+        return null;
+      }
     },
 
     readLog(slug) {
