@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { queryRelay } from '../../api/relay';
+import { fetchConceptCoreNodes } from '../../api/conceptCoreNodes';
 import { composeGraph } from './tapestryGraphModel';
+import { importGraphsFromCoreNodes } from './conceptOptions.mjs';
 
 /** Split an addressable uuid "kind:pubkey:d-tag" without breaking on d-tag colons. */
 export function parseUuid(uuid) {
@@ -24,8 +26,11 @@ async function readByUuid(uuid) {
 }
 
 /**
- * Read a tapestry element from strfry by uuid, resolve its graph.imports one level
- * (also from strfry), and compose an as-authored graph model. Per ADR tapestries/0002.
+ * Read a tapestry element from strfry by uuid, resolve its graph.imports one level, and
+ * compose an as-authored graph model. Per ADR tapestries/0002. An import resolves from the
+ * graph first — through the core nodes of the tapestry's member concepts, so a concept with
+ * no event behind it shows with its own graph — and from strfry for whatever the graph does
+ * not hold (ADR tapestries/0008 Decision 2-A).
  * Returns { loading, error, tapestry, rawGraph, composed, imports, degraded, notFound,
  * event, reload }. A missing/invalid graph block → degraded; a failed import is skipped,
  * not fatal. `event` is the raw fetched element (the add-a-concept transform's input) and
@@ -63,9 +68,18 @@ export default function useTapestryGraph(uuid) {
           return;
         }
 
-        // Resolve imports one level, in parallel, best-effort.
+        // Resolve imports one level, in parallel, best-effort. Graph first: each member
+        // concept's core nodes carry its concept graph (a failed read counts as not found).
         const importList = Array.isArray(graph.imports) ? graph.imports : [];
+        const memberHandles = graph.nodes
+          .filter((n) => n && typeof n.uuid === 'string' && n.uuid.startsWith('39998:'))
+          .map((n) => n.uuid);
+        const fromGraph = importGraphsFromCoreNodes(await Promise.all(
+          memberHandles.map((handle) => fetchConceptCoreNodes(handle).catch(() => null)),
+        ));
+        if (cancelled) return;
         const resolved = await Promise.all(importList.map(async (imp) => {
+          if (imp && fromGraph.has(imp.uuid)) return { slug: imp.slug, uuid: imp.uuid, graph: fromGraph.get(imp.uuid) };
           try {
             const iev = await readByUuid(imp.uuid);
             const ig = jsonTag(iev)?.graph;
