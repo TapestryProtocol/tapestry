@@ -79,7 +79,7 @@ None. No concept and no firmware definition changes, so no firmware reinstall is
 - **Never run an offload on any instance to test this.** Staging is checked by reading: the status route, the two pages, and the API reference.
 
 ## Linked artifacts
-- Test plan: (filled in after Test Design)
+- Test plan: `engineering-team/stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md`
 - Review: (filled in after Review)
 
 Link by path only — never record verdicts or round history in this file. Outcomes live in the review file.
