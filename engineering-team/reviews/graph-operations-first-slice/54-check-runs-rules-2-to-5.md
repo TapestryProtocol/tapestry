@@ -36,13 +36,17 @@ Run by the reviewer at `b1343a506`: every file under `test/operations/`, 128 of 
 
 ### Left
 
-1. `quoted()` doubles a backtick in a type's name and doesn't treat the text ```, which Neo4j 5 may read as one. No route makes such a type. Replacing the text without a proof could change a real type's name. To try on 5.26 with the next proofs.
+1. `quoted()` doubles a backtick in a type's name and doesn't treat the text ```, which Neo4j 5 may read as one. No route makes such a type. Tried on 5.26 after the review, with eight names made from a parameter that hold three or more backticks, at either end or inside. Over the graph and over a node, rule 2 gave each a finding whose count and two examples are the type's own, and whose id reads back to the name. A CREATE quoted as `quoted()` quotes made no new type. `quoted()` stays as it is.
 2. A check's item is told from a guard's by the fields it lacks (ADR 0054 Decision 4). A guard that passed rule 2 an item with no ends, or rule 5 two links not yet made, would be judged as a check. No caller does, and the code now says so.
 3. `rules repair` says nothing of items a rule didn't judge, the ceiling's included, as it says nothing of rule 12's.
 4. Rule 5's message as a check's finding keeps the guard's words ("or choose another parent."). The guard and the check share one finding, and the guard's refusal text stays as it was.
 5. Rule 5's scan leaves out the design's `NOT p:GraphChange`. Its condition already asks for a set or a superset with an address, which a change entry never is.
-6. The builder proved the fix for rule 2's order (ADR 0054 Amendment 1) on the fake graph, and didn't run it again on Neo4j. The reads that the review's fixes changed, rule 5's over a concept and over a node, weren't run on Neo4j either.
+6. The builder proved the fix for rule 2's order (ADR 0054 Amendment 1) on the fake graph, and didn't run it again on Neo4j. The reads that the review's fixes changed, rule 5's over a concept and over a node, ran on Neo4j 5.26 after the review: each found a set under itself once and loops of two and of three, and each held the ceiling at 20,000 and 20,001.
 7. Nothing was run through HTTP or the CLI against a real database. The fakes cover those paths.
+
+### Follow-up
+
+1. The second round on Neo4j measured the risk ADR 0054's Consequences name for rule 5's scan over a concept, a thread with many paths to one set. The walk is planned as `VarLengthExpand(All)`, which makes a row for each path. On a thread of diamonds 22 levels high (86 links), one read took 12.8 s. `WITH DISTINCT` after the walk took that read to 81 ms, and gave the same rows wherever the two were compared. Rules 2, 6 and 12 and `_concepts.js` walk the thread the same way, and rule 12's read stays as built at David's decision (the answers on pull request #248). So the change is a later story's: one change for every such walk.
 
 ### Harness friction
 
