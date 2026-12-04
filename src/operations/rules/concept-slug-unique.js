@@ -31,14 +31,15 @@ async function scan(read, scope) {
   if (!ta) return [];
   const items = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k).map((concept) => ({ concept }));
   if (!scope || scope.kind === 'graph') {
-    return ceilingOf(items(await read(
+    return ceilingOf(await read(
       `MATCH (h:TapestryNode)
        WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
        RETURN h.tapestryKey AS key ORDER BY key LIMIT ${WHOLE_LIMIT + 1}`,
       { ta },
-    )));
+    ), items);
   }
   if (typeof scope.key !== 'string' || !scope.key) return [];
+  // A concept or a node: that header alone, so one item at most, and no ceiling to reach.
   return items(await read(
     `MATCH (h:TapestryNode {tapestryKey: $key})
      WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta

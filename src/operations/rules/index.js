@@ -164,9 +164,14 @@ function pageClauses(expr, page) {
 const WHOLE_LIMIT = 20000;
 const TOO_MANY = 'too-many-to-compare';
 
-/** A whole rule's items, as its scan read them: all of them, or past WHOLE_LIMIT the first alone, marked `tooMany`. */
-function ceilingOf(items) {
-  return items.length > WHOLE_LIMIT ? [{ ...items[0], tooMany: true }] : items;
+/**
+ * A whole rule's items from the rows its scan read: itemsOf(rows), or past WHOLE_LIMIT rows the first item alone,
+ * marked `tooMany`. The rows are counted before itemsOf leaves any out, so 20,001 rows of which one has no key still
+ * read as past the ceiling.
+ */
+function ceilingOf(rows, itemsOf = (x) => x) {
+  const items = itemsOf(rows);
+  return rows.length > WHOLE_LIMIT && items.length ? [{ ...items[0], tooMany: true }] : items;
 }
 
 /** Whether `item` is the one ceilingOf lists past the ceiling. */

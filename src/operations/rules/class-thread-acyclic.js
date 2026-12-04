@@ -23,7 +23,8 @@
  * (_sets.js's above), and a link is on a loop when its two ends fall in one strongly connected group of that walk
  * (loopsOf). One item is judged as the guard judges it. Guard and check items have one shape, so every finding carries
  * details { from, type, to }, no fix and the way on; the write path reads only its code and message. Past 20,000
- * links the scan lists one, counted in notJudged as too-many-to-compare (Decision 9).
+ * links, in any scope, the scan lists one, counted in notJudged as too-many-to-compare (Decision 9). A node's two reads,
+ * the links into it and out of it, are counted together, and a set under itself, in both, is listed once.
  */
 
 const S = require('../catalog/graph/_sets');
@@ -40,44 +41,50 @@ const KINDED = (v) => `(${v}:Set OR ${v}:Superset) AND ${v}.uuid IS NOT NULL AND
 async function scan(read, scope) {
   const { WHOLE_LIMIT, ceilingOf } = require('./index');
   const { INIT, PROP } = S.aliases();
-  // The columns aren't named set: the fake graph reads a bare SET as a write.
-  const links = (rows) => rows.filter((r) => typeof r.parentKey === 'string' && r.parentKey && typeof r.setKey === 'string' && r.setKey).map((r) => ({ set: r.setKey, parent: r.parentKey }));
+  // Each link once: a set under itself is among a node's parents and among its sets. The columns aren't named set: the
+  // fake graph reads a bare SET as a write.
+  const once = (rows) => {
+    const seen = new Set();
+    return rows.filter((r) => typeof r.parentKey === 'string' && r.parentKey && typeof r.setKey === 'string' && r.setKey)
+      .filter((r) => { const k = `${r.parentKey} ${r.setKey}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  };
+  const links = (rows) => once(rows).map((r) => ({ set: r.setKey, parent: r.parentKey }));
+  const TAIL = `ORDER BY parentKey, setKey LIMIT ${WHOLE_LIMIT + 1}`;
   if (!scope || scope.kind === 'graph') {
-    return ceilingOf(links(await read(
+    return ceilingOf(await read(
       `MATCH (p:TapestryNode)-[:${PROP}]->(s:TapestryNode)
        WHERE ${KINDED('p')} AND ${KINDED('s')}
        RETURN DISTINCT p.tapestryKey AS parentKey, s.tapestryKey AS setKey
-       ORDER BY parentKey, setKey LIMIT ${WHOLE_LIMIT + 1}`,
+       ${TAIL}`,
       {},
-    )));
+    ), links);
   }
   if (typeof scope.key !== 'string' || !scope.key) return [];
   if (scope.kind === 'concept') {
-    return links(await read(
+    return ceilingOf(await read(
       `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->(p:TapestryNode)-[:${PROP}]->(s:TapestryNode)
        WHERE ${KINDED('p')} AND ${KINDED('s')}
-       RETURN DISTINCT p.tapestryKey AS parentKey, s.tapestryKey AS setKey`,
+       RETURN DISTINCT p.tapestryKey AS parentKey, s.tapestryKey AS setKey
+       ${TAIL}`,
       { key: scope.key },
-    ));
+    ), links);
   }
-  // A node: the links into it and out of it, in one read.
-  const rows = await read(
-    `MATCH (n:TapestryNode {tapestryKey: $key})
-     WHERE ${KINDED('n')}
-     OPTIONAL MATCH (p:TapestryNode)-[:${PROP}]->(n)
-     WHERE ${KINDED('p')}
-     WITH n, collect(DISTINCT p.tapestryKey) AS parents
-     OPTIONAL MATCH (n)-[:${PROP}]->(s:TapestryNode)
-     WHERE ${KINDED('s')}
-     RETURN n.tapestryKey AS key, parents, collect(DISTINCT s.tapestryKey) AS sets`,
+  // A node: the links into it, then the links out of it, each read to the ceiling, and the two counted together.
+  const into = await read(
+    `MATCH (p:TapestryNode)-[:${PROP}]->(n:TapestryNode {tapestryKey: $key})
+     WHERE ${KINDED('n')} AND ${KINDED('p')}
+     RETURN DISTINCT p.tapestryKey AS parentKey, n.tapestryKey AS setKey
+     ${TAIL}`,
     { key: scope.key },
   );
-  if (!rows.length) return [];
-  const { key, parents, sets } = rows[0];
-  return links([
-    ...(Array.isArray(parents) ? parents : []).map((parentKey) => ({ parentKey, setKey: key })),
-    ...(Array.isArray(sets) ? sets : []).map((setKey) => ({ parentKey: key, setKey })),
-  ]);
+  const outOf = await read(
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[:${PROP}]->(s:TapestryNode)
+     WHERE ${KINDED('n')} AND ${KINDED('s')}
+     RETURN DISTINCT n.tapestryKey AS parentKey, s.tapestryKey AS setKey
+     ${TAIL}`,
+    { key: scope.key },
+  );
+  return ceilingOf(once([...into, ...outOf]), links);
 }
 
 /** A finding about the link from `parentNode` to `setNode` on a loop, whose chain from the set down to the parent is `path`. */
