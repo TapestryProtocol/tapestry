@@ -11,7 +11,7 @@
 ## 0. Where we paused — read this first
 
 - **Settled:** ten decisions for the core (§3, C1–C10) and six for the research half (§4, R1–R6).
-- **Not started (as of 2026-12-04):** nothing here is built. Seven of the core's ten decisions are ratified: C3, C10, C4, C5 and C6, then C1 and C2 (the "Partly ratified" line above). §5 lists the decisions, BIBLE sections and glossary entries the design changes.
+- **Not started (as of 2026-12-04):** nothing here is built. Seven of the core's ten decisions are ratified: C3, C10, C4, C5 and C6, then C1 and C2 (the "Partly ratified" line above). §5 lists the decisions, BIBLE sections and glossary entries the design changes, and ADR 0001's Decision 12 and ADR 0002's Decision 10 hold the glossary's worklists.
 - **Next:** story 3 of the epic `tapestry-lmdb-protocol` ratifies C7 to C9, with an ADR and then the BIBLE. The glossary follows in one pass after the third ADR. Loom proposal P-168 replaced P-161, the earlier proposal for the core half, and became decision task A10.54. The owner has not reviewed this document yet. §7 sketches what building the core takes.
 - **The deck is still moving.** It is the owner's working draft, and some of its slides were written before these decisions (§8). Where the deck and this document differ, this document has the later answer.
 
