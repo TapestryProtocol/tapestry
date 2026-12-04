@@ -419,3 +419,251 @@ The "On PASS" section above stands as it is: not applicable in this round.
 The verdict is unchanged. Blocking 1 now has six items: the four this round found, and *superset* and *core nodes graph*, which the check found. Blocking 2 stands, and the check found it too. Non-blocking 1 and 2 stand, and 3 to 6 are new, all optional.
 
 **CHANGES_REQUESTED**
+
+## Round 3 — 2026-12-04
+
+**Diff:** `git diff d1e3591ce..HEAD`: one commit, `f46e81847`. It revises Amendment 1 of ADR 0002 in place (its heading, its opening, part 1, one sentence of part 2, and part 9), and makes the three edits part 9 now adds: the handoff doc's Status block, the epic's line for story 2 and the story's line for the ADR. 4 files, all `.md`; 31 lines added, 14 removed. The whole change, `git diff 2dac868c1..HEAD`, is 12 files, all `.md`.
+**How it was done:** by a reviewer with no view of the session that wrote the change, or of the reviewers of rounds 1 and 2. Each fix is checked as a fresh claim and re-derived from the sources (roles/reviewer.md, step 10), round 2's asked wordings included. Claims about today are checked against `2dac868c1`. The owner's instance was read again on 2026-12-04, with GET requests only: the 64 glossary entries, his 7 concept graph rules, 6 graph rules, 2 tapestry protocol rules and the principle *tolerance*, the 19 relationship types, the set *relationship types for class thread validation* and its members, the concept *validation method* (its header and three elements), the 2 TIPs, the elements of *node type* and *validation tool type*, the summaries' 90 rows (84 concepts) and the neighbors of all 84 concept headers. By keyword: 207 other records, 77 free-standing sets and the names of 1,075 memory facts.
+**Line numbers** in this section are at HEAD, `f46e81847`. "ADR" alone is ADR tapestry-lmdb-protocol/0002. Its lines :1–388 are as rounds 1 and 2 cited them. Inside Amendment 1 (:390–452) they differ from round 2's.
+**Written by appending.** Rounds 1 and 2 above are as they were committed (`d1e3591ce`).
+
+### Quality gates (round 3, run by reviewer)
+
+- [x] `npm test`, on the clean tree at `f46e81847`, before this section was written. `npm run gate:status -- --label reviewer-r3-A10.54.b-f46e818`:
+  `20261204T194313Z-59238-79c6 [reviewer-r3-A10.54.b-f46e818] started 2026-12-04T19:43:13.836Z on f46e8184 — FAIL, exit 1, 9248 passed, 57 failed, 657 skipped, 499/499 suites; failed: router-stream-limit-on-connect, assistant-taggings-publish, assistant-relay-list-publish, operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr`
+  - **Before it started,** no `node test/test.js` process was running, and the laptop was on AC power, at 82%. No other run in the main checkout's or any worktree's `tmp/gate-runs/` overlaps it. The implementation's run, `20261204T192317Z-43676-5dcb`, ended at 19:41:39Z, and its alone run, `20261204T194159Z-58919-3a4f`, at 19:42:33Z.
+  - **Its record** says commit `f46e81847…`, `dirty: false`. It finished at 19:59:15Z, after 16 minutes. The power log has no sleep between start and end: the last one ended at 18:58:51Z. The battery was at 91% at the end.
+  - **Nine of the eleven failing suites are the environmental nine,** with 55 of the 57 failures: `router-stream-limit-on-connect` (`sed`: "invalid command code f") and the eight under `operations/export/` ("Cannot find package 'micromark'").
+  - **The other two are the live suites,** each failing one check, H1, a request to the local stack, which serves the main checkout and not this worktree: `assistant-taggings-publish` ("This operation was aborted") and `assistant-relay-list-publish` ("fetch failed"; the suite ran 599 seconds).
+  - **Alone, both pass.** `npm run gate:status -- --label reviewer-r3-A10.54.b-live-alone`: `20261204T200026Z-81598-54ab [reviewer-r3-A10.54.b-live-alone] started 2026-12-04T20:00:26.310Z on f46e8184 — PASS, exit 0, 53 passed, 0 failed, 0 skipped, 2/2 suites`.
+  - **So the gate shows no regression,** which is what docs mode asks of it (protocol-spec-workflow.md, "Docs-mode rules"). Round 2's second run (`20261204T183341Z-64300-dcae`, at `797859217`) failed the same nine and the taggings suite.
+- [x] `bash scripts/harness-lint.sh` before this section was written: `harness-lint: clean (0 violations)`, exit 0. After it was appended, lint reports one violation, L1 for this story: the review now reads as PASS and the story's status is still `Approved`. The session's flip to `Done` clears it. Its INFO and WAIVED lines are the same before and after.
+- [x] **CLAUDE.md, AGENTS.md and `scripts/harness-budgets.txt`:** `git diff 2dac868c1..HEAD` gives no line for any of them. CLAUDE.md is 190 of 190.
+- [x] **The BIBLE's headings and table of contents.** Round 3 changed no line of BIBLE.md. The base and HEAD have the same 190 headings, line for line, and no added or removed line of the BIBLE's diff from the base starts with `#`. The table of contents is as round 2 found it.
+- [x] **Docs only.** Round 3's 4 files and the whole change's 12 are each `.md`. Round 3's 31 added lines hold no secret-shaped string: no 64-character hex string, no `nsec1` or `ncryptsec`, no private-key block.
+- [x] **Cross-references.** The 6 relative links on round 3's added lines resolve.
+- [x] **Staging.** `git ls-remote origin refs/heads/staging` at 20:15Z gives `0b87cc21e`, as in rounds 1 and 2. The base is its ancestor, and `git merge-tree --write-tree HEAD 0b87cc21e` merges clean.
+- [ ] `npm run test:playwright`: not applicable. _Lint, typecheck and build not configured._
+
+### Round 2's findings, re-derived
+
+| Finding | The change | Re-derived against | Result |
+|---|---|---|---|
+| Blocking 1, six items missing from Decision 10 | Rows for *element*, *concept*, *superset* and *core nodes graph* (ADR:406–409); the set and the tapestry protocol rule in the second list (ADR:416, :418); fact 6's bullets (ADR:424–426) | The live entries, set and rule; Decisions 1, 4, 5 and 9 (ADR:148, :165, :176–180, :228); BIBLE §10's rule 1 (base `:482`); question 4 (ADR:257–261) | Resolved. Each of the six is in. Each row says what the decisions change and leaves the rest standing, and fact 6's bullets place each where round 2 asked. The list is now complete (next section) |
+| Blocking 2, the handoff doc's count | `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md:4`: "eight that ADR 0002 found (its Decision 11: seven at Architecture and one at review)"; part 9's third bullet (ADR:450) | Decision 11's "Found at Architecture", (a) to (g) (ADR:264–272); (h) (ADR:430); `BIBLE.md:2129–2147` | Resolved |
+| Non-blocking 1, *violation* | A row (ADR:405) | The live entry; Decision 7's table (ADR:196–198); ADR 0001's Decision 13 (d) (`:309`), "What an Expanded node's tapestryValue holds" | Resolved |
+| Non-blocking 2, the conjectures | A paragraph (ADR:420) and fact 6's first bullet (ADR:424) | The live *duality*, *graph context* and *fully reduced state*, and his rule *reducibility*; R1 in the handoff doc (base `:153`) | Resolved for the four round 2 named. A fifth statement of the conjecture, in *expanded*, is not named (optional A) |
+| Non-blocking 3, part 2's sentence | ADR:428: "The owner's instance has no such edge, and firmware no such type (fact 2)." | The neighbors of all 84 concept headers on his instance; `git grep` at the base for the three types under `firmware/` | Resolved. No header has an edge whose type has VALIDATION in its name, each has one `IS_THE_JSON_SCHEMA_FOR`, and firmware names none of the three |
+| Non-blocking 4, *primary property* and *property tree graph* | Rows (ADR:410–411) | The live entries; the *core nodes* row (ADR:246) | Resolved |
+| Non-blocking 5, the JPG and PNG types | A clause in ADR:415 | The two live types' descriptions; Decisions 1 and 6 | Resolved |
+| Non-blocking 6, the story's line for the ADR | Story `:204` | ADR:4 and the epic's `:21` | Resolved |
+
+### Decision 10's list, against the owner's instance
+
+- **The glossary.** All 64 entries were read in full: the 55 of *tapestry glossary entry* and the 9 of "core tapestry protocol glossary entries". No node read today is newer than his tapestry protocol rule *validation*, made 2026-12-04T03:34:21Z, which round 2 read too.
+  - **22 are in Decision 10's table:** the accepted text's 12 and the amendment's 10.
+  - **2 more, *duality* and *graph context*,** are in the conjectures paragraph (ADR:420), with *fully reduced state*'s paragraph on the Tapestry Graph Conjecture.
+  - **The other 40 need no change from this ADR.** A script found every place in them where "every", "each" or "all" comes before node, element or concept, and every mention of JSON Schema, validation, tapestry JSON, the word-wrapper, word types or core nodes. Each place it found was read: each speaks of Words, of today's firmware, of BIBLE §10 as it stands, or of the research half, such as *reduced*'s validator function, which is the rule *validation*'s and which Decision 10 leaves to the research half (ADR:250).
+- **The rest of his instance.**
+  - **His rules and principle.** Of the 7 concept graph rules, *validation* is in the accepted text and *reducibility* in the conjectures paragraph. Of the 2 tapestry protocol rules, *validation* is in the amendment, and *no-orphaned-nodes* says only that every node ends a class thread. The other five concept graph rules, the 6 graph rules and *tolerance* say nothing that Decisions 4 to 7 change.
+  - **The 19 relationship types.** The generic type and its JPG and PNG siblings are in the amendment. No other type speaks of validation. Their set is in the amendment too (optional B).
+  - **The concept *validation method*,** its header and three elements: in the accepted text and the amendment.
+  - **The concept headers.** The summaries list 90 rows for 84 concepts. The headers of `word`, `image` and `json schema` carry firmware's descriptions (base `firmware/versions/v1.0.0/concepts/*/concept-header.json`). The ADR gives `word`'s and `image`'s to the build (ADR:38, :306), and `json schema`'s, "A JSON Schema that validates word-based concept elements.", agrees with Decision 1.
+  - **The 2 TIPs.** TIP-0.1.0's "a node could represent data files in other formats" agrees with C1.
+  - **By keyword,** the 207 other records (rulings, workstreams, projects, roles, tapestries, NIPs, harness files, graph types and JSON data types), the 77 free-standing sets and the names of the 1,075 memory facts hold no other statement that a validation node judges only the tapestry value, that every node has a Word's JSON, or that every concept has a JSON Schema. The set *relationship types for core nodes* already says "core nodes of word-type concepts".
+- **So Decision 10's list, with the amendment, now holds every glossary entry and every other item on his instance that says what Decisions 4 to 7 change.** Two smaller points of completeness remain (optional A and B). Neither is an entry or an item left off the list. The independent check corrects this judgment: see "Round 3: independent check" below.
+
+### Amendment 1, revised, as a set of claims
+
+It has no acceptance from the owner yet, as ADR:4 and ADR:392 say. Round 3's changes to the ADR are all at :390 and below. Above the amendment, the ADR is as he accepted it at `ff2f44de4`, but for the Date line: `git diff ff2f44de4..HEAD` has one hunk at :4, and then the amendment.
+
+| Part | Checked | Sound? |
+|---|---|---|
+| Heading and opening (ADR:390–394) | Round 1's findings (one blocking, seven non-blocking) and round 2's final verdict (two blocking, six non-blocking), above; `git diff ff2f44de4..HEAD` | Sound. "the list still short, the handoff doc's count of open points behind, and six smaller points" are round 2's eight |
+| 1, the worklist (ADR:396–426) | Each row and item against the live entry, type, set, header or rule it names, and against the decisions it cites. Its counts: ten entries (round 1's three, round 2's seven) and four items (round 1's two, round 2's two) | Sound, and complete (above). Optional A and B touch its conjectures paragraph and its line for the set |
+| 2, the edge that names no method (ADR:428–432) | Its revised sentence, against the scan of the 84 headers and the base's `firmware/` | Sound |
+| 3 to 8 (ADR:434–444) | Unchanged since round 2, which found each sound. Their quotations and citations were checked again (below) | Sound |
+| 9, the edits (ADR:446–452) | The whole change's diff (below) | Sound: each edit is made, and nothing beyond |
+
+**Quotations and citations, counted.**
+
+- **The amendment holds 45 quoted strings, 44 of them distinct,** extracted by script. 43 are found word for word in the source each names, once markdown links, emphasis, quote marks and spacing are evened out, and each was then read in place. The sources: the ADR above the amendment, the BIBLE at HEAD, this review's rounds 1 and 2, and the owner's glossary entries, relationship types, set, rules and *validation method* header as they read today. The 44th, "Fix all eight", given twice, is the owner's reply at the review gates, which no file holds.
+- **Its 5 `file:line` citations** hold at `2dac868c1`, and the files are unchanged at HEAD: `src/api/io.js:411–412` and `:545–550`; `BIBLE.md:230–233`; `test/word-elements-fit-the-installed-word-schema.test.js:235` and `:239`.
+- **Its references to other records** land where they say: BIBLE §10's rule 1, "Every concept MUST have a Superset" (base `:482`); the handoff doc's §4, whose R1 names the Tapestry Graph Conjecture as the question behind it (base `:153`); and ADR 0001's Decision 13 (d) (`:309`).
+- **Its references inside the ADR** each land on the line that says what they are cited for. Round 2 checked the old ones. The new ones are Decision 1's "Every node is still an element of a concept" (ADR:148), Decision 4 (:165), Decision 5 (:176–180), Decisions 6 and 7 (:182–202), Decision 9's "no word types to hold" (:228), Decision 10's row for the rule's second example (:250), and question 4 (:257–261).
+- **Round 3's other added lines** (the handoff doc's `:4`, the epic's `:21` and the story's `:204`) quote nothing and cite no line.
+
+### The owner's tapestry protocol rule *validation* (ADR:418)
+
+- **The row quotes both sentences word for word,** as the rule reads today (`39999:<owner>:validation-2ff08e23`; its links read as their text). The rule was made at 03:34:21Z on 2026-12-04, and the commit that records his acceptance of the ADR is of 13:09:30Z that day (`ff2f44de4`). So "made on 2026-12-04, hours before he accepted this ADR" holds, and so does "He wrote it after C2", which is of 2026-11-30 (the handoff doc's §3).
+- **It is worded as an open reading for him.** Its last sentence, "He wrote it after C2, so this reading is his to confirm or change when he accepts this amendment.", puts round 2's open question to him, at the gate where he decides on the amendment. Like Decision 10's other rows, it says what the glossary pass would make the sentence say, and it settles nothing in his place.
+- **It agrees with Decisions 6 and 7.**
+  - His first sentence speaks of "the class thread element node" and "the formatting rules spelled out in the validation node": the whole node, and the format, which Decision 1 has the method give. The row leaves it standing, which is right.
+  - His second says what the first "means" for the implementation: the tapestryValue "should validate against its validation node or nodes". Read as the whole of what the first means, it is the narrowing Decision 6 replaces (ADR:184: "should not be limited to the tapestryValue of the element"). The row widens it to the element's whole node, "as its state requires": Decision 6 for the whole node, and Decision 7 for what each state asks, such as the marked properties of an Expanded Word.
+  - His list of formats, "JSON, PNG, mp4, etc", agrees with Decision 1, by which a tapestryValue need not be JSON.
+- **It agrees with the row for his concept graph rule *validation*** (ADR:250), which widens that rule's summary to "each node, as a whole (Decision 6)". The new row says "as for his concept graph rule *validation*", and adds Decision 7. The two read the same way. The older row doesn't add "as its state requires", as the accepted text's rows for *validation node* (ADR:236) and *expanded* (ADR:242) do in their words. So the two rows say it differently, and don't disagree.
+- **If he means his second sentence to stand for the implementation,** it conflicts with Decision 6, which he accepted. That is his to settle, and the row is worded so that he can.
+
+### The amendment against the rest
+
+- **Inside the decisions.** Round 3 adds rows to a worklist and items to a list, and rewords one sentence of part 2 so that it says less. No rule changes. Nothing Decision 11 holds open is settled: four rows and one item name question 4 as open, the *violation* row cites ADR 0001's 13 (d) as open, and (h) is as round 2 found it.
+- **The count of open points agrees everywhere.** Decision 11's "Found at Architecture" has (a) to (g) (ADR:264–272). Part 2 adds (h) and reads the Consequences' "seven points found at Architecture" (ADR:308) as eight (ADR:432). `BIBLE.md:2129–2147` lists them all, with ADR 0001's. The handoff doc's `:4` now counts "eight that ADR 0002 found (its Decision 11: seven at Architecture and one at review)".
+- **§21's rows** for *validation node* (`BIBLE.md:1774`) and *Word* (`:1776`) say that the validation node gives the format. Neither says that every edge names a method, so both agree with part 2's revised sentence and with (h).
+- **The story** is unchanged but for `:204`. AC-6 is now met (story:88–91): the ADR lists the glossary entries this decision changes and what each must then say, and names what on the owner's instance says the same (Decision 10, and part 1). The other criteria stand as round 1 found them.
+- **The epic's `:21`** says the story is in review and the amendment waits for the owner's acceptance. Both hold until the session's bookkeeping (On PASS, below).
+- **OPEN.md row 137** (`OPEN.md:170`) is unchanged in round 3. Its note gives Decision 4's answer to (a), and part 6 reads note 5 to agree with it.
+- **One older line of the handoff doc** says less than the ADRs now do (optional D).
+
+### The docs against the amendment's part 9
+
+- **Each edit it lists is made.**
+  - BIBLE §29: `BIBLE.md:2024`, "names its method, when it names one, and the method gives the format", and `:2147`, the line for (h). Both were made in round 2. Round 3 changed no line of the BIBLE.
+  - OPEN.md row 137: `OPEN.md:170`, made in round 2.
+  - The handoff doc: `:4`, made in round 3 (blocking 2, above).
+  - The epic: `:21`, in rounds 2 and 3.
+  - The story: `:204`, made in round 3.
+- **Beyond its list,** nothing in round 3. Its four files are the ADR (hunks at :390 and below), the handoff doc (one line), the epic (one line) and the story (one line). ADR:4, which the opening names, is round 2's.
+
+### Round-3 findings
+
+**Blocking**
+
+None.
+
+**Non-blocking**
+
+All four are optional. A and B are in the amendment, which can still change in place until the owner accepts it. C is in the accepted text, so a line in the amendment would carry it. D is in the handoff doc. Each would make the record say more exactly what the glossary pass has to change or leave.
+
+- **A. ADR:420 and :424: the conjectures leave out *expanded*'s.**
+  - The glossary's *expanded*, in its paragraph "Expanding again", says: "The Tapestry Graph Conjecture asks the larger question: whether a fully normalized graph, once reduced, together with a small installation file, is enough to rebuild every node's tapestry JSON."
+  - It is the same conjecture as *fully reduced state*'s paragraph, which ADR:420 names. *expanded* has a row in the accepted text (ADR:242), which speaks only of its "In an expanded graph, a validation node checks the element's tapestry value". So nothing tells the glossary pass that this sentence is the research half's to restate, as the paragraph says of the others.
+  - Round 2's non-blocking 2 missed it too.
+  - Fix: name it in ADR:420 and in fact 6's first bullet (ADR:424).
+- **B. ADR:416: the set holds four types, and the line names three.**
+  - The line: "which holds the relationship type above and its siblings for JPG and PNG". Read live, the set's `HAS_ELEMENT` edges go to four relationship types: firmware's *JSON Schema*, whose alias is `IS_THE_JSON_SCHEMA_FOR`, and the generic, JPG and PNG types.
+  - The glossary's *class thread validation* says "With firmware's, they make up the set", and his concept graph rule *validation* says "On this instance the four make up the set".
+  - The line isn't false, since it doesn't say "only", but a reader would count three.
+  - Fix: "which holds firmware's `IS_THE_JSON_SCHEMA_FOR`, the relationship type above, and its siblings for JPG and PNG".
+- **C. ADR:239 and :250, in the accepted text: two rows reach only one statement of what they name.**
+  - **The *validation thread* row** (ADR:239) says "Its statement of the rule speaks of the element, as a whole." The entry states the rule a second time: its paragraph "An element can end several" ends "and its tapestry value must validate against each." The row doesn't reach that sentence.
+  - **The row for his concept graph rule *validation*** (ADR:250). The rule's discussion says, as its summary does, "and its tapestry value must validate against each". Its Example 1 says "The element validates if and only if its JSON validates against the JSON schema.", and fact 6 (ADR:53) lists that example among the statements that a validation node judges the tapestry value. The row says only that the example "speaks of a concept graph that isn't fully reduced, not of ADR 0001's Expanded state".
+  - Under Decision 7 (ADR:196–198), and rule 7 as Decision 9 has it (ADR:226), an Expanded Word is judged by its marked properties with its tapestryValue. So the example's "if and only if its JSON validates" becomes the node, as its state requires, which is how the amendment's *violation* row reads its entry (ADR:405).
+  - Rounds 1 and 2 passed over both.
+  - Fix: a line in part 1 that gives each row its whole reach. The accepted rows stay as they are.
+- **D. `docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md:14`: "§5 lists the decisions, BIBLE sections and glossary entries the design changes."**
+  - §5's "Glossary entries to revise" (`:207–213`) lists eight entries. The worklists the glossary pass is to use are ADR 0001's Decision 12 and ADR 0002's Decision 10, and ADR 0002's alone has 22 rows with the amendment.
+  - The sentence was there at the base. This change edited its line (the date and the count of ratified decisions) and kept it.
+  - The epic's `:27` already points the glossary pass at "The entries of the owner's glossary that the three ADRs change", so a reader of the epic is not misled.
+  - Fix: one clause, such as "and ADR 0001's Decision 12 and ADR 0002's Decision 10 hold the glossary's worklists".
+
+**Harness friction**
+
+None new. The two live suites failed in the full gate and passed alone. That they go to a stack serving the main checkout is the open `ledger/2026-09-20-live-tier-fails-on-stale-stack`.
+
+### What rests on the owner's acceptance
+
+This verdict is for the docs as they stand. It is not his acceptance of Amendment 1, which ADR:4 says he has not given.
+
+- **Three lines outside the ADR rest on part 2, and change back if he declines it:** `BIBLE.md:2024`, "names its method, when it names one", and `:2147`, point (h), as round 2 found; and now the handoff doc's `:4`, whose count of eight takes in (h).
+- **The row for his tapestry protocol rule (ADR:418)** asks him to confirm or change its reading. No line outside the ADR rests on it.
+- **These lines say the amendment waits:** ADR:4; ADR:392, twice; ADR:418's last sentence; ADR:452, part 9's line for the story; the epic's `:21`; and the story's `:204`. When he decides, ADR:4 changes, and with it ADR:392's sentence on what the Date line says. So do the epic's and the story's lines.
+- **OPEN.md:170 rests on the accepted text** (Decision 4), and stands either way.
+- **If the branch is merged before he decides,** the BIBLE and the handoff doc carry three lines on an amendment that is still waiting. The ADR, the epic and the story say so; the BIBLE and the handoff doc don't.
+
+### Not verified (round 3)
+
+- **The owner's words,** "Fix all eight" at both review gates, and that he has not accepted Amendment 1, which ADR:4 says.
+- **Whether he means the second sentence of his tapestry protocol rule *validation* to stand** for the implementation. The row puts it to him, and he has not answered.
+- **That the implementation read his instance with GET requests only,** as ADR:394 says. No node read today is newer than 03:34:21Z on 2026-12-04, which agrees, but doesn't show it.
+- **Anything on Loom.**
+- **The 207 other records, the sets nested under the 77 free-standing sets, and the 1,075 memory facts** were scanned by keyword or by name, not read in full.
+- **The merged tree's suites.** Staging's commit is not in this branch, and no run was made on a merge. The trial merge is clean.
+- **The shared notes of the session that started this review** were not read (their files were only listed), so that this section stays apart from the session that wrote the change.
+- **The independent check** was applied after this section was written: see "Round 3: independent check" below.
+
+### On PASS (same commit, applied by the session)
+
+- [ ] Story `**Status:**` flipped to `Done` in place. (the session applies this)
+- [ ] The epic's line for story 2 (`engineering-team/epics/tapestry-lmdb-protocol.md:21`) updated to say the story is done and the amendment still waits, as the session did for story 1 in `ebab024be`. (the session applies this)
+- [ ] Completion detection performed, with the result in the chat and never in this file. (the session applies this)
+
+## Round 3 verdict
+
+Round 2's two blocking findings are resolved, and its six smaller points are answered. Decision 10's list, with the amendment, now holds every glossary entry and every other item on the owner's instance that says what Decisions 4 to 7 change. The new row for his tapestry protocol rule *validation* is worded as an open reading for him, and agrees with Decisions 6 and 7 and with the row for his concept graph rule. The amendment stays inside the decisions, and the docs carry exactly the edits of its part 9. The gate shows no regression. Four non-blocking points remain, all optional.
+
+**PASS**
+
+### Round 3: independent check
+
+Applied (workflow 5, "Optional: an independent check before the commit"). A read-only checker worked apart from this round, with no sight of its section. It found round 3 committed, and says every quotation and added line it checked is the same, at the same line, at `f46e81847`. Each of its points was checked here against the sources: the base `2dac868c1`, HEAD `f46e81847`, the owner's instance by GET only, and one GET of staging's summaries. Above, two lines are changed, each to point here: the "Not verified" line on this check, and the closing judgment of "Decision 10's list, against the owner's instance". Where this block differs from the text above, this block replaces it.
+
+- **It found nothing it would block on,** and none of its points blocks once checked here.
+- **Two of its points are this round's own:** its 3a is optional B, and its 3b and 5b are optional A.
+- **Its 5g is this round's "What rests on the owner's acceptance".** It names four of the lines that say the amendment waits: ADR:4, ADR:392, the epic's `:21` and the story's `:204`. That section names those, ADR:392 a second time, ADR:418 and ADR:452.
+- **It raised five points this section lacked, and all five hold,** three of them as weaker or borderline cases. They are optional C (widened), E, F and G below.
+- **Its note on OPEN.md row 137** holds and asks for nothing (point 9 below).
+- **It never saw this section,** so this section's own counts, line numbers and attributions have no second reader.
+
+**Its counts, and what was checked here.**
+
+- **Amendment 1:** 45 quotations, 43 holding, and "Fix all eight", twice, not verifiable; 5 `file:line` citations, all holding. That is this round's count.
+- **The rest:** the whole ADR, 142 quotations (97 in the accepted text) and 24 citations (21 distinct); the story, 51 and 11; the BIBLE's added lines, 20 quotations; OPEN.md row 137, 3 and 2. Round 3 didn't recount these. Round 2 and its check did, and in round 3 only the amendment and one line each of the story, the epic and the handoff doc changed, none of those lines a quotation.
+- **Its support for part 2's sentence,** read here at the base. The neighbors route (`src/api/concept-graph/index.js:222`; `handleNeighbors`, `:107`) runs `MATCH (n {uuid: $handle})-[r]-(neighbor) WHERE NOT neighbor:NostrEventTag` (`:111–112`): every relationship type, both directions, no limit, and only tag nodes left out. So a header's neighbors show any edge a validation node has to it. Firmware v1.0.0 has 14 relationship types (`firmware/versions/v1.0.0/concepts/relationship-type/elements/`), and none is one of the three.
+- **Staging's summaries,** read here by GET on 2026-12-04: `word` 507, `json-schema` 46, `validation-tool` 46, `validation-tool-type` 2, `node-type` 2, `image`, `image-type` and `image-validation-script` 0 each, `graph-rule` 12. They agree with fact 2 (ADR:40).
+- **What it couldn't verify.** The owner's gate replies and ADR:394's claim about how the instance was read are in this round's "Not verified". Loom's title for the subtask (story:163) is "Anything on Loom" there. NosFabrica/protocols' CONCEPTS.md (ADR:388, story:184) was read in round 1 through `gh api` (this file's line 81), and wasn't read again.
+
+**Its points, one by one.**
+
+1. **3a, the set's members** (ADR:416). Holds. It is optional B.
+2. **3b and 5b, *expanded*'s conjecture** (ADR:420, :424). Holds. It is optional A.
+3. **5a, the glossary's *key*.** Holds.
+   - Its definition ends: "The primary property's `key` becomes the top-level property name in an element's JSON." That is the claim the *primary property* row reads (ADR:410): a Word's JSON, through one of the core nodes, which only a concept whose elements are Words has.
+   - It is of the kind of round 2's non-blocking 4, so optional.
+   - Round 2's section and this one each read the entry in full and listed it among those that need no change. This round's scan had no term for "JSON" alone.
+4. **5c, *violation*'s second paragraph.** Holds, as a weaker case.
+   - "The rules are judged as one concept graph holds them, down to each concept's JSON schema." reads every concept as having one, which Decision 5 changes. Its point is whose schema counts, so "each concept that has one" keeps it.
+   - The *violation* row (ADR:405) reaches only the first paragraph. It joins optional C.
+5. **5d, the glossary's *name*.** Holds, as a weaker case.
+   - "Lives in the `word` section." Only a Word's JSON has that section (Decision 4). The entry is tapestry-cli's account of a Word's fields, so it reads as a Word's.
+   - ADR 0001's point 13 (c), which of `name` and `word.name` counts on an Expanded node (ADR 0001:308), touches the same sentence. It joins *key* in optional E.
+6. **5e, firmware's *word wrapper* header.** Holds.
+   - Its description is the same on the owner's instance, read live, as at the base (`firmware/versions/v1.0.0/concepts/word-wrapper/concept-header.json:9`). It ends: "Element data outside firmware uses the concept's camelCase key (e.g., 'dog') as its namespace." That is *primary property*'s claim, for element data in a Word's JSON.
+   - The ADR's Consequences give the build only `word`'s and `image`'s descriptions (ADR:306, :310). Optional F.
+   - It also corrects this section's bullet on the concept headers, which named only `word`, `image` and `json schema`.
+7. **5f, his concept graph rule *reducibility*.** Holds, in ADR 0001's area more than this ADR's.
+   - "A field copied onto an element's node, for example, is made again from the element's JSON" holds for a Packed node, whose properties are copies (Decision 7, ADR:196). On an Expanded node the marked property is the copy that counts (ADR:197; ADR 0001, Decision 5), so reducing would have to move it into the tapestry value, not drop it.
+   - No worklist names the sentence. ADR 0001's Decision 12 holds *tapestry value*, *expanded* and *duality* (ADR 0001:285–293), its Consequences cover firmware's *neo4j property* (ADR 0001:347), and ADR:420 names *reducibility* only for its conjecture. Optional G.
+8. **5g, what waits on the owner.** Holds, as above.
+9. **Its note on OPEN.md row 137.** Holds, and asks for nothing.
+   - The row cites `src/lib/derivers/word.js:43–44`, which is `nodeRef` at the base. The citation is in the row's text from before this change.
+   - The row's own note of 2026-12-01, also at the base, says "The deriver's lines cited above are `src/lib/derivers/word.js:62–63` today." Those lines hold.
+
+**What this changes above.**
+
+- **"Decision 10's list, against the owner's instance."** Of the 40 entries outside the table and the conjectures paragraph, 38 need no change. *key*, and more weakly *name*, are optional E. Among the concept headers, *word wrapper*'s is a fourth with firmware's text (optional F).
+- **That section's closing judgment, as it now stands:** Decision 10's list, with the amendment, holds every glossary entry and every other item on the owner's instance that makes the kind of claim round 2 blocked on, about every node, every element or every concept. Of the weaker kind, round 2's non-blocking 4, two entries and a firmware header are not on it (E and F). Some sentences of entries and rules that are on it are not reached by their rows (C and G).
+
+**The non-blocking points, as they now stand.** All seven are optional. A, B and D are as written above.
+
+- **C. Rows that reach only one statement of what they name:** ADR:239 (*validation thread*) and ADR:250 (his concept graph rule *validation*), as above, and now ADR:405, *violation*, whose second paragraph's "down to each concept's JSON schema" its row doesn't reach. Fix: one line in part 1 that gives each row its whole reach.
+- **E. Two glossary entries of round 2's non-blocking 4 kind:** *key*'s "The primary property's `key` becomes the top-level property name in an element's JSON.", and, weaker, *name*'s "Lives in the `word` section." Fix: a row for each in part 1, as for *primary property* (ADR:410). Each sentence is a Word's, and for *name* what counts on an Expanded node is ADR 0001's point 13 (c).
+- **F. Firmware's *word wrapper* header,** on the owner's instance as in firmware: "Element data outside firmware uses the concept's camelCase key (e.g., 'dog') as its namespace." Fix: through the amendment, add `word-wrapper`'s description to the build's firmware line (ADR:306) and to the reinstall line (ADR:310), beside `word`'s and `image`'s.
+- **G. His rule *reducibility*'s copied field.** Fix: a clause beside the conjectures paragraph (ADR:420) saying the sentence holds for a Packed node, and that on an Expanded node the property counts (Decision 7; ADR 0001, Decision 5). Or leave it to the glossary pass, which works from all three ADRs.
+
+**If any of these is taken,** the amendment changes again in place. Its opening (ADR:392) and part 1's counts (ADR:396, :398, :413) change with it, and so does fact 6's list where a new entry belongs (ADR:424–426).
+
+**Harness friction:** none new. The check found five things this round had passed over, four of them in text round 2 had read too. That is what the story's second reader is for (story:102).
+
+The "On PASS" items above stand, unticked, for the session.
+
+## Round 3 verdict, after the independent check
+
+The verdict is unchanged. Nothing blocks. The check found this round's two points on the amendment (A and B), and five points of its own, all of which hold, three as weaker or borderline cases. Seven non-blocking points stand, A to G, all optional: four are about the glossary's worklist (A, B, C and E), one about the build's firmware line (F), one about a rule's sentence in ADR 0001's area (G), and one about an older line of the handoff doc (D).
+
+**PASS**
+
+### On PASS, applied by the session (2026-12-04)
+
+- [x] Story `**Status:**` flipped to `Done` in place, in this review's commit.
+- [x] The epic's line for story 2 (`engineering-team/epics/tapestry-lmdb-protocol.md:21`) says the story is done and reaches staging with its PR, and that Amendment 1 waits for the owner's acceptance.
+- [x] Completion detection performed. Its result is in the chat, and not in this file.

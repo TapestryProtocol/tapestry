@@ -1,6 +1,6 @@
 # Story 2: Ratify what a Word is, and what a validation node judges
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-03
 **Type:** Doc
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
