@@ -2021,7 +2021,7 @@ Separate from strfry's internal LMDB event store (§4), the control panel keeps 
 
 **What a Word is.** A node is a Word if and only if its validation node is a JSON Schema. A validation node gives the format of an element's tapestryValue, so a tapestryValue need not be JSON: it can be a JPEG, a video, a CSV or any other file. A node whose tapestryValue is a file is not a Word. It is still an element of a concept, as a Word is: a JPEG is an element of a concept whose validation node checks JPEGs.
 
-- **A validation node** is the node a validation thread starts from. The type of the edge that joins it to its concept's header names its method, and the method gives the format. A JSON Schema, joined by `IS_THE_JSON_SCHEMA_FOR`, gives JSON.
+- **A validation node** is the node a validation thread starts from. The type of the edge that joins it to its concept's header names its method, when it names one, and the method gives the format. A JSON Schema, joined by `IS_THE_JSON_SCHEMA_FOR`, gives JSON.
 - **A node has one format.** An element has a validation node from each concept whose class thread reaches it, so most elements have several. A node is a Word when its validation nodes are JSON Schemas. A node whose validation nodes give two formats can't be valid, since its one tapestryValue would have to fit each of them.
 - **A node that no concept reaches is not a Word,** whatever it holds, since no validation node gives it a format. That is so of a tag or a change entry, which is part of a letter or of the history and not an element, and of a person node, a placeholder or an item imported before its concept, while no concept reaches it. Each becomes a Word when a concept whose validation node is a JSON Schema reaches it.
 - **Only a Word has a tapestryJson.** The tapestryValueJson and the tapestryCacheJson are a Word's. A node that isn't a Word has a tapestryValue in its own format, and no tapestryJson. A Word owes the cache table its tapestryCacheJson: every Word has one, and that is the default the exceptions may relax (ADR graph-operations-first-slice/0020a, Decisions 2 and 4). A node that isn't a Word owes the cache table no JSON, and the derive step builds none for it.
@@ -2144,6 +2144,7 @@ Not yet decided. Each is the owner's to answer (ADR tapestry-lmdb-protocol/0001,
 - **The states of a node that isn't a Word,** since Packed and Expanded are about a JSON and its properties.
 - **Labels:** whether a Word, or a concept, is a Neo4j label.
 - **A node whose validation nodes give two formats:** whether it counts as a Word until it is reconciled, and what reports it.
+- **A validation node whose edge names no method,** such as one joined by the owner's generic `IS_THE_VALIDATION_NODE_FOR`: what format it gives, and so whether the elements it judges are Words.
 
 How a node points at a value in the LMDB is ratified separately, in story 3 of the epic `tapestry-lmdb-protocol`.
 

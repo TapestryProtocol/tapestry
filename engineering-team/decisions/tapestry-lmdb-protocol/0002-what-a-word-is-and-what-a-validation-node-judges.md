@@ -1,7 +1,7 @@
 # ADR 0002: A node is a Word if and only if its validation node is a JSON Schema, and a validation node judges the element's whole node
 
 **Status:** Accepted
-**Date:** 2026-12-04 (accepted by the owner at the architecture gate that day)
+**Date:** 2026-12-04 (accepted by the owner at the architecture gate that day; Amendment 1, at the end of this file, of the same day, does not have his acceptance yet)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54, subtask A10.54.b. This is the second of the three ADRs that answer A10.54.
@@ -386,3 +386,50 @@ Story 2's line names this ADR and its state.
 - **An answer to any open question** (Decision 11).
 - **`protocols/`:** the letter of a node that isn't a Word.
 - **NosFabrica/protocols' CONCEPTS.md,** which defines neither Word nor validation node.
+
+## Amendment 1 (2026-12-04, after review round 1) — the glossary's worklist completed, an eighth open point, and smaller corrections
+
+Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)) found the list of glossary entries in Decision 10 incomplete, and seven smaller points. The owner chose to take all eight ("Fix all eight"). The text above stays as he accepted it, but for one line of its header: the Date line now says that this amendment awaits his acceptance. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was.
+
+No decision changes direction, and no rule changes. Part 1 completes Decision 10's worklist, part 2 adds a point to Decision 11, and the rest corrects facts and wording. The owner's instance was read again for it on 2026-12-04, with GET requests only. Nothing on it changes. File and line references are from `2dac868c1`, as above.
+
+**1. Decision 10 and fact 6: what the glossary story changes.** "These are the entries this decision changes" missed three glossary entries, and the list of what isn't a glossary entry missed two items. Each states what Decision 5 or 6 changes.
+
+Decision 10's table gains three rows:
+
+| Entry | What it must then say |
+|---|---|
+| *concept graph* | Its fifth criterion of validity, "the tapestry value of every node validating against each of its validation nodes", becomes every node, as a whole (Decision 6). Its alternate definition calls a concept's own concept graph "One of the eight core nodes every concept has". That becomes every concept whose elements are Words (Decision 5), and what another concept has is question 4. |
+| *knowledge graph* | It says a knowledge graph doesn't have "to have its nodes' tapestry values validate against their validation nodes". That becomes its nodes, as whole nodes (Decision 6). |
+| *fully reduced state* | Its "In the owner's model of 2026-11-20, an element's tapestry value is what its validation nodes judge, for a word its tapestry JSON." is dated, and may stand as the record of that model. A line after it says that since this ADR a validation node judges the element's whole node, as its state requires (Decisions 6 and 7). |
+
+The list of what is on the same instance and isn't a glossary entry gains two:
+
+- **The relationship type *class thread validation*,** whose alias is `IS_THE_VALIDATION_NODE_FOR`. Its description, "the tapestry value of each element at the end of the concept's class threads must validate against the node", becomes each element, as a whole node (Decision 6). Its "It names no validation method, for a node whose method is left unspecified." stands, and is part 2's open point. Its siblings for JPG and PNG say what format the tapestry value must have, which Decision 1 keeps.
+- **The header of the concept *validation method*.** Its description, "A way of checking a node's tapestry value against a validation node, …", becomes a way of checking a node, as a whole, as the table's row for the entry *validation method* has it. Its examples, and "each named by the relationship type that joins a validation node to a concept header", stand.
+
+Fact 6's bullet "A validation node judges the tapestry value" gains the glossary's *concept graph* and *knowledge graph*, and *fully reduced state* as the owner's model of 2026-11-20. On the same instance, the relationship type *class thread validation* and the header of the concept *validation method* say it too.
+
+**2. Decision 1: an edge type that names no method.** Decision 1 says that the type of the edge joining a validation node to the concept's header "names its method, and the method gives the format", and BIBLE §29 says the same. The owner's generic `IS_THE_VALIDATION_NODE_FOR` "names no method" (fact 1). Read: it names its method, when it names one. For a validation node joined by the generic type, the edge names no method, so Decision 1 doesn't say what format the node gives, nor whether the elements it judges are Words. No instance has such an edge (fact 2). Decision 11 gains a point, found at review, for the owner:
+
+- **(h) A validation node whose edge names no method,** such as one joined by the generic type: what format it gives, and so whether the elements it judges are Words.
+
+So the Consequences' "seven points found at Architecture" are eight, the eighth found at review.
+
+**3. Decision 11 (f): labels.** "No settled decision makes Word, or a concept, a Neo4j label, and none is one today (BIBLE §6)." The second half is false for a concept. Read: Word is no Neo4j label today. Firmware's `word` names the label `Word` and doesn't ask for it: its `x-tapestry.neo4j.nodeLabelRequired` is false. Seventeen firmware concepts do ask for theirs, which each names in `oLabels.singular`, such as `JSONSchema`, `Property`, `Set` and `Superset`. An import sets it on each element it wires to such a concept (`src/api/io.js:411–412`, `:545–550`), and BIBLE §6 lists those four as derived labels (BIBLE.md:230–233). Whether the model makes Word, or a concept, a Neo4j label stays open, as (f) asks. BIBLE §29's line for it asks only that, and stands.
+
+**4. Fact 2: the test's relationship type.** Fact 2 says "No code or firmware in this repo names one", and calls the test's type "a made-up relationship type". The test names one, and the type is the owner's. Read: no file under `src/`, `ui/src/` or `firmware/` names one of the three. A test reproduces the owner's generic type, as its comment says (`test/word-elements-fit-the-installed-word-schema.test.js:235`), with his alias, `IS_THE_VALIDATION_NODE_FOR`, and his title, `nodeFromType`, `nodeToType` and `category` (`:239`).
+
+**5. Decision 8: §16's line.** Its clause "every node built with JSON is a Word" contradicts Decision 3, by which an item imported before its concept is not a Word, and fact 5, by which the derive step gives a Word's JSON by label, whatever reaches the node. Read: BIBLE §16's line records what was built, and stays.
+
+**6. Decision 4 and Implementation note 5: part (a) of OPEN.md row 137.** Decision 4 answers (a) for a Word: "a Word's, by default. The exceptions stay open." Note 5 says "(a), (b) and the rest of (c) stay open". Read: (a)'s exceptions, (b) and the rest of (c) stay open. Row 137's note says so.
+
+**7. Marks.** "How to read the decisions" says each statement is marked, and some carry none. In Decision 4 they are its readings of ADR 0020a's Decision 4, of what a node owes the cache table and of OPEN.md row 137's parts. Others are in other decisions, such as what Decisions 8 to 10 say each record, rule and entry must say. None is in the owner's own words: where his words are given, they are quoted, and marked **Owner** or with their source, such as his glossary. So read every unmarked statement of Decisions 1 to 10 as **Drafting,** except a fact given with its source. Where the handoff doc doesn't hold it, it is new at Architecture.
+
+**8. Fact 6: the search.** It "found the lines above and two more", which reads as if it found nothing else. Read: it found the lines above, the two more it names, whose fate Implementation note 2 gives, and others that need no change. Review round 1 lists the lines a wider search finds, under "The search for statements that say the opposite": none needs a change beyond what this ADR names.
+
+**9. The Implementation notes gain these edits.** All are docs.
+
+- **BIBLE §29:** the bullet on a validation node says the edge's type names its method "when it names one", and "Deliberately open" gains a line for part 2's point (h).
+- **OPEN.md row 137:** its note of 2026-12-04 says (a) is answered for a Word, by default, and its exceptions stay open (part 6).
+- **The epic:** story 2's line says where the story stands.
