@@ -769,8 +769,9 @@ function leftOutOf(loaded, book) {
 /**
  * rules check over the firmware's own nodes, the target's nodes the graph holds (Decision 10, as Amendment 4 narrows
  * it), in a transaction of its own, so that its reads see one state of the graph → { findings, rules, judged, first,
- * more, leftOut }: the findings on those nodes alone, judged the number of them some rule judged, and leftOut each rule
- * with a scan that it didn't run, with why. It runs SEED_RULES and no other rule. Each rule lists each node's items as a
+ * more, leftOut }: the findings over those nodes alone, as a check of each node gives them (one may be about a link
+ * of the node, or name concepts beside it), judged the number of them some rule judged, and leftOut each rule with a
+ * scan that it didn't run, with why. It runs SEED_RULES and no other rule. Each rule lists each node's items as a
  * check over that node would, and judges them all in one call (_rules.js's judgeNodes). It reports and undoes nothing.
  */
 async function rulesCheck(target) {

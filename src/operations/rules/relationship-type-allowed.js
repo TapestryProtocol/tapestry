@@ -16,6 +16,8 @@
  *
  * As a check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5), its scan lists
  * the types in use, one item { type } for each, with no from or to: that shape tells a check's item from a guard's.
+ * A guard's item always has its ends: the write path checks its inputs before the guard runs. A guard that passed an
+ * item with neither would have it judged as a check's.
  * Over the graph it reads db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
  * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Each reads its types whole and pages them in
  * memory, in the order of their subjects' text (Amendment 1). Judging them, with the guard's own verdictOf:

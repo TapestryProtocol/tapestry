@@ -118,7 +118,8 @@ function selfLoop(item, setNode) {
 /**
  * More than one link, judged together: the ends in one read, the thread above every parent, then the loops in one pass.
  * The links are ones the graph holds, as a check lists them: a link's own edge is in the walk, so its two ends share a
- * group exactly when the set is above the parent. The guard judges one link, which may not be made yet, on its own.
+ * group exactly when the set is above the parent. The guard judges one link, which may not be made yet, on its own;
+ * every guard caller passes one. Links not yet made, passed together, would miss a loop they close.
  */
 async function together(items, read) {
   const linked = items.filter((item) => item && typeof item.set === 'string' && typeof item.parent === 'string');
