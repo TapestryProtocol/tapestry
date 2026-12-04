@@ -61,7 +61,7 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 
 ### Decision 5: Rule 2, `relationship-type-allowed`, paged by type
 
-- **Scan.** Over the graph, `CALL db.relationshipTypes() YIELD relationshipType AS key WHERE key > $after RETURN key ORDER BY key LIMIT <n>`. Over a concept, the types on the links of the nodes rule 12 lists for it, read through one helper both rules use. Over a node, the types on its links. Items `{ type }`.
+- **Scan.** Over the graph, `CALL db.relationshipTypes() YIELD relationshipType AS key WHERE key > $after RETURN key ORDER BY key LIMIT <n>`. Over a concept, the types on the links of the nodes rule 12 lists for it, read through one helper both rules use. Over a node, the types on its links. Items `{ type }`. Amendment 1 replaces this read and orders the types in memory.
 - **Judging a page.** The two reads of the declared types, once. For each type that is neither reserved nor declared, one count, `MATCH ()-[r:<TYPE>]->() RETURN count(r)`, and one read of two links, `MATCH (a)-[r:<TYPE>]->(b) RETURN a.tapestryKey AS from, b.tapestryKey AS to LIMIT 2`. The type is written into the text between backticks, each backtick in it doubled. The reads grow with the undeclared types in use, and never with links or nodes.
 - **Finding.** `undeclared-type`, with `details: { count, examples: [{ from, to }] }`. Over a concept or a node, the graph's count. A type no link uses any more gives none.
 - **Not judged.** A reserved type in use, counted with why `reserved-type`: no link records who made it, so the rule can't say whether its maker was the operation that may.
@@ -143,3 +143,13 @@ A part of a subject passes through `encodeURIComponent` (ADR 0053 Decision 1), s
 - A repair for any finding of rules 2 to 5.
 - The rulebook's wording, and the firmware's rule items.
 - What `complete` means (Decision 11).
+
+## Amendment 1 (2026-12-04, at the proofs on Neo4j 5.26) — rule 2 orders its types by subject text, in memory
+
+The proofs on a throwaway Neo4j 5.26 found that Decision 5's read can't page the way the walk does. The walk orders a rule's items, and pages them, by their subjects' text (ADR 0053 Decision 3). A type's subject text is `type=` and its name through `encodeURIComponent` (Decision 3), and the encoding changes the order of some names: ``BACK`TICK`` becomes `BACK%60TICK`, which sorts before `BACK_TICK`, though the bare name sorts after it. With both in use, a check of rule 2 over the graph threw: "its scan listed type=BACK%60TICK after type=BACK_TICK, where its subjects rise". Other pairs flip too: `:` against a digit in the same place, `[` against a letter, a space against `!`, a letter against a character outside ASCII.
+
+1. **This replaces Decision 5's scan.** Over the graph, `CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key`: every type in use, with no page in Cypher. Over a concept or a node, the same reads of types as before. In every scope the scan orders the types by their subjects' text in memory, and lists those past the subject the walk gives, at most the page's limit.
+2. **It stays bounded.** `db.relationshipTypes()` lists only the types in use, so the read grows with the number of types in use, tens or hundreds on a brain, and never with links or nodes.
+3. **What doesn't change.** The judging, the findings, their ids and `details`, and the guard. Test plan QR15 checks the pair above: each scope's order, a page of one at a time, and the walk, whole and paged.
+
+**Ratification:** with the rest of this ADR, at review.
