@@ -203,4 +203,4 @@ Small calls made at Implementation, each inside the ADR's decisions:
 - Rests on: [ADR tapestry-lmdb-protocol/0001](../../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md)
 - ADR: [tapestry-lmdb-protocol/0002](../../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md) (accepted 2026-12-04)
 - Test plan: none (docs mode)
-- Review: (filled in after Review)
+- Review: [reviews/tapestry-lmdb-protocol/2](../../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)
