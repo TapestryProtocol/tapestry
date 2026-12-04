@@ -184,6 +184,16 @@ The wording below stands too.
 - **The team's shared vocabulary.** NosFabrica/protocols' CONCEPTS.md, as it stood on its `main` on 2026-12-03, defines neither Word nor validation node. Whether it gains them is that repo's, after the third ADR.
 - **Test Design is skipped** (docs mode). Nothing here is executable.
 
+## Deviations
+
+Small calls made at Implementation, each inside the ADR's decisions:
+
+- **"What a Word is" follows the three bullets under the "Two names" table,** where the ADR's notes say after the table, so the bullets stay with the table they explain.
+- **The BIBLE calls the rulebook's rule 7 `element-fits-schema`,** where the ADR says rule 7, since BIBLE §10 numbers another list of rules and its rule 7 is not this one.
+- **"What an instance does today" also says that firmware names a kind of validation node for images, `image-validation-script`, and ships none** (`firmware/versions/v1.0.0/manifest.json`, `elements.validation-tool-types`). Without it, "Every validation node is a JSON Schema" could be read as saying firmware names no other kind.
+- **§29 leaves out the Reduced state and the validation node for Atoms.** Both are the research half's, which §29 doesn't describe. The ADR records both (Decisions 7 and 11).
+- **The handoff doc's list of the questions open by the owner's word gains question 4,** which he recorded as open at the planning gate.
+
 ## Linked artifacts
 
 - Design: [docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md](../../../docs/TAPESTRY_LMDB_PROTOCOL_DESIGN_HANDOFF.md), §3 (C1, C2), §5 and §6

@@ -1,7 +1,7 @@
 # Tapestry LMDB Protocol — tapestryKey, tapestryValue and the Tapestry LMDB — Design Handoff
 
-**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built yet. Half of the core is ratified (next line), and the open questions are in §6.
-**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001):** C3, C10, C4, C5 and C6 are ratified. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C1, C2 and C7 to C9 wait for stories 2 and 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is held. §6's questions 1, 2, 5 and 6 stay open by the owner's word, with six more that the ADR found (its Decision 13).
+**Status:** 🔴 OPEN: design settled with the owner on 2026-11-30, in two halves: a core to build (§3) and a research half (§4). Nothing is built yet. Seven of the core's ten decisions are ratified (next line), and the open questions are in §6.
+**Partly ratified (2026-12-01, `tapestry-lmdb-protocol` #1 / ADR 0001; 2026-12-04, #2 / ADR 0002):** C3, C10, C4, C5 and C6 are ratified by ADR 0001, and C1 and C2 by ADR 0002. `BIBLE.md` §29 states them as a model, apart from what an instance does today, and §30 says the LMDB's table of values that exist nowhere else is part of the self. C7 to C9 wait for story 3 of the epic [`tapestry-lmdb-protocol`](../engineering-team/epics/tapestry-lmdb-protocol.md), which Loom tracks as decision task A10.54 (proposal P-168 replaced P-161). The research half (§4) is held. §6's questions 1, 2, 4, 5 and 6 stay open by the owner's word, with six more that ADR 0001 found (its Decision 13) and seven that ADR 0002 found (its Decision 11).
 **Created:** 2026-11-30
 **Provenance:** Scoped in direct conversation with the owner on 2026-11-29 and 2026-11-30 (his Claude Code session `222a4670`, in advisory mode, `/discuss` with the Product Expert lens), from his Keynote deck "Tapestry LMDB Protocol", a first draft of a Tapestry Improvement Proposal. This is the **Capture** step of the Protocol-Spec Workflow ([engineering-team/workflows/protocol-spec-workflow.md](../engineering-team/workflows/protocol-spec-workflow.md)): settled decisions and open questions, recorded so that nothing lives only in a transcript.
 **Reviewed by the owner:** not yet.
@@ -11,8 +11,8 @@
 ## 0. Where we paused — read this first
 
 - **Settled:** ten decisions for the core (§3, C1–C10) and six for the research half (§4, R1–R6).
-- **Not started (as of 2026-12-01):** nothing here is built. Half of the core is ratified: C3, C10, C4, C5 and C6 (the "Partly ratified" line above). §5 lists the decisions, BIBLE sections and glossary entries the design changes.
-- **Next:** stories 2 and 3 of the epic `tapestry-lmdb-protocol` ratify C1, C2 and C7 to C9, each with an ADR and then the BIBLE. The glossary follows in one pass after the third ADR. Loom proposal P-168 replaced P-161, the earlier proposal for the core half, and became decision task A10.54. The owner has not reviewed this document yet. §7 sketches what building the core takes.
+- **Not started (as of 2026-12-04):** nothing here is built. Seven of the core's ten decisions are ratified: C3, C10, C4, C5 and C6, then C1 and C2 (the "Partly ratified" line above). §5 lists the decisions, BIBLE sections and glossary entries the design changes.
+- **Next:** story 3 of the epic `tapestry-lmdb-protocol` ratifies C7 to C9, with an ADR and then the BIBLE. The glossary follows in one pass after the third ADR. Loom proposal P-168 replaced P-161, the earlier proposal for the core half, and became decision task A10.54. The owner has not reviewed this document yet. §7 sketches what building the core takes.
 - **The deck is still moving.** It is the owner's working draft, and some of its slides were written before these decisions (§8). Where the deck and this document differ, this document has the later answer.
 
 ## 1. Why this exists
