@@ -23,7 +23,9 @@
  *   subjectOf   (item) => { kind, key } — what an item is about. `key` is text, or a list of texts for a subject with
  *               parts. Left out, an item is about one node, { kind: 'node', key: item.node } (ADR 0053 Decision 1).
  *   whole       true for a rule that compares its items with each other: rules check gives its scan no page, and
- *               judges every item in one call (ADR 0053 Decision 3).
+ *               judges every item in one call (ADR 0053 Decision 3). Its scan lists WHOLE_LIMIT items at most: past
+ *               that, ceilingOf below lists one, which its violations counts as not judged, why too-many-to-compare
+ *               (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 9).
  *   fixes       true when a finding of this rule may carry a fix, which rules repair makes; rules list-rules answers it
  *               as `repaired` (ADR graph-operations-first-slice/0051 Decision 4).
  *
@@ -157,4 +159,30 @@ function pageClauses(expr, page) {
   };
 }
 
-module.exports = { loadRules, findRule, problemsOf, subjectOf, subjectText, subjectParts, pagedKeys, pageClauses };
+// ── a whole rule's ceiling (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 9) ──
+/** The most items a whole rule's scan lists, and so one call of its violations holds: the walk's item limit. Its read asks for one more. */
+const WHOLE_LIMIT = 20000;
+const TOO_MANY = 'too-many-to-compare';
+
+/** A whole rule's items, as its scan read them: all of them, or past WHOLE_LIMIT the first alone, marked `tooMany`. */
+function ceilingOf(items) {
+  return items.length > WHOLE_LIMIT ? [{ ...items[0], tooMany: true }] : items;
+}
+
+/** Whether `item` is the one ceilingOf lists past the ceiling. */
+const isPastCeiling = (item) => isObject(item) && item.tooMany === true;
+
+/** What a whole rule gives for that item: an entry that isn't a finding, counted in notJudged as too-many-to-compare. */
+function pastCeiling(rule, item) {
+  return {
+    item,
+    unjudged: true,
+    code: TOO_MANY,
+    message: `${rule} compares its items with each other, and the graph holds more than ${WHOLE_LIMIT.toLocaleString('en-US')} of them, more than one call compares: it judged none`,
+  };
+}
+
+module.exports = {
+  loadRules, findRule, problemsOf, subjectOf, subjectText, subjectParts, pagedKeys, pageClauses,
+  WHOLE_LIMIT, TOO_MANY, ceilingOf, isPastCeiling, pastCeiling,
+};

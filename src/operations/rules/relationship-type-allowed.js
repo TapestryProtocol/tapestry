@@ -13,6 +13,17 @@
  *               reference resolved as src/lib/derivers/word.js does): refused undeclared-type if not.
  * Any element in that class thread counts, whoever wrote it: the rule asks only whether the owner's graph knows the
  * type. Which declarations are trusted is a question for whoever reads and ranks them, per point of view.
+ *
+ * As a check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5), its scan lists
+ * the types in use, one item { type } for each, with no from or to: that shape tells a check's item from a guard's.
+ * Over the graph it pages db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
+ * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Judging them:
+ *   reserved    an entry that isn't a finding, counted in notJudged as reserved-type: no link records who made it, so
+ *               the rule can't say whether its maker was the operation that may;
+ *   declared    nothing;
+ *   otherwise   undeclared-type, about the type, with details { count, examples }: how many links of the graph use
+ *               it, and two of them at most, { from, to } by tapestryKey, read for that type alone. A type no link uses
+ *               any more gives nothing.
  */
 
 const NAME = 'relationship-type-allowed';
@@ -135,6 +146,85 @@ async function declaredTypes(read, handle) {
   return { found: true, aliases };
 }
 
+// ── the check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5) ──
+const EXAMPLES = 2;
+const WHY = "A link's type can't be changed, and whether to declare the type or take its links out is the owner's choice: rules repair plans nothing for it";
+
+/** A check's item: a type alone, with no ends. */
+const isCheckItem = (item) => !!item && typeof item === 'object' && typeof item.type === 'string' && item.from === undefined && item.to === undefined;
+
+/** A relationship type as Cypher names it: in backticks, each backtick in it written twice. */
+const quoted = (type) => `\`${String(type).replace(/`/g, '``')}\``;
+
+/** The types on the links of the nodes keyed `keys`, both ways, each once. */
+async function typesOn(read, keys, one) {
+  if (!keys.length) return [];
+  const rows = one
+    ? [
+      ...await read('MATCH (n:TapestryNode {tapestryKey: $key})-[r]->(x) RETURN DISTINCT type(r) AS key', { key: keys[0] }),
+      ...await read('MATCH (n:TapestryNode {tapestryKey: $key})<-[r]-(x) RETURN DISTINCT type(r) AS key', { key: keys[0] }),
+    ]
+    : [
+      ...await read('MATCH (n:TapestryNode)-[r]->(x) WHERE n.tapestryKey IN $keys RETURN DISTINCT type(r) AS key', { keys }),
+      ...await read('MATCH (n:TapestryNode)<-[r]-(x) WHERE n.tapestryKey IN $keys RETURN DISTINCT type(r) AS key', { keys }),
+    ];
+  return rows.map((r) => r.key);
+}
+
+/** The items a check over `scope` judges: { type } for each relationship type in use there, in the order of their names. */
+async function scan(read, scope, page) {
+  const { pagedKeys, pageClauses } = require('./index');
+  const items = (types) => types.filter((t) => typeof t === 'string' && t).map((type) => ({ type }));
+  if (!scope || scope.kind === 'graph') {
+    const { where, tail, params } = pageClauses('key', page);
+    return items((await read(`CALL db.relationshipTypes() YIELD relationshipType AS key WHERE ${where} RETURN key${tail}`, params)).map((r) => r.key));
+  }
+  if (typeof scope.key !== 'string' || !scope.key) return [];
+  if (scope.kind === 'concept') {
+    const { conceptNodeKeys } = require('../catalog/graph/_concepts');
+    return items(pagedKeys(await typesOn(read, await conceptNodeKeys(read, scope.key), false), page));
+  }
+  return items(pagedKeys(await typesOn(read, [scope.key], true), page));
+}
+
+/** A check's items judged → the findings, and an entry for each reserved type. */
+async function checked(items, read) {
+  const out = [];
+  let declared = null;
+  let handle = null;
+  for (const item of items) {
+    const { type } = item;
+    const maker = reservedBy(type);
+    if (maker) {
+      out.push({ item, unjudged: true, code: 'reserved-type', message: `${type} is reserved, made by ${maker}, and no link records who made it, so the rule can't say whether its maker was one that may` });
+      continue;
+    }
+    if (!declared) { handle = conceptHandle(); declared = await declaredTypes(read, handle); }
+    if (declared.aliases.has(type)) continue;
+    const counted = await read(`MATCH ()-[r:${quoted(type)}]->() RETURN count(r) AS count`, {});
+    const count = counted.length ? Number(counted[0].count) || 0 : 0;
+    if (!count) continue;
+    const examples = (await read(`MATCH (a)-[r:${quoted(type)}]->(b) RETURN a.tapestryKey AS fromKey, b.tapestryKey AS toKey LIMIT ${EXAMPLES}`, {}))
+      .map((r) => ({ from: typeof r.fromKey === 'string' ? r.fromKey : null, to: typeof r.toKey === 'string' ? r.toKey : null }));
+    const links = `${count.toLocaleString('en-US')} ${count === 1 ? 'link has' : 'links have'} the type ${type}`;
+    out.push({
+      item,
+      code: 'undeclared-type',
+      // No closing full stop, as rule 11's: rules repair goes on after a finding's message.
+      message: declared.found
+        ? `${links}, which this graph doesn't declare as an element of its relationship type concept (${handle})`
+        : `${links}, and this graph declares no types: its relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph`,
+      details: { count, examples },
+      fix: null,
+      choice: {
+        why: WHY,
+        wayOn: `Declare ${type} as an element of the relationship type concept${handle ? ` (${handle})` : ''}, and the links stand. To take them out instead, declare it first: graph remove-relationship takes out only a link whose type the graph declares.`,
+      },
+    });
+  }
+  return out;
+}
+
 module.exports = {
   name: NAME,
   summary: 'A relationship the owner or an admin adds or removes has a type the graph declares, and not one reserved for another operation or the nostr import.',
@@ -144,11 +234,17 @@ module.exports = {
     { code: 'reserved-type', status: 409, when: 'The relationship type is reserved for another operation, or for the nostr import, which make it with the checks it needs' },
   ],
 
+  scan,
+  subjectOf: (item) => ({ kind: 'type', key: item.type }),
+
   async violations(items, read) {
     const out = [];
+    const checks = (items || []).filter(isCheckItem);
+    if (checks.length) out.push(...await checked(checks, read));
     let declared = null;
     let handle;
     for (const item of items || []) {
+      if (isCheckItem(item)) continue;
       const type = item && typeof item.type === 'string' ? item.type : '';
       const maker = reservedBy(type);
       if (maker) {

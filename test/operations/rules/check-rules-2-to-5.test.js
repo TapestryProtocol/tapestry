@@ -169,7 +169,7 @@ const ROOT = ${JSON.stringify(ROOT)};
     const seen = [];
     const big = async (c, p) => {
       seen.push(c);
-      if (/IS_A_SUPERSET_OF/.test(c) && /AS parent/.test(c)) return many(20001).map((x) => ({ parent: '00000000-0000-4000-8000-' + x, set: '00000000-0000-4000-9000-' + x }));
+      if (/IS_A_SUPERSET_OF/.test(c) && /AS parent/.test(c)) return many(20001).map((x) => ({ parentKey: '00000000-0000-4000-8000-' + x, setKey: '00000000-0000-4000-9000-' + x }));
       if (/h\\.pubkey = \\$ta/.test(c) && /LIMIT 20001\\b/.test(c)) return many(20001).map((x) => ({ key: '00000000-0000-4000-8000-' + x }));
       return [];
     };

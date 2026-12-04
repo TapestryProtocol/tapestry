@@ -19,7 +19,10 @@
  *   conceptsOfNodes(read, keys, { without }) the concept headers whose class thread reaches each node
  *   propertyNodeOf(read, concept, field)     the tapestryKey of the field's node in the concept's tree, or null
  *   firstSetOf(read)                         the first set, { uuid, key }, or null when the firmware isn't installed
- *   marksOf(read, { concept })               every mark, found back to its concept; one concept's when asked
+ *   marksOf(read, { concept, concepts })     every mark, found back to its concept; one concept's when asked;
+ *                                            `concepts`, a Map, keeps each concept read (story
+ *                                            graph-operations-first-slice #54, ADR graph-operations-first-slice/0054)
+ *   types(), firstSetAddress()               the relationship types its reads walk, and the first set's address
  *   elementsOf(read, concept, limit)         the concept's elements, with their JSON and their copies
  *   valueOf(json, concept, field)            what an element's JSON gives a node for a field (Decision 10)
  *   propertyName(oKey, field)                <key>_<field>
@@ -223,9 +226,10 @@ async function firstSetOf(read) {
  * S3: every mark → [{ concept, uuid, oKey, field, property, node }], found from the first set back to its concept
  * through the property tree; given `concept` (a header's tapestryKey), only that concept's. A mark counts for a concept
  * only when its node hangs on the concept's section node, so one on the word section's child, or a level down,
- * yields nothing.
+ * yields nothing. Each concept it reads (S1) is kept in `concepts`, a Map by the header's key, which a caller may pass
+ * to read the concepts with it: field-mark-allowed's check does (story graph-operations-first-slice #54).
  */
-async function marksOf(read, { concept = null } = {}) {
+async function marksOf(read, { concept = null, concepts = new Map() } = {}) {
   const set = firstSetAddress();
   if (!set) return [];
   const T = types();
@@ -237,7 +241,6 @@ async function marksOf(read, { concept = null } = {}) {
      RETURN DISTINCT p.tapestryKey AS node, p.name AS field, parent.tapestryKey AS parentKey, parent.name AS parentName, pp.tapestryKey AS ppKey, h.tapestryKey AS concept`,
     { set, concept: typeof concept === 'string' && concept ? concept : null },
   );
-  const concepts = new Map();
   const out = [];
   const seen = new Set();
   for (const r of rows) {
@@ -536,6 +539,8 @@ module.exports = {
   firstSetOf,
   marksOf,
   elementsOf,
+  types,
+  firstSetAddress,
   valueOf,
   propertyName,
   writeCopies,
