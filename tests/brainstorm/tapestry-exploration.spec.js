@@ -113,6 +113,12 @@ test.describe('Tapestry Exploration page (tapestries #2)', () => {
 
   /** Route /api/strfry/scan, dispatching on the filter's #d[0]. */
   async function mockScans(page, byDtag) {
+    // The graph reads (tapestries #8, ADR tapestries/0008) answer empty here, so this spec's concepts
+    // and imports come from its relay mocks alone, whatever graph the server under test holds.
+    await page.route('**/api/concept-graph/**', (g) => g.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(g.request().url().includes('concept-headers') ? { success: true, count: 0, headers: [] } : { success: true, found: false, nodes: {} }),
+    }));
     await page.route('**/api/strfry/scan**', (route) => {
       // Dispatch by which fixture d-tag appears in the request URL. Parsing the
       // `filter` query param is fragment-sensitive here — the encoded "#d" round-trips

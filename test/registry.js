@@ -199,6 +199,7 @@ const suites = [
   { file: 'add-a-concept-to-a-tapestry.test.js' },
   { file: 'take-a-concept-back-out.test.js' },
   { file: 'brain-first-tapestry-authoring.test.js' },
+  { file: 'graph-only-concepts-in-tapestries.test.js' },
   { file: 'b-coverage-audit-and-disposition.test.js' },
   { file: 'adoption-candidates-queue.test.js' },
   { file: 'inverse-queue-publish-candidates.test.js' },

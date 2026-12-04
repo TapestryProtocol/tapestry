@@ -572,6 +572,7 @@ The orientation reads AGENTS.md §3 describes (`src/api/concept-graph/index.js`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/concept-graph/summaries` | Every ConceptHeader as a compact summary: `handle`, name, description, element, set and property counts |
+| GET | `/api/concept-graph/concept-headers` | Every ConceptHeader with its JSON (`handle`, `name`, `json`), whether or not an event stands behind it; the Tapestries concept picker's source |
 | GET | `/api/concept-graph/node/:handle` | One node's full content, by its uuid handle, with its labels and tags |
 | GET | `/api/concept-graph/node/:handle/neighbors` | One-hop neighbours as summaries, grouped by relationship type. The match is undirected and the answer carries **no direction**: a Superset's `HAS_ELEMENT` group lists its own elements together with the incoming edge that makes it an element of the `superset` concept, so count elements with a directed query, never from this list |
 | GET | `/api/concept-graph/node/:handle/core-nodes` | A concept's core nodes and their JSON, keyed by its header handle |

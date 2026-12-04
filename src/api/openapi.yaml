@@ -6579,6 +6579,44 @@ paths:
   # ──────────────────────────────────────────────
   # Calculation History
   # ──────────────────────────────────────────────
+  /api/concept-graph/concept-headers:
+    get:
+      tags: [Neo4j]
+      summary: Every concept header in the graph, with its JSON
+      description: >-
+        Public: anyone may call it. Returns every ConceptHeader node the graph holds as
+        `{ handle, name, json }`, whether or not a nostr event stands behind it. `json` is the
+        header's JSON, read inline or from the Tapestry LMDB store, and is `null` when the header
+        has none or it does not parse. The Tapestries concept picker reads its options from here
+        (ADR tapestries/0008).
+      responses:
+        '200':
+          description: The concept headers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  headers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        handle:
+                          type: string
+                          description: The header's uuid handle, `39998:<pubkey>:<d-tag>`
+                        name:
+                          type: string
+                        json:
+                          type: object
+                          nullable: true
+        '500':
+          description: The graph could not be read
+
   /api/calculation-history/hops:
     get:
       tags: [Algos]
