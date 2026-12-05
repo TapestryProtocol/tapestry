@@ -100,6 +100,12 @@ test.describe('Tapestries nav + directory (tapestries #1)', () => {
     await page.route('**/api/profiles?pubkeys=*', (r) =>
       r.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ success: true, profiles: { [TA_PK]: { display_name: AUTHOR_NAME } } }) }));
+    // Since tapestries #9 the directory also asks the graph which tapestries it holds under
+    // another author's tapestry concept. This suite's instance holds none; without the mock
+    // the read would reach whatever server is under test.
+    await page.route('**/api/neo4j/query', (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [] }) }));
   }
 
   /* ───────── AC-1 — nav group under Nostr Users, guest-visible ───────── */
