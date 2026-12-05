@@ -22,6 +22,12 @@ const { test, expect } = require('@playwright/test');
  *        tapestry no longer has the member or its import.                                [AC4]
  *   G5 — with both graph reads failing, an event-backed tapestry renders as before and the
  *        picker still offers what the relay holds.                                       [AC5, AC6]
+ *   G6 — a concept whose name in the graph is not a string does not leave the picker on
+ *        "Loading concepts…": the other concepts are offered, and so is the malformed one,
+ *        under its d-tag.            [ledger 2026-12-04-concept-picker-hangs-when-merge-throws]
+ *   G7 — when building the options throws (a relay event with a null tag), the picker shows
+ *        the error and does not stay on "Loading concepts…". The one test that runs the
+ *        hook's catch and finally.                                       [same ledger row]
  *
  * G1–G3 FAIL against the current build (the picker and the import lookup read the relay
  * alone). G4 and G5 pass today and are permanent guards: taking out a member never needed
@@ -103,8 +109,10 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
    *  - element: the tapestry the detail page reads (null on the create page).
    *  - graphUp: false makes both graph reads answer 500 (G5).
    *  - published: captured publish bodies.
+   *  - extraHeaders: raw concept headers the graph returns around its usual two (G6).
+   *  - extraRelayEvents: raw events the relay's header scan returns after its usual two (G7).
    */
-  async function mock(page, { classification = 'owner', element = null, graphUp = true, published = [] } = {}) {
+  async function mock(page, { classification = 'owner', element = null, graphUp = true, published = [], extraHeaders = [], extraRelayEvents = [] } = {}) {
     const pubkey = classification === 'unauthenticated' ? null : OWNER;
 
     await page.route('**/api/assistant/pubkey', (r) => json(r, { success: true, pubkey: TA }));
@@ -119,7 +127,7 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
     await page.route('**/api/strfry/scan**', (r) => {
       const raw = decodeURIComponent(r.request().url());
       if (/"kinds":\[39998\]/.test(raw)) {
-        return json(r, { success: true, events: [ev(39998, DOG.dTag, headerJson(DOG)), ev(39998, COW.dTag, headerJson(COW))] });
+        return json(r, { success: true, events: [ev(39998, DOG.dTag, headerJson(DOG)), ev(39998, COW.dTag, headerJson(COW)), ...extraRelayEvents] });
       }
       if (element && raw.includes(DTAG)) return json(r, { success: true, events: [element] });
       if (raw.includes(`${DOG.dTag}-concept-graph`)) {
@@ -133,7 +141,8 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
       if (!graphUp) return json(r, { success: false, error: 'graph unavailable' }, 500);
       const raw = decodeURIComponent(r.request().url());
       if (raw.includes('/concept-headers')) {
-        const headers = [DOG, RULE].map((c) => ({ handle: handleOf(c), name: c.name, json: headerJson(c) }));
+        const usual = [DOG, RULE].map((c) => ({ handle: handleOf(c), name: c.name, json: headerJson(c) }));
+        const headers = [...extraHeaders.slice(0, 1), ...usual, ...extraHeaders.slice(1)];
         return json(r, { success: true, count: headers.length, headers });
       }
       if (raw.includes('/core-nodes')) {
@@ -241,5 +250,37 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
     await page.getByRole('textbox', { name: /add a concept/i }).fill('cow');
     await expect(page.getByRole('button', { name: 'Add cow', exact: true }),
       'a header only the relay holds must still be offered').toBeVisible({ timeout: 10000 });
+  });
+
+  /* ───────── G6 — a malformed name ───────── */
+  test('G6: a concept whose name is not a string does not leave the picker loading; the others are offered, and so is it', async ({ page }) => {
+    const odd = (dTag, singular) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { conceptHeader: { oNames: { singular } } } });
+    await mock(page, { extraHeaders: [odd('odd-object', { bad: 1 }), odd('odd-number', 7)] });
+    await page.goto(URL_NEW);
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByText(/loading concepts/i),
+      'the picker must not stay on "Loading concepts…" when one concept\'s name is malformed').toHaveCount(0, { timeout: 10000 });
+    await page.getByRole('textbox', { name: /search concepts/i }).fill('protocol rule');
+    await expect(page.getByRole('button', { name: `Add ${RULE.name}`, exact: true }),
+      'one malformed concept must not stop the picker from offering the others').toBeVisible({ timeout: 10000 });
+
+    await page.getByRole('textbox', { name: /search concepts/i }).fill('odd-number');
+    await expect(page.getByRole('button', { name: 'Add odd-number', exact: true }),
+      'the malformed concept is itself offered, under its d-tag').toBeVisible({ timeout: 10000 });
+  });
+
+  /* ───────── G7 — building the options throws ───────── */
+  test('G7: when building the options throws, the picker shows the error and does not stay loading', async ({ page }) => {
+    // A structurally invalid event: a null where a tag should be. Reading its d-tag throws.
+    const broken = { ...ev(39998, 'broken', {}), tags: [null, ['d', 'broken']] };
+    await mock(page, { extraRelayEvents: [broken] });
+    await page.goto(URL_NEW);
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.getByText(/loading concepts/i),
+      'a throw while building the options must not leave the picker on "Loading concepts…"').toHaveCount(0, { timeout: 10000 });
+    await expect(page.getByText(/could not load concepts/i),
+      'the owner must be told the concepts could not be loaded').toBeVisible({ timeout: 10000 });
   });
 });
