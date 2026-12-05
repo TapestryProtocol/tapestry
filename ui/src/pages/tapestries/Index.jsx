@@ -8,32 +8,18 @@ import { useConfig } from '../../context/ConfigContext';
 import { useAuth } from '../../context/AuthContext';
 import { hasAdminAccess } from '../../utils/auth';
 import { queryRelay } from '../../api/relay';
+import { cypher } from '../../api/cypher';
+import {
+  TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER, tapestryConceptOf,
+  heldTapestries, recordFilters, mergeTapestryRows,
+} from './tapestryRows.mjs';
 
-// A tapestry is an element of the `tapestry` concept: a kind-39999 addressable
-// event z-tagged to `39998:<TA>:tapestry`. We read these from strfry (the
-// durable source of truth) rather than Neo4j — see ADR tapestries/0001.
-const TAPESTRY_KIND = 39999;
-
-/** Parse a strfry tapestry element event into a directory row (or null to skip). */
-function toRow(ev) {
-  const dTag = ev.tags?.find((t) => t[0] === 'd')?.[1];
-  if (!dTag) return null; // an addressable event with no d-tag has no stable identity
-  let json = {};
-  try {
-    const raw = ev.tags?.find((t) => t[0] === 'json')?.[1];
-    if (raw) json = JSON.parse(raw);
-  } catch {
-    json = {}; // malformed json → fall back to the d-tag below
-  }
-  const t = json.tapestry || {};
-  return {
-    // uuid is the stable a-tag coordinate (kind:pubkey:d-tag), which survives edits.
-    uuid: `${TAPESTRY_KIND}:${ev.pubkey}:${dTag}`,
-    title: t.title || dTag,
-    description: t.description || '',
-    author: ev.pubkey,
-  };
-}
+// A tapestry is an element of a `tapestry` concept: a kind-39999 addressable record z-tagged
+// to `39998:<pubkey>:tapestry`. The directory lists two sets (ADR tapestries/0009):
+//   - the elements of this instance's own tapestry concept, read from the relay as before
+//     (ADR tapestries/0001);
+//   - the tapestries the graph holds under another author's tapestry concept, such as one
+//     brought in with `import nostr`. The graph says which; the relay supplies each record.
 
 export default function TapestriesIndex() {
   const navigate = useNavigate();
@@ -43,6 +29,7 @@ export default function TapestriesIndex() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [graphFailed, setGraphFailed] = useState(false);
 
   useEffect(() => {
     if (!taPubkey) return; // wait for the runtime-resolved TA pubkey (never hardcode)
@@ -52,12 +39,27 @@ export default function TapestriesIndex() {
       try {
         setLoading(true);
         setError(null);
-        const events = await queryRelay({
-          kinds: [TAPESTRY_KIND],
-          '#z': [`39998:${taPubkey}:tapestry`],
-        });
+        const ownConcept = tapestryConceptOf(taPubkey);
+        // The two reads settle on their own: a failed graph read leaves the own tapestries listed.
+        const [own, graph] = await Promise.allSettled([
+          queryRelay({ kinds: [TAPESTRY_KIND], '#z': [ownConcept] }),
+          cypher(HELD_TAPESTRIES_CYPHER, { ownConcept }),
+        ]);
+        if (own.status === 'rejected') throw own.reason;
+        const held = graph.status === 'fulfilled' ? heldTapestries(graph.value, taPubkey) : [];
+        // Each held tapestry's record, by address. null when the scan failed: then whether
+        // the relay has a record is unknown, and the rows are named from the graph.
+        let heldEvents = [];
+        if (held.length) {
+          try {
+            heldEvents = (await Promise.all(recordFilters(held).map((f) => queryRelay(f)))).flat();
+          } catch {
+            heldEvents = null;
+          }
+        }
         if (cancelled) return;
-        setRows((events || []).map(toRow).filter(Boolean));
+        setGraphFailed(graph.status === 'rejected');
+        setRows(mergeTapestryRows({ ownEvents: own.value, held, heldEvents }));
       } catch (err) {
         if (!cancelled) setError(err.message);
       } finally {
@@ -70,6 +72,12 @@ export default function TapestriesIndex() {
   }, [taPubkey]);
 
   const authors = useMemo(() => rows.map((r) => r.author), [rows]);
+  // The column's text, on the row so the table's filter and sort see it.
+  const tableRows = useMemo(
+    () => rows.map((r) => ({ ...r, conceptOwner: r.ownConcept ? "This instance's" : "Another author's" })),
+    [rows],
+  );
+  const otherCount = rows.filter((r) => !r.ownConcept).length;
   const profiles = useProfiles(authors);
 
   const columns = [
@@ -77,12 +85,23 @@ export default function TapestriesIndex() {
     {
       key: 'description',
       label: 'Description',
-      render: (val) => val || <span className="text-muted">—</span>,
+      render: (val, row) => {
+        // The tapestry's page reads the relay, so it cannot open a tapestry the relay lacks.
+        if (row.inRelay === false) {
+          return <span className="text-muted">No record in this relay, so its page can't open.</span>;
+        }
+        return val || <span className="text-muted">—</span>;
+      },
     },
     {
       key: 'author',
       label: 'Author',
       render: (val) => <AuthorCell pubkey={val} profiles={profiles} />,
+    },
+    {
+      key: 'conceptOwner',
+      label: 'Tapestry concept',
+      render: (val, row) => <span title={row.concept || undefined}>{val}</span>,
     },
   ];
 
@@ -102,10 +121,18 @@ export default function TapestriesIndex() {
       {error && <p className="error">Error: {error}</p>}
       {!loading && !error && (
         <>
-          <p className="subtitle">{rows.length} tapestries</p>
+          <p className="subtitle">
+            {rows.length} tapestries
+            {otherCount > 0 && `, ${otherCount} under another author's tapestry concept`}
+          </p>
+          {graphFailed && (
+            <p className="text-muted">
+              The graph couldn't be read, so tapestries under another author's tapestry concept aren't listed.
+            </p>
+          )}
           <DataTable
             columns={columns}
-            data={rows}
+            data={tableRows}
             onRowClick={(row) => navigate(`/tapestry/tapestries/${encodeURIComponent(row.uuid)}`)}
             emptyMessage="No tapestries yet."
           />
