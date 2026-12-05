@@ -1,7 +1,7 @@
 # ADR 0002: A node is a Word if and only if its validation node is a JSON Schema, and a validation node judges the element's whole node
 
 **Status:** Accepted
-**Date:** 2026-12-04 (accepted by the owner at the architecture gate that day; Amendment 1, at the end of this file, of the same day, does not have his acceptance yet)
+**Date:** 2026-12-04 (accepted by the owner at the architecture gate that day; he accepted Amendment 1, at the end of this file, the same day, after its review)
 **Story:** `engineering-team/stories/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md`
 **Mode:** Docs mode (Protocol-Spec Workflow, phase 3: Test Design skipped)
 **Loom:** decision task A10.54, subtask A10.54.b. This is the second of the three ADRs that answer A10.54.
@@ -389,7 +389,9 @@ Story 2's line names this ADR and its state.
 
 ## Amendment 1 (2026-12-04, after review rounds 1 to 3) — the glossary's worklist extended, an eighth open point, and smaller corrections
 
-Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)) found the list of glossary entries in Decision 10 incomplete, and seven smaller points. The owner chose to take all eight ("Fix all eight"). Round 2 found the list still short, the handoff doc's count of open points behind, and six smaller points, and he chose to take all eight again ("Fix all eight"). Round 3 passed, with seven optional points, and he chose to take all seven ("Fix all seven"). He hadn't accepted this amendment, so it was revised in place after rounds 2 and 3. The text above stays as he accepted it, but for one line of its header: the Date line now says that this amendment awaits his acceptance. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was.
+Review round 1 ([the review](../../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)) found the list of glossary entries in Decision 10 incomplete, and seven smaller points. The owner chose to take all eight ("Fix all eight"). Round 2 found the list still short, the handoff doc's count of open points behind, and six smaller points, and he chose to take all eight again ("Fix all eight"). Round 3 passed, with seven optional points, and he chose to take all seven ("Fix all seven"). He hadn't accepted this amendment, so it was revised in place after rounds 2 and 3. The text above stays as he accepted it, but for one line of its header: the Date line, which now records this amendment and his acceptance of it. This amendment says how to read the rest, and it is the owner's to accept, as the ADR was.
+
+**Accepted.** The owner accepted this amendment on 2026-12-04, after the review's fourth round ("Accepted as it stands. Proceed."). From here this text changes only by another amendment. He accepted it having been told that this confirms part 1's reading of his tapestry protocol rule *validation*: its second sentence becomes the element's whole node, as its state requires. Round 4 passed the amendment with four optional points, which he left as they stand: they are in the review's round 4, for the glossary pass and the builds that reach them.
 
 No decision changes direction, and no rule changes. Part 1 adds to Decision 10's worklist what the three rounds found missing, part 2 adds a point to Decision 11, part 10 adds a firmware description to the Consequences, and the rest corrects facts and wording. The owner's instance was read again for it on 2026-12-04, with GET requests only. Nothing on it changes. File and line references are from `2dac868c1`, as above.
 
@@ -459,7 +461,7 @@ So the Consequences' "seven points found at Architecture" are eight, the eighth 
 - **OPEN.md row 137:** its note of 2026-12-04 says (a) is answered for a Word, by default, and its exceptions stay open (part 6).
 - **The handoff doc:** its Status block counts eight points that ADR 0002 found (its Decision 11), seven at Architecture and one at review (part 2). The "Not started" bullet of its §0 adds that ADR 0001's Decision 12 and ADR 0002's Decision 10 hold the glossary's worklists.
 - **The epic:** story 2's line says where the story stands.
-- **The story:** its line for this ADR says that Amendment 1 waits for the owner's acceptance.
+- **The story:** its line for this ADR says where Amendment 1 stands.
 
 **10. The Consequences: firmware's *word wrapper* header.** Its description ends "Element data outside firmware uses the concept's camelCase key (e.g., 'dog') as its namespace." (`firmware/versions/v1.0.0/concepts/word-wrapper/concept-header.json:9`), and the owner's instance holds the same text. It speaks of a Word's JSON, which an element that isn't a Word doesn't have (Decision 4), as the glossary's *primary property* and *key* do. It is firmware's, so a build changes it, as it does `word`'s and `image`'s descriptions. Two lines of the Consequences read, as they now stand:
 
