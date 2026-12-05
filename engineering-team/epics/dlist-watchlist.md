@@ -1,0 +1,30 @@
+# Epic: dlist-watchlist
+
+**Created:** 2026-12-05
+**Status:** Active
+
+## Goal
+
+When a trusted author adds an item to a DList the owner watches, the item comes into the owner's graph as an element of the right local concept, automatically and without an LLM. The owner's Watchlist for DLists names each watched DList by its header's `z` tag, and gives the tapestryKey of the concept where its items belong (made on david.tapestry.ninja, 2026-12-05). A router stream brings the DList's items into the instance's relay.
+
+The adopt tooling does three things with each new item:
+
+1. It checks that the author's rank is at least the cutoff, 5 for now. The rank is read from the Trusted Assertion that the owner's Treasure Map names.
+2. It skips an item already adopted: one that an external source names by its address and links by `SOURCED_FROM`.
+3. It makes the item an element: the owner's own element when the item fits the concept's schema, or the other author's item itself, tolerated, when it doesn't.
+
+This epic realizes every bullet of book [engineering-team/audits/dlist-watchlist/book.md](../audits/dlist-watchlist/book.md).
+
+## Why it matters
+
+The owner wants his graph to grow from the DLists he trusts without his doing each import by hand. He also wants an item whose shape doesn't match his concept to come in anyway and be cleaned up later ("add it now, reconcile later", his principle `tolerance`, 2026-12-01). The tooling comes first; the trigger comes once the tooling works (2026-12-05).
+
+## Stories
+
+1. `stories/dlist-watchlist/1-add-to-concept-tolerates-a-misfit.md`: `graph add-to-concept` adds a node whose JSON doesn't fit the concept's schema when the caller passes `tolerate`, and records every problem.
+
+Planned next, each planned when it is taken:
+
+- Story 2: filling in a tolerated item's missing fields later, including another author's item, which update-node refuses.
+- The adopt tooling: rank, dedupe and the two paths.
+- The trigger that runs it when an item arrives.
