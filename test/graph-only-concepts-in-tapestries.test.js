@@ -417,6 +417,39 @@ test('P11 (AC2, AC4): a graph-only concept can be added to a tapestry and taken 
   assert(left.length === 1 && left[0].uuid === DOG_HANDLE, `only dog may remain (got ${short(left)}).`);
 });
 
+test('P12 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): a concept whose name is not a string is still an option with a string name, and the merge does not throw', async () => {
+  const { mergeConceptOptions, optionFromHeader } = await loadOptions();
+  const odd = (dTag, singular, word) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { ...(word ? { word } : {}), conceptHeader: { oNames: { singular } } } });
+
+  const viaWord = optionFromHeader(odd('odd-number', 7, { name: 'the odd one' }));
+  assert(viaWord && viaWord.name === 'the odd one',
+    `a non-string oNames.singular must fall through to word.name, as a missing one does (got ${short(viaWord && viaWord.name)}).`);
+  const viaDTag = optionFromHeader(odd('odd-object', { bad: 1 }, { name: 42 }));
+  assert(viaDTag && viaDTag.name === 'odd-object',
+    `with no string name anywhere the option's name is its d-tag (got ${short(viaDTag && viaDTag.name)}).`);
+
+  // The order that threw "a.name.localeCompare is not a function" before the fix.
+  let out;
+  try {
+    out = mergeConceptOptions({
+      graphHeaders: [
+        { handle: `39998:${TA}:bare`, name: 'bare', json: null },
+        odd('odd-object', { bad: 1 }),
+        odd('odd-number', 7),
+        { handle: DOG_HANDLE, name: 'dog', json: DOG_JSON },
+      ],
+      relayEvents: [headerEvent(TA, 'cow', COW_JSON)],
+      taPubkey: TA,
+    });
+  } catch (e) {
+    throw new Error(`one malformed concept must not stop the picker's options from being built (threw: ${e.message}).`);
+  }
+  assert(out.length === 5, `all five concepts must be offered, the malformed ones included (got ${short(out.map((o) => o.shortSlug))}).`);
+  assert(out.every((o) => typeof o.name === 'string' && o.name), `every option's name must be a non-empty string (got ${short(out.map((o) => o.name))}).`);
+  const names = out.map((o) => o.name);
+  assert(JSON.stringify(names) === JSON.stringify([...names].sort((a, b) => a.localeCompare(b))), `options must still be sorted by name (got ${short(names)}).`);
+});
+
 /* ── S-class: the wiring ──────────────────────────────────────────────────── */
 
 test('S1: GET /api/concept-graph/concept-headers is registered and answers from listConceptHeaders', () => {
@@ -443,6 +476,15 @@ test('S3 (AC1, AC5): the picker hook loads the graph headers AND the relay scan,
   assert(/mergeConceptOptions/.test(src) && /conceptOptions\.mjs/.test(src), 'the options must come from mergeConceptOptions in conceptOptions.mjs — the tested merge, not a second copy in the hook.');
   assert(/allSettled/.test(src), 'the two loads must settle independently (Promise.allSettled): one source failing must leave the other\'s concepts pickable (ADR Consequences).');
   assert(/taPubkey/.test(src) && !/['"][0-9a-f]{64}['"]/.test(src), 'the TA pubkey must come from useConfig() at runtime — never a literal.');
+});
+
+test('S8 (ledger 2026-12-04-concept-picker-hangs-when-merge-throws): the picker hook reports an error from building its options and always clears its loading state', () => {
+  const src = safeRead(USE_OPTIONS);
+  assert(src, 'useConceptOptions.js missing — re-baseline.');
+  assert(/\bcatch\s*\(\s*\w+\s*\)\s*\{[^}]*setConceptsError\(/.test(src),
+    'useConceptOptions.js has no catch that sets conceptsError: if building the options throws, the owner sees no error (the loader it replaced showed one).');
+  assert(/\bfinally\s*\{[^}]*setConceptsLoading\(false\)/.test(src),
+    'useConceptOptions.js does not clear conceptsLoading in a finally: a throw after the loads settle leaves the picker on "Loading concepts…" forever.');
 });
 
 test('S4 (AC3, AC6): the tapestry page resolves imports from its members\' core nodes first and keeps the relay read for the rest', () => {

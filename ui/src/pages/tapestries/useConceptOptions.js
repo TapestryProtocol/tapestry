@@ -28,22 +28,28 @@ export default function useConceptOptions() {
     (async () => {
       setConceptsLoading(true);
       setConceptsError(null);
-      // Each load settles on its own: one source failing leaves the other's concepts pickable.
-      const [graph, relay] = await Promise.allSettled([
-        fetchConceptHeaders(),
-        queryRelay({ kinds: [39998], authors: [taPubkey] }),
-      ]);
-      if (cancelled) return;
-      if (graph.status === 'rejected' && relay.status === 'rejected') {
-        setConceptsError(graph.reason?.message || relay.reason?.message || 'Failed to load concepts');
-      } else {
-        setConcepts(mergeConceptOptions({
-          graphHeaders: graph.status === 'fulfilled' ? graph.value : undefined,
-          relayEvents: relay.status === 'fulfilled' ? relay.value : undefined,
-          taPubkey,
-        }));
+      try {
+        // Each load settles on its own: one source failing leaves the other's concepts pickable.
+        const [graph, relay] = await Promise.allSettled([
+          fetchConceptHeaders(),
+          queryRelay({ kinds: [39998], authors: [taPubkey] }),
+        ]);
+        if (cancelled) return;
+        if (graph.status === 'rejected' && relay.status === 'rejected') {
+          setConceptsError(graph.reason?.message || relay.reason?.message || 'Failed to load concepts');
+        } else {
+          setConcepts(mergeConceptOptions({
+            graphHeaders: graph.status === 'fulfilled' ? graph.value : undefined,
+            relayEvents: relay.status === 'fulfilled' ? relay.value : undefined,
+            taPubkey,
+          }));
+        }
+      } catch (err) {
+        // Building the options threw: say so, as the relay-only loader did, and never leave the picker loading.
+        if (!cancelled) setConceptsError(err?.message || 'Failed to load concepts');
+      } finally {
+        if (!cancelled) setConceptsLoading(false);
       }
-      setConceptsLoading(false);
     })();
 
     return () => { cancelled = true; };

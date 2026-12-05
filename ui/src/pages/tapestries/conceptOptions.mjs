@@ -47,7 +47,9 @@ export function optionFromHeader({ handle, json } = {}) {
     // for some concepts, e.g. nostr-event-tag) — used to build a resolvable import uuid.
     conceptGraphSlug: conceptHeader.oSlugs?.singular || dTag,
     descriptiveSlug: word.slug || `concept-header-for-${dTag}`, // word.slug → clean dedup at read time
-    name: conceptHeader.oNames?.singular || word.name || dTag,  // friendly display name
+    // Friendly display name. Always a string: the picker sorts and filters on it, and a header
+    // whose name field holds something else (a number, an object) falls through like a missing one.
+    name: [conceptHeader.oNames?.singular, word.name].find((n) => typeof n === 'string' && n) || dTag,
     searchText,
   };
 }
