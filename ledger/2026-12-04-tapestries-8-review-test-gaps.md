@@ -13,4 +13,4 @@ From the review of `tapestries` #8 (PASS). The code is right in each place; the 
 - **The test plan's browser command needs `--workers=1` on this 8 GiB machine**: default workers gave 24 page-load timeouts of 45 while another session's gate ran; one worker gave 45 of 45 (`8-graph-only-concepts-in-tapestries.test-plan.md`, "How to run").
 - **`src/api/openapi.yaml`**: the `/api/concept-graph/concept-headers` entry sits directly under the `# Calculation History` banner comment. Move it above the banner.
 
-**Pointer:** engineering-team/reviews/tapestries/8-graph-only-concepts-in-tapestries.md, non-blocking 2, 3, 7 and harness friction 3
+**Pointer:** engineering-team/reviews/done/tapestries/8-graph-only-concepts-in-tapestries.md, non-blocking 2, 3, 7 and harness friction 3

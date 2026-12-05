@@ -36,7 +36,7 @@ As the instance owner, I want every concept in my graph to be available when I b
 ## Out of scope
 
 - **What View Tapestries reads.** The directory stays on the relay; moving it to the graph is OPEN.md #136 stage 2.
-- **Concepts in the graph under another key's handle** (7 on david.tapestry.ninja, such as `39998:<other key>:nostr-relay`). The picker has only ever offered the instance's own concepts, and it still does.
+- **Concepts in the graph under another key's handle.** *(Corrected at book close, 2026-12-05: this bullet said there were 7 on david.tapestry.ninja, such as `nostr-relay`. The review could not reproduce that, and the shipped read shows none: all 84 concept headers there are under the instance's Tapestry Assistant.)* The picker has only ever offered the instance's own concepts, and it still does.
 - **Publishing a concept because a tapestry names it.** A tapestry's published letter may name a concept that has no event of its own. Other instances reading that letter cannot fetch the concept from the relay until its owner publishes it; that stays the owner's separate choice.
 - **Telling the owner a picked concept is unpublished**, or any other change to how the pages look. A wider redesign of Tapestries is product work, not this story.
 - **Surfacing a failed graph write in the authoring flows** (OPEN.md #138).

@@ -10,4 +10,4 @@
 
 Fix shape: wrap the merge in `try / catch / finally` as the old hook did (error shown, loading cleared), or make the option's name a string in `optionFromHeader`; add a unit test with a non-string `oNames.singular`.
 
-**Pointer:** engineering-team/reviews/tapestries/8-graph-only-concepts-in-tapestries.md, non-blocking 1
+**Pointer:** engineering-team/reviews/done/tapestries/8-graph-only-concepts-in-tapestries.md, non-blocking 1
