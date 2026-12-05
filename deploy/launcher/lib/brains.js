@@ -60,6 +60,22 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
     registry.transition(slug, 'failed', { lastError: errorText(err) });
   }
 
+  /**
+   * Starts a brain through `start`, then records the build its image came from and, when its container changed, since
+   * when. compose makes a new container only when the image or the brain's settings changed, so an unchanged id means
+   * the brain was not restarted. An id that cannot be read counts as a change, since nothing says otherwise.
+   */
+  async function startAndRecord(slug, imageTag, start) {
+    const before = await backend.containerId(slug);
+    await start();
+    const [after, build] = await Promise.all([backend.containerId(slug), backend.imageBuild(imageTag)]);
+    const changed = before === null || after === null || before !== after;
+    registry.patch(slug, { build, ...(changed ? { updatedAt: iso(now()) } : {}) });
+    return changed;
+  }
+
+  const buildName = (build) => (build ? build.slice(0, 9) : 'an unlabelled build');
+
   async function runCreate(slug, ownerPubkey, imageTag, setPhase, { purgeFirst = false, publishLocalOnly = 'true' } = {}) {
     try {
       if (purgeFirst) {
@@ -69,7 +85,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         await backend.purge(slug);
       }
       setPhase('starting');
-      await backend.create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase: setPhase });
+      await startAndRecord(slug, imageTag, () => backend.create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase: setPhase }));
       registry.transition(slug, 'running', { everRunning: true, lastError: null });
     } catch (err) {
       fail(slug, err);
@@ -79,7 +95,7 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
 
   async function runRestore(slug, imageTag, setPhase) {
     try {
-      await backend.restore({ slug, imageTag, onPhase: setPhase });
+      await startAndRecord(slug, imageTag, () => backend.restore({ slug, imageTag, onPhase: setPhase }));
       return true;
     } catch (err) {
       fail(slug, err);
@@ -102,6 +118,8 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         status: r.status,
         createdAt: r.createdAt,
         reapAfter: r.reapAfter,
+        build: r.build ?? null,
+        updatedAt: r.updatedAt ?? null,
         url: urlOf(r.slug),
         phase: work.get(r.slug) ?? null,
         queued: queue.isWaiting(r.slug),
@@ -114,6 +132,8 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
         slug,
         status: r.status,
         imageTag: r.imageTag,
+        build: r.build ?? null,
+        updatedAt: r.updatedAt ?? null,
         lastError: r.lastError,
         createdAt: r.createdAt,
         reapAfter: r.reapAfter,
@@ -241,25 +261,34 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
       return reaped;
     },
 
-    /** Pulls the image once, then updates each running brain in turn, stopping at the first that does not come back. */
+    /**
+     * Pulls the image once, then starts each running brain on it in turn, stopping at the first that does not come back.
+     * A brain already on the pulled image is not restarted: compose leaves its container alone. Says which is which.
+     */
     async roll(imageTag, say = () => {}) {
+      let build;
       try {
         say(`pulling ${imageTag}`);
-        await queue.enqueue('roll', () => backend.pullImages(imageTag));
+        build = await queue.enqueue('roll', async () => {
+          await backend.pullImages(imageTag);
+          return backend.imageBuild(imageTag);
+        });
       } catch (err) {
         say(`the pull failed: ${errorText(err)}`);
         return { ok: false, error: errorText(err) };
       }
       const rolled = [];
+      const unchanged = [];
       for (const { slug } of registry.live().filter((r) => r.status === 'running')) {
         const outcome = await queue.enqueue(slug, async () => {
           if (registry.find(slug)?.status !== 'running' || work.has(slug)) return 'skipped';
           work.set(slug, 'updating');
           try {
             say(`updating ${slug}`);
-            await backend.restore({ slug, imageTag, onPhase: (p) => work.set(slug, p) });
+            const changed = await startAndRecord(slug, imageTag, () => backend.restore({ slug, imageTag, onPhase: (p) => work.set(slug, p) }));
             registry.patch(slug, { imageTag, lastError: null });
-            return 'rolled';
+            say(changed ? `${slug}: restarted on ${buildName(build)}` : `${slug}: already on ${buildName(build)}, not restarted`);
+            return changed ? 'rolled' : 'unchanged';
           } catch (err) {
             fail(slug, err);
             say(`${slug} did not come back: ${errorText(err)}`);
@@ -268,11 +297,12 @@ function createBrains({ registry, backend, queue, getConfig, freeDiskGb, now = D
             work.delete(slug);
           }
         });
-        if (outcome === 'failed') return { ok: false, failed: slug, rolled };
+        if (outcome === 'failed') return { ok: false, failed: slug, rolled, unchanged, build };
         if (outcome === 'rolled') rolled.push(slug);
+        if (outcome === 'unchanged') unchanged.push(slug);
       }
-      say(`done: ${rolled.length} updated`);
-      return { ok: true, rolled };
+      say(`done: ${rolled.length} restarted, ${unchanged.length} not restarted`);
+      return { ok: true, rolled, unchanged, build };
     },
 
     /**

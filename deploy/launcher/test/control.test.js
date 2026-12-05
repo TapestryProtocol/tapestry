@@ -96,6 +96,19 @@ test('list prints the brains', async () => {
   });
 });
 
+test('list prints the build each brain runs, short, and when it moved onto it', async () => {
+  const list = () => [
+    { slug: 'one', status: 'running', ownerLabel: 'Ana', url: 'https://one.test', build: '0b87cc21e9a1f2b3c4d5', updatedAt: '2026-12-05T09:03:00.000Z' },
+    { slug: 'two', status: 'running', ownerLabel: 'Bo', url: 'https://two.test', build: null, updatedAt: null },
+  ];
+  await withControl(fakeBrains({ list }), async (socket) => {
+    const r = await cli(socket, 'list');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /^one\s+running\s+Ana\s+https:\/\/one\.test\s+0b87cc21e\s+2026-12-05T09:03:00\.000Z$/m);
+    assert.match(r.out, /^two\s+running\s+Bo\s+https:\/\/two\.test\s+-\s+-$/m);
+  });
+});
+
 test('an unknown command prints usage and exits non-zero', async () => {
   await withControl(fakeBrains(), async (socket) => {
     const r = await cli(socket, 'nope');

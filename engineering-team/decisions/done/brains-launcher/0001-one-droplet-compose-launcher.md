@@ -68,7 +68,7 @@ Decisions inside it that the spec left open or the tree changed:
 - A brain's Neo4j login can be reached through port 443, so that Neo4j Browser can connect, and is protected by the
   brain's own random password. Caddy does this, so other instances are not affected.
 - One brain filling the shared disk affects all of them. The disk floor is checked only before a create.
-- Dogfood brains ride `main`, so they update when `staging` is promoted. Changed by amendments 1 and 2: they follow `staging`, rolled only by changes they run.
+- Dogfood brains ride `main`, so they update when `staging` is promoted. Changed by amendments 1 to 3: they follow `staging`, and roll once a night when a change they run has been built.
 - A first launch takes 8 to 10 minutes on the 8 GB droplet, because the firmware install is real work on a cold Neo4j:
   438 events and over 3,000 nodes, with no waits to remove, and three times the heap made no difference. Each brain signs
   with its own key, so a shared pre-built starting point is separate work. The owner accepted this on 2026-11-04.
@@ -118,3 +118,42 @@ Since 2026-11-01, 23 of 29 pushes to `staging` would have rolled them under amen
 - GitHub reads only a push's first 300 changed files for this filter. After a bigger push, run the workflow by hand.
 
 **Origin:** Avi asked for the brains to roll only on changes that bear on them, 2026-11-08.
+
+## Amendment 3: the brains roll once a night (2026-12-04)
+
+**Changes:** amendment 1's first point and amendment 2's first point, under which every push to `staging` that changed
+what the brains run also rolled them.
+
+With several merges a day from Avi's, David's and Vinney's sessions, every brain restarted several times a day, each down
+for a minute or two in its turn (the 2026-11-08 roll took 8 minutes for six brains). The image changes on every build,
+docs and tests included, since the Dockerfile copies the whole tree except `deploy/`: the #36 roll restarted all six for
+a change to the workflow, its tests and this file.
+
+- A push to `staging` that changes what a brain runs builds and publishes both images, as before, and reaches nothing on
+  the droplet. The roll is a second job in `publish-image.yml`, run only when someone starts the workflow by hand, and
+  only that job names the `ninja` environment and its deploy secrets.
+- A systemd timer on the droplet, `deploy/host/brains-roll.timer`, rolls the brains every night at 04:00 New York time,
+  and systemd moves it with daylight saving. It runs `deploy/host/roll-brains.sh staging` from the droplet's checkout:
+  update the checkout, install the timer's own units from it, rebuild the edge stack, roll, prune. The job started by
+  hand runs the same script from the commit it fetched, so the night and the hand roll can't drift. A lock keeps two
+  rolls from running at once.
+- A night with no new image restarts nothing. `compose up` recreates a container only when its image or its settings
+  changed (`mustRecreate` in docker/compose's `pkg/compose/reconcile.go`), and a roll writes each brain's files as they
+  were. The roll now says which brains it restarted and which it left alone.
+- The workflow labels both images with their commit (`org.opencontainers.image.revision`). The launcher records each
+  brain's build and when the brain last moved onto a new one; `cli.js list` and the owner's details on the page show
+  them.
+- The schedule lives on the droplet and not in a GitHub `schedule:` trigger, because GitHub runs a scheduled workflow
+  only from the default branch's copy. That is `main`, promoted from `staging` on David's call, so a GitHub schedule
+  would start at the next promotion and every later change to it would wait for another.
+- A night the droplet is down is skipped. Catching up at boot would restart the brains during the day.
+- A failed night sends no email. The page shows the brain that did not come back as failed, the brains after it stay on
+  their old build, and the night's output is in `journalctl -u brains-roll`.
+- To roll now, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`), which builds
+  first. On the box, `systemctl start brains-roll` rolls what is already published. The first hand run after this change
+  installs the timer.
+- A hand run on `main` holds until the first night after the next push to `staging`.
+
+**Origin:** Avi chose a nightly roll on 2026-12-04, over rolling from `main` only, a pace set per brain, or swapping each
+brain with no downtime. The last needs each brain's Neo4j moved out of its image, which is David's call and a later
+project.

@@ -211,14 +211,27 @@ function publishWorkflow() {
 
 test('W1: it runs on staging and by hand, never on pull requests, and never cancels a roll under way', () => {
   const wf = publishWorkflow();
-  assert(/push:\s*\n\s*branches: \[staging\]/.test(wf), 'a push to staging, and only staging, rolls the brains (ADR 0001 amendment 1)');
-  assert(!/branches: \[[^\]]*\bmain\b/.test(wf), 'a push to main must not roll them back onto an older build');
+  assert(/push:\s*\n\s*branches: \[staging\]/.test(wf), 'a push to staging, and only staging, builds the images (ADR 0001 amendments 1 and 3)');
+  assert(!/branches: \[[^\]]*\bmain\b/.test(wf), 'a push to main must not publish an older build for the brains');
   assert(/workflow_dispatch:/.test(wf), 'workflow_dispatch is missing');
   assert(!/pull_request/.test(wf), 'it must not run on pull requests, which could reach the droplet');
   assert(/if: github\.ref == 'refs\/heads\/staging' \|\| \(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\)/.test(wf),
-    'running it by hand from a branch other than staging or main must not roll them');
+    'running it by hand from a branch other than staging or main must not build or roll');
   assert(/cancel-in-progress: false/.test(wf), 'a newer push must not cancel a roll under way');
 });
+
+/** The workflow as data. js-yaml reads `on` as a plain key. */
+function publishJobs() {
+  const yaml = require('js-yaml');
+  const wf = yaml.load(publishWorkflow());
+  assert(wf && wf.jobs, 'publish-image.yml has no jobs');
+  return wf.jobs;
+}
+/** True when a job, as YAML text, reaches the droplet: the SSH action or a deploy secret. */
+function reachesDroplet(job) {
+  const text = JSON.stringify(job);
+  return /appleboy\/ssh-action/.test(text) || /secrets\.DEPLOY_/.test(text) || job.environment === 'ninja';
+}
 
 /** The push `paths` filter, in order, and GitHub's reading of it: the last pattern a file matches decides, `!` excludes. */
 function pushPaths(wf) {
@@ -231,7 +244,7 @@ function globToRegExp(glob) {
     .replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*');
   return new RegExp(`^${body}$`);
 }
-function rolls(patterns, file) {
+function builds(patterns, file) {
   let hit = false;
   for (const p of patterns) {
     const neg = p.startsWith('!');
@@ -240,19 +253,19 @@ function rolls(patterns, file) {
   return hit;
 }
 
-test('W1b: only a push that changes what a brain runs or serves rolls the brains (ADR 0001 amendment 2)', () => {
+test('W1b: only a push that changes what a brain runs or serves builds the images (ADR 0001 amendments 2 and 3)', () => {
   const patterns = pushPaths(publishWorkflow());
   assert(patterns.length > 0, 'push to staging needs a paths list');
   for (const f of ['src/api/normalize/nodes.js', 'ui/src/pages/reading/ReadingViews.jsx', 'firmware/elements/x.json', 'Dockerfile',
     'package-lock.json', 'deploy/edge/Caddyfile', 'nostr-search/src/main/kotlin/A.kt', 'docs/information-for-agents.md',
     '.github/workflows/publish-image.yml', 'docker/entrypoint.sh', 'public/pages/manage/x.html']) {
-    assert(rolls(patterns, f), `${f} changes what a brain runs or serves, so it must roll them`);
+    assert(builds(patterns, f), `${f} changes what a brain runs or serves, so it must build the images`);
   }
   for (const f of ['engineering-team/CHANGELOG.md', 'product-team/prd/x.md', 'ledger/2026-11.md', 'BIBLE.md', 'README.md',
     'docs/HARNESS_REVIEW_HANDOFF_2026-07-02.md', 'ui/src/pages/reading/README.md', 'ui/src/components/items/PlaceView.test.tsx',
     'deploy/launcher/test/brains.test.js', 'scripts/harness-lint.sh', 'test/brains-launcher-repo.test.js', 'protocols/drafts/x.md',
     '.github/workflows/test.yml', 'docker-compose.yml']) {
-    assert(!rolls(patterns, f), `${f} doesn't change what a brain runs, so it must not roll them`);
+    assert(!builds(patterns, f), `${f} doesn't change what a brain runs, so it must not build them`);
   }
 });
 
@@ -265,7 +278,7 @@ const NOT_RUNTIME = new Set(['.claude', '.env.example', '.gitignore', '.github',
   'product-team', 'protocols', 'scripts', 'shell.nix', 'systemd', 'test', 'test-analyzer.js', 'test-data',
   'test-syncwot-structured-logging.sh', 'test-task-end-standardization.sh', 'tests', 'tsconfig.json']);
 
-test('W1c: every top-level path either rolls the brains or is listed as one they do not run', () => {
+test('W1c: every top-level path either builds the images or is listed as one the brains do not run', () => {
   const patterns = pushPaths(publishWorkflow());
   const ls = spawnSync('git', ['ls-tree', '--name-only', 'HEAD'], { cwd: REPO, encoding: 'utf8' });
   assert(ls.status === 0, `git ls-tree failed: ${ls.stderr}`);
@@ -286,33 +299,156 @@ test('W2: both images are pushed as dogfood and by commit, with layer caching', 
   assert(/packages: write/.test(wf), 'pushing to GHCR needs packages: write');
 });
 
-test('W3: the roll runs last, stops on any failure, and waits for the launcher to answer first', () => {
-  const wf = publishWorkflow();
-  const lastPush = wf.lastIndexOf('docker/build-push-action');
-  const ssh = wf.indexOf('appleboy/ssh-action');
-  assert(lastPush > -1 && ssh > lastPush, 'the roll must come after both pushes');
-  const script = wf.slice(ssh);
+test('W3: a roll by hand is its own job, after both images are pushed, and runs the roll script of the commit it fetched', () => {
+  const jobs = publishJobs();
+  assert(jobs.publish && jobs.roll, 'the workflow needs a publish job and a roll job (ADR 0001 amendment 3)');
+  const pushes = jobs.publish.steps.filter((s) => /docker\/build-push-action/.test(s.uses || ''));
+  assert(pushes.length === 2, 'the publish job pushes both images');
+  assert([].concat(jobs.roll.needs).includes('publish'), 'the roll must wait for both pushes');
+  const ssh = jobs.roll.steps.find((s) => /appleboy\/ssh-action/.test(s.uses || ''));
+  assert(ssh, 'the roll job reaches the droplet over SSH');
   for (const secret of ['DEPLOY_HOST_NINJA', 'DEPLOY_USER_NINJA', 'DEPLOY_SSH_KEY_NINJA']) {
-    assert(script.includes(`secrets.${secret}`), `${secret} is missing`);
+    assert(JSON.stringify(ssh.with).includes(`secrets.${secret}`), `${secret} is missing`);
   }
+  const script = ssh.with.script;
   assert(script.includes('set -euo pipefail'), 'a failed step must stop the script');
-  const up = script.indexOf('deploy/edge/docker-compose.yml up -d --build');
-  const wait = script.indexOf('cli.js list');
-  const roll = script.indexOf('cli.js roll dogfood');
-  assert(up > -1 && wait > up && roll > wait, 'the order must be: edge stack up, launcher answers, roll');
-  // Each roll leaves the old image behind. A full disk stops Neo4j and strfry in every brain.
-  assert(script.indexOf('docker image prune -f') > roll, 'old images must be pruned after the roll');
+  const fetch = script.indexOf('git fetch origin "$REF"');
+  const show = script.indexOf('git show "FETCH_HEAD:deploy/host/roll-brains.sh"');
+  const run = script.search(/bash "\$\w+" "\$REF"/);
+  assert(fetch > -1 && show > fetch && run > show,
+    'the step fetches the ref, then runs that commit\'s deploy/host/roll-brains.sh with it, so a hand roll and the night run one script');
+  assert(!/<\(/.test(script), 'no process substitution: a failed git show would hand bash an empty script that exits 0');
 });
 
 test('W4: the roll has time for three brains to each reach the 15-minute limit, as a new firmware version can make them', () => {
-  const wf = publishWorkflow();
-  assert(/command_timeout: 55m/.test(wf), 'command_timeout must allow three brains at 15 minutes each, plus the pull');
-  assert(/name: Roll the brains[\s\S]*?timeout-minutes: 60/.test(wf), 'the step needs a timeout above command_timeout');
+  const jobs = publishJobs();
+  const ssh = jobs.roll.steps.find((s) => /appleboy\/ssh-action/.test(s.uses || ''));
+  assert(ssh.with.command_timeout === '55m', 'command_timeout must allow three brains at 15 minutes each, plus the pull');
+  assert(ssh['timeout-minutes'] === 60, 'the step needs a timeout above command_timeout');
+});
+
+test('W6: a push, one that changes this workflow included, builds and publishes and never reaches the droplet (ADR 0001 amendment 3)', () => {
+  const jobs = publishJobs();
+  assert(!reachesDroplet(jobs.publish), 'the publish job, which every push runs, must name no deploy secret, no SSH and no ninja environment');
+  for (const [name, job] of Object.entries(jobs)) {
+    if (!reachesDroplet(job)) continue;
+    assert(job.if === "github.event_name == 'workflow_dispatch'", `${name} reaches the droplet, so it must run only when started by hand`);
+    assert(job.environment === 'ninja', `${name} reads the deploy secrets from the ninja environment (OPERATIONS.md, "Workflow rules")`);
+  }
+  assert(builds(pushPaths(publishWorkflow()), '.github/workflows/publish-image.yml'),
+    'a change to the workflow still builds the images, since the workflow shapes them');
+});
+
+test('W7: both images carry the commit they were built from, so the launcher can say which build each brain runs', () => {
+  const jobs = publishJobs();
+  const pushes = jobs.publish.steps.filter((s) => /docker\/build-push-action/.test(s.uses || ''));
+  for (const step of pushes) {
+    assert(/^org\.opencontainers\.image\.revision=\$\{\{ github\.sha \}\}$/m.test(step.with.labels || ''),
+      `${step.name} needs the label org.opencontainers.image.revision=\${{ github.sha }}`);
+  }
 });
 
 test('W5: a launcher-only change does not rebuild the brain image, which would restart every brain', () => {
   const ignored = fs.readFileSync(path.join(REPO, '.dockerignore'), 'utf8').split('\n');
   assert(ignored.includes('deploy/'), '.dockerignore must leave out deploy/');
+});
+
+/* ── The nightly roll on the droplet (ADR 0001 amendment 3) ── */
+
+const HOST = path.join(REPO, 'deploy/host');
+const ROLL_SCRIPT = path.join(HOST, 'roll-brains.sh');
+const hostFile = (name) => {
+  const file = path.join(HOST, name);
+  assert(fs.existsSync(file), `deploy/host/${name} is missing`);
+  return fs.readFileSync(file, 'utf8');
+};
+
+test('H1: the timer rolls the brains at 04:00 New York time every night, and skips a night the box was down', () => {
+  const timer = hostFile('brains-roll.timer');
+  assert(/^OnCalendar=\*-\*-\* 04:00:00 America\/New_York$/m.test(timer),
+    'OnCalendar must be 04:00 in America/New_York, so the hour holds through daylight saving');
+  assert(/^Persistent=false$/m.test(timer), 'catching a missed night up at boot would restart the brains during the day');
+  assert(/^WantedBy=timers\.target$/m.test(timer), 'the timer must start at boot');
+});
+
+test('H2: the timer\'s service runs the roll script on staging, once, after Docker, with time for every brain', () => {
+  const service = hostFile('brains-roll.service');
+  assert(/^Type=oneshot$/m.test(service), 'Type=oneshot');
+  assert(/^Requires=docker\.service$/m.test(service) && /^After=docker\.service/m.test(service), 'it needs Docker up');
+  assert(/^ExecStart=\/opt\/tapestry\/deploy\/host\/roll-brains\.sh staging$/m.test(service), 'the night follows staging');
+  const limit = (service.match(/^TimeoutStartSec=(\d+)h$/m) || [])[1];
+  assert(Number(limit) >= 2, 'six brains at 15 minutes each need more than an hour; a hung roll must still end');
+});
+
+/** Runs roll-brains.sh against stubs of every command it reaches. `fail` makes the first call starting with it exit 1. */
+function runRollScript(args, { fail } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roll-brains-'));
+  const bin = path.join(dir, 'bin');
+  const repo = path.join(dir, 'tapestry');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(repo);
+  const calls = path.join(dir, 'calls');
+  for (const name of ['git', 'docker', 'systemctl', 'install', 'flock', 'sleep']) {
+    fs.writeFileSync(path.join(bin, name), `#!/bin/bash
+line="${name} $*"
+echo "$line" >> "${calls}"
+if [ -n "\${STUB_FAIL:-}" ] && [ "\${line#"$STUB_FAIL"}" != "$line" ]; then exit 1; fi
+exit 0
+`, { mode: 0o755 });
+  }
+  const out = spawnSync('bash', [ROLL_SCRIPT, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TAPESTRY_DIR: repo, BRAINS_ROLL_LOCK: path.join(dir, 'lock'), STUB_FAIL: fail || '' },
+  });
+  const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean) : [];
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { status: out.status, stdout: out.stdout, stderr: out.stderr, calls: log };
+}
+
+const ROLL_STEPS = [
+  /^flock -w \d+ 9$/,
+  /^git fetch origin staging$/,
+  /^git checkout staging$/,
+  /^git pull --ff-only origin staging$/,
+  /^install -m 0644 deploy\/host\/brains-roll\.service deploy\/host\/brains-roll\.timer \/etc\/systemd\/system\/$/,
+  /^systemctl daemon-reload$/,
+  /^systemctl enable --now brains-roll\.timer$/,
+  /^docker compose -f deploy\/edge\/docker-compose\.yml up -d --build$/,
+  /^docker exec edge-launcher node cli\.js list$/,
+  /^docker exec edge-launcher node cli\.js roll dogfood$/,
+  /^docker image prune -f$/,
+];
+
+test('H3: the roll script takes the lock, brings the checkout and the timer up to date, then the edge, then rolls and prunes', () => {
+  const r = runRollScript(['staging']);
+  assert(r.status === 0, `exit ${r.status}: ${r.stderr}`);
+  assert(r.calls.length === ROLL_STEPS.length, `calls:\n${r.calls.join('\n')}`);
+  ROLL_STEPS.forEach((step, i) => assert(step.test(r.calls[i]), `step ${i + 1} should match ${step}, got "${r.calls[i]}"`));
+});
+
+test('H4: the roll script stops at the first failure, and a roll that stops leaves the old images for a retry', () => {
+  const pull = runRollScript(['staging'], { fail: 'git pull' });
+  assert(pull.status !== 0, 'a failed pull must fail the run');
+  assert(pull.calls.includes('git pull --ff-only origin staging'), `the run should have reached the pull: ${pull.calls}`);
+  assert(!pull.calls.some((c) => c.startsWith('docker')), `nothing may roll on a checkout that did not update: ${pull.calls}`);
+  const roll = runRollScript(['staging'], { fail: 'docker exec edge-launcher node cli.js roll' });
+  assert(roll.status !== 0, 'a roll that stopped on a brain must fail the run, so the journal and a hand run show it');
+  assert(roll.calls.includes('docker exec edge-launcher node cli.js roll dogfood'), `the run should have reached the roll: ${roll.calls}`);
+  assert(!roll.calls.includes('docker image prune -f'), 'no prune after a failed roll');
+});
+
+test('H5: the roll script refuses to run without a branch, and touches nothing', () => {
+  const r = runRollScript([]);
+  assert(r.status !== 0, 'no branch must fail');
+  assert(/usage: roll-brains\.sh <branch>/.test(r.stderr), `it should say how to run it: ${r.stderr}`);
+  assert(r.calls.length === 0, `it ran: ${r.calls}`);
+});
+
+test('H6: the roll script is executable and runs from one function, so the pull that replaces it partway cannot change what runs', () => {
+  assert((fs.statSync(ROLL_SCRIPT).mode & 0o111) !== 0, 'deploy/host/roll-brains.sh must be executable: the timer runs it directly');
+  const lines = fs.readFileSync(ROLL_SCRIPT, 'utf8').trimEnd().split('\n');
+  assert(lines[0] === '#!/usr/bin/env bash', 'a bash shebang');
+  assert(lines[lines.length - 1] === 'main "$@"; exit', 'the last line calls main and exits on the same line, so bash reads no further');
 });
 
 /* ── The edge ── */
@@ -351,6 +487,15 @@ test('E3: Neo4j Browser reaches Bolt through Caddy, a websocket at the root of a
 test('E4: the page gives the address Neo4j Browser connects with', () => {
   const page = fs.readFileSync(path.join(REPO, 'deploy/launcher/public/page.js'), 'utf8');
   assert(/bolt\+s:\/\/\$\{new URL\(d\.url\)\.host\}:443/.test(page), 'the details need the bolt+s:// address');
+});
+
+test('E5: the page says when the brains update, and the owner\'s details give the build their brain runs', () => {
+  const page = fs.readFileSync(path.join(REPO, 'deploy/launcher/public/page.js'), 'utf8');
+  assert(/\['Build', /.test(page), 'the details need a Build row');
+  assert(/d\.build \? d\.build\.slice\(0, 9\)/.test(page), 'the Build row shows the commit, short');
+  assert(/\['On it since', /.test(page), 'the details need the time the brain moved onto that build');
+  const html = fs.readFileSync(path.join(REPO, 'deploy/launcher/public/index.html'), 'utf8');
+  assert(/04:00 New York time/.test(html), 'the page says when the brains move onto a new build');
 });
 
 /* ── The owner's npub ── */
