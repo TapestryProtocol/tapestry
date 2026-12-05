@@ -56,6 +56,10 @@ Every test is in `test/operations/graph/add-to-concept-tolerate.test.js`, a stac
 - `change-entry-fields.test.js`.
 - The rulebook and firmware-sync suites (`test/graph-rule-firmware.test.js`, `test/firmware-element-sync.test.js`, `test/graph-rules-builder.test.js`). These pass once `node src/firmware/graph-rules.js` has regenerated the graph-rule element files from the new rulebook text.
 
+## Amendment 1 — found in Implementation (2026-12-05)
+
+This plan said the rulebook suites pass once the graph-rule element files are regenerated. That was wrong for one test. `test/graph-rules-builder.test.js`'s GB3 pins each rule's Source word for word, and Decision 9 adds ADR dlist-watchlist/0001 to the sources of rules 7 and 10. GB3's two entries gain it. Those are the only lines that change, in a `test:` commit of their own, made before the implementation's, as story graph-operations-first-slice #45's commit `488a48117` did for its rule. `enumerated-value-allowed.test.js:318` matches the Source by pattern, so it passes unchanged.
+
 ## Test infrastructure
 
 - **Test framework:** Node's built-in runner, through `test/helpers/graphOpsSuite.js` (`makeSuite`, `runHarness`), as every graph operation's suite does.

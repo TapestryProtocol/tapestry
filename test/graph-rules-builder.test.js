@@ -136,7 +136,8 @@ const REAL = [
   // the three ADRs (story 42, AC5).
   {
     number: 7, name: 'element-fits-schema', title: 'Element Fits Schema', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0020, ADR graph-operations-first-slice/0020a and ADR graph-operations-first-slice/0042',
+    // Story dlist-watchlist #1 adds its ADR, which lets add-to-concept tolerate a misfit (ADR dlist-watchlist/0001 Decision 9).
+    source: 'ADR graph-operations-first-slice/0020, ADR graph-operations-first-slice/0020a, ADR graph-operations-first-slice/0042 and ADR dlist-watchlist/0001',
     description: "A node's fully realized tapestryJson fits the JSON schema of each concept it is an element of.",
   },
   // Rule 8, joined with story graph-operations-first-slice #22 (ADR graph-operations-first-slice/0022 Decision 12). Its
@@ -158,7 +159,8 @@ const REAL = [
   // its first sentence is one.
   {
     number: 10, name: 'enumerated-value-allowed', title: 'Enumerated Value Allowed', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0019',
+    // Story dlist-watchlist #1 adds its ADR, as for rule 7 (ADR dlist-watchlist/0001 Decision 9).
+    source: 'ADR graph-operations-first-slice/0019 and ADR dlist-watchlist/0001',
     description: /^[A-Z][\s\S]*\S$/,
   },
   // Rule 11, joined with story graph-operations-first-slice #45 (ADR graph-operations-first-slice/0045 Decision 13): its
