@@ -125,6 +125,8 @@ We chose **Option A**. tapestryJson is each node's own document, and the letter 
 - A node is an element of each concept whose class thread reaches it (rule 3). Membership is the edges (D10).
 - The rule holds for every concept's schema, firmware's and any other author's. Every reader judges this one document: the derive step, the writes, `rules check`, the property operations' reports, the Health Audit and the UI.
 
+*(Amended 2026-12-04 by ADR tapestry-lmdb-protocol/0002, Decisions 4, 6 and 7: the tapestryJson is a Word's, since only a Word has one, and it is one part of what a validation node judges, which is the element's whole node, as its state requires. Not built.)*
+
 **2. Fully realized, and the exceptions to come.**
 - A node's tapestryJson can be:
   - **missing:** no entry yet;
@@ -149,6 +151,8 @@ We chose **Option A**. tapestryJson is each node's own document, and the letter 
 - A firmware reinstall's Pass 3, and `cache rebuild` (A10.36), still build every node's.
 
 *(Amended 2026-12-01 by ADR tapestry-lmdb-protocol/0001, Decision 4: the document meant here is the tapestryCacheJson, and `tapestryJson` stays a correct name for it. Which nodes have one is story 2 of that epic.)*
+
+*(Amended 2026-12-04 by ADR tapestry-lmdb-protocol/0002, Decision 4: every Word has a tapestryCacheJson, and that is the default the exceptions may relax. A node that isn't a Word has none, and the derive step builds no JSON for it. Not built: today the derive step picks a deriver by label.)*
 
 **5. Both readers judge tapestryJson, through `_schemas.js`.**
 - **The derive step** builds a node's sections, then judges the whole tapestryJson against the schema of each concept the node is an element of. It uses `_schemas.js`: one reading of a schema, one wording of a problem. It judges the concepts the rule judges, those whose class threads reach the node, and no longer the headers a `z` tag names. It keeps the verdicts, dated, in `graphContext.parentJsonSchemas` (Decision 7).

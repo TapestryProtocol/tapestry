@@ -72,3 +72,5 @@ until the check is done, and it leaves the commit with the Reviewer. Here the ag
 looked for this row in OPEN.md and reported that there was none. The table there is closed, new rows are files under
 `ledger/`, and the review template says only that friction "becomes an OPEN.md row". Fix-shape addendum: the template
 names `ledger/` as the place to look and to file.
+
+**Seen again, 2026-12-04** (review of `tapestry-lmdb-protocol` #2, round 1, harness friction 3). The dispatch told the reviewer agent to write the review file only and commit nothing, and the session made the review commit and keeps the story's Status. The role file and the phase file still give both to the Reviewer.
