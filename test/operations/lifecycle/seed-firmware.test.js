@@ -769,7 +769,7 @@ test('SF33 [AC2, AC3, Amendment 3 items 1–2; review round 1, Blocking 1]: afte
   const lmdb = path.join(F.tmp('seed-firmware-lmdb-'), 'lmdb');
   const keys = [ig.props.tapestryKey, sup.props.tapestryKey];
   const off = F.offloadAndDerive(s, { lmdb, offload: keys, derive: keys });
-  assert(off.offloaded === 2, `the offload route offloaded the two json tags; got ${off.offloaded}`);
+  assert(off.offloaded === 2, `the staged offload moved the two json tags into the store; got ${off.offloaded}`);
   const jsonTag = (n) => F.tagsOf(off.state, F.nodesAt(off.state, n.props.uuid)[0]).find((t) => t[0] === 'json');
   assert(jsonTag(ig)[1] === `lmdb:${ig.props.tapestryKey}` && jsonTag(sup)[1] === `lmdb:${sup.props.tapestryKey}`, 'each json tag is now its lmdb: reference');
   const wt = off.derived[sup.props.tapestryKey] && off.derived[sup.props.tapestryKey].word.wordTypes;

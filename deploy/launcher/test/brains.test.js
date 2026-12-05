@@ -10,6 +10,8 @@ const { tempDir } = require('./helpers');
 const A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64);
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.parse('2026-11-04T12:00:00Z');
+const BUILD1 = '0b87cc21e9a1f2b3c4d5e6f708192a3b4c5d6e7f';
+const BUILD2 = 'e1f2ed9bf0a1b2c3d4e5f60718293a4b5c6d7e8f';
 
 function setup({ config = {}, failing = {}, disk = 100 } = {}) {
   const calls = [];
@@ -24,10 +26,28 @@ function setup({ config = {}, failing = {}, disk = 100 } = {}) {
     if (fail[`${name} ${slug}`] || fail[name]) throw new Error(`${name} went wrong`);
   };
   const purge = verb('purge');
+  // What is on GHCR, what the box has pulled, and each brain's container. As compose does, starting a brain makes a new
+  // container only when the box's image differs from the one the brain's container runs.
+  const images = { published: { id: 'img-1', build: BUILD1 }, local: { id: 'img-1', build: BUILD1 } };
+  const containers = {};
+  let made = 0;
+  const start = (slug) => {
+    if (containers[slug]?.image !== images.local.id) containers[slug] = { id: `container-${++made}`, image: images.local.id };
+  };
+  const create = verb('create'), restore = verb('restore'), destroy = verb('destroy');
   const backend = {
-    create: verb('create'), restore: verb('restore'), destroy: verb('destroy'),
-    purge: async (slug) => { await purge(slug); delete saved[slug]; },
-    ensureUp: verb('ensureUp'), pullImages: async (tag) => { calls.push(`pullImages ${tag}`); if (fail.pullImages) throw new Error('pull went wrong'); },
+    create: async (arg) => { await create(arg); start(arg.slug); },
+    restore: async (arg) => { await restore(arg); start(arg.slug); },
+    destroy: async (slug) => { await destroy(slug); delete containers[slug]; },
+    purge: async (slug) => { await purge(slug); delete saved[slug]; delete containers[slug]; },
+    ensureUp: verb('ensureUp'),
+    pullImages: async (tag) => {
+      calls.push(`pullImages ${tag}`);
+      if (fail.pullImages) throw new Error('pull went wrong');
+      images.local = { ...images.published };
+    },
+    containerId: async (slug) => (fail.containerId ? null : containers[slug]?.id ?? null),
+    imageBuild: async () => images.local.build,
     readLog: () => 'the log', readPassword: () => 'the password',
     readPublishLocalOnly: (slug) => saved[slug] ?? null,
   };
@@ -44,7 +64,11 @@ function setup({ config = {}, failing = {}, disk = 100 } = {}) {
     now: () => now,
     log: () => {},
   });
-  return { brains, registry, calls, args, saved, fail, queue, advance: (ms) => { now += ms; }, idle: () => brains.idle() };
+  return {
+    brains, registry, calls, args, saved, fail, queue, containers, advance: (ms) => { now += ms; }, idle: () => brains.idle(),
+    /** A push to staging: a new image on GHCR, which the box has not pulled yet. */
+    publish: (id, build) => { images.published = { id, build }; },
+  };
 }
 
 async function launched(ctx, owner = A, slug = 'avi') {
@@ -392,6 +416,98 @@ test('a roll whose pull fails touches no brain', async () => {
   assert.equal(r.ok, false);
   assert.deepEqual(ctx.calls, ['pullImages sha-abc']);
   assert.equal(ctx.registry.find('one').status, 'running');
+});
+
+test('a night with no new image restarts nothing, and the roll says so', async () => {
+  const ctx = setup();
+  await launched(ctx, A, 'one');
+  await launched(ctx, B, 'two');
+  const before = { ...ctx.containers };
+  const lines = [];
+  const r = await ctx.brains.roll('dogfood', (l) => lines.push(l));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rolled, []);
+  assert.deepEqual(r.unchanged, ['one', 'two']);
+  assert.deepEqual(ctx.containers, before);
+  assert.ok(lines.includes(`one: already on ${BUILD1.slice(0, 9)}, not restarted`), lines.join('\n'));
+  assert.equal(lines.at(-1), 'done: 0 restarted, 2 not restarted');
+});
+
+test('a roll restarts only the brains on an older image, and says which it left alone', async () => {
+  const ctx = setup();
+  await launched(ctx, A, 'one');
+  await launched(ctx, B, 'two');
+  ctx.publish('img-2', BUILD2);
+  ctx.containers.two = { id: 'by-hand', image: 'img-2' }; // two was moved onto the new image by hand
+  const lines = [];
+  const r = await ctx.brains.roll('dogfood', (l) => lines.push(l));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rolled, ['one']);
+  assert.deepEqual(r.unchanged, ['two']);
+  assert.equal(r.build, BUILD2);
+  assert.ok(lines.includes(`one: restarted on ${BUILD2.slice(0, 9)}`), lines.join('\n'));
+  assert.ok(lines.includes(`two: already on ${BUILD2.slice(0, 9)}, not restarted`), lines.join('\n'));
+  assert.equal(lines.at(-1), 'done: 1 restarted, 1 not restarted');
+});
+
+test('a roll records the build it pulled on every brain it checks, and the time only on those it restarts', async () => {
+  const ctx = setup();
+  await launched(ctx, A, 'one');
+  ctx.advance(DAY);
+  ctx.publish('img-2', BUILD2);
+  await ctx.brains.roll('dogfood');
+  assert.equal(ctx.registry.find('one').build, BUILD2);
+  assert.equal(ctx.registry.find('one').updatedAt, new Date(T0 + DAY).toISOString());
+  ctx.advance(DAY);
+  await ctx.brains.roll('dogfood');
+  assert.equal(ctx.registry.find('one').build, BUILD2);
+  assert.equal(ctx.registry.find('one').updatedAt, new Date(T0 + DAY).toISOString(), 'a night with nothing new moved nothing');
+});
+
+test('an image with no revision label still rolls, and the brain\'s build reads as unknown', async () => {
+  const ctx = setup();
+  await launched(ctx, A, 'one');
+  ctx.publish('img-2', null);
+  const lines = [];
+  const r = await ctx.brains.roll('dogfood', (l) => lines.push(l));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rolled, ['one']);
+  assert.equal(ctx.registry.find('one').build, null);
+  assert.ok(lines.includes('one: restarted on an unlabelled build'), lines.join('\n'));
+});
+
+test('a brain whose container cannot be read counts as restarted, since the roll cannot tell', async () => {
+  const ctx = setup();
+  await launched(ctx, A, 'one');
+  ctx.fail.containerId = true;
+  const r = await ctx.brains.roll('dogfood');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rolled, ['one']);
+});
+
+test('create and an owner\'s restore record the build the brain starts on, and when', async () => {
+  const ctx = setup();
+  const rec = await launched(ctx);
+  assert.equal(rec.build, BUILD1);
+  assert.equal(rec.updatedAt, new Date(T0).toISOString());
+  await ctx.brains.destroy(A, 'avi');
+  await ctx.idle();
+  ctx.advance(DAY);
+  await ctx.brains.restore(A, 'avi');
+  await ctx.idle();
+  assert.equal(ctx.registry.find('avi').build, BUILD1);
+  assert.equal(ctx.registry.find('avi').updatedAt, new Date(T0 + DAY).toISOString());
+});
+
+test('list and detail give each brain\'s build and when it moved onto it', async () => {
+  const ctx = setup();
+  await launched(ctx);
+  const row = ctx.brains.list().find((b) => b.slug === 'avi');
+  assert.equal(row.build, BUILD1);
+  assert.equal(row.updatedAt, new Date(T0).toISOString());
+  const d = ctx.brains.detail(A, 'avi');
+  assert.equal(d.build, BUILD1);
+  assert.equal(d.updatedAt, new Date(T0).toISOString());
 });
 
 test('reconcile fails what a crash left creating, brings up what should be running, and leaves stopped alone', async () => {

@@ -159,6 +159,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/calculation-history/processAllTrustMetrics': PUBLIC_READ,
   'GET /api/calculation-status': PUBLIC_READ,
   'POST /api/change-customer-status': OWNER_ACTION,
+  'GET /api/concept-graph/concept-headers': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle/core-nodes': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle/neighbors': PUBLIC_READ,

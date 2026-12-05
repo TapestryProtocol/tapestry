@@ -9,7 +9,8 @@
  *     was written as undefined/null, and
  *   - `res.json({ data: envelope })` serialized the Promise to `{}`, and
  *   - the LMDB write was not guaranteed durable before the response.
- * Every other call site (handleOffload, handleOffloadAll, tapestry-derive)
+ * Every other call site (tapestry-derive, and the offload handlers until story
+ * tapestry-lmdb-protocol #4 closed their routes)
  * awaits store.put correctly — handlePut was the lone outlier.
  *
  * Stack-free: this suite needs neither LMDB nor Neo4j. It injects fake

@@ -217,3 +217,16 @@ tables names the backend it measured: its spawn time and the commit it ran.
 suite reaches, yet the reviewer's two root gate runs failed 17 suites and then 37, depending on whether the `:7778` stack
 was up and what other sessions were writing to it. Each round re-attributed them by hand (review round 2, "Harness
 friction" 2; audit `brains-launcher` §7).
+
+**Seen again, 2026-12-04 (`tapestry-lmdb-protocol` #4 review, Harness friction 1): the stack answers, then stops.**
+The stack served the main checkout, as above, and other sessions' gates were loading the machine.
+- **What failed.** Five live-tier suites passed their presence probe, then got no answer to a later request, or found
+  no `dog` concept in the stack's graph. They FAILed in review gate `20261204T165510Z-82315-9d4a`:
+  `unified-tag-index`, `event-tagging-notes-by-author`, `unified-tags-directory`,
+  `tag-detail-curated-view-and-pin-polish-publish` and `tapestry-per-concept-detail-views`.
+- **Alone.** Run alone minutes later, each skipped its live checks.
+- **The other runs that day.** The Implementer's gate `20261204T141054Z-56372-173b` had twelve such suites. The
+  tests-only baseline `20261204T130418Z-84147-ace7`, run while the stack didn't answer at all, skipped them.
+- **The cost.** Telling them from a regression took nine single-suite runs, a stack probe and a look at the mounts.
+- **Related.** Staging's `2026-12-04-co-tenant-gate-load-fails-suites` is the same family, through load. A probe that
+  asks once, at a suite's start, can't see a stack that answers and then stops.

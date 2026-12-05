@@ -1,0 +1,11 @@
+[Unit]
+Description=Roll the brains every night at 04:00 New York time
+
+[Timer]
+# systemd keeps this at 04:00 in New York through daylight saving.
+OnCalendar=*-*-* 04:00:00 America/New_York
+# A night the box was down is skipped. Catching up at boot would restart the brains during the day.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -165,6 +165,12 @@ test.describe('Add a concept to a Tapestry (tapestries #5)', () => {
 
     // strfry scans: kind-39998 → concept headers (the picker); the element's #d → the
     // tapestry (grown after a successful publish); anything else (imports) → empty.
+    // The graph reads (tapestries #8, ADR tapestries/0008) answer empty here, so this spec's concepts
+    // and imports come from its relay mocks alone, whatever graph the server under test holds.
+    await page.route('**/api/concept-graph/**', (g) => g.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(g.request().url().includes('concept-headers') ? { success: true, count: 0, headers: [] } : { success: true, found: false, nodes: {} }),
+    }));
     await page.route('**/api/strfry/scan**', (r) => {
       const raw = r.request().url();
       if (/39998/.test(raw)) {

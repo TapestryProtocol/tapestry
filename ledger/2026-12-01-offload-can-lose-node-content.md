@@ -3,8 +3,8 @@
 **Id:** 2026-12-01-offload-can-lose-node-content
 **Type:** bug
 **Opened:** 2026-12-01 (`tapestry-lmdb-protocol` #1, Loom A10.54, review round 1: blocking finding 1 and non-blocking 1)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-04 (story `tapestry-lmdb-protocol` #4). Both routes refuse every caller, the owner included, and change nothing, and both buttons are gone. BIBLE §29 and §8 say so, and take the two wordings below: the backup clause, and short forms that point at "Whose content is lost" and say "only" no more.
 
 **What was seen.**
 

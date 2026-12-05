@@ -73,6 +73,8 @@
   function detailPanel(d) {
     const rows = [
       ['Image', d.imageTag],
+      ['Build', d.build ? d.build.slice(0, 9) : 'Not recorded yet'],
+      ['On it since', d.updatedAt ? new Date(d.updatedAt).toLocaleString() : 'Not recorded yet'],
       ['Neo4j', d.url ? `${d.url}/browser/` : ''],
       ['Neo4j connect URL', d.url ? `bolt+s://${new URL(d.url).host}:443` : ''],
       ['Neo4j user', 'neo4j'],
