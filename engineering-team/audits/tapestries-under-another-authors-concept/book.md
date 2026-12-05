@@ -23,7 +23,7 @@ The frame below restates that ask. It was written in the session that did the wo
 
 ## Epics in this book
 
-- `tapestries`: already Active for story #8 under the open book `graph-only-concepts-in-tapestries`; this book adds story #9. Story path: `stories/tapestries/9-tapestries-under-another-authors-concept.md`. The epic re-retires to Done when the later of the two books closes.
+- `tapestries`: reactivated 2026-12-05 for story #9 (same pattern as stories #5 to #8); it had re-retired the same day at the `graph-only-concepts-in-tapestries` book close. Story path: `stories/tapestries/9-tapestries-under-another-authors-concept.md`. The epic re-retires to Done at this book's close, and its L2 reopen waiver is removed then.
 
 ## Provenance
 
