@@ -13,6 +13,20 @@
  *               reference resolved as src/lib/derivers/word.js does): refused undeclared-type if not.
  * Any element in that class thread counts, whoever wrote it: the rule asks only whether the owner's graph knows the
  * type. Which declarations are trusted is a question for whoever reads and ranks them, per point of view.
+ *
+ * As a check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5), its scan lists
+ * the types in use, one item { type } for each, with no from or to: that shape tells a check's item from a guard's.
+ * A guard's item always has its ends: the write path checks its inputs before the guard runs. A guard that passed an
+ * item with neither would have it judged as a check's.
+ * Over the graph it reads db.relationshipTypes(); over a concept, the types on the links of the nodes rule 12 lists for
+ * it (_concepts.js's conceptNodeKeys); over a node, the types on its links. Each reads its types whole and pages them in
+ * memory, in the order of their subjects' text (Amendment 1). Judging them, with the guard's own verdictOf:
+ *   reserved    an entry that isn't a finding, counted in notJudged as reserved-type: no link records who made it, so
+ *               the rule can't say whether its maker was the operation that may;
+ *   declared    nothing;
+ *   otherwise   undeclared-type, about the type, with details { count, examples }: how many links of the graph use
+ *               it, and two of them at most, { from, to } by tapestryKey, read for that type alone. A type no link uses
+ *               any more gives nothing.
  */
 
 const NAME = 'relationship-type-allowed';
@@ -135,6 +149,121 @@ async function declaredTypes(read, handle) {
   return { found: true, aliases };
 }
 
+// ── the check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5) ──
+const EXAMPLES = 2;
+const WHY = "A link's type can't be changed, and whether to declare the type or take its links out is the owner's choice: rules repair plans nothing for it";
+
+/** A check's item: a type alone, with no ends. */
+const isCheckItem = (item) => !!item && typeof item === 'object' && typeof item.type === 'string' && item.from === undefined && item.to === undefined;
+
+/** A relationship type as Cypher names it: in backticks, each backtick in it written twice. */
+const quoted = (type) => `\`${String(type).replace(/`/g, '``')}\``;
+
+/** The types on the links of the nodes keyed `keys`, both ways, each once. */
+async function typesOn(read, keys, one) {
+  if (!keys.length) return [];
+  const rows = one
+    ? [
+      ...await read('MATCH (n:TapestryNode {tapestryKey: $key})-[r]->(x) RETURN DISTINCT type(r) AS key', { key: keys[0] }),
+      ...await read('MATCH (n:TapestryNode {tapestryKey: $key})<-[r]-(x) RETURN DISTINCT type(r) AS key', { key: keys[0] }),
+    ]
+    : [
+      ...await read('MATCH (n:TapestryNode)-[r]->(x) WHERE n.tapestryKey IN $keys RETURN DISTINCT type(r) AS key', { keys }),
+      ...await read('MATCH (n:TapestryNode)<-[r]-(x) WHERE n.tapestryKey IN $keys RETURN DISTINCT type(r) AS key', { keys }),
+    ];
+  return rows.map((r) => r.key);
+}
+
+/**
+ * `types`, each once, in the order of their subjects' text and cut to `page` (ADR graph-operations-first-slice/0053
+ * Decision 3): past the subject `after`, from it when `inclusive`, at most `limit`; all of them with no page. The walk
+ * orders and pages by that text, type=<name through encodeURIComponent>, and the encoding changes the order of some
+ * names (BACK`TICK, written %60, comes before BACK_TICK), so the types are ordered here, in memory, and never by name
+ * in Cypher (ADR graph-operations-first-slice/0054 Amendment 1).
+ */
+function pagedTypes(types, page) {
+  const { subjectOf, subjectText, pagedKeys } = require('./index');
+  const byText = new Map();
+  for (const type of types) if (typeof type === 'string' && type) byText.set(subjectText(subjectOf(module.exports, { type })), type);
+  return pagedKeys([...byText.keys()], page).map((text) => ({ type: byText.get(text) }));
+}
+
+/**
+ * The items a check over `scope` judges: { type } for each relationship type in use there, in the order of their
+ * subjects' text. Every scope reads its types whole, and pages them in memory: their number is the number of types in
+ * use, never the number of links.
+ */
+async function scan(read, scope, page) {
+  if (!scope || scope.kind === 'graph') {
+    return pagedTypes((await read('CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key', {})).map((r) => r.key), page);
+  }
+  if (typeof scope.key !== 'string' || !scope.key) return [];
+  if (scope.kind === 'concept') {
+    const { conceptNodeKeys } = require('../catalog/graph/_concepts');
+    return pagedTypes(await typesOn(read, await conceptNodeKeys(read, scope.key), false), page);
+  }
+  return pagedTypes(await typesOn(read, [scope.key], true), page);
+}
+
+/** The types the graph declares and its relationship type concept's handle, read once, when first asked for. */
+function declaredOnce(read) {
+  let got = null;
+  return async () => {
+    if (!got) { const handle = conceptHandle(); got = { handle, declared: await declaredTypes(read, handle) }; }
+    return got;
+  };
+}
+
+/**
+ * A type's verdict, one definition for the guard and the check (story graph-operations-first-slice #54, ADR
+ * graph-operations-first-slice/0054 Decision 5): reserved-type, with what makes it; undeclared-type, with whether the
+ * graph holds the relationship type concept and its handle; or null when the graph declares it. graph() is
+ * declaredOnce's. Each words the verdict in its own message.
+ */
+async function verdictOf(type, graph) {
+  const maker = reservedBy(type);
+  if (maker) return { code: 'reserved-type', maker };
+  const { declared, handle } = await graph();
+  if (declared.aliases.has(type)) return null;
+  return { code: 'undeclared-type', found: declared.found, handle };
+}
+
+/** A check's items judged → the findings, and an entry for each reserved type. */
+async function checked(items, read, graph) {
+  const out = [];
+  for (const item of items) {
+    const { type } = item;
+    const v = await verdictOf(type, graph);
+    if (!v) continue;
+    if (v.code === 'reserved-type') {
+      out.push({ item, unjudged: true, code: 'reserved-type', message: `${type} is reserved, made by ${v.maker}, and no link records who made it, so the rule can't say whether its maker was one that may` });
+      continue;
+    }
+    const { handle } = v;
+    const counted = await read(`MATCH ()-[r:${quoted(type)}]->() RETURN count(r) AS count`, {});
+    const count = counted.length ? Number(counted[0].count) || 0 : 0;
+    if (!count) continue;
+    const examples = (await read(`MATCH (a)-[r:${quoted(type)}]->(b) RETURN a.tapestryKey AS fromKey, b.tapestryKey AS toKey LIMIT ${EXAMPLES}`, {}))
+      .map((r) => ({ from: typeof r.fromKey === 'string' ? r.fromKey : null, to: typeof r.toKey === 'string' ? r.toKey : null }));
+    const links = `${count.toLocaleString('en-US')} ${count === 1 ? 'link has' : 'links have'} the type ${type}`;
+    out.push({
+      item,
+      code: 'undeclared-type',
+      // No closing full stop, as rule 11's: rules repair goes on after a finding's message.
+      message: v.found
+        ? `${links}, which this graph doesn't declare as an element of its relationship type concept (${handle})`
+        : `${links}, and this graph declares no types: its relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph`,
+      details: { count, examples },
+      fix: null,
+      choice: {
+        why: WHY,
+        wayOn: `Declare ${type} as an element of the relationship type concept${handle ? ` (${handle})` : ''}, and the links stand. To take them out instead, declare it first: graph remove-relationship takes out only a link whose type the graph declares.`,
+      },
+    });
+  }
+  return out;
+}
+
 module.exports = {
   name: NAME,
   summary: 'A relationship the owner or an admin adds or removes has a type the graph declares, and not one reserved for another operation or the nostr import.',
@@ -144,23 +273,28 @@ module.exports = {
     { code: 'reserved-type', status: 409, when: 'The relationship type is reserved for another operation, or for the nostr import, which make it with the checks it needs' },
   ],
 
+  scan,
+  subjectOf: (item) => ({ kind: 'type', key: item.type }),
+
   async violations(items, read) {
     const out = [];
-    let declared = null;
-    let handle;
+    const graph = declaredOnce(read);
+    const checks = (items || []).filter(isCheckItem);
+    if (checks.length) out.push(...await checked(checks, read, graph));
     for (const item of items || []) {
+      if (isCheckItem(item)) continue;
       const type = item && typeof item.type === 'string' ? item.type : '';
-      const maker = reservedBy(type);
-      if (maker) {
-        out.push({ item, code: 'reserved-type', message: `${type} is reserved: it is made by ${maker}, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.` });
+      const v = await verdictOf(type, graph);
+      if (!v) continue;
+      if (v.code === 'reserved-type') {
+        out.push({ item, code: 'reserved-type', message: `${type} is reserved: it is made by ${v.maker}, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.` });
         continue;
       }
-      if (!declared) { handle = conceptHandle(); declared = await declaredTypes(read, handle); }
-      if (declared.aliases.has(type)) continue;
+      const { handle } = v;
       out.push({
         item,
         code: 'undeclared-type',
-        message: declared.found
+        message: v.found
           ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}), then add relationships of it.`
           : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first.`,
       });

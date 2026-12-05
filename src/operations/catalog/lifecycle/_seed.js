@@ -740,9 +740,15 @@ async function refreshCache(written) {
  * itself: it is put on this one, or on SEED_LEFT_OUT with why, and test/operations/lifecycle/seed-firmware-rules.test.js
  * fails until it is on one.
  */
-const SEED_RULES = Object.freeze(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']);
+const SEED_RULES = Object.freeze([
+  'set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys',
+  // Story graph-operations-first-slice #54 (ADR graph-operations-first-slice/0054 Decision 10).
+  'field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic',
+]);
 /** Each other rule that has a scan, and why an install doesn't run it: [{ rule, why }]. */
-const SEED_LEFT_OUT = Object.freeze([]);
+const SEED_LEFT_OUT = Object.freeze([
+  Object.freeze({ rule: 'relationship-type-allowed', why: "Every relationship type firmware makes is reserved, so it would judge none of the firmware's own links: it would only count them, as reserved types (ADR graph-operations-first-slice/0054 Decision 10)" }),
+]);
 const ON_NEITHER = "It has a scan and is on neither of the install's lists, SEED_RULES and SEED_LEFT_OUT in _seed.js: put it on one";
 
 /**
@@ -763,8 +769,9 @@ function leftOutOf(loaded, book) {
 /**
  * rules check over the firmware's own nodes, the target's nodes the graph holds (Decision 10, as Amendment 4 narrows
  * it), in a transaction of its own, so that its reads see one state of the graph → { findings, rules, judged, first,
- * more, leftOut }: the findings on those nodes alone, judged the number of them some rule judged, and leftOut each rule
- * with a scan that it didn't run, with why. It runs SEED_RULES and no other rule. Each rule lists each node's items as a
+ * more, leftOut }: the findings over those nodes alone, as a check of each node gives them (one may be about a link
+ * of the node, or name concepts beside it), judged the number of them some rule judged, and leftOut each rule with a
+ * scan that it didn't run, with why. It runs SEED_RULES and no other rule. Each rule lists each node's items as a
  * check over that node would, and judges them all in one call (_rules.js's judgeNodes). It reports and undoes nothing.
  */
 async function rulesCheck(target) {

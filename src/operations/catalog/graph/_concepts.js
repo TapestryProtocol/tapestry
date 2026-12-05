@@ -7,6 +7,9 @@
  *                                                 as { role → { uuid, kind, labels, name, tags } }, with their wiring
  *                                                 and memberships (Decision 3)
  *   ownConcepts(read)                             this instance's own concepts, each with its slug and key (Decision 4)
+ *   conceptNodeKeys(read, headerKey)              a concept's nodes as a check lists them: its header, its class
+ *                                                 thread's sets and what they reach, and its core nodes (story
+ *                                                 graph-operations-first-slice #54, ADR graph-operations-first-slice/0054)
  *   describeConcept(read, headerKey)              a concept, as the operations answer it (Decision 11), or null
  *   conceptFacts(read, headerKey)                 a concept's nodes, with their properties and tags, for an update
  *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8)
@@ -452,6 +455,48 @@ async function ownConcepts(read) {
   return groupBy(rows).map(headerOf);
 }
 
+/** A node a rule judges: labelled TapestryNode, not a change entry, not a tag. */
+const JUDGEABLE = (v) => `${v}:TapestryNode AND NOT ${v}:GraphChange AND NOT ${v}:NostrEventTag`;
+
+/**
+ * A concept's nodes, as a check over the concept lists them → tapestryKeys, each once, sorted: the header itself, its
+ * superset and the sets of its class thread, the nodes that class thread reaches, and its other core nodes, each wired
+ * to the header. Four reads. Rule 12 lists these (story graph-operations-first-slice #47, ADR 0047 Decision 3), and rule
+ * 2 reads the types on their links (story #54, ADR graph-operations-first-slice/0054 Decision 5).
+ */
+async function conceptNodeKeys(read, headerKey) {
+  if (typeof headerKey !== 'string' || !headerKey) return [];
+  const { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE: CORE_TYPE, GRAPH } = rel();
+  const params = { key: headerKey };
+  const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
+  const keys = [
+    // The header itself, an element of the concept of concept headers.
+    ...keysOf(await read(`MATCH (h:TapestryNode {tapestryKey: $key}) WHERE ${JUDGEABLE('h')} RETURN h.tapestryKey AS key`, params)),
+    // Its superset and the sets of its class thread.
+    ...keysOf(await read(
+      `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->(s)
+       WHERE ${JUDGEABLE('s')}
+       RETURN DISTINCT s.tapestryKey AS key`,
+      params,
+    )),
+    // The nodes its class thread reaches.
+    ...keysOf(await read(
+      `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
+       WHERE ${JUDGEABLE('e')}
+       RETURN DISTINCT e.tapestryKey AS key`,
+      params,
+    )),
+    // Its other core nodes, each wired to the header.
+    ...keysOf(await read(
+      `MATCH (n)-[:${SCHEMA}|${PRIMARY}|${PROPERTIES}|${TREE}|${CORE_TYPE}|${GRAPH}]->(h:TapestryNode {tapestryKey: $key})
+       WHERE ${JUDGEABLE('n')}
+       RETURN DISTINCT n.tapestryKey AS key`,
+      params,
+    )),
+  ];
+  return [...new Set(keys)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 /** C8b: the headers with these tapestryKeys, by any author. It names TapestryNode, whose rule tapestry_key indexes the keys (BIBLE §6). */
 async function headersByKey(read, keys) {
   if (!keys.length) return [];
@@ -783,6 +828,6 @@ module.exports = {
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, cleanInputs, anyBadInput, createItems,
-  conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  conceptNodes, readJson, headerOf, ownConcepts, conceptNodeKeys, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
 };

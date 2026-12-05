@@ -127,7 +127,8 @@ test('LR2: what the code does with each: refuses, its refusals, checked and repa
     assert(r.refuses === rule.refuses && show(r.refusals) === show(rule.refusals.map(({ code: c, status, when }) => ({ code: c, status, when }))), `${r.name} refuses as its file says; got ${show([r.refuses, r.refusals])}`);
     assert(r.checked === (typeof rule.scan === 'function'), `${r.name} is checked when it has a scan; got ${show(r.checked)}`);
   }
-  assert(show(d.rules.filter((r) => r.checked).map((r) => r.name)) === show(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']), `the three the check runs (story #53 gives set-has-a-parent a scan); got ${show(d.rules.filter((r) => r.checked).map((r) => r.name))}`);
+  const RAN = ['relationship-type-allowed', 'field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', 'set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys'];
+  assert(show(d.rules.filter((r) => r.checked).map((r) => r.name)) === show(RAN), `the seven the check runs (story #53 gives set-has-a-parent a scan, story #54 rules 2 to 5); got ${show(d.rules.filter((r) => r.checked).map((r) => r.name))}`);
   assert(show(d.rules.filter((r) => r.refuses === false).map((r) => r.number)) === show([11, 12]), 'rules 11 and 12 only report');
 });
 
@@ -136,12 +137,16 @@ test('LR3: the rules it says are repaired are the ones whose findings carry a fi
   const ctxs = [await PG.preparePropertyParents('list-rules-fixes'), await W.seedWordTypes('list-rules-words')];
   // Story graph-operations-first-slice #53: a third graph, classThreadSeed's, breaks set-has-a-parent.
   const sets = require('../../helpers/classThreadSeed').ruleGraph().file(S.tmp('list-rules-sets-'));
+  // Story graph-operations-first-slice #54: a fourth, rulesCheckGraph's, breaks rules 2 to 5.
+  const four = require('../../helpers/rulesCheckGraph').rulesCheckGraph().file(S.tmp('list-rules-four-'));
+  const rulesOf = (names) => names.map((n) => `&rules=${n}`).join('');
   const found = [
     ...ctxs.flatMap((ctx) => P.runOn(ctx.file, [{ id: 'check', method: 'GET', url: '/api/tapestry/rules/check?scope=graph&limit=200', caller: 'admin' }]).req('check').body.data.violations),
     ...P.runOn(sets, [{ id: 'check', method: 'GET', url: '/api/tapestry/rules/check?scope=graph&rules=set-has-a-parent&limit=200', caller: 'admin' }]).req('check').body.data.violations,
+    ...P.runOn(four, [{ id: 'check', method: 'GET', url: `/api/tapestry/rules/check?scope=graph${rulesOf(['relationship-type-allowed', 'field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic'])}&limit=200`, caller: 'admin' }]).req('check').body.data.violations,
   ];
   const checked = rows.filter((r) => r.checked).map((r) => r.name).sort();
-  assert(show([...new Set(found.map((v) => v.rule))].sort()) === show(checked), `the three graphs break every rule the check runs; got ${show([...new Set(found.map((v) => v.rule))])}`);
+  assert(show([...new Set(found.map((v) => v.rule))].sort()) === show(checked), `the four graphs break every rule the check runs; got ${show([...new Set(found.map((v) => v.rule))])}`);
   const fixed = [...new Set(found.filter((v) => v.fix).map((v) => v.rule))];
   const repaired = rows.filter((r) => r.repaired).map((r) => r.name);
   assert(show(repaired) === show(fixed) && show(fixed) === show(['property-has-one-parent']), `one; got ${show([repaired, fixed])}`);

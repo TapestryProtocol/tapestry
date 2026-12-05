@@ -22,6 +22,10 @@
  *   isLinked(read, parent, set)                    whether a link runs from parent to set
  *   ancestors(read, from, { skip, nodes })         the class thread above `from`, Map(child → [parent]) (Decision 8)
  *   isAbove(up, key), chain(up, from, to)          whether a walk reached `key`, and the path up from `from` to `to`
+ *   above(read, keys, { nodes })                   the class thread above many nodes at once, a level at a time
+ *   loopsOf(up)                                    the strongly connected groups of a walk, Map(key → group) (story
+ *                                                  graph-operations-first-slice #54, ADR graph-operations-first-slice/0054
+ *                                                  Decision 8)
  *   childrenOf(read, key)                          R4: a node's direct sets
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
  *   firmwareLinks()                                the links firmware's definition makes, and the supersets its prune
@@ -243,6 +247,79 @@ function chain(up, from, to) {
   const out = [];
   for (let x = to; x !== null; x = prev.get(x)) out.unshift(x);
   return out;
+}
+
+// ── the walk above many nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 8) ──
+/** The most keys one read of parents is given. */
+const ABOVE_BATCH = 5000;
+
+/**
+ * The class thread above every node keyed in `keys`, read a level at a time over the frontier of keys not yet visited,
+ * ABOVE_BATCH keys a read, until nothing new appears → Map(child → [parent]), one entry for each of `keys` and each node
+ * above them. Its reads grow with the thread's depth, not with its width. `nodes`, when given, is a Map that gets each
+ * parent read, as ancestors() fills it.
+ */
+async function above(read, keys, { nodes = null } = {}) {
+  const up = new Map();
+  const pairs = new Set();
+  const seen = new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k));
+  let frontier = [...seen];
+  while (frontier.length) {
+    for (const k of frontier) up.set(k, []);
+    const next = [];
+    for (let i = 0; i < frontier.length; i += ABOVE_BATCH) {
+      for (const r of await parentsOf(read, frontier.slice(i, i + ABOVE_BATCH))) {
+        const list = up.get(r.child);
+        const pair = `${r.child} ${r.parent}`;
+        if (!list || pairs.has(pair)) continue;
+        pairs.add(pair);
+        list.push(r.parent);
+        if (nodes && !nodes.has(r.parent)) nodes.set(r.parent, { key: r.parent, uuid: r.uuid, name: r.name, labels: r.labels });
+        if (!seen.has(r.parent)) { seen.add(r.parent); next.push(r.parent); }
+      }
+    }
+    frontier = next;
+  }
+  return up;
+}
+
+/**
+ * The strongly connected groups of the walk `up` (child → parents), found in one pass (Tarjan's, without recursion, so a
+ * deep thread can't overflow the stack) → Map(key → group number). Two nodes share a group when each is above the
+ * other, so a link from a parent to a set is on a loop when its two ends share one.
+ */
+function loopsOf(up) {
+  const index = new Map();
+  const low = new Map();
+  const group = new Map();
+  const stack = [];
+  const onStack = new Set();
+  let counter = 0;
+  let groups = 0;
+  const visit = (v) => { index.set(v, counter); low.set(v, counter); counter++; stack.push(v); onStack.add(v); };
+  for (const root of up.keys()) {
+    if (index.has(root)) continue;
+    visit(root);
+    const work = [[root, 0]];
+    while (work.length) {
+      const top = work[work.length - 1];
+      const v = top[0];
+      const edges = up.get(v) || [];
+      if (top[1] < edges.length) {
+        const w = edges[top[1]++];
+        if (!index.has(w)) { visit(w); work.push([w, 0]); } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), index.get(w)));
+        continue;
+      }
+      work.pop();
+      if (work.length) { const u = work[work.length - 1][0]; low.set(u, Math.min(low.get(u), low.get(v))); }
+      if (low.get(v) === index.get(v)) {
+        let w;
+        do { w = stack.pop(); onStack.delete(w); group.set(w, groups); } while (w !== v);
+        groups++;
+      }
+    }
+  }
+  return group;
 }
 
 // ── both operations' first two steps (Decision 1) ──
@@ -618,6 +695,8 @@ module.exports = {
   ancestors,
   isAbove,
   chain,
+  above,
+  loopsOf,
   requireEnds,
   lockNode,
   lockNodes,

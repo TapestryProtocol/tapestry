@@ -132,6 +132,10 @@
  * Its MERGE and DELETE are the relationship statements above: a link is made or taken out between two nodes the
  * statement finds by tapestryKey, written (a …)-[r:ENUMERATES]->(b …), never from an end found another way.
  *
+ * Story graph-operations-first-slice #54 (ADR graph-operations-first-slice/0054 Decision 5) hands rule 2's reads over the
+ * graph to test/helpers/cypherEngine.js (isTypeRead below): `CALL db.relationshipTypes()`, and a count and two examples
+ * of one type, whose name, in backticks, may hold `:`, `+`, a space or a backtick written twice.
+ *
  * Anything else throws "the fake graph can't run this Cypher", naming the statement, so a test that fails on the
  * fake's limits says so. failures: { change: true } makes a relationship's MERGE or DELETE throw before it writes, and
  * { entry: true } the CREATE of a GraphChange node: the AC4 tests' crash between a change and its entry.
@@ -142,6 +146,7 @@ const crypto = require('crypto');
 const { runQuery } = require('./nodeCypherFake');
 const { runPathQuery, plainProps, isNeoInt } = require('./pathCypherFake');
 const { showFulltextIndexes } = require('./fulltextFake');
+const cypherEngine = require('./cypherEngine');
 const { keyNode } = require('../../src/lib/tapestry-key-cypher');
 
 const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
@@ -425,6 +430,14 @@ const isStepFromKeys = (bare) => {
   return Boolean(m) && !LATER_RELATIONSHIP.test(bare.slice(m.index + m[0].length));
 };
 
+/**
+ * Rule 2's reads over the graph (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision
+ * 5): the types in use, `CALL db.relationshipTypes() …`, and a type's count and two examples, a MATCH that opens with one
+ * relationship of one type in backticks from a node with no label and no map. A type's name may hold any character, so
+ * test/helpers/cypherEngine.js runs them, as a read.
+ */
+const isTypeRead = (bare) => /^\s*CALL\s+db\s*\.\s*relationshipTypes\s*\(/i.test(bare) || /^\s*MATCH\s*\(\s*\w*\s*\)\s*-\s*\[\s*\w+\s*:\s*`/.test(bare);
+
 /** Story 4's declared types' read: from a header found by uuid, through IS_THE_CONCEPT_FOR to HAS_ELEMENT, with no keys(). */
 const isDeclaredTypesRead = (bare) => /\bHAS_ELEMENT\b/.test(bare) && /\bIS_THE_CONCEPT_FOR\b/.test(bare)
   && /\{\s*uuid\s*:\s*\$\w+\s*\}/.test(bare) && !/\bkeys\s*\(/i.test(bare);
@@ -654,6 +667,7 @@ function exec(s, cypher, params = {}, { write = false } = {}) {
   const calls = /^\s*CALL\b/i.test(bare);
   // A read's UNWIND (story graph-operations-first-slice #19, ADR 0019 Decision 7) is the path reader's too.
   const unwinds = /\bUNWIND\b/i.test(bare);
+  if (!writes && isTypeRead(bare)) return { rows: cypherEngine.run(s, q, params, { write: false }).rows, counters: zero() };
   if (!writes && !hasRel && !optional && !calls && !unwinds) return { rows: readOneNode(s, q, params), counters: zero() };
   if (!writes && isDeclaredTypesRead(bare)) return { rows: readDeclared(s, q, params), counters: zero() };
   if (!writes && (isOneHopFromKey(bare) || isStepFromKeys(bare))) return { rows: runPathQuery(s, q, params, { types: null }), counters: zero() };

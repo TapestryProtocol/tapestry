@@ -15,7 +15,8 @@
  *   WALK                            its bounds: 500 items a read, 20,000 items and 20 seconds a call
  *   inOrder(rules)                  the rules by their number in the rulebook, then by name
  *   judgeNodes(read, rules, keys)   each rule over each node's own scope, all judged in one call for a rule →
- *                                   { judged, findings }, in the walk's order; lifecycle seed-firmware's check
+ *                                   { judged, findings }, in the walk's order, judged counting nodes; lifecycle
+ *                                   seed-firmware's check
  *   withNodes(read, findings)       the same findings, each about one node given its `node` when the rule gave none
  *   subjectOfFinding(rule, finding) what a finding is about, { kind, key }
  *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
@@ -262,25 +263,27 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
 
 /**
  * Each rule over each node's own scope, as a check over that node would list it, all of a rule's items judged in one
- * call → { judged, findings: [{ rule, finding, subject, id }] }: `judged` the number of subjects some rule judged, and
- * the findings in the walk's order, each id once. lifecycle seed-firmware runs it over the firmware's own nodes (ADR
- * 0053 Decision 7).
+ * call → { judged, findings: [{ rule, finding, subject, id }] }: `judged` the number of the nodes given that some rule
+ * judged an item of, and the findings in the walk's order, each id once. A node's items can be about something else, a
+ * link of it for class-thread-acyclic (ADR graph-operations-first-slice/0054), so judged counts the nodes, not the
+ * subjects. lifecycle seed-firmware runs it over the firmware's own nodes (ADR 0053 Decision 7).
  */
 async function judgeNodes(read, rules, keys) {
   const judged = new Set();
   const findings = [];
   for (const rule of inOrder(rules)) {
     const items = [];
-    const listed = new Set();
+    const listedBy = new Map();
     for (const key of keys) {
       for (const item of await rule.scan(read, { kind: 'node', key })) {
         const text = subjectText(subjectOf(rule, item));
-        if (!listed.has(text)) { listed.add(text); items.push(item); }
+        if (!listedBy.has(text)) { listedBy.set(text, new Set()); items.push(item); }
+        listedBy.get(text).add(key);
       }
     }
     const seen = new Set();
     for (const at of bySubject(rule, items, items.length ? await rule.violations(items, read) : []).sort((x, y) => byKey(x.text, y.text))) {
-      if (!at.unjudged.length) judged.add(at.text);
+      if (!at.unjudged.length) for (const key of listedBy.get(at.text) || []) judged.add(key);
       for (const f of at.findings) if (!seen.has(f.id)) { seen.add(f.id); findings.push(f); }
     }
   }
@@ -419,6 +422,7 @@ function answerOf(rule, f) {
     subject: subjectOfFinding(r, f),
     node: f.node || null, primary: f.primary === true, concepts: f.concepts || [], parents: f.parents || [],
     key: typeof f.key === 'string' ? f.key : null,
+    details: f.details !== null && typeof f.details === 'object' && !Array.isArray(f.details) ? f.details : null,
     fix: f.fix || null, choice: f.choice || null,
   };
 }
@@ -434,7 +438,7 @@ const PARENT = Object.freeze({
 });
 const FINDING = Object.freeze({
   type: 'object',
-  required: ['id', 'rule', 'code', 'message', 'subject', 'node', 'fix', 'choice'],
+  required: ['id', 'rule', 'code', 'message', 'subject', 'node', 'details', 'fix', 'choice'],
   properties: {
     id: { type: 'string', description: "The finding's id, which rules repair takes as violation: <rule>:<tapestryKey>:<12 hex digits> for a finding about one node, <rule>:<kind>=<part>+<part>:<12 hex digits> for any other" },
     rule: { type: 'string' },
@@ -445,15 +449,16 @@ const FINDING = Object.freeze({
       required: ['kind', 'key'],
       description: 'What the finding is about (ADR graph-operations-first-slice/0053 Decision 1)',
       properties: {
-        kind: { type: 'string', description: 'node for one node; a later rule may name a link, a link type, a concept or a field' },
+        kind: { type: 'string', description: 'node for one node; type for a relationship type (relationship-type-allowed); link for one link, its parts its parent, its type and its set (class-thread-acyclic); a later rule may name another' },
         key: { type: 'string', description: "The node's tapestryKey; for any other kind, its parts as the id holds them, each URI-encoded and joined by +" },
       },
     },
     node: { type: 'object', nullable: true, description: "The node, as reads answer one: tapestryKey, name, address, author, own; null when the subject isn't one node" },
     primary: { type: 'boolean', description: "Whether the node is a concept's primary property" },
-    concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
+    concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept; for concept-slug-unique, the other concepts that hold the slug or the key' },
     parents: { type: 'array', items: PARENT },
-    key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose findings aren't about a key" },
+    key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; field-mark-allowed: the property name the mark yields for the concept in concepts; null for a rule whose findings aren't about a key" },
+    details: { type: 'object', nullable: true, description: "What the rule found, as numbers and lists, or null when it gives none (ADR graph-operations-first-slice/0054 Decision 2). relationship-type-allowed: { count, examples }, how many links of the graph have the type and two of them at most, { from, to } by tapestryKey, an end with none null; class-thread-acyclic: { from, type, to }, the link. It isn't part of the id" },
     fix: { type: 'object', nullable: true, description: 'What rules repair would do: { concept, removes: [{ type, from, to }], firmware }; null when it does nothing' },
     choice: { type: 'object', nullable: true, description: 'Why nothing is planned, and how to go on: { why, wayOn }; null when there is a fix' },
   },
@@ -464,7 +469,7 @@ const NOT_JUDGED = Object.freeze({
   required: ['rule', 'why', 'count'],
   properties: {
     rule: { type: 'string' },
-    why: { type: 'string', description: 'Why the rule couldn\'t judge them: for word-types-hold-concept-keys, no-json (no json tag, and no sections kept beside it) or unreadable-json' },
+    why: { type: 'string', description: 'Why the rule couldn\'t judge them: for word-types-hold-concept-keys, no-json (no json tag, and no sections kept beside it) or unreadable-json; for relationship-type-allowed, reserved-type (a reserved type in use: no link records who made it); for a rule that compares its items with each other, too-many-to-compare (more than 20,000 of them)' },
     count: { type: 'integer', minimum: 1, description: 'How many items so far, up to the end of this page' },
   },
 });

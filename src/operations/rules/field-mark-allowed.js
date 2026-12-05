@@ -21,6 +21,18 @@
  * The last two skip the field's own mark, so a repeat on a marked field passes. As a guard it runs before
  * graph mark-field writes; as a check (rules check, A10.31) it runs over every current mark, and reports one whose
  * field has changed type, lost its property node, or now collides.
+ *
+ * The check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 6). Its scan lists
+ * the marked nodes, one item { mark } for each, the node's tapestryKey: that shape tells a check's item from a guard's.
+ * Over the graph, every element of the first set; over a concept, those in its property tree; over a node, the node when
+ * the first set holds it. Judging them reads every mark once (marksOf, one read and one for each marked concept), and
+ * then judges in memory, for each concept whose section the node hangs on, with the guard's own verdictOf:
+ *   mark-without-field  the node hangs on no concept's section, so the mark yields nothing (a check's code alone);
+ *   unknown-field, not-plain, unusable-name, property-taken   as the guard's. A mark on a concept whose header names
+ *                       no key is unknown-field, as the guard says of its field.
+ * A marked field isn't looked for on elements, as the guard skips it. Each finding but mark-without-field and a keyless
+ * concept's names the property (`key`) and its concept (`concepts`), so a node on two concepts' sections gives two
+ * findings with two ids.
  */
 
 const F = require('../catalog/graph/_fields');
@@ -53,6 +65,137 @@ function notPlain(def) {
 }
 
 const of = (c) => c.uuid || c.key;
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+/**
+ * A mark's verdict, one definition for the guard and the check (story graph-operations-first-slice #54, ADR
+ * graph-operations-first-slice/0054 Decision 6): of concept `c`'s `field`, the first of these that holds →
+ * { code, … }, or { code: null, node, property, marks } when none does:
+ *   unknown-field     the field isn't one of the concept's top-level fields;
+ *   no-property-node  nodeOf() answers no node: the guard reads the field's property node, and the check passes the
+ *                     marked node, so the check never gives it;
+ *   not-plain         the field holds what no Neo4j property can, `holds` saying what;
+ *   unusable-name     the concept's key or the field isn't letters and digits;
+ *   property-taken    another node's mark yields the same property name, `other`.
+ * marks() answers every mark; the guard reads them when first asked. Each words the verdict in its own message.
+ */
+async function verdictOf(c, field, { nodeOf, marks }) {
+  if (typeof field !== 'string' || !hasOwn(c.fields, field)) return { code: 'unknown-field' };
+  const node = await nodeOf();
+  if (!node) return { code: 'no-property-node' };
+  const holds = notPlain(c.fields[field]);
+  if (holds) return { code: 'not-plain', holds };
+  if (typeof c.oKey !== 'string' || !KEY.test(c.oKey) || !FIELD.test(field)) return { code: 'unusable-name' };
+  const property = F.propertyName(c.oKey, field);
+  const all = await marks();
+  const other = all.find((m) => m.property === property && m.node !== node);
+  if (other) return { code: 'property-taken', property, other };
+  return { code: null, node, property, marks: all };
+}
+
+// ── the check (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 6) ──
+const WHY = "A mark is the owner's choice, so rules repair plans nothing for it";
+const WAY_ON = 'Take the mark off with graph unmark-field, which removes its copies from the elements, and run graph map-fields over the concept once its schema is as you want it.';
+const WAY_ON_NO_FIELD = "graph unmark-field finds a mark through its concept's property tree, so it can take this one off only once the node hangs on a concept's section again; then graph map-fields brings the copies in line. The mark yields no property meanwhile, so it changes no element.";
+const WAY_ON_NO_KEY = "The concept's header names no key (conceptHeader.oKeys), so neither its fields nor this mark can be read through it, and the mark yields no property. Once the header has its key again, take the mark off with graph unmark-field, or bring the copies in line with graph map-fields.";
+
+/** A check's item: a marked node alone. */
+const isCheckItem = (item) => !!item && typeof item === 'object' && typeof item.mark === 'string' && item.mark && item.concept === undefined;
+
+/** The items a check over `scope` judges: { mark } for each node the first set holds there, in the order of their keys. */
+async function scan(read, scope, page) {
+  const { pageClauses } = require('./index');
+  const set = F.firstSetAddress();
+  if (!set) return [];
+  const T = F.types();
+  const items = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k).map((mark) => ({ mark }));
+  if (!scope || scope.kind === 'graph') {
+    const { where, tail, params } = pageClauses('p.tapestryKey', page);
+    return items(await read(
+      `MATCH (s:TapestryNode {uuid: $set})-[:${T.TERM}]->(p:TapestryNode)
+       WHERE s:Set AND ${where}
+       RETURN DISTINCT p.tapestryKey AS key${tail}`,
+      { set, ...params },
+    ));
+  }
+  if (typeof scope.key !== 'string' || !scope.key) return [];
+  if (scope.kind === 'concept') {
+    const rows = await read(
+      `MATCH (h:TapestryNode {tapestryKey: $key})<-[:${T.PRIMARY}]-(:Property)<-[:${T.MEMBER}*0..]-(p:TapestryNode)<-[:${T.TERM}]-(s:TapestryNode {uuid: $set})
+       WHERE (h:ConceptHeader OR h:ListHeader) AND s:Set
+       RETURN DISTINCT p.tapestryKey AS key`,
+      { key: scope.key, set },
+    );
+    return items([...rows].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)));
+  }
+  return items(await read(
+    `MATCH (s:TapestryNode {uuid: $set})-[:${T.TERM}]->(p:TapestryNode {tapestryKey: $key})
+     WHERE s:Set
+     RETURN DISTINCT p.tapestryKey AS key`,
+    { set, key: scope.key },
+  ));
+}
+
+/**
+ * A check's items judged → the findings: each mark given its guard's verdict (verdictOf), in memory, from one read of
+ * every mark. A mark on a concept whose header names no key gets the guard's verdict too, unknown-field; two such
+ * findings of one node give one, naming both concepts, as they have no property name to tell their ids apart.
+ */
+async function checked(items, read) {
+  const K = require('../catalog/graph/_concepts');
+  const concepts = new Map();
+  const marks = await F.marksOf(read, { concepts, keyless: true });
+  const byNode = new Map();
+  for (const m of marks) {
+    if (!byNode.has(m.node)) byNode.set(m.node, []);
+    byNode.get(m.node).push(m);
+  }
+  const ta = K.assistant();
+  const conceptOf = (c) => {
+    const author = typeof c.uuid === 'string' ? c.uuid.split(':')[1] || null : null;
+    return { tapestryKey: c.key, name: c.name || null, address: c.uuid || null, own: !!ta && author === ta, firmware: K.isFirmware(c.uuid) };
+  };
+  const words = {
+    'unknown-field': (c, field) => {
+      const names = Object.keys(c.fields);
+      const why = !c.oKey ? 'its header names no key, so no field of it can be read from its schema' : names.length ? `they are ${names.join(', ')}` : `its schema has none under ${c.oKey}`;
+      return `${field} is marked on ${of(c)}, and isn't one of its top-level fields${c.oKey ? ' any more' : ''}: ${why}`;
+    },
+    'not-plain': (c, field, v) => `${field} is marked on ${of(c)}, and its schema now says it holds ${v.holds}: a Neo4j property holds only a string, a number, an integer or a boolean, or a list of one of them`,
+    'unusable-name': (c, field, v, m) => `${field} is marked on ${of(c)}, whose key, ${c.oKey}, isn't letters and digits, so its property ${m.property} can't be written in Cypher without quotes`,
+    'property-taken': (c, field, v) => `${v.property} is yielded by this mark of ${of(c)}'s ${field} and by the mark of ${v.other.uuid || v.other.concept}'s ${v.other.field} (node ${v.other.node}): a property name has one mark across the graph`,
+  };
+  const all = async () => marks;
+  const out = [];
+  for (const item of items) {
+    const found = byNode.get(item.mark) || [];
+    if (!found.length) {
+      out.push({
+        item,
+        code: 'mark-without-field',
+        // No closing full stop, as rule 11's: rules repair goes on after a finding's message.
+        message: `The node ${item.mark} is an element of the set of neo4j properties that are also fields, but it hangs on no concept's section, so the mark yields no property`,
+        fix: null,
+        choice: { why: WHY, wayOn: WAY_ON_NO_FIELD },
+      });
+      continue;
+    }
+    let keyless = null;
+    for (const m of found) {
+      const c = concepts.get(m.concept);
+      const v = await verdictOf(c, m.field, { nodeOf: async () => m.node, marks: all });
+      if (!words[v.code]) continue;
+      if (!c.oKey) {
+        if (keyless) { keyless.concepts.push(conceptOf(c)); continue; }
+        keyless = { item, code: v.code, message: words[v.code](c, m.field, v, m), key: null, concepts: [conceptOf(c)], fix: null, choice: { why: WHY, wayOn: WAY_ON_NO_KEY } };
+        out.push(keyless);
+        continue;
+      }
+      out.push({ item, code: v.code, message: words[v.code](c, m.field, v, m), key: m.property, concepts: [conceptOf(c)], fix: null, choice: { why: WHY, wayOn: WAY_ON } });
+    }
+  }
+  return out;
+}
 
 module.exports = {
   name: NAME,
@@ -69,9 +212,14 @@ module.exports = {
     { code: 'property-in-use', status: 409, when: "A current element of the concept already carries the property name, though the field isn't marked: something else wrote it" },
   ],
 
+  scan,
+  subjectOf: (item) => ({ kind: 'node', key: item.mark }),
+
   async violations(items, read) {
     const out = [];
-    const list = (items || []).filter(Boolean);
+    const checks = (items || []).filter(isCheckItem);
+    if (checks.length) out.push(...await checked(checks, read));
+    const list = (items || []).filter((item) => item && !isCheckItem(item));
     if (!list.length) return out;
     if (!(await F.firstSetOf(read))) {
       for (const item of list) out.push({ item, code: 'not-installed', message: F.say.notInstalled() });
@@ -80,17 +228,18 @@ module.exports = {
     const concepts = new Map();
     const elements = new Map();
     let marks = null;
+    const allMarks = async () => { if (!marks) marks = await F.marksOf(read, {}); return marks; };
     for (const item of list) {
       const { concept: key, field } = item;
       if (!concepts.has(key)) concepts.set(key, await F.conceptOf(read, key));
       const c = concepts.get(key);
       if (!c) { out.push({ item, code: 'unknown-concept', message: F.say.unknownConcept(key) }); continue; }
-      if (typeof field !== 'string' || !Object.prototype.hasOwnProperty.call(c.fields, field)) {
+      const v = await verdictOf(c, field, { nodeOf: () => F.propertyNodeOf(read, c, field), marks: allMarks });
+      if (v.code === 'unknown-field') {
         out.push({ item, code: 'unknown-field', message: F.say.unknownField(c, field) });
         continue;
       }
-      const node = await F.propertyNodeOf(read, c, field);
-      if (!node) {
+      if (v.code === 'no-property-node') {
         out.push({
           item,
           code: 'no-property-node',
@@ -98,23 +247,21 @@ module.exports = {
         });
         continue;
       }
-      const holds = notPlain(c.fields[field]);
-      if (holds) {
-        out.push({ item, code: 'not-plain', message: `${field} holds ${holds}, and a Neo4j property holds only a string, a number, an integer or a boolean, or a list of one of them. Fields like it wait for nested fields (design §5, question 1).` });
+      if (v.code === 'not-plain') {
+        out.push({ item, code: 'not-plain', message: `${field} holds ${v.holds}, and a Neo4j property holds only a string, a number, an integer or a boolean, or a list of one of them. Fields like it wait for nested fields (design §5, question 1).` });
         continue;
       }
-      if (typeof c.oKey !== 'string' || !KEY.test(c.oKey) || !FIELD.test(field)) {
+      if (v.code === 'unusable-name') {
         out.push({ item, code: 'unusable-name', message: `${of(c)}'s key, ${c.oKey}, isn't letters and digits, so its property ${F.propertyName(c.oKey, field)} couldn't be written in Cypher without quotes. A field of it can't be marked.` });
         continue;
       }
-      const property = F.propertyName(c.oKey, field);
-      if (!marks) marks = await F.marksOf(read, {});
-      const other = marks.find((m) => m.property === property && m.node !== node);
-      if (other) {
-        out.push({ item, code: 'property-taken', message: `${property} is already carried for another concept with the key ${c.oKey}: ${other.uuid || other.concept} (tapestryKey ${other.concept}) marked its ${other.field}. A property name has one mark across the graph; unmark that one first to mark this.` });
+      if (v.code === 'property-taken') {
+        const { other } = v;
+        out.push({ item, code: 'property-taken', message: `${v.property} is already carried for another concept with the key ${c.oKey}: ${other.uuid || other.concept} (tapestryKey ${other.concept}) marked its ${other.field}. A property name has one mark across the graph; unmark that one first to mark this.` });
         continue;
       }
-      if (marks.some((m) => m.node === node)) continue;
+      const { node, property } = v;
+      if (v.marks.some((m) => m.node === node)) continue;
       if (!elements.has(c.key)) elements.set(c.key, await F.elementsOf(read, c, F.MAX_ELEMENTS + 1));
       const carrier = elements.get(c.key).find((e) => e.copies[property] !== undefined);
       if (carrier) {

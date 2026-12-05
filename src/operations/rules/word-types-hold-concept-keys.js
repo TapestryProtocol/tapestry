@@ -31,7 +31,7 @@ const JUDGEABLE = (v) => `${v}:TapestryNode AND NOT ${v}:GraphChange AND NOT ${v
 async function scan(read, scope, page) {
   const K = require('../catalog/graph/_concepts');
   const { pagedKeys, pageClauses } = require('./index');
-  const { INIT, PROP, TERM, SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH } = K.rel();
+  const { INIT, PROP, TERM } = K.rel();
   const keysOf = (rows) => rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
   let keys = [];
   if (!isObject(scope) || scope.kind === 'graph') {
@@ -44,32 +44,9 @@ async function scan(read, scope, page) {
       params,
     ));
   } else if (scope.kind === 'concept') {
-    const params = { key: scope.key };
-    keys = [
-      // The header itself, an element of the concept of concept headers.
-      ...keysOf(await read(`MATCH (h:TapestryNode {tapestryKey: $key}) WHERE ${JUDGEABLE('h')} RETURN h.tapestryKey AS key`, params)),
-      // Its superset and the sets of its class thread.
-      ...keysOf(await read(
-        `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->(s)
-         WHERE ${JUDGEABLE('s')}
-         RETURN DISTINCT s.tapestryKey AS key`,
-        params,
-      )),
-      // The nodes its class thread reaches.
-      ...keysOf(await read(
-        `MATCH (h:TapestryNode {tapestryKey: $key})-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
-         WHERE ${JUDGEABLE('e')}
-         RETURN DISTINCT e.tapestryKey AS key`,
-        params,
-      )),
-      // Its other core nodes, each wired to the header.
-      ...keysOf(await read(
-        `MATCH (n)-[:${SCHEMA}|${PRIMARY}|${PROPERTIES}|${TREE}|${CORE}|${GRAPH}]->(h:TapestryNode {tapestryKey: $key})
-         WHERE ${JUDGEABLE('n')}
-         RETURN DISTINCT n.tapestryKey AS key`,
-        params,
-      )),
-    ];
+    // The header, its class thread's sets and the nodes they reach, and its core nodes (_concepts.js's conceptNodeKeys,
+    // which rule 2 reads too: story graph-operations-first-slice #54).
+    keys = await K.conceptNodeKeys(read, scope.key);
   } else if (scope.kind === 'node' && typeof scope.key === 'string' && scope.key) {
     keys = [scope.key];
   }
