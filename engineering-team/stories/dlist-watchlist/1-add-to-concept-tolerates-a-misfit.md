@@ -70,6 +70,11 @@ The handles use the instance's assistant pubkey (`GET /api/assistant/pubkey`). I
 
 None open. Answered by the owner on 2026-12-05: `tolerate` lets through the fit problems only (`invalid-fields` and `value-not-allowed`, not `no-schema`); the fix path is story 2; change entries are enough for now to find misfits.
 
+## Deviations
+
+- **The published description gives the fix paths instead of naming story 2.** ADR Decision 8 asked the description to say that fixing a tolerated node later is the epic's story 2. `/docs` and the listing for agents are read on any instance, where a story number means nothing, so the description gives today's paths instead: `graph update-node` for one of the instance's own nodes; a removal, then an add with the fields, for a node kept beside while it is in another concept too.
+- **GB3 re-aimed in its own `test:` commit.** Implementation found that `test/graph-rules-builder.test.js`'s GB3 pins each rule's Source, which Decision 9 changes for rules 7 and 10. Its two strings gained the ADR in a Tester commit made before the implementation's (test plan, Amendment 1).
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0001-add-to-concept-tolerate.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/1-add-to-concept-tolerates-a-misfit.test-plan.md`
