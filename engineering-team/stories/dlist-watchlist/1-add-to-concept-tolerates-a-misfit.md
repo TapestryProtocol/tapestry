@@ -72,5 +72,5 @@ None open. Answered by the owner on 2026-12-05: `tolerate` lets through the fit 
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0001-add-to-concept-tolerate.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/dlist-watchlist/1-add-to-concept-tolerates-a-misfit.test-plan.md`
 - Review: (filled in after Review phase)
