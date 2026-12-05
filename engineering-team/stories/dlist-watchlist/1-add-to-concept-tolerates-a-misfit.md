@@ -71,6 +71,6 @@ The handles use the instance's assistant pubkey (`GET /api/assistant/pubkey`). I
 None open. Answered by the owner on 2026-12-05: `tolerate` lets through the fit problems only (`invalid-fields` and `value-not-allowed`, not `no-schema`); the fix path is story 2; change entries are enough for now to find misfits.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/dlist-watchlist/0001-add-to-concept-tolerate.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
