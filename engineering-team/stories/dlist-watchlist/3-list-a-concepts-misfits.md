@@ -91,6 +91,6 @@ None open. Answered by the owner on 2026-12-05:
 - both rules `tolerate` lets through, with JSON not yet built marked apart.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/dlist-watchlist/0003-list-misfits-judges-a-concepts-elements-now.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
