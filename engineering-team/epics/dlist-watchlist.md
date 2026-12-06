@@ -22,9 +22,10 @@ The owner wants his graph to grow from the DLists he trusts without his doing ea
 ## Stories
 
 1. `stories/dlist-watchlist/1-add-to-concept-tolerates-a-misfit.md`: `graph add-to-concept` adds a node whose JSON doesn't fit the concept's schema when the caller passes `tolerate`, and records every problem.
+2. `stories/dlist-watchlist/2-fill-in-a-tolerated-item-later.md`: `graph update-node` changes the owner's section kept beside a node (another author's item, a person, a placeholder, firmware's element), never the letter; a change that still doesn't fit is refused unless the caller passes `tolerate`.
 
 Planned next, each planned when it is taken:
 
-- Story 2: filling in a tolerated item's missing fields later, including another author's item, which update-node refuses.
+- Story 3: listing a concept's elements that don't fit its schema now, with their problems (the owner's choice, 2026-12-05).
 - The adopt tooling: rank, dedupe and the two paths.
 - The trigger that runs it when an item arrives.

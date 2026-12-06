@@ -437,7 +437,7 @@ test('TT18 [AC1, AC4, Decisions 5 and 6]: every answer validates against the dec
   const schema = require(DECL).result.schema;
   assert(Array.isArray(schema.required) && schema.required.includes('tolerated'), `the declared result requires tolerated; got ${show(schema.required)}`);
   const item = (((schema.properties || {}).tolerated || {}).items || {});
-  assert(show([...(item.required || [])].sort()) === show(['code', 'message', 'problems', 'rule']), `a tolerated item is { rule, code, message, problems }; got ${show(item)}`);
+  assert(show([...(item.required || [])].sort()) === show(['code', 'concept', 'message', 'problems', 'rule']), `a tolerated item is { rule, code, concept, message, problems }: each names its concept (ADR dlist-watchlist/0002 Decision 8); got ${show(item)}`);
   const change = ((((schema.properties || {}).change || {}).properties || {}).changes || {}).items || {};
   assert(change.properties && change.properties.problems && change.properties.problems.type === 'array', `the published change shape has problems, a list, for misfit-tolerated; got ${show(change.properties && Object.keys(change.properties))}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));

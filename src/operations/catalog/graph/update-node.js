@@ -9,11 +9,18 @@
  * guard is the rule element-fits-schema, BIBLE §10's rule 4, which apply runs on the JSON it built, for each concept
  * whose section the call changes, once the write holds its locks (as create-element runs it; Option A), and right after
  * it the rule enumerated-value-allowed, rule 10, over the same JSON (story graph-operations-first-slice #19, ADR
- * graph-operations-first-slice/0019 Decision 8). It refuses a
- * node that came from someone else's event (design D4) with _nodes.js's requireOwn, the one test merge-nodes,
- * delete-node and copy-node will use too. It is safe to repeat: a call that gives only what the node holds changes
- * nothing and records nothing. It signs nothing, and leaves the derived cache as it is (the owner's answer, open
+ * graph-operations-first-slice/0019 Decision 8). It is safe to repeat: a call that gives only what the node holds
+ * changes nothing and records nothing. It signs nothing, and leaves the derived cache as it is (the owner's answer, open
  * question 4), saying when the node's cached copy is out of date.
+ *
+ * Where it writes is where the node's sections are kept (story dlist-watchlist #2; ADR dlist-watchlist/0002 Decisions
+ * 1–3; _memberships.js's keptIn). One of the instance's own nodes is changed in its json tag, as it always was. Any
+ * other node, another author's, a person node, a placeholder or one of firmware's own elements, is changed only in the
+ * owner's own section kept beside it, its tapestryOwnSections, which graph add-to-concept writes: its author's letter,
+ * or firmware's file, is never written (design D4). What stays theirs, its name and a section its letter or file
+ * holds, is refused by its kind. With tolerate, a change that still leaves the JSON not fitting is saved anyway, its
+ * misfits answered in tolerated and recorded as misfit-tolerated changes, with _schemas.js's pieces, which graph
+ * add-to-concept shares (Decisions 4–9).
  */
 
 const dtag = require('../../../lib/dtag');
@@ -26,6 +33,8 @@ const S = require('./_sets');
 const X = require('./_elements');
 const E = require('./_eventless');
 const N = require('./_nodes');
+const M = require('./_memberships');
+const Sch = require('./_schemas');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -33,6 +42,10 @@ const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
 const canon = (x) => JSON.stringify(x === undefined ? null : x, (k, v) => (isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]])) : v));
 const kindOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'string' ? 'text' : `a ${typeof v}`);
 const shorten = (s) => (String(s).length > 60 ? `${String(s).slice(0, 57)}…` : String(s));
+/** The node property a section kept beside a node is written in (ADR dlist-watchlist/0002 Decision 3). */
+const PROPERTY = 'tapestryOwnSections';
+/** The sentence that ends a refusal tolerate would save (ADR dlist-watchlist/0002 Decision 6). */
+const WAY_ON = 'The same call with tolerate: true saves the change anyway and records every problem in its change entry.';
 
 // ── the refusals (Decision 20; Amendment 1) ──
 const NOTHING_TO_CHANGE = Object.freeze({ code: 'nothing-to-change', status: 400, when: 'A call that gives none of name, description and fields' });
@@ -40,12 +53,17 @@ const BAD_FIELDS = Object.freeze({ code: 'bad-fields', status: 400, when: `Field
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The instance has no assistant key, so it can't tell its own nodes from another author's (design D4), or firmware's own" });
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph (a change entry is not one)' });
 const MADE_ELSEWHERE = Object.freeze({ code: 'made-elsewhere', status: 409, when: 'A node another operation changes, by its concepts or its role labels: a concept header or a core node (graph update-concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set (A10.21.a) or a graph rule (the rulebook); the refusal names the operation to use' });
-const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, which its file in the firmware defines and a firmware reinstall can make again: it changes through lifecycle seed-firmware (A10.37); the refusal names the file" });
+// The four kinds of node whose sections are kept beside them: what stays theirs is refused by its kind, the codes and
+// statuses _nodes.js declares, in update-node's own words (ADR dlist-watchlist/0002 Decisions 2 and 10).
+const NOT_OWN_NODE = Object.freeze({ code: N.NOT_OWN_NODE.code, status: N.NOT_OWN_NODE.status, when: "A node that came from an event another author signed, or that records another author, an admin's included, when the call renames it or changes a section its letter holds: its name, and the sections its letter holds for the memberships it claims, are that author's claim, which stays theirs (design D4). update-node changes only this instance's own section kept beside it; graph copy-node (A10.24) makes a copy of one's own" });
+const PERSON_NODE = Object.freeze({ code: N.PERSON_NODE.code, status: N.PERSON_NODE.status, when: "A person node (NostrUser), when the call renames it or changes a section its JSON holds: it stands for the person whose key it carries, so its name and its JSON stay as the import made them. update-node changes only this instance's own section kept beside it" });
+const PLACEHOLDER_NODE = Object.freeze({ code: N.PLACEHOLDER_NODE.code, status: N.PLACEHOLDER_NODE.status, when: "A placeholder the import made for an event the graph doesn't hold (a NostrEvent with no created_at), when the call renames it or changes a section its JSON holds: it stands for that event, so its name and its JSON stay as the import made them, and importing the event fills them in. update-node changes only this instance's own section kept beside it" });
+const FIRMWARE_NODE = Object.freeze({ code: 'firmware-node', status: 409, when: "One of firmware's own elements, when the call renames it or changes a section its file in the firmware holds: a firmware reinstall can make it again as that file says, so its name and those sections change through lifecycle seed-firmware (A10.37). update-node changes only this instance's own section kept beside it; the refusal names the file" });
 const NOT_AN_ELEMENT = Object.freeze({ code: 'not-an-element', status: 409, when: "A node no concept's class thread reaches but word's, so it has no section to change and no schema to check against (design D9); graph add-to-concept (A10.22) makes a node an element" });
 const NOT_ITS_CONCEPT = Object.freeze({ code: 'not-its-concept', status: 409, when: "A concept the node isn't an element of; the refusal lists the concepts it is an element of" });
 const CONCEPT_NEEDED = Object.freeze({ code: 'concept-needed', status: 409, when: 'fields or description with no concept, for a node of more than one concept: which section they go in is never guessed; the refusal lists each concept and its key' });
-const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: no json tag, json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, or JSON that isn't an object; nothing could be checked" });
-const NO_SECTION = Object.freeze({ code: 'no-section', status: 409, when: "A concept whose section the node's JSON doesn't have: update-node changes a section the node has, and graph add-to-concept (A10.22) gives a node a section it lacks, for a concept it is already in as well as one it joins" });
+const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: for one of this instance's own, no json tag; json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, or JSON that isn't an object; for a node kept beside, sections kept beside it (tapestryOwnSections) that aren't JSON of an object; nothing could be checked" });
+const NO_SECTION = Object.freeze({ code: 'no-section', status: 409, when: "A concept whose section the node doesn't have, in its JSON or, for a node kept beside, among the sections this instance keeps beside it: update-node changes a section the node has, and graph add-to-concept (A10.22) gives a node a section it lacks, for a concept it is already in as well as one it joins" });
 const NAME_IN_USE = Object.freeze({ code: 'name-in-use', status: 409, when: "A new name that another of the instance's own elements, its assistant's or its owner's, has in one of the node's concepts, without regard to case, or whose address that element sits at: the element create-element would answer for the name; the refusal names it" });
 
 /** U1: the node and every tag it has, each with its tapestryKey (Decision 7). */
@@ -85,6 +103,34 @@ function fieldsOf(value) {
   return Object.entries(fields);
 }
 
+/**
+ * The refusal of what stays the author's, for a node kept beside (ADR dlist-watchlist/0002 Decision 2): its name, or,
+ * with `section` ({ key, concept }), a section its letter or firmware's file holds. Its code is its kind's, checked in
+ * requireOwn's order: person-node, placeholder-node, firmware-node, not-own-node; input node.
+ */
+function theirs(facts, section = null) {
+  const keeps = "update-node changes only this instance's own section kept beside a node, in its tapestryOwnSections property";
+  // `holder` is where the section is held, `whose` whose the name is.
+  const what = (holder, whose) => (section
+    ? `its \`${section.key}\` section, the section of ${conceptOf(section.concept)}, is the one ${holder} holds, and this instance keeps none beside it for that concept. ${keeps}.`
+    : `its name is ${whose}. ${keeps}, never its name.`);
+  const label = labelOf(facts);
+  if (facts.person) {
+    return refusal(PERSON_NODE.code, `${label} is a person node: it stands for the person whose key it carries, ${facts.author}, and the import made it, so ${what('its JSON', "that person's")} Nothing changed.`, { input: 'node' });
+  }
+  if (facts.placeholder) {
+    return refusal(PLACEHOLDER_NODE.code, `${label} is a placeholder: the import made it for an event the graph doesn't hold, ${facts.uuid || facts.key}, so ${what('its JSON', "that event's")} Nothing changed. Importing the event fills it in.`, { input: 'node' });
+  }
+  const file = X.firmwareElementOf(facts.uuid);
+  if (file || facts.own) {
+    // A node kept beside that is the instance's own is firmware's (_memberships.js's keptIn): its element file's, or a
+    // part of firmware's definition no element file names.
+    const made = file ? `which its file ${file} defines: a firmware reinstall can make it again as that file says` : "which firmware's definition makes: a firmware reinstall can make it again";
+    return refusal(FIRMWARE_NODE.code, `${label} is one of firmware's own elements, ${made}, so ${what(file ? 'its file' : "firmware's definition", file ? "the file's" : "firmware's")} Nothing changed. It changes in firmware's definition, through lifecycle seed-firmware (A10.37).`, { input: 'node' });
+  }
+  return refusal(NOT_OWN_NODE.code, `${N.whoseOf(facts)}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So ${what(facts.hasLetter ? 'its letter' : 'its JSON', "that author's")} What the author wrote is their claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (A10.24, to come) makes a copy of your own, linked to theirs (D8).`, { input: 'node' });
+}
+
 /** The refusal for JSON that can't be read (Decision 7). */
 const unreadable = (facts, why) => refusal(UNREADABLE_JSON.code, `${labelOf(facts)}'s JSON can't be read: ${why}. Nothing could be checked against its concepts' schemas, so nothing changed.`, { input: 'node' });
 
@@ -93,40 +139,47 @@ module.exports = {
   name: 'update-node',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: "Change one of this instance's own elements' name, description or fields, each section it changes checked against its concept's schema",
+  summary: "Change an element's name, description or fields: one of this instance's own, or the owner's own section kept beside any other node, each section it changes checked against its concept's schema",
   description: [
-    "Changes the element whose tapestryKey is `node`, one of this instance's own: its author is the instance's assistant or its owner, with a letter or without, or it records none. A node that came from another author's event, an admin's included, is refused (`not-own-node`): it is that author's claim, and `graph copy-node` (A10.24) makes a copy of one's own. A person node and a placeholder the import made are refused too (`person-node`, `placeholder-node`). Nothing is signed or sent anywhere.",
-    "`fields` are merged into the node's section for one concept: each field given takes the value given, in its place or at the end, a field given as null is taken out, and an object or a list is replaced whole. `fields` is an object, or its JSON text, as a command line gives it. `description` is the section's description field, trimmed. `concept` names the concept whose section changes; it may be left out when the node is an element of one concept only, word aside. A section the node lacks is `graph add-to-concept`'s (A10.22).",
-    "`name` renames it: its name and tapestryValue, its name tag, each section's name and slug, and its word block's name, title and slug, wherever they held what the old name gave. Its address and tapestryKey never change, so create-element with the old name still answers it. A name another of the instance's own elements of one of its concepts has, or whose address it sits at, is refused (`name-in-use`).",
-    "Before anything is written, the JSON as the call would leave it is checked against the JSON Schema of each concept whose section it changes (BIBLE §10, rule 4: the rule `element-fits-schema`); `concepts` says how every concept the node belongs to judges it. The concepts' marked fields follow onto the node. The same call again changes nothing and records nothing (`unchanged`). The node's letter, if it has one, and the derive step's cached copy of its JSON, if there is one, are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
+    "Changes the element whose tapestryKey is `node`. One of this instance's own, whose author is the instance's assistant or its owner, with a letter or without, or that records none, is changed in its JSON, its json tag: its name and any of its sections. Any other node is changed only in this instance's own section kept beside it, in the node property `tapestryOwnSections`, which `graph add-to-concept` writes and the field mapping and the derive step read with its JSON: a node that came from another author's event, an admin's included, a person node, a placeholder the import made, or one of firmware's own elements. What is theirs stays theirs, refused by its kind (`not-own-node`, `person-node`, `placeholder-node`, `firmware-node`): its name, and a section its letter, or firmware's file, holds, for a membership the letter claims; `graph copy-node` (A10.24) makes a copy of one's own. The author's letter and firmware's file are never written, and nothing is signed or sent anywhere.",
+    "`fields` are merged into the node's section for one concept: each field given takes the value given, in its place or at the end, a field given as null is taken out, and an object or a list is replaced whole. `fields` is an object, or its JSON text, as a command line gives it. `description` is the section's description field, trimmed. `concept` names the concept whose section changes; it may be left out when the node is an element of one concept only, word aside. A section the node lacks, in its JSON and beside it, is `graph add-to-concept`'s (A10.22).",
+    "`name` renames one of this instance's own nodes: its name and tapestryValue, its name tag, each section's name and slug, and its word block's name, title and slug, wherever they held what the old name gave. Its address and tapestryKey never change, so create-element with the old name still answers it. A name another of the instance's own elements of one of its concepts has, or whose address it sits at, is refused (`name-in-use`).",
+    "Before anything is written, the JSON as the call would leave it, for a node kept beside its letter's with this instance's sections laid over it, is checked against the JSON Schema of each concept whose section it changes (BIBLE §10, rule 4: the rule `element-fits-schema`), and its enumerated fields against the values their links allow (the rule `enumerated-value-allowed`): a misfit is refused (`invalid-fields`, `value-not-allowed`), naming every problem. `concepts` says how every concept the node belongs to judges it. The concepts' marked fields follow onto the node. The same call again changes nothing and records nothing (`unchanged`). The node's letter, if it has one, and the derive step's cached copy of its JSON, if there is one, are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
+    "With `tolerate: true` (`--tolerate true` on a command line), a change that still leaves the JSON not fitting is saved anyway, so a node added with tolerate is fixed a step at a time: the owner's principle `tolerance`. Both rules still judge it, `enumerated-value-allowed` even when `element-fits-schema` finds a misfit. Each misfit, the schema's (`invalid-fields`, by `element-fits-schema`) or a value an enumerated field doesn't allow (`value-not-allowed`, by `enumerated-value-allowed`), is listed in `tolerated`, with its rule, its code, its concept, the refusal's words and every problem, and recorded in the change entry as a `misfit-tolerated` change, so `graph history` with `node` the concept's tapestryKey finds it. A concept with no schema to check against is still refused (`no-schema`), and so is everything refused before the check. Without it, the two misfits are refused, and a refusal whose every problem `tolerate` would save names it.",
   ].join('\n\n'),
   inputs: {
-    node: N.keyInput("The tapestryKey of the element to change: one of this instance's own"),
+    node: N.keyInput("The tapestryKey of the element to change: one of this instance's own, or any node whose section for one of the owner's concepts this instance keeps beside it"),
     name: { schema: { type: 'string', maxLength: 1000 }, description: "Its new name, such as Rover (trimmed; up to 200 characters): its tapestryValue, and its sections' and word block's name and slug where they held the old one's" },
     description: { schema: { type: 'string', maxLength: 10000 }, description: 'Its section\'s new description field, trimmed: "" is a value, and fields {"description": null} takes the field out' },
     fields: { schema: X.FIELDS_INPUT.schema, description: "The fields to merge into its section: an object, or its JSON text, as a command line gives it, such as '{\"breed\": \"irishSetter\"}'. Each takes the value given; null takes one out. A name or slug given must be the node's name and the slug it gives, or what the section holds" },
     concept: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of the concept whose section fields and description change; left out, the node's one concept (word aside)" },
+    tolerate: { schema: { type: 'boolean', default: false }, description: "true: save the change even when the JSON it leaves doesn't fit a concept's schema (invalid-fields) or holds a value an enumerated field doesn't allow (value-not-allowed), and list every problem in tolerated and in the change entry (--tolerate true on a command line); false by default. A concept with no schema to check against is still refused (no-schema), and so is every other refusal" },
   },
   result: {
-    description: 'The node as it now is; what this call changed; each concept the node belongs to, and whether its JSON fits that concept\'s schema; the node properties its concepts\' marks carry; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)',
+    description: 'The node as it now is; what this call changed; each concept the node belongs to, and whether its JSON fits that concept\'s schema; each misfit tolerate let through; the node properties its concepts\' marks carry; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
-      required: ['outcome', 'node', 'changed', 'concepts', 'copies', 'skipped', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
+      required: ['outcome', 'node', 'changed', 'concepts', 'tolerated', 'copies', 'skipped', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['updated', 'unchanged'], description: 'updated, or unchanged when the node already held everything given' },
         node: NODE,
         changed: { type: 'array', items: { type: 'string' }, description: 'name when it was renamed, then fields.<field> for each field whose value changed, sorted; empty when nothing changed' },
         concepts: X.CONCEPTS,
+        tolerated: {
+          type: 'array',
+          description: "Each misfit this call let through with tolerate, element-fits-schema's first: empty when nothing was tolerated (no tolerate, a node that fits, or unchanged)",
+          items: Sch.TOLERATED_ITEM,
+        },
         copies: { type: 'array', items: { type: 'string' }, description: "The node properties it now carries for its concepts' marked fields, such as dog_breed; empty when nothing changed" },
         skipped: F.SKIPPED,
-        letterOutOfDate: { type: 'boolean', description: "Whether this call changed a node that has a letter, which now differs from it until export nostr (A10.34) sends a new one" },
+        letterOutOfDate: { type: 'boolean', description: "Whether this call changed one of this instance's own nodes that has a letter, which now differs from it until export nostr (A10.34) sends a new one; false for a node kept beside, whose letter it never changes" },
         cacheOutOfDate: { type: 'boolean', description: "Whether this call changed a node the derive step had cached (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)" },
         note: { type: 'string', description: 'When it changed: where the change is kept, and what its letter and cached copy now say' },
         change: CHANGE_ENTRY,
       },
     },
   },
-  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, N.NOT_OWN_NODE, N.PERSON_NODE, N.PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
+  refusals: [NOTHING_TO_CHANGE, X.BAD_NAME, BAD_FIELDS, NOT_INSTALLED, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, MADE_ELSEWHERE, FIRMWARE_NODE, NOT_AN_ELEMENT, F.UNKNOWN_CONCEPT, X.RESERVED_KEY, NOT_ITS_CONCEPT, CONCEPT_NEEDED, UNREADABLE_JSON, NO_SECTION, NAME_IN_USE],
   // The rules' refusals are listed through the guards, but their items are empty: the JSON they judge is built from the
   // graph, inside the write, so apply runs each on it after the locks (ADR 0021 Decision 11, as ADR 0020 Option A; ADR
   // 0019 Decision 8 for enumerated-value-allowed).
@@ -162,8 +215,12 @@ module.exports = {
     // first wrote. A key that names no node locks nothing, and unknown-node follows.
     await S.lockNode(tx, key);
 
-    // 3. Whose node it is (Decision 3): unknown-node, then not-own-node.
-    const facts = await N.requireOwn(read, key, { input: 'node' });
+    // 3. Whose node it is, and where its sections are kept (ADR dlist-watchlist/0002 Decision 1): unknown-node, as
+    // requireOwn refuses it. One of the instance's own nodes is kept in its json tag and takes every later step as it
+    // always has; any other node is kept beside, and changes only in the owner's own section.
+    const facts = await N.whoseNode(read, key);
+    if (!facts) throw refusal(UNKNOWN_NODE.code, `No node of this graph has the tapestryKey ${key}, which node names. Nothing changed.`, { input: 'node' });
+    const beside = M.keptIn(facts) === 'beside';
 
     // 4. Its concepts, and what kind of node it is (Decision 4; Amendment 1).
     const conceptKeys = [...new Set((await F.conceptsOfNodes(read, [key])).map((r) => r.concept))].sort();
@@ -171,10 +228,9 @@ module.exports = {
     const byKey = new Map(headers.map((h) => [h.key, h]));
     const elsewhere = X.changedElsewhere({ conceptUuids: headers.map((h) => h.uuid), labels: facts.labels, uuid: facts.uuid });
     if (elsewhere) throw refusal(MADE_ELSEWHERE.code, X.say.changedElsewhere(labelOf(facts), elsewhere), { input: 'node' });
-    const file = X.firmwareElementOf(facts.uuid);
-    if (file) {
-      throw refusal(FIRMWARE_NODE.code, `${labelOf(facts)} is one of firmware's own elements, which its file ${file} defines: a firmware reinstall can make it again as that file says, so it changes in firmware's definition, through lifecycle seed-firmware (A10.37), never here. Nothing changed.`, { input: 'node' });
-    }
+    // A node kept beside keeps its author's name, or firmware's: a new name is refused by its kind (ADR
+    // dlist-watchlist/0002 Decision 2, item 1). The same name given again is no rename.
+    if (beside && newName !== null && newName !== (facts.name || '')) throw theirs(facts);
     const judged = conceptKeys.filter((c) => byKey.has(c) && !X.RESERVED_KEYS.includes(byKey.get(c).oKey));
     if (!judged.length) {
       throw refusal(NOT_AN_ELEMENT.code, `${labelOf(facts)} is an element of no concept${conceptKeys.length ? ' but word' : ''}: no other concept's class thread reaches it, so it has no section to change and no schema to check one against (design D9). graph add-to-concept makes a node an element of a concept. Nothing changed.`, { input: 'node' });
@@ -204,35 +260,61 @@ module.exports = {
       target = judged[0];
     }
 
-    // 7. The node and its tags; its JSON (Decision 7).
-    const rows = await read(U1, { key });
-    const node = rows[0] || {};
-    const tags = rows.filter((r) => r.type !== null && r.type !== undefined).map((r) => ({ key: r.tag, type: r.type, value: r.tagValue }));
-    const jsonTags = tags.filter((t) => t.type === 'json');
-    if (!jsonTags.length) throw unreadable(facts, 'it has no json tag');
-    const values = [...new Set(jsonTags.map((t) => t.value))];
-    if (values.length > 1) throw unreadable(facts, `it has ${jsonTags.length} json tags that differ, and which one counts isn't guessed`);
-    const got = F.readJson(values[0]);
-    if (got.problem) throw unreadable(facts, got.problem);
-    if (!isObject(got.json)) throw unreadable(facts, "its JSON isn't an object, so it has no sections");
-    const oldJson = got.json;
-    const oldName = (typeof node.value === 'string' && node.value) || (typeof node.name === 'string' && node.name) || facts.name || '';
+    // 7. The node and its tags; its JSON (Decision 7). The section is the JSON's own key, never an inherited one, such as
+    // a concept keyed __proto__ (review round 1, finding 1). The refusal names the input the call gave (finding 3).
     const targetKey = target ? byKey.get(target).oKey : null;
-    // The section is the JSON's own key, never an inherited one, such as a concept keyed __proto__ (review round 1,
-    // finding 1). The refusal names the input the call gave (finding 3).
-    if (sectionChange && !(own(oldJson, targetKey) && isObject(oldJson[targetKey]))) {
-      throw refusal(NO_SECTION.code, `${labelOf(facts)}'s JSON has no ${targetKey} section, the section of ${conceptOf(byKey.get(target))}. update-node changes a section the node already has; graph add-to-concept gives a node a section it lacks, for a concept it is already in as well as one it joins. Nothing changed.`, { input: typeof inputs.concept === 'string' ? 'concept' : inputs.fields !== undefined ? 'fields' : 'description' });
+    const sectionInput = typeof inputs.concept === 'string' ? 'concept' : inputs.fields !== undefined ? 'fields' : 'description';
+    const holds = (j) => own(j, targetKey) && isObject(j[targetKey]);
+    let node;
+    let tags;
+    let jsonTags;
+    let oldJson;
+    let oldName;
+    let kept = null;
+    if (beside) {
+      // A node kept beside (ADR dlist-watchlist/0002 Decisions 2 and 3): its letter's JSON, or firmware's file's, and the
+      // owner's sections kept beside it, read as add-to-concept reads them; no json tag reads as {}. The section changes
+      // where the owner keeps one; one only the letter or the file holds stays theirs; with neither, no-section.
+      kept = await M.jsonOf(read, facts, 'beside');
+      ({ tags, jsonTags } = kept);
+      node = { cached: kept.cached ? true : null };
+      oldJson = kept.view;
+      oldName = facts.name || '';
+      if (sectionChange && !holds(kept.own)) {
+        if (holds(kept.base)) throw theirs(facts, { key: targetKey, concept: byKey.get(target) });
+        throw refusal(NO_SECTION.code, `Neither ${labelOf(facts)}'s JSON nor this instance's sections kept beside it hold a ${targetKey} section, the section of ${conceptOf(byKey.get(target))}. update-node changes a section the node already has; graph add-to-concept gives a node a section it lacks, for a concept it is already in as well as one it joins. Nothing changed.`, { input: sectionInput });
+      }
+    } else {
+      const rows = await read(U1, { key });
+      node = rows[0] || {};
+      tags = rows.filter((r) => r.type !== null && r.type !== undefined).map((r) => ({ key: r.tag, type: r.type, value: r.tagValue }));
+      jsonTags = tags.filter((t) => t.type === 'json');
+      if (!jsonTags.length) throw unreadable(facts, 'it has no json tag');
+      const values = [...new Set(jsonTags.map((t) => t.value))];
+      if (values.length > 1) throw unreadable(facts, `it has ${jsonTags.length} json tags that differ, and which one counts isn't guessed`);
+      const got = F.readJson(values[0]);
+      if (got.problem) throw unreadable(facts, got.problem);
+      if (!isObject(got.json)) throw unreadable(facts, "its JSON isn't an object, so it has no sections");
+      oldJson = got.json;
+      oldName = (typeof node.value === 'string' && node.value) || (typeof node.name === 'string' && node.name) || facts.name || '';
+      if (sectionChange && !holds(oldJson)) {
+        throw refusal(NO_SECTION.code, `${labelOf(facts)}'s JSON has no ${targetKey} section, the section of ${conceptOf(byKey.get(target))}. update-node changes a section the node already has; graph add-to-concept gives a node a section it lacks, for a concept it is already in as well as one it joins. Nothing changed.`, { input: sectionInput });
+      }
     }
 
-    // 8. The new JSON (Decisions 8 and 9): the rename first, then the fields merged into the target section.
+    // 8. The new JSON (Decisions 8 and 9): the rename first, then the fields merged into the target section. For a node
+    // kept beside, never renamed, the fields are merged into the owner's own section, and the JSON judged is the letter's
+    // with the owner's sections laid over it (ADR dlist-watchlist/0002 Decision 3).
     const renaming = newName !== null && newName !== oldName;
     const name = renaming ? newName : oldName;
     let json = oldJson;
+    let newOwn = beside ? kept.own : null;
     let renamedSections = [];
     if (renaming) ({ json, sections: renamedSections } = X.renamedJson(oldJson, { was: oldName, now: newName }));
     const fieldChanges = [];
     if (sectionChange) {
-      const before = own(json, targetKey) && isObject(json[targetKey]) ? json[targetKey] : {};
+      const from = beside ? kept.own : json;
+      const before = own(from, targetKey) && isObject(from[targetKey]) ? from[targetKey] : {};
       const entries = [...fields];
       if (description !== undefined && !entries.some(([f]) => f === 'description')) entries.push(['description', description]);
       for (const [f, v] of entries) {
@@ -249,12 +331,16 @@ module.exports = {
         const now = own(after, field) ? after[field] : null;
         if (canon(was) !== canon(now) || own(before, field) !== own(after, field)) fieldChanges.push({ field, was, now });
       }
-      json = Object.fromEntries(Object.entries(json).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
+      if (beside) {
+        newOwn = Object.fromEntries(Object.entries(kept.own).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
+        json = F.overlaySections(kept.base, newOwn);
+      } else {
+        json = Object.fromEntries(Object.entries(json).map(([k, v]) => (k === targetKey ? [k, after] : [k, v])));
+      }
     }
-    const text = JSON.stringify(json);
+    const text = JSON.stringify(beside ? newOwn : json);
     if (text.length > X.MAX_JSON) throw refusal(BAD_FIELDS.code, X.say.tooLong(text.length), { input: 'fields' });
 
-    const Sch = require('./_schemas');
     const report = async (j) => {
       const order = [...(target ? [target] : []), ...conceptKeys.filter((c) => c !== target)];
       const out = [];
@@ -265,12 +351,13 @@ module.exports = {
       return out;
     };
     const slugOf = (j) => (targetKey && own(j, targetKey) && isObject(j[targetKey]) && typeof j[targetKey].slug === 'string' && j[targetKey].slug ? j[targetKey].slug : dtag.slug(name));
-    const answerNode = (j) => ({ tapestryKey: key, name, address: facts.uuid, author: facts.author, own: true, slug: slugOf(j), hasLetter: facts.hasLetter });
+    // own is the node's: false for another author's, a person node and a placeholder (ADR dlist-watchlist/0002 Decision 7).
+    const answerNode = (j) => ({ tapestryKey: key, name, address: facts.uuid, author: facts.author, own: facts.own, slug: slugOf(j), hasLetter: facts.hasLetter });
 
     // 9. Unchanged (Decision 12): nothing to write, so nothing is checked, as create-element's repeat checks nothing.
     if (!renaming && !fieldChanges.length) {
       return {
-        data: { outcome: 'unchanged', node: answerNode(oldJson), changed: [], concepts: await report(oldJson), copies: [], skipped: [], letterOutOfDate: false, cacheOutOfDate: false },
+        data: { outcome: 'unchanged', node: answerNode(oldJson), changed: [], concepts: await report(oldJson), tolerated: [], copies: [], skipped: [], letterOutOfDate: false, cacheOutOfDate: false },
         changes: [],
       };
     }
@@ -290,15 +377,27 @@ module.exports = {
     }
 
     // 11. Rule 4 (Decision 11): each judged concept whose section changed, every finding named. Then rule 10 over the
-    // same items, every finding named too (ADR 0019 Decision 8).
+    // same items, every finding named too (ADR 0019 Decision 8). With tolerate, both rules' findings are collected
+    // instead, and any finding tolerate never lets through (no-schema) is thrown; without it, a refusal whose every
+    // finding tolerate would save ends with the way on to it (ADR dlist-watchlist/0002 Decisions 5 and 6).
     const changedKeys = new Set([...renamedSections, ...(fieldChanges.length ? [targetKey] : [])]);
     const items = judged.filter((c) => changedKeys.has(byKey.get(c).oKey)).map((c) => ({ concept: c, json, record: facts.record }));
+    let tolerated = [];
     if (items.length) {
-      await Sch.checkElements(read, items, { every: true });
-      await Sch.checkRule(read, 'enumerated-value-allowed', items, { every: true });
+      if (inputs.tolerate === true) {
+        tolerated = await Sch.tolerateFindings(read, [['element-fits-schema', items], ['enumerated-value-allowed', items]]);
+      } else {
+        await Sch.checkElements(read, items, { every: true, wayOn: WAY_ON });
+        await Sch.checkRule(read, 'enumerated-value-allowed', items, { every: true, wayOn: WAY_ON });
+      }
     }
 
-    // 12. The write (Decision 13): the node's name, its name tags, and its json tags, inline.
+    // 12. The write (Decision 13): the node's name, its name tags, and its json tags, inline. For a node kept beside,
+    // the owner's sections alone, in one property: no tag and no letter is written (ADR dlist-watchlist/0002 Decision 3).
+    if (beside) {
+      const written = await F.writeCopies(tx, [{ key, props: { [PROPERTY]: text } }]);
+      if (written !== 1) throw new Error('the node went missing while its sections were written');
+    }
     const writes = [];
     const nameTags = tags.filter((t) => t.type === 'name');
     if (renaming) {
@@ -306,7 +405,7 @@ module.exports = {
       for (const t of nameTags) writes.push({ key: t.key, props: { value: newName } });
     }
     // The JSON goes inline, even over an LMDB reference, so the graph holds the change (BIBLE §30); only when it changed.
-    if (text !== JSON.stringify(oldJson)) for (const t of jsonTags) writes.push({ key: t.key, props: { value: text } });
+    if (!beside && text !== JSON.stringify(oldJson)) for (const t of jsonTags) writes.push({ key: t.key, props: { value: text } });
     if (writes.some((w) => typeof w.key !== 'string')) throw new Error("a tag this update writes has no tapestryKey, so it can't be changed; run lifecycle migrate first");
     const written = await F.writeCopies(tx, writes);
     if (written !== writes.length) throw new Error(`the update wrote ${written} of its ${writes.length} nodes and tags: one went missing while it was written`);
@@ -320,20 +419,29 @@ module.exports = {
     const props = after && isObject(after.n) ? after.n : {};
     const copies = Object.keys(props).filter((p) => marked.has(p)).sort();
 
-    // 14. The answer and the entry (Decisions 15–18).
-    const letterOutOfDate = facts.hasLetter === true;
+    // 14. The answer and the entry (Decisions 15–18). A node kept beside never changes its letter (ADR
+    // dlist-watchlist/0002 Decision 7).
+    const letterOutOfDate = !beside && facts.hasLetter === true;
     const cacheOutOfDate = node.cached !== null && node.cached !== undefined;
     const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
+    if (beside) notes.push(M.say.keptBeside(facts));
     if (letterOutOfDate) notes.push(`Its letter, ${facts.uuid}, now differs from it, until export nostr (A10.34) sends a new one.`);
+    if (tolerated.length) {
+      const about = [...new Set(tolerated.map((t) => t.concept))].map((c) => byKey.get(c) || { key: c });
+      notes.push(M.say.toleratedNote(about, 'saved'));
+    }
     if (cacheOutOfDate) notes.push("The derive step made a cached copy of its JSON before this change (tapestryJsonUpdatedAt), so readers of the cache, such as the node's JSON page, may see the old one until cache rebuild (A10.36).");
     const changed = [...(renaming ? ['name'] : []), ...fieldChanges.map((c) => `fields.${c.field}`)];
     const changes = [
       ...(renaming ? [{ change: 'node-renamed', node: key, was: oldName, now: newName }] : []),
-      ...fieldChanges.map((c) => ({ change: 'field-changed', node: key, concept: target, field: c.field, was: c.was, now: c.now })),
+      ...fieldChanges.map((c) => ({ change: 'field-changed', node: key, concept: target, field: c.field, was: c.was, now: c.now, ...(beside ? { property: PROPERTY } : {}) })),
       ...F.copyChanges(mapped),
+      // Each misfit tolerate let through, after the others, naming the concept it is about (ADR dlist-watchlist/0002
+      // Decision 9).
+      ...tolerated.map((t) => ({ change: 'misfit-tolerated', node: key, concept: t.concept, rule: t.rule, problems: t.problems })),
     ];
     return {
-      data: { outcome: 'updated', node: answerNode(json), changed, concepts: await report(json), copies, skipped: mapped.skipped, letterOutOfDate, cacheOutOfDate, note: notes.join(' ') },
+      data: { outcome: 'updated', node: answerNode(json), changed, concepts: await report(json), tolerated, copies, skipped: mapped.skipped, letterOutOfDate, cacheOutOfDate, note: notes.join(' ') },
       changes,
     };
   },

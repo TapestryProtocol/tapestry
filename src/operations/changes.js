@@ -57,9 +57,10 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * already held); relays, each relay's answer; and raced: true when the node held a newer letter another export sent,
  * or a letter no export sent, so it was left as it was (story graph-operations-first-slice #34, ADR
  * graph-operations-first-slice/0034 Decision 8, Amendment 2 item 1, Amendment 3 items 1 and 2).
- * A misfit an add-to-concept let through with tolerate is misfit-tolerated, one for each rule that found one, adding
- * node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001 Decision
- * 6).
+ * A misfit an add-to-concept or an update-node let through with tolerate is misfit-tolerated, one for each finding,
+ * adding node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001
+ * Decision 6; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 9). An update-node's field-changed for a node
+ * kept beside adds property, tapestryOwnSections, where the owner's section it changed is kept.
  */
 const CHANGE = Object.freeze({
   type: 'object',
@@ -82,7 +83,7 @@ const CHANGE = Object.freeze({
       items: { type: 'object', required: ['path', 'message'], properties: { path: { type: 'string' }, message: { type: 'string' } } },
     },
     firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
-    property: { type: 'string', description: 'The node property a mark carries, <concept key>_<field>, such as dog_breed' },
+    property: { type: 'string', description: "The node property a mark carries, <concept key>_<field>, such as dog_breed; or, for a section's change kept beside a node, tapestryOwnSections" },
     nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
     address: { type: 'string', description: "For a letter sent, the letter's address, kind:pubkey:d-tag, which is its node's" },
     kind: { type: 'integer', description: "For a letter sent, the letter's kind" },

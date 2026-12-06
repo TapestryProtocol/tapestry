@@ -40,19 +40,30 @@
  *                                 rule set, as the write path does: the one call each element write makes in apply.
  *                                 With { every: true }, one refusal names every finding: its code the first's (graph
  *                                 update-node, whose change can break more than one concept's section; ADR
- *                                 graph-operations-first-slice/0021 Decision 11)
+ *                                 graph-operations-first-slice/0021 Decision 11). With { wayOn }, a sentence the
+ *                                 refusal ends with when every finding it names is one tolerate lets through (ADR
+ *                                 dlist-watchlist/0002 Decision 6)
  *   findingsOf(read, name, items)  the rule named `name`'s findings over the items, each with rule set, thrown by no
- *                                 one: graph add-to-concept's tolerate keeps those it may let through (ADR
- *                                 dlist-watchlist/0001 Decision 7); checkElements and checkRule throw from it
- *   checkRule(read, name, items, { every })  the same for the rule named `name`: the element writes run
+ *                                 one: tolerateFindings keeps those it may let through (ADR dlist-watchlist/0001
+ *                                 Decision 7); checkElements and checkRule throw from it
+ *   checkRule(read, name, items, { every, wayOn })  the same for the rule named `name`: the element writes run
  *                                 enumerated-value-allowed with it, right after checkElements, over the same items
  *                                 (story graph-operations-first-slice #19, ADR graph-operations-first-slice/0019
  *                                 Decision 8)
+ *   TOLERABLE                     the codes tolerate lets through: invalid-fields and value-not-allowed
+ *   toleratedOf(finding)          a finding tolerate kept, as an answer lists it: { rule, code, concept, message,
+ *                                 problems }, its message without the refusal's closing "Nothing changed."
+ *   tolerateFindings(read, runs)  each [rule name, items] of runs, in order: throws the first finding tolerate never
+ *                                 lets through, and answers toleratedOf of every other (graph add-to-concept's and
+ *                                 graph update-node's tolerate; ADR dlist-watchlist/0002 Decision 8)
+ *   TOLERATED_ITEM                the schema of one toleratedOf item, which both operations publish
  *   listProblems(problems)        the problems in words, at most 20 and then how many more
  *
  * It opens nothing when it loads (ADR graph-operations-foundation/0001 Decision 10): ajv, firmware's relationship names
  * and the LMDB store are required when first called. It never signs, publishes or reads a key.
  */
+
+const { PROBLEM } = require('./_elements');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 /** The most problems a message names; then it says how many more (Decision 12). */
@@ -312,12 +323,72 @@ async function findingsOf(read, name, items) {
   return (found || []).map((f) => ({ ...f, rule: rule.name }));
 }
 
-/** Throw `found`'s first finding, or with `every` one refusal joining every finding's message, its code the first's. */
-function throwFindings(found, every) {
+// ── tolerate (ADR dlist-watchlist/0001 Decisions 2, 5 and 7; ADR dlist-watchlist/0002 Decision 8) ──
+/** The refusals tolerate lets through: a misfit of the schema, and a value an enumerated field doesn't allow. */
+const TOLERABLE = Object.freeze(['invalid-fields', 'value-not-allowed']);
+const RULE10 = 'enumerated-value-allowed';
+/** A refusal's closing "Nothing changed.", which is false once tolerate has saved the change (ADR 0001 Amendment 1, item 1). */
+const NOTHING_CHANGED = /\s*Nothing changed\.\s*$/;
+
+/**
+ * A finding tolerate kept, as the answer lists it and the entry records it: its rule, its code, the concept whose
+ * schema or whose enumerated field's link found it, the refusal's words without their closing sentence (nothing inside
+ * them is touched), and its problems: enumerated-value-allowed's is about one field.
+ */
+function toleratedOf(f) {
+  const message = String(f.message).replace(NOTHING_CHANGED, '');
+  return {
+    rule: f.rule,
+    code: f.code,
+    concept: f.concept,
+    message,
+    problems: f.rule === RULE10 ? [{ path: f.field, message }] : (Array.isArray(f.problems) ? f.problems : []),
+  };
+}
+
+/**
+ * Each [rule name, items] of `runs`, in order, every rule run whatever the one before it found: the first finding whose
+ * code isn't TOLERABLE is thrown, with rule set, as checkElements throws it; every other is answered, toleratedOf each.
+ */
+async function tolerateFindings(read, runs) {
+  const found = [];
+  for (const [name, items] of runs) {
+    const these = await findingsOf(read, name, items);
+    const stop = these.find((f) => !TOLERABLE.includes(f.code));
+    if (stop) {
+      const { refusal } = require('../../refusal');
+      throw refusal(stop.code, stop.message, { rule: stop.rule });
+    }
+    found.push(...these);
+  }
+  return found.map(toleratedOf);
+}
+
+/** One misfit tolerate let through, as graph add-to-concept and graph update-node answer it (Decision 8). */
+const TOLERATED_ITEM = Object.freeze({
+  type: 'object',
+  required: ['rule', 'code', 'concept', 'message', 'problems'],
+  properties: {
+    rule: { type: 'string', enum: ['element-fits-schema', RULE10], description: 'The rule whose refusal tolerate set aside' },
+    code: { type: 'string', enum: [...TOLERABLE], description: 'The refusal it would have been' },
+    concept: { type: 'string', description: "The tapestryKey of the concept whose schema, or whose enumerated field's link, found it: the section it is about" },
+    message: { type: 'string', description: "The refusal's words, at most 20 problems and then how many more, without the refusal's closing \"Nothing changed.\"" },
+    problems: { type: 'array', items: PROBLEM, description: "Every problem: element-fits-schema's, each a field and what is wrong; enumerated-value-allowed's, one, the field and its values" },
+  },
+});
+
+/**
+ * Throw `found`'s first finding, or with `every` one refusal joining every finding's message, its code the first's.
+ * `wayOn`, a sentence, ends the refusal when every finding it names is one tolerate lets through, so it never names
+ * tolerate for a refusal tolerate wouldn't save (ADR dlist-watchlist/0002 Decision 6).
+ */
+function throwFindings(found, every, wayOn) {
   if (!found.length) return;
   const { refusal } = require('../../refusal');
-  const message = every ? found.map((x) => x.message).join(' ') : found[0].message;
-  throw refusal(found[0].code, message, { rule: found[0].rule });
+  const named = every ? found : [found[0]];
+  const message = named.map((x) => x.message).join(' ');
+  const way = typeof wayOn === 'string' && wayOn && named.every((x) => TOLERABLE.includes(x.code)) ? ` ${wayOn}` : '';
+  throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule });
 }
 
 /**
@@ -325,19 +396,23 @@ function throwFindings(found, every) {
  * `rule` set (as _concepts.js's recheck does): each element write calls it in apply, once it has built the JSON it
  * would store (Decisions 12 and 16). With `every`, the refusal's message joins every finding's, so a change that
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
+ * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change.
  */
-async function checkElements(read, items, { every = false } = {}) {
-  throwFindings(await findingsOf(read, 'element-fits-schema', items), every);
+async function checkElements(read, items, { every = false, wayOn = null } = {}) {
+  throwFindings(await findingsOf(read, 'element-fits-schema', items), every, wayOn);
 }
 
 /**
  * Run the rule named `name` over `items` and throw its first finding, or with `every` one refusal joining every
  * finding's message, its code the first's, as checkElements does for element-fits-schema (ADR
  * graph-operations-first-slice/0019 Decision 8). Each element write calls it for enumerated-value-allowed right after
- * checkElements, over the same items.
+ * checkElements, over the same items. `wayOn` is checkElements'.
  */
-async function checkRule(read, name, items, { every = false } = {}) {
-  throwFindings(await findingsOf(read, name, items), every);
+async function checkRule(read, name, items, { every = false, wayOn = null } = {}) {
+  throwFindings(await findingsOf(read, name, items), every, wayOn);
 }
 
-module.exports = { MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried };
+module.exports = {
+  MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried,
+  TOLERABLE, toleratedOf, tolerateFindings, TOLERATED_ITEM,
+};
