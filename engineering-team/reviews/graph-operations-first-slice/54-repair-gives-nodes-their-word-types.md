@@ -124,3 +124,78 @@ One blocking issue: AC3's way on for firmware's own nodes with sections kept bes
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not applicable: CHANGES_REQUESTED.
 - [ ] Completion detection. Not applicable: CHANGES_REQUESTED.
+
+## Round 2 (2026-12-06)
+
+**Diff:** `git diff 606b382a HEAD`, HEAD `c102a2e2`. Round 1 is committed as `606b382a`.
+- `7551bcef`, the Tester: WR14 to WR16, and the plan's rows and its "Round 2" note.
+- `c102a2e2`, the Implementer: the fixes, two new ledger rows, a paragraph in story 47's ledger row, OPEN.md row 302, and the story's Deviations 4 and 6.
+
+Each fix was checked as a fresh claim (reviewer.md step 10), its wording and the records' wording included. Round-1 finding numbers below are this file's.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] `npm test`, run here as `GATE_LABEL=story54-review-r2 npm test`. `npm run gate:status -- --label story54-review-r2`:
+  `20261206T125402Z-23581-75c4 [story54-review-r2] started 2026-12-06T12:54:02.849Z on c102a2e2 — PASS, exit 0, 9429 passed, 0 failed, 673 skipped, 505/505 suites`
+  - The 673 skips are the live suites, as in round 1.
+  - The story's suites in that run, passed/failed:
+    - `operations/rules/word-types-repair`: 16/0 (WR1 to WR16)
+    - `word-types-check-and-repair`: 10/0
+    - `word-types-hold-concept-keys`: 10/0
+    - `word-types-agent-through-cli`: 1/0
+    - `list-rules`: 8/0
+    - `repair` (rule 11): 16/0
+    - `graph-rules-builder`: 26/0
+    - `harness-lint`: 85/0
+  - The Implementer's own run reports the same totals. It wasn't used here.
+- [x] Each role kept to its own files. `7551bcef` touches only the suite and the plan. `c102a2e2` touches no test.
+
+### The fixes, checked
+
+| Round 1 | The fix | Checked |
+|---|---|---|
+| Blocking 1 | `src/operations/rules/word-types-hold-concept-keys.js:127-131`: `choiceFor` judges firmware's own before "its author's" | **Fixed.** My round-1 probe, rerun at HEAD: core nodes graph's header now gets "… is one of firmware's own nodes … / A firmware reinstall gives firmware's own nodes their keys." It does so with and without sections kept beside it, in `rules check`, and in `rules repair` with and without `firmwareOverride`. WR14 pins this: check's choice, repair, repair with the override, and the graph unchanged. Round 1's probe showed that round-1 code answers "its author's" for this exact graph, so WR14 fails there. Putting firmware first is safe for the other cases. An address under the assistant's key can't hold another author's node or a person node, and a placeholder at one is what a reinstall fills. WR5's author, person and placeholder answers still pass. The order is now Decision 1's. |
+| Deviation 4 | Story `:88`, reworded | Accurate. |
+| Non-blocking 1 | `src/operations/catalog/rules/repair.js:184-185` names the node for an `add-word-types` fix | **Fixed.** "its node, <key>, is now one it may change" says what that branch means: the node wasn't locked because the first judgment planned no fix on it. As in round 1, no test reaches this race. |
+| Non-blocking 2 | `src/operations/catalog/graph/_concepts.js:126`: a target with problems isn't cached | **Fixed as asked.** "Mend the firmware folder … Then repair again" now works without a restart. It adds a cost (non-blocking 2 below). |
+| Non-blocking 3 | `ledger/2026-12-06-word-types-repair-live-check.md` | **Recorded.** Its steps are the plan's live check. Its expectation for david.tapestry.ninja (39 nodes fixed, 47 keys; 48 of firmware's and 1 of another author's left) is the story's Background and the ADR's Consequences. Its citation is off (non-blocking 1 below). |
+| Non-blocking 4 | The dated paragraph in `ledger/2026-11-20-word-types-keys-await-firmware-reinstall.md:40-44`; story Deviation 6 (`:90`) | **Recorded.** Its claims check out. The "follow-up repair" it names is in that row's "What closes it". The 2026-11-22 paragraph on production's four unlabelled JSON schemas is at `:33-36`. The rule still judges only `TapestryNode`-labelled nodes (`JUDGEABLE`), so the repair can't reach those schemas. Deviation 6's citation is off (non-blocking 1 below). |
+| Non-blocking 5 | WR15, WR16 | **Closed.** In WR15, a `PropertyTreeGraph`-labelled node with `wordTypes: []` gets `["word", "propertyTreeGraph"]`, which also covers AC2's empty list end to end. A `Property`-labelled node gets `property`. In WR16, another author's node with `firmwareOverride: true` is left as its author's, and the graph is unchanged. Both also pass on round-1 code, as the plan says: they fill gaps; they don't pin a fix. |
+| Non-blocking 6 | Not changed | Optional and ADR-sanctioned. It stands as written. |
+| Harness friction 1 | OPEN.md row 302's recurrence note | **Recorded.** Its citation is off (non-blocking 1 below). |
+| Harness friction 2 | `ledger/2026-12-06-adr-retest-list-misses-pins.md` | **Recorded.** Its facts check out. GB3 pins each real item's fields, source among them, and GB4 pins their text (`test/graph-rules-builder.test.js:16-17`). `9c2ee16e` is the kick-back's commit. |
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **Four records cite round-1 findings one number too high.** My round-1 report to the session counted blocking 1 in the same list as the non-blocking items, so its numbers ran one ahead of this file's. The session's records use the report's numbers:
+   - OPEN.md row 302 (`OPEN.md:334`) and `ledger/2026-12-06-word-types-repair-live-check.md:5` cite "non-blocking 4" for the live check. Here it is non-blocking 3.
+   - Story Deviation 6 (`engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md:90`) cites "non-blocking 5" for the reinstall record. Here it is non-blocking 4.
+   - The test plan (`54-repair-gives-nodes-their-word-types.test-plan.md:38-39`) and `test/operations/rules/word-types-repair.test.js:45-46`, `:517` and `:532` cite "item 6" for the coverage gaps. Here they are non-blocking 5.
+   - The fault is the report's, not the records'. The table above maps each fix to this file's numbers. Optional: correct the numbers in the four records.
+2. **While firmware's target has problems, rule 12 reads it again for every node it judges.**
+   - `choiceFor` calls `K.firmwareNodeAddresses()` once per node (`src/operations/rules/word-types-hold-concept-keys.js:120`, called from `:200`). A target with problems is no longer cached (`src/operations/catalog/graph/_concepts.js:126`), so `buildTarget` runs each time.
+   - Reviewer's probe: a copy of firmware with one element file that isn't JSON, used through `TAPESTRY_FIRMWARE_DIR`. On that copy `buildTarget` answers its problem in about 8 ms. The seed's check of 18 nodes took the same time as with the real firmware.
+   - On a broken folder, about 2,700 judged nodes (david.tapestry.ninja's scale) would add some 20 seconds to each pass over the whole graph, and a repair over the graph judges twice.
+   - It costs only while the folder is broken, which the answer already reports. Optional: read the target once per `violations()` call and pass it to `choiceFor`.
+
+#### Harness friction
+
+1. **The reviewer's report to the session numbered findings differently from the review file.** The session then carried those numbers into four records (non-blocking 1). Candidate: a review's report names findings by the file's labels ("blocking 1", "non-blocking 3"). This was the Reviewer's own slip. The session can decide whether it earns a meta row.
+
+### Close-out (same commit as the verdict)
+
+- Story `**Status:**` → `Done`, in place. The session applies it; this round was asked not to.
+- Until that flip lands, `harness-lint` L1 will flag the story: this file's last verdict is PASS. The flip in the same commit clears it.
+- Completion detection: performed, and the result reported to the session, as the template asks. It isn't recorded here.
+
+### Verdict (round 2)
+
+Blocking 1 is fixed, and WR14 pins it. Round 1's non-blocking 1 to 5 and both harness-friction notes are addressed; non-blocking 6 stays optional. The gate passes on `c102a2e2`. Round 2's two findings, the citation numbers and a cost while firmware is broken, don't block. The story is ready to merge.
+
+**PASS**

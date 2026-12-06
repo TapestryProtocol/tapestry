@@ -1,6 +1,6 @@
 # Story 54: `rules repair` gives the instance's own nodes the concept keys their `wordTypes` lack
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-06
 **Type:** Feature
 **Loom:** part of A10.31 (owner Avi) — https://loom.brainstorm.world/t/A10.31
