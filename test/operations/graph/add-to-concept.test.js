@@ -56,15 +56,16 @@
  *   AT56 a section given alone writes no would-be z or n tag (item 4; a guard of what the code does)
  *   AT57 rule 4 judges the section given alone: fields pet's schema refuses are invalid-fields, own or beside (item 4;
  *        a guard of what the code does)
- *   AT58 the published description: update-node changes what differs names for the instance's own node; for a node
- *        kept beside, which update-node refuses, a removal and then an add do (item 5)
+ *   AT58 the published description: update-node changes what differs names, the instance's own node's JSON and, for a
+ *        node kept beside, the owner's own section (item 5; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 10)
  *   Review round 3 (ADR Amendment 4), over ROUND2's calls and MAIN's listing:
  *   AT59 Mark Me's refusal, from a call that writes no section, says fields given in it aren't written into the
  *        section it holds, and names the way on: golden retriever, then dog's breed with update-node (item 1)
  *   AT60 a refused call that writes a section keeps the rule's plain message, with no such way on: a new member's,
  *        and a member's given its missing section, own or beside (item 1, so a fix can't over-reach)
- *   AT61 the published description: a removal and then an add change the owner's own section of any node kept
- *        beside; a section the author's letter holds, for a membership their letter claims, stays theirs (item 2)
+ *   AT61 the published description: update-node changes the owner's own section of any node kept beside; a section
+ *        the author's letter holds, for a membership their letter claims, stays theirs (item 2; ADR dlist-watchlist/0002
+ *        Decision 10)
  *   Review round 4 (ADR Amendment 5), over AT59's two refusals and the same call into show goldens, below golden
  *   retriever's superset, and over the scroll shelf, a set of scroll's and beagle's (the seed's two round-4 sets):
  *   AT62 the way on gives golden retriever, the concept to add Mark Me to, by its tapestryKey too (item 1)
@@ -805,17 +806,18 @@ test('AT57 [AC3, Amendment 3 item 4]: rule 4 judges the section a node already i
     `nothing changes: neither gains a pet section, and no entry; Fetch's pet ${show(C.json(afterBad, k.fetch).pet)}, Snowy's beside ${show((ownSections(afterBad, k.snowy) || {}).pet)}`);
 });
 
-test('AT58 [AC4, Amendment 3 item 5]: the published description says how the fields differs names change: graph update-node for the instance\'s own node, and for a node kept beside another author\'s letter, which update-node refuses, a removal and then an add', async () => {
+test('AT58 [AC4, Amendment 3 item 5; ADR dlist-watchlist/0002 Decision 10]: the published description says graph update-node changes the fields differs names: the instance\'s own node\'s JSON, and for a node kept beside, the owner\'s own section', async () => {
   needDecl();
   const { a } = await main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'add-to-concept');
   assert(e, `graph add-to-concept is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   const text = String(e.description || '');
   const onDiffers = sentencesOf(text).filter((s) => /differs|update-node/.test(s));
-  const beside = sentencesOf(text).filter((s) => /\bbeside\b|another author/i.test(s) && /\bremov(al|als|e|es|ing)\b/i.test(s) && /\badd(s|ed|ing)?\b/i.test(s));
-  assert(beside.length > 0, `a sentence says a node kept beside another author's letter changes the fields differs names by a removal and then an add with them (Amendment 3, item 5; ledger row 2026-11-18-update-node-refuses-owner-sections-beside); its sentences on differs are ${show(onDiffers)}`);
-  assert(/update-node[^.]*\brefuses\b|\brefuses\b[^.]*update-node|\bnot (through|with|by|via)\b[^.]*update-node/i.test(text),
-    `and that graph update-node, which refuses such a node, isn't the way for it; its sentences on differs are ${show(onDiffers)}`);
+  const beside = sentencesOf(text).filter((s) => /update-node/.test(s) && /\bbeside\b/i.test(s) && /\bowner['’]s own sections?\b/i.test(s) && !/\brefuses\b|\bremov(al|als|e|es|ing)\b/i.test(s));
+  assert(beside.length > 0, `a sentence says graph update-node changes the owner's own section of a node kept beside (story dlist-watchlist #2; ledger row 2026-11-18-update-node-refuses-owner-sections-beside, closed); its sentences on differs are ${show(onDiffers)}`);
+  const stale = sentencesOf(text).filter((s) => /\bbeside\b/i.test(s) && /\bremov(al|als|e|es|ing)\b/i.test(s) && /\badd(s|ed|ing)?\b/i.test(s));
+  assert(!stale.length, `no sentence still gives a removal and then an add as the way for a node kept beside; got ${show(stale)}`);
+  assert(!/update-node[^.]*\brefuses\b|\brefuses\b[^.]*update-node/i.test(text), `nor says graph update-node refuses such a node; its sentences on differs are ${show(onDiffers)}`);
 });
 
 // ── review round 3 (ADR Amendment 4): the words of a member's refusal, and of the way for a node kept beside ──
@@ -859,21 +861,21 @@ test('AT60 [AC8, Amendment 4 item 1]: a refused call that writes a section keeps
   }
 });
 
-test('AT61 [AC4, Amendment 4 item 2]: the published description says a removal and then an add change the owner\'s own section of any node kept beside, and that a section the author\'s letter holds, for a membership their letter claims, stays theirs', async () => {
+test('AT61 [AC4, Amendment 4 item 2; ADR dlist-watchlist/0002 Decision 10]: the published description says graph update-node changes the owner\'s own section of any node kept beside, and that a section the author\'s letter holds, for a membership their letter claims, stays theirs', async () => {
   needDecl();
   const { a } = await main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'add-to-concept');
   assert(e, `graph add-to-concept is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   const sentences = sentencesOf(e.description);
-  const onBeside = sentences.filter((s) => /\bbeside\b/i.test(s) && /\bremov(al|als|e|es|ing)\b/i.test(s) && /\badd(s|ed|ing)?\b/i.test(s));
-  const owners = onBeside.filter((s) => /\bowner['’]s own sections?\b/i.test(s));
+  const onBeside = sentences.filter((s) => /\bbeside\b/i.test(s) && /update-node/.test(s));
+  const owners = onBeside.filter((s) => /\bowner['’]s own sections?\b/i.test(s) && !/\brefuses\b|\bremov(al|als|e|es|ing)\b/i.test(s));
   assert(owners.length > 0,
-    `a sentence says what a removal and then an add change for a node kept beside: the owner's own section (Amendment 4, item 2; the review's R3-2); its sentences on a node kept beside are ${show(onBeside)}`);
+    `a sentence says what graph update-node changes for a node kept beside: the owner's own section (Amendment 4, item 2; story dlist-watchlist #2); its sentences on a node kept beside are ${show(onBeside)}`);
   const theirs = sentences.filter((s) => /\b(the author['’]s|their) letter holds\b/i.test(s) && /\bletter claims\b/i.test(s) && /\b(stays|remains) theirs\b/i.test(s));
   assert(theirs.length > 0,
-    `and that a section the author's letter holds, for a membership their letter claims, stays theirs: such a removal is refused author-claim (the review's probe 6, Q2); got ${show(onBeside)}`);
+    `and that a section the author's letter holds, for a membership their letter claims, stays theirs: update-node refuses it, and such a removal is refused author-claim (the review's probe 6, Q2; ADR dlist-watchlist/0002 Decision 2); got ${show(onBeside)}`);
   assert(owners.some((s) => /\bkept beside\b(?!\s+another author)/i.test(s)),
-    `the sentence is for every node kept beside, not only one beside another author's letter: person nodes, placeholders and firmware's own elements are kept beside too, and update-node refuses them as well; got ${show(owners)}`);
+    `the sentence is for every node kept beside, not only one beside another author's letter: person nodes, placeholders and firmware's own elements are kept beside too, and update-node changes the owner's section of each; got ${show(owners)}`);
 });
 
 // ── review round 4 (ADR Amendment 5, items 1 and 2): the keys the way on gives, so an agent can follow it as written ──

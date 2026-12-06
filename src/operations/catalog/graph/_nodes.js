@@ -15,6 +15,8 @@
  *   factsOf(key, node)                a node read whole, its properties and _labels, as whoseNode answers it
  *   whoseNode(read, key)              U0: { key, uuid, name, author, hasLetter, labels, person, placeholder, own,
  *                                     record }, or null for no node
+ *   whoseOf(facts)                    whose node it is, in words: the event its author signed, or the author it
+ *                                     records with no letter (ADR dlist-watchlist/0002 Decision 2)
  *   refuseUnlessOwn(facts, { input }) facts, for the instance's own node; else person-node, placeholder-node or
  *                                     not-own-node, in that order, naming the input
  *   requireOwn(read, key, { input })  that, for a key; unknown-node when no node has it
@@ -130,6 +132,15 @@ async function whoseNode(read, key) {
 const labelOf = (facts) => (facts.name ? `"${facts.name}" (${facts.uuid || facts.key})` : (facts.uuid || facts.key));
 
 /**
+ * Whose node it is, in words: its label and address, and either the event its author signed or the author it records
+ * with no letter. refuseUnlessOwn's not-own-node says it so, and graph update-node's refusals of what stays another
+ * author's (ADR dlist-watchlist/0002 Decision 2), so the two say it in one set of words.
+ */
+const whoseOf = (facts) => (facts.hasLetter
+  ? `${labelOf(facts)} came from an event ${facts.author} signed`
+  : `${labelOf(facts)} records ${facts.author} as its author, with no letter`);
+
+/**
  * `facts` (whoseNode's), when they are the instance's own node. Else it refuses, naming `input` (the write's own input:
  * node, or merge-nodes' merge): person-node, then placeholder-node, then not-own-node (ADR 0026 Decision 4). Nothing
  * changes: a write calls it before it writes.
@@ -142,10 +153,7 @@ function refuseUnlessOwn(facts, { input = 'node' } = {}) {
     throw refusal(PLACEHOLDER_NODE.code, `${labelOf(facts)} is a placeholder: the import made it for an event the graph doesn't hold, ${facts.uuid || facts.key}, when another node's event referred to it. It stands for that event, so an operation leaves it as the import made it. Nothing changed. Importing the event fills it in; raw delete-node (A10.30, to come) is the owner's way to remove any node.`, { input });
   }
   if (facts.own) return facts;
-  const whose = facts.hasLetter
-    ? `${labelOf(facts)} came from an event ${facts.author} signed`
-    : `${labelOf(facts)} records ${facts.author} as its author, with no letter`;
-  throw refusal(NOT_OWN_NODE.code, `${whose}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So the node is that author's claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (A10.24, to come) makes a copy of your own, linked to theirs (D8).`, { input });
+  throw refusal(NOT_OWN_NODE.code, `${whoseOf(facts)}, and that recorded author isn't one of this instance's own keys, its assistant's or its owner's. So the node is that author's claim, which an operation never changes: each point of view weighs it when it reads the graph (design D4). Nothing changed. graph copy-node (A10.24, to come) makes a copy of your own, linked to theirs (D8).`, { input });
 }
 
 /**
@@ -232,6 +240,6 @@ async function removalOf(read, key, change) {
 
 module.exports = {
   KEY_PATTERN, TYPE_PATTERN, keyInput, typeInput, UNKNOWN_NODE, NOT_OWN_NODE, PERSON_NODE, PLACEHOLDER_NODE, RELATIONSHIP,
-  requireNodes, linkFound, requireLink, factsOf, whoseNode, refuseUnlessOwn, requireOwn, labelOf,
+  requireNodes, linkFound, requireLink, factsOf, whoseNode, whoseOf, refuseUnlessOwn, requireOwn, labelOf,
   U0, relationshipsOf, wholeNodeOf, storedOf, removalOf,
 };

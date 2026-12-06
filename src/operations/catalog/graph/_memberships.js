@@ -39,7 +39,8 @@
  *   the refusals the two operations declare, and their words (Decision 17), each operation's own not-installed and
  *   no-superset among them (Amendment 2, item 7); say.memberMisfit, what add-to-concept adds to a member's misfit
  *   (Amendment 4, item 1); say.tolerateWayOn and say.toleratedNote, its words for tolerate (ADR dlist-watchlist/0001
- *   Decisions 4 and 5)
+ *   Decisions 4 and 5); say.keptBeside, the note's sentence for a node kept beside, which graph update-node says too
+ *   (ADR dlist-watchlist/0002 Decision 7)
  *
  * Like _nodes.js, it opens nothing when it loads: firmware, the assistant's key and the store are required when first
  * called. It never signs, publishes or reads a key.
@@ -162,9 +163,23 @@ const say = {
   tolerateWayOn() {
     return 'The same call with tolerate: true adds the node anyway and records every problem in its change entry.';
   },
-  // ADR dlist-watchlist/0001 Decision 5: the note's sentence for an add that tolerated a misfit.
-  toleratedNote(concept) {
-    return `It was added with tolerate: its JSON doesn't fit what ${X.conceptLabel(concept)} expects, as tolerated lists, and graph history with node ${concept.key} finds this change entry.`;
+  /**
+   * ADR dlist-watchlist/0001 Decision 5: the note's sentence for a call that tolerated a misfit. `concepts` is one
+   * concept's header, or several (graph update-node's rename can leave several sections not fitting; ADR
+   * dlist-watchlist/0002 Decision 7); `verb` is what the call did, added or saved.
+   */
+  toleratedNote(concepts, verb = 'added') {
+    const list = [].concat(concepts);
+    const names = list.map((c) => X.conceptLabel(c));
+    const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} expect` : `${names[0]} expects`;
+    return `It was ${verb} with tolerate: its JSON doesn't fit what ${what}, as tolerated lists, and graph history with node ${list.map((c) => c.key).join(' or node ')} finds this change entry.`;
+  },
+  /**
+   * The note's sentence for a node kept beside (ADR 0022 Decision 13): its own JSON, its letter's or firmware's file's,
+   * is left as it is. graph add-to-concept and graph update-node both say it (ADR dlist-watchlist/0002 Decision 7).
+   */
+  keptBeside(facts) {
+    return `The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} is left as it is: this instance's section is kept beside it, in its tapestryOwnSections property.`;
   },
 };
 
