@@ -50,7 +50,8 @@
  *   LM20 it is listed for an admin, with its inputs and refusals, and has its /docs entry
  *   LM21 its summary and description say what it judges, from which point of view, and what is left to A10.31
  *   LM22 every answer validates against the declared result; its findings are tolerate's items
- *   LM23 the rulebook's rules 7 and 10, firmware's copies of them, the catalog and BIBLE §10 name it
+ *   LM23 the rulebook's rules 7 and 10, firmware's copies of them, the catalog (its row and "At a glance") and BIBLE §10
+ *        name it
  *   LM24 add-to-concept and update-node point to it: their descriptions, and the note of a call that tolerated a misfit
  *   LM25 one walk, one set of bounds, one way to read a node's JSON: list-elements' walk shared, WALK not copied, jsonFrom
  *        answering what jsonOf answers
@@ -626,8 +627,11 @@ test('LM15 [AC4, Decision 1]: a visitor gets 401 and a stranger 403; an admin re
   needDecl();
   const v = a.req('g-visitor');
   const s = a.req('g-stranger');
-  assert(v.status === 401 && v.body.code === 'sign-in-required', `a visitor: 401 sign-in-required; got ${v.status} ${show(v.body)}`);
-  assert(s.status === 403 && s.body.code === 'not-allowed', `a stranger: 403 not-allowed; got ${s.status} ${show(s.body)}`);
+  // The route table's middleware (src/middleware/auth.js) refuses them before the operation's own gate runs, so the
+  // body is its { success: false, error } with no code, as for every route: the status is what is checked, as LE23 does
+  // (kick-back from Implementation, 2026-12-05).
+  assert(v.status === 401 && v.body.success === false, `a visitor: 401; got ${v.status} ${show(v.body)}`);
+  assert(s.status === 403 && s.body.success === false, `a stranger: 403; got ${s.status} ${show(s.body)}`);
   assert(show(await main('g-admin')) === show(await main('g-owner')), 'an admin reads what the owner reads');
 });
 
@@ -807,6 +811,10 @@ test('LM23 [AC5, Decision 9]: the rulebook\'s rules 7 and 10 name it in their Ch
   }
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-misfits` |')) || '';
   assert(row && /`concept`/.test(row) && /`pov\?`/.test(row) && /`limit\?`/.test(row) && /`cursor\?`/.test(row) && /dlist-watchlist\/0003/.test(row), `the catalog has a list-misfits row, giving concept, pov?, limit?, cursor? and the ADR; got ${show(row.slice(0, 500))}`);
+  const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
+  const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
+  const reads = glance.split('\n').find((l) => /Graph reads/.test(l)) || '';
+  assert(/At a glance \(66 operations\)/.test(catalog) && /Graph reads \(11\)/.test(reads) && /\blist-misfits\b/.test(reads), `"At a glance" counts 66 operations (65 until this story) and 11 graph reads, list-misfits among them; got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}, ${show(reads)}`);
   const bible = sectionOf('BIBLE.md', '### Intentional Violations');
   const bullet = bible.split('\n').find((l) => /Tolerated misfits/.test(l)) || '';
   assert(/graph list-misfits/.test(bullet), `BIBLE §10's Tolerated misfits bullet names graph list-misfits for finding what is left to fix; got ${show(bullet)}`);

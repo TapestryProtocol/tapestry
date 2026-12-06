@@ -64,7 +64,7 @@ function startInstance(owner, admin, stateFile) {
       ready = true;
       clearTimeout(timer);
       const ports = JSON.parse(out.slice(at + READY.length, end));
-      resolve({ url: `http://127.0.0.1:${ports.port}` });
+      resolve({ url: `http://127.0.0.1:${ports.port}`, recordFile });
     });
     proc.stderr.on('data', (d) => { err += d; });
     proc.on('exit', (code) => { if (!ready) { clearTimeout(timer); reject(new Error(`the test instance exited ${code} before it was ready: ${err.slice(-600)}`)); } });

@@ -28,7 +28,7 @@ Their seed is a new helper, `test/helpers/misfitsGraph.js` (see Test infrastruct
 | AC4 | LM12: no JSON or unreadable JSON is named apart. mute is `no-json`; garble, phantom, listy, doubleJson, twofer, peerGarbled and peerBadOwn are `unreadable-json`. Each has no findings and a `problem` saying why (doubleJson's: its tags differ), and is counted in `notJudged`, never in `misfits`. judged + noJson + unreadable = kept | integration |
 | AC4 | LM13: `unknown-node` 404 for a key that names no node and for a change entry. `not-a-concept` 409 for an element and a set, saying list-misfits lists a concept's misfits, and for a superset, naming beagle. `no-schema` 409 for scroll, saying so. Each names `concept` where the ADR says | integration |
 | AC4 | LM14: `unknown-pov` and malformed inputs (`invalid-input`: pov, key, limit 0 and 201) are refused, and so are no concept (`missing-input`) and `set` (`unknown-input`). `invalid-cursor` for: text that doesn't parse, another read's, another concept's, a position of the wrong shape, and the owner's cursor sent with `pov=everyone` | integration |
-| AC4 | LM15: a visitor gets 401 and a stranger 403; an admin reads what the owner reads | integration |
+| AC4 | LM15: a visitor gets 401 and a stranger 403, by status, as LE23 checks them (the middleware's refusals carry no code); an admin reads what the owner reads | integration |
 | AC4 | LM16: through the route, a misfit a page (`limit=1`): following each cursor reaches the four, each once, in order. Pages before the last stopped `page-full` with a cursor; the last has `stopped` and `cursor` null and the totals; the counts never go down | integration (several harness runs) |
 | AC4 | LM17: `_misfits.js`'s `walk`, called in a child over SETUP's graph (Amendment 1), with WALK's bounds, answers what the route answers for beagle. Calling it with `{ read: 2, items: 3 }` stops `item-limit`, with `{ read: 2, ms: 10 }` and a clock a second a look stops `time-limit`, and with limits 1, 2 and 3 stops `page-full`. Each, carried on from `next`, names the same elements once, in order, to the same totals; `next` is null exactly when `stopped` is, and is a position `{ after, judged, misfits, noJson, unreadable }` | unit (child process, fake graph) |
 | AC4 | LM18: the main run changes nothing, records nothing and signs nothing: the graph is compared whole, no change entry is added, and the spy saw nothing | integration |
@@ -36,7 +36,7 @@ Their seed is a new helper, `test/helpers/misfitsGraph.js` (see Test infrastruct
 | AC5 | LM20: the listing: a GET read for the owner and admins, its route, `tapestry graph list-misfits`; inputs exactly `concept` (required), `pov`, `limit`, `cursor`; the refusals with their statuses. `/docs` has the GET with the four parameters, and its text names A10.31 and enumerated-value-allowed | integration |
 | AC5 | LM21: its summary is Decision 9's. Its description names both rules, `tapestryOwnSections`, the derived cache (not what it judges), `update-node`, `everyone` and the owner's point of view, `no-json`, `unreadable-json`, the bounds (20,000 and 20 seconds), `rules check` and A10.31. Nothing published says "rule 10", which BIBLE §10 numbers differently | unit (declaration) |
 | AC1, AC4 | LM22: every answer validates against the declared result. The result requires the ten fields; `pov` is reads.js's `POV`; a finding is `_schemas.js`'s `TOLERATED_ITEM`; `outcome`, `keptIn` and `stopped` are their enums | unit (schema) |
-| AC5 | LM23: the rulebook's rules 7 and 10 name graph list-misfits in their Check fields and this ADR in their Source; firmware's copies (`element-fits-schema.json`, `enumerated-value-allowed.json`) carry it; the catalog has a `list-misfits` row; BIBLE §10's Tolerated misfits bullet names it | doc check |
+| AC5 | LM23: the rulebook's rules 7 and 10 name graph list-misfits in their Check fields and this ADR in their Source; firmware's copies (`element-fits-schema.json`, `enumerated-value-allowed.json`) carry it; the catalog has a `list-misfits` row, and its "At a glance" counts 66 operations and 11 graph reads, list-misfits among them; BIBLE §10's Tolerated misfits bullet names it | doc check |
 | AC5 | LM24: add-to-concept's and update-node's descriptions name graph list-misfits. The note of a tolerated add (add-cb, add-dutch) and of a tolerated update-node (cb-partial) says `graph list-misfits with concept <key>` | integration |
 | — | LM25: the design. list-elements.js defines no walk of its own, and list-misfits requires the module it takes it from (Decision 2). The numbers of WALK aren't copied (Decision 6). `_memberships.js` exports `jsonFrom`, which, given each beagle element's row and tags, answers or refuses as `jsonOf` does (Decision 8) | unit (source, child process) |
 | AC5 | XM1: an admin agent with its own key, through the external CLI and with no change to it: adds Dutch to beagle with `--tolerate true`, lists beagle's misfits and finds Dutch with the findings its add tolerated (its missing description), gives Dutch its description with graph update-node, and lists them again: no Dutch, Lop still named, one misfit fewer | integration (external CLI, real sign-in) |
@@ -67,6 +67,7 @@ If no scratch stack boots, it joins ledger row `2026-12-06-dlist-1-live-check-no
 **Re-aimed in this phase:**
 
 - `test/graph-rules-builder.test.js` **GB3**: rules 7 and 10's Source gains ADR dlist-watchlist/0003 (Decision 9: "Check fields, plus this ADR in Source"). It pins each Source word for word, so it fails until the rulebook's two entries name this ADR.
+- `test/operations/graph/declare-shared.test.js` **DS14**, `enumerate.test.js` **EN29** and `mark-field.test.js` **MF15** (re-aimed in the kick-back below): each pins the catalog's "At a glance" count, 65 since story graph-operations-first-slice #48. The `list-misfits` row makes it 66, so each now pins 66 and says why, as story #48 moved them from 62.
 
 **Unchanged, and must stay green once the feature lands:**
 
@@ -74,6 +75,14 @@ If no scratch stack boots, it joins ledger row `2026-12-06-dlist-1-live-check-no
 - The suites over `jsonOf`'s callers, which `jsonFrom`'s split must leave answering as today: `add-to-concept.test.js`, `add-to-concept-tolerate.test.js`, `update-node-beside.test.js`, `memberships-shared.test.js`, `update-node.test.js`. No test pins the tolerated note word for word, so its new sentence breaks none.
 - The rules suites (`test/operations/rules/*`), if WALK moves to `src/operations/reads.js`: `_rules.js` must then require it, unchanged.
 - The rulebook and firmware-sync suites, once `node src/firmware/graph-rules.js` has regenerated the graph-rule element files.
+
+## Kick-back from Implementation (2026-12-05)
+
+The Implementer found two defects in this phase's tests, and three pins the catalog's new row breaks. The owner sent them back to the Tester ("Yes, do that"). None changes what the feature must do:
+
+- **LM15** asserted `code: 'sign-in-required'` and `code: 'not-allowed'`. The route table's middleware (`src/middleware/auth.js`) refuses a visitor and a stranger before the operation's own gate runs, and its body is `{ success: false, error }`, with no code, for every route. LM15 now checks the status and `success: false`, as list-elements' LE23 checks the status.
+- **XM1** read `inst.recordFile`, which `startInstance` didn't hand back, so it crashed before its first assertion on the list. `startInstance` now resolves `{ url, recordFile }`.
+- **DS14, EN29 and MF15** pinned "At a glance (65 operations)". They now pin 66, and LM23 checks the count and the graph reads line itself.
 
 ## Test infrastructure
 
