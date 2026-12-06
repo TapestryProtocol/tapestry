@@ -60,6 +60,17 @@ Every test is in `test/operations/graph/add-to-concept-tolerate.test.js`, a stac
 
 This plan said the rulebook suites pass once the graph-rule element files are regenerated. That was wrong for one test. `test/graph-rules-builder.test.js`'s GB3 pins each rule's Source word for word, and Decision 9 adds ADR dlist-watchlist/0001 to the sources of rules 7 and 10. GB3's two entries gain it. Those are the only lines that change, in a `test:` commit of their own, made before the implementation's, as story graph-operations-first-slice #45's commit `488a48117` did for its rule. `enumerated-value-allowed.test.js:318` matches the Source by pattern, so it passes unchanged.
 
+## Amendment 2 — found in Review, round 1 (2026-12-05)
+
+Review round 1 found two words the plan didn't pin (Blocking 1 and 2), and ADR dlist-watchlist/0001's Amendment 1 settled them. The suite gains these assertions, in a `test:` commit of its own, before the fix:
+
+- **TT13 and TT14:** no tolerated word ends "Nothing changed.": each `tolerated` item's `message`, its problems' messages and the `misfit-tolerated` changes' problems (Amendment 1, item 1). TT13 also pins that only the closing sentence goes: rule 10's message still ends "graph create-element there adds one.".
+- **TT15:** the refusal without `tolerate` still says "Nothing changed.", since nothing did.
+- **TT17:** the description and the result's `tolerated` descriptions name `element-fits-schema` and `enumerated-value-allowed`, and nothing the declaration publishes (description, inputs, result) says "rule 10", which in BIBLE §10's numbering is the slug rule (Amendment 1, item 2).
+- **TT18** (the review's Non-blocking 2): the answers it validates gain rule 10's (`v-only`, `v-both`) and the wordTypes-only call's (`wt-gr`). They already validate, so this pins them rather than failing.
+
+Confirmed failing on 2026-12-05 at `98cf3f9da` plus this suite's edits, for these reasons: TT13 and TT14 find rule 10's words ending "… graph create-element there adds one. Nothing changed."; TT17 finds the `tolerated` description saying "rule 4's first" and "rule 10's, one, the field and its values". 16 passed, 3 failed.
+
 ## Test infrastructure
 
 - **Test framework:** Node's built-in runner, through `test/helpers/graphOpsSuite.js` (`makeSuite`, `runHarness`), as every graph operation's suite does.

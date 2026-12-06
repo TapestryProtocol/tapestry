@@ -32,12 +32,15 @@
  *   TT11 tolerate never lets through a refusal before the schema check: another name, a node looked after elsewhere,
  *        tolerate that isn't a boolean
  *   TT12 a call that writes no section, only keys in wordTypes, is tolerated too
- *   TT13 rule 10: a value an enumerated field doesn't allow is tolerated, listed under enumerated-value-allowed
- *   TT14 rule 10 runs beside a rule-4 misfit under tolerate: both listed, rule 4's first
- *   TT15 without tolerate, rule 10's refusal names tolerate too
+ *   TT13 rule 10: a value an enumerated field doesn't allow is tolerated, listed under enumerated-value-allowed;
+ *        its words drop the refusal's closing "Nothing changed." (ADR dlist-watchlist/0001 Amendment 1, item 1)
+ *   TT14 rule 10 runs beside a rule-4 misfit under tolerate: both listed, rule 4's first, neither saying "Nothing changed."
+ *   TT15 without tolerate, rule 10's refusal names tolerate too, and still says nothing changed
  *   TT16 the command takes --tolerate true, with no sign-in, and its entry is the command's; nothing is signed
- *   TT17 it is listed with tolerate, a boolean, false by default; its description and /docs say what tolerate does
- *   TT18 every answer validates against the declared result: tolerated required, the change's problems published
+ *   TT17 it is listed with tolerate, a boolean, false by default; its description and /docs say what tolerate does,
+ *        naming the two rules by name and no "rule 10" (Amendment 1, item 2)
+ *   TT18 every answer validates against the declared result, rule 10's and the wordTypes-only call's included:
+ *        tolerated required, the change's problems published
  *   TT19 the written rules say so: the rulebook's rules 7 and 10, BIBLE §10's Intentional Violations, the catalog's row
  */
 
@@ -108,6 +111,13 @@ const ownSections = (g, key) => { const n = nodeByKey(g, key); const v = n && n.
 const changeOf = (d, name) => ((d && d.change && d.change.changes) || []).filter((c) => c.change === name);
 const err = (body) => String(body && body.error);
 const messagesOf = (problems) => (Array.isArray(problems) ? problems : []).map((p) => String(p && p.message));
+/** A refusal's closing sentence, false once tolerate has added the node (ADR dlist-watchlist/0001 Amendment 1, item 1). */
+const NOTHING_CHANGED = /Nothing changed\.?\s*$/;
+/** Every word a tolerated add answers and records: each item's message, its problems', and the entry's problems'. */
+const toleratedWords = (d) => [
+  ...(d.tolerated || []).flatMap((x) => [String(x && x.message), ...messagesOf(x && x.problems)]),
+  ...changeOf(d, 'misfit-tolerated').flatMap((c) => messagesOf(c.problems)),
+];
 const nodeState = (g, key) => show({ into: into(g, key), json: C.json(g, key), own: ownSections(g, key) });
 
 // ── TOL: the run most tests read ──
@@ -351,6 +361,9 @@ test('TT13 [AC1, Decisions 3 and 5]: a value an enumerated field doesn\'t allow 
   assert(d.tolerated.length === 1, `rule 4 found nothing: only rule 10's item; got ${show(d.tolerated)}`);
   const mt = changeOf(d, 'misfit-tolerated');
   assert(mt.length === 1 && mt[0].rule === RULE10 && show(mt[0].problems) === show(t.problems), `the entry's misfit-tolerated names rule 10, with the same problems; got ${show(mt)}`);
+  const words = toleratedWords(d);
+  assert(words.length === 3 && words.every((m) => !NOTHING_CHANGED.test(m)), `no tolerated words end "Nothing changed.": the node was added, and the entry is never rewritten (Amendment 1, item 1); got ${show(words)}`);
+  assert(/graph create-element there adds one\.$/.test(t.message), `only the closing sentence is dropped: the rest of the refusal's words stay, to its last sentence (Amendment 1, item 1); got ${show(t.message)}`);
 });
 
 test('TT14 [AC1, Decision 3]: under tolerate, rule 10 runs beside a rule-4 misfit: Grace, with no description and project "Loom", has both listed, rule 4\'s first', async () => {
@@ -362,6 +375,8 @@ test('TT14 [AC1, Decision 3]: under tolerate, rule 10 runs beside a rule-4 misfi
   assert(messagesOf(d.tolerated[0].problems).some((m) => /`?bot\.description`? is required/.test(m)), `rule 4's names bot.description as required; got ${show(d.tolerated[0])}`);
   const mt = changeOf(d, 'misfit-tolerated');
   assert(mt.length === 2 && mt[0].rule === RULE4 && mt[1].rule === RULE10, `the entry has a misfit-tolerated change for each, in the same order; got ${show(mt)}`);
+  const words = toleratedWords(d);
+  assert(words.length > 0 && words.every((m) => !NOTHING_CHANGED.test(m)), `neither rule's tolerated words end "Nothing changed." (Amendment 1, item 1); got ${show(words)}`);
 });
 
 test('TT15 [AC3, Decision 4]: without tolerate, rule 10\'s refusal names tolerate too, and nothing changes', async () => {
@@ -369,6 +384,7 @@ test('TT15 [AC3, Decision 4]: without tolerate, rule 10\'s refusal names tolerat
   const x = a.req('v-refused');
   assert(x.status === 400 && x.body.code === 'value-not-allowed' && x.body.rule === RULE10, `refused 400 value-not-allowed by ${RULE10}; got ${x.status} ${show(x.body).slice(0, 400)}`);
   assert(/bot\.project/.test(err(x.body)) && NAMES_TOLERATE.test(err(x.body)), `the rule's message, naming bot.project, then tolerate as the way on (Decision 4); got ${show(err(x.body))}`);
+  assert(/Nothing changed\./.test(err(x.body)), `the refusal still says nothing changed, since nothing did (Amendment 1, item 1); got ${show(err(x.body))}`);
   assert(nodeState(after, ctx.el.ada) === nodeState(before, ctx.el.ada), 'Ada is as she was');
 });
 
@@ -398,6 +414,14 @@ test('TT17 [AC5, Decisions 1 and 8]: it is listed with tolerate, a boolean, fals
   for (const part of ['tolerate', 'invalid-fields', 'value-not-allowed', 'no-schema', 'tolerated', 'graph history']) {
     assert(text.includes(part), `the description, which /docs and the listing are made from, mentions ${part} (Decision 8); got ${show(text.slice(-900))}`);
   }
+  const tolItems = (((decl.result.schema.properties || {}).tolerated) || {});
+  const tolText = [tolItems.description, ((tolItems.items || {}).properties || {}).problems && tolItems.items.properties.problems.description].join(' ');
+  for (const name of [RULE4, RULE10]) {
+    assert(text.includes(name) && tolText.includes(name), `the description and tolerated's descriptions name ${name} by name (Amendment 1, item 2); got ${show(tolText)}`);
+  }
+  const published = [text, show(decl.inputs), show(decl.result)].join(' ');
+  const ruleTen = published.match(/.{0,80}\brule 10\b.{0,40}/);
+  assert(!ruleTen, `nothing published says "rule 10": in the description's numbering, BIBLE §10's, rule 10 keeps concept slugs unique (Amendment 1, item 2); got ${show(ruleTen && ruleTen[0])}`);
   const child = spawnSync(process.execPath, ['-e', `
     const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
     const op = (withOperationDocs({}).paths[${JSON.stringify(ROUTE)}] || {}).post || null;
@@ -418,8 +442,9 @@ test('TT18 [AC1, AC4, Decisions 5 and 6]: every answer validates against the dec
   assert(change.properties && change.properties.problems && change.properties.problems.type === 'array', `the published change shape has problems, a list, for misfit-tolerated; got ${show(change.properties && Object.keys(change.properties))}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
-  for (const id of ['own-missing', 'own-missing-again', 'dutch', 'fits', 'own-type']) {
-    const x = a.req(id);
+  const e = (await enumRuns()).a;
+  const w = (await wt()).a;
+  for (const [id, x] of [...['own-missing', 'own-missing-again', 'dutch', 'fits', 'own-type'].map((i) => [i, a.req(i)]), ['v-only', e.req('v-only')], ['v-both', e.req('v-both')], ['wt-gr', w.req('wt-gr')]]) {
     assert(x.status === 200, `${id} answered 200; got ${x.status} ${show(x.body).slice(0, 300)}`);
     assert(valid(x.body.data), `${id}'s answer validates against the declared result; got ${show(valid.errors)}`);
   }
