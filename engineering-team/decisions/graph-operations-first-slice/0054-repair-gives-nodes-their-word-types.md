@@ -1,6 +1,6 @@
 # ADR 0054: `rules repair` gives the instance's own nodes the concept keys their `wordTypes` lack
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-06
 **Story:** `engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md`
 

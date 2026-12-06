@@ -79,6 +79,6 @@ Resolved at the planning gate on 2026-12-06, where the owner approved the story.
 1. **Does `firmwareOverride: true` reach firmware's own nodes?** *Resolved: no.* Today it lets `rules repair` change a firmware concept for rule 11. The owner approved the story with the Product Owner's recommendation: firmware's own nodes stay `left` even with the override, since a reinstall rebuilds them from their files (AC3).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
