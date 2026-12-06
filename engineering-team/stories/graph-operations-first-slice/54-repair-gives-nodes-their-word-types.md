@@ -104,4 +104,4 @@ Small judgment calls made in Implementation, inside ADR 0054:
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md`
