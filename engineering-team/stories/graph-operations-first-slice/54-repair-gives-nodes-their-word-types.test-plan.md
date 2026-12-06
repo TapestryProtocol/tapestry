@@ -34,6 +34,9 @@ The new suite is `test/operations/rules/word-types-repair.test.js` (WR). Re-aime
 | AC6 | LR3 (re-aimed) — the repaired rules are the two whose findings carry a fix | `list-rules.test.js` | integration |
 | AC6 | GB3 (re-aimed in Implementation, on the Implementer's kick-back) — entry 12's item's source is "ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054" | `graph-rules-builder.test.js` | unit |
 | AC6 | XW1 (re-aimed) — an admin agent, through the external CLI, repairs Brown Betty's teapot key; recorded as an admin's; a check then names nothing | `word-types-agent-through-cli.test.js` | integration (real CLI, real sign-in) |
+| AC3 | WR14 (review round 1, blocking 1) — a firmware node with sections kept beside it (core nodes graph's header, as add-to-concept leaves one) gets firmware's choice in check, and is left with the reinstall answer by repair, with and without `firmwareOverride` | `word-types-repair.test.js` | integration |
+| AC1 | WR15 (review round 1, item 6) — a property tree graph with an empty list and a property get their keys | same | integration |
+| AC3 | WR16 (review round 1, item 6) — another author's node is left with `firmwareOverride: true` too, nothing changed | same | integration |
 | Decision 2 | WR13 — `nextWordTypes`' table: a list, an empty list, none, a string, no word block, a `word` that isn't an object, no name (why), past `MAX_JSON` (why) | `word-types-repair.test.js` | unit |
 
 ## Edge cases
@@ -123,3 +126,8 @@ Three tests were wrong. The Implementer sent them back, and the Tester corrected
 - **WR9** expected `nothing-to-repair` over hound's scope again. That scope holds this suite's left nodes, so the right answer is `left`. The `nothing-to-repair` case moved to show hound's scope.
 - **WR10** counted 102 findings in pet's scope. Walker lacks both hound and pet, and a scope repair adds every key of every node in it, so there are 103.
 - **GB3** (`test/graph-rules-builder.test.js`) pinned entry 12's old Source. ADR 0054 Decision 6 adds its own ADR there, which WR12 checks. The plan had missed it.
+
+### Round 2, after review round 1 (2026-12-06)
+
+- **WR14 is added for the blocking finding.** It failed at `606b382a`: "rules check gives it firmware's choice…; got {"why":"\"core nodes graph\" (…)'s JSON is its author's…"}". It fails because the rule judges "its author's" before "firmware's own".
+- **WR15 and WR16 close the review's coverage gaps.** Both pass at `606b382a`: the code doesn't branch on node kind, and the override never reached another author's node.

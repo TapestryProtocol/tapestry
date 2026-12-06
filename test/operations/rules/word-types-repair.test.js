@@ -40,6 +40,10 @@
  *   WR12 the words: the rule fixes, list-rules says so, repair's and the finding's declarations, the rulebook's entry
  *        12, firmware's graph rule item, and the catalog (AC6, Decision 6)
  *   WR13 nextWordTypes, Decision 2's table, stack-free and with no graph
+ *   WR14 a firmware node with sections kept beside it is left as firmware's own, the way on a reinstall, with and
+ *        without firmwareOverride (AC3, Decision 1; review round 1, blocking 1)
+ *   WR15 a property tree graph and a property, two of the kinds AC1 names, get their keys (review round 1, item 6)
+ *   WR16 another author's node is left with firmwareOverride: true as without it (AC3; review round 1, item 6)
  */
 
 const fs = require('fs');
@@ -376,12 +380,12 @@ function installedGraphSchema() {
   const hasType = { properties: { word: { properties: { wordTypes: { contains: { const: 'tapestry' } } } } } };
   return { ...base, allOf: [...(base.allOf || []), { if: forwardIf, then: hasType }, { if: hasType, then: forwardIf }] };
 }
-function addConcept(b, singular, plural, schema) {
+function addConcept(b, singular, plural, schema, key = singular) {
   const slug = singular.replace(/\s+/g, '-');
   const header = b.add(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:${slug}`, kind: 39998, pubkey: TA, name: singular, tapestryValue: singular, created_at: 1763000000, tapestryKey: crypto.randomUUID() });
   b.tag(header, ['d', slug], 0);
   b.tag(header, ['names', singular, plural], 1);
-  b.tag(header, ['json', JSON.stringify({ word: { slug: `concept-header-for-the-concept-of-${plural}`, name: `concept header for the concept of ${plural}`, wordTypes: ['word', 'conceptHeader'] }, conceptHeader: { oNames: { singular, plural }, oSlugs: { singular: slug, plural }, oKeys: { singular, plural } } })], 2);
+  b.tag(header, ['json', JSON.stringify({ word: { slug: `concept-header-for-the-concept-of-${plural}`, name: `concept header for the concept of ${plural}`, wordTypes: ['word', 'conceptHeader'] }, conceptHeader: { oNames: { singular, plural }, oSlugs: { singular: slug, plural }, oKeys: { singular: key, plural } } })], 2);
   const superset = b.add(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:${slug}-superset`, kind: 39999, pubkey: TA, name: `superset for the concept of ${plural}`, created_at: 1763000000, tapestryKey: crypto.randomUUID() });
   b.tag(superset, ['json', JSON.stringify({ word: { slug: `${slug}-superset`, name: `superset for the concept of ${plural}`, wordTypes: ['word', 'set', 'superset'] }, superset: { slug: plural, name: plural } })], 0);
   b.link(header, 'IS_THE_CONCEPT_FOR', superset);
@@ -484,6 +488,55 @@ test('WR13 [Decision 2]: nextWordTypes gives the next JSON for each kind of word
   const big = { word: { slug: 'a', wordTypes: ['word'] }, a: 'x'.repeat(MAX_JSON - 60) };
   const tooLong = nextWordTypes({ json: big, keys: ['a'.repeat(80)], name: 'A' });
   assert(tooLong && typeof tooLong.why === 'string' && !tooLong.json, `JSON that would pass the limit: why, and no JSON; got ${show(tooLong && tooLong.why)}`);
+});
+
+test('WR14 [AC3, Decision 1; review round 1, blocking 1]: a firmware node with sections kept beside it is left as firmware\'s own, the way on a reinstall', async () => {
+  // As graph add-to-concept leaves a firmware concept's header: this instance's section for another concept kept beside
+  // it (tapestryOwnSections), which the view lays over. Its graphType finding stays; who it belongs to doesn't change.
+  const { k, file } = await copy((s, b, kk, ctx) => {
+    b.byKey(ctx.k.cngHeader).props.tapestryOwnSections = JSON.stringify({ pet: { name: 'core nodes graph', slug: 'core-nodes-graph' } });
+  });
+  const before = S.readState(file);
+  const r = runOn(file, [
+    get('check', { scope: k.cngHeader }),
+    post('repair', { rule: RULE, scope: k.cngHeader }),
+    post('override', { rule: RULE, scope: k.cngHeader, firmwareOverride: true }),
+  ]);
+  const v = ok(r, 'check').violations;
+  assert(v.length === 1 && v[0].key === 'graphType', `core nodes graph's header, with a section kept beside it, still lacks graphType; got ${show(v.map((x) => x.key))}`);
+  assert(v[0].fix === null && v[0].choice && /firmware/i.test(v[0].choice.why) && /reinstall/i.test(v[0].choice.wayOn) && !/new letter/i.test(v[0].choice.wayOn),
+    `rules check gives it firmware's choice: why it is firmware's own, the way on a reinstall, not an author's letter; got ${show(v[0].choice)}`);
+  for (const id of ['repair', 'override']) {
+    const d = ok(r, id);
+    assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /firmware/i.test(d.left[0].why) && /reinstall/i.test(d.left[0].wayOn),
+      `${id === 'override' ? 'with firmwareOverride: true, ' : ''}rules repair leaves it as firmware's own, the way on a reinstall; got ${show(d).slice(0, 600)}`);
+  }
+  assert(P.same(P.graphOf(before), P.graphOf(S.readState(file))), 'the graph is as it was');
+});
+
+test('WR15 [AC1; review round 1, item 6]: a property tree graph and a property, two of the kinds AC1 names, get their keys', async () => {
+  const { k, file } = await copy((s, b, kk) => {
+    const ptg = addConcept(b, 'property tree graph', 'property tree graphs', { type: 'object' }, 'propertyTreeGraph');
+    const prop = addConcept(b, 'property', 'properties', { type: 'object' });
+    kk.ptgSuperset = ptg.superset.props.tapestryKey;
+    kk.propSuperset = prop.superset.props.tapestryKey;
+    addNode(b, { k: kk }, kk, { id: 'deploymentsTree', parent: 'ptgSuperset', labels: ['ListItem', 'PropertyTreeGraph'], json: word([], { graph: { graphType: 'propertyTreeGraph' } }) });
+    addNode(b, { k: kk }, kk, { id: 'definition', parent: 'propSuperset', labels: ['ListItem', 'Property'], json: word(['word'], { property: { name: 'definition' } }) });
+  });
+  const r = runOn(file, [post('ptg', { rule: RULE, scope: k.deploymentsTree }), post('prop', { rule: RULE, scope: k.definition })]);
+  const s = S.readState(file);
+  assert(ok(r, 'ptg').outcome === 'repaired' && show(wordTypesIn(s, k.deploymentsTree)) === show(['word', 'propertyTreeGraph']), `a property tree graph with an empty list gets ['word', 'propertyTreeGraph']; got ${show(wordTypesIn(s, k.deploymentsTree))}`);
+  assert(ok(r, 'prop').outcome === 'repaired' && show(wordTypesIn(s, k.definition)) === show(['word', 'property']), `a property gets its key; got ${show(wordTypesIn(s, k.definition))}`);
+});
+
+test('WR16 [AC3; review round 1, item 6]: another author\'s node is left with firmwareOverride: true as without it, and nothing changes', async () => {
+  const { k, file } = await copy();
+  const before = S.readState(file);
+  const r = runOn(file, [post('override', { rule: RULE, scope: k.otherLacks, firmwareOverride: true })]);
+  const d = ok(r, 'override');
+  assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /author/i.test(`${d.left[0].why} ${d.left[0].wayOn}`),
+    `with the override, another author's node is still left, as its author's; got ${show(d).slice(0, 600)}`);
+  assert(P.same(P.graphOf(before), P.graphOf(S.readState(file))), 'the graph is as it was');
 });
 
 module.exports = { run };
