@@ -79,6 +79,6 @@ The handles use the instance's assistant pubkey (`GET /api/assistant/pubkey`). I
 None open. Answered by the owner on 2026-12-05: partial fixes are strict unless tolerated; every node kept beside gets the fix path; listing current misfits is story 3.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/dlist-watchlist/0002-update-node-edits-sections-kept-beside.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
