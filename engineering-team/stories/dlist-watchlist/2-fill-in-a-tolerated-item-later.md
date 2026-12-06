@@ -1,6 +1,6 @@
 # Story 2: Fill in a tolerated item's fields later — the owner's section kept beside another author's item included
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-05
 **Type:** Feature
 
@@ -78,7 +78,18 @@ The handles use the instance's assistant pubkey (`GET /api/assistant/pubkey`). I
 
 None open. Answered by the owner on 2026-12-05: partial fixes are strict unless tolerated; every node kept beside gets the fix path; listing current misfits is story 3.
 
+## Deviations
+
+- **AC5's live check didn't run on a scratch stack; the Reviewer's stack-free probe stood in.** No scratch stack boots on this machine (OPEN.md row `2026-12-01-scratch-stack-fails-on-stale-image`), as story 1 found. The Reviewer's probe XT2 ran the check's steps through the unchanged external CLI, with an admin's own key, the real catalog and the real sign-in:
+  - Dutch, added with `--tolerate true`, was given its description with `graph update-node` and then fit.
+  - A partial fix was refused without `--tolerate` and saved with it.
+  - A rename was refused `not-own-node`.
+  - `graph history` by the node and by each concept found every entry.
+  - Dutch's letter was unchanged.
+
+  The live run joins OPEN.md row `2026-12-06-dlist-1-live-check-not-run`.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0002-update-node-edits-sections-kept-beside.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/2-fill-in-a-tolerated-item-later.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/dlist-watchlist/2-fill-in-a-tolerated-item-later.md`
