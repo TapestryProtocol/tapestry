@@ -33,8 +33,8 @@
  *   WR7  one violation adds its one key; the node's other finding stays, with its id (AC1, Decision 4)
  *   WR8  in the graph only, and recorded: one change entry, nothing signed or sent, the letter and the cache left and
  *        said to differ (AC4)
- *   WR9  the same call again finds nothing to repair and records nothing (AC4)
- *   WR10 at most 100 fixes a call, with remaining (AC4)
+ *   WR9  the same call again fixes nothing and records nothing; over a scope with nothing left, nothing-to-repair (AC4)
+ *   WR10 at most 100 fixes a call, with remaining (AC4): a scope repair counts every key of every node in it
  *   WR11 the owner's case: a tapestry made as the app makes one; update-node is refused, then repaired, then takes the
  *        same change (AC5)
  *   WR12 the words: the rule fixes, list-rules says so, repair's and the finding's declarations, the rulebook's entry
@@ -165,6 +165,7 @@ async function mainRun() {
     get('after', { scope: 'graph' }),
     post('again', { rule: RULE, scope: 'graph' }),
     post('hound-again', { rule: RULE, scope: ctx.k.hound }),
+    post('show-hound-again', { rule: RULE, scope: ctx.k.showHound }),
   ], { spy: true });
   const after = S.readState(file);
   main = { ctx, k, file, r, before, after };
@@ -337,24 +338,30 @@ test('WR8 [AC4]: in the graph only, and recorded: one change entry, nothing sign
   assert(typeof d.note === 'string' && /nothing was signed/i.test(d.note), `the answer's note says nothing was signed or sent; got ${show(d.note)}`);
 });
 
-test('WR9 [AC4]: the same call again finds nothing to repair and records nothing', async () => {
+test('WR9 [AC4]: the same call again fixes nothing and records nothing; over a scope with nothing left, nothing-to-repair', async () => {
   const { k, r } = await mainRun();
   const again = ok(r, 'again');
   assert(show(again.fixed) === show([]) && again.change === null && again.remaining === 0, `again over the graph: nothing fixed, nothing recorded; got ${show({ fixed: again.fixed, change: again.change })}`);
   assert(again.outcome === 'left' && show(again.left.map((x) => `${nameOf(k, x.node.tapestryKey)}`).sort()) === show(LEFT.map(([n]) => n).sort()), `what is left is left again; got ${show(again.left.map((x) => nameOf(k, x.node.tapestryKey)))}`);
+  // Hound's scope holds this suite's left nodes too (they are elements of hound), so a repeat there leaves them again.
   const hound = ok(r, 'hound-again');
-  assert(hound.outcome === 'nothing-to-repair' && hound.change === null, `again over hound, whose findings were all its own nodes': nothing-to-repair; got ${show(hound).slice(0, 400)}`);
+  assert(hound.outcome === 'left' && show(hound.fixed) === show([]) && hound.change === null
+    && show(hound.left.map((x) => nameOf(k, x.node.tapestryKey)).sort()) === show(['nameless', 'otherLacks', 'person', 'placeholder']),
+  `again over hound: nothing fixed, nothing recorded, and the four left nodes under hound left again; got ${show(hound).slice(0, 500)}`);
+  // Show hound's findings were all on the instance's own nodes, so a repeat there finds nothing.
+  const show2 = ok(r, 'show-hound-again');
+  assert(show2.outcome === 'nothing-to-repair' && show2.change === null, `again over show hound, whose findings were all fixed: nothing-to-repair; got ${show(show2).slice(0, 400)}`);
 });
 
 test('WR10 [AC4]: at most 100 fixes a call; remaining says how many more, and the next call fixes them', async () => {
   const { k, file } = await copy((s, b, kk, ctx) => {
     for (let i = 0; i < 101; i++) addNode(b, ctx, kk, { id: `pup${String(i).padStart(3, '0')}`, parent: 'petSuperset', json: word(['word'], { pet: {} }) });
   });
-  // pet's findings: the 101 pups and walker's pet.
+  // pet's scope: the 101 pups, and walker, which lacks both hound and pet: 103 findings on the instance's own nodes.
   const r = runOn(file, [post('first', { rule: RULE, scope: k.pet }), post('second', { rule: RULE, scope: k.pet }), post('third', { rule: RULE, scope: k.pet })]);
   const [a, b2, c] = ['first', 'second', 'third'].map((id) => ok(r, id));
-  assert(a.outcome === 'repaired' && a.fixed.length === 100 && a.remaining === 2, `the first call fixes 100 and says 2 remain; got ${show({ fixed: a.fixed.length, remaining: a.remaining })}`);
-  assert(b2.outcome === 'repaired' && b2.fixed.length === 2 && b2.remaining === 0, `the second fixes the 2; got ${show({ fixed: b2.fixed.length, remaining: b2.remaining })}`);
+  assert(a.outcome === 'repaired' && a.fixed.length === 100 && a.remaining === 3, `the first call fixes 100 and says 3 remain; got ${show({ fixed: a.fixed.length, remaining: a.remaining })}`);
+  assert(b2.outcome === 'repaired' && b2.fixed.length === 3 && b2.remaining === 0, `the second fixes the 3; got ${show({ fixed: b2.fixed.length, remaining: b2.remaining })}`);
   assert(c.outcome === 'nothing-to-repair' && c.change === null, `the third finds nothing; got ${show(c).slice(0, 300)}`);
   const entries = S.entriesOf(S.readState(file));
   assert(entries.length === S.entriesOf(S.readState((await seed()).file)).length + 2, `two entries, one for each call that fixed; got ${entries.length}`);

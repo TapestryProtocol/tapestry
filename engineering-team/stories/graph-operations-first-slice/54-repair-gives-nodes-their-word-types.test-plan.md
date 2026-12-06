@@ -27,11 +27,12 @@ The new suite is `test/operations/rules/word-types-repair.test.js` (WR). Re-aime
 | AC3 | WR5 — left, with why and the way on, and unchanged: firmware's header and firmware's core node (reinstall), another author's, a person node, a placeholder, a nameless node | same | integration |
 | AC3 | WR6 — `firmwareOverride: true` still leaves firmware's header and core node; nothing changes (a guard: it passes today) | same | integration |
 | AC4 | WR8 — the spy sees nothing signed or sent; one change entry by the owner; one `field-changed` per fixed node (`word.wordTypes`, or `word` for the made block), with the rule, `was` and `now`; nothing else in the graph changed; `letterOutOfDate` and `cacheOutOfDate` per node; the cached copy itself is left as it was; the note says nothing was signed | same | integration |
-| AC4 | WR9 — the same call again: nothing fixed, nothing recorded; hound's scope again: `nothing-to-repair` | same | integration |
-| AC4 | WR10 — 102 findings: 100 fixed and `remaining: 2`, then 2, then `nothing-to-repair`; two entries | same | integration |
+| AC4 | WR9 — the same call again: nothing fixed, nothing recorded; hound's scope again leaves its four left nodes again; show hound's, all fixed, answers `nothing-to-repair` | same | integration |
+| AC4 | WR10 — pet's scope holds 103 findings (101 pups, and walker's two, since a scope repair adds every key of every node in it): 100 fixed and `remaining: 3`, then 3, then `nothing-to-repair`; two entries | same | integration |
 | AC5 | WR11 — a tapestry built by the app's own `buildTapestryDraft`, under graph and tapestry concepts whose graph schema carries the install's wordType conditionals. Before: `update-node` on its graph section is refused `invalid-fields`, naming `wordTypes`. After repair: `wordTypes` hold word, graph, tapestry, and the same call answers `updated`, with the graph concept fitting | same | integration |
 | AC6 | WR12 — the rule says `fixes: true`; `list-rules` answers `repaired: true`; repair's description and the finding's `fix` declaration; entry 12's Repair line and Source; firmware's graph rule item; the catalog's repair row | same | integration + docs |
 | AC6 | LR3 (re-aimed) — the repaired rules are the two whose findings carry a fix | `list-rules.test.js` | integration |
+| AC6 | GB3 (re-aimed in Implementation, on the Implementer's kick-back) — entry 12's item's source is "ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054" | `graph-rules-builder.test.js` | unit |
 | AC6 | XW1 (re-aimed) — an admin agent, through the external CLI, repairs Brown Betty's teapot key; recorded as an admin's; a check then names nothing | `word-types-agent-through-cli.test.js` | integration (real CLI, real sign-in) |
 | Decision 2 | WR13 — `nextWordTypes`' table: a list, an empty list, none, a string, no word block, a `word` that isn't an object, no name (why), past `MAX_JSON` (why) | `word-types-repair.test.js` | unit |
 
@@ -114,3 +115,11 @@ FAIL  WT4  a fix, { kind: 'add-word-types', node, key }, and no choice; got {"fi
 FAIL  XW1  repair over teapot gives Brown Betty teapot's key back, recorded as the agent's, an admin's (story #54); exit 0; stdout … "why": "It only reports, …"
 FAIL  LR3  two; got [["property-has-one-parent"],["property-has-one-parent"]]
 ```
+
+### Corrections after the Implementer's kick-back (2026-12-06)
+
+Three tests were wrong. The Implementer sent them back, and the Tester corrected them in a commit of their own:
+
+- **WR9** expected `nothing-to-repair` over hound's scope again. That scope holds this suite's left nodes, so the right answer is `left`. The `nothing-to-repair` case moved to show hound's scope.
+- **WR10** counted 102 findings in pet's scope. Walker lacks both hound and pet, and a scope repair adds every key of every node in it, so there are 103.
+- **GB3** (`test/graph-rules-builder.test.js`) pinned entry 12's old Source. ADR 0054 Decision 6 adds its own ADR there, which WR12 checks. The plan had missed it.

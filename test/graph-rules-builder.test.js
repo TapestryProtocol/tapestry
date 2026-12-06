@@ -175,10 +175,11 @@ const REAL = [
   },
   // Rule 12, joined with story graph-operations-first-slice #47 (ADR graph-operations-first-slice/0047 Decision 7): its
   // number, name, code file, status and source are the ADR's; the words of its Says are the rulebook's, so only that
-  // its first sentence is one.
+  // its first sentence is one. Its source adds its repair's ADR (story #54, ADR graph-operations-first-slice/0054
+  // Decision 6).
   {
     number: 12, name: 'word-types-hold-concept-keys', title: 'Word Types Hold Concept Keys', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0047',
+    source: 'ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054',
     description: /^[A-Z][\s\S]*\S$/,
   },
 ];
