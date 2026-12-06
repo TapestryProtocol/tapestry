@@ -1,6 +1,6 @@
 # Story 54: `rules repair` gives the instance's own nodes the concept keys their `wordTypes` lack
 
-**Status:** Draft
+**Status:** Approved
 **Created:** 2026-12-06
 **Type:** Feature
 **Loom:** part of A10.31 (owner Avi) — https://loom.brainstorm.world/t/A10.31
@@ -41,7 +41,7 @@ As the owner, or an admin agent, I want `rules repair` to give each of the insta
   - `rules check` over the same scope then names no rule 12 finding for that node.
   - This holds for every kind of node the rule names: an element, a JSON schema, a property tree graph, a property. It holds whether or not the concept whose key is missing is a firmware concept, and without `firmwareOverride`.
 - [ ] **AC2 — A node with no list.** A node whose JSON holds an empty `wordTypes` list, no `wordTypes` list, or no word block, gets its keys the same way, and `rules check` then names none for it.
-- [ ] **AC3 — What it leaves.** A finding on one of firmware's own nodes, or on a node whose letter another author signed, is answered in `left`, with why and the way on: a firmware reinstall for firmware's own, and the author's own letter for another author's. Neither node changes. Over a scope that holds both kinds, the instance's own nodes are fixed and the rest left, in one answer.
+- [ ] **AC3 — What it leaves.** A finding on one of firmware's own nodes, or on a node whose letter another author signed, is answered in `left`, with why and the way on: a firmware reinstall for firmware's own, and the author's own letter for another author's. Neither node changes, with `firmwareOverride: true` as without it. Over a scope that holds both kinds, the instance's own nodes are fixed and the rest left, in one answer.
 - [ ] **AC4 — In the graph only, and recorded.**
   - Nothing is signed or sent anywhere.
   - One change entry for the call records each node's `wordTypes` before and after, under the caller.
@@ -74,7 +74,9 @@ The SBA pubkey differs on every deployment, so handles are written with `<assist
 
 ## Open questions
 
-1. **Does `firmwareOverride: true` reach firmware's own nodes?** Today it lets `rules repair` change a firmware concept for rule 11. The planning choice (2026-12-06) leaves firmware's own nodes to a reinstall. The Product Owner's recommendation: they stay `left` even with the override, since a reinstall rebuilds them from their files.
+Resolved at the planning gate on 2026-12-06, where the owner approved the story.
+
+1. **Does `firmwareOverride: true` reach firmware's own nodes?** *Resolved: no.* Today it lets `rules repair` change a firmware concept for rule 11. The owner approved the story with the Product Owner's recommendation: firmware's own nodes stay `left` even with the override, since a reinstall rebuilds them from their files (AC3).
 
 ## Linked artifacts
 - ADR: (filled in after Architecture phase)
