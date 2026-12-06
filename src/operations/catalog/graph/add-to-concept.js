@@ -40,13 +40,21 @@ const PROPERTY = 'tapestryOwnSections';
 /** The refusals tolerate lets through: a misfit of the schema, and a value an enumerated field doesn't allow (ADR dlist-watchlist/0001 Decision 2). */
 const TOLERABLE = Object.freeze(['invalid-fields', 'value-not-allowed']);
 const RULE10 = 'enumerated-value-allowed';
-/** A finding tolerate kept, as the answer lists it and the entry records it (Decision 5): rule 10's is about one field. */
-const toleratedOf = (f) => ({
-  rule: f.rule,
-  code: f.code,
-  message: f.message,
-  problems: f.rule === RULE10 ? [{ path: f.field, message: f.message }] : (Array.isArray(f.problems) ? f.problems : []),
-});
+/** A refusal's closing "Nothing changed.", which is false once tolerate has added the node (ADR 0001 Amendment 1, item 1). */
+const NOTHING_CHANGED = /\s*Nothing changed\.\s*$/;
+/**
+ * A finding tolerate kept, as the answer lists it and the entry records it (Decision 5): rule 10's is about one field.
+ * Its words are the refusal's without that closing sentence; nothing inside them is touched (Amendment 1, item 1).
+ */
+const toleratedOf = (f) => {
+  const message = String(f.message).replace(NOTHING_CHANGED, '');
+  return {
+    rule: f.rule,
+    code: f.code,
+    message,
+    problems: f.rule === RULE10 ? [{ path: f.field, message }] : (Array.isArray(f.problems) ? f.problems : []),
+  };
+};
 
 module.exports = {
   group: 'graph',
@@ -58,7 +66,7 @@ module.exports = {
     "Makes the node whose tapestryKey is `node` an element of `concept`, directly under the concept's superset, or directly in `set`: a set or superset in the concept's class thread. The node then belongs to every concept whose class thread reaches where it went. Any node is taken: one of this instance's own, one that came from another author's event, a person node, a placeholder the import made, or one of firmware's own elements. A concept header is taken too, the instance's own, firmware's or another author's, so one concept can be made an element of another: vertical integration by element, as *Irish setter*, the concept, is one of the *dog breeds*. Its elements stay its own, and its place in the concept-header concept stays as it was. The membership is the owner's claim, beside any the node's author makes. Nothing is signed or sent anywhere.",
     "The node gains the concept's section, under the concept's key, holding its name, the slug its name gives and `fields`, an object or its JSON text, as a command line gives it; a section it already holds for the concept has `fields` merged into it. A node with no name, such as a person node or a placeholder, takes its section's name from `fields`. One of this instance's own nodes keeps the section in its JSON, its json tag, whose word block's `wordTypes` gains the concept's key, and gains the tags a letter for it would carry: a `z` naming the concept's header and an `n` naming the set. Any other node's letter, or firmware's definition, is never written: the section is kept beside it, in the node property `tapestryOwnSections`, which the field mapping and the derive step read with its JSON. A firmware concept header is kept beside as well, since a firmware reinstall rebuilds it from its definition.",
     "Before anything is written, the node's JSON as the call would leave it is checked against the concept's JSON Schema (BIBLE §10, rule 4: the rule `element-fits-schema`): JSON that doesn't fit is refused (`invalid-fields`), naming every problem, and no value is made up for a field left out. `concepts` says how every concept the node now belongs to judges it; the others never stop the call. The concepts' marked fields follow onto the node. It refuses a tag (`tag-node`), a node another operation looks after (`made-elsewhere`: a core node, a JSON schema, a property, a set or a superset, or a graph rule, each naming the operation that does), a concept whose elements another operation makes or that is keyed `word` or `graphContext`, a `set` that isn't one of the concept's, fields that aren't an object or give another name or slug, and JSON that can't be read. For a node whose author is one of this instance's own keys, it refuses a concept where another of the instance's own elements has the node's name (`name-in-use`).",
-    "With `tolerate: true` (`--tolerate true` on a command line), a node whose JSON doesn't fit is added anyway: the owner's principle `tolerance`, add it now and reconcile later. Both rules still judge it, rule 10's even when rule 4 finds a misfit. Each misfit, the schema's (`invalid-fields`) or a value an enumerated field doesn't allow (`value-not-allowed`), is listed in `tolerated`, with its rule, its code, the refusal's words and every problem, and recorded in the change entry as a `misfit-tolerated` change, so `graph history` with `node` the concept's tapestryKey finds every tolerated add. Nothing is made up for a field left out. A concept with no schema to check against is still refused (`no-schema`), and so is everything refused before the check. Without it, the two misfits are refused as before, and the refusal names `tolerate`. A tolerated node's missing fields are filled in later with `graph update-node`, for one of this instance's own nodes; for a node kept beside, with a removal and then an add with the fields, while the node is in another concept too.",
+    "With `tolerate: true` (`--tolerate true` on a command line), a node whose JSON doesn't fit is added anyway: the owner's principle `tolerance`, add it now and reconcile later. Both rules still judge it, `enumerated-value-allowed` even when `element-fits-schema` finds a misfit. Each misfit, the schema's (`invalid-fields`, by `element-fits-schema`) or a value an enumerated field doesn't allow (`value-not-allowed`, by `enumerated-value-allowed`), is listed in `tolerated`, with its rule, its code, the refusal's words and every problem, and recorded in the change entry as a `misfit-tolerated` change, so `graph history` with `node` the concept's tapestryKey finds every tolerated add. Nothing is made up for a field left out. A concept with no schema to check against is still refused (`no-schema`), and so is everything refused before the check. Without it, the two misfits are refused as before, and the refusal names `tolerate`. A tolerated node's missing fields are filled in later with `graph update-node`, for one of this instance's own nodes; for a node kept beside, with a removal and then an add with the fields, while the node is in another concept too.",
     "Safe to repeat: when the node is already an element of the concept, directly in `set` when one is given, and its JSON holds the concept's section, it changes nothing, records nothing and answers `already-element`, naming in `differs` each field given that differs from what its section holds. For one of this instance's own nodes, `graph update-node` changes those. For a node kept beside, which `graph update-node` refuses, a removal and then an add with the fields change the owner's own section; a section the author's letter holds, for a membership their letter claims, stays theirs. A node already in the concept whose JSON lacks the concept's section, as one that joined through a set another concept also reaches does, is given that section, checked as a new one is, with no new link. A node already in the concept that is put in a set gets the set's link, its tags and, in `wordTypes`, the keys of the concepts the set joins; its section stays as it is. Whenever the call changes the node's JSON, a section or `wordTypes`, the concept's schema judges it as it judges a new member's; a call that writes only a set's link and its tags reports the concept's verdict without refusing. So a removal that also took the node out of a second concept is undone by adding it back to the first concept, then to the second with that section's fields from the change entry. The change entry records the membership, the section, the tags and `wordTypes`. The node's letter and the derive step's cached copy of its JSON are left as they are: `letterOutOfDate` and `cacheOutOfDate` say when they now differ from it.",
   ].join('\n\n'),
   inputs: {
@@ -82,15 +90,15 @@ module.exports = {
         concepts: X.CONCEPTS,
         tolerated: {
           type: 'array',
-          description: "Each misfit this call let through with tolerate, rule 4's first: empty when nothing was tolerated (no tolerate, a node that fits, a repeat, or a call that left the JSON as it was)",
+          description: "Each misfit this call let through with tolerate, element-fits-schema's first: empty when nothing was tolerated (no tolerate, a node that fits, a repeat, or a call that left the JSON as it was)",
           items: {
             type: 'object',
             required: ['rule', 'code', 'message', 'problems'],
             properties: {
               rule: { type: 'string', enum: ['element-fits-schema', RULE10], description: 'The rule whose refusal tolerate set aside' },
               code: { type: 'string', enum: [...TOLERABLE], description: 'The refusal it would have been' },
-              message: { type: 'string', description: "The refusal's words, at most 20 problems and then how many more" },
-              problems: { type: 'array', items: X.PROBLEM, description: "Every problem: rule 4's, each a field and what is wrong; rule 10's, one, the field and its values" },
+              message: { type: 'string', description: "The refusal's words, at most 20 problems and then how many more, without the refusal's closing \"Nothing changed.\"" },
+              problems: { type: 'array', items: X.PROBLEM, description: "Every problem: element-fits-schema's, each a field and what is wrong; enumerated-value-allowed's, one, the field and its values" },
             },
           },
         },
