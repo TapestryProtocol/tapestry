@@ -89,6 +89,18 @@ Small judgment calls made in Implementation, inside ADR 0054:
 - **Entry 12's Source reads "ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054",** the "A and B" form other entries use.
 - **Firmware's graph rule item for entry 12 was remade** (`node src/firmware/graph-rules.js`; `--check` passes). An instance shows the old item's words until its next firmware install, as the ADR's Consequences say. `rules list-rules`' `installed` shows it as `differs` meanwhile, so no OPEN.md row was added.
 
+## Evidence
+
+**The gate (Implementation, 2026-12-06, on `9c2ee16e`):** `npm run gate:status -- --label story54-impl-2` →
+`20261206T051550Z-12254-2551 [story54-impl-2] … PASS, exit 0, 9426 passed, 0 failed, 673 skipped, 505/505 suites`.
+
+- **The run before it** (`20261206T050552Z-7482-5e2d`) failed only in `appearance-setting`, `appearance-setting-working` and `appearance-setting-home`. Each read `ui/src/styles.css` at a base commit that the session's shallow clone didn't hold ("a full history is needed"). With those three commits fetched, the three suites passed alone, and then in the whole run above.
+- **No stack ran in this session.** The live suites skipped, as the 673 skips show, and no scratch-stack check was run (test plan, "Live check").
+- **The story's own suites:**
+  - `word-types-repair`: 13 passed, 0 failed.
+  - The re-aimed suites: `word-types-check-and-repair` 10/0, `word-types-hold-concept-keys` 10/0, `word-types-agent-through-cli` 1/0, `list-rules` 8/0, `graph-rules-builder` 26/0.
+  - `repair.test.js` (rule 11): 16/0.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.test-plan.md`
