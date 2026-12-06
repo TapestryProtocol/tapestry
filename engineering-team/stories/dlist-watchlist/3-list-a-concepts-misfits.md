@@ -1,6 +1,6 @@
 # Story 3: List a concept's elements that don't fit now, with their problems
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-05
 **Type:** Feature
 
@@ -90,7 +90,16 @@ None open. Answered by the owner on 2026-12-05:
 - the owner's point of view by default, with `everyone` available;
 - both rules `tolerate` lets through, with JSON not yet built marked apart.
 
+## Deviations
+
+- **The up-front check of the concept's schema runs element-fits-schema's write form over an empty JSON, not `Sch.schemaOf` as the ADR's Implementation notes say.** `schemaOf` reads the schema but doesn't compile it, and AC4 refuses a schema that doesn't compile as well as one that is missing or can't be read. Rule 7 itself reports `no-schema` in all three cases, in the words Decision 5 asks for. The Reviewer's probe P1 showed the difference: with `schemaOf` alone, a concept whose schema doesn't compile and that has no elements gets an empty list, not a refusal. See `src/operations/catalog/graph/list-misfits.js:119–126`.
+- **AC5's live check didn't run on a scratch stack; XM1 stood in.** No scratch stack boots on this machine (OPEN.md row `2026-12-01-scratch-stack-fails-on-stale-image`), as stories 1 and 2 found. XM1 ran the check's steps through the unchanged external CLI, with an admin's own key, the real catalog and the real sign-in, against beagle, rabbit breed's stand-in:
+  - Dutch, added with `--tolerate true`, was listed with the findings its add tolerated;
+  - once given its description with `graph update-node`, it was gone from the next list, and Lop was still listed.
+
+  The live run joins OPEN.md row `2026-12-06-dlist-1-live-check-not-run`, and with it the first run of the new batch read in `_memberships.js` on a real Neo4j.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0003-list-misfits-judges-a-concepts-elements-now.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/3-list-a-concepts-misfits.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/dlist-watchlist/3-list-a-concepts-misfits.md`
