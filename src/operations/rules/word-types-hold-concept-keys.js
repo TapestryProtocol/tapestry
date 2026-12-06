@@ -5,12 +5,16 @@
  * and coreMemberOf are computed from them"; story graph-operations-first-slice #47, ADR graph-operations-first-slice/0047
  * Decisions 1 to 4). Its entry in the rules document is docs/GRAPH_RULES.md, entry 12.
  *
- * It only reports. Its items are { node }, a tapestryKey. scan(read, scope) lists the items a check over a scope judges
+ * It only reports: no write is refused for it. rules repair fixes its findings on the instance's own nodes (story
+ * graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 1). Its items are { node }, a tapestryKey. scan(read, scope) lists the items a check over a scope judges
  * (Decision 3); it never judges. violations(items, read) judges each node's JSON as the writes keep it: its json tag,
  * with the owner's sections kept beside it laid over, as the writes and the derive step read a node (Decision 2).
  *
  * It gives, for each node, one finding for each key the node lacks (Decision 4):
- *   { item, code: 'missing-concept-key', message, node, concepts: [the one concept], key, fix: null, choice }
+ *   { item, code: 'missing-concept-key', message, node, concepts: [the one concept], key, fix, choice }
+ * where, for a node rules repair may change (the instance's own, not a person node or a placeholder, with no sections
+ * kept beside it, not one of firmware's own, and with a word block or a name), fix is { kind: 'add-word-types', node,
+ * key } and choice null; for any other, fix is null and choice says why and how to go on (ADR 0054 Decision 1).
  * and, for a node some concept other than word reaches whose JSON it can't read, one entry that isn't a finding:
  *   { item, unjudged: true, code: 'no-json' | 'unreadable-json', message }
  * which rules check counts in its answer's notJudged and doesn't name (Decision 5).
@@ -82,7 +86,7 @@ const NODES = (columns) => `UNWIND $keys AS key
   WHERE NOT n:GraphChange AND NOT n:NostrEventTag
   OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
   WHERE t.type = 'json'
-  RETURN key, ${columns}, n.tapestryOwnSections AS own, collect(DISTINCT t.value) AS json`;
+  RETURN key, ${columns}, n.tapestryOwnSections AS own, labels(n) AS labels, n.created_at AS createdAt, collect(DISTINCT t.value) AS json`;
 
 /** A node's view (Decision 2) → { view } or { why: 'no-json' | 'unreadable-json', problem }. */
 function viewOf(F, row) {
@@ -109,15 +113,38 @@ function wordTypesOf(view) {
   return w && Array.isArray(w.wordTypes) ? w.wordTypes.filter((x) => typeof x === 'string') : [];
 }
 
-const WHY = "It only reports, and no repair for this rule exists yet (ADR graph-operations-first-slice/0047).";
-// It names no other operation: whether one adds a key turns on the node's JSON (ADR 0047, Amendment 1).
-const WAY_ON = "A firmware reinstall gives firmware's own nodes their keys. For any other node a repair for this rule is still to come.";
+// ── what rules repair may do with a node (ADR graph-operations-first-slice/0054 Decision 1) ──
+/** A node rules repair leaves → { why, wayOn }; null for one it may give its keys. */
+function choiceFor(K, row, node, view, label) {
+  const labels = Array.isArray(row.labels) ? row.labels : [];
+  const firmware = K.firmwareNodeAddresses();
+  if (!K.assistant()) {
+    return { why: "This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own", wayOn: 'Install the firmware, then repair again.' };
+  }
+  if (firmware.problems.length) {
+    return { why: `Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: ${firmware.problems[0]}`, wayOn: `Mend the firmware folder: ${firmware.problems.join('; ')}. Then repair again.` };
+  }
+  const person = labels.includes('NostrUser');
+  const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
+  const beside = row.own !== null && row.own !== undefined;
+  if (!node.own || person || placeholder || beside) {
+    return { why: `${label}'s JSON is its author's: their letter, or the import's, which no operation changes (design D4)`, wayOn: 'Its author gives it the key, in a new letter of their own.' };
+  }
+  if (K.isFirmwareNode(node.address)) {
+    return { why: `${label} is one of firmware's own nodes: a firmware install writes it from its definition, and a reinstall writes it again`, wayOn: "A firmware reinstall gives firmware's own nodes their keys." };
+  }
+  if (!(isObject(view) && isObject(view.word)) && !text(node.name)) {
+    return { why: `${label} has no word block, and no name to give one its slug`, wayOn: 'Give it a name with graph update-node, then repair again.' };
+  }
+  return null;
+}
 
 module.exports = {
   name: NAME,
-  summary: "A node's wordTypes hold the key of each concept whose class thread reaches it (design D10), word and graphContext aside. It only reports.",
+  summary: "A node's wordTypes hold the key of each concept whose class thread reaches it (design D10), word and graphContext aside. It only reports; rules repair gives the instance's own nodes the keys they lack.",
   refuses: false,
   refusals: [],
+  fixes: true,
   scan,
 
   async violations(items, read) {
@@ -168,6 +195,7 @@ module.exports = {
         continue;
       }
       const wt = wordTypesOf(v.view);
+      const choice = choiceFor(K, row, node, v.view, label);
       for (const h of expectedOf(key)) {
         if (wt.includes(h.oKey)) continue;
         out.push({
@@ -178,8 +206,8 @@ module.exports = {
           node,
           concepts: [conceptOf(h)],
           key: h.oKey,
-          fix: null,
-          choice: { why: WHY, wayOn: WAY_ON },
+          fix: choice ? null : { kind: 'add-word-types', node: key, key: h.oKey },
+          choice,
         });
       }
     }

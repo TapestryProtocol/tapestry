@@ -78,6 +78,17 @@ Resolved at the planning gate on 2026-12-06, where the owner approved the story.
 
 1. **Does `firmwareOverride: true` reach firmware's own nodes?** *Resolved: no.* Today it lets `rules repair` change a firmware concept for rule 11. The owner approved the story with the Product Owner's recommendation: firmware's own nodes stay `left` even with the override, since a reinstall rebuilds them from their files (AC3).
 
+## Deviations
+
+Small judgment calls made in Implementation, inside ADR 0054:
+
+- **Rule 11's locks are taken as before, one `S.lockNode` per key in key order,** not with `S.lockNodes` as Decision 3 words it. The keys and their order are the same. `repair.test.js` RP11 watches the lock statements and expects one per concept, so rule 11's answer and its statements stay as they were.
+- **The answer's `note` is given only when a word-types fix was made,** so rule 11's answers are unchanged.
+- **A node the write can't give its keys** is answered in `left` with that reason and "The owner decides." The rule's plan already leaves a node with no word block and no name, so at write time this is only JSON that would pass `MAX_JSON`.
+- **In the rule's choice, "the JSON is its author's" is judged before "firmware's own".** A node that isn't the instance's own can't be firmware's. A person node or a placeholder that carries an own key is still left as its author's.
+- **Entry 12's Source reads "ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054",** the "A and B" form other entries use.
+- **Firmware's graph rule item for entry 12 was remade** (`node src/firmware/graph-rules.js`; `--check` passes). An instance shows the old item's words until its next firmware install, as the ADR's Consequences say. `rules list-rules`' `installed` shows it as `differs` meanwhile, so no OPEN.md row was added.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.test-plan.md`

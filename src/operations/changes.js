@@ -50,7 +50,9 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * graph-operations-first-slice/0023 Decision 13).
  * A repair's are relationship-removed, one for each link it took off, adding node (the property), concept, the rule it
  * repaired, and firmwareOverride: true when it changed a firmware concept with the override (story
- * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9).
+ * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9); and field-changed, one for each
+ * node it gave word types, with field word.wordTypes (or word, for a word block it made), was, now and the rule (story
+ * graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 3).
  * An export's are letter-sent, one for each letter a relay accepted, or whose read-back didn't answer (unread, recorded
  * on its node only in sentIds), adding address and kind, the letter's; was and now, its { id, created_at } before and
  * after (was null for a node's first letter, and the same as now for a letter re-sent unchanged, or one the node

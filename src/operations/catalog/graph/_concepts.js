@@ -97,6 +97,40 @@ function isFirmware(uuid) {
   return !!d && firmwareUuid(d) === uuid;
 }
 
+// ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5) ──
+const firmwareNodesCache = new Map();
+/**
+ * The address of every node today's install leaves for the active firmware, under this instance's assistant: its
+ * headers, core nodes, elements and sets, as lifecycle seed-firmware's target lists them (src/firmware/target.js), a set's
+ * relationship letter aside, whose address there is a stand-in. → { addresses: Set, problems: [string] }. Worked out
+ * once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a firmware
+ * folder that can't be installed, the set is empty and problems say why, so no node is taken for the instance's own
+ * that may be firmware's.
+ */
+function firmwareNodeAddresses() {
+  const ta = assistant();
+  if (!ta) return { addresses: new Set(), problems: ['this instance has no assistant key'] };
+  if (firmwareNodesCache.has(ta)) return firmwareNodesCache.get(ta);
+  let out;
+  try {
+    const { buildTarget } = require('../../../firmware/target');
+    const firmware = require('../../../api/normalize/firmware');
+    const target = buildTarget({ dir: firmware.firmwareDir(), ta });
+    const problems = (target.problems || []).map((p) => (typeof p === 'string' ? p : JSON.stringify(p)));
+    out = problems.length
+      ? { addresses: new Set(), problems }
+      : { addresses: new Set((target.nodes || []).filter((n) => n && !n.letter && typeof n.address === 'string' && n.address).map((n) => n.address)), problems: [] };
+  } catch (e) {
+    out = { addresses: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
+  }
+  firmwareNodesCache.set(ta, out);
+  return out;
+}
+/** Is this address one of firmware's own nodes' (firmwareNodeAddresses)? */
+function isFirmwareNode(address) {
+  return typeof address === 'string' && !!address && firmwareNodeAddresses().addresses.has(address);
+}
+
 // ── the refusals ──
 const BAD_NAME = Object.freeze({ code: 'bad-name', status: 400, when: 'A name or a plural that is empty once trimmed, has no slug, has a control character, a text-direction control or an invisible character that draws nothing where it is, or is longer than 200 characters; the refusal names the input, and the character when one is the problem' });
 const BAD_DESCRIPTION = Object.freeze({ code: 'bad-description', status: 400, when: 'A description with a control character other than a line break or a tab' });
@@ -782,7 +816,7 @@ module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, cleanInputs, anyBadInput, createItems,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
 };

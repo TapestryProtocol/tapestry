@@ -454,7 +454,7 @@ const FINDING = Object.freeze({
     concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
     parents: { type: 'array', items: PARENT },
     key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose findings aren't about a key" },
-    fix: { type: 'object', nullable: true, description: 'What rules repair would do: { concept, removes: [{ type, from, to }], firmware }; null when it does nothing' },
+    fix: { type: 'object', nullable: true, description: "What rules repair would do: for property-has-one-parent, { concept, removes: [{ type, from, to }], firmware }; for word-types-hold-concept-keys, { kind: 'add-word-types', node, key }, the key added to the node's wordTypes; null when it does nothing" },
     choice: { type: 'object', nullable: true, description: 'Why nothing is planned, and how to go on: { why, wayOn }; null when there is a fix' },
   },
 });

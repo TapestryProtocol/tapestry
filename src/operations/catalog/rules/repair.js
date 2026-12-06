@@ -10,6 +10,11 @@
  * entry. It changes the instance's own concepts, and firmware's only with firmwareOverride; another author's concept,
  * and every finding with no fix, are left, with why and the way on. Nothing is signed.
  *
+ * A fix has a kind (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 3). Rule 11's,
+ * with none, takes off links in a concept and locks that concept. word-types-hold-concept-keys's, add-word-types, gives
+ * one of the instance's own nodes a key its wordTypes lack (_wordTypes.js) and locks that node; firmwareOverride doesn't
+ * reach it, since firmware's own nodes carry no fix. One violation fixes its one finding: for this rule, its one key.
+ *
  * A violation is found by its id among its subject's findings, since a rule may name one node more than once; an entry
  * a rule marks unjudged is no finding, here as in rules check (story #47, ADR graph-operations-first-slice/0047 Decision
  * 6). An id has two forms, one for a finding about one node and one for any other (story #53, ADR
@@ -20,6 +25,7 @@ const { refusal } = require('../../refusal');
 const { CHANGE_ENTRY } = require('../../changes');
 const S = require('../graph/_sets');
 const X = require('./_rules');
+const WT = require('./_wordTypes');
 
 const MAX_FIXES = 100;
 const RULE_NAME = '^[a-z][a-z0-9]*(-[a-z0-9]+)*$';
@@ -43,6 +49,10 @@ const FIXED = Object.freeze({
     removed: { type: 'array', items: { type: 'object' }, description: 'Each link taken off: { type, from, to, count }' },
     firmwareOverride: { type: 'boolean', description: "Whether the fix was made in a firmware concept, with firmwareOverride" },
     letters: { type: 'array', items: { type: 'object' }, description: 'The relationship elements that still record a removed link ({ tapestryKey, address }), as today\'s enumerate route signs one: graph delete-node deletes one' },
+    key: { type: 'string', description: "word-types-hold-concept-keys: the concept's key added to the node's wordTypes" },
+    wordTypes: { type: 'object', description: "word-types-hold-concept-keys: the node's wordTypes { was, now }; was is null when it had none, or no word block" },
+    letterOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the node has a letter, which now differs from it until export nostr (A10.34) sends a new one" },
+    cacheOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the derive step had cached the node's JSON (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)" },
   },
 });
 const LEFT = Object.freeze({
@@ -61,9 +71,9 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Fix one violation, or every violation of one rule in a scope; the choices it leaves, with the way on',
   description: [
-    'Takes `violation`, a finding\'s id as `rules check` gives it, or `rule` and `scope` together (a scope as `rules check` takes one). Today it repairs property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. The findings of word-types-hold-concept-keys and of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
-    "It judges again in its own transaction, after locking each concept it may change, so it writes on the graph as it is: a violation is found by its id among its node's findings; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its finding's id now; one that is gone answers `nothing-to-repair`. It changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. Every finding it doesn't fix is answered in `left`, with why and the way on.",
-    'At most 100 fixes a call: `remaining` says how many more there are, and the next call fixes them. The answer names the relationship elements that still record a removed link, which `graph delete-node` deletes. One change entry records every link taken off; nothing is signed.',
+    'Takes `violation`, a finding\'s id as `rules check` gives it, or `rule` and `scope` together (a scope as `rules check` takes one). It repairs two rules. property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. word-types-hold-concept-keys: it gives each of the instance\'s own nodes the concept keys its `word.wordTypes` lack, added at the end of the list, sorted; a node with no list gets `["word", ...keys]`, and one with no word block gets one made from its name. One violation adds its one key; `rule` with a scope adds every key in it. It leaves firmware\'s own nodes, whose keys a firmware reinstall gives, and another author\'s, each with why and the way on. The findings of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
+    "It judges again in its own transaction, after locking each concept or node it may change, so it writes on the graph as it is: a violation is found by its id among its node's findings; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its finding's id now; one that is gone answers `nothing-to-repair`. For property-has-one-parent it changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. `firmwareOverride` doesn't reach word-types-hold-concept-keys: firmware's own nodes carry no fix. Every finding it doesn't fix is answered in `left`, with why and the way on.",
+    'At most 100 fixes a call: `remaining` says how many more there are, and the next call fixes them. The answer names the relationship elements that still record a removed link, which `graph delete-node` deletes, and, for a node given its keys, whether its letter and its cached copy now differ from it. One change entry records every link taken off and every node\'s word types changed; nothing is signed or sent.',
   ].join('\n\n'),
   inputs: {
     violation: { schema: { type: 'string', minLength: 1, maxLength: 300 }, description: "A finding's id as rules check gives it, <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a finding that isn't about one node; or give rule and scope instead" },
@@ -81,6 +91,7 @@ module.exports = {
         fixed: { type: 'array', items: FIXED },
         left: { type: 'array', items: LEFT },
         remaining: { type: 'integer', minimum: 0, description: `How many fixable findings remain past the cap of ${MAX_FIXES}` },
+        note: { type: 'string', description: "When it gave nodes their word types: that nothing was signed or sent, and which letters now differ" },
         change: CHANGE_ENTRY,
       },
     },
@@ -118,7 +129,11 @@ module.exports = {
     // the instance's assistant), and in firmware's only with the override. The rule plans no fix for another author's
     // concept; this keeps that true here too, whatever a rule plans.
     const ownConcept = (f) => !!f.fix && (f.concepts || []).some((c) => c.tapestryKey === f.fix.concept && c.own === true);
-    const allowed = (f) => ownConcept(f) && (!f.fix.firmware || override);
+    // A fix of kind add-word-types is the rule's plan for one of the instance's own nodes, allowed as planned (ADR 0054
+    // Decision 3); a fix with no kind is rule 11's.
+    const isWordTypes = (f) => !!f.fix && f.fix.kind === 'add-word-types';
+    const allowed = (f) => isWordTypes(f) || (ownConcept(f) && (!f.fix.firmware || override));
+    const lockKey = (f) => (isWordTypes(f) ? f.fix.node : f.fix.concept);
 
     // 2 and 3. The candidates, judged once; 4. the locks on the concepts the allowed fixes change.
     const textOf = (f) => X.subjectText(X.subjectOfFinding(rule, f));
@@ -129,7 +144,7 @@ module.exports = {
     // one node whose rule gave it no `node` is given one, as rules check answers it (ADR 0053 Decision 1).
     const findingsOf = async (xs) => (await X.withNodes(read, (await rule.violations(xs, read)).filter((f) => !(f && f.unjudged === true)).map((finding) => ({ rule, finding })))).map((x) => x.finding);
     const first = await findingsOf(items);
-    const locked = [...new Set(first.filter(allowed).slice(0, MAX_FIXES).map((f) => f.fix.concept))].sort(byKey);
+    const locked = [...new Set(first.filter(allowed).slice(0, MAX_FIXES).map(lockKey))].sort(byKey);
     for (const key of locked) await S.lockNode(tx, key);
 
     // 5. Judged again, on the graph as it is now.
@@ -159,13 +174,13 @@ module.exports = {
         const id = idOf(mine[0]);
         throw refusal(X.CHANGED_SINCE_CHECK.code, `${mine[0].message}. That isn't what the violation ${inputs.violation} found: the node breaks the rule differently now than when it was checked. As it is now, the finding is ${id}. Check again, then repair that. Nothing changed.`, { input: 'violation' });
       }
-      if (!f.fix || !ownConcept(f)) return { data: { outcome: 'left', fixed: [], left: [leftOf(f)], remaining: 0 }, changes: [] };
+      if (!f.fix || (!isWordTypes(f) && !ownConcept(f))) return { data: { outcome: 'left', fixed: [], left: [leftOf(f)], remaining: 0 }, changes: [] };
       if (f.fix.firmware && !override) {
         const name = (f.concepts[0] && f.concepts[0].name) || f.fix.concept;
         throw refusal(X.FIRMWARE_CONCEPT.code, `"${name}" (${f.fix.concept}) is a firmware concept, whose tree a firmware install builds from its definition: rules repair changes it only with firmwareOverride: true. Nothing changed.`, { input: 'firmwareOverride' });
       }
-      if (!locked.includes(f.fix.concept)) {
-        // Its concept wasn't one this write locked: the graph moved between the two judgments.
+      if (!locked.includes(lockKey(f))) {
+        // Its concept (or node) wasn't one this write locked: the graph moved between the two judgments.
         throw refusal(X.CHANGED_SINCE_CHECK.code, `${f.message}. The graph changed while the violation ${inputs.violation} was being repaired: its concept is now ${f.fix.concept}. Check again, then repair it. Nothing changed.`, { input: 'violation' });
       }
       todo = [f];
@@ -173,7 +188,7 @@ module.exports = {
     } else {
       // 7. The policy, over a scope.
       const fixable = now.filter(allowed);
-      todo = fixable.filter((f) => locked.includes(f.fix.concept)).slice(0, MAX_FIXES);
+      todo = fixable.filter((f) => locked.includes(lockKey(f))).slice(0, MAX_FIXES);
       remaining = fixable.length - todo.length;
       left = now.filter((f) => !allowed(f)).map(leftOf);
     }
@@ -181,7 +196,7 @@ module.exports = {
     // 8. The writes.
     const fixed = [];
     const changes = [];
-    for (const f of todo) {
+    for (const f of todo.filter((x) => !isWordTypes(x))) {
       const removed = [];
       const letters = [];
       for (const rm of f.fix.removes) {
@@ -204,13 +219,48 @@ module.exports = {
       if (removed.length) fixed.push({ id: idOf(f), node: f.node, concept: f.fix.concept, removed, firmwareOverride: f.fix.firmware === true, letters: letters.sort((a, b) => byKey(a.tapestryKey, b.tapestryKey)) });
     }
 
+    // 8b. word-types-hold-concept-keys: each node given the keys its fixes plan, in key order, one write a node (ADR
+    // 0054 Decision 3). A key the node holds by now is skipped; a node nextWordTypes can't give its keys is left.
+    const byNode = new Map();
+    for (const f of todo.filter(isWordTypes)) {
+      if (!byNode.has(f.fix.node)) byNode.set(f.fix.node, []);
+      byNode.get(f.fix.node).push(f);
+    }
+    let lettersBehind = 0;
+    for (const node of [...byNode.keys()].sort(byKey)) {
+      const planned = byNode.get(node);
+      const w = await WT.writeWordTypes(tx, read, node, planned.map((f) => f.fix.key));
+      if (!w) continue;
+      if (w.why) {
+        for (const f of planned) left.push({ id: idOf(f), node: f.node, why: `${f.node.name ? `"${f.node.name}"` : node}: ${w.why}`, wayOn: 'The owner decides.' });
+        continue;
+      }
+      changes.push({ change: 'field-changed', node, field: w.field, was: w.was, now: w.now, rule: rule.name });
+      const wordTypes = w.field === 'word'
+        ? { was: w.was && typeof w.was === 'object' && !Array.isArray(w.was) && 'wordTypes' in w.was ? w.was.wordTypes : null, now: w.now.wordTypes }
+        : { was: w.was, now: w.now };
+      if (w.letterOutOfDate) lettersBehind += 1;
+      for (const f of planned) {
+        if (!w.added.includes(f.fix.key)) continue;
+        fixed.push({ id: idOf(f), node: f.node, concept: (f.concepts[0] && f.concepts[0].tapestryKey) || null, key: f.fix.key, wordTypes, letterOutOfDate: w.letterOutOfDate, cacheOutOfDate: w.cacheOutOfDate });
+      }
+    }
+
     // 9. What was written, judged once more: a fix that didn't fix rolls the whole write back.
+    // Only the findings it fixed count: a node's other findings, which one violation leaves, don't (ADR 0054 Decision 3).
     if (fixed.length) {
-      const still = await findingsOf(fixed.map((x) => ({ node: x.node.tapestryKey })));
-      if (still.length) throw new Error(`rules repair took off the planned links, but ${still.map((x) => x.node.tapestryKey).join(', ')} still break ${rule.name}: ${still[0].message}`);
+      const fixedIds = new Set(fixed.map((x) => x.id));
+      const still = (await findingsOf([...new Set(fixed.map((x) => x.node.tapestryKey))].map((node) => ({ node })))).filter((x) => fixedIds.has(idOf(x)));
+      if (still.length) throw new Error(`rules repair made the planned fixes, but ${still.map((x) => x.node.tapestryKey).join(', ')} still break ${rule.name}: ${still[0].message}`);
     }
 
     const outcome = fixed.length ? 'repaired' : now.length ? 'left' : 'nothing-to-repair';
-    return { data: { outcome, fixed, left, remaining }, changes };
+    const data = { outcome, fixed, left, remaining };
+    if (fixed.some((x) => x.wordTypes)) {
+      const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
+      if (lettersBehind) notes.push(`${lettersBehind === 1 ? "One node's letter now differs from it" : `${lettersBehind} nodes' letters now differ from them`}, until export nostr (A10.34) sends new ones.`);
+      data.note = notes.join(' ');
+    }
+    return { data, changes };
   },
 };
