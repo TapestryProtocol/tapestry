@@ -80,5 +80,5 @@ Resolved at the planning gate on 2026-12-06, where the owner approved the story.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0054-repair-gives-nodes-their-word-types.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.test-plan.md`
 - Review: (filled in after Review phase)

@@ -144,7 +144,8 @@ test('LR3: the rules it says are repaired are the ones whose findings carry a fi
   assert(show([...new Set(found.map((v) => v.rule))].sort()) === show(checked), `the three graphs break every rule the check runs; got ${show([...new Set(found.map((v) => v.rule))])}`);
   const fixed = [...new Set(found.filter((v) => v.fix).map((v) => v.rule))];
   const repaired = rows.filter((r) => r.repaired).map((r) => r.name);
-  assert(show(repaired) === show(fixed) && show(fixed) === show(['property-has-one-parent']), `one; got ${show([repaired, fixed])}`);
+  // Story graph-operations-first-slice #54 (ADR 0054 Decision 1): word-types-hold-concept-keys plans a fix too.
+  assert(show(repaired) === show(fixed) && show(fixed) === show(['property-has-one-parent', 'word-types-hold-concept-keys']), `two; got ${show([repaired, fixed])}`);
 });
 
 test('LR4: installed is what a firmware install would find: same, differs, missing and blocked', () => {

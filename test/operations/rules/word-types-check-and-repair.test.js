@@ -5,6 +5,8 @@
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0047-wordtypes-hold-each-concepts-key.md (Decisions 4
  *          to 6, which amend ADR 0045's Decisions 3, 5 and 6)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/47-wordtypes-hold-each-concepts-key.test-plan.md
+ *   Re-aimed by story graph-operations-first-slice #54 (ADR 0054): rules repair now gives the instance's own nodes the
+ *   keys they lack, so WC2, WC7, WC8 and WC9 say what it does, and the repair runs on a copy of its own.
  *
  * Stack-free: the real catalog, over test/helpers/wordTypesGraph.js's seed (it says what the graph holds, and checks
  * itself against the rule restated in plain JavaScript). Every request runs on a copy of the seed's state.
@@ -16,12 +18,14 @@
  *        with a cursor of three parts; a cursor from another scope is refused
  *   WC5  scopes: hound's concept and a node's: what each judges, finds and couldn't judge
  *   WC6  rules: leaving them out runs both rules with a scan; naming this one runs it alone
- *   WC7  rules repair over a scope leaves every finding, each with why and the way on, and changes nothing
- *   WC8  rules repair of one violation finds it by its id among the node's findings; one that no longer matches is
- *        changed-since-check, naming the node's finding as it is now; one gone is nothing-to-repair
- *   WC9  check and repair change nothing and record nothing
+ *   WC7  rules repair over hound's scope fixes each of its findings, every one on the instance's own nodes, and a check
+ *        afterwards names none (story #54)
+ *   WC8  rules repair of one violation finds it by its id among the node's findings and adds that one key (story #54,
+ *        ADR 0054 Decision 4); one that no longer matches is changed-since-check, naming the node's finding as it is
+ *        now; one gone is nothing-to-repair
+ *   WC9  check changes nothing and records nothing
  *   WC10 the declarations: check's result declares notJudged and a finding's key, check's description names both rules,
- *        and repair's says this rule's findings are left
+ *        and repair's names this rule
  */
 
 const fs = require('fs');
@@ -78,7 +82,7 @@ const giveWalker = (wordTypes) => (s, ctx) => {
 };
 
 let main = null;
-/** One run over a copy of the seed: the whole graph twice, the scopes, the rules, the pages and the repairs. */
+/** One run over a copy of the seed: the whole graph twice, the scopes, the rules and the pages; the repairs run on copies of their own. */
 async function mainRun() {
   if (main) return main;
   const { ctx, file } = await copy();
@@ -93,7 +97,6 @@ async function mainRun() {
     get('node-mute', { scope: ctx.k.mute, rules: [RULE] }),
     get('node-word-only', { scope: ctx.k.wordOnly, rules: [RULE] }),
     get('page1', { scope: 'graph', rules: [RULE], limit: 1 }),
-    post('repair-hound', { rule: RULE, scope: ctx.k.hound }),
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ];
   const r = P.runOn(file, requests);
@@ -123,7 +126,10 @@ test('WC2 [AC2, Decisions 4 and 5]: a finding as check answers it', async () => 
   for (const f of ['tapestryKey', 'name', 'address', 'author', 'own']) assert(f in v.node, `its node is answered as reads answer a node, with ${f}; got ${show(v.node)}`);
   assert(v.key === 'validationTool' && show(v.concepts.map((c) => [c.tapestryKey, c.name, c.firmware])) === show([[ctx.k.validationTool, 'validation tool', true]]), `its key, and the one concept whose key it lacks, marked firmware; got ${show({ key: v.key, concepts: v.concepts })}`);
   assert(v.primary === false && show(v.parents) === show([]), `primary false and no parents: they are rule 11's; got ${show({ primary: v.primary, parents: v.parents })}`);
-  assert(v.fix === null && v.choice && v.choice.why && /reinstall/i.test(v.choice.wayOn), `no fix, and a choice whose way on names a firmware reinstall; got ${show({ fix: v.fix, choice: v.choice })}`);
+  // Story #54 (ADR 0054 Decision 1): hound's JSON schema is the instance's own, so its finding plans a fix.
+  assert(v.fix && v.fix.kind === 'add-word-types' && v.fix.node === ctx.k.houndSchema && v.fix.key === 'validationTool' && v.choice === null, `a fix adding validationTool, and no choice; got ${show({ fix: v.fix, choice: v.choice })}`);
+  const cng = d.violations.find((x) => x.node.tapestryKey === ctx.k.cngHeader);
+  assert(cng && cng.fix === null && cng.choice && cng.choice.why && /reinstall/i.test(cng.choice.wayOn), `core nodes graph's header, firmware's own, has no fix, and a choice whose way on names a firmware reinstall; got ${show(cng && { fix: cng.fix, choice: cng.choice })}`);
   assert(typeof v.message === 'string' && v.message.includes('validationTool'), `its message names the key; got ${show(v.message)}`);
   for (const x of d.violations) assert(typeof x.key === 'string' && x.key, `every finding of this rule carries its key; got ${show(x)}`);
 });
@@ -189,27 +195,28 @@ test('WC6 [Decision 5]: rules left out run both rules with a scan; naming this o
   assert(show(mine) === show(ok(r, 'graph').violations.map((v) => v.id)), 'run with the other rule, this rule finds what it finds alone');
 });
 
-test('WC7 [AC2, Decision 6]: rules repair over a scope leaves every finding, each with why and the way on, and changes nothing', async () => {
-  const { ctx, r } = await mainRun();
-  const d = ok(r, 'repair-hound');
+test('WC7 [story #54, AC1]: rules repair over hound\'s scope fixes each of its findings, and a check afterwards names none', async () => {
+  const { ctx, file } = await copy();
+  const r = P.runOn(file, [get('hound', { scope: ctx.k.hound, rules: [RULE], limit: 200 }), post('repair-hound', { rule: RULE, scope: ctx.k.hound }), get('after', { scope: ctx.k.hound, rules: [RULE], limit: 200 })]);
   const checked = ok(r, 'hound').violations;
-  assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.remaining === 0 && d.change === null, `outcome left, nothing fixed, no change entry; got ${show({ outcome: d.outcome, fixed: d.fixed, remaining: d.remaining, change: d.change })}`);
-  assert(show(d.left.map((x) => x.id).sort()) === show(checked.map((x) => x.id).sort()), `it leaves each of hound's findings, by the ids check gives; got ${show(d.left.map((x) => x.id))}`);
-  for (const x of d.left) {
-    const c = checked.find((y) => y.id === x.id);
-    assert(x.why === c.choice.why && x.wayOn === c.choice.wayOn && x.node.tapestryKey === c.node.tapestryKey, `each left finding says why and the way on, as check's choice does; got ${show(x)}`);
-  }
+  const d = ok(r, 'repair-hound');
+  assert(d.outcome === 'repaired' && show(d.left) === show([]) && d.remaining === 0 && d.change, `outcome repaired, nothing left, a change entry; got ${show({ outcome: d.outcome, left: d.left, remaining: d.remaining, change: !!d.change })}`);
+  assert(show(d.fixed.map((x) => x.id).sort()) === show(checked.map((x) => x.id).sort()), `it fixes each of hound's findings, by the ids check gives: all are the instance's own nodes; got ${show(d.fixed.map((x) => x.id))}`);
+  const after = ok(r, 'after');
+  assert(after.found === 0 && show(after.violations) === show([]), `a check of hound afterwards names nothing; got ${show(after.violations.map((x) => [W.nameIn(ctx.k, x.node.tapestryKey), x.key]))}`);
 });
 
 test('WC8 [Decision 6]: repair of one violation finds it by its id among the node\'s findings; a stale one is changed-since-check; a gone one is nothing-to-repair', async () => {
-  const { ctx, r, file } = await mainRun();
+  const { ctx, r } = await mainRun();
   const walker = ok(r, 'graph').violations.filter((x) => x.node.tapestryKey === ctx.k.walker);
   const ids = Object.fromEntries(walker.map((x) => [x.key, x.id]));
-  // Both of walker's findings, each by its id: whichever the node's first is, the other is found too.
-  const both = P.runOn(file, [post('one-hound', { violation: ids.hound }), post('one-pet', { violation: ids.pet })]);
+  // Both of walker's findings, each by its id: whichever the node's first is, the other is found too, and each adds its
+  // one key (story #54, ADR 0054 Decision 4).
+  const { file: fresh } = await copy();
+  const both = P.runOn(fresh, [post('one-hound', { violation: ids.hound }), post('one-pet', { violation: ids.pet })]);
   for (const key of ['hound', 'pet']) {
     const d = ok(both, `one-${key}`);
-    assert(d.outcome === 'left' && show(d.left.map((x) => x.id)) === show([ids[key]]) && d.change === null, `repair of walker's ${key} finding, by its id, answers it left, not changed-since-check; got ${show(d)}`);
+    assert(d.outcome === 'repaired' && show(d.fixed.map((x) => [x.id, x.key])) === show([[ids[key], key]]) && show(d.left) === show([]), `repair of walker's ${key} finding, by its id, fixes that one, not changed-since-check; got ${show(d).slice(0, 600)}`);
   }
   // Given pet by hand: the pet finding is gone, the hound one stays.
   const { file: halfFile } = await copy(giveWalker(['word', 'pet']));
@@ -225,15 +232,14 @@ test('WC8 [Decision 6]: repair of one violation finds it by its id among the nod
   assert(g.outcome === 'nothing-to-repair' && show(g.left) === show([]) && show(g.fixed) === show([]), `with both keys, the violation is gone: nothing-to-repair; got ${show(g)}`);
 });
 
-test('WC9 [AC1, AC2]: check and repair change nothing and record nothing', async () => {
+test('WC9 [AC1, AC2]: check changes nothing and records nothing', async () => {
   const { r, before, after } = await mainRun();
   ok(r, 'graph');
-  ok(r, 'repair-hound');
-  assert(P.same(P.graphOf(before), P.graphOf(after)), 'the graph after the checks and the repair is the graph before them');
+  assert(P.same(P.graphOf(before), P.graphOf(after)), 'the graph after the checks is the graph before them');
   assert(after.nodes.filter((n) => n.labels.includes('GraphChange')).length === before.nodes.filter((n) => n.labels.includes('GraphChange')).length, 'no change entry was recorded');
 });
 
-test('WC10 [Decisions 5 and 6]: check declares notJudged and a finding\'s key, its description names both rules; repair\'s says this rule\'s findings are left', async () => {
+test('WC10 [Decisions 5 and 6]: check declares notJudged and a finding\'s key, its description names both rules; repair\'s names this rule', async () => {
   const { r } = await mainRun();
   const ops = (ok(r, 'list') || {}).operations || [];
   const check = ops.find((o) => o.group === 'rules' && o.name === 'check');
