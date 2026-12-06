@@ -37,6 +37,12 @@
 - **So a repair that works from `rules check`'s findings would miss them.**
 - The reads are recorded in this Mac's main checkout, under `tmp/live-check-47/after-reinstall/`.
 
+**2026-12-06: the repair exists, and entry 12's item is reworded** (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054).
+- **The instance's own nodes:** `rules repair --rule word-types-hold-concept-keys --scope graph` now gives them their keys. That is the "follow-up repair" named below.
+- **Firmware's own nodes still wait for a reinstall.** The repair leaves them, with a reinstall as the way on.
+- **The graph rule item for entry 12 was remade** from the rulebook and the rule's code: its Repair and Source changed, and the rule now says it fixes. An instance shows the old item's words until its next firmware reinstall, and `rules list-rules` answers `installed: differs` for it meanwhile.
+- **Production's four unlabelled JSON schemas** (2026-11-22 above) are still out of reach: `rules check` doesn't name a node without the `TapestryNode` label, so the repair doesn't either.
+
 **What closes it.** A firmware reinstall on staging once the change reaches it, on production after its promotion, and on david.tapestry.ninja and the other hosted Tapestries once their code has it. Each is the owner's call there. After each, `tapestry rules check --scope graph --rules word-types-hold-concept-keys` names none of firmware's nodes, and `tapestry graph list-elements` for `39998:<TA>:graph-rule` gives twelve items. What it still names is the instance's own:
 - the JSON schemas of the concepts it made itself (david.tapestry.ninja 23, staging 6, production 5, this Mac 10), which a follow-up repair gives their key;
 - any node whose JSON has no word block.

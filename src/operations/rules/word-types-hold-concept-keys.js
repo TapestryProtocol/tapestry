@@ -124,14 +124,16 @@ function choiceFor(K, row, node, view, label) {
   if (firmware.problems.length) {
     return { why: `Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: ${firmware.problems[0]}`, wayOn: `Mend the firmware folder: ${firmware.problems.join('; ')}. Then repair again.` };
   }
+  // Firmware's own first: a firmware concept's header or element can carry the owner's sections kept beside it, as graph
+  // add-to-concept leaves one, and is still firmware's, whose keys a reinstall gives (Decision 1's table order).
+  if (K.isFirmwareNode(node.address)) {
+    return { why: `${label} is one of firmware's own nodes: a firmware install writes it from its definition, and a reinstall writes it again`, wayOn: "A firmware reinstall gives firmware's own nodes their keys." };
+  }
   const person = labels.includes('NostrUser');
   const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
   const beside = row.own !== null && row.own !== undefined;
   if (!node.own || person || placeholder || beside) {
     return { why: `${label}'s JSON is its author's: their letter, or the import's, which no operation changes (design D4)`, wayOn: 'Its author gives it the key, in a new letter of their own.' };
-  }
-  if (K.isFirmwareNode(node.address)) {
-    return { why: `${label} is one of firmware's own nodes: a firmware install writes it from its definition, and a reinstall writes it again`, wayOn: "A firmware reinstall gives firmware's own nodes their keys." };
   }
   if (!(isObject(view) && isObject(view.word)) && !text(node.name)) {
     return { why: `${label} has no word block, and no name to give one its slug`, wayOn: 'Give it a name with graph update-node, then repair again.' };

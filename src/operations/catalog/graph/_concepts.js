@@ -105,7 +105,7 @@ const firmwareNodesCache = new Map();
  * relationship letter aside, whose address there is a stand-in. → { addresses: Set, problems: [string] }. Worked out
  * once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a firmware
  * folder that can't be installed, the set is empty and problems say why, so no node is taken for the instance's own
- * that may be firmware's.
+ * that may be firmware's; that answer isn't kept, so a folder mended since is read on the next call.
  */
 function firmwareNodeAddresses() {
   const ta = assistant();
@@ -123,7 +123,7 @@ function firmwareNodeAddresses() {
   } catch (e) {
     out = { addresses: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
   }
-  firmwareNodesCache.set(ta, out);
+  if (!out.problems.length) firmwareNodesCache.set(ta, out);
   return out;
 }
 /** Is this address one of firmware's own nodes' (firmwareNodeAddresses)? */

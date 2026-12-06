@@ -181,7 +181,8 @@ module.exports = {
       }
       if (!locked.includes(lockKey(f))) {
         // Its concept (or node) wasn't one this write locked: the graph moved between the two judgments.
-        throw refusal(X.CHANGED_SINCE_CHECK.code, `${f.message}. The graph changed while the violation ${inputs.violation} was being repaired: its concept is now ${f.fix.concept}. Check again, then repair it. Nothing changed.`, { input: 'violation' });
+        const moved = isWordTypes(f) ? `its node, ${f.fix.node}, is now one it may change` : `its concept is now ${f.fix.concept}`;
+        throw refusal(X.CHANGED_SINCE_CHECK.code, `${f.message}. The graph changed while the violation ${inputs.violation} was being repaired: ${moved}. Check again, then repair it. Nothing changed.`, { input: 'violation' });
       }
       todo = [f];
       left = [];
