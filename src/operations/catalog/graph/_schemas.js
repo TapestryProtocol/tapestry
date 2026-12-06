@@ -41,6 +41,9 @@
  *                                 With { every: true }, one refusal names every finding: its code the first's (graph
  *                                 update-node, whose change can break more than one concept's section; ADR
  *                                 graph-operations-first-slice/0021 Decision 11)
+ *   findingsOf(read, name, items)  the rule named `name`'s findings over the items, each with rule set, thrown by no
+ *                                 one: graph add-to-concept's tolerate keeps those it may let through (ADR
+ *                                 dlist-watchlist/0001 Decision 7); checkElements and checkRule throw from it
  *   checkRule(read, name, items, { every })  the same for the rule named `name`: the element writes run
  *                                 enumerated-value-allowed with it, right after checkElements, over the same items
  *                                 (story graph-operations-first-slice #19, ADR graph-operations-first-slice/0019
@@ -297,20 +300,34 @@ async function fits(read, concept, json, { record = [] } = {}) {
 }
 
 /**
+ * The findings of the rule named `name` over `items`, each with `rule` set to the rule's name, thrown by no one: graph
+ * add-to-concept's tolerate keeps the ones it may let through and throws the rest (ADR dlist-watchlist/0001 Decision 7).
+ * checkElements and checkRule throw from it, so the three can't drift.
+ */
+async function findingsOf(read, name, items) {
+  const { findRule } = require('../../rules');
+  const rule = findRule(name);
+  if (!rule) throw new Error(`the rule ${name} isn't loaded`);
+  const found = await rule.violations(items, read);
+  return (found || []).map((f) => ({ ...f, rule: rule.name }));
+}
+
+/** Throw `found`'s first finding, or with `every` one refusal joining every finding's message, its code the first's. */
+function throwFindings(found, every) {
+  if (!found.length) return;
+  const { refusal } = require('../../refusal');
+  const message = every ? found.map((x) => x.message).join(' ') : found[0].message;
+  throw refusal(found[0].code, message, { rule: found[0].rule });
+}
+
+/**
  * Run the rule element-fits-schema over `items` and throw its first finding as the write path throws a guard's, with
  * `rule` set (as _concepts.js's recheck does): each element write calls it in apply, once it has built the JSON it
  * would store (Decisions 12 and 16). With `every`, the refusal's message joins every finding's, so a change that
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
  */
 async function checkElements(read, items, { every = false } = {}) {
-  const { findRule } = require('../../rules');
-  const { refusal } = require('../../refusal');
-  const rule = findRule('element-fits-schema');
-  if (!rule) throw new Error("the rule element-fits-schema isn't loaded");
-  const found = await rule.violations(items, read);
-  if (!found || !found.length) return;
-  const message = every ? found.map((x) => x.message).join(' ') : found[0].message;
-  throw refusal(found[0].code, message, { rule: rule.name });
+  throwFindings(await findingsOf(read, 'element-fits-schema', items), every);
 }
 
 /**
@@ -320,14 +337,7 @@ async function checkElements(read, items, { every = false } = {}) {
  * checkElements, over the same items.
  */
 async function checkRule(read, name, items, { every = false } = {}) {
-  const { findRule } = require('../../rules');
-  const { refusal } = require('../../refusal');
-  const rule = findRule(name);
-  if (!rule) throw new Error(`the rule ${name} isn't loaded`);
-  const found = await rule.violations(items, read);
-  if (!found || !found.length) return;
-  const message = every ? found.map((x) => x.message).join(' ') : found[0].message;
-  throw refusal(found[0].code, message, { rule: rule.name });
+  throwFindings(await findingsOf(read, name, items), every);
 }
 
-module.exports = { MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, checkElements, checkRule, recordCarried };
+module.exports = { MAX_LISTED, TOP, schemaOf, problemsOf, problemOf, listProblems, judge, fits, tapestryJsonOf, validatorOf, findingsOf, checkElements, checkRule, recordCarried };

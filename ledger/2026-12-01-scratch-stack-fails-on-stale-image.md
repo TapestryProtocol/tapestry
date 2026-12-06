@@ -19,4 +19,6 @@ The ledger rows about the scratch stack were all written on the Mac Studio, whos
 - Its own image check could compare the image's `package-lock.json` with the checkout's and warn first.
 - The backup failure needs its own look on a current image before it's called the image's fault.
 
+**Seen again, 2026-12-05** (story dlist-watchlist #1's review, OPEN.md row `2026-12-06-dlist-1-live-check-not-run`). Same `ioredis` failure. A variant of `up` mounted the shared stack's `tapestry_tapestry-node-modules` volume read-only, plus the checkout's `bin/`, `firmware/` and `package.json`. The app then started, but `POST /api/firmware/install` passed the script's 600-second curl limit (exit 28) while the Mac's load average was about 30, so `up` removed the instance. There is a second limit: with the shared stack using about 5 GiB of Docker's 5.8 GiB, a second instance's database doesn't fit. `up` could check the Docker VM's free memory before booting.
+
 **Pointer:** `scripts/scratch-stack.sh`; ADR graph-operations-first-slice/0049 Amendment 2 (the run and its L5); OPEN.md rows 6 and 69.

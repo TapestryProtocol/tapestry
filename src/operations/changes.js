@@ -57,6 +57,9 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * already held); relays, each relay's answer; and raced: true when the node held a newer letter another export sent,
  * or a letter no export sent, so it was left as it was (story graph-operations-first-slice #34, ADR
  * graph-operations-first-slice/0034 Decision 8, Amendment 2 item 1, Amendment 3 items 1 and 2).
+ * A misfit an add-to-concept let through with tolerate is misfit-tolerated, one for each rule that found one, adding
+ * node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001 Decision
+ * 6).
  */
 const CHANGE = Object.freeze({
   type: 'object',
@@ -72,7 +75,12 @@ const CHANGE = Object.freeze({
     field: { type: 'string', description: "The field the change is about: the field a mark is for, a concept's name, plural, slug or description, an element's field, or a property's key" },
     path: { type: 'array', items: { type: 'string' }, description: "For a property, the keys from its concept's section down to it, such as ['address', 'city']" },
     catchUp: { type: 'boolean', description: "For a property, true when the change was made while the write brought the concept's property nodes in line with its schema, before its own change; absent otherwise" },
-    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent' },
+    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
+    problems: {
+      type: 'array',
+      description: "For a misfit tolerated, each problem as the answer's tolerated lists it: a field, and what is wrong",
+      items: { type: 'object', required: ['path', 'message'], properties: { path: { type: 'string' }, message: { type: 'string' } } },
+    },
     firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
     property: { type: 'string', description: 'The node property a mark carries, <concept key>_<field>, such as dog_breed' },
     nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },

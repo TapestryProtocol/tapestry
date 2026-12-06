@@ -38,7 +38,8 @@
  *   NODE, CONCEPT_KEYS, LETTERS          the answers' schemas
  *   the refusals the two operations declare, and their words (Decision 17), each operation's own not-installed and
  *   no-superset among them (Amendment 2, item 7); say.memberMisfit, what add-to-concept adds to a member's misfit
- *   (Amendment 4, item 1)
+ *   (Amendment 4, item 1); say.tolerateWayOn and say.toleratedNote, its words for tolerate (ADR dlist-watchlist/0001
+ *   Decisions 4 and 5)
  *
  * Like _nodes.js, it opens nothing when it loads: firmware, the assistant's key and the store are required when first
  * called. It never signs, publishes or reads a key.
@@ -156,6 +157,14 @@ const say = {
     if (joining.length < 2) return `${unwritten} To go on, add the node to ${X.conceptLabel(joining[0])}, which the set joins, with graph add-to-concept, concept ${joining[0].key} and set ${set}: that judges its own section, and ${then}`;
     const each = joining.map((h) => `${X.conceptLabel(h)} with concept ${h.key}`);
     return `${unwritten} To go on, add the node to each concept the set joins with graph add-to-concept and set ${set}: ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}. Each judges its own section, and ${then}`;
+  },
+  // ADR dlist-watchlist/0001 Decision 4: the way on that ends the two refusals tolerate would let through.
+  tolerateWayOn() {
+    return 'The same call with tolerate: true adds the node anyway and records every problem in its change entry.';
+  },
+  // ADR dlist-watchlist/0001 Decision 5: the note's sentence for an add that tolerated a misfit.
+  toleratedNote(concept) {
+    return `It was added with tolerate: its JSON doesn't fit what ${X.conceptLabel(concept)} expects, as tolerated lists, and graph history with node ${concept.key} finds this change entry.`;
   },
 };
 
