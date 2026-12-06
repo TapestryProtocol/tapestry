@@ -15,6 +15,8 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
+// The walk, shared with graph list-misfits (ADR dlist-watchlist/0003 Decision 2).
+const { types, walkOf } = require('./_walk');
 
 const READ = 'graph list-elements';
 const KEY = new RegExp(KEY_PATTERN);
@@ -23,24 +25,6 @@ const CONCEPT_OR_SET = Object.freeze({ code: 'concept-or-set', status: 400, when
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept or set that names no node of the graph (a change entry is not one); the refusal names which' });
 const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal says to pass it as set" });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: 'A set that is neither a set nor a superset with an address (the trust pipeline\'s card sets have none); for a concept header, the refusal says to pass it as concept, and names its superset' });
-
-/** The class thread's relationship types, as firmware names them (as _fields.js takes them). */
-function types() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
-}
-
-/** The walk to `e`, from one of four fixed texts: a concept's or a set's, all or direct. Nothing comes from input. */
-function walkOf(T, { fromConcept, direct }) {
-  const down = direct ? '' : `-[:${T.PROP}*0..]->()`;
-  return fromConcept
-    ? `MATCH (h:TapestryNode {tapestryKey: $key})
-     WHERE h:ConceptHeader OR h:ListHeader
-     MATCH (h)-[:${T.INIT}]->(:Superset)${down}-[:${T.TERM}]->(e)`
-    : `MATCH (s:TapestryNode {tapestryKey: $key})
-     WHERE (s:Set OR s:Superset) AND s.uuid IS NOT NULL
-     MATCH (s)${down}-[:${T.TERM}]->(e)`;
-}
 
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
