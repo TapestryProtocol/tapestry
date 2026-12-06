@@ -122,6 +122,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
 53. `stories/graph-operations-first-slice/53-check-goes-rule-by-rule.md` — `rules check` goes rule by rule and stops at a
     limit, a finding can be about more than one node, rule 6 gains a scan, and `lifecycle seed-firmware` keeps its own
     list of rules (part of Loom A10.31; 52 is taken by another branch's story).
+54. `stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md` — `rules repair` gives the
+    instance's own nodes the concept keys their `wordTypes` lack (rule 12's repair, story 47's follow-up), leaving
+    firmware's own nodes to a reinstall and another author's to their letter (part of Loom A10.31).
 
 ## Key facts / guardrails
 

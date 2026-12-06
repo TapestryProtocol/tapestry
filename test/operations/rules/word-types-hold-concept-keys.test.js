@@ -18,7 +18,8 @@
  *   WT3  violations over the graph's items: exactly the seed's nine findings, one for each key a node lacks, and its five
  *        nodes that can't be judged, each marked unjudged with no-json or unreadable-json; every other node, nothing
  *   WT4  a finding's facts: its code, the node as reads answer one, the one concept whose key it lacks (validation
- *        tool's marked firmware), the key, no fix, and a choice saying why and how to go on (a firmware reinstall)
+ *        tool's marked firmware), the key, and its fix: hound's schema is the instance's own, so it plans one (story #54,
+ *        ADR 0054 Decision 1); firmware's own core nodes graph header has no fix and a choice naming a firmware reinstall
  *   WT5  the view: sections kept beside supply their keys; a key for a concept that doesn't reach the node, and the
  *        reserved keys, aren't judged; non-string entries, and wordTypes that isn't a list, hold nothing
  *   WT6  scan of a concept: its header, its core nodes, its class thread's sets and the nodes they reach; of a node: it
@@ -159,7 +160,7 @@ test('WT3 [AC2, Decisions 2 and 4]: violations over the graph: the nine findings
   }
 });
 
-test('WT4 [AC2, Decision 4]: a finding\'s facts: code, node, the one concept, the key, no fix, and a choice naming the way on', async () => {
+test('WT4 [AC2, Decision 4; story #54]: a finding\'s facts: code, node, the one concept, the key, and a fix on the instance\'s own node or a choice naming the way on', async () => {
   const { ctx, g } = await graphCheck();
   const f = findingsOf(g.violations);
   const schema = f.find((v) => v.node.tapestryKey === ctx.k.houndSchema);
@@ -172,9 +173,12 @@ test('WT4 [AC2, Decision 4]: a finding\'s facts: code, node, the one concept, th
   const c = schema.concepts[0];
   assert(c.tapestryKey === ctx.k.validationTool && c.name === 'validation tool' && c.address === ctx.uuid.validationTool && c.own === true && c.firmware === true,
     `validation tool, by its header: tapestryKey, name, address, own, and marked firmware (K.isFirmware); got ${show(c)}`);
-  assert(schema.fix === null, `no fix: it only reports; got ${show(schema.fix)}`);
-  assert(schema.choice && typeof schema.choice.why === 'string' && schema.choice.why && typeof schema.choice.wayOn === 'string' && /reinstall/i.test(schema.choice.wayOn),
-    `a choice saying why, and the way on: a firmware reinstall for firmware's nodes; got ${show(schema.choice)}`);
+  // Story #54 (ADR 0054 Decision 1): hound's JSON schema is the instance's own node, not firmware's, so rules repair adds the key.
+  assert(schema.fix && schema.fix.kind === 'add-word-types' && schema.fix.node === ctx.k.houndSchema && schema.fix.key === 'validationTool' && schema.choice === null,
+    `a fix, { kind: 'add-word-types', node, key }, and no choice; got ${show({ fix: schema.fix, choice: schema.choice })}`);
+  const cng = f.find((v) => v.node.tapestryKey === ctx.k.cngHeader);
+  assert(cng && cng.fix === null && cng.choice && typeof cng.choice.why === 'string' && cng.choice.why && /reinstall/i.test(cng.choice.wayOn),
+    `core nodes graph's header is firmware's own: no fix, and a choice whose way on is a firmware reinstall; got ${show(cng && { fix: cng.fix, choice: cng.choice })}`);
   assert(/validation tool/.test(schema.message) && /validationTool/.test(schema.message) && /jsonSchema/.test(schema.message), `its message names the concept and the key, and quotes its wordTypes; got ${show(schema.message)}`);
   const half = f.find((v) => v.node.tapestryKey === ctx.k.halfChamp);
   assert(half && half.concepts.length === 1 && half.concepts[0].tapestryKey === ctx.k.hound && half.concepts[0].firmware === false && half.key === 'hound', `half champ lacks hound's key; hound isn't firmware's; got ${show(half && { concepts: half.concepts, key: half.key })}`);
