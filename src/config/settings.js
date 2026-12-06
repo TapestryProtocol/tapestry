@@ -60,6 +60,20 @@ function loadOverrides() {
 }
 
 /**
+ * Load user overrides, or throw when the file exists and can't be read or parsed, or parses to something other than
+ * an object (null, an array, a string, a number, a boolean). `{}` when there is no file.
+ * For readers that must not take a corrupt file for "nothing set" (ADR publish-switch/0001 § 1).
+ */
+function getOverridesStrict() {
+  if (!fs.existsSync(SETTINGS_PATH)) return {};
+  const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('settings.json does not hold an object');
+  }
+  return parsed;
+}
+
+/**
  * Save user overrides to persistent volume.
  */
 function saveOverrides(overrides) {
@@ -130,6 +144,7 @@ module.exports = {
   getSettings,
   getDefaults,
   getOverrides,
+  getOverridesStrict,
   updateOverrides,
   resetOverride,
   getSettingsPath,

@@ -1,7 +1,7 @@
 # Epic: tapestries
 
 **Created:** 2026-07-23
-**Status:** Done *(re-retired 2026-08-05 at the `brain-first-tapestry-authoring` book close — story #7 Done, folders under `done/tapestries/`, staging PR #489; previously reopened 2026-08-04 for story #7 — brain-first authoring, OPEN.md #136 — under the book `audits/brain-first-tapestry-authoring/book.md`; re-retired earlier 2026-08-04 at the `take-a-concept-back-out` book close — all six stories Done, folders under `done/tapestries/`; previously reopened 2026-07-30 for story #6 under the Direction book `audits/take-a-concept-back-out/book.md`; retired 2026-07-28 at the `add-a-concept-to-a-tapestry` book close after being reopened the same day for story #5, and Done before that after the read-only/create book)*
+**Status:** Active *(reopened 2026-12-05 for story #9 — tapestries under another author's tapestry concept — under the book `audits/tapestries-under-another-authors-concept/book.md`; re-retired 2026-12-05 at the `graph-only-concepts-in-tapestries` book close — story #8 Done, files under `done/tapestries/`, staging PR TapestryProtocol/tapestry#255; previously reopened 2026-12-03 for story #8 — graph-only concepts in tapestries — under the book `audits/graph-only-concepts-in-tapestries/book.md`; re-retired 2026-08-05 at the `brain-first-tapestry-authoring` book close — story #7 Done, folders under `done/tapestries/`, staging PR #489; previously reopened 2026-08-04 for story #7 — brain-first authoring, OPEN.md #136 — under the book `audits/brain-first-tapestry-authoring/book.md`; re-retired earlier 2026-08-04 at the `take-a-concept-back-out` book close — all six stories Done, folders under `done/tapestries/`; previously reopened 2026-07-30 for story #6 under the Direction book `audits/take-a-concept-back-out/book.md`; retired 2026-07-28 at the `add-a-concept-to-a-tapestry` book close after being reopened the same day for story #5, and Done before that after the read-only/create book)*
 
 ## Goal
 
@@ -40,6 +40,15 @@ rendering conventions the later authoring features will build on.
    remove-only membership editing on the existing Exploration page, for tapestries authored under
    the owner's key or the TA, republished the way tapestries are already published; a tapestry
    keeps at least one concept (taking out the last one is refused). *(Done)*
+7. `stories/done/tapestries/7-brain-first-tapestry-authoring.md` — **Brain-first tapestry
+   authoring**: create, add and remove write the graph and publish the letter in one flow.
+   *(Done)*
+8. `stories/done/tapestries/8-graph-only-concepts-in-tapestries.md` — **Graph-only concepts in
+   tapestries**: the concept picker and a tapestry's page read concepts from the graph, so a
+   concept with no event can be a member. *(Done)*
+9. `stories/tapestries/9-tapestries-under-another-authors-concept.md` — **Tapestries under
+   another author's tapestry concept**: View Tapestries also lists the tapestries the graph holds
+   under another author's tapestry concept, and says which those are. *(In Progress)*
 
 Future (not yet storied): the rest of Edit a Tapestry — changing how concepts connect
 (integrations), editing title/description; editing tapestries published by someone else

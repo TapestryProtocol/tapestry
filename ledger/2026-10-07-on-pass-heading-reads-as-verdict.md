@@ -51,3 +51,5 @@ known occurrences; the template is still unchanged.
 **Seen again, 2026-12-01** (review of `tapestry-lmdb-protocol` #1, round 1, harness friction 2). The dispatch told the reviewer agent the rule, and the review put its On PASS section above `## Verdict`, so its CHANGES_REQUESTED reads as final. The template is still unchanged.
 
 **Seen again, 2026-12-01 (graph-operations-first-slice #49, Loom A10.22.a, review round 1).** The reviewer followed the template, so its `## On PASS (same commit)` heading came after `## Verdict` / **CHANGES_REQUESTED**, and `harness-lint` L1 read the review as PASS-final. The session renamed the heading to `## The story's status (same commit)` (commit `c84d9bf94`). The template still has the heading after the verdict.
+
+**Seen again, 2026-12-04** (review of `tapestry-lmdb-protocol` #2, round 1, harness friction 4). Written in the template's order, the review linted as PASS-final, and L1 reported its story. The reviewer moved its On PASS section above `## Verdict`, as story 1's review did. The template is still unchanged.

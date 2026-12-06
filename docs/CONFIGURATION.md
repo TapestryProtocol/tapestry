@@ -11,16 +11,28 @@ Set in `docker-compose.yml` under `environment`:
 | `DOMAIN_NAME` | No | `localhost` | Domain name for the instance. Used in nginx config. |
 | `TAPESTRY_FIRMWARE_ON_BOOT` | No | unset (firmware is a manual step) | When exactly `true`, a fresh instance installs firmware once Neo4j is up. Safe on every start: firmware already installed means nothing happens. |
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
-| `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | When exactly `true`, all Nostr publishing stays on the **local relay only** — no external fan-out. See "Publish policy" below. |
+| `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
 
 ### Publish policy (external-publish guard)
 
-`BRAINSTORM_PUBLISH_LOCAL_ONLY` is an **opt-in local-only guard** (event-tagging ADR 0002). It governs whether the client's publish path (`ui/src/utils/nostrPublish.js`) fans out to external/public relays in addition to the local strfry.
+Whether this instance sends its events to relays other than its own strfry. The owner sets it with the **"Publish to outside relays"** switch at the top of **Settings → Relays** (publish-switch ADR 0001, after event-tagging ADR 0002). `src/api/publish-policy/index.js` is the one reader, and it decides in this order:
 
-- **Unset / anything but `true` (default):** publish externally, exactly as production does. Existing deployments need no change.
-- **`true`:** every publish path (pubkey tags, tag pins, profile actions, concept publish, …) writes to the local relay **only**. Nothing reaches a public relay.
+1. `settings.json` exists but can't be read or parsed, or doesn't hold a JSON object (`null`, `[]`, a bare string or number) → **local only** (`source: "unreadable"`). The switch then refuses to save rather than overwrite the file's other settings, so the page can't fix it: repair it in the container (`docker exec tapestry cat /var/lib/brainstorm/settings.json`, then rewrite it as a JSON object, `{}` at the least) and the next read picks it up with no restart.
+2. `settings.json` holds `publishPolicy.allowExternalPublish`, which the switch writes → **the owner's choice wins** (`source: "owner"`).
+3. `BRAINSTORM_PUBLISH_LOCAL_ONLY` in the environment, then in `/etc/brainstorm.conf` → local only when exactly `true` (`source: "configuration"`).
+4. Otherwise → publish outside (`source: "default"`).
 
-**Recommended for local dev** so your dev key never appears on public relays. Set it in `docker-compose.override.yml` (a gitignored, per-machine file) under the `tapestry` service:
+So `BRAINSTORM_PUBLISH_LOCAL_ONLY` is only the **starting point**. Once anyone has used the switch on an instance, setting the variable changes nothing there; check the answer, not the variable. Only the owner (or a direct-local caller) can change the switch: `PUT /api/publish-policy` with `{"allowExternalPublish": true|false}`. The general `/api/settings` routes refuse `publishPolicy`. Every read goes to the files, so a change reaches the next publish with no restart.
+
+Who obeys it today:
+- the browser's publish path (`ui/src/utils/nostrPublish.js`: pubkey tags, tag pins, profile actions, concept publish, …), which asks before **every** publish and **fails closed**: anything but an answer saying `allowExternalPublish: true` keeps the event on the local relay;
+- the server publishers that ask `isPublishLocalOnly()`: the Assistant's profile, relay list, self-Map (also `/api/sba/self-map`), duties and identification tags, DList curation, and `export nostr`.
+
+- the strfry router, the negentropy syncs and the legacy kind-10040 routes: while local-only, **uploads run download-only**. A stream or sync saved as `both` runs as `down`, one saved as `up` doesn't run, and a `down` one runs as saved. Nothing saved is rewritten: `router-state.json` and the preset store keep every direction, so turning the switch back on restores them. The router follows a change of the switch within seconds, with no other action; a router save, toggle or restart answers `pausedByLocalOnly` with the streams it changed. A one-shot sync answers `downloadOnly: true` and a note, or for `up` `code: "local-only"` (the streaming sync sends that as one `skipped` event, which the page shows); a scheduled preset that can't run records `lastRun.skipped` (skipped, not failed) and one that ran download-only records `lastRun.downloadOnly`. The kind-10040 routes send to this instance's own relay (`BRAINSTORM_RELAY_URL`) only, or nowhere without one, and answer `localOnly`. Settings → Relays says all this beside the streams and presets.
+
+Not covered: the stale `public/kg/` bundle, the orphaned sync scripts `src/manage/negentropySync/syncDCoSL.sh` and `src/pipeline/batch/negentropySync.sh`, the unused router configs under `setup/`, and `src/algos/nip85/publish_nip85_30382.js` (reached only through a script nothing calls). Each has an `OPEN.md` row.
+
+**Recommended for local dev** so your dev key never appears on public relays: turn the switch off on Settings → Relays. On a fresh instance where nobody has used it yet, you can instead start it off in `docker-compose.override.yml` (a gitignored, per-machine file) under the `tapestry` service:
 
 ```yaml
 services:
@@ -29,17 +41,17 @@ services:
       - BRAINSTORM_PUBLISH_LOCAL_ONLY=true
 ```
 
-then recreate the container (`docker compose up -d`). The value is read from `process.env` first, then `/etc/brainstorm.conf`, then defaults to off.
+then recreate the container (`docker compose up -d`).
 
 **Verify it's engaged** (don't assume) — query the policy endpoint:
 
 ```bash
 curl -s localhost:7778/api/publish-policy
-# guard ON  -> {"success":true,"allowExternalPublish":false}
-# guard OFF -> {"success":true,"allowExternalPublish":true}
+# local only -> {"success":true,"allowExternalPublish":false,"source":"owner"}
+# outside    -> {"success":true,"allowExternalPublish":true,"source":"default"}
 ```
 
-The client fails **open**: if it can't read the policy, it publishes externally (the default) — so the verify step above is the way to confirm the guard is actually on.
+`source` says what decided it: `owner` (the switch), `configuration` (the variable), `default`, or `unreadable` (a broken `settings.json`, which keeps everything local).
 
 ## Two-Layer Settings System
 

@@ -37,7 +37,7 @@ const { buildImportCypher, buildPruneCypher, executeCypher } = require('../api/n
 const { loadTAKey, signAndFinalize, regenerateJson } = require('../api/normalize/helpers');
 // What Pass 1b does with an element file of a concept whose manifest entry sets updateElements (ADR 0041 Decision 6).
 // Its rows are read with runCypher: /api/neo4j/query's CSV answer can't carry a json tag's value.
-const { planElement } = require('./element-sync');
+const { planElement, elementsNamed } = require('./element-sync');
 const { runCypher } = require('../lib/neo4j-driver');
 // The form of a tapestryKey (ADR graph-operations-foundation/0004 Decision 7): Pass 2 names a header by one only when it has one.
 const TAPESTRY_KEY = new RegExp(require('../operations/catalog/graph/_nodes').KEY_PATTERN);
@@ -143,23 +143,6 @@ function parseCsvRows(csvText) {
 /** A manifest category key (plural) to a firmware concept slug (singular): firmware.categoryToSlug, shared with
  *  remove-from-concept's firmware check (ADR graph-operations-first-slice/0049 Decision 4). */
 const { categoryToSlug } = firmware;
-
-/**
- * The elements named `name` in the class thread of the concept whose header is at `headerUuid`, found by the header's
- * address, never by name (ADR graph-operations-first-slice/0041 Amendment 1): [{ uuid, json }], json as the element's
- * json tag holds it. The walk is create-element's own check for a name the concept already has.
- */
-async function elementsNamed(headerUuid, name) {
-  if (!headerUuid) return [];
-  const rows = await runCypher(`
-    MATCH (h:NostrEvent|TapestryNode {uuid: $header})-[:${REL.CLASS_THREAD_INITIATION}]->(sup:Superset)
-    MATCH (sup)-[:${REL.CLASS_THREAD_PROPAGATION}*0..5]->()-[:${REL.CLASS_THREAD_TERMINATION}]->(e:NostrEvent|ListItem)
-    WHERE e.name = $name
-    OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-    RETURN e.uuid AS uuid, head(collect(t.value)) AS json
-  `, { header: headerUuid, name });
-  return rows.map((r) => ({ uuid: r.uuid, json: r.json }));
-}
 
 async function pass1_bootstrap(opts = {}) {
   const { dryRun = false } = opts;
@@ -284,7 +267,7 @@ async function pass1_bootstrap(opts = {}) {
         // to create-element, as before.
         if (synced) {
           try {
-            const found = await elementsNamed(firmware.conceptUuid(slug), elementName);
+            const found = (await elementsNamed(runCypher, { header: firmware.conceptUuid(slug), names: [elementName] })).get(elementName) || [];
             const plan = planElement({ json: data, found, ta: firmware.getTAPubkey() });
             synced[plan.action]++;
             if (plan.action === 'unchanged') {

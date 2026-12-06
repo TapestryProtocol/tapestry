@@ -37,3 +37,10 @@ session's brief told the Reviewer it could fetch once at the end of a round, and
 files are disjoint and the trial merge is clean. The merged tree's suites were not run.
 Staging moved once more during round 4 of the same review, by three commits (PR #233, two new files). Again no file is
 shared and the trial merge is clean.
+
+**Seen again, 2026-12-04 (review of `tapestry-lmdb-protocol` #2, round 4, harness friction 1), and this time the merge
+conflicts.** Round 3 asked the remote at 20:15Z and found a clean trial merge. At 22:08Z staging merged PR #257,
+story 4 of the same epic, which rewrote a Status line in BIBLE §29 at the place where the branch adds two obligations.
+Round 4's Reviewer asked the remote on its own, as earlier rounds had, found the conflict with `git merge-tree`, and
+built a resolution in a scratch file; nothing in workflow 5 or the brief asked it to. The session brings staging in
+before the PR and runs the gate on the merged tree.

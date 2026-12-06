@@ -22,7 +22,10 @@
  *                                           written node derived again → how many failed (cacheOutOfDate)
  *   rulesCheck(target)                      rules check over the firmware's own nodes, the target's nodes the graph
  *                                           holds (Amendment 4), in a transaction of its own after the cache →
- *                                           { findings, rules, judged, first }
+ *                                           { findings, rules, judged, first, more, leftOut }
+ *   SEED_RULES, SEED_LEFT_OUT, leftOutOf(loaded, book)  the rules an install runs, the other rules that have a scan
+ *                                           with why each is left out, and what the answer says of them (ADR
+ *                                           graph-operations-first-slice/0053 Decision 7)
  *   seeded(read, ta)                        status's seeded, from the installed-firmware graph, or null (Decision 12)
  *   contentOf(node), installedGraphAddress(ta)
  *
@@ -731,19 +734,49 @@ async function refreshCache(written) {
   return failed;
 }
 
+// ── the rules an install runs (story graph-operations-first-slice #53, ADR graph-operations-first-slice/0053 Decision 7) ──
+/**
+ * The rules lifecycle seed-firmware runs over the firmware's own nodes. A rule that gains a scan joins neither list by
+ * itself: it is put on this one, or on SEED_LEFT_OUT with why, and test/operations/lifecycle/seed-firmware-rules.test.js
+ * fails until it is on one.
+ */
+const SEED_RULES = Object.freeze(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']);
+/** Each other rule that has a scan, and why an install doesn't run it: [{ rule, why }]. */
+const SEED_LEFT_OUT = Object.freeze([]);
+const ON_NEITHER = "It has a scan and is on neither of the install's lists, SEED_RULES and SEED_LEFT_OUT in _seed.js: put it on one";
+
+/**
+ * The rules with a scan that an install doesn't run → [{ rule, number, why }], by number, those with none last, then by
+ * name. `loaded` is the rules the code holds, and `book` the rulebook's, for the numbers.
+ */
+function leftOutOf(loaded, book) {
+  const numbers = new Map((book || []).map((r) => [r.name, r.number]));
+  const numberOf = (name) => (Number.isInteger(numbers.get(name)) ? numbers.get(name) : null);
+  const whys = new Map(SEED_LEFT_OUT.map((x) => [x.rule, x.why]));
+  const rank = (x) => (x.number === null ? Infinity : x.number);
+  return (loaded || [])
+    .filter((r) => typeof r.scan === 'function' && !SEED_RULES.includes(r.name))
+    .map((r) => ({ rule: r.name, number: numberOf(r.name), why: whys.get(r.name) || ON_NEITHER }))
+    .sort((a, b) => (rank(a) === rank(b) ? byText(a.rule, b.rule) : rank(a) - rank(b)));
+}
+
 /**
  * rules check over the firmware's own nodes, the target's nodes the graph holds (Decision 10, as Amendment 4 narrows
  * it), in a transaction of its own, so that its reads see one state of the graph → { findings, rules, judged, first,
- * more }: the findings on those nodes alone, and judged the number of them some rule judged. Each rule lists each
- * node's items as a check over that node would, and judges them all in one call. It reports and undoes nothing.
+ * more, leftOut }: the findings on those nodes alone, judged the number of them some rule judged, and leftOut each rule
+ * with a scan that it didn't run, with why. It runs SEED_RULES and no other rule. Each rule lists each node's items as a
+ * check over that node would, and judges them all in one call (_rules.js's judgeNodes). It reports and undoes nothing.
  */
 async function rulesCheck(target) {
   const graph = require('../../graph');
   const X = require('../rules/_rules');
+  const { loadRules } = require('../../rules');
+  let leftOut = [];
   try {
+    leftOut = leftOutOf(loadRules().rules, X.rulebook());
     return await graph.writeTransaction(async (tx) => {
       const read = (cypher, params) => tx.read(cypher, params);
-      const rules = X.rulesNamed();
+      const rules = X.rulesNamed([...SEED_RULES]);
       // The firmware's own nodes: the target's nodes the graph holds, by their addresses (Amendment 4).
       const rows = await read(
         `UNWIND $uuids AS u
@@ -753,28 +786,13 @@ async function rulesCheck(target) {
         { uuids: target.nodes.map((t) => t.address) },
       );
       const keys = [...new Set(rows.map((x) => x.key).filter((k) => typeof k === 'string' && k))].sort(byText);
-      // Each rule lists each node's items as a check over that node would, and judges them all in one call.
-      const judged = new Set();
-      const seen = new Map();
-      for (const rule of rules) {
-        const items = [];
-        for (const key of keys) items.push(...await rule.scan(read, { kind: 'node', key }));
-        const left = new Set();
-        for (const f of items.length ? await rule.violations(items, read) : []) {
-          if (f && f.unjudged === true) { left.add(X.nodeKeyOf(f)); continue; }
-          const id = X.idOf(rule.name, f);
-          if (!seen.has(id)) seen.set(id, { rule: rule.name, finding: f, id });
-        }
-        for (const it of items) if (it && typeof it.node === 'string' && !left.has(it.node)) judged.add(it.node);
-      }
-      // In rules check's order: by node, then rule, then id.
-      const all = [...seen.values()]
-        .sort((a, b) => byText(X.nodeKeyOf(a.finding), X.nodeKeyOf(b.finding)) || byText(a.rule, b.rule) || byText(a.id, b.id))
-        .map((x) => X.answerOf(x.rule, x.finding));
-      return { findings: all.length, rules: rules.map((x) => x.name), judged: judged.size, first: all.slice(0, RULES_SHOWN), more: all.length > RULES_SHOWN };
+      // In rules check's order: by rule, then subject, then id.
+      const { judged, findings } = await X.judgeNodes(read, rules, keys);
+      const shown = await X.withNodes(read, findings.slice(0, RULES_SHOWN));
+      return { findings: findings.length, rules: rules.map((x) => x.name), judged, first: shown.map((x) => X.answerOf(x.rule, x.finding)), more: findings.length > RULES_SHOWN, leftOut };
     });
   } catch (err) {
-    return { findings: null, rules: [], judged: 0, first: [], more: false, problem: String((err && err.message) || err) };
+    return { findings: null, rules: [], judged: 0, first: [], more: false, leftOut, problem: String((err && err.message) || err) };
   }
 }
 
@@ -818,6 +836,7 @@ async function seeded(read, ta) {
 
 module.exports = {
   OPERATION, NOT_FIRMWARE, ADDRESS_HELD, INSTALLED_D,
+  SEED_RULES, SEED_LEFT_OUT, leftOutOf,
   readState, plan, apply, refreshCache, rulesCheck, seeded, relationshipsAnswer,
   contentOf, partsDiffering, installedGraphAddress, isClaim, stable,
 };

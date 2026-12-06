@@ -73,9 +73,9 @@ function rowsFor(name) {
 
 stub('src/lib/neo4j-driver.js', {
   runCypher: async (q, p) => {
-    if (/\$name\b/.test(q) && p && typeof p.name === 'string') {
-      calls.lookups.push({ name: p.name, header: p.header });
-      return rowsFor(p.name);
+    if (/\$names\b/.test(q) && p && Array.isArray(p.names)) {
+      for (const name of p.names) calls.lookups.push({ name, header: p.header });
+      return p.names.flatMap((name) => rowsFor(name).map((r) => ({ name, ...r })));
     }
     return [];
   },

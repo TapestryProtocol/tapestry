@@ -15,6 +15,7 @@
  *
  *   aliases()                                      { INIT, PROP, TERM }: the only type names its statements interpolate
  *   nodeOf(read, key)                              R1: { key, uuid, name, labels, pubkey, hasLetter }, or null
+ *   nodesOf(read, keys)                            R1 for many nodes in one read: Map(key → { key, uuid, name, labels })
  *   kindOf(node)                                   'superset', 'set' or 'other'
  *   supersetOf(read, key)                          R2: the tapestryKey of the superset a concept header points to
  *   parentsOf(read, keys)                          R3: one level up for many nodes at once
@@ -25,6 +26,7 @@
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
  *   firmwareLinks()                                the links firmware's definition makes, and the supersets its prune
  *                                                  covers, worked out once per process (Decision 6)
+ *   firmwareSetOf(uuid)                            the firmware set file that defines the set at an address, or null
  *   isFirmwareLink(read, parentNode, setNode)      the part of that definition that makes a link, or null
  *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6)
  *   peerClaim(read, parentNode, setNode)           a peer's letter that claims the link, or null (Decision 7)
@@ -32,7 +34,7 @@
  *   describe(node)                                 "<name>" (<tapestryKey>), for messages
  *
  * And what the set writes share (story graph-operations-first-slice #27, ADR graph-operations-first-slice/0027):
- * graph create-set now, and graph delete-set (A10.17) when it is built.
+ * graph create-set, and graph delete-set's reading of a set (_removal.js holds the rest of it).
  *   requireParent(tx, parent)                      unknown-node, then not-a-parent, as link-set reads a parent (Decision 4)
  *   linkUnder(tx, parent, set)                     one class-thread link from parent to set, by link-set's MERGE (Decision 11)
  *   setJson({ name, slug, description, others })   a set's word-wrapper JSON, as firmware's set files hold it (Decision 9)
@@ -111,6 +113,25 @@ async function nodeOf(read, key) {
     // A letter is an event: a set today's create-set signed has its event's id, one add-subset made has none (Context 5).
     hasLetter: n.id !== undefined && n.id !== null,
   };
+}
+
+/** R1 for many nodes at once, in one read → Map(key → { key, uuid, name, labels }), a key that names no node left out. */
+async function nodesOf(read, keys) {
+  const wanted = [...new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k))];
+  if (!wanted.length) return new Map();
+  const rows = await read(
+    `UNWIND $keys AS key
+     MATCH (n:TapestryNode {tapestryKey: key})
+     WHERE NOT n:GraphChange
+     RETURN key, n.uuid AS uuid, n.name AS name, labels(n) AS labels`,
+    { keys: wanted },
+  );
+  return new Map(rows.filter((r) => typeof r.key === 'string').map((r) => [r.key, {
+    key: r.key,
+    uuid: typeof r.uuid === 'string' ? r.uuid : null,
+    name: typeof r.name === 'string' ? r.name : null,
+    labels: Array.isArray(r.labels) ? r.labels : [],
+  }]));
 }
 
 /**
@@ -259,6 +280,11 @@ async function lockNode(tx, key) {
   await tx.run(LOCK_STATEMENT, { rows: [{ key, props: { [LOCK_PROPERTY]: null } }] });
 }
 
+/** lockNode's lock on each of `keys`, in the order given, in two statements (story graph-operations-first-slice #17, ADR 0017 Amendment 2). */
+async function lockNodes(tx, keys) {
+  for (const value of [true, null]) await tx.run(LOCK_STATEMENT, { rows: keys.map((key) => ({ key, props: { [LOCK_PROPERTY]: value } })) });
+}
+
 // ── firmware's links and firmware's prune (Decision 6) ──
 /**
  * src/firmware/install.js:123's categoryToSlug, copied (it is private there): a manifest category, a plural, to the
@@ -297,7 +323,7 @@ function firmwareLinks() {
   if (firmwareCache) return firmwareCache;
   const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
   const ta = getOwnerAssistantPubkey();
-  if (!ta) return { pairs: new Map(), pruned: new Set() };
+  if (!ta) return { pairs: new Map(), pruned: new Set(), sets: new Map() };
   const fs = require('fs');
   const path = require('path');
   const firmware = require('../../../api/normalize/firmware');
@@ -308,6 +334,7 @@ function firmwareLinks() {
   const supersetOfConcept = (slug) => `superset-of:39998:${ta}:${slug}`;
   const pairs = new Map();
   const pruned = new Set();
+  const sets = new Map();
   const add = (parent, set, made) => { const k = `${parent} ${set}`; if (!pairs.has(k)) pairs.set(k, made); };
 
   const concepts = (manifest.concepts || []).filter((c) => isObject(c) && typeof c.slug === 'string' && typeof c.dir === 'string');
@@ -330,6 +357,7 @@ function firmwareLinks() {
   // (a) each set file
   for (const c of concepts) {
     for (const [name, slug] of setFiles.get(c.slug)) {
+      sets.set(`39999:${ta}:${slug}`, relative(c, 'sets', `${name}.json`));
       add(supersetOfConcept(c.slug), `node:39999:${ta}:${slug}`, { part: 'a', what: `the set file ${relative(c, 'sets', `${name}.json`)}, which puts that set under the superset of ${c.slug}` });
     }
   }
@@ -368,8 +396,13 @@ function firmwareLinks() {
     const address = `39999:${parts[1]}:${parts.slice(2).join(':')}-superset`;
     add(supersetOfConcept(c.slug), `node:${address}`, { part: 'd', what: `the community reference of ${c.slug}, ${tag}, which puts its curator's superset, ${address}, under the superset of ${c.slug}` });
   }
-  firmwareCache = Object.freeze({ pairs, pruned });
+  firmwareCache = Object.freeze({ pairs, pruned, sets });
   return firmwareCache;
+}
+
+/** The firmware set file that defines the set at this address, or null (story graph-operations-first-slice #17, ADR 0017 Decision 12). */
+function firmwareSetOf(uuid) {
+  return (typeof uuid === 'string' && firmwareLinks().sets.get(uuid)) || null;
 }
 
 /** A node's descriptors (Decision 6): node:<uuid>, and for a superset superset-of:<uuid> of each header that points to it. */
@@ -576,7 +609,7 @@ module.exports = {
   say,
   aliases,
   describe,
-  nodeOf,
+  nodeOf, nodesOf,
   kindOf,
   supersetOf,
   parentsOf,
@@ -587,9 +620,11 @@ module.exports = {
   chain,
   requireEnds,
   lockNode,
+  lockNodes,
   firmwareLinks,
   descriptorsOf,
   isFirmwareLink,
+  firmwareSetOf,
   firmwarePrunes,
   peerClaim,
   ownLetters,

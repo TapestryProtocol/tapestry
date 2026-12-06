@@ -17,13 +17,16 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 
 **The ratifications come first,** in docs mode ([Protocol-Spec Workflow](../workflows/protocol-spec-workflow.md)): a thin story, an ADR, no Test Design, the BIBLE's prose, a review. The owner settled the split into three ADRs, and their order, on 2026-12-01.
 
-1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md), [review](../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it. Done; reaches staging with its PR. The owner accepted the ADR's two amendments on 2026-12-01.
-2. **What a Word is, and what a validation node judges** (C1, C2). Not planned yet.
+1. **Where a node's content lives, and which copy counts** (C3, C10, C4, C5, C6) ([story](../stories/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md), [ADR 0001](../decisions/tapestry-lmdb-protocol/0001-where-a-nodes-content-lives-and-which-copy-counts.md), [review](../reviews/tapestry-lmdb-protocol/1-where-a-nodes-content-lives-and-which-copy-counts.md)). It amends BIBLE §29 and §30 and the fourth invariant in CLAUDE.md, and the other two rest on it. Done: merged into `staging` on 2026-12-01 by [TapestryProtocol/tapestry#234](https://github.com/TapestryProtocol/tapestry/pull/234), and on `main` since. The owner accepted the ADR's two amendments on 2026-12-01.
+2. **What a Word is, and what a validation node judges** (C1, C2) ([story](../stories/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md), [ADR 0002](../decisions/tapestry-lmdb-protocol/0002-what-a-word-is-and-what-a-validation-node-judges.md), [review](../reviews/tapestry-lmdb-protocol/2-what-a-word-is-and-what-a-validation-node-judges.md)). Loom A10.54.b. Done: the owner approved the story and accepted ADR 0002 on 2026-12-04, and the BIBLE is brought in line; reaches staging with its PR. Review rounds 1 and 2 asked for changes, and round 3 passed with seven optional points. ADR 0002's Amendment 1 makes them all, and review round 4 passed it with four more, all optional. The owner accepted the amendment as it stands on 2026-12-04.
 3. **The pointer,** `lmdb:<tapestryKey>` (C7, C8, C9). Not planned yet.
+
+**A guard ahead of the builds,** in code:
+
+4. **A guard on the offload** ([story](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md), [test plan](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md), [review](../reviews/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md)). Both offload routes refuse and both buttons go, until the owner decides what the offload becomes (ADR 0001, Decision 13, e). Two buttons and two routes could lose a node's content (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). The owner made it a story of this epic on 2026-12-03 and approved it on 2026-12-04, with no Architecture phase. Done; reaches staging with its PR.
 
 **To come,** numbered when they are planned:
 
-- **A guard on the offload,** ahead of the builds. Two buttons and two routes can lose a node's content today, and a guard is code (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). Whether it is a story here or a task of its own is the owner's to say.
 - **The glossary.** The entries of the owner's glossary that the three ADRs change, on david.tapestry.ninja, each edit with his yes. It is one pass after the third ADR is accepted, as a story of its own (the owner, 2026-12-01).
 - **The builds,** which the handoff doc's §7 outlines and proposal P-168 lists:
   - the LMDB on the data volume and in `lifecycle backup`;

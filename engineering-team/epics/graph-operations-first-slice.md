@@ -42,6 +42,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     within a bound; the walk search (A10.8) will call (Loom A10.14).
 16. `stories/graph-operations-first-slice/16-create-concept-and-update-concept.md` — make a concept with its eight core
     nodes and no event, and change its names, slug or description (Loom A10.16).
+17. `stories/graph-operations-first-slice/17-delete-concept-and-delete-set.md` — delete a concept with its core nodes
+    and properties, or a set, once nothing depends on it: a dry run lists everything in the way, plain links go only
+    when asked, and the change entry keeps each node whole (Loom A10.17).
 18. `stories/graph-operations-first-slice/18-property-operations.md` — add, change and remove a concept's properties,
     or make them match a whole JSON Schema, with no event, the concept's schema following from its properties; the
     first write on a concept gives the fields its schema already lists their property nodes, and each write reports
@@ -107,6 +110,21 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     of each concept whose class thread reaches it: the rule `word-types-hold-concept-keys`, which `rules check` runs
     and which only reports; and firmware's nodes and each new concept's JSON schema get their keys. The owner's question
     at story 46's planning, with no Loom task yet, so it takes the next number free.
+52. `stories/graph-operations-first-slice/52-headers-by-index-and-vanished-nodes.md` — a link write says when a node it
+    needs is gone, and concept headers are read by their index: two ledger rows from story 17, with no Loom task, so it
+    takes the next number free.
+50. `stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.md` — `rules check` names each rule of
+    the rulebook it didn't run, with why, and says whether its answer is complete (part of Loom A10.31, with no subtask
+    yet, so it takes the next number free).
+51. `stories/graph-operations-first-slice/51-rules-list-rules.md` — `rules list-rules` answers the rulebook's rules,
+    what the operations do with each, and whether the graph's element for it is up to date (part of Loom A10.31, with no
+    subtask yet, so it takes the next number free).
+53. `stories/graph-operations-first-slice/53-check-goes-rule-by-rule.md` — `rules check` goes rule by rule and stops at a
+    limit, a finding can be about more than one node, rule 6 gains a scan, and `lifecycle seed-firmware` keeps its own
+    list of rules (part of Loom A10.31; 52 is taken by another branch's story).
+54. `stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md` — `rules repair` gives the
+    instance's own nodes the concept keys their `wordTypes` lack (rule 12's repair, story 47's follow-up), leaving
+    firmware's own nodes to a reinstall and another author's to their letter (part of Loom A10.31).
 
 ## Key facts / guardrails
 

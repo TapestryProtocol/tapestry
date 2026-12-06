@@ -28,6 +28,7 @@ const { spawn } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
+const { RULES } = require('../../helpers/rulebook');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent repairs a property hung under two parents through the external CLI');
@@ -140,8 +141,18 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
     `rules repair takes off venture's link to robot's schema, recorded as the agent's own; ${said(repaired)}`);
 
   const again = await cli(['rules', 'check', '--scope', robot, '--rules', 'property-has-one-parent'], env);
+  // Story graph-operations-first-slice #50 (ADR 0050), CR8: a check that finds nothing says what it didn't run.
+  const cleanCheck = json(again.stdout).data;
+  assert(cleanCheck.found === 0 && cleanCheck.complete === false && cleanCheck.notRun.length === RULES - 1 && cleanCheck.notRun.some((x) => x.rule === 'word-types-hold-concept-keys' && x.why === 'not-asked'), `the agent is told the rules it didn't run, and that it isn't complete; got ${show(cleanCheck).slice(0, 400)}`);
   const a = json(again.stdout);
   assert(again.code === 0 && a && a.data.found === 0, `check again: nothing wrong; ${said(again)}`);
+
+  // Story graph-operations-first-slice #51 (ADR 0051), LR9: the agent reads what a rule it was told of asks for.
+  const listed = await cli(['rules', 'list-rules'], env);
+  needDecl(listed, path.join(ROOT, 'src/operations/catalog/rules/list-rules.js'), 'list-rules', 'Decision 1 of ADR 0051');
+  const rulesHeld = json(listed.stdout).data.rules;
+  const named = rulesHeld.find((x) => x.name === cleanCheck.notRun[0].rule);
+  assert(listed.code === 0 && rulesHeld.length === RULES && named && named.number === cleanCheck.notRun[0].number && named.says && named.checked === false, `rules list-rules says what the first rule the check didn't run asks for; ${said(listed)}`);
 
   const changed = await cli(['graph', 'update-property', '--property', field, '--description', 'The venture the robot works on'], env);
   assert(changed.code === 0 && mine(json(changed.stdout)), `update-property now changes venture, as the agent's own; ${said(changed)}`);
@@ -155,6 +166,48 @@ test('XR1 [AC8]: the agent finds venture hung on robot\'s schema too, repairs it
   const ops = h && h.success ? h.data.entries.map((e) => e.operation) : null;
   assert(show(ops) === show(['graph update-property', 'rules repair', 'graph add-property']), `venture's history, newest first: the change, the repair and the add; nothing for the refusal, the checks or the repeat; got ${show(h).slice(0, 500)}`);
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), "each entry is the agent's own");
+});
+
+// Story graph-operations-first-slice #53 (ADR graph-operations-first-slice/0053): an agent pages a check to the end.
+test('XR2 [story 53, AC10]: the agent pages a check of the whole graph to the end with --cursor, and the pages are one call\'s findings', async () => {
+  const owner = makeKey();
+  const admin = makeKey();
+  const seed = await P.seedProperties();
+  const file = seed.file(tmp('rules-agent-pages-'));
+  const inst = await startInstance(owner, admin, file);
+  const keyFile = path.join(tmp('rules-agent-pages-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
+  const step = async (what, args) => {
+    const r = await cli(args, env);
+    assert(r.code === 0, `the agent's ${what} must succeed; ${said(r)}`);
+    return json(r.stdout).data;
+  };
+  const robot = (await step('create-concept of robot', ['graph', 'create-concept', '--name', 'robot'])).concept.conceptHeader;
+  const fields = [];
+  for (const name of ['venture', 'maker', 'colour']) fields.push((await step(`add-property ${name}`, ['graph', 'add-property', '--concept', robot, '--name', name, '--type', 'string'])).property.property);
+  // As today's enumerate route would leave them: each hung on robot's JSON schema node too.
+  const s = S.readState(file);
+  const byKey = (k) => s.nodes.find((n) => n.props.tapestryKey === k);
+  const schemaRel = s.rels.find((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === byKey(robot).eid);
+  for (const f of fields) s.rels.push({ eid: s.nextEid++, type: 'IS_A_PROPERTY_OF', from: byKey(f).eid, to: schemaRel.from, props: {} });
+  G.writeState(file, s);
+
+  const whole = await step('check of the whole graph', ['rules', 'check', '--scope', 'graph', '--rules', 'property-has-one-parent', '--limit', '200']);
+  assert(whole.found === 3 && whole.cursor === null && whole.stopped === null, `one call finds the three, and has no cursor; got ${show({ found: whole.found, cursor: whole.cursor, stopped: whole.stopped })}`);
+  const pages = [];
+  let cursor = null;
+  do {
+    const page = await step(`page ${pages.length + 1}`, ['rules', 'check', '--scope', 'graph', '--rules', 'property-has-one-parent', '--limit', '1', ...(cursor ? ['--cursor', cursor] : [])]);
+    pages.push(page);
+    cursor = page.cursor;
+  } while (cursor && pages.length < 10);
+  assert(show(pages.flatMap((p) => p.violations.map((v) => v.id))) === show(whole.violations.map((v) => v.id)), `the pages, in order, are the one call's findings; got ${show(pages.map((p) => p.violations.length))}`);
+  const end = pages[pages.length - 1];
+  assert(end.cursor === null && end.stopped === null && end.found === 3 && end.judged === whole.judged, `the last page has no cursor, and the totals; got ${show({ cursor: end.cursor, stopped: end.stopped, found: end.found, judged: end.judged })}`);
+  for (const p of pages.slice(0, -1)) assert(p.stopped === 'page-full' && p.complete === false && p.violations.length === 1 && p.violations[0].subject.kind === 'node', `a page with a cursor says why it stopped, and isn't complete; got ${show({ stopped: p.stopped, complete: p.complete })}`);
+  assert(pages.map((p) => p.found).every((n, i, all) => i === 0 || n >= all[i - 1]), `found counts so far; got ${show(pages.map((p) => p.found))}`);
 });
 
 async function runAll() {

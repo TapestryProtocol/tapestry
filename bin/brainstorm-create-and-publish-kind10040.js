@@ -29,8 +29,21 @@ const aBrainstormRelayUrl = [brainstormRelayUrl];
 const aNip85RelayUrls = nip85RelayUrls.split(',').map(url => url.trim());
 const aPopularGeneralPurposeRelayUrls = popularGeneralPurposeRelayUrls.split(',').map(url => url.trim());
 
-// publish kind 10040 everywhere: this Brainstorm instance, NIP-85 relays, and popular general purpose relays
-const aRelayUrls = [...aBrainstormRelayUrl, ...aNip85RelayUrls, ...aPopularGeneralPurposeRelayUrls];
+// publish kind 10040 everywhere: this Brainstorm instance, NIP-85 relays, and popular general purpose relays —
+// unless this instance publishes to its own relay only (ADR publish-switch/0002 § 4): then to its own relay alone.
+const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../src/api/publish-policy');
+const localOnly = isPublishLocalOnly();
+const aRelayUrls = localOnly
+  ? (brainstormRelayUrl ? [brainstormRelayUrl] : [])
+  : [...aBrainstormRelayUrl, ...aNip85RelayUrls, ...aPopularGeneralPurposeRelayUrls];
+
+if (localOnly) {
+  console.log(LOCAL_ONLY_10040_NOTE);
+  if (!aRelayUrls.length) {
+    console.log('No BRAINSTORM_RELAY_URL is configured, so the event was sent nowhere.');
+    process.exit(0);
+  }
+}
 
 if (!aRelayUrls.length) {
   console.error('Error: Relay URLs not found in configuration');

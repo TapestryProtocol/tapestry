@@ -50,6 +50,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
+const G = require('../../helpers/graphFake');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph link-set');
@@ -421,6 +422,40 @@ test('LS21: a card set as the parent is refused not-a-parent, named as a node wi
   assert(entriesFor(k['Card set'], k['Lap cats']).length === 0, 'and no entry was recorded');
 });
 
-if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+test('LS22: a set or parent deleted just before the link is made is refused unknown-node, naming which; nothing is recorded', () => {
+  const { k, g } = main();
+  for (const input of ['set', 'parent']) {
+    const body = { set: k.Kittens, parent: k['Outdoor pets'] };
+    const s = JSON.parse(JSON.stringify(g.state));
+    s.failures = { beforeRelMerge: { vanish: body[input] } };
+    const dir = tmp('link-set-gone-');
+    const file = path.join(dir, 'graph.json');
+    G.writeState(file, s);
+    const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'gone', method: 'POST', url: ROUTE, caller: 'owner', body }] }] }, { dir }));
+    const x = a.req('gone');
+    const after = S.readState(file);
+    assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
+    assert(x.status === 404 && x.body.code === 'unknown-node' && x.body.input === input && x.body.error.includes(body[input]), `${input} is gone: 404 unknown-node, naming it; got ${x.status} ${said(x)}`);
+    assert(CT.relsBetween(after, body.parent, body.set) === 0 && S.entriesOf(after).length === S.entriesOf(s).length, `no link, and nothing recorded; got ${show([CT.relsBetween(after, body.parent, body.set), S.entriesOf(after).length, S.entriesOf(s).length])}`);
+    assert(after.nodes.every((n) => n.props.tapestryKey !== body[input]), 'and the node the other write deleted is still gone');
+  }
+});
+
+test('LS23: a link another call made just before this one makes it is the repeat, already-linked; nothing is recorded', () => {
+  const { k, g } = main();
+  const body = { set: k.Kittens, parent: k['Outdoor pets'] };
+  const s = JSON.parse(JSON.stringify(g.state));
+  s.failures = { beforeRelMerge: { add: [{ type: CT.PROP, from: body.parent, to: body.set }] } };
+  const dir = tmp('link-set-raced-');
+  const file = path.join(dir, 'graph.json');
+  G.writeState(file, s);
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'raced', method: 'POST', url: ROUTE, caller: 'owner', body }] }] }, { dir }));
+  const x = a.req('raced');
+  const after = S.readState(file);
+  assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other call's link came first; got ${show((after.log || []).map((e) => e.call))}`);
+  assert(x.status === 200 && x.body.data.outcome === 'already-linked' && x.body.data.change === null, `200 already-linked, with no change entry; got ${x.status} ${said(x)}`);
+  assert(CT.relsBetween(after, body.parent, body.set) === 1 && S.entriesOf(after).length === S.entriesOf(s).length, `one link, and nothing recorded; got ${show([CT.relsBetween(after, body.parent, body.set), S.entriesOf(after).length])}`);
+});
 
 module.exports = { run };
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -39,28 +39,40 @@ const QUERY = `
     count(DISTINCT setNode) AS setCount,
     collect(DISTINCT explicitElem.uuid) AS explicitUuids,
     count(DISTINCT p) AS propertyCount
-  OPTIONAL MATCH (implicitElem:NostrEvent|ListItem)-[:HAS_TAG]->(zt:NostrEventTag {type: 'z', value: h.uuid})
-  WITH h, bValues, supersetCount, schemaCount, ppCount, propsSetCount, coreGraphCount, conceptGraphCount, propTreeGraphCount, setCount,
-    explicitUuids, propertyCount,
-    collect(DISTINCT implicitElem.uuid) AS implicitUuids
-  WITH h, bValues, supersetCount, schemaCount, ppCount, propsSetCount, coreGraphCount, conceptGraphCount, propTreeGraphCount, setCount, propertyCount,
-    size(explicitUuids) + size([u IN implicitUuids WHERE NOT u IN explicitUuids]) AS elementCount
+  // The implicit elements, items whose z tag names a header, are read in ONE pass over the tags for all headers. Matching
+  // (:NostrEventTag {type: 'z', value: h.uuid}) once per header scans every tag node each time (no index can hold tag
+  // values: a json tag's can be hundreds of kB), and on a hosted instance with 925 headers and 58,525 tags that ran past
+  // nginx's 60 s limit; the page then showed "JSON.parse: unexpected character" (the HTML of the 504).
+  WITH collect({h: h, bValues: bValues, supersetCount: supersetCount, schemaCount: schemaCount, ppCount: ppCount,
+    propsSetCount: propsSetCount, coreGraphCount: coreGraphCount, conceptGraphCount: conceptGraphCount,
+    propTreeGraphCount: propTreeGraphCount, setCount: setCount, explicitUuids: explicitUuids, propertyCount: propertyCount}) AS rows
+  WITH rows, [r IN rows | r.h.uuid] AS headerUuids
+  CALL (headerUuids) {
+    OPTIONAL MATCH (implicitElem:NostrEvent|ListItem)-[:HAS_TAG]->(zt:NostrEventTag {type: 'z'})
+    WHERE zt.value IN headerUuids
+    WITH zt.value AS zValue, collect(DISTINCT implicitElem.uuid) AS zUuids
+    RETURN collect({header: zValue, uuids: zUuids}) AS implicitByHeader
+  }
+  UNWIND rows AS r
+  WITH r, coalesce([x IN implicitByHeader WHERE x.header = r.h.uuid | x.uuids][0], []) AS implicitUuids
+  WITH r, r.h AS h,
+    size(r.explicitUuids) + size([u IN implicitUuids WHERE NOT u IN r.explicitUuids]) AS elementCount
   RETURN h.uuid AS uuid,
-    bValues,
+    r.bValues AS bValues,
     h.name AS name,
     h.pubkey AS author,
     h:NostrEvent AS hasEvent,
     CASE WHEN 'ConceptHeader' IN labels(h) THEN 1 ELSE 0 END AS hasConceptHeader,
-    supersetCount,
-    schemaCount,
-    ppCount,
-    propsSetCount,
-    coreGraphCount,
-    conceptGraphCount,
-    propTreeGraphCount,
-    setCount,
+    r.supersetCount AS supersetCount,
+    r.schemaCount AS schemaCount,
+    r.ppCount AS ppCount,
+    r.propsSetCount AS propsSetCount,
+    r.coreGraphCount AS coreGraphCount,
+    r.conceptGraphCount AS conceptGraphCount,
+    r.propTreeGraphCount AS propTreeGraphCount,
+    r.setCount AS setCount,
     elementCount,
-    propertyCount
+    r.propertyCount AS propertyCount
   ORDER BY h.name
 `;
 

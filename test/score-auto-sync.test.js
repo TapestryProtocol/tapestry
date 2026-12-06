@@ -1,8 +1,8 @@
 'use strict';
 /**
  * brains-launcher #1: signing in only downloads a point of view's scores when there is a search index to load them into.
- * ADR:   engineering-team/decisions/brains-launcher/0001-one-droplet-compose-launcher.md
- * Story: engineering-team/stories/brains-launcher/1-launch-a-brain.md
+ * ADR:   engineering-team/decisions/done/brains-launcher/0001-one-droplet-compose-launcher.md
+ * Story: engineering-team/stories/done/brains-launcher/1-launch-a-brain.md
  *
  * The scores feed the search index. A brain runs with search off, so it would download them (160,359 events on one
  * instance) for nothing, and stop being blank. Asking for them by hand still works.

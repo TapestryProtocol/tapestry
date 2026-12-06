@@ -3873,6 +3873,9 @@ paths:
       description: >-
         Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        While this instance publishes to its own relay only (GET /api/publish-policy), the config it writes runs
+        `both` streams as `down` and leaves `up` streams out; the saved directions are kept. The answer then carries
+        `pausedByLocalOnly`, the names of the enabled streams that changed (ADR publish-switch/0002 § 2).
       requestBody:
         content:
           application/json:
@@ -3917,6 +3920,9 @@ paths:
       description: >-
         Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        While this instance publishes to its own relay only (GET /api/publish-policy), the config it writes runs
+        `both` streams as `down` and leaves `up` streams out; the saved directions are kept. The answer then carries
+        `pausedByLocalOnly`, the names of the enabled streams that changed (ADR publish-switch/0002 § 2).
       requestBody:
         content:
           application/json:
@@ -3958,6 +3964,9 @@ paths:
       description: >-
         Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        While this instance publishes to its own relay only (GET /api/publish-policy), the config it writes runs
+        `both` streams as `down` and leaves `up` streams out; the saved directions are kept. The answer then carries
+        `pausedByLocalOnly`, the names of the enabled streams that changed (ADR publish-switch/0002 § 2).
       responses:
         '401':
           description: Not signed in
@@ -3977,6 +3986,9 @@ paths:
       description: >-
         Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        While this instance publishes to its own relay only (GET /api/publish-policy), the config it writes runs
+        `both` streams as `down` and leaves `up` streams out; the saved directions are kept. The answer then carries
+        `pausedByLocalOnly`, the names of the enabled streams that changed (ADR publish-switch/0002 § 2).
       responses:
         '401':
           description: Not signed in
@@ -3994,7 +4006,7 @@ paths:
       tags: [Strfry]
       summary: Trigger negentropy sync from a relay
       description: >-
-        Non-streaming sync that waits for completion. Owner, admin or a direct-local caller may run any sync. Any other signed-in person may run only the point-of-view sync: `dir: "down"`, `filter: { kinds: [30382], authors: [<one hex pubkey>] }` (src/api/strfry/negentropyAccess.js). 401 when not signed in, 403 for any other request from a signed-in person.
+        Non-streaming sync that waits for completion. Owner, admin or a direct-local caller may run any sync. Any other signed-in person may run only the point-of-view sync: `dir: "down"`, `filter: { kinds: [30382], authors: [<one hex pubkey>] }` (src/api/strfry/negentropyAccess.js). 401 when not signed in, 403 for any other request from a signed-in person. While this instance publishes to its own relay only, a `both` sync runs `--dir down` and the answer adds `downloadOnly: true` and `note`; an `up` sync doesn't run and answers 200 `{ success: false, code: "local-only", error }` (ADR publish-switch/0002 § 3).
       requestBody:
         content:
           application/json:
@@ -4017,14 +4029,16 @@ paths:
       tags: [Strfry]
       summary: Streaming negentropy sync via SSE
       description: >-
-        Returns Server-Sent Events with progress updates. Owner, admin or a direct-local caller only (src/api/strfry/negentropyAccess.js); 401 when not signed in, 403 for any other signed-in person.
+        Returns Server-Sent Events with progress updates. Owner, admin or a direct-local caller only (src/api/strfry/negentropyAccess.js); 401 when not signed in, 403 for any other signed-in person. While this instance publishes to its own relay only, a `both` sync runs `--dir down` and its `start` event carries `downloadOnly: true` and `note`; an `up` sync does not run: the stream answers 200 with one `skipped` event whose data is `{ success: false, code: "local-only", error }`, then ends.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not allowed to run this sync
+        '409':
+          description: A sync is already running
         '200':
-          description: SSE stream
+          description: SSE stream (events start, line, done, error; or one skipped event for an upload-only sync while this instance publishes to its own relay only)
           content:
             text/event-stream:
               schema:
@@ -4731,6 +4745,62 @@ paths:
                 $ref: '#/components/schemas/SuccessResponse'
 
   # ──────────────────────────────────────────────
+  # Publish policy
+  # ──────────────────────────────────────────────
+  /api/publish-policy:
+    get:
+      tags: [Settings]
+      summary: Whether this instance publishes to outside relays (public)
+      description: >-
+        Public. Read in this order (ADR publish-switch/0001 § 1): a settings file that can't be read means local-only;
+        then the owner's switch in settings.json; then BRAINSTORM_PUBLISH_LOCAL_ONLY in the environment, then in
+        brainstorm.conf, where only the exact string "true" means local-only; otherwise publishing outside.
+      responses:
+        '200':
+          description: The policy and where it comes from
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  allowExternalPublish:
+                    type: boolean
+                  source:
+                    type: string
+                    enum: [owner, configuration, default, unreadable]
+    put:
+      tags: [Settings]
+      summary: Set whether this instance publishes to outside relays (the owner only)
+      description: >-
+        The owner and direct-local callers only; an admin gets 403 (src/middleware/routeAccess.js, owner-only). Stores
+        the choice in settings.json, where it wins over the environment and brainstorm.conf. The general settings
+        routes never write it. Answers as GET does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowExternalPublish]
+              additionalProperties: false
+              properties:
+                allowExternalPublish:
+                  type: boolean
+      responses:
+        '200':
+          description: Saved; the policy as GET now answers it
+        '400':
+          description: The body is not exactly { allowExternalPublish true or false } (code bad-request)
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in, but not the owner
+        '500':
+          description: The settings file can't be read, so nothing was changed (code settings-unreadable)
+
+  # ──────────────────────────────────────────────
   # Property
   # ──────────────────────────────────────────────
   /api/property/generate-json-schema:
@@ -5255,40 +5325,48 @@ paths:
   /api/tapestry-key/offload:
     post:
       tags: [Tapestry Key]
-      summary: Offload a single tag's inline JSON to LMDB
+      summary: Closed. It offloaded one json tag's JSON to the LMDB, and now refuses every caller
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        Closed (story tapestry-lmdb-protocol #4). This route moved one `json` tag's inline JSON out of Neo4j into the
+        Tapestry LMDB and left an `lmdb:` pointer in the tag. That can lose the content: the store is on no volume and
+        in no backup, and the node's next derive writes over the entry (BIBLE §29, "Write / derive path"). It refuses
+        the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing. Anyone else
+        is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for any other
+        signed-in person. What the offload becomes is the owner's to decide.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner or an admin
-        '200':
-          description: JSON offloaded
+        '410':
+          description: The offload is closed, for every caller (BIBLE §29). Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/tapestry-key/offload-all:
     post:
       tags: [Tapestry Key]
-      summary: Offload all inline json tags to LMDB
+      summary: Closed. It offloaded every inline json tag to the LMDB, and now refuses every caller
       description: >-
-        Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
-        other signed-in person.
+        Closed (story tapestry-lmdb-protocol #4). This route moved every inline `json` tag on the instance out of Neo4j
+        into the Tapestry LMDB and left an `lmdb:` pointer in each. That can lose the content: the store is on no
+        volume and in no backup, and a node's next derive writes over its entry (BIBLE §29, "Write / derive path"). It
+        refuses the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing.
+        Anyone else is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for
+        any other signed-in person. What the offload becomes is the owner's to decide.
       responses:
         '401':
           description: Not signed in
         '403':
           description: Signed in, but not the owner or an admin
-        '200':
-          description: All offloaded
+        '410':
+          description: The offload is closed, for every caller (BIBLE §29). Nothing changes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessResponse'
+                $ref: '#/components/schemas/ErrorResponse'
 
   /api/tapestry-key/derive-status:
     get:
@@ -5917,6 +5995,8 @@ paths:
       description: >-
         Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in, 403 for any
         other signed-in person.
+        The answer carries `localOnly`. While this instance publishes to its own relay only, the event goes to
+        BRAINSTORM_RELAY_URL alone (nowhere without one), and the answer adds `note` saying so (ADR publish-switch/0002 § 4).
       responses:
         '401':
           description: Not signed in
@@ -6507,6 +6587,44 @@ paths:
   # ──────────────────────────────────────────────
   # Calculation History
   # ──────────────────────────────────────────────
+  /api/concept-graph/concept-headers:
+    get:
+      tags: [Neo4j]
+      summary: Every concept header in the graph, with its JSON
+      description: >-
+        Public: anyone may call it. Returns every ConceptHeader node the graph holds as
+        `{ handle, name, json }`, whether or not a nostr event stands behind it. `json` is the
+        header's JSON, read inline or from the Tapestry LMDB store, and is `null` when the header
+        has none or it does not parse. The Tapestries concept picker reads its options from here
+        (ADR tapestries/0008).
+      responses:
+        '200':
+          description: The concept headers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  headers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        handle:
+                          type: string
+                          description: The header's uuid handle, `39998:<pubkey>:<d-tag>`
+                        name:
+                          type: string
+                        json:
+                          type: object
+                          nullable: true
+        '500':
+          description: The graph could not be read
+
   /api/calculation-history/hops:
     get:
       tags: [Algos]

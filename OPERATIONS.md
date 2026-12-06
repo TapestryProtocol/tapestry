@@ -423,12 +423,12 @@ Universal credits and contributor list lives in [BIBLE.md §20 "People"](./BIBLE
 
 ### 9.0. Publish policy — external-publish guard (`BRAINSTORM_PUBLISH_LOCAL_ONLY`)
 
-The app publishes signed events to public relays by default. A per-deployment opt-in guard (event-tagging ADR 0002) can force **local-relay-only** publishing:
+The app publishes signed events to public relays by default. The owner can keep a deployment on its own relay with the **"Publish to outside relays"** switch on **Settings → Relays** (publish-switch ADR 0001, after event-tagging ADR 0002):
 
-- **Default (flag unset): publishes externally — unchanged.** Production, staging, and every sandbox keep working with no action. There is **no migration**; you do not need to set anything to preserve current behaviour.
-- **`BRAINSTORM_PUBLISH_LOCAL_ONLY=true`** (in a deployment's `brainstorm.conf`, or the container env): every publish path stays on that deployment's local strfry — nothing reaches public relays. Use only for a deployment you deliberately want isolated.
-- **Check a deployment's posture:** `curl -s <host>/api/publish-policy` → `allowExternalPublish:false` means the guard is on.
-- The guard is **client-side and fail-open** (an unreadable policy publishes externally), so it is a convenience/safety switch, not a hard egress control. Local-dev usage and the full reference live in [docs/CONFIGURATION.md → Publish policy](./docs/CONFIGURATION.md#publish-policy-external-publish-guard).
+- **Default (nothing set): publishes externally.** There is **no migration**; existing deployments keep their behaviour.
+- **The switch wins.** It is stored in `settings.json` on the data volume (`publishPolicy.allowExternalPublish`). Once the owner has used it, `BRAINSTORM_PUBLISH_LOCAL_ONLY` (container env, or the deployment's `brainstorm.conf`) no longer decides anything there; the variable is only the starting point for an instance whose switch was never used.
+- **Check a deployment's posture:** `curl -s <host>/api/publish-policy` → `allowExternalPublish:false` means local only; `source` says what decided it (`owner`, `configuration`, `default`, or `unreadable` for a broken `settings.json`, which keeps everything local).
+- The browser asks before every publish and **fails closed**: an unreadable policy keeps the event local. Server publishers (the Assistant's publishes, DList curation, `export nostr`) ask the same reader. The strfry router's streams and the negentropy syncs obey it too (uploads run download-only while local-only; saved directions are kept), and the legacy kind-10040 routes send to the own relay only. A few unused leftovers listed in CONFIGURATION still don't ask, so treat it as the instance's publish policy rather than a network egress firewall. Full reference: [docs/CONFIGURATION.md → Publish policy](./docs/CONFIGURATION.md#publish-policy-external-publish-guard).
 
 ### 9.1. `gh` CLI defaults to the upstream fork
 
@@ -1298,7 +1298,7 @@ Each job that reads a deploy secret names a GitHub environment, with an `environ
 | `staging` | `DEPLOY_*_STAGING` | `deploy-staging.yml` | `staging` |
 | `tags` | `DEPLOY_*_TAGS` | `deploy-tags.yml` | `feat/tags` |
 | `magic-carpet` | `DEPLOY_*_MAGIC_CARPET` | `deploy-magic-carpet.yml` | `feature-magic-carpet` |
-| `ninja` | `DEPLOY_*_NINJA` | `publish-image.yml` | `staging`, and `main` when run by hand |
+| `ninja` | `DEPLOY_*_NINJA` | `publish-image.yml`, only its `roll` job, which runs only when started by hand (the droplet's timer rolls the brains each night) | `staging` and `main` |
 
 **A deploy target's `DEPLOY_` secrets belong in its environment, limited to its deploy branch.** GitHub gives a repository-level secret to any workflow that names it, on any branch. It gives an environment's secrets only to a job that names the environment, and only from the branches the environment allows (Settings → Environments → the environment → Deployment branches and tags → Selected branches and tags). A branch limit is as strong as the rules on the branch it allows: whoever may push to that branch can change the workflow that runs there. [§4](#4-branch-protection-rulesets) describes the rulesets, and the live settings are what count. An environment can also ask for an approval before each run (Required reviewers), which suits `tapestry`. A run then waits for that approval, and `/cycle-staging` and `/cycle-prod` wait with it.
 

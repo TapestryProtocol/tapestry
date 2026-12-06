@@ -512,7 +512,6 @@ function TapestryKeyStatus() {
   const [status, setStatus] = useState(null);
   const [offloadStatus, setOffloadStatus] = useState(null);
   const [initializing, setInitializing] = useState(false);
-  const [offloading, setOffloading] = useState(false);
   const [derivingAll, setDerivingAll] = useState(false);
   const [deriveResult, setDeriveResult] = useState(null);
   const [error, setError] = useState(null);
@@ -556,25 +555,6 @@ function TapestryKeyStatus() {
     }
   }
 
-  async function handleOffloadAll() {
-    if (!confirm(`Offload ${offloadStatus.inline} inline JSON tag(s) to LMDB?`)) return;
-    setOffloading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/tapestry-key/offload-all', { method: 'POST' });
-      const data = await res.json();
-      if (data.success) {
-        await fetchStatus();
-      } else {
-        setError(data.error);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setOffloading(false);
-    }
-  }
-
   async function handleDeriveAll() {
     if (!confirm(`Derive tapestryJSON for all nodes? This may take a moment.`)) return;
     setDerivingAll(true);
@@ -612,7 +592,7 @@ function TapestryKeyStatus() {
 
   const { initialized, uninitialized, total, lmdb } = status;
   const keysAllGood = uninitialized === 0;
-  const hasInlineTags = offloadStatus && offloadStatus.inline > 0;
+  const hasOffloadedTags = offloadStatus && offloadStatus.offloaded > 0;
 
   return (
     <div className="dashboard-card">
@@ -669,7 +649,8 @@ function TapestryKeyStatus() {
         </div>
       )}
 
-      {/* Offload row */}
+      {/* JSON tags: inline in Neo4j is where they belong; offloaded to the LMDB, they can be lost (BIBLE §29).
+          The offload is closed (story tapestry-lmdb-protocol #4), so this row only counts. */}
       {offloadStatus && offloadStatus.total > 0 && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -677,31 +658,24 @@ function TapestryKeyStatus() {
           borderTop: '1px solid var(--border, #333)',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '1.5rem' }}>{hasInlineTags ? '🟡' : '🟢'}</span>
+            <span style={{ fontSize: '1.5rem' }}>{hasOffloadedTags ? '🟡' : '🟢'}</span>
             <div>
-              <div style={{ fontWeight: 600, color: hasInlineTags ? '#f59e0b' : '#22c55e' }}>
-                {hasInlineTags
-                  ? `${offloadStatus.inline} of ${offloadStatus.total} JSON tags still inline in Neo4j`
-                  : `All ${offloadStatus.total} JSON tags offloaded to LMDB`
+              <div style={{ fontWeight: 600, color: hasOffloadedTags ? '#f59e0b' : '#22c55e' }}>
+                {!hasOffloadedTags
+                  ? `All ${offloadStatus.total} JSON tags are inline in Neo4j`
+                  : offloadStatus.inline > 0
+                    ? `${offloadStatus.offloaded} of ${offloadStatus.total} JSON tags are offloaded: their JSON is in the LMDB, not in Neo4j`
+                    : `All ${offloadStatus.total} JSON tags are offloaded: their JSON is in the LMDB, not in Neo4j`
                 }
               </div>
-              {offloadStatus.offloaded > 0 && (
+              {hasOffloadedTags && (
                 <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: '0.25rem' }}>
-                  {offloadStatus.offloaded} already offloaded
+                  A backup doesn't carry the LMDB, so it doesn't hold their JSON.
+                  {offloadStatus.inline > 0 && ` The other ${offloadStatus.inline} are inline in Neo4j.`}
                 </div>
               )}
             </div>
           </div>
-          {hasInlineTags && isOwner && keysAllGood && (
-            <button
-              className="btn btn-primary"
-              onClick={handleOffloadAll}
-              disabled={offloading}
-              style={{ whiteSpace: 'nowrap' }}
-            >
-              {offloading ? 'Offloading…' : `Offload ${offloadStatus.inline} tags`}
-            </button>
-          )}
         </div>
       )}
 

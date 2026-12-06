@@ -2237,6 +2237,8 @@ Filed from the 2026-08-18 harness review (four-analyst corpus study; findings do
 
 ## 2026-09-07 — Operator-controllable publish policy (external fan-out on/off)
 
+**PICKED UP** 2026-12-02 → `stories/done/publish-switch/1-owner-publish-switch.md` and `2-router-and-syncs-obey.md` (book `audits/publish-switch/`, Loom G6.7). Questions 1–4 are answered by ADR `publish-switch/0001`; question 5 is OPEN.md row 191.
+
 **Raw request (operator, at the treasure-map-user-assistant close):** "there are situations where
 I would like the ability to create something locally and have it show up on public relays… My
 idea is to have a setting somewhere where Vinney and I could turn this behaviour on and off."
@@ -3127,3 +3129,22 @@ call.
 - whether a cut-off restore needs more than a wait, such as a check at startup.
 
 **Classification:** bug, Standard; all phases. Not on Loom.
+
+## 2026-12-06 — The app's "New tapestry" writes a tapestry's `wordTypes` as `["word"]`, so every tapestry it makes breaks rule 12 and fails the graph concept's schema (bug)
+
+**Raw request:** none as such. It came up on david.tapestry.ninja (2026-12-06) when an admin agent tried to add firmware concepts to the owner's "firmware" tapestry through `graph update-node`. The owner chose, at the planning of `graph-operations-first-slice` #54, to keep this out of that story ("Separate story").
+
+**What was found:**
+
+- **The builder writes one word type.** `buildTapestryDraft` writes `word.wordTypes` as `["word"]` (`ui/src/pages/tapestries/tapestryDraft.mjs:57`, unchanged on staging `cef794ba`). A tapestry is an element of tapestry and of graph, so rule 12 (`word-types-hold-concept-keys`) names each one twice.
+- **It then fails the graph concept's schema,** which requires `graph` in an element's `wordTypes`. `graph update-node` judges the JSON as the call would leave it, so it refuses any change to such a tapestry's graph section, where its members are listed.
+- **On david.tapestry.ninja** three tapestries made in the app are named: "firmware", "tapestry protocol" and "test ontology". The three made another way aren't.
+- **The add and remove builders pass the word block through,** so an existing tapestry stays as it was (their own comment: they "never retrofit legacy word-less letters").
+- **Existing tapestries** get their keys from `graph-operations-first-slice` #54's repair, once it ships. This entry is about new ones.
+
+**Likely shape.** Decisions, none settled:
+
+- which word types a new tapestry's letter carries (at least `tapestry` and `graph`), and whether the add and remove builders mend an existing letter's list when they republish it;
+- whether the app should make a tapestry through `graph create-element` instead of building the letter itself.
+
+**Classification:** bug, Standard; all phases. It changes the letter the app signs. Not on Loom.

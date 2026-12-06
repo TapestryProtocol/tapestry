@@ -69,13 +69,15 @@ module.exports = {
     if (await S.isLinked(read, parent, set)) return { data: { link, outcome: 'already-linked' }, changes: [] };
     const before = await S.firmwarePrunes(read, { parent, set });
     const { PROP } = S.aliases();
-    const { counters } = await ctx.tx.run(
+    const { counters, rows } = await ctx.tx.run(
       `MATCH (a:TapestryNode {tapestryKey: $from}) WHERE NOT a:GraphChange
        MATCH (b:TapestryNode {tapestryKey: $to}) WHERE NOT b:GraphChange
        MERGE (a)-[r:\`${PROP}\`]->(b)
        RETURN count(r) AS n`,
       { from: parent, to: set },
     );
+    // It made none and found none: another write deleted a node since it was found.
+    if (!counters.relationshipsCreated) await N.requireLink(ctx.tx, rows, [['set', set], ['parent', parent]]);
     // A repeat that raced this call made it first.
     if (!counters.relationshipsCreated) return { data: { link, outcome: 'already-linked' }, changes: [] };
     const rule = findRule(RULE);

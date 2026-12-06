@@ -22,7 +22,7 @@ These are the answers to the questions the design left open, read from the code 
 | Does the entrypoint size memory from the host? | Yes, from `/proc/meminfo`, unless `BRAINSTORM_NEO4J_*` is set. | The template sets all three. The entrypoint now also honours a container memory limit. |
 | Do new brains start blank? | Router presets are all off, but first boot ran an old config with live streams until the app replaced it. | First boot now starts the router idle. |
 | Does signing in bring anything in? | It did. The home page is the search page, and it downloaded a person's whole set of scores (kind 30382, 160,359 events on one instance) when the brain had none. The settings page did too. Those scores fill the search index, which brains do not run. | Both pages now check for a search index first. The button on the settings page still fetches them on request. |
-| Do new brains publish outside? | By default the UI publishes to public relays too. | The template sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true`. |
+| Do new brains publish outside? | By default the UI publishes to public relays too. | The launcher sets `BRAINSTORM_PUBLISH_LOCAL_ONLY=true` unless the launch ticks "Publish to outside relays". That is the brain's **starting** setting: once its owner uses the switch on Settings → Relays, the switch (in `settings.json` on the data volume) wins (publish-switch ADR 0001). A brain keeps the variable, a hand edit to its `.env` included, through rolls, restores, Retry and Start fresh (brains-launcher ADR 0002). |
 | Do added admins survive a roll? | Yes. They are in `settings.json` on the data volume, and `ADMIN_PUBKEYS` is only the fallback. | None. |
 
 ## Run one brain yourself
@@ -162,8 +162,10 @@ cp deploy/host/launcher-reap.service deploy/host/launcher-reap.timer /etc/system
 systemctl daemon-reload && systemctl enable --now launcher-reap.timer
 ```
 
-Check that `https://tapestry.ninja` loads with a valid certificate. Then run the publish workflow so the images land on
-GHCR, and check that `docker pull ghcr.io/tapestryprotocol/tapestry:dogfood` works from the droplet.
+Check that `https://tapestry.ninja` loads with a valid certificate. Then run the publish workflow by hand on `staging`
+(`gh workflow run publish-image.yml --ref staging`). It pushes the images to GHCR, then installs the nightly roll's timer
+and rolls. Check that `docker pull ghcr.io/tapestryprotocol/tapestry:dogfood` works from the droplet, and that
+`systemctl list-timers brains-roll.timer` shows the next 04:00 New York time.
 
 The first run's last step fails at the pull if the packages are still private, and running the job again after the
 change below is all it needs.
@@ -189,10 +191,11 @@ Then run the checks under Tests.
 
 | To | Do |
 |---|---|
-| See what is there | The page, or `docker exec edge-launcher node cli.js list` |
+| See what is there | The page, or `docker exec edge-launcher node cli.js list`, whose last two columns are each brain's build (its commit) and when it moved onto it. An owner sees the same under "Details and log". |
 | Add or remove a person | Edit `/opt/launcher/config/allowlist.json`, then `docker exec edge-launcher kill -HUP 1` |
 | Add an agent as an admin | The owner signs in on their brain, then opens `<slug>.tapestry.ninja/pages/manage/manage-administrators.html`. An admin cannot publish as the Assistant: only the owner's own session can. |
-| Update every brain | Push to `staging`. The publish workflow runs when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`). Docs, tests, records and tooling don't run it, and a brain whose image hasn't changed isn't restarted. A push to `main` doesn't run it. To roll again without a push, run it by hand on `staging` (`gh workflow run publish-image.yml --ref staging`). Running it by hand on `main` tries `main`'s build until the next push to `staging`. By hand on the box: `docker exec edge-launcher node cli.js roll dogfood`. Each brain is down for a minute or two in its turn. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one moves every brain back to old code. |
+| Update every brain | Push to `staging`. The publish workflow builds and publishes the images when the push changes something a brain runs or serves (the `paths` list in `publish-image.yml`: code, the UI, firmware, the images' files, `deploy/`), and stops there. Docs, tests, records and tooling don't run it, and neither does a push to `main`. Every night at 04:00 New York time, `brains-roll.timer` runs `deploy/host/roll-brains.sh staging`, which brings the checkout and the launcher up to date, then moves the brains onto the newest images one at a time. A brain whose image hasn't changed isn't restarted, so a night with nothing new restarts nothing; a brain that is restarted is down for a minute or two in its turn. For an urgent fix, run the workflow by hand on `staging` (`gh workflow run publish-image.yml --ref staging`): it builds, then rolls at once through the same script. Running it by hand on `main` tries `main`'s build until the first night after the next push to `staging`. On the box, `systemctl start brains-roll` rolls what is already published. Only ever re-run the newest workflow run: a re-run builds its original commit, so an older one puts old code on `dogfood` for the next roll. |
+| See when the brains next roll, and how the last roll went | `systemctl list-timers brains-roll.timer`, and `journalctl -u brains-roll --since yesterday`, where each brain's line says `restarted on <commit>` or `already on <commit>, not restarted`. |
 | Change the Caddyfile | Pull, then `docker compose -f deploy/edge/docker-compose.yml restart caddy`. A roll does not reload it. |
 | Find out why a brain failed | The page's "Details and log", or `/opt/brains/<slug>/create.log`, `docker compose -p brain-<slug> ps`, `docker logs brain-<slug>-tapestry`, `docker logs edge-launcher` |
 | Delete a brain's data now | Destroy it, then "Start fresh" on the page, which also launches it again. The reaper deletes the rest daily at 04:00 UTC, 7 days after destroy. |
@@ -212,6 +215,9 @@ After a reboot nothing needs doing: brains restart on their own, and the launche
 - **With the launcher down, brains can stop answering.** Caddy asks it before loading a brain's certificate, so after Caddy
   restarts, a brain gets a TLS error until the launcher is back. The brains themselves keep running.
 - **There are no backups** unless the droplet's snapshots are on. There is no monitoring: the page is the dashboard.
+- **A failed night sends no email.** The roll stops at the brain that did not come back, which the page shows as `failed`,
+  and leaves the brains after it on their old build. `journalctl -u brains-roll` has the night's output. Fix the cause,
+  then roll again by hand.
 
 ## Tests
 
@@ -226,6 +232,10 @@ Also on the droplet: roll with three brains; roll with one broken on purpose (a 
 should stop there, mark it `failed` and leave the rest alone; reboot, after which every brain should answer within five
 minutes; and `curl -I https://www.tapestry.ninja/`, which should answer 301 with a valid certificate. All passed on
 2026-11-04: the reboot took 100 seconds, and a roll across three brains about a minute each.
+
+For the nightly roll (brains-launcher ADR 0001, amendment 3), once the first hand run has installed the timer:
+`systemctl list-timers brains-roll.timer` should show the next 04:00 New York time, and `systemctl start brains-roll` with
+nothing new published should print `not restarted` for every brain and leave their uptimes as they were.
 
 ## Memory
 

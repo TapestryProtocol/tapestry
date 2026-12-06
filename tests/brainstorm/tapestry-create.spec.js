@@ -72,6 +72,12 @@ test.describe('Create a Tapestry (tapestries #3)', () => {
     await page.route('**/api/profiles**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, profiles: {} }) }));
 
     // Concept picker: kind-39998 scan → concept headers. Other scans → empty.
+    // The graph reads (tapestries #8, ADR tapestries/0008) answer empty here, so this spec's concepts
+    // and imports come from its relay mocks alone, whatever graph the server under test holds.
+    await page.route('**/api/concept-graph/**', (g) => g.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(g.request().url().includes('concept-headers') ? { success: true, count: 0, headers: [] } : { success: true, found: false, nodes: {} }),
+    }));
     await page.route('**/api/strfry/scan**', (r) => {
       const raw = r.request().url();
       const is39998 = /%2239998%22|kinds%22%3A%5B39998|39998/.test(raw);

@@ -136,7 +136,9 @@ const REAL = [
   // the three ADRs (story 42, AC5).
   {
     number: 7, name: 'element-fits-schema', title: 'Element Fits Schema', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0020, ADR graph-operations-first-slice/0020a and ADR graph-operations-first-slice/0042',
+    // Story dlist-watchlist #1 adds its ADR, which lets add-to-concept tolerate a misfit (ADR dlist-watchlist/0001 Decision 9),
+    // and story #2 its, which lets update-node tolerate one too (ADR dlist-watchlist/0002 Decision 11).
+    source: 'ADR graph-operations-first-slice/0020, ADR graph-operations-first-slice/0020a, ADR graph-operations-first-slice/0042, ADR dlist-watchlist/0001 and ADR dlist-watchlist/0002',
     description: "A node's fully realized tapestryJson fits the JSON schema of each concept it is an element of.",
   },
   // Rule 8, joined with story graph-operations-first-slice #22 (ADR graph-operations-first-slice/0022 Decision 12). Its
@@ -158,7 +160,9 @@ const REAL = [
   // its first sentence is one.
   {
     number: 10, name: 'enumerated-value-allowed', title: 'Enumerated Value Allowed', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0019',
+    // Stories dlist-watchlist #1 and #2 add their ADRs, as for rule 7 (ADR dlist-watchlist/0001 Decision 9, ADR
+    // dlist-watchlist/0002 Decision 11).
+    source: 'ADR graph-operations-first-slice/0019, ADR dlist-watchlist/0001 and ADR dlist-watchlist/0002',
     description: /^[A-Z][\s\S]*\S$/,
   },
   // Rule 11, joined with story graph-operations-first-slice #45 (ADR graph-operations-first-slice/0045 Decision 13): its
@@ -171,10 +175,11 @@ const REAL = [
   },
   // Rule 12, joined with story graph-operations-first-slice #47 (ADR graph-operations-first-slice/0047 Decision 7): its
   // number, name, code file, status and source are the ADR's; the words of its Says are the rulebook's, so only that
-  // its first sentence is one.
+  // its first sentence is one. Its source adds its repair's ADR (story #54, ADR graph-operations-first-slice/0054
+  // Decision 6).
   {
     number: 12, name: 'word-types-hold-concept-keys', title: 'Word Types Hold Concept Keys', code: true, alsoSays: [],
-    source: 'ADR graph-operations-first-slice/0047',
+    source: 'ADR graph-operations-first-slice/0047 and ADR graph-operations-first-slice/0054',
     description: /^[A-Z][\s\S]*\S$/,
   },
 ];

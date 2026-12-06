@@ -61,11 +61,31 @@ function buildPreviewCommand(relay, dir, filter) {
 }
 
 /**
+ * The direction a sync runs in under the publish policy (ADR publish-switch/0002 § 3): while this instance publishes
+ * to its own relay only, `both` runs download-only and `up` doesn't run. Read on every call, so the owner's switch
+ * takes effect on the next sync.
+ * → { dir, downloadOnly, skip } — skip: nothing may run; downloadOnly: `both` was narrowed to `down`.
+ */
+function syncUnderPolicy(dir) {
+  const { isPublishLocalOnly, directionUnderPolicy } = require('../publish-policy');
+  const { dir: runDir, paused } = directionUnderPolicy(dir, isPublishLocalOnly());
+  return { dir: runDir, downloadOnly: paused && runDir === 'down', skip: runDir === null };
+}
+
+function localOnlyAnswers() {
+  const { LOCAL_ONLY_SYNC_NOTE, LOCAL_ONLY_SYNC_SKIP } = require('../publish-policy');
+  return {
+    skipBody: { success: false, code: 'local-only', error: LOCAL_ONLY_SYNC_SKIP },
+    downloadOnlyBody: { downloadOnly: true, note: LOCAL_ONLY_SYNC_NOTE },
+  };
+}
+
+/**
  * POST /api/strfry/negentropy-sync
  * Non-streaming: waits for completion and returns full output.
  */
 function handleNegentropySync(req, res) {
-  const { relay, dir = 'down', filter = {} } = req.body || {};
+  const { relay, dir: askedDir = 'down', filter = {} } = req.body || {};
 
   if (!relay || !/^wss?:\/\/.+/.test(relay)) {
     return res.json({ success: false, error: 'Invalid or missing relay URL' });
@@ -74,6 +94,11 @@ function handleNegentropySync(req, res) {
   if (activeSync) {
     return res.json({ success: false, error: 'A sync is already in progress', active: true });
   }
+
+  const policy = syncUnderPolicy(askedDir);
+  if (policy.skip) return res.json(localOnlyAnswers().skipBody);
+  const dir = policy.dir;
+  const downloadOnly = policy.downloadOnly ? localOnlyAnswers().downloadOnlyBody : {};
 
   const { cmd, args } = buildCommand(relay, dir, filter);
   const preview = buildPreviewCommand(relay, dir, filter);
@@ -123,6 +148,7 @@ function handleNegentropySync(req, res) {
       output: (stdout + stderr).trim(),
       exitCode: code,
       error: code !== 0 ? `Process exited with code ${code}` : null,
+      ...downloadOnly,
     });
   });
 
@@ -141,7 +167,7 @@ function handleNegentropySync(req, res) {
  */
 function handleNegentropySyncStream(req, res) {
   const relay = req.query.relay;
-  const dir = req.query.dir || 'down';
+  const askedDir = req.query.dir || 'down';
   let filter = {};
   try {
     filter = req.query.filter ? JSON.parse(req.query.filter) : {};
@@ -154,6 +180,17 @@ function handleNegentropySyncStream(req, res) {
   if (activeSync) {
     return res.status(409).json({ success: false, error: 'A sync is already in progress' });
   }
+
+  const policy = syncUnderPolicy(askedDir);
+  if (policy.skip) {
+    // An EventSource can't read a non-200 body, so the skip travels as one event on a 200 stream, then the stream
+    // ends (ADR publish-switch/0002 Amendment 1 item 1). Nothing spawns and the sync slot stays free.
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
+    res.write(`event: skipped\ndata: ${JSON.stringify(localOnlyAnswers().skipBody)}\n\n`);
+    return res.end();
+  }
+  const dir = policy.dir;
+  const downloadOnly = policy.downloadOnly ? localOnlyAnswers().downloadOnlyBody : {};
 
   const { cmd, args } = buildCommand(relay, dir, filter);
   const preview = buildPreviewCommand(relay, dir, filter);
@@ -169,7 +206,7 @@ function handleNegentropySyncStream(req, res) {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   }
 
-  send('start', { command: preview, startedAt: Date.now() });
+  send('start', { command: preview, startedAt: Date.now(), ...downloadOnly });
 
   const proc = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -279,7 +316,7 @@ function relayMessageOf(line) {
  * relay refuses negentropy. Lines are read whole, per stream. A repeated notice doesn't push
  * the stop back; any other line is progress and cancels it. Only the first stop is reported.
  */
-function runStrfrySync(relay, dir, filter, { timeoutMs = 600000, stallMs = null, presetName = null } = {}) {
+function runStrfrySync(relay, askedDir, filter, { timeoutMs = 600000, stallMs = null, presetName = null } = {}) {
   return new Promise((resolve, reject) => {
     if (activeSync) {
       const err = new Error('A sync is already in progress');
@@ -287,6 +324,15 @@ function runStrfrySync(relay, dir, filter, { timeoutMs = 600000, stallMs = null,
       reject(err);
       return;
     }
+
+    // While local-only (ADR publish-switch/0002 § 3): `up` doesn't run and takes no slot; `both` runs as `down`.
+    const policy = syncUnderPolicy(askedDir);
+    if (policy.skip) {
+      console.log(`[negentropy-sync] Preset ${JSON.stringify(presetName)} not run: this instance publishes to its own relay only`);
+      resolve({ skipped: 'local-only' });
+      return;
+    }
+    const dir = policy.dir;
 
     const { cmd, args } = buildCommand(relay, dir, filter);
     const preview = buildPreviewCommand(relay, dir, filter);
@@ -348,7 +394,7 @@ function runStrfrySync(relay, dir, filter, { timeoutMs = 600000, stallMs = null,
 
     proc.on('close', (code) => {
       release();
-      resolve({ exitCode: code, output, timedOut, stalled });
+      resolve({ exitCode: code, output, timedOut, stalled, ...(policy.downloadOnly ? { downloadOnly: true } : {}) });
     });
 
     proc.on('error', (err) => {

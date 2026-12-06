@@ -1,0 +1,11 @@
+[Unit]
+Description=Move the brains onto the newest published images
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tapestry/deploy/host/roll-brains.sh staging
+# A new firmware version can take each brain 15 minutes, and a roll that hangs must still end before the next night.
+TimeoutStartSec=3h

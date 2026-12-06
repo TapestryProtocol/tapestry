@@ -44,8 +44,9 @@
  * Readers: live, nodesAt, byKey, relsOf, tagsOf, tagSet, propJson, entries, installedGraphAddress (the reserved
  * 39999:<ta>:installed-firmware, Amendment 3 item 3) and oldInstalledGraphAddress, installedGraphJson, listedIn, the
  * answer's entries, counts, parts and relationship lists.
- * The store (review round 1): offloadAndDerive(state, { lmdb, offload, derive }) runs the Dashboard's offload and the
- * derive for real in a child; runSeed's and statusFirmware's lmdb option hand that store to the next child.
+ * The store (review round 1): offloadAndDerive(state, { lmdb, offload, derive }) stages what the Dashboard's offload left
+ * (the offload itself is closed: story tapestry-lmdb-protocol #4) and runs the derive for real, in a child; runSeed's and
+ * statusFirmware's lmdb option hand that store to the next child.
  */
 
 const crypto = require('crypto');
@@ -445,8 +446,9 @@ function envFor(dir, { firmwareDir = null, noAssistant = false, lmdb = null } = 
   return env;
 }
 /**
- * The Dashboard's "Offload N tags" over the json tags of the nodes `offload` names, then the derive of the nodes `derive`
- * names, run for real over `state` (test/helpers/seedFirmwareOffloadChild.js) with the store at `lmdb`:
+ * What the Dashboard's "Offload N tags" left on the json tags of the nodes `offload` names, staged (the routes refuse since
+ * story tapestry-lmdb-protocol #4), then the derive of the nodes `derive` names, run for real, over `state`
+ * (test/helpers/seedFirmwareOffloadChild.js) with the store at `lmdb`:
  * → { state, offloaded, derived: { key → the entry's data } }.
  */
 function offloadAndDerive(state, { lmdb, offload = [], derive = [] }) {

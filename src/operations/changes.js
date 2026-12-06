@@ -32,6 +32,10 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * now, whose values are the field's JSON, and a rename's was and now (story graph-operations-first-slice #21, ADR
  * graph-operations-first-slice/0021 Decision 18). A deleted node's add nodes, the other ends of its relationships, and
  * was, the node as it was (story graph-operations-first-slice #26, ADR graph-operations-first-slice/0026 Decision 12).
+ * A deleted concept's is concept-deleted, which adds node, its header, nodes, its header, core nodes and properties, name,
+ * slug, and withLinks: true when its plain links went with it; each of those nodes has a node-deleted change of its own in
+ * the same entry, with a relationship between two of them recorded once (story graph-operations-first-slice #17, ADR
+ * graph-operations-first-slice/0017 Decision 10).
  * A property's add path, the keys from its concept's section down to it, and catchUp, for a change made while the write
  * brought the concept's property nodes in line with its schema first; its was and now are { schema, required }, a
  * removed property's was the node as it was, and a schema's the two documents (story graph-operations-first-slice #18,
@@ -46,13 +50,19 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * graph-operations-first-slice/0023 Decision 13).
  * A repair's are relationship-removed, one for each link it took off, adding node (the property), concept, the rule it
  * repaired, and firmwareOverride: true when it changed a firmware concept with the override (story
- * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9).
+ * graph-operations-first-slice #45, ADR graph-operations-first-slice/0045 Decision 9); and field-changed, one for each
+ * node it gave word types, with field word.wordTypes (or word, for a word block it made), was, now and the rule (story
+ * graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 3).
  * An export's are letter-sent, one for each letter a relay accepted, or whose read-back didn't answer (unread, recorded
  * on its node only in sentIds), adding address and kind, the letter's; was and now, its { id, created_at } before and
  * after (was null for a node's first letter, and the same as now for a letter re-sent unchanged, or one the node
  * already held); relays, each relay's answer; and raced: true when the node held a newer letter another export sent,
  * or a letter no export sent, so it was left as it was (story graph-operations-first-slice #34, ADR
  * graph-operations-first-slice/0034 Decision 8, Amendment 2 item 1, Amendment 3 items 1 and 2).
+ * A misfit an add-to-concept or an update-node let through with tolerate is misfit-tolerated, one for each finding,
+ * adding node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001
+ * Decision 6; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 9). An update-node's field-changed for a node
+ * kept beside adds property, tapestryOwnSections, where the owner's section it changed is kept.
  */
 const CHANGE = Object.freeze({
   type: 'object',
@@ -68,10 +78,15 @@ const CHANGE = Object.freeze({
     field: { type: 'string', description: "The field the change is about: the field a mark is for, a concept's name, plural, slug or description, an element's field, or a property's key" },
     path: { type: 'array', items: { type: 'string' }, description: "For a property, the keys from its concept's section down to it, such as ['address', 'city']" },
     catchUp: { type: 'boolean', description: "For a property, true when the change was made while the write brought the concept's property nodes in line with its schema, before its own change; absent otherwise" },
-    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent' },
+    rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
+    problems: {
+      type: 'array',
+      description: "For a misfit tolerated, each problem as the answer's tolerated lists it: a field, and what is wrong",
+      items: { type: 'object', required: ['path', 'message'], properties: { path: { type: 'string' }, message: { type: 'string' } } },
+    },
     firmwareOverride: { type: 'boolean', description: 'For a repair, true when it changed a firmware concept with firmwareOverride; absent otherwise' },
-    property: { type: 'string', description: 'The node property a mark carries, <concept key>_<field>, such as dog_breed' },
-    nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made or renamed, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
+    property: { type: 'string', description: "The node property a mark carries, <concept key>_<field>, such as dog_breed; or, for a section's change kept beside a node, tapestryOwnSections" },
+    nodes: { type: 'array', items: { type: 'string' }, description: "The tapestryKeys of the nodes the change touched: those whose copy it set or removed, a concept's nodes it made, renamed or deleted, or, for a deleted node, the nodes at the other end of its relationships and its tags'" },
     address: { type: 'string', description: "For a letter sent, the letter's address, kind:pubkey:d-tag, which is its node's" },
     kind: { type: 'integer', description: "For a letter sent, the letter's kind" },
     relays: {
@@ -87,6 +102,7 @@ const CHANGE = Object.freeze({
         },
       },
     },
+    withLinks: { type: 'boolean', description: "For a deleted concept, true when its plain links went with it, as the call asked; absent otherwise" },
     raced: { type: 'boolean', description: "For a letter sent, true when the node held a newer letter another export sent, or a letter no export sent, so the node was left as it was; absent otherwise" },
     name: { type: 'string', description: "A concept's singular name, an element's name, or a set's, when the change made it" },
     slug: { type: 'string', description: "A concept's slug, an element's, or a set's, when the change made it" },

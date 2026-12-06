@@ -159,6 +159,7 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/calculation-history/processAllTrustMetrics': PUBLIC_READ,
   'GET /api/calculation-status': PUBLIC_READ,
   'POST /api/change-customer-status': OWNER_ACTION,
+  'GET /api/concept-graph/concept-headers': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle/core-nodes': PUBLIC_READ,
   'GET /api/concept-graph/node/:handle/neighbors': PUBLIC_READ,
@@ -360,6 +361,8 @@ const ROUTE_ACCESS = Object.freeze({
   'POST /api/publish-kind10040-event': OWNER_ACTION,
   'POST /api/publish-kind30382': OWNER_ACTION,
   'GET /api/publish-policy': PUBLIC_READ,
+  // The owner's switch for publishing to outside relays (publish-switch ADR 0001 § 2): never an admin.
+  'PUT /api/publish-policy': OWNER_ONLY_ACTION,
   'POST /api/publish-signed-kind10040': allow('signed-in',
     "Publishing a validly signed kind 10040 (any author; the handler verifies the signature and relays it as signed, principle 2); legacy customer pages."),
   'GET /api/ranking-status': PUBLIC_READ,

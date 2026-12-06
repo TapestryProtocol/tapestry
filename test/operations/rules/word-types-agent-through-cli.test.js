@@ -19,8 +19,8 @@
  *
  *   XW1 the agent makes teapot, and a check of teapot names none of its core nodes (its JSON schema holds
  *       validationTool); it makes Brown Betty; with teapot's key taken out of Brown Betty's wordTypes, a check of the
- *       graph names Brown Betty for teapot; repair over teapot leaves it, with the way on, and records nothing; with the
- *       key back, a check of Brown Betty names nothing
+ *       graph names Brown Betty for teapot; repair over teapot gives it the key back, recorded as the agent's (story #54,
+ *       ADR 0054), and a check of Brown Betty then names nothing
  */
 
 const fs = require('fs');
@@ -125,7 +125,7 @@ function editWordTypes(file, key, fn) {
   G.writeState(file, s);
 }
 
-test('XW1 [AC4, AC6]: the agent checks a new concept and finds nothing; finds an element made to lack its key; repair leaves it; with the key back, nothing', async () => {
+test('XW1 [AC4, AC6; story #54 AC6]: the agent checks a new concept and finds nothing; finds an element made to lack its key; repair gives it back; then nothing', async () => {
   const owner = makeKey();
   const admin = makeKey();
   const file = await seedFile();
@@ -165,13 +165,12 @@ test('XW1 [AC4, AC6]: the agent checks a new concept and finds nothing; finds an
 
   const repaired = await cli(['rules', 'repair', '--rule', RULE, '--scope', teapot], env);
   const rp = json(repaired.stdout);
-  assert(repaired.code === 0 && rp && rp.data.outcome === 'left' && rp.data.change === null && rp.data.left.some((x) => x.id === mineOf(l.data)[0].id && x.wayOn),
-    `repair over teapot leaves Brown Betty's finding, with the way on, and records nothing; ${said(repaired)}`);
+  assert(repaired.code === 0 && rp && rp.data.outcome === 'repaired' && rp.data.fixed.some((x) => x.id === mineOf(l.data)[0].id && x.key === 'teapot') && rp.data.change && rp.data.change.by.role === 'admin',
+    `repair over teapot gives Brown Betty teapot's key back, recorded as the agent's, an admin's (story #54); ${said(repaired)}`);
 
-  editWordTypes(file, betty, (wt) => [...wt, 'teapot']);
   const back = await cli(['rules', 'check', '--scope', betty, '--rules', RULE], env);
   const bk = json(back.stdout);
-  assert(back.code === 0 && bk && bk.data.found === 0 && bk.data.judged === 1, `with the key back, a check of Brown Betty judges it and names nothing; ${said(back)}`);
+  assert(back.code === 0 && bk && bk.data.found === 0 && bk.data.judged === 1, `after the repair, a check of Brown Betty judges it and names nothing; ${said(back)}`);
 });
 
 async function runAll() {

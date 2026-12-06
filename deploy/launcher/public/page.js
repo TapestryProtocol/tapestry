@@ -73,6 +73,8 @@
   function detailPanel(d) {
     const rows = [
       ['Image', d.imageTag],
+      ['Build', d.build ? d.build.slice(0, 9) : 'Not recorded yet'],
+      ['On it since', d.updatedAt ? new Date(d.updatedAt).toLocaleString() : 'Not recorded yet'],
       ['Neo4j', d.url ? `${d.url}/browser/` : ''],
       ['Neo4j connect URL', d.url ? `bolt+s://${new URL(d.url).host}:443` : ''],
       ['Neo4j user', 'neo4j'],
@@ -205,15 +207,17 @@
   $('launch').addEventListener('submit', async (e) => {
     e.preventDefault();
     const slug = $('slug').value.trim();
+    const publishOutside = $('publish-outside').checked;
     const submit = e.target.querySelector('button');
     submit.disabled = true;
     try {
-      const { status, json } = await signedFetch('POST', '/api/brains', { slug });
+      const { status, json } = await signedFetch('POST', '/api/brains', { slug, publishOutside });
       if (status >= 400) {
         $('launch-error').textContent = json.message || 'That did not work.';
       } else {
         $('launch-error').textContent = '';
         $('slug').value = '';
+        $('publish-outside').checked = false;
         await refresh();
       }
     } catch {

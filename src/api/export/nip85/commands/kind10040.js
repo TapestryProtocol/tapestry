@@ -8,6 +8,12 @@ const { execFile } = require('child_process');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const { getConfigFromFile } = require('../../../../utils/config');
+const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../../../publish-policy');
+
+/** What the answer says about where the event goes (ADR publish-switch/0002 § 4): read once, when the request arrives. */
+function localOnlyFields() {
+    return isPublishLocalOnly() ? { localOnly: true, note: LOCAL_ONLY_10040_NOTE } : { localOnly: false };
+}
 
 /**
  * Create Kind 10040 events
@@ -220,7 +226,8 @@ function handlePublishKind10040(req, res) {
         // Return success response
         res.json({
             success: true,
-            message: 'Kind 10040 event published. The process will continue in the background.'
+            message: 'Kind 10040 event published. The process will continue in the background.',
+            ...localOnlyFields()
         });
     } catch (error) {
         console.error('Error publishing kind 10040 event:', error);

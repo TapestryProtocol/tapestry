@@ -101,3 +101,15 @@ test('the password is 32 hex characters and differs between renders', () => {
 test('a given password is kept, so an update does not change it', () => {
   assert.equal(parseEnv(render({ neo4jPassword: 'keep-me' }).envText).NEO4J_PASSWORD, 'keep-me');
 });
+
+// brains-launcher #2 (Loom G6.6): the brain's .env holds its publish setting (ADR brains-launcher/0002).
+
+test('#2: the publish setting is written as the raw string it is given', () => {
+  assert.equal(parseEnv(render({ publishLocalOnly: 'false' }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'false');
+  assert.equal(parseEnv(render({ publishLocalOnly: 'TRUE' }).envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'TRUE',
+    'an odd value is carried over as it is, so the brain reads after what it read before');
+});
+
+test('#2: with no publish setting given, a brain is local-only', () => {
+  assert.equal(parseEnv(render().envText).BRAINSTORM_PUBLISH_LOCAL_ONLY, 'true');
+});

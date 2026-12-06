@@ -16,3 +16,5 @@ it cost an amendment and a Tester round (ADR 0002 Amendment 2 item 1).
 
 **Pointer:** `engineering-team/reviews/assistant-duty-menu/2-your-assistant-publishes-its-duty-menu.md` (Harness
 friction); ADR assistant-duty-menu/0002 Amendment 2.
+
+**Seen again 2026-12-03 (tapestries #8):** ADR `tapestries/0008` added `GET /api/concept-graph/concept-headers` and its implementation notes named neither the `src/middleware/routeAccess.js` entry nor the `src/api/openapi.yaml` entry. Test Design caught it: the story's live test failed instead of skipping, because the local stack answers 401 for a route the table does not know. The ADR was amended there ("Added at Test Design") and two tests pin both entries. Detail: `engineering-team/audits/graph-only-concepts-in-tapestries/audit.md` §7.

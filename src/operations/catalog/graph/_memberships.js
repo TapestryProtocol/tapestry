@@ -38,7 +38,9 @@
  *   NODE, CONCEPT_KEYS, LETTERS          the answers' schemas
  *   the refusals the two operations declare, and their words (Decision 17), each operation's own not-installed and
  *   no-superset among them (Amendment 2, item 7); say.memberMisfit, what add-to-concept adds to a member's misfit
- *   (Amendment 4, item 1)
+ *   (Amendment 4, item 1); say.tolerateWayOn and say.toleratedNote, its words for tolerate (ADR dlist-watchlist/0001
+ *   Decisions 4 and 5); say.keptBeside, the note's sentence for a node kept beside, which graph update-node says too
+ *   (ADR dlist-watchlist/0002 Decision 7)
  *
  * Like _nodes.js, it opens nothing when it loads: firmware, the assistant's key and the store are required when first
  * called. It never signs, publishes or reads a key.
@@ -65,7 +67,7 @@ const MADE_ELSEWHERE_NODE = "A node whose memberships another operation looks af
 const MADE_ELSEWHERE_MEMBER = "A node whose memberships another operation looks after, by its concepts or its role labels: a core node (graph create-concept, which wires a concept's core nodes when it makes the concept), a JSON schema (graph set-schema, A10.18), a property (graph update-property, A10.18), a set or a superset (graph link-set and unlink-set) or a graph rule (the rulebook); the refusal names the operation. A concept header isn't one of them: it is taken as the node";
 const MADE_ELSEWHERE_ADD = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept whose elements another operation makes, with wiring a node added here would lack: the concept-header concept and the seven core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook)` });
 const MADE_ELSEWHERE_REMOVE = Object.freeze({ code: 'made-elsewhere', status: 409, when: MADE_ELSEWHERE_NODE });
-const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept, A10.17, to come), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
+const MADE_ELSEWHERE_FROM_CONCEPT = Object.freeze({ code: 'made-elsewhere', status: 409, when: `${MADE_ELSEWHERE_MEMBER}. Also a concept header taken out of a concept whose elements another operation makes: the concept-header concept, which a header leaves only with its concept (graph delete-concept), and the core-node concepts (graph create-concept), set (graph create-set), property (graph add-property) and graph rule (the rulebook); the refusal names concept` });
 const UNREADABLE_JSON = Object.freeze({ code: 'unreadable-json', status: 409, when: "A node whose JSON can't be read: json tags that differ, JSON that doesn't parse, an LMDB entry that is missing, JSON that isn't an object, or sections kept beside another author's letter (tapestryOwnSections) that aren't JSON of an object; nothing could be checked or changed" });
 const NAME_IN_USE = Object.freeze({ code: 'name-in-use', status: 409, when: "A node whose author is one of the instance's own keys, added to a concept where another of the instance's own elements, its assistant's or its owner's, has the node's name, without regard to case, or sits at the address the name gives: the element create-element would answer for the name; the refusal names it" });
 const FIRMWARE_MEMBERSHIP = Object.freeze({ code: 'firmware-membership', status: 409, when: "A membership firmware's definition makes, by an element file or a concept manifest's HAS_ELEMENT, which a firmware reinstall would make again: it changes through lifecycle seed-firmware (A10.37); the refusal names the part of the definition" });
@@ -113,7 +115,7 @@ const say = {
    * operation's.
    */
   madeElsewhereFromConcept(concept, { slug, operation }) {
-    if (slug === 'concept-header') return `A concept header is an element of ${X.conceptLabel(concept)} for as long as its concept exists: it leaves it only when its concept is deleted (graph delete-concept, A10.17, to come). Nothing changed.`;
+    if (slug === 'concept-header') return `A concept header is an element of ${X.conceptLabel(concept)} for as long as its concept exists: it leaves it only when its concept is deleted (graph delete-concept). Nothing changed.`;
     if (slug === 'graph-rule') return `The elements of ${X.conceptLabel(concept)} are the graph's rules, made from the rulebook and installed by firmware: no concept header is taken out of it here. Nothing changed.`;
     return `The elements of ${X.conceptLabel(concept)} are made by ${operation}, with the wiring each one needs: no concept header is taken out of it here. Nothing changed.`;
   },
@@ -156,6 +158,28 @@ const say = {
     if (joining.length < 2) return `${unwritten} To go on, add the node to ${X.conceptLabel(joining[0])}, which the set joins, with graph add-to-concept, concept ${joining[0].key} and set ${set}: that judges its own section, and ${then}`;
     const each = joining.map((h) => `${X.conceptLabel(h)} with concept ${h.key}`);
     return `${unwritten} To go on, add the node to each concept the set joins with graph add-to-concept and set ${set}: ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}. Each judges its own section, and ${then}`;
+  },
+  // ADR dlist-watchlist/0001 Decision 4: the way on that ends the two refusals tolerate would let through.
+  tolerateWayOn() {
+    return 'The same call with tolerate: true adds the node anyway and records every problem in its change entry.';
+  },
+  /**
+   * ADR dlist-watchlist/0001 Decision 5: the note's sentence for a call that tolerated a misfit. `concepts` is one
+   * concept's header, or several (graph update-node's rename can leave several sections not fitting; ADR
+   * dlist-watchlist/0002 Decision 7); `verb` is what the call did, added or saved.
+   */
+  toleratedNote(concepts, verb = 'added') {
+    const list = [].concat(concepts);
+    const names = list.map((c) => X.conceptLabel(c));
+    const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} expect` : `${names[0]} expects`;
+    return `It was ${verb} with tolerate: its JSON doesn't fit what ${what}, as tolerated lists, and graph history with node ${list.map((c) => c.key).join(' or node ')} finds this change entry.`;
+  },
+  /**
+   * The note's sentence for a node kept beside (ADR 0022 Decision 13): its own JSON, its letter's or firmware's file's,
+   * is left as it is. graph add-to-concept and graph update-node both say it (ADR dlist-watchlist/0002 Decision 7).
+   */
+  keptBeside(facts) {
+    return `The node's own JSON${facts.hasLetter ? `, its letter ${facts.uuid},` : ''} is left as it is: this instance's section is kept beside it, in its tapestryOwnSections property.`;
   },
 };
 

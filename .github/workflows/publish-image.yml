@@ -1,12 +1,16 @@
 name: Publish brain images
 
-# Builds the images brains run, then moves every brain on tapestry.ninja onto them, one at a time. See deploy/RUNBOOK.md.
+# Builds the images brains run and pushes them to GHCR as dogfood and by commit. See deploy/RUNBOOK.md.
+# The brains follow staging (brains-launcher ADR 0001, amendments 1 to 3). A push to staging runs it only when the push
+# changes something a brain runs or serves, the paths below, and the run builds and publishes and reaches nothing on the
+# droplet. Docs, tests, records and tooling don't run it. A push to main doesn't, so promoting staging never publishes an
+# older build for the brains.
+# The brains move onto the newest images once a night: deploy/host/brains-roll.timer on the droplet runs
+# deploy/host/roll-brains.sh staging at 04:00 New York time, and a brain whose image hasn't changed isn't restarted.
+# Run by hand, for an urgent fix, it builds and then rolls at once through the same script (the roll job): on staging, or
+# on main to try main's build until the first night after the next push to staging. A hand run also installs the timer,
+# and leaves the droplet's checkout on the branch it ran from until the night.
 # A roll does not reload Caddy, so a Caddyfile change needs the restart the runbook gives.
-# The brains follow staging (brains-launcher ADR 0001, amendments 1 and 2): a push to staging runs it only when the push
-# changes something a brain runs or serves, the paths below. Docs, tests, records and tooling don't roll them. A push to
-# main doesn't, so promoting staging never moves the brains back onto an older build. It can also be run by hand on
-# staging, or on main to try main's build until the next staging push. A run leaves the droplet's checkout on the branch
-# it ran from, so the launcher and Caddy follow that branch's deploy/ until the next run.
 # A new top-level folder the image uses goes in the list below; test W1c fails until every top-level path is sorted.
 # GitHub reads only a push's first 300 changed files here, so after a bigger push, run it by hand.
 
@@ -43,22 +47,23 @@ on:
       - "docs/information-for-agents.md"
   workflow_dispatch:
 
-# Later pushes wait their turn. Stopping a roll partway would leave brains on two images for no reason. While a roll runs,
-# GitHub keeps only the newest waiting run, so a burst of pushes ends in one roll onto the last of them.
+# Later runs wait their turn, so two builds never race for the dogfood tag, and a roll started by hand is never stopped
+# partway, which would leave brains on two images. GitHub keeps only the newest waiting run, so a burst of pushes ends
+# in one build of the last of them.
 concurrency:
   group: publish-image
   cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/staging' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    # Where the ninja server's deploy secrets belong, which the last step reads (OPERATIONS.md, "Workflow rules").
-    environment: ninja
+    permissions:
+      contents: read
+      packages: write
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -88,6 +93,9 @@ jobs:
           tags: |
             ghcr.io/tapestryprotocol/tapestry:dogfood
             ghcr.io/tapestryprotocol/tapestry:sha-${{ steps.commit.outputs.short }}
+          # The commit, which the launcher reads to say which build each brain runs.
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=tapestry
           cache-to: type=gha,mode=max,scope=tapestry
 
@@ -99,9 +107,22 @@ jobs:
           tags: |
             ghcr.io/tapestryprotocol/tapestry-nostr-search:dogfood
             ghcr.io/tapestryprotocol/tapestry-nostr-search:sha-${{ steps.commit.outputs.short }}
+          # The commit, which the launcher reads to say which build each brain runs.
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=tapestry-nostr-search
           cache-to: type=gha,mode=max,scope=tapestry-nostr-search
 
+  # Only a run started by hand rolls the brains now; the droplet's timer does it every night (ADR 0001, amendment 3).
+  # So a push never reaches the droplet, and only this job may read the deploy secrets.
+  roll:
+    needs: publish
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # Where the ninja server's deploy secrets belong (OPERATIONS.md, "Workflow rules").
+    environment: ninja
+    timeout-minutes: 70
+    steps:
       - name: Roll the brains
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         timeout-minutes: 60
@@ -117,14 +138,10 @@ jobs:
             set -euo pipefail
             cd /opt/tapestry
             git fetch origin "$REF"
-            git checkout "$REF"
-            git pull --ff-only origin "$REF"
-            docker compose -f deploy/edge/docker-compose.yml up -d --build
-            # A rebuilt launcher takes a moment to answer, and the roll fails if it comes too soon.
-            for i in $(seq 1 30); do
-              docker exec edge-launcher node cli.js list >/dev/null 2>&1 && break
-              sleep 2
-            done
-            docker exec edge-launcher node cli.js roll dogfood
-            # Each roll leaves the old image behind, and a full disk stops every brain.
-            docker image prune -f
+            # The roll script of the commit just fetched, the one the night runs: it brings the checkout to that commit,
+            # installs the timer, rebuilds the edge stack and rolls. Written to a file rather than read through process
+            # substitution, so a failed git show stops here instead of handing bash an empty script that exits 0.
+            script="$(mktemp)"
+            trap 'rm -f "$script"' EXIT
+            git show "FETCH_HEAD:deploy/host/roll-brains.sh" > "$script"
+            bash "$script" "$REF"

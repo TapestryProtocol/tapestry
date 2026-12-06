@@ -19,6 +19,8 @@
  *   AR9  a visitor is refused 401 and a stranger 403, and neither changes anything
  *   AR10 an admin's call is recorded as the admin's
  *   AR11 the command adds one too, recorded as the command's, and its refusal matches the route's
+ *   AR13 a node deleted just before the link is made is refused unknown-node, naming which (story
+ *        graph-operations-first-slice #52); nothing changes
  *   AR12 it is listed for an admin with its guard, repeatKey and refusals, and has its /docs entry
  */
 
@@ -26,6 +28,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
+const G = require('../../helpers/graphFake');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph add-relationship');
@@ -220,6 +223,27 @@ test('AR12: it is listed for an admin with its guard, repeatKey and refusals, an
   assert(line && show(JSON.parse(line)) === show(['post']), `/docs has POST ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
 });
 
-if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+test('AR13: a node deleted just before the link is made is refused unknown-node, naming which; nothing is recorded', () => {
+  needDecl();
+  for (const input of ['from', 'to']) {
+    const seed = S.seedGraph();
+    const k = seed.keys;
+    const dir = tmp('add-rel-gone-');
+    const file = seed.file(dir);
+    const s = S.readState(file);
+    const gone = input === 'from' ? k.A : k.B;
+    s.failures = { beforeRelMerge: { vanish: gone } };
+    G.writeState(file, s);
+    const body = { from: k.A, to: k.B, type: 'CITES' };
+    const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'gone', method: 'POST', url: ROUTE, caller: 'owner', body }] }] }, { dir }));
+    const x = a.req('gone');
+    const after = S.readState(file);
+    assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other write ran; got ${show((after.log || []).map((e) => e.call))}`);
+    assert(x.status === 404 && x.body.code === 'unknown-node' && x.body.input === input && x.body.error.includes(gone), `${input} is gone: 404 unknown-node, naming it; got ${x.status} ${show(x.body)}`);
+    assert(S.entriesOf(after).length === S.entriesOf(s).length && S.relsOf(after, 'CITES').length === 0, 'no link, and nothing recorded');
+    assert(after.nodes.every((n) => n.props.tapestryKey !== gone), 'and the node the other write deleted is still gone');
+  }
+});
 
 module.exports = { run };
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

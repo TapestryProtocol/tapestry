@@ -10,6 +10,9 @@
  *   GET /api/concept-graph/summaries
  *     All ConceptHeaders as compact summaries (name, description snippet, counts).
  *
+ *   GET /api/concept-graph/concept-headers
+ *     Every ConceptHeader with its JSON, { handle, name, json } (ADR tapestries/0008).
+ *
  *   GET /api/concept-graph/node/:handle
  *     Full content for a single node identified by its uuid handle.
  *
@@ -22,6 +25,7 @@
 
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
+const { listConceptHeaders } = require('../../lib/conceptHeaders');
 
 // ─── Summaries ────────────────────────────────────────────────────────────────
 
@@ -155,6 +159,20 @@ async function handleCoreNodes(req, res) {
   }
 }
 
+// ─── Concept headers ─────────────────────────────────────────────────────────
+// Every concept header the graph holds, with its JSON (resolved through Tapestry LMDB), whether
+// or not an event stands behind it. Powers the Tapestries concept picker (ADR tapestries/0008).
+
+async function handleConceptHeaders(req, res) {
+  try {
+    const headers = await listConceptHeaders();
+    res.json({ success: true, count: headers.length, headers });
+  } catch (err) {
+    console.error('[concept-graph] concept-headers error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+}
+
 // ─── Subgraph (BFS) ──────────────────────────────────────────────────────────
 
 async function handleSubgraph(req, res) {
@@ -219,6 +237,7 @@ async function handleSubgraph(req, res) {
 
 function registerConceptGraphRoutes(app) {
   app.get('/api/concept-graph/summaries',             handleSummaries);
+  app.get('/api/concept-graph/concept-headers',       handleConceptHeaders);
   app.get('/api/concept-graph/node/:handle/neighbors', handleNeighbors);
   app.get('/api/concept-graph/node/:handle/core-nodes', handleCoreNodes);
   app.get('/api/concept-graph/node/:handle',           handleNode);

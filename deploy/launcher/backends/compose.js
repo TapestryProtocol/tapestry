@@ -4,14 +4,20 @@
  * file in the launcher that knows what a container is. A second implementation (a droplet per brain, say) is a second
  * file with these same verbs:
  *
- *   create({ slug, ownerPubkey, imageTag, onPhase })   make it and wait until it is ready
+ *   create({ slug, ownerPubkey, imageTag, publishLocalOnly, onPhase })
+ *                                                      make it and wait until it is ready
  *   destroy(slug)                                      stop it and keep its data
  *   restore({ slug, imageTag, onPhase })               start it on its kept data and wait until it is ready; also how a
  *                                                      running brain moves to a new image
  *   purge(slug)                                        delete it and its data
  *   ensureUp(slug)                                     make sure it is up, without waiting for ready
  *   pullImages(imageTag)                               fetch an image version ahead of time
+ *   containerId(slug)                                  the id of the brain's main container, or null; a roll compares
+ *                                                      it before and after to tell whether the brain restarted
+ *   imageBuild(imageTag)                               the commit the box's image at that tag was built from, or null
  *   readLog(slug), readPassword(slug)                  what the owner may see
+ *   readPublishLocalOnly(slug)                         the brain's BRAINSTORM_PUBLISH_LOCAL_ONLY as its .env holds it,
+ *                                                      or null; read before a purge so the value can be carried over
  */
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -20,6 +26,7 @@ const { promisify } = require('node:util');
 const { renderBrain, parseEnv } = require('../lib/render');
 
 const LOG_TAIL_LINES = 40;
+const REVISION_LABEL = 'org.opencontainers.image.revision';
 const QUICK = { timeout: 60 * 1000 };
 const SLOW = { maxBuffer: 8 * 1024 * 1024, timeout: 20 * 60 * 1000 };
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -105,9 +112,9 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
   return {
     brainsDir,
 
-    async create({ slug, ownerPubkey, imageTag, onPhase = () => {} }) {
+    async create({ slug, ownerPubkey, imageTag, publishLocalOnly = 'true', onPhase = () => {} }) {
       fs.mkdirSync(dirOf(slug), { recursive: true });
-      writeFiles(slug, renderBrain({ slug, ownerPubkey, imageTag, config: getConfig(), template }));
+      writeFiles(slug, renderBrain({ slug, ownerPubkey, imageTag, config: getConfig(), template, publishLocalOnly }));
       onPhase('starting containers');
       await compose(slug, 'up', '-d', '--pull', 'missing');
       await attachCaddy(slug);
@@ -126,6 +133,7 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       if (!env.OWNER_PUBKEY) throw new Error(`${slug} has no saved settings to start from`);
       writeFiles(slug, renderBrain({
         slug, ownerPubkey: env.OWNER_PUBKEY, imageTag, config: getConfig(), template, neo4jPassword: env.NEO4J_PASSWORD,
+        publishLocalOnly: env.BRAINSTORM_PUBLISH_LOCAL_ONLY ?? 'true',
       }));
       onPhase('starting containers');
       await compose(slug, 'up', '-d', '--pull', 'missing');
@@ -154,6 +162,26 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
       await run('docker', ['pull', `${searchImage}:${imageTag}`], SLOW);
     },
 
+    async containerId(slug) {
+      try {
+        const { stdout } = await run('docker', ['inspect', '--format', '{{.Id}}', `${project(slug)}-tapestry`], QUICK);
+        return stdout.trim() || null;
+      } catch {
+        return null;
+      }
+    },
+
+    async imageBuild(imageTag) {
+      const { image } = getConfig();
+      try {
+        const { stdout } = await run('docker', ['image', 'inspect', '--format', `{{index .Config.Labels "${REVISION_LABEL}"}}`, `${image}:${imageTag}`], QUICK);
+        const sha = stdout.trim();
+        return /^[0-9a-f]{7,64}$/.test(sha) ? sha : null;
+      } catch {
+        return null;
+      }
+    },
+
     readLog(slug) {
       const log = file(slug, 'create.log');
       if (!fs.existsSync(log)) return '';
@@ -162,6 +190,10 @@ function createComposeBackend({ brainsDir, caddyContainer, template, getConfig, 
 
     readPassword(slug) {
       return readEnv(slug).NEO4J_PASSWORD ?? '';
+    },
+
+    readPublishLocalOnly(slug) {
+      return readEnv(slug).BRAINSTORM_PUBLISH_LOCAL_ONLY ?? null;
     },
   };
 }
