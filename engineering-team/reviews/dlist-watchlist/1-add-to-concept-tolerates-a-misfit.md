@@ -158,3 +158,114 @@ Not applicable: an acceptance-frame book with no PRD, and no UI.
 **CHANGES_REQUESTED**
 
 Two blocking findings, both in the words the operation publishes and records: a tolerated rule-10 finding records "Nothing changed." in the entry of a write that changed the graph (Blocking 1), and the published description calls `enumerated-value-allowed` "rule 10", which in its own numbering is the slug rule (Blocking 2). Blocking 1 needs an amendment to Decision 5 and to the test plan before the Implementer's fix; Blocking 2 needs the test plan's TT17 to pin it. The behavior itself meets AC1–AC4 in the stack-free tier.
+
+---
+
+## Round 2 (2026-12-05)
+
+**Diff since round 1:** `git diff 42fe8651f...419b4c52d`. Three commits:
+- `98cf3f9da` ADR dlist-watchlist/0001 Amendment 1.
+- `37dae92c9` test-plan Amendment 2 and the suite's new assertions.
+- `419b4c52d` the fix, in `add-to-concept.js` alone.
+
+I checked each fix as a new claim, including the one that adopted my own suggested wording (role rule 10).
+
+### Quality gates (run by reviewer, not trusted)
+
+- [ ] **The full gate** (`npm test`): not run, for round 1's reason. The local stack serves the main checkout, and this machine had no room for more.
+- [x] **The same scoped gate as round 1**, at `419b4c52d` on a clean tree: the same 13 registry entries, the same dead endpoints, `GATE_JOBS=4`. Its `npm run gate:status -- --run 20261206T003553Z-37560-df93` line, path shortened:
+
+  ```
+  20261206T003553Z-37560-df93 [dlist-1-review-r2] started 2026-12-06T00:35:53.412Z on 419b4c52 — FAIL, exit 1, 1991 passed, 52 failed, 41 skipped, 141/141 suites; failed: operations/export/markdown-links, operations/export/nostr-agent-through-cli, operations/export/nostr-letters, operations/export/nostr-links, operations/export/nostr-own, operations/export/nostr-send, operations/export/nostr-shared-concepts, operations/export/nostr · <worktree>/tmp/gate-runs/20261206T003553Z-37560-df93.json
+  ```
+
+  - **The eight failures are round 1's `micromark` eight and nothing else.** Every failure in the record is `Cannot find package 'micromark'` (ledger row `2026-12-03-main-checkout-lacks-micromark`); the fix touches no export code.
+    - `delete-set` and `update-node-shared`, which timed out under load in round 1, pass here: 31/0 and 13/0.
+    - The suites the fix's words and answer reach all pass: add-to-concept-tolerate 19/0; add-to-concept 60/0; memberships-agent-through-cli 2/0; header-as-element 22; history 8; operations (the catalog's own checks) 49; external-cli 53; openapi-coverage 13; openapi-document 10; llms-txt 12, 15 skipped; harness-lint 85; graph-rules-builder 26; graph-rule-firmware 13, 4 skipped; firmware-element-sync 23.
+- [x] **Red before green.**
+  - At `37dae92c9` (a scratch copy), the suite is 16 passed, 3 failed: TT13 and TT14 find rule 10's tolerated words ending "… Nothing changed.", and TT17 finds "rule 4's first" in the `tolerated` description. That is Amendment 2's Verification exactly.
+  - At `419b4c52d`: 19 passed, 0 failed.
+  - Each phase changed only its own files. `git diff 37dae92c9 419b4c52d -- test/` is empty. `git diff 98cf3f9da 37dae92c9 -- src firmware docs BIBLE.md` is empty. `98cf3f9da` changes the ADR alone, and `419b4c52d` changes `add-to-concept.js` alone.
+- [x] **Breaking the fix,** one break at a time in a scratch copy of `419b4c52d`. Each was caught, and the copy compared equal to HEAD afterwards.
+
+  | Broken | Failed |
+  |---|---|
+  | the strip gone (`add-to-concept.js:50`) | TT13, TT14 |
+  | rule 10's problem keeps the unstripped words (`:55`) | TT13, TT14 |
+  | the strip cutting the whole last sentence, not just "Nothing changed." (`:44`) | TT13 |
+  | the refusal without tolerate stripped too (`:274`) | TT15 |
+  | "rule 10's even when rule 4 finds a misfit" back in the description (`:69`) | TT17 |
+  | "rule 10's, one, the field and its values" back in the `problems` description (`:101`) | TT17 |
+
+- [x] **The published words, read back.**
+  - `withOperationDocs` for `POST /api/tapestry/graph/add-to-concept` has no "rule 10", and it names both `element-fits-schema` and `enumerated-value-allowed`.
+  - The new paragraph is accurate. "Both rules still judge it, `enumerated-value-allowed` even when `element-fits-schema` finds a misfit" is the loop at `:255`. The parenthetical "(`invalid-fields`, by `element-fits-schema`) … (`value-not-allowed`, by `enumerated-value-allowed`)" pairs each code with its rule, as `TOLERABLE` and the two rules' declared refusals do.
+  - The rest of the description still names "BIBLE §10, rule 4: the rule `element-fits-schema`", which is right in BIBLE's numbering.
+- [x] **The AC5 live check, stack-free (reviewer probe XT1).**
+  - The probe, in a scratch copy of `419b4c52d`, is built from `memberships-agent-through-cli.test.js`'s own harness. `test/helpers/externalCliServer.js` serves the real catalog with the real sign-in, over the membership seed plus Dutch: another author's letter, `{"name":"Dutch"}`.
+  - The agent is `clients/cli/bin/tapestry.js`, unchanged, holding an admin's own key.
+  - The steps and what each gave:
+    1. `graph add-to-concept --node <Dutch> --concept <beagle>` exits 1 with `invalid-fields` by `element-fits-schema`. Its message names `beagle.description` and ends "The same call with tolerate: true adds the node anyway …". The graph is unchanged, with no entry.
+    2. The same with `--tolerate true` exits 0: `outcome: added`, `kept: beside`, `by: { role: admin, pubkey: <the agent's> }`, `tolerated` naming `beagle.description`. The request the CLI sent has `"tolerate": true`, a boolean: the CLI typed it from the listing, with no change to the CLI.
+    3. `graph history --node <beagle>` exits 0 and returns that entry, by the admin, with its `misfit-tolerated` change and problem.
+    4. Dutch's tags and json tag are as they were.
+  - XM1 itself never passes `--tolerate`, so on its own it proves less than claimed. The probe adds the missing step.
+
+### The fixes, checked
+
+| Round-1 finding | Fix | Holds |
+|---|---|---|
+| Blocking 1: "Nothing changed." recorded in a tolerated rule-10 finding | `toleratedOf` strips a closing `/\s*Nothing changed\.\s*$/` (`add-to-concept.js:44`, `:50`) and uses the stripped words for rule 10's one problem (`:55`), so in the `misfit-tolerated` change too. The `message` description says so (`:100`). ADR Amendment 1 item 1 amends Decision 5. | Yes. Only the closing sentence goes: TT13 pins that the message still ends "graph create-element there adds one.", and break C shows it. Rule 10's message always ends with that fixed sentence (`_enumerations.js:473`), so a quoted value can't be what is stripped. The refusal without tolerate keeps it (TT15, break D). Rule 7's message never had it. Entries written before this fix: none outside tests, since the feature isn't merged. |
+| Blocking 2: "rule 10" in the published description | The tolerate paragraph (`:69`) and the `tolerated` and `problems` descriptions (`:93`, `:101`) name the rules by name. ADR Amendment 1 item 2. | Yes. TT17 now fails on any "rule 10" in the description, inputs or result (breaks E and F). The code comments keep the rulebook's numbers, which aren't published. |
+| Non-blocking 2: TT18 left out the rule-10 and wordTypes-only answers | TT18 validates `v-only`, `v-both` and `wt-gr` too | Yes |
+| Non-blocking 4: the ADR's "until he edits them" | Amendment 1 item 3 | Yes. It matches the code: graph-rule elements are refused for edits (`_elements.js:176`, `_memberships.js:107`), and `list-rules` reports `installed: differs` (`list-rules.js:45`). |
+| Non-blocking 1 (AC1's verdict for a value-not-allowed alone), 3 (no direct `findingsOf` test), 5 ("adds the node anyway") | Not taken up | Each still non-blocking, as round 1 said. |
+
+### The AC5 live check, judged
+
+The scratch-stack live check didn't run, in either round. **I don't block on it.**
+
+- **What the record shows** (`tmp/live-check-dlist-1/`):
+  - Boot 1 was terminated (`boot.err`). Its cause, the image's packages lacking `ioredis`, is the session's diagnosis; the record shows only the termination. Git agrees with it: `src/api/streaming-etl/index.js:10` requires `ioredis`, which `package.json` first gained on 2026-04-11 (`be46dcb43`). I didn't check the image's date, since I made no container calls.
+  - Boot 2 reached "installing firmware" and failed there: `boot2.out` is `exit 28`, curl's time limit.
+  - Both are the environment's failures, not the branch's.
+- **Why the gap is small enough to accept:**
+  - The steps the live check would run, ran through the same external CLI with the real catalog and the real sign-in (probe XT1 above).
+  - The tolerate branch adds no statement the graph runs. Under tolerate, step 9 calls the two rules it called before, in the same transaction, and step 10 writes what any add writes.
+  - Rule 10 now also runs after a rule-4 misfit. Its read sends the graph only the strings that parse as references (`_enumerations.js`, `refOf`), so JSON that fails the schema adds no new parameter types to a statement.
+  - The new data, `problems`, reaches Neo4j only inside the entry's `changes`, which is stored as JSON text (`changes.js:167`, `JSON.stringify(changes)`).
+  - The re-import half of AC2 is `import/nostr-order.test.js:225–250`, and a tolerated add stores exactly what that test re-imports over.
+  - Story 22's review, in its round 2, accepted no live re-check when no statement the graph runs had changed and the path was in-process logic the fake runs too. This case is weaker, since here no round ran live. Still, story 22's round-1 live check ran add-to-concept's statements, its refusal of `invalid-fields` included (that review's L1h), and this branch adds none.
+- **What stays unproven:** these unchanged statements on a real Neo4j with this branch's code, and a real relay's re-import.
+  - Record it on the story: the session should add a line under `## Deviations` in the review commit. AC5's last bullet was met stack-free by the reviewer's probe XT1, because no scratch stack could boot on this machine.
+  - File a follow-up to run the live check once a scratch stack can boot here (ledger row `2026-12-01-scratch-stack-fails-on-stale-image`, OPEN #69), or on staging with the owner's OK.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **The coordinator's evidence note overstated XM1.** It said "TT16 and XM1 run the real catalog with the real sign-in, through the external CLI".
+   - TT16 runs the command inside the instance, with no sign-in.
+   - XM1 runs the external CLI but never passes `--tolerate`.
+   - Probe XT1 closes the gap. Optional: add it to the suite as an XM-style test, so the external-CLI half of AC5 stays pinned without a scratch stack.
+2. Round 1's Non-blocking 1, 3 and 5 stand as written.
+
+#### Harness friction
+
+1. **Known: the live check depends on a local image that can't run today's `src/`.** This is ledger row `ledger/2026-12-01-scratch-stack-fails-on-stale-image.md` (OPEN), with OPEN #69 behind it: the image predates `be46dcb4`, which added `ioredis`. The row records a workaround, `npm ci --omit=dev` inside the throwaway container. Round 2's boot 2 used a variant, borrowing the shared stack's package volume. That started the app, but the firmware install then ran out of time on a loaded 8 GiB machine. The row could gain that second limit. No new row.
+
+### Close-out (same commit as the verdict)
+
+- Story `**Status:**` → `Done`, in place (the session applies it, with the Deviation line above).
+- Completion detection: book `dlist-watchlist`'s acceptance frame has four bullets, and this story satisfies the first alone ("Tolerated adds"). Fixing later, adopting and the trigger are stories still to plan, so the book doesn't look complete: no `/close-book` offer.
+- Until the story's status is flipped, `harness-lint` L1 will flag the story against this verdict. That is expected, and the flip in the same commit clears it.
+
+### Verdict (round 2)
+
+Both round-1 blocking findings are fixed and pinned by tests that fail without the fix. The scoped gate fails only on the eight environmental `micromark` suites. The live check's steps ran stack-free through the unchanged external CLI. The story is ready to merge.
+
+**PASS**
