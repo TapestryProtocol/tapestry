@@ -246,3 +246,17 @@ We chose **Option A**. Only Option A gives the answer AC2 asks for, judged now f
 - Fixing: `graph update-node`, `graph remove-from-concept`.
 - A UI page.
 - Points of view other than the owner's and everyone's.
+
+## Amendment 1 (Test Design, 2026-12-05): the walk is a function that takes its bounds
+
+The test plan tests the `item-limit` and `time-limit` stops with small bounds, as `rules check`'s suite tests its own walk (`test/operations/rules/check-by-rule.test.js`, BR1 to BR3). A route can't be given small bounds, so the walk of Decisions 6 to 8 is a function of its own, in `src/operations/catalog/graph/_misfits.js`:
+
+- `walk(read, { concept, pov, limit, from }, { bounds = WALK, now = Date.now } = {})` → `{ page, judged, misfits, notJudged: { noJson, unreadable }, stopped, next }`.
+  - `concept` is the header's tapestryKey, already checked. `pov` is `R.resolvePov`'s answer. `limit` is the page's size.
+  - `bounds` is `{ read, items, ms }`, as `WALK` is. `now` gives the time in milliseconds, looked at between reads.
+  - `from` and `next` are Decision 6's position, `{ after, judged, misfits, noJson, unreadable }`. Each is null at the start and at the end.
+  - `page` is Decision 7's elements, and `stopped` is Decision 6's.
+- `list-misfits.js` checks its inputs and counts `kept` and `leftOut`. It calls `walk` with `WALK`, and encodes `next` as the cursor.
+
+Nothing else in the ADR changes.
+

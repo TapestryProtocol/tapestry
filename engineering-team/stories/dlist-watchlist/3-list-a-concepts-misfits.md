@@ -92,5 +92,5 @@ None open. Answered by the owner on 2026-12-05:
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0003-list-misfits-judges-a-concepts-elements-now.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/dlist-watchlist/3-list-a-concepts-misfits.test-plan.md`
 - Review: (filled in after Review phase)
