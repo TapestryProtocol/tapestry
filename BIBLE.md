@@ -501,7 +501,7 @@ Not all violations are bugs:
 - **Work in progress** — partially defined concepts
 - **Cross-author soft duplication** — expected in decentralized systems
 - **Inferrable HAS_ELEMENT** — z-tag makes the relationship deducible; explicit edge optional for large concepts
-- **Tolerated misfits** — an element the owner or an admin added with `graph add-to-concept --tolerate true` although its JSON doesn't fit its concept's schema, kept to be fixed later; its change entry lists every problem (the owner's principle `tolerance`; story dlist-watchlist #1)
+- **Tolerated misfits** — an element the owner or an admin added with `graph add-to-concept --tolerate true`, or changed with `graph update-node --tolerate true`, although its JSON doesn't fit its concept's schema, kept to be fixed later; its change entry lists every problem (the owner's principle `tolerance`; story dlist-watchlist #1 and #2)
 
 ---
 
