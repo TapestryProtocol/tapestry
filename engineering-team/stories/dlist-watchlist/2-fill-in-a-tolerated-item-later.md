@@ -80,5 +80,5 @@ None open. Answered by the owner on 2026-12-05: partial fixes are strict unless 
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0002-update-node-edits-sections-kept-beside.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/dlist-watchlist/2-fill-in-a-tolerated-item-later.test-plan.md`
 - Review: (filled in after Review phase)
