@@ -1,0 +1,32 @@
+# Epic: firmware-from-file
+
+**Created:** 2026-12-07
+**Status:** Active
+
+## Goal
+
+Install an instance's firmware from one file rather than from the JSON files in the repo. A small firmware graph, authored on a dedicated clean instance and published as a tapestry, is exported from the Tapestries page to a single JSON file. The file names no instance: a placeholder stands in for the exporting instance's assistant key. An empty instance then imports the file, first from a local file and later from a URL such as an S3 object, and ends up with the same graph under its own key.
+
+This epic realizes book [firmware-from-file](../audits/firmware-from-file/book.md).
+
+## Why it matters
+
+Firmware in the repo means a firmware change ships only with new code. The team wants firmware to be something an instance fetches and installs, as you would flash a chip or install an operating system on a blank drive. Signed nostr releases (ADR graph-operations-first-slice/0043) remain the later end state. The operator chose this plain-file step first, on 2026-12-07, as the simplest working bootstrap, and David knows about it.
+
+## Stories
+
+1. **Export a tapestry to a file** ([story](../stories/firmware-from-file/1-export-a-tapestry-to-a-file.md)).
+
+**To come,** numbered when they are planned:
+
+- **Import a file into an empty graph:** from a local file, with the local key in place of the placeholder, all or nothing.
+- **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This needs the installed check to read the graph (Loom A10.47, David's).
+- **Import from a URL,** such as an S3 object.
+
+## Key facts / guardrails
+
+- **Don't use the word "kernel"** anywhere in this epic, its book, its branches or its artifacts. The team uses "firmware" and "kernel" for different things (operator, 2026-12-07).
+- **Tests use a generic dummy tapestry,** never the real firmware, which is still being authored.
+- **No nostr in this epic:** nothing is signed, nothing is sent to a relay, and no release pin is used.
+- **An accepted gap:** surfaces that read the local relay rather than Neo4j (the Tapestries page list, for one) won't see an imported firmware graph at first. Ratified 2026-12-07.
+- **The SBA key is never hardcoded.** It is resolved at runtime (CLAUDE.md).
