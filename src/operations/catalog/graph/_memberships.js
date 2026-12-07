@@ -22,6 +22,12 @@
  *   tagsOf(read, key)                    a node's tags, each with its tapestryKey
  *   jsonOf(read, facts, kept)            the node's JSON as the operations read it: { view, base, own, tags, jsonTags,
  *                                        cached } (Decision 5); refuses unreadable-json
+ *   jsonFrom(facts, row, tags, kept, { letter })  jsonOf's pure part, over a node's row ({ own, cached }) and tags
+ *                                        already read: the same answer, or the same refusal (ADR dlist-watchlist/0003
+ *                                        Decision 8)
+ *   nodesWithJson(read, keys)            many nodes at once, each read whole with its row and its tags, in one read →
+ *                                        Map(key → { facts, row, tags }), for jsonFrom; a key that names no node is left
+ *                                        out (graph list-misfits' chunks; ADR dlist-watchlist/0003 Decision 8)
  *   isElementLink(read, from, to)        whether a HAS_ELEMENT runs from one node to the other (Decision 7)
  *   waysIn(read, { anchor, node })       M1: every HAS_ELEMENT into the node from the anchor or below it (Decision 10)
  *   reaches(read, { concept, anchor })   M2: whether a concept's class thread reaches the anchor (Decision 10)
@@ -166,13 +172,15 @@ const say = {
   /**
    * ADR dlist-watchlist/0001 Decision 5: the note's sentence for a call that tolerated a misfit. `concepts` is one
    * concept's header, or several (graph update-node's rename can leave several sections not fitting; ADR
-   * dlist-watchlist/0002 Decision 7); `verb` is what the call did, added or saved.
+   * dlist-watchlist/0002 Decision 7); `verb` is what the call did, added or saved. Its last sentence names graph
+   * list-misfits, which lists what is left to fix in each concept, judged now (ADR dlist-watchlist/0003 Decision 9).
    */
   toleratedNote(concepts, verb = 'added') {
     const list = [].concat(concepts);
     const names = list.map((c) => X.conceptLabel(c));
     const what = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} expect` : `${names[0]} expects`;
-    return `It was ${verb} with tolerate: its JSON doesn't fit what ${what}, as tolerated lists, and graph history with node ${list.map((c) => c.key).join(' or node ')} finds this change entry.`;
+    const keys = list.map((c) => c.key);
+    return `It was ${verb} with tolerate: its JSON doesn't fit what ${what}, as tolerated lists, and graph history with node ${keys.join(' or node ')} finds this change entry. graph list-misfits with concept ${keys.join(' or concept ')} lists what is left to fix.`;
   },
   /**
    * The note's sentence for a node kept beside (ADR 0022 Decision 13): its own JSON, its letter's or firmware's file's,
@@ -386,6 +394,15 @@ async function tagsOf(read, key) {
  */
 async function jsonOf(read, facts, kept, { letter = true } = {}) {
   const { row, tags } = await readNode(read, facts.key);
+  return jsonFrom(facts, row, tags, kept, { letter });
+}
+
+/**
+ * jsonOf's pure part (ADR dlist-watchlist/0003 Decision 8): the node's JSON from its row, { own, cached } as U1 reads it,
+ * and its tags, each { key, type, value }, already read → the answer jsonOf gives, or the same unreadable-json refusal.
+ * graph list-misfits reads a chunk of nodes at once (nodesWithJson) and reads each one's JSON with it.
+ */
+function jsonFrom(facts, row, tags, kept, { letter = true } = {}) {
   const jsonTags = tags.filter((t) => t.type === 'json');
   const unreadable = (why) => refusal(UNREADABLE_JSON.code, say.unreadable(facts, why), { input: 'node' });
   let base = {};
@@ -411,6 +428,30 @@ async function jsonOf(read, facts, kept, { letter = true } = {}) {
     jsonTags,
     cached: row.cached !== null && row.cached !== undefined,
   };
+}
+
+/** U2: U1 for many nodes at once: each node whole, its sections beside, its cache stamp, and every tag it has. */
+const U2 = `UNWIND $keys AS key
+  MATCH (n:TapestryNode {tapestryKey: key}) WHERE NOT n:GraphChange
+  OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
+  RETURN key, n, n.tapestryOwnSections AS own, n.tapestryJsonUpdatedAt AS cached, t.tapestryKey AS tag, t.type AS type, t.value AS tagValue`;
+
+/**
+ * Many nodes at once, in one read (ADR dlist-watchlist/0003 Decision 8) → Map(key → { facts, row, tags }): each node's
+ * facts (N.factsOf, from the node read whole), its row ({ own, cached }) and its tags, each { key, type, value }, as
+ * jsonFrom takes them. A key that names no node, or names a change entry, is left out.
+ */
+async function nodesWithJson(read, keys) {
+  const wanted = [...new Set((Array.isArray(keys) ? keys : []).filter((k) => typeof k === 'string' && k))];
+  const out = new Map();
+  if (!wanted.length) return out;
+  const rows = await read(U2, { keys: wanted });
+  for (const r of rows) {
+    if (typeof r.key !== 'string' || !r.n || typeof r.n !== 'object') continue;
+    if (!out.has(r.key)) out.set(r.key, { facts: N.factsOf(r.key, r.n), row: { own: r.own, cached: r.cached }, tags: [] });
+    if (r.type !== null && r.type !== undefined) out.get(r.key).tags.push({ key: r.tag, type: r.type, value: r.tagValue });
+  }
+  return out;
 }
 
 // ── the class thread's reads (Decisions 7 and 10; Amendment 1) ──
@@ -638,6 +679,6 @@ module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS,
-  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, tagsOf, jsonOf,
+  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, tagsOf, jsonOf, jsonFrom, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMemberships, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };
