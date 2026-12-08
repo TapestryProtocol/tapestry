@@ -1,0 +1,73 @@
+# ADR 0057: The firmware's rules get their own folder and command, `rules check-brain`, starting with R0 and R8
+
+**Status:** Proposed (Avi approved the design on 2026-12-08; David reviews the decision in the pull request)
+**Date:** 2026-12-08
+**Story:** `engineering-team/stories/graph-operations-first-slice/57-check-brain-runs-r0-and-r8.md`
+**Amends:** ADR graph-operations-first-slice/0053 Decision 4 (the walk takes an order)
+
+## Context
+
+1. **The rules changed on 7 December 2026.** The firmware states 12 rules, R0 to R11, and keeps three entries of the old rulebook beside them: `tapestry-link-names-a-node`, `enumerated-value-allowed` and `word-types-hold-concept-keys`. The old rulebook (`docs/GRAPH_RULES.md`, `src/operations/rules/`, the firmware's graph-rule element files) stays until it is taken out.
+2. **Three readers watch the old rule folder.** The loader (`src/operations/rules/index.js`, `loadRules`), the firmware's graph-rule items (`src/firmware/graph-rules.js`, which refuses a rule file with no entry in `docs/GRAPH_RULES.md`) and the install (`catalog/lifecycle/_seed.js`, `SEED_RULES` and `SEED_LEFT_OUT`). Each reads only the top level of `src/operations/rules/`.
+3. **`rules check` is built on the old rulebook.** `rulesNamed`, `inOrder` and `coverageOf` in `catalog/rules/_rules.js` read `loadRules()` and the twelve element files. The walk itself (ADR 0053 Decision 4) uses only a rule's `name`, `scan`, `violations`, `subjectOf` and `whole`, and sorts its rules by the old rulebook's numbers.
+4. **The firmware's symbols, read in the graph.** ρ is the relationship type concept, the `ConceptHeader` at `39998:<assistant>:relationship-type`. π is the type `IS_A_SUPERSET_OF`, the alias of `CLASS_THREAD_PROPAGATION`; ι is `IS_THE_CONCEPT_FOR`; ε is `HAS_ELEMENT`. An instance of a concept is an element (ε) of its superset (ι) or of a set under it (π, at any depth). Firmware installs each relationship type as an element of ρ, with its alias in the element's json tag. A node's identifier is its `tapestryKey`; `lifecycle migrate --migration tapestry-keys` gives every node a key and the label `TapestryNode`, and makes the uniqueness rule `tapestry_key` on `TapestryNode.tapestryKey` (`src/lib/tapestry-key-cypher.js`).
+5. **The firmware's engine is the reference for each rule's meaning.** For R0 it reports only a graph with no node, since its nodes are their identifiers. For R8 it reports π when π is not an instance of ρ.
+
+## Options considered
+
+### Option A — A new folder and a new command beside `rules check`
+*Pros:* The old rulebook, its guards, the firmware's items and the install don't change. *Cons:* Two check commands for a while.
+
+### Option B — Add the new rules to `src/operations/rules/` and run them from `rules check`
+*Cons:* Each file needs an entry in `docs/GRAPH_RULES.md`, becomes a firmware graph-rule item and is weighed by the install's list. That changes the old rulebook, which stays as it is until it is taken out.
+
+### Option C — Point `rules check` at the new list now
+*Cons:* It changes the answer of a command the old rulebook's reviewers rely on, before that rulebook is gone.
+
+## Decision
+
+We chose **Option A**.
+
+### Decision 1 — Their own folder and command
+
+The scans live in `src/operations/brain-rules/` and run from `rules check-brain`. Nothing in `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `_seed.js` changes, so the old rulebook and the firmware's files stay as they are until the old rulebook is removed. Then `rules check` points at the new folder and `check-brain` goes. Both commands report only.
+
+### Decision 2 — The list
+
+`brain-rules/index.js` exports `RULES`, a frozen list of 15 frozen entries, in this order: R0 to R11, then `tapestry-link-names-a-node`, `enumerated-value-allowed`, `word-types-hold-concept-keys`. Each entry is `{ id, name, says, rule, canRun }`: the id `graph-rule/<R0 … R11 or the kept name>`; the name in lower case, which fits a finding id's rule part; the rule as the firmware states it; the rule the walk runs, or null while no scan is built; and `canRun(read, scope)`, null or the reason it can't run. `named(names)` picks entries in the list's order and refuses a name that is none of the 15 with `unknown-rule`.
+
+### Decision 3 — The command
+
+`rules check-brain` takes the inputs `rules check` takes, and its answer has the same fields with one change: `notRun` holds `{ id, name, why }` for each of the 15 it didn't run, in the list's order. `why` is `not-built` (no scan yet, whether or not the call named it), then `not-asked` (the call named other rules), then `cannot-run: <reason>` from `canRun`. `complete` is true only on the last page of a check that ran all 15 and counted nothing in `notJudged`.
+
+It runs the walk of ADR 0053 with the new option `order`: a function from the rules to the order they run in. `rules check-brain` passes the list's own order. Left out, the walk sorts as it did, so `rules check` answers as before. The cursor's fingerprint holds the version `brain-rules-1`, the scope and the names asked for, and a place must name a rule that runs in this call; anything else is `invalid-cursor`.
+
+### Decision 4 — R0
+
+R0 judges the whole graph, and can't run over a concept or a node. Its items, each its own subject, in the order of their text:
+
+- `constraint=TapestryNode.tapestryKey`: the database has a uniqueness rule, whatever its name, of type `UNIQUENESS`, `NODE_PROPERTY_UNIQUENESS` or `NODE_KEY`, on the label `TapestryNode` and the property `tapestryKey` alone. Read with `SHOW CONSTRAINTS`. Finding: `no-key-rule`.
+- `element-id=<id>`: each node whose `tapestryKey` is missing, `''` or `'{}'`, named by its Neo4j element id, since it has no key. The read orders by the id with `:` written `%3A`, which is the subject's text; the scan fails loudly if an id holds anything else that encoding changes. Finding: `no-key`.
+- `graph=graph`: the graph holds a node, as the firmware's engine asks. Finding: `no-node`.
+
+Its scan pages: the rule item, then the nodes a read at a time, then the graph item once the nodes are done. Each finding's `choice` names `lifecycle migrate --migration tapestry-keys` (or `lifecycle seed-firmware` for an empty graph).
+
+### Decision 5 — R8
+
+R8 judges the whole graph, and can't run over a concept or a node, or with no assistant key. Its one item is the type π, `type=IS_A_SUPERSET_OF`, read from the active firmware. It holds when some element of a set on ρ's class thread has a json tag whose `relationshipType.alias` is π. The json is text, or an LMDB reference to it. Findings: `no-concept` when ρ's header isn't in the graph, `not-an-instance` otherwise. The read follows `IS_THE_CONCEPT_FOR`, `IS_A_SUPERSET_OF*0..` and `HAS_ELEMENT`, by the firmware's aliases.
+
+### Decision 6 — Lookups by key
+
+A lookup by key in the new files goes through `TapestryNode`, as ADR 0053 Decision 8 has it for rule files. R0's read of nodes with no key matches every node on purpose, and tests the key with `coalesce`.
+
+## Consequences
+
+- An agent can check R0 and R8 today, and sees the other 13 named `not-built`.
+- Later stories add scans to the folder, one rule or a few at a time, with no change to the old rulebook.
+- Two check commands exist until the old rulebook is removed.
+- The catalog counts 67 operations.
+- A node with a key and no `TapestryNode` label is outside the uniqueness rule's reach and R0 doesn't report it yet.
+
+## Measured
+
+[filled in after the Neo4j run]
