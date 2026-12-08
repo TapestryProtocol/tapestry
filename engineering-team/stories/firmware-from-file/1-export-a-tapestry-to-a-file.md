@@ -1,6 +1,6 @@
 # Story 1: Export a tapestry to a file
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-07
 **Type:** Feature
 
@@ -125,4 +125,4 @@ Logged by the Implementer, round 2 (review round 1, 2026-12-08):
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md
 - Test plan: engineering-team/stories/firmware-from-file/1-export-a-tapestry-to-a-file.test-plan.md
-- Review: engineering-team/reviews/firmware-from-file/1-export-a-tapestry-to-a-file.md (round 1: CHANGES_REQUESTED)
+- Review: engineering-team/reviews/firmware-from-file/1-export-a-tapestry-to-a-file.md

@@ -20,6 +20,7 @@ Firmware in the repo means a firmware change ships only with new code. The team 
 **To come,** numbered when they are planned:
 
 - **Import a file into an empty graph:** from a local file, with the local key in place of the placeholder and fresh node keys in every `tapestry:` link, so links between nodes still work, all or nothing.
+  - *For import's design (story 2), from story 1's review, 2026-12-08:* the file's `integers` names only a property whose value is a single integer. A list of integers is written as plain numbers but not named, since Neo4j types it `LIST<INTEGER…>`, so an import that follows `integers` alone would write it back as floats. No kept property holds such a list today. An integer past JavaScript's safe range never reaches the file: it is left out and reported.
 - **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This needs the installed check to read the graph (Loom A10.47, David's).
 - **Import from a URL,** such as an S3 object.
 

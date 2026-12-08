@@ -185,3 +185,114 @@ The gate comparison is clean, and I reproduced it myself.
 One defect blocks it. On a real Neo4j, every integer the export keeps, other than `kind`, is written as a driver object `{"high":0,"low":3}`, not as a number. That breaks AC4 and Decision 4's integer promise in the exact case FC9 tests, and story 2 is about to be built against this format. The stack-free suites can't see it, because the fake engine returns plain numbers.
 
 The fix is small, but it needs a guard test that fails today. So route it Tester (guard, and take over the EF10 line) → Implementer (convert driver Integers) → re-review.
+
+---
+
+# Round 2
+
+**Date:** 2026-12-08
+**Diff:** `git diff 09f40db17 fb18ce0dd`, two commits:
+- the Tester's guard, 074b24cce;
+- the Implementer's fix, fb18ce0dd.
+
+The ledger rows in 819f64642 are not part of this review.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [x] **The two suites, run directly in this checkout** (HEAD 819f64642, which holds fb18ce0dd plus the three ledger files):
+  - `file.test.js`: 13 passed, 0 failed, 0 skipped.
+  - `file-contents.test.js`: 15 passed, 0 failed, 0 skipped, FC15 included.
+- [x] **The guard fails on the round-1 code.** In a throwaway worktree of fb18ce0dd, I put back round 1's `src/operations/catalog/export/` (51929fffc). FC15 then fails with "no driver Integer ({high, low}) reaches the file; found "          \"high\": 0,"" (14 passed, 1 failed). So the guard tests the defect, not something near it.
+- [x] **`npm test`, in a clean worktree of fb18ce0dd.** No `.env`, symlinked `node_modules`, and `BRAINSTORM_BASE_URL=http://localhost:1 TAPESTRY_CONTAINER=no-such-container TAPESTRY_PORT=1`:
+  - the run: `20261208T174029Z-1347752-7403 [reviewer-ff1-round2] … on fb18ce0d+dirty — FAIL, exit 1, 9244 passed, 222 failed, 664 skipped, 507/507 suites`;
+  - compared with my round-1 run of 51929fffc (`20261208T172410Z-1052175-b46b`, 9246 passed, 219 failed), one suite fails now that didn't then: **`harness-lint`**, with 3 failures;
+  - the other 24 failing suites are the same environmental ones as round 1;
+  - the arithmetic checks out: 9246 + 1 (FC15) − 3 (`harness-lint`) = 9244.
+- [x] **The `harness-lint` failure doesn't come from this diff.** Running `scripts/harness-lint.sh` on fb18ce0dd reports one violation, the rule against verdict words in stories (L14), at `engineering-team/stories/firmware-from-file/1-export-a-tapestry-to-a-file.md:128`. That line is `- Review: … (round 1: CHANGES_REQUESTED)`.
+  - The round-1 review commit 09f40db17 wrote that line. Neither the Tester nor the Implementer touched it.
+  - Rule L14 forbids verdict history in stories (ADR harness-gate-integrity/0002).
+  - I checked the same story line at 51929fffc (clean), 09f40db17 (violation, at line 118) and fb18ce0dd (violation, at line 128).
+  - See "Required in the close-out commit" below.
+- [x] **The fix, run on real driver output.** In the `tapestry` dev container I ran one Cypher query with no data, a literal map projected exactly as the export's reads project properties, through `runCypher` and then the new `_file.js`:
+  - `relRecord` → `"properties":{"f":1.5,"kind":39999,"label":"x","list":[1,2],"weight":3}`, `"integers":["kind","weight"]`, `"tooLarge":["big"]`, where `big` was 9007199254740993;
+  - `nodeRecord` → `"kind":39999`, `"properties":{"tapestryValue":3}`, `"integers":["tapestryValue"]`, `"tooLarge":["content"]`;
+  - no `{high, low}` anywhere.
+
+  This query touched no data. I didn't repeat the Implementer's check against a real `FOLLOWS` row.
+- [ ] **Playwright not re-run.** The round-2 diff touches no UI file.
+- **Taken on report, not verified:**
+  - the Implementer's live check against a real `FOLLOWS` row (mine above covers the same code path);
+  - the round-1 live scratch export;
+  - nobody has clicked the button on a real tapestry in a browser yet.
+
+## Round-1 findings, rechecked
+
+- **Blocking 1, the driver's integers, is fixed.**
+  - `_file.js:103–111` adds `plainValue`:
+    - a driver Integer in the safe range becomes `toNumber()`;
+    - one outside it is marked `tooLarge`;
+    - a `bigint` is handled the same way;
+    - lists are walked.
+  - It is used for each kept node property (`_file.js:123`), for `kind` (`:132`) and for each relationship property (`:150`).
+  - An integer that is too large is left out and reported `left-out-property`, never rounded (`file.js:233` for nodes, `:246` for relationships). ADR Amendment 1 item 2 and `docs/TAPESTRY_GRAPH_FILE.md` say the same.
+  - `relRecord` now returns `{ record, tooLarge }`, and its only caller (`file.js:244–246`) was updated.
+- **The guard is sound.** `cypherGraphFake.js`'s `driverShaped` mirrors what `toJS` leaves:
+  - a whole number as a row value, or inside a top-level list, stays plain;
+  - one anywhere inside a map becomes `neo4j.int(n)`, node maps included, which matches `toJS` spreading a node's `properties` without converting them.
+  - It is opt-in (`driver: { integers: true }`), so no other suite's rows change. The gate comparison bears that out.
+- **Non-blocking 1, the EF10 line:** the Tester adopted it in the test plan's "Round 2" section. Closed.
+- **Non-blocking 3, the value-store read:** ADR Amendment 1 item 1 logs it as ratified by the operator. Decision 7 now reads "no LMDB write and no LMDB value in the file". Closed.
+- **Non-blocking 4, tag order:**
+  - `sortDoc` (`_file.js:203`) now re-sorts each node's tags after `neutralize`, so the order follows the values the file writes.
+  - The format doc says so.
+  - FC11 and FC15 still pass.
+  - Closed.
+- **Non-blocking 5, the doc's wording:** `docs/TAPESTRY_GRAPH_FILE.md:72` now says "never carries the key of a node it holds". Closed.
+- **Non-blocking 9, the dialog's file name:** logged in Deviations. Closed.
+- **Non-blocking 6, 7 and 8 stay open.** Deviations logs them as not addressed this round:
+  - the encoded-key check skips relationship properties;
+  - an offloaded root is refused `not-a-tapestry`;
+  - a quadratic lookup.
+
+  None blocks.
+
+## New findings
+
+### Blocking
+None in this diff.
+
+### Non-blocking
+1. **`_file.js:103–111`: a list of integers loses its integer-ness.** `plainValue` writes the numbers plainly. But `integers` only names properties whose `valueType` *starts with* `INTEGER`, and a list's type is `LIST<INTEGER NOT NULL> NOT NULL`. So a list-of-integers property is in the file with no marker, and story 2 would write it back as floats.
+   - None of the kept properties holds a list today.
+   - Relationship properties could, though no firmware relationship property is a list on this dev graph.
+   - **Ask:** note it for story 2's ADR, or widen the `integers` rule later.
+2. **The safe-range path has no suite test.** `plainValue`'s `tooLarge` branch and its two `left-out-property` reports (`file.js:233`, `:246`) are covered only by my hand check above and the Implementer's. This is a small, conservative branch.
+   - **Optional:** a FC-row where the fake holds a value past 2^53.
+3. **`_file.js:96–99`: a stale doc comment.** The JSDoc that described `nodeRecord` now sits above `plainValue`'s section, and still lists `nodeRecord`'s old return shape, without `tooLarge`. Cosmetic. The header list at `:12–15` is correct.
+
+### Harness friction
+1. **The round-1 review's close-out wrote a verdict word into the story's "Linked artifacts" line, which rule L14 forbids.** `workflows/5-review.md` doesn't warn the session that fills in that line.
+   - That line now fails `harness-lint` on the branch.
+   - It is worth a `meta` row, or a sentence in the workflow: the Review link carries the path only.
+
+## Required in the close-out commit (not a code change)
+
+The main session's PASS commit, the one that sets `**Status:** Done` on the story, **must** also rewrite the story's line 128 from:
+
+`- Review: engineering-team/reviews/firmware-from-file/1-export-a-tapestry-to-a-file.md (round 1: CHANGES_REQUESTED)`
+
+to the path alone, with no verdict word.
+
+Otherwise the branch carries a new `harness-lint` failure (rule L14) into the merge. Then re-run `bash scripts/harness-lint.sh` and confirm it reports 0 violations.
+
+## Verdict (round 2)
+**PASS**
+
+The one blocking defect from round 1 is fixed at its root:
+- driver Integers are turned into numbers wherever the export reads properties, and integers too large are reported rather than rounded;
+- a guard the Tester owns now fails on the old code and passes on the new;
+- I confirmed the fix on real driver output, not only on the fake.
+
+Every non-blocking item is either closed or logged in Deviations. The test change is now the Tester's. The gate comparison shows no suite that this diff made fail.
+
+The one new gate failure, `harness-lint`, comes from the round-1 review's own story edit. It is fixed in the close-out commit as stated above.
