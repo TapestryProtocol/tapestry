@@ -1,0 +1,117 @@
+'use strict';
+/**
+ * rules check-brain — run the firmware's rules over the whole graph, and name what breaks them (story
+ * graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
+ *
+ * A read. It goes through the fixed list in src/operations/brain-rules/ (R0 to R11, then the three entries of the old
+ * rulebook kept beside them), runs each one that has a scan and can run over the scope, and pages its findings with the
+ * walk rules check uses (catalog/rules/_rules.js; ADR graph-operations-first-slice/0053). Every rule of the list is in
+ * the answer: in `rules` when it ran, else in `notRun` with why. It changes nothing and records nothing. rules check
+ * and its rulebook are untouched (ADR 0057 Decision 1).
+ */
+
+const graph = require('../../graph');
+const R = require('../../reads');
+const X = require('./_rules');
+const B = require('../../brain-rules');
+
+const CURSOR_VERSION = 'brain-rules-1';
+const isCount = (n) => Number.isInteger(n) && n >= 0;
+const isText = (x) => typeof x === 'string' && x.length > 0;
+/** Whether `p` is a place a walk of `names` stopped at, with its counts so far, as rules check reads one. */
+function isPlace(p, names) {
+  if (p === null || typeof p !== 'object' || Array.isArray(p)) return false;
+  const at = p.at;
+  if (!Array.isArray(at) || at.length !== 3 || !names.includes(at[0])) return false;
+  if (!(at[1] === null || isText(at[1])) || !(at[2] === null || isText(at[2])) || (at[1] === null && at[2] !== null)) return false;
+  if (!isCount(p.judged) || !isCount(p.found) || !Array.isArray(p.notJudged)) return false;
+  return p.notJudged.every((t) => t !== null && typeof t === 'object' && names.includes(t.rule) && isText(t.why) && Number.isInteger(t.count) && t.count >= 1);
+}
+
+const NOT_RUN = Object.freeze({
+  type: 'object',
+  required: ['id', 'name', 'why'],
+  properties: {
+    id: { type: 'string', description: "The rule's id, such as graph-rule/R3" },
+    name: { type: 'string', description: "Its name, such as r3, as `rules` takes it and a finding's id holds it" },
+    why: { type: 'string', description: "not-built: no scan is built for it yet; cannot-run: <reason>: it can't run over this scope or this graph, and the reason says why; not-asked: the call named other rules" },
+  },
+});
+
+module.exports = {
+  group: 'rules',
+  name: 'check-brain',
+  kind: 'read',
+  access: 'owner-and-admins',
+  summary: "Run the firmware's rules over the whole graph, and name what breaks them; it reports only",
+  description: [
+    "Runs the firmware's rules over `scope`, which is `graph` for the whole graph, or a node's tapestryKey. The rules are a fixed list of 15, in this order: R0 to R11, then tapestry-link-names-a-node, enumerated-value-allowed and word-types-hold-concept-keys, the three entries of the old rulebook the firmware keeps. `rules` names which to run, by name (r0 to r11, or the kept entry's name); left out, all 15. A name that is none of them is refused (`unknown-rule`). Today two run: R0, every node has one identifier (the uniqueness rule on TapestryNode.tapestryKey is in place, every node has a tapestryKey, and the graph holds a node), and R8, π is an instance of ρ (an element of a set on the class thread of this instance's relationship type concept declares IS_A_SUPERSET_OF). Both judge the whole graph only.",
+    "Each finding comes as { id, rule, code, message, subject, node, primary, concepts, parents, key, fix, choice }, as `rules check` gives one. For R0: `no-key-rule`, about { kind: constraint, key: TapestryNode.tapestryKey }; `no-key`, about { kind: element-id, key }, a node with no key named by its Neo4j element id, URI-encoded; `no-node`, about { kind: graph, key: graph }. For R8: `no-concept` or `not-an-instance`, about { kind: type, key: IS_A_SUPERSET_OF }. `node` is null and `fix` is null on each; `choice` says how to go on.",
+    "It pages as `rules check` does: rule by rule, in the list's order, then by subject, then by id. A call stops when the next finding doesn't fit the page of `limit`, when it has judged 20,000 items, or after 20 seconds; `stopped` says which, and is null on the last page. Pass the answer's `cursor` with the same scope and rules to carry on; it is null on the last page. `judged`, `found` and `notJudged` count so far; the last page holds the totals.",
+    "`notRun` names each of the 15 it didn't run, in the list's order, as { id, name, why }: `not-built`, no scan is built for it yet; `cannot-run: <reason>`, it can't run over this scope or this graph; `not-asked`, the call named other rules (a rule not built says `not-built` whether or not it was named). `complete` is true only on the last page, when all 15 ran and nothing was counted in `notJudged`. It reports only: it changes nothing and records nothing. `rules check` runs the old rulebook, as before; this command doesn't touch it.",
+  ].join('\n\n'),
+  inputs: {
+    scope: X.SCOPE_INPUT,
+    rules: { ...X.RULES_INPUT, description: 'The rules to run, by name (r0 to r11, tapestry-link-names-a-node, enumerated-value-allowed, word-types-hold-concept-keys), one value for each; leave it out to run all 15' },
+    limit: R.LIMIT_INPUT,
+    cursor: R.CURSOR_INPUT,
+  },
+  result: {
+    description: 'The scope, the rules run, how many items were judged and how many findings there are so far, what a rule couldn\'t judge so far, each rule it didn\'t run and why, whether the answer is complete, a page of the findings, why the call stopped, and the cursor to carry on with (both null on the last page)',
+    schema: {
+      type: 'object',
+      required: ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor'],
+      properties: {
+        scope: { type: 'object', description: '{ kind: graph | concept | node, tapestryKey, name }' },
+        rules: { type: 'array', items: { type: 'string' }, description: 'The names of the rules run, in the list\'s order' },
+        judged: { type: 'integer', minimum: 0, description: 'How many items the rules judged so far, up to the end of this page; on the last page, in the whole check' },
+        found: { type: 'integer', minimum: 0, description: 'How many findings there are so far, up to the end of this page; on the last page, in the whole check' },
+        notJudged: { type: 'array', items: X.NOT_JUDGED, description: 'What each rule couldn\'t judge so far, by rule then why: [{ rule, why, count }]' },
+        notRun: { type: 'array', items: NOT_RUN, description: 'Each of the 15 rules this check didn\'t run, in the list\'s order, and why; empty when all ran' },
+        complete: { type: 'boolean', description: 'False on a page that has a cursor. On the last page, whether all 15 rules ran and nothing was counted in notJudged' },
+        violations: { type: 'array', items: X.FINDING, description: 'A page of the findings, by rule in the list\'s order, then subject, then id; it may hold fewer than limit, or none, and still have a cursor' },
+        stopped: { type: 'string', nullable: true, enum: ['page-full', 'item-limit', 'time-limit', null], description: `Why the call stopped before the end: page-full, the next finding doesn't fit the page; item-limit, it judged ${X.WALK.items.toLocaleString('en-US')} items; time-limit, ${X.WALK.ms / 1000} seconds passed. Null on the last page` },
+        cursor: { type: 'string', nullable: true, description: 'Pass it to carry on from where this call stopped; null on the last page' },
+      },
+    },
+  },
+  refusals: [X.UNKNOWN_SCOPE, B.UNKNOWN_RULE, R.INVALID_CURSOR],
+
+  async run(inputs) {
+    const limit = inputs.limit;
+    if (!Number.isInteger(limit) || limit < 1) throw new Error(`rules check-brain's limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+    const read = (cypher, params) => graph.read(cypher, params);
+    const asked = B.named(inputs.rules);
+    const scope = await X.scopeOf(read, inputs.scope);
+    const runs = [];
+    const notRun = [];
+    for (const entry of B.RULES) {
+      const out = (why) => notRun.push({ id: entry.id, name: entry.name, why });
+      // As rules check has it, a rule it couldn't have run says so before it says it wasn't asked for.
+      if (!entry.rule) { out('not-built'); continue; }
+      if (!asked.includes(entry)) { out('not-asked'); continue; }
+      const why = await entry.canRun(read, scope);
+      if (why) out(`cannot-run: ${why}`);
+      else runs.push(entry.rule);
+    }
+    const names = runs.map((r) => r.name);
+    // The fingerprint holds the names asked for; a place names a rule that runs, so a cursor whose rule can't run now
+    // is refused rather than carried on.
+    const fingerprint = R.scopeOf([CURSOR_VERSION, inputs.scope, asked.map((e) => e.name)]);
+    const from = inputs.cursor === undefined ? null : R.decodeCursor('rules check-brain', fingerprint, inputs.cursor, (p) => isPlace(p, names));
+    const walked = await X.walk(read, scope, runs, { limit, from, order: (rs) => rs });
+    const page = await X.withNodes(read, walked.page);
+    return {
+      scope: scope.kind === 'graph' ? { kind: 'graph' } : { kind: scope.kind, tapestryKey: scope.key, name: scope.name },
+      rules: names,
+      judged: walked.judged,
+      found: walked.found,
+      notJudged: walked.notJudged,
+      notRun,
+      complete: walked.next === null && notRun.length === 0 && walked.notJudged.length === 0,
+      violations: page.map(({ rule, finding }) => X.answerOf(rule, finding)),
+      stopped: walked.stopped,
+      cursor: walked.next === null ? null : R.encodeCursor('rules check-brain', fingerprint, walked.next),
+    };
+  },
+};

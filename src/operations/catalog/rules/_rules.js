@@ -7,7 +7,7 @@
  *   scopeOf(read, scope)            the parsed scope, { kind, key?, name? } (Decision 4), or unknown-node
  *   rulesNamed(names)               the rules to run, each with a scan: every such rule when names is left out, else
  *                                   unknown-rule or not-checkable (Decision 5)
- *   walk(read, scope, rules, { limit, from, bounds, now })  the check itself, rule by rule, a read of items at a time,
+ *   walk(read, scope, rules, { limit, from, bounds, now, order })  the check itself, rule by rule, a read of items at a time,
  *                                   until the page is full, a limit is met or the rules end → { page: [{ rule, finding,
  *                                   subject, id }], judged, found, notJudged, next, stopped }; an entry marked unjudged
  *                                   is counted in notJudged, not found (story graph-operations-first-slice #53, ADR
@@ -145,7 +145,8 @@ function bySubject(rule, items, entries) {
 /**
  * The check, from the start or from where the last call stopped → { page, judged, found, notJudged, next, stopped }.
  *
- * It goes through `rules` in the rulebook's order. For each it takes `bounds.read` items at a time, in the order of
+ * It goes through `rules` in the rulebook's order, or in the order `order(rules)` answers (rules check-brain keeps its
+ * registry's: story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057 Decision 3). For each it takes `bounds.read` items at a time, in the order of
  * their subjects (over the graph, a read of the rule's scan each time; over a concept or a node, one scan a call, cut
  * here), and judges each read with one call of the rule's violations. A rule marked `whole` is read and judged
  * in one go, and its findings are then taken a page at a time. It stops when the next finding doesn't fit the page
@@ -158,9 +159,9 @@ function bySubject(rule, items, entries) {
  * is the rule's start; a null id means the subject is finished; an id means the page filled inside the subject, so the
  * next call judges it again, drops its findings up to that id, and doesn't count it twice.
  */
-async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now = Date.now } = {}) {
+async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now = Date.now, order = inOrder } = {}) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`a walk's limit must be a whole number from 1; got ${show(limit)}`);
-  const ordered = inOrder(rules);
+  const ordered = order(rules);
   const started = now();
   let budget = bounds.items;
   let judged = from ? from.judged : 0;

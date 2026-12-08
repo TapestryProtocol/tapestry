@@ -1,0 +1,73 @@
+'use strict';
+/**
+ * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
+ * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
+ *
+ * The list is in the order a check goes through it. Each entry is frozen:
+ *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
+ *   name      lower case, as a finding's id holds it: 'r0' … 'r11', or the kept entry's name
+ *   says      the rule, as the firmware states it
+ *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole? }), or null while
+ *             no scan is built
+ *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words
+ *
+ * This folder is not src/operations/rules/. That folder's loader, the firmware's graph-rule items
+ * (src/firmware/graph-rules.js) and lifecycle seed-firmware read only it, so nothing here joins the old rulebook, its
+ * guards or an install (ADR 0057 Decision 1). Loading opens nothing: a rule requires what it reads when it runs.
+ */
+
+const { refusal } = require('../refusal');
+
+const R0 = require('./r0');
+const R8 = require('./r8');
+
+const BUILT = Object.freeze({ R0, R8 });
+
+const FIRMWARE = [
+  ['R0', 'Every node has one identifier.'],
+  ['R1', 'Every node is an instance of some node.'],
+  ['R2', 'Every middle node is an instance of ρ.'],
+  ['R3', 'Every node with an instance is an instance of κ.'],
+  ['R4', 'No node is of two sorts.'],
+  ['R5', 'Every concept has exactly one superset.'],
+  ['R6', 'Every ε and π triple starts at a set.'],
+  ['R7', 'Every concept is validated by one intension.'],
+  ['R8', 'π is an instance of ρ.'],
+  ['R9', 'Every set is an instance of τ.'],
+  ['R10', 'A node is an instance of ω exactly when the intension of each other concept it is an instance of is a JSON schema.'],
+  ['R11', 'Every enumeration runs from a set to a property.'],
+];
+const KEPT = [
+  ['tapestry-link-names-a-node', 'Every tapestry: link in a node\'s text names a node in this graph.'],
+  ['enumerated-value-allowed', 'Each value of an enumerated property names an element of the set that enumerates it.'],
+  ['word-types-hold-concept-keys', 'A node\'s wordTypes hold the key of each concept whose class thread reaches it.'],
+];
+
+const notBuilt = async () => null;
+const entry = (id, name, says, rule) => Object.freeze({
+  id: `graph-rule/${id}`,
+  name,
+  says,
+  rule: rule || null,
+  canRun: rule ? (read, scope) => rule.canRun(read, scope) : notBuilt,
+});
+
+const RULES = Object.freeze([
+  ...FIRMWARE.map(([id, says]) => entry(id, id.toLowerCase(), says, BUILT[id])),
+  ...KEPT.map(([name, says]) => entry(name, name, says, null)),
+]);
+
+const UNKNOWN_RULE = Object.freeze({ code: 'unknown-rule', status: 400, when: 'A rule that is none of the 15 rules check-brain knows: r0 to r11, tapestry-link-names-a-node, enumerated-value-allowed and word-types-hold-concept-keys; the refusal names it and them' });
+
+/** The entries `names` names, in the list's order; every entry when names is left out; or unknown-rule. */
+function named(names, input = 'rules') {
+  if (names === undefined || names === null) return [...RULES];
+  for (const name of names) {
+    if (!RULES.some((r) => r.name === name)) {
+      throw refusal(UNKNOWN_RULE.code, `There is no rule ${JSON.stringify(name)} here. The rules are ${RULES.map((r) => r.name).join(', ')}. Nothing changed.`, { input });
+    }
+  }
+  return RULES.filter((r) => names.includes(r.name));
+}
+
+module.exports = { RULES, UNKNOWN_RULE, named };
