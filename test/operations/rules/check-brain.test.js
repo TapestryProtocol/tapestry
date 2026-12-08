@@ -39,10 +39,12 @@
  *   CB18 R8 finds ρ where the graph operations' firmwareUuid says it is, and can't run when that gives no address
  *   CB19 R8 looks 12 sets down from ρ's superset, and no further
  *   CB20 R2 on a clean graph finds nothing, and judges one item per type in use
- *   CB21 R2 finds a type in use that nothing declares: one finding, with the count of its links and two at most
+ *   CB21 R2 finds a type in use that nothing declares: one finding, with the count of its links and two at most, from
+ *        then to, each end by its key, or by its element id when it has none
  *   CB22 R2: what declares a type is an element of a set on ρ's class thread, 12 sets down at most, whose json names it
  *   CB23 R2 lets no type pass for its maker: the software's eleven are findings, each naming what writes it
- *   CB24 R2 with ρ's concept missing: every type in use is a finding, and says why
+ *   CB24 R2 with ρ's concept missing, or its header without ConceptHeader or TapestryNode: every type in use is a
+ *        finding, says why, and gives the firmware's install as the way on
  *   CB25 R2's items come in the order of their subject's text, in one call and page by page, whatever the names hold
  *   CB26 R2 reads a json tag held in the LMDB store, and no other tag; a store that throws, or has no entry for the
  *        json, leaves an undeclared type unjudged
@@ -107,9 +109,10 @@ const key = () => crypto.randomUUID();
  * toy's links have is declared but π's when π isn't in place. π (alias IS_A_SUPERSET_OF) goes where `pi`
  * says: 'subset' (the default), 'superset', 'loose' (a node of its own, an element of no set), 'other' (an element of
  * another concept's superset) or 'none'. Every node has a key and the label TapestryNode. `headerLabel` false leaves
- * ρ's header without the label ConceptHeader; `supersetLabel` false leaves its superset without the label Superset.
+ * ρ's header without the label ConceptHeader; `headerNode` false leaves it without the label TapestryNode;
+ * `supersetLabel` false leaves its superset without the label Superset.
  */
-function toy({ pi = 'subset', concept = true, headerLabel = true, supersetLabel = true } = {}) {
+function toy({ pi = 'subset', concept = true, headerLabel = true, headerNode = true, supersetLabel = true } = {}) {
   const s = G.emptyState();
   const add = (labels, props) => { const n = { eid: s.nextEid++, labels, props: { tapestryKey: key(), ...props } }; s.nodes.push(n); return n; };
   const link = (from, type, to) => { s.rels.push({ eid: s.nextEid++, type, from: from.eid, to: to.eid, props: {} }); };
@@ -125,7 +128,7 @@ function toy({ pi = 'subset', concept = true, headerLabel = true, supersetLabel 
   let superset = null;
   let sub = null;
   if (concept) {
-    const header = add(['NostrEvent', 'ListHeader', ...(headerLabel ? ['ConceptHeader'] : []), 'TapestryNode'], { uuid: HANDLE, name: 'relationship type' });
+    const header = add(['NostrEvent', 'ListHeader', ...(headerLabel ? ['ConceptHeader'] : []), ...(headerNode ? ['TapestryNode'] : [])], { uuid: HANDLE, name: 'relationship type' });
     superset = add(['NostrEvent', 'ListItem', ...(supersetLabel ? ['Superset'] : []), 'TapestryNode'], { uuid: `39999:${TA}:relationship-type-superset`, name: 'relationship types' });
     link(header, 'IS_THE_CONCEPT_FOR', superset);
     sub = add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:class-threads`, name: 'class threads' });
@@ -603,7 +606,7 @@ test('CB21: R2 finds a type in use that nothing declares, with the count of its 
   assert(f[0].node === null && f[0].fix === null && f[0].choice && /declare/i.test(f[0].choice.wayOn) && f[0].choice.wayOn.includes(HANDLE), `no node, no fix, and a way on that names ρ's concept; got ${show(f[0])}`);
   const m = f[0].message;
   assert(/\b3 links\b/.test(m) && m.includes('LIKES') && m.includes(HANDLE), `the message gives the count, the type and ρ's concept; got ${show(m)}`);
-  assert(m.includes(a.props.tapestryKey) && m.includes(b.props.tapestryKey), `the message names a link by its ends' keys; got ${show(m)}`);
+  assert(m.includes(`Links of it: ${a.props.tapestryKey} to ${b.props.tapestryKey}; ${a.props.tapestryKey} to ${b.props.tapestryKey}.`), `the message names two links by their ends' keys, from then to; got ${show(m)}`);
   assert(!/writes it|written by/i.test(m), `LIKES isn't one the software writes; got ${show(m)}`);
   assert(d.judged === 5, `five types judged; got ${d.judged}`);
 
@@ -616,7 +619,22 @@ test('CB21: R2 finds a type in use that nothing declares, with the count of its 
   assert(shown >= 1 && shown <= 2, `one or two links named; got ${shown} in ${show(named)}`);
   const one = toy();
   linked(one, 'LIKES', 1);
-  assert(/\b1 link has\b/.test(of(ok(await call(one.s, { scope: 'graph', rules: 'r2' }), 'one link'), 'r2')[0].message), 'one link: "1 link has"');
+  const single = of(ok(await call(one.s, { scope: 'graph', rules: 'r2' }), 'one link'), 'r2')[0].message;
+  assert(/\b1 link has\b/.test(single) && /\. A link of it: /.test(single), `one link: "1 link has" and "A link of it"; got ${show(single)}`);
+  // A count of a thousand or more is written with a comma.
+  const lots = toy();
+  linked(lots, 'LIKES', 1000);
+  const thousand = of(ok(await call(lots.s, { scope: 'graph', rules: 'r2' }), 'a thousand links'), 'r2')[0].message;
+  assert(/^1,000 links have the type LIKES\b/.test(thousand), `"1,000 links"; got ${show(thousand)}`);
+
+  // An end with no key is named by its element id, as R0 names such a node: FOLLOWS between two users, say.
+  const users = toy();
+  const keyless = (k) => { const n = users.add(['User'], {}); if (k === undefined) delete n.props.tapestryKey; else n.props.tapestryKey = k; return n; };
+  const [u, v] = [keyless(undefined), keyless('{}')];
+  users.link(u, 'FOLLOWS', v);
+  const follows = of(ok(await call(users.s, { scope: 'graph', rules: 'r2' }), 'two keyless ends'), 'r2')[0].message;
+  const idOf = (n) => `the node with element id [^ ]*:${n.eid}\\b`;
+  assert(new RegExp(`A link of it: ${idOf(u)} to ${idOf(v)}\\.$`).test(follows), `each end by its element id, from then to; got ${show(follows)}`);
 });
 
 test('CB22: R2: an element of a set on ρ\'s class thread, 12 sets down at most, whose json names the type, declares it', async () => {
@@ -654,15 +672,19 @@ test('CB23: R2 lets no type pass for its maker: the software\'s eleven are findi
     PROVIDED_THE_TEMPLATE_FOR: /copy-node/, IMPORT: /merge-nodes/, SUPERCEDES: /merge-nodes/, SPECIFIC_INSTANCE: /cards/, WOT_METRICS_CARDS: /cards/, SERVES: /goals/,
   };
   const t = toy();
-  for (const type of [...Object.keys(ELEVEN), 'OTHER_ONE']) linked(t, type);
+  // constructor and toString are names every object inherits; neither is one of the eleven.
+  for (const type of [...Object.keys(ELEVEN), 'OTHER_ONE', 'constructor', 'toString']) linked(t, type);
   const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'the eleven');
   const f = of(d, 'r2');
-  assert(f.length === 12 && f.every((x) => x.code === 'not-declared'), `twelve not-declared findings; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
+  assert(f.length === 14 && f.every((x) => x.code === 'not-declared'), `fourteen not-declared findings; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
   for (const [type, maker] of Object.entries(ELEVEN)) {
     const m = (f.find((x) => x.subject.key === type) || {}).message || '';
     assert(maker.test(m) && /writes it/.test(m), `${type}: the message names what writes it; got ${show(m)}`);
   }
-  assert(!/writes it/.test(f.find((x) => x.subject.key === 'OTHER_ONE').message), 'a type of no known maker says none');
+  for (const other of ['OTHER_ONE', 'constructor', 'toString']) {
+    const m = f.find((x) => x.subject.key === other).message;
+    assert(!/writes it/.test(m), `${other}, of no known maker, names none; got ${show(m)}`);
+  }
   // Declared like any other type, one of the eleven holds.
   const tags = toy();
   linked(tags, 'TAGS');
@@ -672,7 +694,8 @@ test('CB23: R2 lets no type pass for its maker: the software\'s eleven are findi
 });
 
 test('CB24: R2 with ρ\'s concept missing: every type in use is a finding, and the message says why', async () => {
-  for (const more of [{ concept: false }, { headerLabel: false }]) {
+  // A header with ConceptHeader and without TapestryNode isn't seen, as R8's message says.
+  for (const more of [{ concept: false }, { headerLabel: false }, { headerNode: false }]) {
     const t = toy(more);
     const used = [...new Set(t.s.rels.map((r) => r.type))].sort();
     const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), show(more));
@@ -758,6 +781,9 @@ test('CB27: R2 can\'t run with no assistant key, or no address for ρ, and notRu
     const d = ok(await call(toy().s, { scope: 'graph' }), 'no key');
     assert(/^cannot-run: /.test(whyOf(d).r2) && /assistant/.test(whyOf(d).r2), `r2 cannot-run, naming the assistant's key; got ${show(whyOf(d).r2)}`);
     assert(show(d.rules) === show(['r0', 'r8']), `r0 and r8 still ran; got ${show(d.rules)}`);
+    // violations reads the address through the rule's own handle, the one a suite replaces.
+    const out = await r2.rule.violations([{ kind: 'type', type: 'LIKES' }], readerOf(toy().s));
+    assert(show(out.map((x) => [x.unjudged, x.code])) === show([[true, 'no-address']]), `handle replaced: no-address, unjudged; got ${show(out)}`);
   } finally {
     r2.rule.handle = before;
   }

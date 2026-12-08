@@ -13,7 +13,8 @@
  *   json-unreadable     unjudged, when the LMDB store couldn't give some element's json, since it may declare the type;
  *   no link has it      nothing: the database can list a type whose last link was taken out;
  *   not-declared        a finding, its message giving how many links have the type, two of them at most by their ends'
- *                       tapestryKeys, and what writes the type when the software is known to (SOFTWARE_MADE).
+ *                       tapestryKeys (an end with none by its element id, as R0 names it), and what writes the type when
+ *                       the software is known to (SOFTWARE_MADE).
  * No type passes for its maker. Opens nothing at load.
  */
 
@@ -67,14 +68,19 @@ function pagedTypes(types, page) {
   return pagedKeys([...byText.keys()], page).map((text) => ({ kind: 'type', type: byText.get(text) }));
 }
 
+/** A link's end: its tapestryKey, or, with none, the node by its element id, as R0 names a node with no key. */
+const endOf = (key, id) => (typeof key === 'string' && key && key !== '{}' ? key : `the node with element id ${id}`);
+
 /** How many links have `type`, and two of them at most → { count, examples: [{ from, to }] }. */
 async function linksOf(read, type) {
   const counted = await read(`MATCH ()-[r:${quoted(type)}]->() RETURN count(r) AS count`, {});
   const count = counted.length ? Number(counted[0].count) || 0 : 0;
   if (!count) return { count, examples: [] };
-  const rows = await read(`MATCH (a)-[r:${quoted(type)}]->(b) RETURN a.tapestryKey AS fromKey, b.tapestryKey AS toKey LIMIT ${EXAMPLES}`, {});
-  const end = (k) => (typeof k === 'string' && k ? k : 'a node with no key');
-  return { count, examples: rows.map((r) => ({ from: end(r.fromKey), to: end(r.toKey) })) };
+  const rows = await read(
+    `MATCH (a)-[r:${quoted(type)}]->(b) RETURN a.tapestryKey AS fromKey, elementId(a) AS fromId, b.tapestryKey AS toKey, elementId(b) AS toId LIMIT ${EXAMPLES}`,
+    {},
+  );
+  return { count, examples: rows.map((r) => ({ from: endOf(r.fromKey, r.fromId), to: endOf(r.toKey, r.toId) })) };
 }
 
 function messageOf(type, handle, found, { count, examples }) {
