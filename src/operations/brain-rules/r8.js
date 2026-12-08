@@ -9,7 +9,7 @@
  *   a type node   an element whose json tag's relationshipType.alias names the type, as firmware installs each one
  *
  * One item, about the type: type=IS_A_SUPERSET_OF. It holds when some instance of ρ names π. Else one finding:
- * no-concept, when ρ's concept isn't in the graph, or not-an-instance; or, when the LMDB store couldn't be read for
+ * no-concept, when ρ's concept isn't in the graph, or not-an-instance; or, when the LMDB store couldn't give
  * some element's json, the item is left unjudged (json-unreadable), since that element may name π.
  *
  * ρ and its instances are read in _rho.js, which R2 shares (ADR graph-operations-first-slice/0058 Decision 1), through

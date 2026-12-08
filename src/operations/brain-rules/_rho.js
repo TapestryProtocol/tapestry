@@ -18,6 +18,9 @@ const DEPTH = 12;
 /** The graph operations' helpers, required when first called. */
 const concepts = () => require('../catalog/graph/_concepts');
 
+/** How a json tag's value starts when the LMDB store holds the json (src/lib/tapestry-resolve.js, LMDB_PREFIX). */
+const LMDB_PREFIX = 'lmdb:';
+
 /** What aliasOf gives for an element whose json the LMDB store couldn't give. */
 const UNREADABLE = Symbol('unreadable');
 
@@ -25,8 +28,9 @@ const UNREADABLE = Symbol('unreadable');
 const handle = () => concepts().firmwareUuid(CONCEPT_SLUG);
 
 /**
- * The relationship type a type node's json names, or null; UNREADABLE when a read of the LMDB store throws. The json
- * is text, or an LMDB reference to an object or to text, read as the graph operations read a json tag (readJson).
+ * The relationship type a type node's json names, or null; UNREADABLE when the LMDB store couldn't give the json: a
+ * read of it threw, or the reference found no entry there, or none read as json (ADR 0058 Decision 3). The json is
+ * text, or an LMDB reference to an object or to text, read as the graph operations read a json tag (readJson).
  */
 function aliasOf(raw) {
   let data;
@@ -35,6 +39,8 @@ function aliasOf(raw) {
   } catch {
     return UNREADABLE;
   }
+  // A store that lost the entry, or a graph restored without its store, says nothing of what the element declares.
+  if (data === null && typeof raw === 'string' && raw.startsWith(LMDB_PREFIX)) return UNREADABLE;
   const rt = data && typeof data.relationshipType === 'object' ? data.relationshipType : null;
   return rt && typeof rt.alias === 'string' && rt.alias ? rt.alias : null;
 }

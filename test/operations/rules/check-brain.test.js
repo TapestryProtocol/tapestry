@@ -34,8 +34,8 @@
  *   CB14 a lookup by key goes through TapestryNode; reading the folder opens nothing
  *   CB15 the declaration, the description and the catalog's row
  *   CB16 each scan alone: R0 refuses an element id it can't order; each throws over a scope that isn't the graph
- *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged
- *        (json-unreadable) unless another element names it
+ *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws, or has no entry for
+ *        the json, leaves π unjudged (json-unreadable) unless another element names it
  *   CB18 R8 finds ρ where the graph operations' firmwareUuid says it is, and can't run when that gives no address
  *   CB19 R8 looks 12 sets down from ρ's superset, and no further
  *   CB20 R2 on a clean graph finds nothing, and judges one item per type in use
@@ -44,7 +44,8 @@
  *   CB23 R2 lets no type pass for its maker: the software's eleven are findings, each naming what writes it
  *   CB24 R2 with ρ's concept missing: every type in use is a finding, and says why
  *   CB25 R2's items come in the order of their subject's text, in one call and page by page, whatever the names hold
- *   CB26 R2 reads a json tag held in the LMDB store; a store that throws leaves an undeclared type unjudged
+ *   CB26 R2 reads a json tag held in the LMDB store, and no other tag; a store that throws, or has no entry for the
+ *        json, leaves an undeclared type unjudged
  *   CB27 R2 can't run with no assistant key, or no address for ρ; notRun says why
  *   CB28 R2: a type the database lists that no link has gives no finding
  */
@@ -343,6 +344,13 @@ test('CB17: R8 reads a json tag held in the LMDB store, as an object or as text;
     jsonTag(also.s, 'class_thread_initiation').props.value = 'lmdb:gone';
     const named = ok(await call(also.s, { scope: 'graph', rules: 'r8' }), 'another element unreadable');
     assert(named.violations.length === 0 && named.judged === 1 && named.notJudged.length === 0, `π named by a readable element holds; got ${show([named.violations, named.judged, named.notJudged])}`);
+    // A store with no entry for π's element: π unjudged, not a finding.
+    const lost = toy();
+    jsonTag(lost.s, 'class_thread_propagation').props.value = 'lmdb:lost';
+    store.get = () => null;
+    const gone = ok(await call(lost.s, { scope: 'graph', rules: 'r8' }), 'a store with no entry');
+    assert(gone.violations.length === 0 && gone.judged === 0 && show(gone.notJudged) === show([{ rule: 'r8', why: 'json-unreadable', count: 1 }]), `no entry: π unjudged, json-unreadable; got ${show([gone.violations, gone.judged, gone.notJudged])}`);
+    store.get = () => { throw new Error('the store is unreadable'); };
     const missing = toy({ pi: 'none' });
     jsonTag(missing.s, 'class_thread_initiation').props.value = 'lmdb:gone';
     const none = ok(await call(missing.s, { scope: 'graph', rules: 'r8' }), 'π missing, another element unreadable');
@@ -698,7 +706,10 @@ test('CB25: R2\'s items come in the order of their subject\'s text, in one call 
 test('CB26: R2 reads a json tag held in the LMDB store; a store that throws leaves an undeclared type unjudged', async () => {
   const store = require(path.join(ROOT, 'src/lib/tapestry-store'));
   const get = store.get;
-  /** A toy with a link of LIKES, declared by an element whose json is held in the store. */
+  /**
+   * A toy with a link of LIKES, declared by an element whose json is held in the store. The element has a second tag,
+   * not a json one, whose value is a reference the store throws on: only the json tag is read.
+   */
   const held = () => {
     const t = toy();
     linked(t, 'LIKES');
@@ -707,19 +718,31 @@ test('CB26: R2 reads a json tag held in the LMDB store; a store that throws leav
     const tag = jsonTag(t.s, 'likes');
     const json = JSON.parse(tag.props.value);
     tag.props.value = `lmdb:${tag.props.tapestryKey}`;
+    t.link(e, 'HAS_TAG', t.add(['NostrEventTag', 'TapestryNode'], { uuid: key(), type: 'd', value: 'lmdb:not-json' }));
     return { t, tag, json };
+  };
+  const storeOf = (answer) => (k) => {
+    if (k === 'not-json') throw new Error('only a json tag is read');
+    return answer(k);
   };
   try {
     for (const as of ['object', 'text']) {
       const { t, tag, json } = held();
-      store.get = (k) => (k === tag.props.tapestryKey ? { updatedAt: 1, data: as === 'object' ? json : JSON.stringify(json) } : null);
+      // HATES, which nothing declares, is a finding: no element's json went unread.
+      linked(t, 'HATES');
+      store.get = storeOf((k) => (k === tag.props.tapestryKey ? { updatedAt: 1, data: as === 'object' ? json : JSON.stringify(json) } : null));
       const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), as);
-      assert(d.violations.length === 0 && d.notJudged.length === 0 && d.judged === 5, `${as} in the store: LIKES holds; got ${show([d.violations, d.judged, d.notJudged])}`);
+      assert(show(d.violations.map((v) => [v.code, v.subject.key])) === show([['not-declared', 'HATES']]) && d.notJudged.length === 0 && d.judged === 6, `${as} in the store: LIKES holds, HATES is found; got ${show([d.violations, d.judged, d.notJudged])}`);
     }
     const { t } = held();
     store.get = () => { throw new Error('the store is unreadable'); };
     const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'a store that throws');
     assert(d.violations.length === 0 && show(d.notJudged) === show([{ rule: 'r2', why: 'json-unreadable', count: 1 }]) && d.judged === 4, `LIKES unjudged, the four declared types judged; got ${show([d.violations, d.judged, d.notJudged])}`);
+    // A store with no entry for the declaring element: the element may declare LIKES, so LIKES is unjudged too.
+    const lost = held();
+    store.get = storeOf(() => null);
+    const gone = ok(await call(lost.t.s, { scope: 'graph', rules: 'r2' }), 'a store with no entry');
+    assert(gone.violations.length === 0 && show(gone.notJudged) === show([{ rule: 'r2', why: 'json-unreadable', count: 1 }]) && gone.judged === 4, `no entry: LIKES unjudged, json-unreadable; got ${show([gone.violations, gone.judged, gone.notJudged])}`);
   } finally {
     store.get = get;
   }

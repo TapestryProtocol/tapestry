@@ -40,7 +40,7 @@ R2 judges the whole graph only. Its scan reads `CALL db.relationshipTypes() YIEL
 For each type, in this order:
 
 - declared by an instance of ρ: it holds;
-- not declared, and the LMDB store couldn't be read for some element's json: unjudged, `json-unreadable`, since that element may declare it;
+- not declared, and the LMDB store couldn't give some element's json: unjudged, `json-unreadable`, since that element may declare it. The store couldn't give it when a read of it threw, or when the element's `lmdb:` reference found no entry there, or none that reads as json: a store that lost entries, or a graph restored without its store, says nothing of what the element declares. R8 reads ρ through the same helper, so π is left unjudged in the same cases;
 - otherwise R2 counts the links of the type, `MATCH ()-[r:<type>]->() RETURN count(r)`. None: no finding, since no link uses it. Some: a finding, `not-declared`.
 
 The type is written in backticks, each backtick in it written twice, so any name reads. The message gives the count, up to two links by the tapestryKeys of their ends (`MATCH (a)-[r:<type>]->(b) RETURN a.tapestryKey, b.tapestryKey LIMIT 2`), and, for the eleven of Context 4, what writes the type. When ρ's concept isn't in the graph, the message says the graph declares no type. `node` and `fix` are null; `choice` says to declare the type as an element of the relationship type concept, or to take its links out.
