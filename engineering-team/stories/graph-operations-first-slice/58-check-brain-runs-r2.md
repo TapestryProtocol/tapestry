@@ -1,6 +1,6 @@
 # Story 58: `rules check-brain` runs R2, every middle node is an instance of ρ
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 
