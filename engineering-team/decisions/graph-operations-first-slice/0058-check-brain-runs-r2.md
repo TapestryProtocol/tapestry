@@ -60,6 +60,7 @@ A finding as `rules check` and `rules check-brain` answer it (`_rules.js`, `answ
 - `rules check-brain` runs three rules: R0, R2 and R8. Twelve answer `not-built`.
 - An instance whose graph holds links of a type firmware doesn't declare sees one finding per such type. On firmware v1.0.0, each of the eleven types of Context 4 that has links is one.
 - R8's read of ρ now lives in `_rho.js`; a change to it reaches both rules.
+- The cursor's version goes from `brain-rules-1` to `brain-rules-2`. A cursor made before R2 was built, and stopped at R8, would carry on past R2's place, so R2 would never run and `notRun` wouldn't name it; it is refused, `invalid-cursor`. The version is raised with each rule built.
 - The fake Cypher engine of the tests runs `CALL db.relationshipTypes()` and a backtick written twice inside a quoted name.
 
 ## Measured

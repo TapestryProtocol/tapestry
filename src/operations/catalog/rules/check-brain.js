@@ -15,7 +15,11 @@ const R = require('../../reads');
 const X = require('./_rules');
 const B = require('../../brain-rules');
 
-const CURSOR_VERSION = 'brain-rules-1';
+/**
+ * Raised with each rule built: a cursor made before would carry on past the new rule's place, so the rule would never
+ * run and notRun wouldn't name it. 2: R2 built (story #58).
+ */
+const CURSOR_VERSION = 'brain-rules-2';
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 const isText = (x) => typeof x === 'string' && x.length > 0;
 /** Whether `p` is a place a walk of `names` stopped at, with its counts so far, as rules check reads one. */

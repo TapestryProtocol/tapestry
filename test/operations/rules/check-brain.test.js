@@ -27,8 +27,8 @@
  *   CB9  a concept's or a node's scope: R0, R2 and R8 can't run there, and say why
  *   CB10 rules names some: the rest are not-asked; naming one not built runs nothing; an unknown name is refused
  *   CB11 the cursor: pages give one call's findings and counts; read by read inside a call too, a full read followed
- *        by one more; its fingerprint; a place changed by hand, another rules list's cursor and text that isn't one
- *        are refused; the same rules named in another order carry on
+ *        by one more; its fingerprint; a place changed by hand, a cursor from before R2 was built, another rules list's
+ *        cursor and text that isn't one are refused; the same rules named in another order carry on
  *   CB12 the walk keeps the order it is given; with none, the order it had
  *   CB13 the old rulebook doesn't see the new folder, and rules check doesn't know its rules
  *   CB14 a lookup by key goes through TapestryNode; reading the folder opens nothing
@@ -474,7 +474,11 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   // The cursor's fingerprint: the version, the scope and the names asked for.
   const decoded = JSON.parse(Buffer.from(first.cursor, 'base64url').toString('utf8'));
   const reads = require(path.join(ROOT, 'src/operations/reads'));
-  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-1', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
+  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-2', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
+  // A cursor made before R2 was built, whose place is past R2's, is refused: carried on, R2 would never run.
+  const before = Buffer.from(JSON.stringify([decoded[0], reads.scopeOf(['brain-rules-1', 'graph', NAMES]), { ...decoded[2], at: ['r8', null, null] }])).toString('base64url');
+  const old = await call(t.s, { scope: 'graph', limit: '2', cursor: before }, { constraints });
+  assert(old.status === 400 && old.body.code === 'invalid-cursor', `a cursor from before R2 is refused; got ${old.status} ${show(old.body).slice(0, 300)}`);
   // A place changed by hand is refused: a rule that doesn't run in this call, no rule, a count below 0, notJudged as text.
   const forged = (change) => { const p = JSON.parse(JSON.stringify(decoded[2])); change(p); return Buffer.from(JSON.stringify([decoded[0], decoded[1], p])).toString('base64url'); };
   const same = await call(t.s, { scope: 'graph', limit: '2', cursor: forged(() => {}) }, { constraints });
