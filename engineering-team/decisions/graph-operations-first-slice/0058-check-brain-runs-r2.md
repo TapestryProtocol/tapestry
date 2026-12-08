@@ -33,7 +33,7 @@ Each relationship type in use is a middle node. It holds when an instance of ρ 
 
 ### Decision 2 — Items and order
 
-R2 judges the whole graph only. Its scan reads `CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key`, and makes one item `{ kind: type, type }` per type, with the subject `{ kind: type, key: <type> }`. It orders and pages the items in memory by the subject's text, `type=<the type through encodeURIComponent>`, with the old rulebook's `subjectOf`, `subjectText` and `pagedKeys`, which the walk orders by. A read of the types is as long as the number of types, never the number of links, and Cypher's order of names isn't the order of their encoded text (``BACK`TICK``, encoded `%60`, comes before `BACK_TICK`).
+R2 judges the whole graph only. Its scan reads `CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key`, and makes one item `{ kind: type, type }` per type, with the subject `{ kind: type, key: <type> }`. It orders and pages the items in memory by the subject's text, `type=<the type through encodeURIComponent>`, the text the walk makes of that subject, compared as the walk compares it. Like R0 and R8, R2 makes that text and its page itself: no file of `brain-rules/` requires the old rulebook's folder, so the folder stays apart from it (ADR 0057 Decision 1), and the walk refuses a scan whose subjects don't rise. A read of the types is as long as the number of types, never the number of links, and Cypher's order of names isn't the order of their encoded text (``BACK`TICK``, encoded `%60`, comes before `BACK_TICK`).
 
 ### Decision 3 — Verdict
 

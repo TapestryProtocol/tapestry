@@ -8,20 +8,21 @@
  *
  * It judges the whole graph. Its items are { kind: 'type', type }, one per type CALL db.relationshipTypes() lists,
  * ordered and paged in memory by the subject's text, type=<the type through encodeURIComponent>, as the walk orders
- * them (Decision 2). For each, in this order (Decision 3):
+ * them (Decision 2). Like R0 and R8 it makes that text itself, and requires nothing from the old rulebook's folder.
+ * For each, in this order (Decision 3):
  *   declared            nothing;
  *   json-unreadable     unjudged, when the LMDB store couldn't give some element's json, since it may declare the type;
  *   no link has it      nothing: the database can list a type whose last link was taken out;
  *   not-declared        a finding, its message giving how many links have the type, two of them at most by their ends'
- *                       tapestryKeys (an end with none by its element id, as R0 names it), and what writes the type when
- *                       the software is known to (SOFTWARE_MADE).
+ *                       tapestryKeys (an end with none by its element id, as R0 names it), and what writes the type
+ *                       when the software is known to (SOFTWARE_MADE).
  * No type passes for its maker. Opens nothing at load.
  */
 
 const NAME = 'r2';
 const EXAMPLES = 2;
 const WHY = "rules check-brain only reports. A link's type can't be changed, and whether to declare the type or take its links out is the owner's choice.";
-/** The way on when ρ's concept isn't in the graph: there is no concept to declare a type in until the firmware puts it back. */
+/** The way on when ρ's concept isn't in the graph: no concept to declare a type in until the firmware puts it back. */
 const NO_CONCEPT = Object.freeze({
   why: 'rules check-brain only reports.',
   wayOn: 'Install the firmware again (lifecycle seed-firmware): it puts back the relationship type concept and the types it declares. Then check again.',
@@ -53,19 +54,24 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** A relationship type as Cypher names it: in backticks, each backtick in it written twice. */
 const quoted = (type) => `\`${String(type).replace(/`/g, '``')}\``;
 
-/** The walk's own reading of a subject and its text (src/operations/rules/index.js), required when first called. */
-const subjects = () => require('../rules');
+/** A type's subject text, as the walk writes a subject of one part: type=<the type through encodeURIComponent>. */
+const textOf = (type) => `type=${encodeURIComponent(type)}`;
 
 /**
  * `types`, each once, in the order of their subjects' text and cut to `page`: past `page.after`, from it when inclusive,
  * at most `page.limit`; all of them with no page. Cypher's order of names isn't the order of their encoded text
- * (BACK`TICK, written %60, comes before BACK_TICK), so the order is made here.
+ * (BACK`TICK, written %60, comes before BACK_TICK), so the order is made here, as R0 and R8 make theirs; the walk
+ * refuses a scan whose subjects don't rise.
  */
 function pagedTypes(types, page) {
-  const { subjectOf, subjectText, pagedKeys } = subjects();
+  const limit = page === undefined || page === null ? null : page.limit;
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1)) throw new Error(`a scan's page must be { after, limit, inclusive }, the limit a whole number from 1; got ${JSON.stringify(page)}`);
+  const after = page && typeof page.after === 'string' ? page.after : null;
+  const inclusive = !!(page && page.inclusive === true);
   const byText = new Map();
-  for (const type of types) if (typeof type === 'string' && type) byText.set(subjectText(subjectOf(self, { kind: 'type', type })), type);
-  return pagedKeys([...byText.keys()], page).map((text) => ({ kind: 'type', type: byText.get(text) }));
+  for (const type of types) if (typeof type === 'string' && type) byText.set(textOf(type), type);
+  const texts = [...byText.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).filter((t) => after === null || (inclusive ? t >= after : t > after));
+  return (limit === null ? texts : texts.slice(0, limit)).map((text) => ({ kind: 'type', type: byText.get(text) }));
 }
 
 /** A link's end: its tapestryKey, or, with none, the node by its element id, as R0 names a node with no key. */

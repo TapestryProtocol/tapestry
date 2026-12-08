@@ -30,7 +30,8 @@
  *        by one more; its fingerprint; a place changed by hand, a cursor from before R2 was built, another rules list's
  *        cursor and text that isn't one are refused; the same rules named in another order carry on
  *   CB12 the walk keeps the order it is given; with none, the order it had
- *   CB13 the old rulebook doesn't see the new folder, and rules check doesn't know its rules
+ *   CB13 the old rulebook doesn't see the new folder, the new folder doesn't require it, and rules check doesn't know
+ *        its rules
  *   CB14 a lookup by key goes through TapestryNode; reading the folder opens nothing
  *   CB15 the declaration, the description and the catalog's row
  *   CB16 each scan alone: R0 refuses an element id it can't order; each throws over a scope that isn't the graph
@@ -521,6 +522,9 @@ test('CB13: the old rulebook doesn\'t see the new folder, and rules check doesn\
   assert(show(loaded) === show(files), `loadRules reads its own folder alone; got ${show(loaded)}`);
   for (const n of BUILT) assert(!files.includes(n) && !fs.existsSync(path.join(dir, `${n}.js`)), `no ${n}.js among the old rule files`);
   assert(path.relative(dir, path.dirname(require.resolve(path.join(ROOT, 'src/operations/brain-rules')))).startsWith('..'), 'the new folder isn\'t inside the old one');
+  const brainDir = path.join(ROOT, 'src/operations/brain-rules');
+  const joins = fs.readdirSync(brainDir).filter((f) => f.endsWith('.js') && /require\(\s*['"]\.\.\/rules(?:\/[^'"]*)?['"]\s*\)/.test(fs.readFileSync(path.join(brainDir, f), 'utf8')));
+  assert(joins.length === 0, `no file of the new folder requires the old rulebook's; got ${show(joins)}`);
   const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
   assert(show(SEED_RULES) === show(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']), `the install's list is as it was; got ${show(SEED_RULES)}`);
   assert(show(X().rulesNamed().map((r) => r.name).sort()) === show(['property-has-one-parent', 'set-has-a-parent', 'word-types-hold-concept-keys']), 'rules check runs what it ran');
