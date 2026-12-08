@@ -34,6 +34,7 @@
  *   CB16 each scan alone: R0 refuses an element id it can't order; both throw over a scope that isn't the graph
  *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged
  *        (json-unreadable) unless another element names it
+ *   CB18 R8 finds ρ where the graph operations' firmwareUuid says it is, and can't run when that gives no address
  */
 
 const crypto = require('crypto');
@@ -337,6 +338,26 @@ test('CB8: R8 can\'t run with no assistant key, and notRun says why', async () =
     assert(show(d.rules) === show(['r0']), `r0 still ran; got ${show(d.rules)}`);
   } finally {
     r8.rule.handle = before;
+  }
+});
+
+test('CB18: R8 finds ρ where the graph operations\' firmwareUuid says it is', async () => {
+  const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const before = C.firmwareUuid;
+  const moved = `39998:${TA}:relationship-type-moved`;
+  C.firmwareUuid = (slug) => (slug === 'relationship-type' ? moved : before(slug));
+  try {
+    const t = toy();
+    t.s.nodes.find((n) => n.props.uuid === HANDLE).props.uuid = moved;
+    const d = ok(await call(t.s, { scope: 'graph', rules: 'r8' }), 'ρ at the helper\'s address');
+    assert(d.violations.length === 0 && d.judged === 1, `ρ found at ${moved}; got ${show([d.violations, d.judged])}`);
+    const old = ok(await call(toy().s, { scope: 'graph', rules: 'r8' }), 'ρ at the old address');
+    assert(show(of(old, 'r8').map((f) => f.code)) === show(['no-concept']) && of(old, 'r8')[0].message.includes(moved), `the old address isn't looked at; got ${show(old.violations)}`);
+    C.firmwareUuid = () => null;
+    const none = ok(await call(toy().s, { scope: 'graph' }), 'no address');
+    assert(/^cannot-run: /.test(whyOf(none).r8), `no address: r8 cannot-run; got ${show(whyOf(none).r8)}`);
+  } finally {
+    C.firmwareUuid = before;
   }
 });
 

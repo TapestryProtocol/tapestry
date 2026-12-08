@@ -10,8 +10,12 @@
  *
  * One item, about the type: type=IS_A_SUPERSET_OF. It holds when some instance of ρ names π. Else one finding:
  * no-concept, when ρ's concept isn't in the graph, or not-an-instance; or, when the LMDB store couldn't be read for
- * some element's json, the item is left unjudged (json-unreadable), since that element may name π. `handle()` is the concept's address, or null
- * with no assistant key; a suite may replace it. Opens nothing at load.
+ * some element's json, the item is left unjudged (json-unreadable), since that element may name π.
+ *
+ * ρ's address and the relationship types come from the helpers the graph operations use (catalog/graph/_concepts.js:
+ * firmwareUuid, rel), so a change in how firmware's nodes are found carries over here. `handle()` is the concept's
+ * address, or null with no assistant key or no such concept in the active firmware; a suite may replace it. Opens
+ * nothing at load.
  */
 
 const NAME = 'r8';
@@ -20,11 +24,8 @@ const WAY_ON = 'Install the firmware again (lifecycle seed-firmware): its relati
 
 const wholeGraph = (scope) => !!scope && scope.kind === 'graph';
 
-/** The firmware's names for ι, π and ε. */
-function types() {
-  const { relAlias } = require('../../api/normalize/firmware');
-  return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
-}
+/** The graph operations' helpers, required when first called. */
+const concepts = () => require('../catalog/graph/_concepts');
 
 const UNREADABLE = Symbol('unreadable');
 
@@ -36,7 +37,7 @@ const UNREADABLE = Symbol('unreadable');
 function aliasOf(raw) {
   let data;
   try {
-    data = require('../catalog/graph/_concepts').readJson(raw);
+    data = concepts().readJson(raw);
   } catch {
     return UNREADABLE;
   }
@@ -47,11 +48,9 @@ function aliasOf(raw) {
 const self = {
   name: NAME,
 
-  /** The address of this instance's relationship type concept, or null with no assistant key. */
+  /** The address of this instance's relationship type concept, or null, as the graph operations find a firmware concept. */
   handle() {
-    const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
-    const ta = getOwnerAssistantPubkey();
-    return ta ? `39998:${ta}:${CONCEPT_SLUG}` : null;
+    return concepts().firmwareUuid(CONCEPT_SLUG);
   },
 
   subjectOf(item) {
@@ -60,7 +59,7 @@ const self = {
 
   async scan(read, scope, page) {
     if (!wholeGraph(scope)) throw new Error(`${NAME} judges the whole graph only`);
-    const item = { kind: 'type', type: types().PROP };
+    const item = { kind: 'type', type: concepts().rel().PROP };
     if (!page) return [item];
     const text = `type=${encodeURIComponent(item.type)}`;
     const after = typeof page.after === 'string' ? page.after : null;
@@ -72,8 +71,8 @@ const self = {
     const out = [];
     if (!items.length) return out;
     const handle = self.handle();
-    if (!handle) return items.map((item) => ({ item, unjudged: true, code: 'no-assistant-key' }));
-    const { INIT, PROP, TERM } = types();
+    if (!handle) return items.map((item) => ({ item, unjudged: true, code: 'no-address' }));
+    const { INIT, PROP, TERM } = concepts().rel();
     const header = await read('MATCH (h:TapestryNode {uuid: $handle}) WHERE h:ConceptHeader RETURN h.tapestryKey AS key LIMIT 1', { handle });
     const rows = header.length
       ? await read(
@@ -104,7 +103,7 @@ const self = {
 
   async canRun(read, scope) {
     if (!wholeGraph(scope)) return 'it judges the whole graph, so it runs only with scope graph';
-    if (!self.handle()) return "this instance has no assistant key, so its relationship type concept has no address to look up";
+    if (!self.handle()) return "this instance has no assistant key, or its firmware has no relationship type concept, so that concept has no address to look up";
     return null;
   },
 };
