@@ -100,6 +100,18 @@ None. Resolved at intake, 2026-12-07:
 - links between nodes, made by each node's local key, must still work after import (operator, 2026-12-08: the firmware uses them);
 - "firmware" is the only name used for this work; the team reserves another term for something different.
 
+## Deviations
+
+Logged by the Implementer, 2026-12-08:
+- **A test the Tester wrote was corrected.** EF10 (no-assistant-key) faked away only the assistant's secret key, but this export reads only the public key (`getOwnerAssistantPubkey`, ADR Decision 5). The run now also gets `TA_PUBKEY: ''`, so the instance truly has no assistant pubkey.
+- **The test graph engine gained `valueType`** (`test/helpers/cypherEngine.js`), as the test plan foresaw. The engine keeps every number as a JavaScript number, so it reads a whole number as INTEGER. Real Neo4j 5.26 has `valueType` built in.
+- **The root's JSON is read inline, not through `_scope.jsonOf`,** so the not-a-tapestry check never reads the local value store. `jsonOf` stays unexported. Following an imported graph's lists (`scopeOf`) may still read a graph's offloaded JSON from the value store, read-only, before the offloaded-value refusal fires.
+- **`refOf` is copied from export nostr, not moved** to a shared `_ref.js`. The ADR allows either, and copying leaves export nostr untouched.
+- **offloaded-value covers any `lmdb:` value,** in any property or tag of a node in scope, not only the `json` tag. The refusal also lists each node, by tapestryKey, address and name.
+- **A node in scope with no address is left out and reported `no-address`.** The ADR is silent on this, and the file names every node by its address.
+- **The helpers' names differ from the ADR's sketch:** `linkKeys` and `encodedKeysIn` in `export/_file.js`. The report fields are as `docs/TAPESTRY_GRAPH_FILE.md` lists them, and the browser spec's mock already matches them.
+- **The file's slug** comes from the tapestry's JSON (`tapestry.slug`) first, then its name.
+
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md
 - Test plan: engineering-team/stories/firmware-from-file/1-export-a-tapestry-to-a-file.test-plan.md

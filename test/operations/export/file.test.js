@@ -102,7 +102,8 @@ function main() {
       ],
     });
     const big = D.runFile({ ...common, maxNodes: 5, label: 'export-file-b', requests: [get('b-too-big', 'owner', k.tapestry)] });
-    const nokey = D.runFile({ ...common, assistantKeys: null, label: 'export-file-k', requests: [get('k-no-key', 'owner', k.tapestry)] });
+    // No assistant pubkey at all: none in the environment (TA_PUBKEY empty), the conf or the key store, and no key.
+    const nokey = D.runFile({ ...common, assistantKeys: null, env: { TA_PUBKEY: '' }, label: 'export-file-k', requests: [get('k-no-key', 'owner', k.tapestry)] });
     return { d, k, wk, before, refusals, r, afterR: r.state(), rLog: r.log(), c, big, nokey };
   })();
   return MAIN;

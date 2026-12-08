@@ -7,6 +7,7 @@ import { useConfig } from '../../context/ConfigContext';
 import useTapestryGraph from './useTapestryGraph';
 import AddConceptToTapestry from './AddConceptToTapestry';
 import RemoveConceptFromTapestry from './RemoveConceptFromTapestry';
+import ExportToFile from './ExportToFile';
 import TapestryIntegrationGraph from './TapestryIntegrationGraph';
 import { inferNodeType, groupRelationships, nodeName } from './tapestryGraphModel';
 import { fetchConceptCoreNodes } from '../../api/conceptCoreNodes';
@@ -191,6 +192,10 @@ export default function TapestryDetail() {
   const canEdit = user?.classification === 'owner' && !!event &&
     (event.pubkey === taPubkey || event.pubkey === user?.pubkey);
 
+  // Export to file (story firmware-from-file #1; ADR firmware-from-file/0001 Decision 8): the owner and admins, whoever
+  // authored the tapestry. It only reads; the route refuses anyone else.
+  const canExport = user?.classification === 'owner' || user?.classification === 'admin';
+
   // After a take-out is published the page RE-READS the same coordinate (reload — the
   // same read any session performs; ADR 0005 Decision 4, unchanged mechanism); and iff
   // the removed member was the selected concept, reset the pane so the page never shows
@@ -236,6 +241,7 @@ export default function TapestryDetail() {
       <Breadcrumbs />
       <h1>🧵 {title}</h1>
       {tapestry?.description && <p className="subtitle">{tapestry.description}</p>}
+      {canExport && <div style={{ margin: '0.5rem 0 1rem' }}><ExportToFile uuid={uuid} /></div>}
 
       <div className="firmware-layout">
         <div className="firmware-sidebar">
