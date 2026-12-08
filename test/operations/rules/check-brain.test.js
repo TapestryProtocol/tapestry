@@ -4,15 +4,17 @@
  *   Story: engineering-team/stories/graph-operations-first-slice/57-check-brain-runs-r0-and-r8.md
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0057-check-brain-runs-r0-and-r8.md
  *   Plan:  engineering-team/stories/graph-operations-first-slice/57-check-brain-runs-r0-and-r8.test-plan.md
+ *   R2:    engineering-team/stories/graph-operations-first-slice/58-check-brain-runs-r2.md, ADR 0058, and its test plan
  *
  * Stack-free. The operation runs in this process through callOperation, with src/operations/graph.js's read replaced
  * by test/helpers/cypherEngine.js over a graph built here; SHOW CONSTRAINTS, which the engine doesn't run, answers the
  * rows each test gives. The toy graphs restate the firmware engine's cases for R0 and R8: a graph with no node breaks
- * R0; R8 holds when π is an element of a set on ρ's class thread, at any depth, and breaks otherwise.
+ * R0; R8 holds when π is an element of a set on ρ's class thread, at any depth, and breaks otherwise; R2 breaks for
+ * each type on a link that no element of a set on ρ's class thread declares.
  *
  *   CB1  the registry: 15 rules, in order, each with its id, name and sentence
- *   CB2  over the whole graph it runs R0 and R8, and names the other 13 not-built, in order; complete is false; the
- *        walk is given the list's order
+ *   CB2  over the whole graph it runs R0, R2 and R8, and names the other 12 not-built, in order; complete is false;
+ *        the walk is given the list's order
  *   CB3  R0 on a clean graph finds nothing
  *   CB4  R0 finds each node with no tapestryKey, one item each, in rising order of the id's text, not the order made;
  *        a graph with no node
@@ -22,7 +24,7 @@
  *   CB7  R8 finds π missing, or an element of no set of ρ's, or ρ's concept missing; a header that isn't a
  *        ConceptHeader, or a first hop to a node that isn't a Superset, isn't ρ's
  *   CB8  R8 can't run with no assistant key: notRun says why
- *   CB9  a concept's or a node's scope: R0 and R8 can't run there, and say why
+ *   CB9  a concept's or a node's scope: R0, R2 and R8 can't run there, and say why
  *   CB10 rules names some: the rest are not-asked; naming one not built runs nothing; an unknown name is refused
  *   CB11 the cursor: pages give one call's findings and counts; read by read inside a call too, a full read followed
  *        by one more; its fingerprint; a place changed by hand, another rules list's cursor and text that isn't one
@@ -31,11 +33,20 @@
  *   CB13 the old rulebook doesn't see the new folder, and rules check doesn't know its rules
  *   CB14 a lookup by key goes through TapestryNode; reading the folder opens nothing
  *   CB15 the declaration, the description and the catalog's row
- *   CB16 each scan alone: R0 refuses an element id it can't order; both throw over a scope that isn't the graph
+ *   CB16 each scan alone: R0 refuses an element id it can't order; each throws over a scope that isn't the graph
  *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged
  *        (json-unreadable) unless another element names it
  *   CB18 R8 finds ρ where the graph operations' firmwareUuid says it is, and can't run when that gives no address
  *   CB19 R8 looks 12 sets down from ρ's superset, and no further
+ *   CB20 R2 on a clean graph finds nothing, and judges one item per type in use
+ *   CB21 R2 finds a type in use that nothing declares: one finding, with the count of its links and two at most
+ *   CB22 R2: what declares a type is an element of a set on ρ's class thread, 12 sets down at most, whose json names it
+ *   CB23 R2 lets no type pass for its maker: the software's eleven are findings, each naming what writes it
+ *   CB24 R2 with ρ's concept missing: every type in use is a finding, and says why
+ *   CB25 R2's items come in the order of their subject's text, in one call and page by page, whatever the names hold
+ *   CB26 R2 reads a json tag held in the LMDB store; a store that throws leaves an undeclared type unjudged
+ *   CB27 R2 can't run with no assistant key, or no address for ρ; notRun says why
+ *   CB28 R2: a type the database lists that no link has gives no finding
  */
 
 const crypto = require('crypto');
@@ -80,7 +91,7 @@ const SAYS = [
   'Each value of an enumerated property names an element of the set that enumerates it.',
   'A node\'s wordTypes hold the key of each concept whose class thread reaches it.',
 ];
-const BUILT = ['r0', 'r8'];
+const BUILT = ['r0', 'r2', 'r8'];
 const UNBUILT = NAMES.filter((n) => !BUILT.includes(n));
 
 /** The uniqueness rule lifecycle migrate's tapestry-keys makes, as SHOW CONSTRAINTS answers it. */
@@ -91,7 +102,8 @@ const key = () => crypto.randomUUID();
 
 /**
  * ρ's concept as firmware installs it: its header, at 39998:<TA>:relationship-type, IS_THE_CONCEPT_FOR its superset,
- * which IS_A_SUPERSET_OF a set; types are elements, each with its json tag. π (alias IS_A_SUPERSET_OF) goes where `pi`
+ * which IS_A_SUPERSET_OF a set; types are elements, each with its json tag, and HAS_TAG is one too, so every type the
+ * toy's links have is declared but π's when π isn't in place. π (alias IS_A_SUPERSET_OF) goes where `pi`
  * says: 'subset' (the default), 'superset', 'loose' (a node of its own, an element of no set), 'other' (an element of
  * another concept's superset) or 'none'. Every node has a key and the label TapestryNode. `headerLabel` false leaves
  * ρ's header without the label ConceptHeader; `supersetLabel` false leaves its superset without the label Superset.
@@ -119,6 +131,7 @@ function toy({ pi = 'subset', concept = true, headerLabel = true, supersetLabel 
     link(superset, 'IS_A_SUPERSET_OF', sub);
     link(sub, 'HAS_ELEMENT', typeNode('CLASS_THREAD_INITIATION', 'IS_THE_CONCEPT_FOR'));
     link(superset, 'HAS_ELEMENT', typeNode('CLASS_THREAD_TERMINATION', 'HAS_ELEMENT'));
+    link(superset, 'HAS_ELEMENT', typeNode('HAS_TAG', 'HAS_TAG'));
   }
   if (pi !== 'none') {
     const p = typeNode('CLASS_THREAD_PROPAGATION', 'IS_A_SUPERSET_OF');
@@ -126,7 +139,7 @@ function toy({ pi = 'subset', concept = true, headerLabel = true, supersetLabel 
     if (pi === 'superset' && superset) link(superset, 'HAS_ELEMENT', p);
     if (pi === 'other') link(otherSuper, 'HAS_ELEMENT', p);
   }
-  return { s, add, link, sub };
+  return { s, add, link, sub, superset, otherSuper, typeNode };
 }
 
 /** A read over `state`, as graph.read gives one: SHOW CONSTRAINTS answers `constraints`, the rest runs in the engine. */
@@ -189,10 +202,10 @@ test('CB1: the registry holds the 15 rules, in order, each with its id, name and
     assert(typeof r.canRun === 'function', `${r.name} has canRun`);
     assert(r.rule === null || (r.rule.name === r.name && typeof r.rule.scan === 'function' && typeof r.rule.violations === 'function' && typeof r.rule.subjectOf === 'function'), `${r.name}: a rule the walk can run, named for it, or null`);
   }
-  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0 and R8 alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
+  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0, R2 and R8 alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
 });
 
-test('CB2: over the whole graph it runs R0 and R8, names the other 13 not-built in order, and isn\'t complete', async () => {
+test('CB2: over the whole graph it runs R0, R2 and R8, names the other 12 not-built in order, and isn\'t complete', async () => {
   const walker = X();
   const realWalk = walker.walk;
   let order;
@@ -206,8 +219,8 @@ test('CB2: over the whole graph it runs R0 and R8, names the other 13 not-built 
   // The walk's own order would put r10 before r9, from the old rulebook's files; the command passes the list's.
   const standIns = ['r9', 'r10'].map((name) => ({ name }));
   assert(typeof order === 'function' && show(order(standIns).map((r) => r.name)) === show(['r9', 'r10']), `the walk is given the list's order; got ${show(order && order(standIns).map((r) => r.name))}`);
-  assert(show(d.rules) === show(BUILT), `it ran r0 and r8; got ${show(d.rules)}`);
-  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `the 13 others, in order, not-built; got ${show(d.notRun)}`);
+  assert(show(d.rules) === show(BUILT), `it ran r0, r2 and r8; got ${show(d.rules)}`);
+  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `the 12 others, in order, not-built; got ${show(d.notRun)}`);
   assert(d.complete === false && d.cursor === null && d.stopped === null, `not complete, with no cursor; got ${show([d.complete, d.cursor, d.stopped])}`);
   assert(show(d.scope) === show({ kind: 'graph' }) && Array.isArray(d.notJudged) && d.notJudged.length === 0, `its scope and an empty notJudged; got ${show([d.scope, d.notJudged])}`);
 });
@@ -389,7 +402,7 @@ test('CB18: R8 finds ρ where the graph operations\' firmwareUuid says it is', a
   }
 });
 
-test('CB9: over a concept or a node, R0 and R8 can\'t run, and say why', async () => {
+test('CB9: over a concept or a node, R0, R2 and R8 can\'t run, and say why', async () => {
   const t = toy();
   const header = t.s.nodes.find((n) => n.props.uuid === HANDLE).props.tapestryKey;
   const node = t.s.nodes.find((n) => n.props.uuid === `39999:${TA}:class_thread_propagation`).props.tapestryKey;
@@ -421,8 +434,9 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   for (let i = 0; i < 7; i++) t.add(['Set'], { tapestryKey: i % 2 ? '{}' : '' });
   const constraints = [];
   const whole = ok(await call(t.s, { scope: 'graph', limit: '200' }, { constraints }), 'one call');
-  assert(whole.found === 9 && whole.violations.length === 9 && whole.cursor === null, `the rule, seven nodes and π; got ${show([whole.found, whole.violations.length])}`);
-  assert(show(whole.violations.map((v) => v.rule)) === show([...Array(8).fill('r0'), 'r8']), `r0's findings, then r8's; got ${show(whole.violations.map((v) => v.rule))}`);
+  // π not declared breaks R2 too: links of IS_A_SUPERSET_OF are in use.
+  assert(whole.found === 10 && whole.violations.length === 10 && whole.cursor === null, `the rule, seven nodes, π's type and π; got ${show([whole.found, whole.violations.length])}`);
+  assert(show(whole.violations.map((v) => v.rule)) === show([...Array(8).fill('r0'), 'r2', 'r8']), `r0's findings, then r2's, then r8's; got ${show(whole.violations.map((v) => v.rule))}`);
   const all = await pages(t.s, { scope: 'graph', limit: '2' }, { constraints });
   assert(all.length === 5 && all.slice(0, -1).every((p) => p.cursor && p.stopped === 'page-full' && p.complete === false), `five pages, each full but the last; got ${show(all.map((p) => [p.violations.length, p.stopped]))}`);
   assert(show(all.flatMap((p) => p.violations.map((v) => v.id))) === show(whole.violations.map((v) => v.id)), 'the pages\' findings are the call\'s, in its order');
@@ -524,32 +538,229 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R8', 'rules check', 'already share', 'json-unreadable']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS']) assert(text.includes(w), `the description says ${w}`);
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
-  for (const w of ['0057', 'R0', 'R8', 'GET /api/tapestry/rules/check-brain', 'not-built']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
+  for (const w of ['0057', '0058', 'R0', 'R2', 'R8', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
   assert(/At a glance \(67 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 67, and 4 rules operations');
 });
 
-test('CB16: each scan alone: R0 refuses an element id it can\'t order, and both judge the whole graph only', async () => {
+test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each judges the whole graph only', async () => {
   const R0 = require(path.join(ROOT, 'src/operations/brain-rules/r0'));
   const R8 = require(path.join(ROOT, 'src/operations/brain-rules/r8'));
+  const R2 = require(path.join(ROOT, 'src/operations/brain-rules/r2'));
   const rowsOf = (id) => async (q) => (/tapestryKey/.test(q) ? [{ id, labels: [], key: id.replace(/:/g, '%3A') }] : []);
   const fine = await R0.scan(rowsOf('4:db:7'), { kind: 'graph' });
   assert(show(fine.map((i) => i.kind)) === show(['constraint', 'element-id', 'graph']), `setup: an id of digits and ':' is read; got ${show(fine)}`);
   let odd = null;
   try { await R0.scan(rowsOf('4:db:a b'), { kind: 'graph' }); } catch (e) { odd = e; }
   assert(odd && /order/.test(odd.message), `an id whose text encodes more than ':' is the scan's error; got ${show(odd && odd.message)}`);
-  for (const rule of [R0, R8]) {
+  for (const rule of [R0, R2, R8]) {
     for (const scope of [{ kind: 'concept', key: 'k' }, { kind: 'node', key: 'k' }, null]) {
       let refused = null;
       try { await rule.scan(async () => [], scope); } catch (e) { refused = e; }
       assert(refused && /whole graph/.test(refused.message), `${rule.name} over ${show(scope)} throws; got ${show(refused && refused.message)}`);
     }
   }
+});
+
+// ── R2 ──
+
+/** Two nodes of a graph with keys, and `n` links of `type` between them: [from, to]. */
+function linked(t, type, n = 1) {
+  const a = t.add(['NostrEvent', 'TapestryNode'], { uuid: key() });
+  const b = t.add(['NostrEvent', 'TapestryNode'], { uuid: key() });
+  for (let i = 0; i < n; i++) t.link(a, type, b);
+  return [a, b];
+}
+const typeSubject = (type) => ({ kind: 'type', key: encodeURIComponent(type) });
+
+test('CB20: R2 on a clean graph finds nothing, and judges one item per type in use', async () => {
+  const d = ok(await call(toy().s, { scope: 'graph', rules: 'r2' }), 'r2');
+  assert(show(d.rules) === show(['r2']) && d.violations.length === 0 && d.found === 0, `nothing found; got ${show(d.violations)}`);
+  // HAS_ELEMENT, HAS_TAG, IS_A_SUPERSET_OF and IS_THE_CONCEPT_FOR.
+  assert(d.judged === 4 && d.notJudged.length === 0, `four types judged; got ${show([d.judged, d.notJudged])}`);
+});
+
+test('CB21: R2 finds a type in use that nothing declares, with the count of its links and two of them at most', async () => {
+  const t = toy();
+  const [a, b] = linked(t, 'LIKES', 3);
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'three links of LIKES');
+  const f = of(d, 'r2');
+  assert(f.length === 1 && d.found === 1 && f[0].code === 'not-declared' && show(f[0].subject) === show(typeSubject('LIKES')), `one not-declared finding about LIKES; got ${show(f.map((x) => [x.code, x.subject]))}`);
+  assert(/^r2:type=LIKES:[0-9a-f]{12}$/.test(f[0].id) && X().parseId(f[0].id).rule === 'r2', `its id; got ${f[0].id}`);
+  assert(f[0].node === null && f[0].fix === null && f[0].choice && /declare/i.test(f[0].choice.wayOn) && f[0].choice.wayOn.includes(HANDLE), `no node, no fix, and a way on that names ρ's concept; got ${show(f[0])}`);
+  const m = f[0].message;
+  assert(/\b3 links\b/.test(m) && m.includes('LIKES') && m.includes(HANDLE), `the message gives the count, the type and ρ's concept; got ${show(m)}`);
+  assert(m.includes(a.props.tapestryKey) && m.includes(b.props.tapestryKey), `the message names a link by its ends' keys; got ${show(m)}`);
+  assert(!/writes it|written by/i.test(m), `LIKES isn't one the software writes; got ${show(m)}`);
+  assert(d.judged === 5, `five types judged; got ${d.judged}`);
+
+  // Two links at most are named: three links from three nodes give two of them.
+  const many = toy();
+  const to = many.add(['NostrEvent', 'TapestryNode'], { uuid: key() });
+  const froms = [0, 1, 2].map(() => { const n = many.add(['NostrEvent', 'TapestryNode'], { uuid: key() }); many.link(n, 'LIKES', to); return n.props.tapestryKey; });
+  const named = of(ok(await call(many.s, { scope: 'graph', rules: 'r2' }), 'three froms'), 'r2')[0].message;
+  const shown = froms.filter((k) => named.includes(k)).length;
+  assert(shown >= 1 && shown <= 2, `one or two links named; got ${shown} in ${show(named)}`);
+  const one = toy();
+  linked(one, 'LIKES', 1);
+  assert(/\b1 link has\b/.test(of(ok(await call(one.s, { scope: 'graph', rules: 'r2' }), 'one link'), 'r2')[0].message), 'one link: "1 link has"');
+});
+
+test('CB22: R2: an element of a set on ρ\'s class thread, 12 sets down at most, whose json names the type, declares it', async () => {
+  /** A toy with links of LIKES, and LIKES declared as `where` says. */
+  const declared = (where, depth = 1) => {
+    const t = toy();
+    linked(t, 'LIKES');
+    const e = t.typeNode('LIKES', 'LIKES');
+    if (where === 'deep') {
+      let at = t.superset;
+      for (let i = 1; i <= depth; i++) {
+        const next = t.add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:likes-set-${i}`, name: `set ${i}` });
+        t.link(at, 'IS_A_SUPERSET_OF', next);
+        at = next;
+      }
+      t.link(at, 'HAS_ELEMENT', e);
+    }
+    if (where === 'other') t.link(t.otherSuper, 'HAS_ELEMENT', e);
+    if (where === 'word-only') {
+      const rel = t.s.rels.find((r) => r.type === 'HAS_TAG' && r.from === e.eid);
+      t.s.nodes.find((n) => n.eid === rel.to).props.value = JSON.stringify({ word: { slug: 'LIKES', wordTypes: ['word'] } });
+      t.link(t.superset, 'HAS_ELEMENT', e);
+    }
+    return t.s;
+  };
+  for (const [where, depth, found] of [['deep', 1, []], ['deep', 3, []], ['deep', 12, []], ['deep', 13, ['not-declared']], ['loose', 0, ['not-declared']], ['other', 0, ['not-declared']], ['word-only', 0, ['not-declared']]]) {
+    const d = ok(await call(declared(where, depth), { scope: 'graph', rules: 'r2' }), `${where} ${depth}`);
+    assert(show(of(d, 'r2').map((v) => v.code)) === show(found), `LIKES declared ${where}${depth ? ` ${depth} sets down` : ''}: ${show(found)}; got ${show(d.violations.map((v) => [v.code, v.subject]))}`);
+  }
+});
+
+test('CB23: R2 lets no type pass for its maker: the software\'s eleven are findings, each naming what writes it', async () => {
+  const ELEVEN = {
+    INHERITS_FROM: /import nostr/, FOLLOWS: /trust pipeline/, MUTES: /trust pipeline/, REPORTS: /trust pipeline/, TAGS: /tagging-edges/,
+    PROVIDED_THE_TEMPLATE_FOR: /copy-node/, IMPORT: /merge-nodes/, SUPERCEDES: /merge-nodes/, SPECIFIC_INSTANCE: /cards/, WOT_METRICS_CARDS: /cards/, SERVES: /goals/,
+  };
+  const t = toy();
+  for (const type of [...Object.keys(ELEVEN), 'OTHER_ONE']) linked(t, type);
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'the eleven');
+  const f = of(d, 'r2');
+  assert(f.length === 12 && f.every((x) => x.code === 'not-declared'), `twelve not-declared findings; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
+  for (const [type, maker] of Object.entries(ELEVEN)) {
+    const m = (f.find((x) => x.subject.key === type) || {}).message || '';
+    assert(maker.test(m) && /writes it/.test(m), `${type}: the message names what writes it; got ${show(m)}`);
+  }
+  assert(!/writes it/.test(f.find((x) => x.subject.key === 'OTHER_ONE').message), 'a type of no known maker says none');
+  // Declared like any other type, one of the eleven holds.
+  const tags = toy();
+  linked(tags, 'TAGS');
+  tags.link(tags.superset, 'HAS_ELEMENT', tags.typeNode('TAGS', 'TAGS'));
+  const held = ok(await call(tags.s, { scope: 'graph', rules: 'r2' }), 'TAGS declared');
+  assert(held.violations.length === 0, `TAGS declared holds; got ${show(held.violations)}`);
+});
+
+test('CB24: R2 with ρ\'s concept missing: every type in use is a finding, and the message says why', async () => {
+  for (const more of [{ concept: false }, { headerLabel: false }]) {
+    const t = toy(more);
+    const used = [...new Set(t.s.rels.map((r) => r.type))].sort();
+    const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), show(more));
+    const f = of(d, 'r2');
+    assert(show(f.map((x) => x.subject.key)) === show(used) && f.every((x) => x.code === 'not-declared'), `${show(more)}: each type in use, ${show(used)}; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
+    assert(f.every((x) => x.message.includes(HANDLE) && /declares no type/.test(x.message)), `each message names ρ's concept and says the graph declares no type; got ${show(f[0].message)}`);
+  }
+});
+
+test('CB25: R2\'s items come in the order of their subject\'s text, in one call and page by page', async () => {
+  const t = toy();
+  const odd = ['BACK_TICK', 'BACK`TICK', 'A B', 'Z:1+2', 'zeta', 'Ä'];
+  for (const type of odd) linked(t, type, 2);
+  const once = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'odd names');
+  const f = of(once, 'r2');
+  const want = odd.map(encodeURIComponent).sort();
+  assert(show(f.map((x) => x.subject.key)) === show(want), `by the subject's text: ${show(want)}; got ${show(f.map((x) => x.subject.key))}`);
+  assert(f[0].subject.key === 'A%20B' && want.indexOf('BACK%60TICK') < want.indexOf('BACK_TICK'), 'setup: the encoded order isn\'t the names\' order');
+  assert(f.every((x) => /\b2 links have\b/.test(x.message)), `each counted, whatever its name holds; got ${show(f.map((x) => x.message))}`);
+  assert(f.every((x) => X().parseId(x.id).rule === 'r2'), 'each id parses');
+  const paged = await pages(t.s, { scope: 'graph', rules: 'r2', limit: '1' });
+  assert(show(paged.flatMap((p) => p.violations.map((v) => v.id))) === show(f.map((x) => x.id)), `pages of 1 give the one call's findings, in its order; got ${show(paged.flatMap((p) => p.violations.map((v) => v.subject.key)))}`);
+  const last = paged[paged.length - 1];
+  assert(last.found === once.found && last.judged === once.judged, `the last page has the totals; got ${show([last.found, last.judged])}`);
+  // Read by read inside one call: the scan asked for two at a time gives what one read gives.
+  const R2 = B().RULES.find((r) => r.name === 'r2').rule;
+  const small = await X().walk(readerOf(t.s), { kind: 'graph' }, [R2], { limit: 200, bounds: { read: 2, items: 1000, ms: 60000 }, order: (rs) => rs });
+  assert(show(small.page.map((x) => x.id)) === show(f.map((x) => x.id)) && small.judged === once.judged, `two at a time; got ${show(small.page.map((x) => x.id))}`);
+});
+
+test('CB26: R2 reads a json tag held in the LMDB store; a store that throws leaves an undeclared type unjudged', async () => {
+  const store = require(path.join(ROOT, 'src/lib/tapestry-store'));
+  const get = store.get;
+  /** A toy with a link of LIKES, declared by an element whose json is held in the store. */
+  const held = () => {
+    const t = toy();
+    linked(t, 'LIKES');
+    const e = t.typeNode('LIKES', 'LIKES');
+    t.link(t.superset, 'HAS_ELEMENT', e);
+    const tag = jsonTag(t.s, 'likes');
+    const json = JSON.parse(tag.props.value);
+    tag.props.value = `lmdb:${tag.props.tapestryKey}`;
+    return { t, tag, json };
+  };
+  try {
+    for (const as of ['object', 'text']) {
+      const { t, tag, json } = held();
+      store.get = (k) => (k === tag.props.tapestryKey ? { updatedAt: 1, data: as === 'object' ? json : JSON.stringify(json) } : null);
+      const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), as);
+      assert(d.violations.length === 0 && d.notJudged.length === 0 && d.judged === 5, `${as} in the store: LIKES holds; got ${show([d.violations, d.judged, d.notJudged])}`);
+    }
+    const { t } = held();
+    store.get = () => { throw new Error('the store is unreadable'); };
+    const d = ok(await call(t.s, { scope: 'graph', rules: 'r2' }), 'a store that throws');
+    assert(d.violations.length === 0 && show(d.notJudged) === show([{ rule: 'r2', why: 'json-unreadable', count: 1 }]) && d.judged === 4, `LIKES unjudged, the four declared types judged; got ${show([d.violations, d.judged, d.notJudged])}`);
+  } finally {
+    store.get = get;
+  }
+});
+
+test('CB27: R2 can\'t run with no assistant key, or no address for ρ, and notRun says why', async () => {
+  const r2 = B().RULES.find((r) => r.name === 'r2');
+  const before = r2.rule.handle;
+  r2.rule.handle = () => null;
+  try {
+    const d = ok(await call(toy().s, { scope: 'graph' }), 'no key');
+    assert(/^cannot-run: /.test(whyOf(d).r2) && /assistant/.test(whyOf(d).r2), `r2 cannot-run, naming the assistant's key; got ${show(whyOf(d).r2)}`);
+    assert(show(d.rules) === show(['r0', 'r8']), `r0 and r8 still ran; got ${show(d.rules)}`);
+  } finally {
+    r2.rule.handle = before;
+  }
+  const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const firmwareUuid = C.firmwareUuid;
+  C.firmwareUuid = () => null;
+  try {
+    const d = ok(await call(toy().s, { scope: 'graph' }), 'no address');
+    assert(/^cannot-run: /.test(whyOf(d).r2) && /^cannot-run: /.test(whyOf(d).r8) && show(d.rules) === show(['r0']), `r2 and r8 cannot-run; got ${show(d.notRun.slice(0, 9))}`);
+    // Behind canRun, a call with no address leaves each type unjudged.
+    const R2 = r2.rule;
+    const out = await R2.violations([{ kind: 'type', type: 'LIKES' }], readerOf(toy().s));
+    assert(show(out.map((x) => [x.unjudged, x.code])) === show([[true, 'no-address']]), `no-address, unjudged; got ${show(out)}`);
+  } finally {
+    C.firmwareUuid = firmwareUuid;
+  }
+});
+
+test('CB28: R2: a type the database lists that no link has gives no finding', async () => {
+  const t = toy();
+  const base = readerOf(t.s);
+  const read = async (q, p) => {
+    const rows = await base(q, p);
+    return /db\.relationshipTypes/.test(q) ? [...rows, { key: 'GONE' }] : rows;
+  };
+  const R2 = B().RULES.find((r) => r.name === 'r2').rule;
+  const walked = await X().walk(read, { kind: 'graph' }, [R2], { limit: 10, order: (rs) => rs });
+  assert(walked.page.length === 0 && walked.judged === 5 && walked.notJudged.length === 0, `GONE judged, with no finding; got ${show([walked.page, walked.judged])}`);
 });
 
 module.exports = { run };
