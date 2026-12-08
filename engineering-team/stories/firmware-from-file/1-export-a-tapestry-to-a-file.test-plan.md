@@ -55,6 +55,7 @@ Built on today's code: 29 nodes and 29 relationships in scope, in about 20 secon
 | AC6 | EF11: every refusal is a JSON message with no attachment, and writes, sends and signs nothing. The same run also produced a file, so the check isn't vacuous | `file.test.js` | integration |
 | AC7 | FC13: no key of a node in the file, or of its tags, appears in it. Cog's markdown link, Cog's `partner` value (as a whole string) and the tapestry's own link all read `tapestry:{{KEY:<Sprocket's address>}}` | `file-contents.test.js` | integration |
 | AC7 | FC14: the links to Rex and to the ghost key are each reported `unresolved-key-link`, naming Cog, and left as they were | same | integration |
+| AC4 | FC15 (review round 1): with rows shaped as the real driver hands them over, where a whole number inside a map is the driver's Integer (`cypherGraphFake.js`'s `driver: { integers: true }`), Cog CITES Sprocket still carries weight 3, every kind is a number, no `{high, low}` object reaches the file, and the file equals the plain engine's apart from `exportedAt` | `file-contents.test.js` | integration |
 | Decision 1 | EF4–EF7, EF9: `bad-ref`, `unknown-ref`, `ambiguous-ref`, `not-a-tapestry` and `too-big` (MAX_NODES shrunk to 5) | `file.test.js` | integration |
 | Decision 9 | EF12: `docs/TAPESTRY_GRAPH_FILE.md` names the format, its version, both placeholders and `integers`, and BIBLE.md lists the route | same | doc check |
 
@@ -137,3 +138,25 @@ operations: export file — what the file holds, on the dummy tapestry: 0 passed
 Three tests that the empty file first passed (EF3, FC7, FC11) now first require a real, non-empty file, so they can't pass vacuously.
 
 **The browser spec has not been seen failing.** It is unverified until this branch's stack runs (see Test infrastructure). It is syntax-checked. X3 and X4 are negative guards, which pass today by design once the page renders.
+
+## Round 2 (review round 1, 2026-12-08)
+
+**Why.** The review found that integers from real Neo4j reach the file as the driver's Integer objects, `{"high":0,"low":3}`.
+- The export reads each property as a small map inside a list, and `toJS` in `src/lib/neo4j-driver.js` converts a row's top-level integers and lists but returns maps as they are.
+- The engine hands back plain numbers, so FC9 couldn't see it.
+
+**What the Tester added:**
+- **`driver: { integers: true }`** on the fake graph's state (`test/helpers/cypherGraphFake.js`). It is opt-in and off for every other suite. With it on, rows come back as the real driver's do once `toJS` has run:
+  - a whole number that is a row's value, or an element of a list that is, is a plain number;
+  - a whole number anywhere inside a map, including a node map, is `neo4j.int(n)`.
+- **FC15**, which runs the dummy export with the switch on.
+
+**FC15 fails on the round-1 code** (`51929fffc`), for the reason the review gave:
+
+```
+  FAIL  FC15 [AC4, Decision 4, review round 1]: with the real driver's integers, the file is the same: weight is 3, every kind a number, no {high, low} object
+        no driver Integer ({high, low}) reaches the file; found "          \"high\": 0,"
+operations: export file — what the file holds, on the dummy tapestry: 14 passed, 1 failed, 0 skipped
+```
+
+**EF10, the no-assistant-key test, now belongs to the Tester.** In round 1 the Implementer changed its run so the child process also gets `TA_PUBKEY: ''`. The Tester's original line faked away only the assistant's secret key. The fixtures still gave the child process the assistant's pubkey, and the export reads only that pubkey (ADR Decision 5), so the original line never made "no assistant key" true. The Reviewer confirmed it: run against the implementation, the original line answers 200 with a file. The Tester adopts the corrected line as its own: `assistantKeys: null, env: { TA_PUBKEY: '' }` (`test/operations/export/file.test.js:105–106`).

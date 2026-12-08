@@ -33,6 +33,9 @@
  *        own link each name Sprocket by tapestry:{{KEY:<Sprocket's address>}}
  *   FC14 [AC7] Cog's links to Rex (outside the file) and to a ghost key (no node) are each reported unresolved-key-link,
  *        naming Cog, and left as they were
+ *   FC15 [AC4, review round 1] with rows shaped as the real driver hands them over (a whole number inside a map is the
+ *        driver's Integer: test/helpers/cypherGraphFake.js's driver.integers), weight is still 3, no {high, low} object
+ *        reaches the file, and the file is the one the plain engine gives, apart from exportedAt
  */
 
 const S = require('../../helpers/graphOpsSuite');
@@ -225,6 +228,21 @@ test('FC14 [AC7, Decision 5]: links to a node outside the file and to a key no n
   assert(toGhost.length >= 1, `an unresolved-key-link names Cog and the ghost key; got ${show(reps).slice(0, 900)}`);
   const cog = D.deepStrings(D.recordAt(one.doc, d.addr.cog));
   assert(cog.some((s) => s.includes(`[Rex](tapestry:${d.w.keys.rex})`) && s.includes(`[a ghost](tapestry:${k.ghost})`)), 'both links are left as they were in Cog\'s description');
+});
+
+test('FC15 [AC4, Decision 4, review round 1]: with the real driver\'s integers, the file is the same: weight is 3, every kind a number, no {high, low} object', async () => {
+  const { d, k, one } = await main();
+  const state = { ...X.copy(d.state), driver: { integers: true } };
+  const r = D.runFile({ state, ownEvents: d.ownEvents, lmdb: d.lmdb, label: 'export-file-driver-integers', requests: [get('drv', 'owner', k.tapestry)] });
+  const x = r.req('drv');
+  const text = Buffer.from(x.bodyBase64 || '', 'base64').toString('utf8');
+  assert(x.status === 200, `with the driver's integers the export still answers 200 with the file; got ${x.status} ${text.slice(0, 500)}`);
+  const doc = JSON.parse(text);
+  assert(!/"(high|low)"\s*:/.test(text), `no driver Integer ({high, low}) reaches the file; found ${show((text.match(/.{0,80}"(high|low)"\s*:.{0,40}/) || [])[0])}`);
+  const cites = doc.relationships.find((c) => c.type === 'CITES' && c.from === neutral(d.addr.cog) && c.to === neutral(d.addr.sprocket));
+  assert(cites && cites.properties && cites.properties.weight === 3, `Cog CITES Sprocket carries weight 3, a number; got ${show(cites)}`);
+  assert(doc.nodes.every((n) => Number.isInteger(n.kind)), `every kind is a whole number; got ${show(doc.nodes.map((n) => n.kind))}`);
+  assert(D.withoutTime(text) === D.withoutTime(one.text), 'the file is the one the plain engine gives, apart from exportedAt');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
