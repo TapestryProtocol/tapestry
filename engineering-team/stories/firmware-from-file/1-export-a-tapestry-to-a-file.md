@@ -102,5 +102,5 @@ None. Resolved at intake, 2026-12-07:
 
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md
-- Test plan: (filled in after Test Design phase)
+- Test plan: engineering-team/stories/firmware-from-file/1-export-a-tapestry-to-a-file.test-plan.md
 - Review: (filled in after Review phase)
