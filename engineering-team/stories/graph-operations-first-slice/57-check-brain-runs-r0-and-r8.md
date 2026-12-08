@@ -1,6 +1,6 @@
 # Story 57: `rules check-brain` runs the firmware's rules, R0 and R8 first
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 
