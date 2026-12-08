@@ -1,0 +1,134 @@
+'use strict';
+/**
+ * R2, "Every middle node is an instance of ρ" (story graph-operations-first-slice #58, ADR
+ * graph-operations-first-slice/0058). In a triple (a, t, b) the middle node is t; in Neo4j it is a link's type. So R2
+ * asks of each relationship type in use that an instance of ρ declares it: an element of a set on the class thread of
+ * this instance's relationship type concept whose json tag's relationshipType.alias is the type, read in _rho.js as R8
+ * reads it.
+ *
+ * It judges the whole graph. Its items are { kind: 'type', type }, one per type CALL db.relationshipTypes() lists,
+ * ordered and paged in memory by the subject's text, type=<the type through encodeURIComponent>, as the walk orders
+ * them (Decision 2). For each, in this order (Decision 3):
+ *   declared            nothing;
+ *   json-unreadable     unjudged, when the LMDB store couldn't give some element's json, since it may declare the type;
+ *   no link has it      nothing: the database can list a type whose last link was taken out;
+ *   not-declared        a finding, its message giving how many links have the type, two of them at most by their ends'
+ *                       tapestryKeys, and what writes the type when the software is known to (SOFTWARE_MADE).
+ * No type passes for its maker. Opens nothing at load.
+ */
+
+const NAME = 'r2';
+const EXAMPLES = 2;
+const WHY = "rules check-brain only reports. A link's type can't be changed, and whether to declare the type or take its links out is the owner's choice.";
+
+const rho = require('./_rho');
+
+/**
+ * The types the software writes and firmware v1.0.0 doesn't declare, and what writes each (ADR 0058 Context 4). The
+ * firmware written for the new rules declares all eleven.
+ */
+const SOFTWARE_MADE = Object.freeze({
+  INHERITS_FROM: 'import nostr, from a b tag',
+  FOLLOWS: 'the trust pipeline, from follow lists',
+  MUTES: 'the trust pipeline, from mute lists',
+  REPORTS: 'the trust pipeline, from reports',
+  TAGS: 'the tagging-edges pass',
+  PROVIDED_THE_TEMPLATE_FOR: 'graph copy-node',
+  IMPORT: 'graph merge-nodes',
+  SUPERCEDES: 'graph merge-nodes',
+  SPECIFIC_INSTANCE: "each customer's cards",
+  WOT_METRICS_CARDS: "each customer's cards",
+  SERVES: "the second brain's goals",
+});
+
+const wholeGraph = (scope) => !!scope && scope.kind === 'graph';
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** A relationship type as Cypher names it: in backticks, each backtick in it written twice. */
+const quoted = (type) => `\`${String(type).replace(/`/g, '``')}\``;
+
+/** The walk's own reading of a subject and its text (src/operations/rules/index.js), required when first called. */
+const subjects = () => require('../rules');
+
+/**
+ * `types`, each once, in the order of their subjects' text and cut to `page`: past `page.after`, from it when inclusive,
+ * at most `page.limit`; all of them with no page. Cypher's order of names isn't the order of their encoded text
+ * (BACK`TICK, written %60, comes before BACK_TICK), so the order is made here.
+ */
+function pagedTypes(types, page) {
+  const { subjectOf, subjectText, pagedKeys } = subjects();
+  const byText = new Map();
+  for (const type of types) if (typeof type === 'string' && type) byText.set(subjectText(subjectOf(self, { kind: 'type', type })), type);
+  return pagedKeys([...byText.keys()], page).map((text) => ({ kind: 'type', type: byText.get(text) }));
+}
+
+/** How many links have `type`, and two of them at most → { count, examples: [{ from, to }] }. */
+async function linksOf(read, type) {
+  const counted = await read(`MATCH ()-[r:${quoted(type)}]->() RETURN count(r) AS count`, {});
+  const count = counted.length ? Number(counted[0].count) || 0 : 0;
+  if (!count) return { count, examples: [] };
+  const rows = await read(`MATCH (a)-[r:${quoted(type)}]->(b) RETURN a.tapestryKey AS fromKey, b.tapestryKey AS toKey LIMIT ${EXAMPLES}`, {});
+  const end = (k) => (typeof k === 'string' && k ? k : 'a node with no key');
+  return { count, examples: rows.map((r) => ({ from: end(r.fromKey), to: end(r.toKey) })) };
+}
+
+function messageOf(type, handle, found, { count, examples }) {
+  const links = `${count.toLocaleString('en-US')} ${count === 1 ? 'link has' : 'links have'} the type ${type}`;
+  const why = found
+    ? `no element of a set on the class thread of the relationship type concept ${handle} declares it, so it isn't an instance of ρ`
+    : `this graph declares no type, since its relationship type concept, ${handle}, isn't in the graph`;
+  const maker = has(SOFTWARE_MADE, type) ? ` The software writes it: ${SOFTWARE_MADE[type]}.` : '';
+  const shown = examples.map((e) => `${e.from} to ${e.to}`).join('; ');
+  return `${links}, and ${why}.${maker} ${examples.length === 1 ? 'A link' : 'Links'} of it: ${shown}.`;
+}
+
+const self = {
+  name: NAME,
+
+  /** The address of this instance's relationship type concept, or null; a suite may replace it. */
+  handle() {
+    return rho.handle();
+  },
+
+  subjectOf(item) {
+    return { kind: 'type', key: item.type };
+  },
+
+  async scan(read, scope, page) {
+    if (!wholeGraph(scope)) throw new Error(`${NAME} judges the whole graph only`);
+    const rows = await read('CALL db.relationshipTypes() YIELD relationshipType AS key RETURN key', {});
+    return pagedTypes(rows.map((r) => r.key), page);
+  },
+
+  async violations(items, read) {
+    const out = [];
+    if (!items.length) return out;
+    const handle = self.handle();
+    if (!handle) return items.map((item) => ({ item, unjudged: true, code: 'no-address' }));
+    const got = await rho.declared(read, handle);
+    for (const item of items) {
+      if (got.aliases.has(item.type)) continue;
+      // An element whose json couldn't be read may be the one that declares the type.
+      if (got.unreadable) { out.push({ item, unjudged: true, code: 'json-unreadable' }); continue; }
+      const links = await linksOf(read, item.type);
+      if (!links.count) continue;
+      out.push({
+        item,
+        code: 'not-declared',
+        message: messageOf(item.type, handle, got.found, links),
+        choice: {
+          why: WHY,
+          wayOn: `Declare ${item.type} as an element of a set of the relationship type concept (${handle}), with relationshipType.alias ${item.type} in its json, and its links stand; or take its links out.`,
+        },
+      });
+    }
+    return out;
+  },
+
+  async canRun(read, scope) {
+    return rho.cannotRun(scope, self.handle());
+  },
+};
+
+module.exports = self;
+module.exports.SOFTWARE_MADE = SOFTWARE_MADE;

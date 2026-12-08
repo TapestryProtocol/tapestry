@@ -376,7 +376,7 @@ test('CB8: R8 can\'t run with no assistant key, and notRun says why', async () =
     const d = ok(await call(toy().s, { scope: 'graph' }), 'no key');
     const at = d.notRun.find((x) => x.name === 'r8');
     assert(at && /^cannot-run: /.test(at.why) && /assistant/.test(at.why), `r8 cannot-run, naming the assistant's key; got ${show(at)}`);
-    assert(show(d.rules) === show(['r0']), `r0 still ran; got ${show(d.rules)}`);
+    assert(show(d.rules) === show(['r0', 'r2']), `r0 and r2 still ran; got ${show(d.rules)}`);
   } finally {
     r8.rule.handle = before;
   }
@@ -682,7 +682,7 @@ test('CB25: R2\'s items come in the order of their subject\'s text, in one call 
   const f = of(once, 'r2');
   const want = odd.map(encodeURIComponent).sort();
   assert(show(f.map((x) => x.subject.key)) === show(want), `by the subject's text: ${show(want)}; got ${show(f.map((x) => x.subject.key))}`);
-  assert(f[0].subject.key === 'A%20B' && want.indexOf('BACK%60TICK') < want.indexOf('BACK_TICK'), 'setup: the encoded order isn\'t the names\' order');
+  assert(show(want.map(decodeURIComponent)) !== show([...odd].sort()) && want.indexOf('BACK%60TICK') < want.indexOf('BACK_TICK'), 'setup: the encoded order isn\'t the names\' order');
   assert(f.every((x) => /\b2 links have\b/.test(x.message)), `each counted, whatever its name holds; got ${show(f.map((x) => x.message))}`);
   assert(f.every((x) => X().parseId(x.id).rule === 'r2'), 'each id parses');
   const paged = await pages(t.s, { scope: 'graph', rules: 'r2', limit: '1' });
