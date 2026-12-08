@@ -54,8 +54,8 @@ Its first use is installing firmware without nostr: a small firmware graph, auth
 - **`properties`** holds only `aTag`, `content`, `name`, `pubkey`, `slug` and `tapestryValue`.
   - Dropped without a report: `uuid` and `kind` (lifted into the record), `id`, `created_at`, `sentTo`, `sentIds` (a letter's), `cameFrom`, `installed` (an install's), and `tapestryKey`, `tapestryJsonUpdatedAt` (this instance's own).
   - Any other property is left out and reported `left-out-property`.
-- **`integers`** names each property in `properties` that Neo4j holds as an integer. A reader writes those back as integers, since JSON has one number type and a whole number would otherwise come back a float.
-- **`tags`** are the node's tags as `[type, value, value1, …, value4]`, trailing empty values trimmed, sorted by type and then by their values. A `json` tag's value is its JSON without `graphContext`, which is computed from the graph and local to it (BIBLE §21).
+- **`integers`** names each property in `properties` that Neo4j holds as an integer. A reader writes those back as integers, since JSON has one number type and a whole number would otherwise come back a float. An integer past JavaScript's safe range (±2^53 − 1), which no JSON number holds exactly, is left out and reported `left-out-property`.
+- **`tags`** are the node's tags as `[type, value, value1, …, value4]`, trailing empty values trimmed, sorted by type and then by their values as the file writes them, placeholders and all, so two instances' files of one tapestry order them alike. A `json` tag's value is its JSON without `graphContext`, which is computed from the graph and local to it (BIBLE §21).
 
 ### A relationship
 
@@ -69,7 +69,7 @@ Its first use is installing firmware without nostr: a small firmware graph, auth
 
 A file names no instance. Two things in a graph belong to the instance that holds it, and the file writes each as a placeholder.
 
-1. **`{{KEY:<address>}}`: a node's key in a link.** A node links another by its key, `tapestry:<tapestryKey>`, in markdown and as the whole value of a field (BIBLE §29). Keys are random per instance, so the file never carries one. A link to a node in the file is written `tapestry:{{KEY:<that node's address>}}`, for example `[the sprocket](tapestry:{{KEY:39999:{{ASSISTANT_PUBKEY}}:sprocket-cab13851}})`. Every occurrence in every string is rewritten, not only parsed markdown links. A link to a node outside the file is left as it was and reported `unresolved-key-link`.
+1. **`{{KEY:<address>}}`: a node's key in a link.** A node links another by its key, `tapestry:<tapestryKey>`, in markdown and as the whole value of a field (BIBLE §29). Keys are random per instance, so the file never carries the key of a node it holds. A link to a node in the file is written `tapestry:{{KEY:<that node's address>}}`, for example `[the sprocket](tapestry:{{KEY:39999:{{ASSISTANT_PUBKEY}}:sprocket-cab13851}})`. Every occurrence in every string is rewritten, not only parsed markdown links. A link to a node outside the file is left as it was and reported `unresolved-key-link`.
 2. **`{{ASSISTANT_PUBKEY}}`: the assistant's pubkey.** Wherever the exporting instance's assistant pubkey appeared (addresses, `aTag`s, `pubkey`, tag values, JSON content, reports), the file holds `{{ASSISTANT_PUBKEY}}`.
 
 **A reader substitutes them in this order:**
@@ -85,7 +85,7 @@ Each report has a `report` code, the `node` it is about (an address) and its `na
 | `report` | Meaning |
 |---|---|
 | `left-out-link` | A relationship between a node in the file and one outside it. The file leaves the relationship out. It also names `direction` (`out` or `in`), `type`, and the other end as `other` (its address, or its key when it has none) and `otherName`. Links to tag nodes, person nodes and change entries are never reported. |
-| `left-out-property` | A property no list above names (`property`). |
+| `left-out-property` | A property no list above names (`property`), or one holding an integer too large to write exactly. For a relationship's property it also names the `relationship` type and the `other` end. |
 | `left-out-label` | A label no list above names (`label`). |
 | `other-author` | A node whose author (`author`) isn't the assistant, such as another person's concept a tapestry lists. It is kept, with its author. |
 | `unresolved-key-link` | A `tapestry:<key>` link whose key names no node in the file (`key`), with its target's address (`target`) and name (`targetName`) when this graph has it. The link names nothing on an instance that imports the file. |

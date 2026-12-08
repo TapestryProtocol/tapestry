@@ -111,6 +111,16 @@ Logged by the Implementer, 2026-12-08:
 - **A node in scope with no address is left out and reported `no-address`.** The ADR is silent on this, and the file names every node by its address.
 - **The helpers' names differ from the ADR's sketch:** `linkKeys` and `encodedKeysIn` in `export/_file.js`. The report fields are as `docs/TAPESTRY_GRAPH_FILE.md` lists them, and the browser spec's mock already matches them.
 - **The file's slug** comes from the tapestry's JSON (`tapestry.slug`) first, then its name.
+- **The dialog lives in `ui/src/pages/tapestries/ExportToFile.jsx`,** with the button, not in a separate `ExportToFileDialog.jsx` as the ADR named it.
+
+Logged by the Implementer, round 2 (review round 1, 2026-12-08):
+- **Integers from the real driver are converted.** The fix is `plainValue` in `export/_file.js`, used for every kept property and `kind`. An integer past the safe range is left out and reported `left-out-property` (ADR Amendment 1, item 2).
+- **Tags are sorted again as the file writes them,** after the placeholders replaced keys and the assistant's pubkey (operator, 2026-12-08). Two instances' files of one tapestry then order them alike.
+- **The local value store read** on the scope path is ratified as a logged exception (ADR Amendment 1, item 1).
+- **Not addressed this round** (review findings, non-blocking):
+  - the encoded-key check skips relationship properties;
+  - a root tapestry whose own JSON is offloaded is refused `not-a-tapestry`, not `offloaded-value`;
+  - a quadratic lookup in `file.js`, fine at the 5,000-node cap.
 
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md

@@ -9,8 +9,10 @@
  *   tagArray(row)                   a tag node's row → [type, value, value1…value4], trailing nulls trimmed
  *   sortTags(tags)                  tags by type, then by their values in order
  *   withoutGraphContext(tags)       each json tag's value without its graphContext (local by definition, BIBLE §21)
- *   nodeRecord({ address, kind, labels, props, tags })  → { record, leftOutProperties, leftOutLabels }
- *   relRecord({ type, from, to, props })                → the record
+ *   plainValue(v)                   v with each of the driver's Integers a plain number → { value, tooLarge }; tooLarge
+ *                                   when one is past JavaScript's safe range, which no JSON number holds exactly
+ *   nodeRecord({ address, kind, labels, props, tags })  → { record, leftOutProperties, leftOutLabels, tooLarge }
+ *   relRecord({ type, from, to, props })                → { record, tooLarge }
  *   linkKeys(value, addressOfKey, onUnresolved)  each tapestry:<key> in every string: a key of a node in the file
  *                                   becomes tapestry:{{KEY:<its address>}}; any other is left as it is and passed to
  *                                   onUnresolved(key) (Decision 5, step 1)
@@ -95,23 +97,39 @@ function withoutGraphContext(tags) {
  * props: [{ k, v, int }], as the read gives each property with whether Neo4j holds it as an integer.
  * → { record, leftOutProperties: [name], leftOutLabels: [label] }
  */
+// ── integers (Decision 4; review round 1): toJS leaves the driver's Integers inside a map as they are ──
+const isDriverInt = (v) => !!v && typeof v === 'object' && typeof v.toNumber === 'function' && typeof v.inSafeRange === 'function'
+  && 'low' in v && 'high' in v;
+function plainValue(v) {
+  if (isDriverInt(v)) return v.inSafeRange() ? { value: v.toNumber(), tooLarge: false } : { value: null, tooLarge: true };
+  if (typeof v === 'bigint') return Number.isSafeInteger(Number(v)) ? { value: Number(v), tooLarge: false } : { value: null, tooLarge: true };
+  if (Array.isArray(v)) {
+    const xs = v.map(plainValue);
+    return xs.some((x) => x.tooLarge) ? { value: null, tooLarge: true } : { value: xs.map((x) => x.value), tooLarge: false };
+  }
+  return { value: v, tooLarge: false };
+}
+
 function nodeRecord({ address, kind, labels, props, tags }) {
   const kept = keptLabels();
   const leftOutLabels = labels.filter((l) => !kept.includes(l) && !DROP_LABELS.includes(l)).sort(cmp);
   const properties = {};
   const integers = [];
   const leftOutProperties = [];
+  const tooLarge = [];
   for (const p of props) {
     if (p.v === null || p.v === undefined) continue;
     if (KEEP_PROPERTIES.includes(p.k)) {
-      properties[p.k] = p.v;
+      const { value, tooLarge: big } = plainValue(p.v);
+      if (big) { tooLarge.push(p.k); continue; }
+      properties[p.k] = value;
       if (p.int) integers.push(p.k);
     } else if (!DROP_PROPERTIES.includes(p.k)) leftOutProperties.push(p.k);
   }
   return {
     record: {
       address,
-      kind: Number(kind),
+      kind: Number(plainValue(kind).value),
       labels: labels.filter((l) => kept.includes(l)).sort(cmp),
       properties: sortKeys(properties),
       integers: integers.sort(cmp),
@@ -119,18 +137,22 @@ function nodeRecord({ address, kind, labels, props, tags }) {
     },
     leftOutProperties: leftOutProperties.sort(cmp),
     leftOutLabels,
+    tooLarge: tooLarge.sort(cmp),
   };
 }
 
 function relRecord({ type, from, to, props }) {
   const properties = {};
   const integers = [];
+  const tooLarge = [];
   for (const p of props) {
     if (p.v === null || p.v === undefined) continue;
-    properties[p.k] = p.v;
+    const { value, tooLarge: big } = plainValue(p.v);
+    if (big) { tooLarge.push(p.k); continue; }
+    properties[p.k] = value;
     if (p.int) integers.push(p.k);
   }
-  return { type, from, to, properties: sortKeys(properties), integers: integers.sort(cmp) };
+  return { record: { type, from, to, properties: sortKeys(properties), integers: integers.sort(cmp) }, tooLarge: tooLarge.sort(cmp) };
 }
 
 // ── the placeholders (Decision 5) ──
@@ -176,7 +198,9 @@ function sortDoc(doc) {
   return {
     ...doc,
     reports: [...doc.reports].sort(compareReports),
-    nodes: [...doc.nodes].sort((a, b) => cmp(a.address, b.address)),
+    // Each node's tags sorted again here, as the file writes them (review round 1): the placeholders replaced keys and
+    // the assistant's pubkey after nodeRecord sorted them, so two instances' files of one tapestry order them alike.
+    nodes: [...doc.nodes].map((n) => ({ ...n, tags: sortTags(n.tags || []) })).sort((a, b) => cmp(a.address, b.address)),
     relationships: [...doc.relationships].sort(compareRels),
   };
 }
@@ -190,6 +214,6 @@ function fileName(slug, exportedAt) {
 
 module.exports = {
   FORMAT, FORMAT_VERSION, PUBKEY_PLACEHOLDER, PLACEHOLDERS, KEEP_PROPERTIES, DROP_PROPERTIES, DROP_LABELS,
-  sortKeys, mapStrings, stringsOf, tagArray, sortTags, withoutGraphContext, nodeRecord, relRecord, linkKeys, neutralize,
+  sortKeys, mapStrings, stringsOf, tagArray, sortTags, withoutGraphContext, plainValue, nodeRecord, relRecord, linkKeys, neutralize,
   encodedKeysIn, sortDoc, kebab, fileName,
 };

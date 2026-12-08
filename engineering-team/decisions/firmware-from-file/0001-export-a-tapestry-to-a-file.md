@@ -169,7 +169,7 @@ We chose **Option A**. It reuses the scope and operation framework already built
    - **What changes between exports:** only `exportedAt`, so two exports of an unchanged tapestry differ only there.
    - **Where it says who made it:** nowhere. It names no host and no instance.
    - **The file name** is `tapestry-<slug>-<YYYY-MM-DD>.json`, where `<slug>` is the tapestry's `slug` or name, kebab-cased, with "tapestry" if it has none.
-7. **Read-only** (AC6). The run uses `graph.read` only: no write path, no relay, no LMDB read (an `lmdb:` value is refused, never resolved), and no change entry.
+7. **Read-only** (AC6). The run uses `graph.read` only: no write path, no relay, no LMDB write and no LMDB value in the file (an `lmdb:` value is refused, never written; Amendment 1 item 1 logs the one read the scope path may make), and no change entry.
 8. **The page** (AC1, AC2). `TapestryDetail.jsx` shows an **Export to file** button when `user.classification` is `'owner'` or `'admin'`.
    1. Clicking it fetches `GET /api/tapestry/export/file?graph=<the page's uuid>` and parses the answer.
    2. A dialog shows the counts by label and by type, then every report, grouped by kind: unresolved key links first, since they break once imported, then left-out links, other authors, left-out properties and labels, and encoded keys.
@@ -245,3 +245,17 @@ We chose **Option A**. It reuses the scope and operation framework already built
 - Signing, a checksum, or a signature on the file (ADR graph-operations-first-slice/0043).
 - Scopes other than a tapestry (a single node, a concept graph on its own, everything).
 - Retiring the older zip export.
+
+## Amendment 1 (2026-12-08, review round 1; ratified by the operator)
+
+**Item 1: a read of the local value store, on a path that refuses.**
+- Decision 7 says the export does no LMDB read. One read happens: following an imported graph's lists, the shared scope reader (`_scope.scopeOf`, through `jsonOf`) may resolve that graph's offloaded JSON from the tapestry value store.
+- The read is read-only. A scope holding an `lmdb:` value is then refused `offloaded-value`, so no file is ever written from a resolved value.
+- The operator ratified this as a logged exception rather than reworking the shared scope reader.
+- Decision 7 now reads "no LMDB write, and no LMDB value in the file".
+
+**Item 2: integers past the safe range.**
+- Decision 4's integers come from the driver as its Integer objects whenever they sit inside a map, which is how the export reads properties.
+- The export converts each to a plain number.
+- One past JavaScript's safe range (±2^53 − 1) can't be written exactly as a JSON number. It is left out and reported `left-out-property`, never rounded.
+

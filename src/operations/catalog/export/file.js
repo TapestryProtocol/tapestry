@@ -230,6 +230,7 @@ async function documentOf(read, { D, key, ta }) {
     record.address = addressOfKey.get(k);
     nodes.push(record);
     for (const p of built.leftOutProperties) reports.push({ report: 'left-out-property', ...about(k), property: p, words: `The property ${p} isn't one another instance can use, so the file leaves it out.` });
+    for (const p of built.tooLarge) reports.push({ report: 'left-out-property', ...about(k), property: p, words: `The property ${p} holds a whole number too large for a JSON number to hold exactly, so the file leaves it out.` });
     for (const l of built.leftOutLabels) reports.push({ report: 'left-out-label', ...about(k), label: l, words: `The label ${l} isn't one another instance can use, so the file leaves it out.` });
     const author = typeof record.properties.pubkey === 'string' ? record.properties.pubkey.toLowerCase() : null;
     if (author && author !== ta) reports.push({ report: 'other-author', ...about(k), author, words: 'This node is another author\'s, not the assistant\'s. The file keeps it with its author.' });
@@ -240,7 +241,9 @@ async function documentOf(read, { D, key, ta }) {
   const relationships = [];
   for (const r of await readAll(read, OUT, keys)) {
     if (inFile.has(r.other)) {
-      relationships.push(linked(r.key, F.relRecord({ type: r.type, from: addressOfKey.get(r.key), to: addressOfKey.get(r.other), props: r.props || [] })));
+      const built = F.relRecord({ type: r.type, from: addressOfKey.get(r.key), to: addressOfKey.get(r.other), props: r.props || [] });
+      relationships.push(linked(r.key, built.record));
+      for (const p of built.tooLarge) reports.push({ report: 'left-out-property', ...about(r.key), property: p, relationship: r.type, other: r.otherUuid || r.other, words: `The property ${p} of this node's ${r.type} link holds a whole number too large for a JSON number to hold exactly, so the file leaves it out.` });
     } else if (!(r.otherLabels || []).some((l) => NOT_REPORTED.includes(l))) {
       reports.push(leftOut(about(r.key), 'out', r));
     }
