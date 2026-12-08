@@ -46,9 +46,20 @@ const G = require('../../helpers/graphFake');
 const E = require('../../helpers/cypherEngine');
 
 const { ROOT, assert, show, TA, HANDLE } = S;
-const { test, run } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
+const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
 
-process.env.TA_PUBKEY = TA;
+/** The test TA goes in TA_PUBKEY only while the suite runs, and back out as the suite found it. */
+async function run(...args) {
+  const hadTa = Object.prototype.hasOwnProperty.call(process.env, 'TA_PUBKEY');
+  const savedTa = process.env.TA_PUBKEY;
+  process.env.TA_PUBKEY = TA;
+  try {
+    return await runSuite(...args);
+  } finally {
+    if (hadTa) process.env.TA_PUBKEY = savedTa;
+    else delete process.env.TA_PUBKEY;
+  }
+}
 
 const B = () => require(path.join(ROOT, 'src/operations/brain-rules'));
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
