@@ -340,6 +340,7 @@ test('CB7: R8 finds π missing, an element of no set of ρ\'s, or ρ\'s concept 
     assert(f.length === 1 && f[0].code === code && show(f[0].subject) === show({ kind: 'type', key: 'IS_A_SUPERSET_OF' }), `${pi}, concept ${concept}: one ${code} finding about the type; got ${show(f.map((x) => [x.code, x.subject]))}`);
     assert(/^r8:type=IS_A_SUPERSET_OF:[0-9a-f]{12}$/.test(f[0].id) && f[0].node === null && f[0].fix === null && f[0].choice, `its id, no node, no fix, a choice; got ${show(f[0])}`);
     assert(f[0].message.includes(HANDLE), `the message names ρ's concept; got ${show(f[0].message)}`);
+    if (code === 'no-concept') assert(/TapestryNode/.test(f[0].message) && /R0/.test(f[0].message), `no-concept says a header without TapestryNode isn't seen, and R0 comes first; got ${show(f[0].message)}`);
   }
 });
 
@@ -512,7 +513,7 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R8', 'rules check']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R8', 'rules check', 'already share', 'json-unreadable']) assert(text.includes(w), `the description says ${w}`);
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);

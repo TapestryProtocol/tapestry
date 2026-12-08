@@ -90,7 +90,7 @@ const self = {
     for (const item of items) {
       const choice = { why: 'rules check-brain only reports.', wayOn: WAY_ON };
       if (!header.length) {
-        out.push({ item, code: 'no-concept', message: `This instance's relationship type concept, ${handle}, isn't in the graph, so π (${item.type}) is an instance of nothing.`, choice });
+        out.push({ item, code: 'no-concept', message: `This instance's relationship type concept, ${handle}, isn't in the graph, so π (${item.type}) is an instance of nothing. A concept header without the label TapestryNode isn't seen here: if R0 has findings, see to them first.`, choice });
       } else if (aliases.includes(item.type)) {
         continue;
       } else if (aliases.includes(UNREADABLE)) {
