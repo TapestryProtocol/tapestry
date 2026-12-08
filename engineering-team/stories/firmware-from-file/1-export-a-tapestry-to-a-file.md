@@ -115,4 +115,4 @@ Logged by the Implementer, 2026-12-08:
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md
 - Test plan: engineering-team/stories/firmware-from-file/1-export-a-tapestry-to-a-file.test-plan.md
-- Review: (filled in after Review phase)
+- Review: engineering-team/reviews/firmware-from-file/1-export-a-tapestry-to-a-file.md (round 1: CHANGES_REQUESTED)
