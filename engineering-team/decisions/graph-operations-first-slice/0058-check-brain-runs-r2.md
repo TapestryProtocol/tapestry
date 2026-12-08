@@ -64,6 +64,12 @@ A finding as `rules check` and `rules check-brain` answer it (`_rules.js`, `answ
 
 ## Measured
 
-On a throwaway Neo4j 5.26, 2026-12-08, through `callOperation` with the real `graph.read`:
+On a throwaway Neo4j 5.26, 2026-12-08, through `callOperation` with the real `graph.read` (a READ session), after a fresh install of firmware v1.0.0 by `lifecycle seed-firmware` (3,245 nodes, 3,714 links):
 
-- [to be filled from the run]
+- The install's links have 13 types: `ENUMERATES`, `HAS_ELEMENT`, `HAS_TAG`, `IS_A_PROPERTY_OF`, `IS_A_SUPERSET_OF`, `IS_THE_CONCEPT_FOR`, the six `IS_THE_…_FOR` types of a concept's core nodes, and `REFERENCES`. The firmware declares all 13, and `AUTHORS` beside them. R2 judged 13 items and found nothing. (R0 found the missing uniqueness rule, since `lifecycle migrate` hadn't run.)
+- Links of `TAGS` (three), `LIKES`, ``BACK`TICK``, `BACK_TICK`, `A B`, `Z:1+2` and `Ä` added: seven `not-declared` findings, in the order `%C3%84`, `A%20B`, `BACK%60TICK`, `BACK_TICK`, `LIKES`, `TAGS`, `Z%3A1%2B2`. Each count was right and each example named the links' ends. `TAGS`'s message named the tagging-edges pass. Pages of 1 gave the same seven, in the same order, in seven pages.
+- The last `LIKES` link taken out: `db.relationshipTypes()` no longer listed `LIKES`, and R2 found the other six.
+- The `HAS_ELEMENT` link from its set to the `HAS_TAG` element taken out, on a second fresh install: one finding, 2,777 links of `HAS_TAG`.
+- ρ's header taken out: every type in use, 19 of them, `not-declared`, each message saying the graph declares no type; R8 `no-concept`.
+
+No timing was taken. `count(r)` for one type reads Neo4j's count store, and the examples stop at two links.
