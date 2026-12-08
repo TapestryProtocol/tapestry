@@ -65,6 +65,7 @@ As the owner or an admin of a Tapestry instance, I want to choose a tapestry on 
   - If any node's content is held outside the graph (in the local value store), the export stops, names the node, and produces no file.
 - [ ] **AC5: Repeatable.** Exporting the same unchanged tapestry twice produces two files identical apart from the export time.
 - [ ] **AC6: Export only reads.** Exporting changes nothing in the graph and sends nothing to any relay or other service. *(Testable: the graph and the local relay are the same before and after an export.)*
+- [ ] **AC7: Links between nodes survive.** The firmware links its nodes to each other by each node's local key (`tapestry:<key>`), in content and in field values. Keys are different on every instance, so the file doesn't carry them. In their place it records, for every such link, which node in the file it points at, so the importing instance can point it at its own copy of that node (story 2). A link to a node that isn't in the file is reported before saving. *(Testable: on the dummy tapestry, one element links to another by key in its content, and a field holds another element's key. The file holds none of the exporting instance's keys, and each link names its target's address. A link to a node outside the tapestry is reported.)*
 
 ## Concepts touched
 
@@ -96,9 +97,10 @@ None. Resolved at intake, 2026-12-07:
 - the key is replaced by a placeholder;
 - the strfry-reading gap is accepted;
 - the real firmware is authored on a clean instance, and tests use dummy data;
-- the word "kernel" is not used anywhere in this book.
+- links between nodes, made by each node's local key, must still work after import (operator, 2026-12-08: the firmware uses them);
+- "firmware" is the only name used for this work; the team reserves another term for something different.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: engineering-team/decisions/firmware-from-file/0001-export-a-tapestry-to-a-file.md
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)

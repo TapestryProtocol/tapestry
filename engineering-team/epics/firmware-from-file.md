@@ -19,13 +19,13 @@ Firmware in the repo means a firmware change ships only with new code. The team 
 
 **To come,** numbered when they are planned:
 
-- **Import a file into an empty graph:** from a local file, with the local key in place of the placeholder, all or nothing.
+- **Import a file into an empty graph:** from a local file, with the local key in place of the placeholder and fresh node keys in every `tapestry:` link, so links between nodes still work, all or nothing.
 - **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This needs the installed check to read the graph (Loom A10.47, David's).
 - **Import from a URL,** such as an S3 object.
 
 ## Key facts / guardrails
 
-- **Don't use the word "kernel"** anywhere in this epic, its book, its branches or its artifacts. The team uses "firmware" and "kernel" for different things (operator, 2026-12-07).
+- **"Firmware" is the only name for this work,** in this epic, its book, its branches and its artifacts. The team reserves another term for something different (operator, 2026-12-07).
 - **Tests use a generic dummy tapestry,** never the real firmware, which is still being authored.
 - **No nostr in this epic:** nothing is signed, nothing is sent to a relay, and no release pin is used.
 - **An accepted gap:** surfaces that read the local relay rather than Neo4j (the Tapestries page list, for one) won't see an imported firmware graph at first. Ratified 2026-12-07.
