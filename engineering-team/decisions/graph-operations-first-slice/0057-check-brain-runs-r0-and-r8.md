@@ -70,4 +70,12 @@ A lookup by key in the new files goes through `TapestryNode`, as ADR 0053 Decisi
 
 ## Measured
 
-[filled in after the Neo4j run]
+On a throwaway Neo4j 5.26.10, 2026-12-08, through `callOperation` with the real `graph.read` (a READ session), on graphs of a few nodes:
+
+- `SHOW CONSTRAINTS YIELD name, type, entityType, labelsOrTypes, properties RETURN …` runs in a READ session. The rule `tapestry_key` comes back with type `UNIQUENESS`, entity `NODE`, `["TapestryNode"]` and `["tapestryKey"]`.
+- A clean graph: R0 and R8 run, three items judged, nothing found.
+- Six nodes with a missing, `''` or `'{}'` key: six `no-key` findings. Element ids look like `4:<database id>:<number>`, so the order is by text (`…:10` before `…:5`), and Neo4j's order of the encoded text matched JavaScript's. Pages of 2 gave the one call's findings, in three pages.
+- The rule dropped: `no-key-rule`. The same rule made under another name: nothing found for the rule.
+- π an element of no set of ρ's: `not-an-instance`. ρ's header gone: `no-concept`. An empty graph: `no-node` and `no-concept`.
+
+No timing was taken. R0's read of nodes with no key has no index to use and reads every node, as the tapestry-keys migration's counts do.
