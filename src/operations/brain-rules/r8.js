@@ -9,7 +9,8 @@
  *   a type node   an element whose json tag's relationshipType.alias names the type, as firmware installs each one
  *
  * One item, about the type: type=IS_A_SUPERSET_OF. It holds when some instance of ρ names π. Else one finding:
- * no-concept, when ρ's concept isn't in the graph, or not-an-instance. `handle()` is the concept's address, or null
+ * no-concept, when ρ's concept isn't in the graph, or not-an-instance; or, when the LMDB store couldn't be read for
+ * some element's json, the item is left unjudged (json-unreadable), since that element may name π. `handle()` is the concept's address, or null
  * with no assistant key; a suite may replace it. Opens nothing at load.
  */
 
@@ -25,23 +26,21 @@ function types() {
   return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
 }
 
+const UNREADABLE = Symbol('unreadable');
+
 /**
- * The relationship type a type node's json names, or null: the json is text, or an LMDB reference to it. Text that
- * parses is never a reference, so the store is required only for one that doesn't.
+ * The relationship type a type node's json names, or null; UNREADABLE when a read of the LMDB store throws. The json
+ * is text, or an LMDB reference to an object or to text, read as the graph operations read a json tag
+ * (catalog/graph/_concepts.js, readJson).
  */
 function aliasOf(raw) {
-  if (raw === null || raw === undefined) return null;
-  let data = raw;
-  if (typeof raw === 'string') {
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      const { isLmdbRef, resolveValue } = require('../../lib/tapestry-resolve');
-      if (!isLmdbRef(raw)) return null;
-      data = resolveValue(raw);
-    }
+  let data;
+  try {
+    data = require('../catalog/graph/_concepts').readJson(raw);
+  } catch {
+    return UNREADABLE;
   }
-  const rt = data && typeof data === 'object' ? data.relationshipType : null;
+  const rt = data && typeof data.relationshipType === 'object' ? data.relationshipType : null;
   return rt && typeof rt.alias === 'string' && rt.alias ? rt.alias : null;
 }
 
@@ -86,11 +85,17 @@ const self = {
         { handle },
       )
       : [];
+    const aliases = rows.map((r) => aliasOf(r.json));
     for (const item of items) {
       const choice = { why: 'rules check-brain only reports.', wayOn: WAY_ON };
       if (!header.length) {
         out.push({ item, code: 'no-concept', message: `This instance's relationship type concept, ${handle}, isn't in the graph, so π (${item.type}) is an instance of nothing.`, choice });
-      } else if (!rows.some((r) => aliasOf(r.json) === item.type)) {
+      } else if (aliases.includes(item.type)) {
+        continue;
+      } else if (aliases.includes(UNREADABLE)) {
+        // An element whose json couldn't be read may be the one that names π.
+        out.push({ item, unjudged: true, code: 'json-unreadable' });
+      } else {
         out.push({ item, code: 'not-an-instance', message: `No element of a set on the class thread of the relationship type concept ${handle} names ${item.type}, so π isn't an instance of ρ.`, choice });
       }
     }

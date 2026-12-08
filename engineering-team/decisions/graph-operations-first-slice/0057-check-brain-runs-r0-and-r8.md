@@ -54,7 +54,7 @@ Its scan pages: the rule item, then the nodes a read at a time, then the graph i
 
 ### Decision 5 — R8
 
-R8 judges the whole graph, and can't run over a concept or a node, or with no assistant key. Its one item is the type π, `type=IS_A_SUPERSET_OF`, read from the active firmware. It holds when some element of a set on ρ's class thread has a json tag whose `relationshipType.alias` is π. The json is text, or an LMDB reference to it. Findings: `no-concept` when ρ's header isn't in the graph, `not-an-instance` otherwise. The read follows `IS_THE_CONCEPT_FOR`, `IS_A_SUPERSET_OF*0..` and `HAS_ELEMENT`, by the firmware's aliases.
+R8 judges the whole graph, and can't run over a concept or a node, or with no assistant key. Its one item is the type π, `type=IS_A_SUPERSET_OF`, read from the active firmware. It holds when some element of a set on ρ's class thread has a json tag whose `relationshipType.alias` is π. The json is text, or an LMDB reference to an object or to text, read as the graph operations read a json tag (`_concepts.js`, `readJson`). Findings: `no-concept` when ρ's header isn't in the graph, `not-an-instance` otherwise. When a read of the LMDB store throws for some element and no other element names π, the item is left unjudged, `json-unreadable`, and counted in `notJudged`: that element may be the one that names π. The read follows `IS_THE_CONCEPT_FOR`, `IS_A_SUPERSET_OF*0..` and `HAS_ELEMENT`, by the firmware's aliases.
 
 ### Decision 6 — Lookups by key
 
