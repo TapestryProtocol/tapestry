@@ -32,6 +32,8 @@
  *   CB14 a lookup by key goes through TapestryNode; reading the folder opens nothing
  *   CB15 the declaration, the description and the catalog's row
  *   CB16 each scan alone: R0 refuses an element id it can't order; both throw over a scope that isn't the graph
+ *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged
+ *        (json-unreadable) unless another element names it
  */
 
 const crypto = require('crypto');
@@ -265,6 +267,47 @@ test('CB6: R8 holds when π is an element of ρ\'s superset, or of a set under i
   for (const pi of ['subset', 'superset']) {
     const d = ok(await call(toy({ pi }).s, { scope: 'graph', rules: 'r8' }), pi);
     assert(d.violations.length === 0 && d.judged === 1, `${pi}: nothing found, one item judged; got ${show([d.violations, d.judged])}`);
+  }
+});
+
+/** The json tag of a firmware type node, by its slug. */
+function jsonTag(s, slug) {
+  const e = s.nodes.find((n) => n.props.uuid === `39999:${TA}:${slug}`);
+  const rel = s.rels.find((r) => r.type === 'HAS_TAG' && r.from === e.eid);
+  return s.nodes.find((n) => n.eid === rel.to);
+}
+
+test('CB17: R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged', async () => {
+  const store = require(path.join(ROOT, 'src/lib/tapestry-store'));
+  const get = store.get;
+  try {
+    for (const held of ['object', 'text']) {
+      const t = toy();
+      const tag = jsonTag(t.s, 'class_thread_propagation');
+      const json = JSON.parse(tag.props.value);
+      tag.props.value = `lmdb:${tag.props.tapestryKey}`;
+      store.get = (k) => (k === tag.props.tapestryKey ? { updatedAt: 1, data: held === 'object' ? json : JSON.stringify(json) } : null);
+      const d = ok(await call(t.s, { scope: 'graph', rules: 'r8' }), held);
+      assert(d.violations.length === 0 && d.judged === 1 && d.notJudged.length === 0, `${held} in the store: π holds; got ${show([d.violations, d.judged, d.notJudged])}`);
+    }
+
+    // A read of the store that throws: π unjudged when no other element names it, judged when one does.
+    const t = toy();
+    const tag = jsonTag(t.s, 'class_thread_propagation');
+    tag.props.value = `lmdb:${tag.props.tapestryKey}`;
+    store.get = () => { throw new Error('the store is unreadable'); };
+    const d = ok(await call(t.s, { scope: 'graph', rules: 'r8' }), 'a store that throws');
+    assert(d.violations.length === 0 && d.judged === 0 && show(d.notJudged) === show([{ rule: 'r8', why: 'json-unreadable', count: 1 }]), `π unjudged, json-unreadable; got ${show([d.violations, d.judged, d.notJudged])}`);
+    const also = toy();
+    jsonTag(also.s, 'class_thread_initiation').props.value = 'lmdb:gone';
+    const named = ok(await call(also.s, { scope: 'graph', rules: 'r8' }), 'another element unreadable');
+    assert(named.violations.length === 0 && named.judged === 1 && named.notJudged.length === 0, `π named by a readable element holds; got ${show([named.violations, named.judged, named.notJudged])}`);
+    const missing = toy({ pi: 'none' });
+    jsonTag(missing.s, 'class_thread_initiation').props.value = 'lmdb:gone';
+    const none = ok(await call(missing.s, { scope: 'graph', rules: 'r8' }), 'π missing, another element unreadable');
+    assert(none.violations.length === 0 && show(none.notJudged) === show([{ rule: 'r8', why: 'json-unreadable', count: 1 }]), `with an element unread, π missing isn't a finding; got ${show([none.violations, none.notJudged])}`);
+  } finally {
+    store.get = get;
   }
 });
 
