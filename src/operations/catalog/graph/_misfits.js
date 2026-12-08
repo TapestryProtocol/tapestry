@@ -1,0 +1,186 @@
+'use strict';
+/**
+ * graph list-misfits' walk: one concept's elements, judged now, a chunk at a time (story dlist-watchlist #3; ADR
+ * dlist-watchlist/0003 Decisions 2–4 and 6–8, and Amendment 1, which makes it a function that takes its bounds).
+ *
+ *   walk(read, { concept, pov, limit, from }, { bounds, now })  → { page, judged, misfits, notJudged: { noJson,
+ *                                   unreadable }, stopped, next }
+ *   ELEMENT                         the schema of one element of a page
+ *   OUTCOMES, KEPT_IN, STOPS        the values an element's outcome and keptIn, and an answer's stopped, take
+ *   isPosition(p)                   whether `p` is a position a walk answered as `next`
+ *
+ * Which elements: list-elements' concept walk (_walk.js), each once, in tapestryKey order, those the point of view keeps
+ * (Decision 2). Which JSON: the graph's, as the element writes read it, jsonFrom's view, never the derived cache
+ * (Decision 3). Judged how: rule 7 (element-fits-schema) in its write form, { concept, json, record }, and rule 10
+ * (enumerated-value-allowed) over { concept, json }, each over a chunk's items at once, and each finding matched back
+ * to its element by its item (Decision 8). Rule 10 reads the owner's point of view, whatever `pov` is. Each finding is
+ * _schemas.js's toleratedOf, tolerate's words and shape. A node with no JSON, or JSON that can't be read, is named
+ * apart (Decision 4). A no-schema finding refuses the call, as the operation's own check does (Decision 5).
+ *
+ * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
+ */
+
+const R = require('../../reads');
+const { refusal } = require('../../refusal');
+const { WALK } = require('../rules/_rules');
+const { KEY_PATTERN } = require('./_nodes');
+const { types, walkOf } = require('./_walk');
+
+const RULE7 = 'element-fits-schema';
+const RULE10 = 'enumerated-value-allowed';
+const KEY = new RegExp(KEY_PATTERN);
+const OUTCOMES = Object.freeze(['misfit', 'no-json', 'unreadable-json']);
+const KEPT_IN = Object.freeze(['json-tag', 'beside']);
+const STOPS = Object.freeze(['page-full', 'item-limit', 'time-limit']);
+
+/** One element of a page: reads.js's NODE, where its section is kept, and what was found (Decision 7). */
+function elementSchema() {
+  const { TOLERATED_ITEM } = require('./_schemas');
+  return {
+    type: 'object',
+    required: [...R.NODE.required, 'keptIn', 'outcome', 'findings', 'problem'],
+    properties: {
+      ...R.NODE.properties,
+      keptIn: { type: 'string', enum: [...KEPT_IN], description: "Where its section for the concept is kept: json-tag, in its own JSON (one of the instance's own nodes); beside, in tapestryOwnSections, beside another author's letter or firmware's file" },
+      outcome: { type: 'string', enum: [...OUTCOMES], description: "misfit: its JSON doesn't fit, and findings say how. no-json: it has no json tag and no section kept beside it, so its JSON isn't built yet. unreadable-json: its JSON can't be read, and problem says why. The last two aren't judged" },
+      findings: { type: 'array', items: TOLERATED_ITEM, description: 'Every problem found, each as tolerated lists it: its rule, its code, the concept, the words a refusal of that rule uses, and its problems, each naming the field and what is wrong. Empty unless a misfit' },
+      problem: { type: 'string', nullable: true, description: "Why it wasn't judged, for no-json and unreadable-json; null for a misfit" },
+    },
+  };
+}
+
+/** Whether `p` is a position a walk answered as `next`: { after, judged, misfits, noJson, unreadable }. */
+function isPosition(p) {
+  const count = (n) => Number.isInteger(n) && n >= 0;
+  return !!p && typeof p === 'object' && !Array.isArray(p)
+    && Object.keys(p).sort().join(',') === 'after,judged,misfits,noJson,unreadable'
+    && typeof p.after === 'string' && KEY.test(p.after)
+    && count(p.judged) && count(p.misfits) && count(p.noJson) && count(p.unreadable);
+}
+
+/**
+ * A chunk's elements, judged → one entry for each row, in order: { row, keptIn, outcome, findings, problem }, outcome
+ * null for one that fits. Throws no-schema when rule 7 finds the concept's schema gone or broken.
+ */
+async function judgeChunk(read, concept, rows) {
+  const M = require('./_memberships');
+  const N = require('./_nodes');
+  const Sch = require('./_schemas');
+  const nodes = await M.nodesWithJson(read, rows.map((r) => r.tapestryKey));
+  const out = [];
+  const items = [];
+  for (const row of rows) {
+    const got = nodes.get(row.tapestryKey);
+    // Gone between the walk's read and this one: nothing to judge, and nothing to name.
+    if (!got) { out.push({ row, gone: true }); continue; }
+    const keptIn = M.keptIn(got.facts);
+    let json;
+    try {
+      json = M.jsonFrom(got.facts, got.row, got.tags, keptIn, { letter: true });
+    } catch (e) {
+      if (!e || e.code !== M.UNREADABLE_JSON.code) throw e;
+      out.push({ row, keptIn, outcome: 'unreadable-json', findings: [], problem: e.message });
+      continue;
+    }
+    if (!json.jsonTags.length && !Object.keys(json.own).length) {
+      out.push({ row, keptIn, outcome: 'no-json', findings: [], problem: `${N.labelOf(got.facts)} has no json tag and no section kept beside it, so its JSON isn't built yet and there is nothing to judge.` });
+      continue;
+    }
+    // Two items, one for each rule, so each finding is matched back by the item it gives (Decision 8): never by a node
+    // key, since rule 7 reads an item with `node` as its check form.
+    const entry = { row, keptIn, outcome: null, findings: [], problem: null, seven: { concept, json: json.view, record: got.facts.record }, ten: { concept, json: json.view } };
+    out.push(entry);
+    items.push(entry);
+  }
+  if (items.length) {
+    const seven = await Sch.findingsOf(read, RULE7, items.map((e) => e.seven));
+    const gone = seven.find((f) => f.code === 'no-schema');
+    if (gone) throw refusal('no-schema', gone.message, { input: 'concept' });
+    const ten = await Sch.findingsOf(read, RULE10, items.map((e) => e.ten));
+    const of = new Map();
+    for (const e of items) { of.set(e.seven, e); of.set(e.ten, e); }
+    // Rule 7's first, then rule 10's, as tolerate runs them.
+    for (const f of [...seven, ...ten]) {
+      const e = of.get(f.item);
+      if (!e) throw new Error(`${f.rule} gave a finding about an item it wasn't given: ${JSON.stringify(f).slice(0, 200)}`);
+      e.findings.push(Sch.toleratedOf(f));
+    }
+    for (const e of items) if (e.findings.length) e.outcome = 'misfit';
+  }
+  return out;
+}
+
+/**
+ * The walk, from the start or from where the last call stopped (Decision 6; Amendment 1) → { page, judged, misfits,
+ * notJudged: { noJson, unreadable }, stopped, next }.
+ *
+ * `concept` is a concept header's tapestryKey, already checked; `pov` is R.resolvePov's answer; `limit` the page's size;
+ * `from` the position the last call answered as `next`, or null to start. It reads up to `bounds.read` elements at a
+ * time after the last one handled, and judges them. It stops when the next element it names doesn't fit the page
+ * (page-full), when it has handled `bounds.items` elements in this call (item-limit), or when `bounds.ms` milliseconds
+ * have passed (time-limit); the last two are looked at between reads, so a call always reads once. A full page doesn't
+ * end the call by itself: the walk goes on past elements that fit. `judged`, `misfits` and `notJudged` count from the
+ * start up to the end of this page. `next` is null at the end, else { after, judged, misfits, noJson, unreadable }: the
+ * last element handled, and the counts so far.
+ */
+async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK, now = Date.now } = {}) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`graph list-misfits' walk: limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+  if (from !== null && !isPosition(from)) throw new Error(`graph list-misfits' walk: from must be a position the walk answered; got ${JSON.stringify(from)}`);
+  const started = now();
+  let after = from ? from.after : null;
+  let judged = from ? from.judged : 0;
+  let misfits = from ? from.misfits : 0;
+  let noJson = from ? from.noJson : 0;
+  let unreadable = from ? from.unreadable : 0;
+  let handled = 0;
+  const page = [];
+  const answer = (stopped) => ({
+    page,
+    judged,
+    misfits,
+    notJudged: { noJson, unreadable },
+    stopped,
+    next: stopped ? { after, judged, misfits, noJson, unreadable } : null,
+  });
+
+  const T = types();
+  const params = { key: concept, ...R.trustParams(pov) };
+  for (let first = true; ; first = false) {
+    if (!first) {
+      if (handled >= bounds.items) return answer('item-limit');
+      if (now() - started >= bounds.ms) return answer('time-limit');
+    }
+    // The read's size is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
+    const size = Math.max(1, Math.min(bounds.read, bounds.items - handled));
+    const rows = await read(
+      `${walkOf(T, { fromConcept: true, direct: false })}
+       WITH DISTINCT e
+       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
+       ${R.trust('e')}
+       WHERE counts
+       RETURN ${R.nodeColumns('e')}
+       ORDER BY tapestryKey
+       LIMIT ${size}`,
+      { ...params, after },
+    );
+    const judgedRows = rows.length ? await judgeChunk(read, concept, rows) : [];
+    for (const x of judgedRows) {
+      const named = !x.gone && x.outcome !== null;
+      // The page is full: this element is the next call's first, judged again then.
+      if (named && page.length >= limit) return answer('page-full');
+      after = x.row.tapestryKey;
+      handled++;
+      if (x.gone) continue;
+      if (x.outcome === 'no-json') noJson++;
+      else if (x.outcome === 'unreadable-json') unreadable++;
+      else {
+        judged++;
+        if (x.outcome === 'misfit') misfits++;
+      }
+      if (named) page.push({ ...R.nodeOf(x.row, pov.own), keptIn: x.keptIn, outcome: x.outcome, findings: x.findings, problem: x.problem });
+    }
+    if (rows.length < size) return answer(null);
+  }
+}
+
+module.exports = { RULE7, RULE10, OUTCOMES, KEPT_IN, STOPS, elementSchema, isPosition, walk };
