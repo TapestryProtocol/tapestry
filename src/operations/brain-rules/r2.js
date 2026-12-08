@@ -20,6 +20,11 @@
 const NAME = 'r2';
 const EXAMPLES = 2;
 const WHY = "rules check-brain only reports. A link's type can't be changed, and whether to declare the type or take its links out is the owner's choice.";
+/** The way on when ρ's concept isn't in the graph: there is no concept to declare a type in until the firmware puts it back. */
+const NO_CONCEPT = Object.freeze({
+  why: 'rules check-brain only reports.',
+  wayOn: 'Install the firmware again (lifecycle seed-firmware): it puts back the relationship type concept and the types it declares. Then check again.',
+});
 
 const rho = require('./_rho');
 
@@ -116,10 +121,10 @@ const self = {
         item,
         code: 'not-declared',
         message: messageOf(item.type, handle, got.found, links),
-        choice: {
+        choice: got.found ? {
           why: WHY,
           wayOn: `Declare ${item.type} as an element of a set of the relationship type concept (${handle}), with relationshipType.alias ${item.type} in its json, and its links stand; or take its links out.`,
-        },
+        } : NO_CONCEPT,
       });
     }
     return out;

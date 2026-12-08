@@ -679,6 +679,8 @@ test('CB24: R2 with ρ\'s concept missing: every type in use is a finding, and t
     const f = of(d, 'r2');
     assert(show(f.map((x) => x.subject.key)) === show(used) && f.every((x) => x.code === 'not-declared'), `${show(more)}: each type in use, ${show(used)}; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
     assert(f.every((x) => x.message.includes(HANDLE) && /declares no type/.test(x.message)), `each message names ρ's concept and says the graph declares no type; got ${show(f[0].message)}`);
+    // There is no concept to declare a type in: the way on is to install the firmware again, as R8's is.
+    assert(f.every((x) => /Install the firmware again \(lifecycle seed-firmware\)/.test(x.choice.wayOn) && !/as an element of a set|take its links out/.test(x.choice.wayOn) && !/declare the type|take its links out/.test(x.choice.why)), `the way on is to install the firmware again, with no choice between declaring and taking out; got ${show(f[0].choice)}`);
   }
 });
 
