@@ -21,6 +21,10 @@ Firmware in the repo means a firmware change ships only with new code. The team 
 
 - **Import a file into an empty graph:** from a local file, with the local key in place of the placeholder and fresh node keys in every `tapestry:` link, so links between nodes still work, all or nothing.
   - *For import's design (story 2), from story 1's review, 2026-12-08:* the file's `integers` names only a property whose value is a single integer. A list of integers is written as plain numbers but not named, since Neo4j types it `LIST<INTEGER…>`, so an import that follows `integers` alone would write it back as floats. No kept property holds such a list today. An integer past JavaScript's safe range never reaches the file: it is left out and reported.
+  - *For import's design (story 2), from aburra16 on PR #270, 2026-12-08; checked against the code:* the ADR 0001 open question on element d-tags is answered **yes, code recomputes them**.
+    - `firmwareElements()` in `src/operations/catalog/graph/_elements.js:436` builds each firmware element's address as `39999:<TA>:<childDTag(name, 39998:<TA>:<slug>)>`, under the instance's own key.
+    - `firmwareElementOf` (`:465`) and the firmware pass in `_memberships.js` (`:237`, `:531`) rely on it.
+    - An exported element's d-tag ends in a hash computed under the exporting key, so after the key swap imported firmware elements won't match. The import must recompute each element's d-tag under the local key, and its address and every reference to it with it.
 - **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This needs the installed check to read the graph (Loom A10.47, David's).
 - **Import from a URL,** such as an S3 object.
 
