@@ -5,7 +5,7 @@
  *   ρ   this instance's relationship type concept: the ConceptHeader at 39998:<assistant>:relationship-type
  *   π   the relationship type IS_A_SUPERSET_OF, the alias of CLASS_THREAD_PROPAGATION in the active firmware
  *   an instance of ρ   an element (HAS_ELEMENT) of a set on ρ's class thread: its superset (IS_THE_CONCEPT_FOR) or a
- *       set under it by IS_A_SUPERSET_OF, at any depth, as the firmware's engine reads one
+ *       set under it by IS_A_SUPERSET_OF, up to 12 sets down (the firmware's engine reads any depth)
  *   a type node   an element whose json tag's relationshipType.alias names the type, as firmware installs each one
  *
  * One item, about the type: type=IS_A_SUPERSET_OF. It holds when some instance of ρ names π. Else one finding:
@@ -20,6 +20,8 @@
 
 const NAME = 'r8';
 const CONCEPT_SLUG = 'relationship-type';
+/** How many sets down from ρ's superset the read looks, as the install's pruning does at most (ADR 0057 Decision 5). */
+const DEPTH = 12;
 const WAY_ON = 'Install the firmware again (lifecycle seed-firmware): its relationship type concept holds class thread propagation, the type IS_A_SUPERSET_OF, in its set class threads.';
 
 const wholeGraph = (scope) => !!scope && scope.kind === 'graph';
@@ -77,7 +79,7 @@ const self = {
     const rows = header.length
       ? await read(
         `MATCH (h:TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
-         MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
+         MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..${DEPTH}]->()-[:${TERM}]->(e)
          WITH DISTINCT e
          OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
          RETURN e.tapestryKey AS key, t.value AS json`,

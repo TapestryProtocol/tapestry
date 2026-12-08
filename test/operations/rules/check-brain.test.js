@@ -35,6 +35,7 @@
  *   CB17 R8 reads a json tag held in the LMDB store, as an object or as text; a store that throws leaves π unjudged
  *        (json-unreadable) unless another element names it
  *   CB18 R8 finds ρ where the graph operations' firmwareUuid says it is, and can't run when that gives no address
+ *   CB19 R8 looks 12 sets down from ρ's superset, and no further
  */
 
 const crypto = require('crypto');
@@ -114,7 +115,7 @@ function toy({ pi = 'subset', concept = true, headerLabel = true, supersetLabel 
     if (pi === 'superset' && superset) link(superset, 'HAS_ELEMENT', p);
     if (pi === 'other') link(otherSuper, 'HAS_ELEMENT', p);
   }
-  return { s, add, link };
+  return { s, add, link, sub };
 }
 
 /** A read over `state`, as graph.read gives one: SHOW CONSTRAINTS answers `constraints`, the rest runs in the engine. */
@@ -268,6 +269,21 @@ test('CB6: R8 holds when π is an element of ρ\'s superset, or of a set under i
   for (const pi of ['subset', 'superset']) {
     const d = ok(await call(toy({ pi }).s, { scope: 'graph', rules: 'r8' }), pi);
     assert(d.violations.length === 0 && d.judged === 1, `${pi}: nothing found, one item judged; got ${show([d.violations, d.judged])}`);
+  }
+});
+
+test('CB19: R8 looks 12 sets down from ρ\'s superset, and no further', async () => {
+  for (const [depth, found] of [[12, []], [13, ['not-an-instance']]]) {
+    const t = toy({ pi: 'loose' });
+    let at = t.sub; // one below the superset
+    for (let d = 2; d <= depth; d++) {
+      const next = t.add(['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:set-${d}`, name: `set ${d}` });
+      t.link(at, 'IS_A_SUPERSET_OF', next);
+      at = next;
+    }
+    t.link(at, 'HAS_ELEMENT', t.s.nodes.find((n) => n.props.uuid === `39999:${TA}:class_thread_propagation`));
+    const d = ok(await call(t.s, { scope: 'graph', rules: 'r8' }), `π ${depth} sets down`);
+    assert(show(d.violations.map((v) => v.code)) === show(found), `π ${depth} sets below the superset: ${show(found)}; got ${show(d.violations.map((v) => v.code))}`);
   }
 });
 
