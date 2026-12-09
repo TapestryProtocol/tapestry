@@ -399,4 +399,6 @@ function sectionOf(s, key, oKey) {
 module.exports = {
   TA, OWNER, ADMIN, OTHER, PEERS, NOBODY, ROUTE, BOT_FIELDS, PERSON_FIELDS, GROK_FIELDS,
   ref, prepareEnumeration, prepareLinked, elementJson, firmwareProperty, link, letter, links, linksInto, sectionOf, propertiesOf,
+  // Story graph-operations-first-slice #65's seed (test/helpers/describeConceptGraph.js) builds on its state with it.
+  builder,
 };

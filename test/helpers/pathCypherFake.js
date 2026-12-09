@@ -44,6 +44,11 @@
  *     from its last node back. A node pattern with one label and a property map is found through an index of both.
  *     So a read that joins thousands of rows to their tags, or to their authors, runs in moments.
  *
+ * Story graph-operations-first-slice #65 (ADR graph-operations-first-slice/0065, statement DC1: each set's links counted
+ * with no node read) adds COUNT { MATCH <paths> [WHERE …] }: how many times the paths match, extending the row's
+ * bindings, as EXISTS reads them; 0 for none. Neo4j plans a subquery of one relationship from a bound node as a read of
+ * that node's degree.
+ *
  * Story graph-operations-first-slice #19 (ADR graph-operations-first-slice/0019, Decision 7: the rule
  * enumerated-value-allowed's second read takes every reference the items hold "all in one UNWIND") adds a read's
  * UNWIND clause, `UNWIND <expression> AS <name>`, anywhere a MATCH may stand: one row for each item of a list, none for
@@ -257,6 +262,17 @@ function parse(q) {
       const where = isKw('WHERE') ? (take(), expr()) : null;
       op('}');
       return { k: 'exists', paths, where };
+    }
+    // Story graph-operations-first-slice #65 (ADR 0065, statement DC1): COUNT { MATCH <paths> [WHERE …] }, the number of
+    // matches, as Neo4j 5 counts a subquery's rows.
+    if (t.t === 'id' && t.v.toUpperCase() === 'COUNT' && isOp('{', 1)) {
+      take(); take();
+      kw('MATCH');
+      const paths = [pathPattern()];
+      while (isOp(',')) { take(); paths.push(pathPattern()); }
+      const where = isKw('WHERE') ? (take(), expr()) : null;
+      op('}');
+      return { k: 'countsub', paths, where };
     }
     if (t.t === 'id' && isOp('(', 1)) {
       const fn = take().v.toLowerCase(); take();
@@ -482,6 +498,7 @@ function evaluate(e, env, ctx) {
       }
     }
     case 'exists': return matchPaths(e.paths, env, ctx).some((x) => !e.where || evaluate(e.where, x, ctx) === true);
+    case 'countsub': return matchPaths(e.paths, env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true).length;
     case 'agg': throw cantRun('an aggregate where Cypher reads none (outside a WITH or RETURN item)', ctx.q);
     default: throw cantRun(`an expression it can't read (${e.k})`, ctx.q);
   }

@@ -500,7 +500,7 @@ async function headersByKey(read, keys) {
   return groupBy(rows).map(headerOf);
 }
 
-/** C9 (a): a concept's eight nodes by role, through the wiring types; null when the key names no concept header. */
+/** C9 (a): a concept's eight nodes by role, through the wiring types, and its supersets; null when the key names no concept header. */
 async function rolesOf(read, headerKey) {
   const R = rel();
   const byType = { [R.SCHEMA]: 'jsonSchema', [R.PRIMARY]: 'primaryProperty', [R.PROPERTIES]: 'properties', [R.TREE]: 'propertyTreeGraph', [R.CORE]: 'coreNodesGraph', [R.GRAPH]: 'conceptGraph' };
@@ -521,7 +521,8 @@ async function rolesOf(read, headerKey) {
     const role = byType[r.role];
     if (role && typeof r.node === 'string' && (!nodes[role] || r.node < nodes[role])) nodes[role] = r.node;
   }
-  return { uuid: rows[0].uuid, nodes };
+  // Every superset, for a reader that reports more than one (graph describe-concept, ADR 0065): nodes names the first.
+  return { uuid: rows[0].uuid, nodes, supersets };
 }
 
 /** A concept as the operations answer it (Decision 11, Amendment 1.3), from a header's facts and its nodes by role. */

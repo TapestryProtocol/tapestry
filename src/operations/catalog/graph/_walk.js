@@ -1,15 +1,29 @@
 'use strict';
 /**
- * The walk from a concept or a set to its elements, through the class thread, which graph list-elements and graph
- * list-misfits share (ADR graph-operations-first-slice/0011 Decision 2; ADR dlist-watchlist/0003 Decision 2): moved here
- * from list-elements.js, unchanged, so the two can't drift.
+ * The walk from a concept or a set to its elements, through the class thread, and the two statements that read it,
+ * which graph list-elements, graph list-misfits and graph describe-concept share, and the walk back up from a node to
+ * its concepts, which graph search and graph describe-node share (ADR graph-operations-first-slice/0011
+ * Decision 2; ADR dlist-watchlist/0003 Decision 2; ADR graph-operations-first-slice/0065 Decision 4): moved here from
+ * list-elements.js, unchanged, so the reads can't drift and can't count the same concept two ways.
  *
  *   types()                          the class thread's relationship types, as firmware names them
  *   walkOf(T, { fromConcept, direct })  the walk to `e`, from one of four fixed texts: a concept's or a set's, all or
  *                                    direct. Its parameter is $key, the header's or the set's tapestryKey
+ *   countOf(T, opts)                 the count statement over that walk: each keyed element once, how many there are
+ *                                    (`seen`) and how many the point of view keeps (`kept`). Its parameters are $key and
+ *                                    reads.js's trustParams
+ *   pageOf(T, opts, limit)           the page statement: the elements the point of view keeps after $after, in
+ *                                    tapestryKey order, `limit` of them (a checked whole number, written into the text:
+ *                                    the driver would send a parameter as a float). Its parameters are countOf's and $after
+ *   countElements(read, T, opts, params)  countOf run → { seen, kept }
+ *   conceptsOf(read, keys, T)        the concepts whose class threads reach each node keyed, by name: graph search's S2,
+ *                                    which graph describe-node reads too (ADR graph-operations-first-slice/0066
+ *                                    Decision 4)
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
+
+const R = require('../../reads');
 
 /** The class thread's relationship types, as firmware names them (as _fields.js takes them). */
 function types() {
@@ -29,4 +43,62 @@ function walkOf(T, { fromConcept, direct }) {
      MATCH (s)${down}-[:${T.TERM}]->(e)`;
 }
 
-module.exports = { types, walkOf };
+/** The count statement: every keyed element the walk reaches, once, and how many of them the point of view keeps. */
+function countOf(T, opts) {
+  return `${walkOf(T, opts)}
+       WITH DISTINCT e
+       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}'
+       ${R.trust('e')}
+       RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`;
+}
+
+/** The page statement: up to `limit` of the elements the point of view keeps after $after, by tapestryKey. */
+function pageOf(T, opts, limit) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js pageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+  return `${walkOf(T, opts)}
+       WITH DISTINCT e
+       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
+       ${R.trust('e')}
+       WHERE counts
+       RETURN ${R.nodeColumns('e')}
+       ORDER BY tapestryKey
+       LIMIT ${limit}`;
+}
+
+// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
+const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
+
+/** countOf, run with `params` ($key and trustParams) → { seen, kept }. */
+async function countElements(read, T, opts, params) {
+  const rows = await read(countOf(T, opts), params);
+  return { seen: rows.length ? asCount(rows[0].seen) : 0, kept: rows.length ? asCount(rows[0].kept) : 0 };
+}
+
+/**
+ * The concepts whose class threads reach each of `keys`, with each header's name → Map(key → [{ tapestryKey, name }]),
+ * each list by name (a header with none last), then by tapestryKey. graph search's S2, moved here unchanged (ADR
+ * graph-operations-first-slice/0066 Decision 4): search names the concepts of each node on a page with it, and graph
+ * describe-node the concepts of one node. A key that names a change entry, or no node, has no entry.
+ */
+async function conceptsOf(read, keys, T = types()) {
+  const out = new Map();
+  if (!keys.length) return out;
+  const rows = await read(
+    `MATCH (e:TapestryNode) WHERE e.tapestryKey IN $keys AND NOT e:GraphChange
+     MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
+     WHERE h:ConceptHeader OR h:ListHeader
+     RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name`,
+    { keys },
+  );
+  for (const r of rows) {
+    if (typeof r.key !== 'string' || typeof r.concept !== 'string') continue;
+    if (!out.has(r.key)) out.set(r.key, []);
+    const list = out.get(r.key);
+    if (!list.some((c) => c.tapestryKey === r.concept)) list.push({ tapestryKey: r.concept, name: typeof r.name === 'string' && r.name ? r.name : null });
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  for (const list of out.values()) list.sort((a, b) => ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.tapestryKey, b.tapestryKey));
+  return out;
+}
+
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf };

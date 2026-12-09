@@ -27,6 +27,19 @@ const store = require('./tapestry-store');
 const LMDB_PREFIX = 'lmdb:';
 
 /**
+ * lmdb-js's largest key, in bytes (checked 2026-12-09): a put of a longer key throws, so no entry has one, and a get of
+ * one of 4,096 bytes or more throws a RangeError rather than answering nothing. A reference whose key is longer names
+ * no entry, and is answered as a missing one without the store being asked (ADR graph-operations-first-slice/0066,
+ * review finding 1).
+ */
+const MAX_KEY_BYTES = 1978;
+
+/** Whether a key is short enough to name an entry of the store. */
+function keyFits(key) {
+  return typeof key === 'string' && Buffer.byteLength(key, 'utf8') <= MAX_KEY_BYTES;
+}
+
+/**
  * Check if a value is an LMDB reference.
  * @param {*} value
  * @returns {boolean}
@@ -66,6 +79,7 @@ function toLmdbRef(key) {
 function resolveValue(value) {
   if (!isLmdbRef(value)) return value;
   const key = extractKey(value);
+  if (!keyFits(key)) return null;
   const entry = store.get(key);
   return entry?.data ?? null;
 }
@@ -80,6 +94,7 @@ function resolveValue(value) {
 function resolveEnvelope(value) {
   if (!isLmdbRef(value)) return null;
   const key = extractKey(value);
+  if (!keyFits(key)) return null;
   return store.get(key);
 }
 
@@ -118,6 +133,8 @@ function resolveDeep(obj) {
 
 module.exports = {
   LMDB_PREFIX,
+  MAX_KEY_BYTES,
+  keyFits,
   isLmdbRef,
   extractKey,
   toLmdbRef,
