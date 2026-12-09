@@ -3100,7 +3100,7 @@ test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and th
   n('autolink', { notes: `<tapestry:${nobody(3)}>` });
   n('reference', { notes: `[one][r] and [two][r]\n\n[r]: tapestry:${nobody(4)}` });
   n('code', { notes: `\`[a](tapestry:${nobody(5)})\`\n\n\`\`\`\n[b](tapestry:${nobody(5)})\n\`\`\`` });
-  n('capital', { notes: `[a](TAPESTRY:${nobody(6)})` });
+  n('capital', { notes: `[a](TAPESTRY:${nobody(6)}) beside ${md(liveKey)}` });
   n('nostr', { notes: '[a](nostr:npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq)' });
   n('nested', { parts: { lid: ['plain', md(nobody(7))] } });
   // Whose markdown is read.
