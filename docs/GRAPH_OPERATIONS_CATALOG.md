@@ -38,7 +38,7 @@
 - **Who may call** is given for each group, with exceptions in the rows.
 - **The Today column** starts with how much of the job today's routes already do: **New** (nothing does it), **Partial** (a route does part of it), **Exists** (a route does it without signing) or **Signs** (a route does it, but signs a nostr event first). It names each route, and "(not in /docs)" marks a route that works but isn't in the instance's API document yet.
 
-## At a glance (67 operations)
+## At a glance (68 operations)
 
 - **Graph reads (11):** orient, search, resolve, describe-concept, describe-node, list-elements, list-misfits, class-thread-path, list-relationships, walk, history.
 - **Graph writes (29):**
@@ -49,7 +49,7 @@
   - relationships: add-relationship, remove-relationship.
 - **Raw (6, owner only):** create-node, delete-node, set-property, create-edge, delete-edge, cypher.
 - **Rules (4):** list-rules, check, check-brain, repair.
-- **Import (4):** nostr, file, web, refresh.
+- **Import (5):** nostr, file, resource, web, refresh.
 - **Export (4):** nostr, file, status, retract.
 - **Cache (3):** get, check, rebuild.
 - **Lifecycle (6):** backup, restore, seed-firmware, migrate, wipe, status. The ones built are for the owner and admins; wipe isn't built, and who may call it isn't decided.
@@ -171,7 +171,8 @@ Who may call: the owner and admins; none of the instance's own pipelines calls `
 | Operation | What it does | Takes → returns | Today |
 |---|---|---|---|
 | `nostr` | Record nostr events as nodes, with the claims they make as edges | `ids`, `addresses`, a graph's address or `filter`, `relay?` → the nodes recorded; safe to repeat by the event's address or id | Built: `POST /api/tapestry/import/nostr` (A10.32, ADR graph-operations-first-slice/0032). It reads one relay, the one named (its host must resolve to public addresses only) or the instance's own, checks each event's id and signature, and records each event in a transaction of its own, keyed as NIP-01 keys it, with its claims (`e`, `a`, `b`, `z`, `n`, `s`, relationship letters and a graph's `graph.relationships`) as edges, in any order; a graph's address brings what its graphs list, and a filter pages through the relay. Today's other importers keep their own builders: `POST /api/neo4j/event-update`, `POST /api/concept/:handle/pull-community-class-thread` (not in /docs) and `POST /api/io/imports/:tempId/execute` use `buildImportCypher`, and the signing routes `importEventDirect` (ledger row `2026-11-20-todays-importers-keep-their-faults`). The stream consumer (a background pipeline, no route) takes only kinds 3, 10000 and 1984, into person nodes and their follows, mutes and reports. |
-| `file` | Record a file (markdown, PDF, image, …) as a node that points at it, with whatever its importer extracts | `path`, `kind?`, `concept?` → the node | Signs: `POST /api/normalize/create-resource` records a pointer for a second-brain goal (kinds `file`, `vault-note`), and signs. |
+| `file` | Read a tapestry file (what `export file` writes) into this instance, under its own key, all or nothing | The file as the body (`application/octet-stream`), `dryRun?` → the root here, the counts, the reports (`link-not-restored`, `unresolved-key-link`, `link-restored`, `already-here-reused`, `other-author`, `encoded-key`), what landed, read back, and the change entry. Refuses `bad-file`, `unknown-version`, `bad-record`, `too-big`, `no-assistant-key` and `already-here` (an own node already at an address of the file) | Built: `POST /api/tapestry/import/file` (firmware-from-file #2, ADR firmware-from-file/0002); `tapestry import file < tapestry.json`. Each derived address is recomputed under this instance's key from the file's `dParent`, each `{{KEY:…}}` names the new node's key, another author's node already here is reused, and a left-out link is restored where this instance holds its other end. The nodes have no letter: nothing is signed or sent. |
+| `resource` | Record a file (markdown, PDF, image, …) as a node that points at it, with whatever its importer extracts | `path`, `kind?`, `concept?` → the node | Signs: `POST /api/normalize/create-resource` records a pointer for a second-brain goal (kinds `file`, `vault-note`), and signs. |
 | `web` | Record a web address as a node that points at it | `url`, `concept?` → the node | Signs: `POST /api/normalize/create-resource` (kind `web-address`). |
 | `refresh` | Re-read a node's source and update what was recorded | `node` → changed, unchanged or gone | Signs: `POST /api/normalize/verify-resource`. |
 

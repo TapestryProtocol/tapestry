@@ -87,6 +87,21 @@ As the owner or an admin of a Tapestry instance, I want to pick a tapestry file 
 - **4. Plain-language summary.** The import's preview and result use the same groups as the export's dialog, with what won't connect first.
 - **5. Other-author nodes import as they are** (operator, 2026-12-09; AC7).
 
+## Deviations
+
+Logged by the Implementer (2026-12-09).
+
+- **The concept lock is taken as `lifecycle seed-firmware` takes it, not through `_concepts.lock(tx)`.** It is the same statement on `39998:<assistant>:concept-header`. But `_concepts.lock` refuses `not-installed` when that header is absent, a code the ADR doesn't list, and that would refuse importing firmware into an instance that has none, which is the book's use. FO7's race fixture fires on this statement.
+- **Link reports carry `fileNode`.** A `link-restored` or `link-not-restored` report whose node moved (Decision 4) also names `fileNode`, the node's address as the file writes it, so the operator can find it in the file. FR14 needs it: run without the field, FR14 failed on "Cog CITES Rex", because Cog's d-tag differs between the file and this instance. Documented in `docs/TAPESTRY_GRAPH_FILE.md`.
+- **Another author's node arriving mid-import refuses `already-here`.** Decision 2 step 8.2 names only own nodes. If another author's node appears at a file address between the read and the write, the import refuses with "arrived since the import read the graph", rather than switching that node to reuse inside the transaction. So the write never differs from the plan the dry run answered.
+- **Keys are put in after the overlap read (steps 6 and 7 swapped).** This gives the same result as minting and then replacing, and a reused node's key goes straight in.
+- **`too-big` is checked before validation.** A file over `MAX_NODES` is refused `too-big` even if it is also malformed, which keeps the validator off a huge document.
+- **Validation's placeholder check covers nodes and relationships, not `reports` or `placeholders`.** The `placeholders` map legitimately holds the text `{{KEY:<address>}}`.
+- **A leading UTF-8 byte-order mark is tolerated** when the body is parsed.
+- **`dParent` is attached in `export/file.js` only.** `export/_file.js` is unchanged: finding the parent needs the graph's neighbours, and `_file.js` reads nothing.
+- **`landed.relationships`** counts relationships from a new node to a new or reused node, plus those from a reused node to a new one. That excludes restored links, as Amendment 1 item 4 asks.
+- **Docs:** `docs/TAPESTRY_GRAPH_FILE.md`'s opening said a file is "imported into an empty instance". It now says "an instance that holds none of its nodes", matching this story's widened frame.
+
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md
 - Test plan: engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.test-plan.md

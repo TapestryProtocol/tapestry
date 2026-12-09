@@ -10,7 +10,8 @@
  *   2. the scope: export nostr's for a graph (_scope.js's scopeOf), plus each concept header's property tree, the
  *      instance's own only, refused past MAX_NODES (Decision 2);
  *   3. each node's labels, properties (and which are integers) and tags, refused when any value is an lmdb: pointer;
- *      the relationships among them, and the links that reach outside, reported (Decisions 3 and 4);
+ *      the relationships among them, and the links that reach outside, reported (Decisions 3 and 4); and each derived
+ *      d-tag's parent, as dParent (Amendment 2), so an importing instance can recompute it under its own key;
  *   4. each node's record, each tapestry:<key> to a node of the file as tapestry:{{KEY:<address>}}, then the
  *      assistant's pubkey as {{ASSISTANT_PUBKEY}} in every string (Decision 5), the document in its order (Decision 6).
  * MAX_NODES is read through the declaration at each call, so a suite can shrink it. It requires nothing at load that
@@ -172,6 +173,11 @@ const BY_KEY = `UNWIND $keys AS k
   MATCH (n:TapestryNode {tapestryKey: k})
   RETURN k AS key, n.uuid AS uuid, coalesce(n.tapestryValue, n.name) AS name`;
 
+const NEIGHBOURS = `UNWIND $keys AS k
+  MATCH (n:TapestryNode {tapestryKey: k})--(m)
+  WHERE m.uuid IS NOT NULL
+  RETURN k AS key, collect(DISTINCT m.uuid) AS uuids`;
+
 async function readAll(read, query, keys, params = {}) {
   const rows = [];
   for (const part of chunks(keys, BATCH)) rows.push(...await read(query, { ...params, keys: part }));
@@ -237,6 +243,10 @@ async function documentOf(read, { D, key, ta }) {
     for (const entity of F.encodedKeysIn(record, ta)) reports.push({ report: 'encoded-key', ...about(k), entity, words: `${entity} encodes this instance's assistant key, which the file doesn't rewrite. Another instance reads it as this one's.` });
   }
 
+  // Each derived d-tag's parent (ADR firmware-from-file/0001 Amendment 2; ADR 0002 Decision 4).
+  const parentOf = await parentsOf(read, keys, addressOfKey);
+  for (const record of nodes) if (parentOf.has(record.address)) record.dParent = parentOf.get(record.address);
+
   // The relationships among them, and the links that reach outside (Decision 3).
   const relationships = [];
   for (const r of await readAll(read, OUT, keys)) {
@@ -301,6 +311,31 @@ async function documentOf(read, { D, key, ta }) {
   // The assistant's pubkey as its placeholder (Decision 5, step 2), then the order (Decision 6), which sorts the
   // addresses as the file writes them.
   return { doc: F.sortDoc({ ...F.neutralize(doc, ta), exportedAt, placeholders: F.PLACEHOLDERS }), slug };
+}
+
+/**
+ * Each derived node's parent (ADR firmware-from-file/0001 Amendment 2): for each node whose d-tag ends in -<8 hex>[~n],
+ * the first address, among the file's and then the node's neighbours in the graph, whose hash8 is that hash → Map(its
+ * address → the parent's address). A node with none isn't in the map.
+ */
+async function parentsOf(read, keys, addressOfKey) {
+  const { hash8 } = require('../../../lib/dtag');
+  const DERIVED = /^(.*)-([0-9a-f]{8})(~\d+)?$/;
+  const derived = keys.filter((k) => DERIVED.test(addressOfKey.get(k).split(':').slice(2).join(':')));
+  const out = new Map();
+  if (!derived.length) return out;
+  const neighbours = new Map();
+  for (const r of await readAll(read, NEIGHBOURS, derived)) neighbours.set(r.key, (r.uuids || []).filter((u) => typeof u === 'string').sort());
+  const fileAddresses = [...addressOfKey.values()].sort();
+  const hashes = new Map();
+  const hashOf = (a) => { if (!hashes.has(a)) hashes.set(a, hash8(a)); return hashes.get(a); };
+  for (const k of derived) {
+    const address = addressOfKey.get(k);
+    const hash = DERIVED.exec(address.split(':').slice(2).join(':'))[2];
+    const parent = [...fileAddresses, ...(neighbours.get(k) || [])].find((a) => a !== address && hashOf(a) === hash);
+    if (parent) out.set(address, parent);
+  }
+  return out;
 }
 
 function leftOut(at, direction, r) {
