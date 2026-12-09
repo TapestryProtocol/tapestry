@@ -64,12 +64,12 @@ Each finding has `node` (from the judging read, as reads answer one), no fix, an
 
 `choice.why`: `rules check-brain` only reports. `choice.wayOn`, by the first that fits the node:
 
-1. One of firmware's own (`isFirmwareNode` on its address). For R5's `superset-not-in-superset-concept`: `graph add-to-concept` refuses the superset concept (`made-elsewhere`), and installing the firmware again doesn't put the superset there today, a change to the install does. For the rest: install the firmware again (`lifecycle seed-firmware`).
-2. Another author's node (`own` false, from the judging read): what is this instance's to change and what isn't.
-3. A node with the labels of what another operation makes with its wiring. For R3, a concept header (`ConceptHeader` or `ListHeader`): `graph add-to-concept` refuses the concept for concepts (`made-elsewhere`) and `graph create-concept` makes a header with its place. For R5's and R6's `not-a-set`, a `Superset` or `Set` with an address, as `graph link-set` takes one: `graph link-set` puts it under a superset or set, and `graph delete-set` deletes an empty one. A node with the label and no address isn't one `graph link-set` takes, and gets the next.
-4. The instance's own: by code.
+1. One of firmware's own (`isFirmwareNode` on its address). For R5's `superset-not-in-superset-concept`: `graph add-to-concept` refuses the superset concept (`made-elsewhere`); installing the firmware again makes the memberships the install makes, and for the supersets a fresh install of v1.0.0 leaves out (the ledger row, named in the text) the way on is a change to the install. The text holds no count of them, which is a fact about one firmware version. For the rest: install the firmware again (`lifecycle seed-firmware`).
+2. For R5's and R6's `not-a-set`, a `Superset` or `Set` with an address, as `graph link-set` takes one, whoever wrote it: `graph link-set` puts it under a superset or set, and `graph delete-set` deletes one of this instance's own once it is empty. A node with the label and no address isn't one `graph link-set` takes, and gets the next that fits.
+3. Another author's node (`own` false, from the judging read): what is this instance's to change and what isn't.
+4. For R3, a concept header (`ConceptHeader` or `ListHeader`): `graph add-to-concept` refuses the concept for concepts (`made-elsewhere`) and `graph create-concept` makes a header with its place. Then the instance's own, by code.
 
-Firmware's own and another author's come before the labels, where R1 puts a structural node first: here the labels choose an operation to run, and a node of firmware's or of another author's is one no operation of this instance should be sent to change, whatever its labels.
+So R3's order is firmware's own, another author's, a header, the rest; R5's and R6's for `not-a-set` is firmware's own, a set `graph link-set` takes, another author's, the rest. R1 puts a structural node first. Here firmware's own comes first because a reinstall makes its links as its file says, and the labels of a header choose an operation that changes the node, which another author's node isn't this instance's to have changed. A set is different: `graph link-set` has no refusal for another author's set (`_sets.js`'s `requireEnds` asks only that each end is a set or superset with an address). It adds this instance's `IS_A_SUPERSET_OF` link and leaves the node as its author wrote it, and that link is what makes the node a set, so it mends `not-a-set` for another author's set too, and that node gets the set's way on.
 
 Where no graph operation mends a finding (a second `IS_THE_CONCEPT_FOR` link, or an element link from a node that isn't a set: `graph remove-relationship` refuses class-thread links), the way on says so and names the refusal, rather than send the owner to an operation that would refuse.
 
@@ -77,7 +77,7 @@ Where no graph operation mends a finding (a second `IS_THE_CONCEPT_FOR` link, or
 
 `MATCH (a)-[:HAS_ELEMENT]->()` walks every element link of the graph on each read, and so does its `no-key` count. Each R6 scan and count first reads three sizes: the `HAS_ELEMENT` links and the `IS_A_SUPERSET_OF` links in the graph, each from the count store, and the sum of each type's links out of every set (`MATCH ()-[ι]->()-[π*0..12]->(s) WITH DISTINCT s`, the degrees from each node), which touches the sets and no element. When the sums equal the counts, every link of both types starts at a set, so the items are the sets that start one, and both the page and the count are read down from the sets (`FROM_SETS`). Otherwise both are read from the links (`FROM_LINKS`), as Option A reads them. The two list the same keys whenever every link starts at a set; when one doesn't, only `FROM_LINKS` runs. A link from a tag or a change entry, which neither lists, sends R6 to `FROM_LINKS` and changes nothing it lists.
 
-So on a graph where R6 finds nothing a read costs about the sets and their degrees, whatever the graph's size; a graph with a finding pays a walk of the links on each page, and R6 has few pages (its items are the sets and the nodes that break it).
+So on a graph where R6 finds nothing a read costs about the sets and their degrees, whatever the graph's size; a graph with a finding pays a walk of the links on each page and on its count, for as long as the finding lasts (Consequences), and R6 has few pages (its items are the sets and the nodes that break it).
 
 ### Decision 6 — When they can't run
 
@@ -93,8 +93,9 @@ All three judge the whole graph only. R3 needs κ; R5 needs κ and σ. For each:
 - Every brain installed from firmware v1.0.0 has nine R5 findings until the install changes (Context 3). They are reported as found, with no exception for them; whether the install or the rule changes is open with the team, and ledger row `2026-12-08-install-leaves-supersets-outside-sigma` holds it.
 - With R1, a node made to point at itself by `IS_THE_CONCEPT_FOR` and `HAS_ELEMENT`, which R1 lets hold (story 59 review, Left 2), is now R3's finding unless κ reaches it.
 - A set 13 sets below a superset is no set here, so its links are R6's findings and an instance of σ there is R5's, though the engine counts it. R1 says the same of its elements.
+- R3 reads the same bound both ways. A concept whose only elements are 13 sets below its superset has no instance here, so R3 holds where the engine finds. A concept header that is an element 13 sets below κ's superset is no instance of κ here, so R3 finds it where the engine holds, and R5 doesn't list it as a concept.
 - A concept header imported from another author with its superset and elements is R3's finding unless something puts it in this instance's concept for concepts; no graph operation does today.
-- R6 reads three sizes before each page and its count. On a graph where some element link starts at a node that isn't a set, each R6 page walks every element link.
+- R6 reads three sizes before each page and its count. On a graph where some element link starts at a node that isn't a set, each R6 page and its count walk every element link, on every check, for as long as that finding lasts. The finding lasts until its links go, and R6's ways on say that no graph operation takes them out for the instance's own node or another author's. A link from a tag or a change entry, or from a set 13 deep, keeps R6 on the links the same way. The walk looks at its clock between reads, so one such read runs to its end however long it takes.
 - `_thread.js` and R1 each have a class-thread fragment and a `whoOf`; R1 can move onto `_thread.js` later.
 - The cursor's version goes to `brain-rules-5`.
 
@@ -126,8 +127,10 @@ Each is an element of set's superset alone. Installing the firmware again (460 u
 | R5's three kinds (κ's instances, `IS_THE_CONCEPT_FOR` ends, σ's instances) | 238, 211, 237 | 11 to 15 |
 | `no-key` counts, R3 and R5 | 169; 196, 169, 95 | 12 to 19 |
 | Judging read, R3 (42 keys) / R5 (84) / R6 (45) | 2,567 / 11,334 / 1,329 | 20 to 34 |
-| R6's sizes: the two link counts / the sums from the sets | 1 each / 1,655 | 6 to 14 |
+| R6's sizes: the two link counts / the sums from the sets, each read twice (for the page and for the count) | 1 each / 1,655 | 6 to 14 |
 | R6's page, from the sets / its count | 1,796 / 1,751 | 14, 15 |
 | R6's page, from the links, `HAS_ELEMENT` / its count | 4,883,250 / 1,204,245 | 670, 169 |
+
+Each read counted once, the table adds to 21,960 hits. R6's three sizes are read again for its count, 1,657 more, which gives 23,617; the rest of the 23,671 is the three `present` reads (18 each), which run once in each rule's `canRun`.
 
 The read from the links grows with the graph's element links; the read from the sets doesn't (Decision 5). With one node that isn't a set given an element link, R6 read from the links: one call, 46 judged, that node's `not-a-set`, 935 ms, 578 ms of it the page's `HAS_ELEMENT` read and 150 ms its count. That is the bound's cost where R6 has a finding: every element link, once for the page and once for the count. R6's items are few, so a check has one page of them.
