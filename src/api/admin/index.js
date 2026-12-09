@@ -12,6 +12,14 @@ const { nip19 } = require('nostr-tools');
 const { guardedFetch } = require('../../utils/ssrfGuard');
 
 const NIP05_REGEX = /^(?:([\w.+-]+)@)?([\w_-]+(\.[\w_-]+)+)$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/**
+ * The admin list as it is saved: 64-hex keys only (ADR graph-operations-first-slice/0068 Decision 8). A list saved
+ * before that held the two quote characters an empty BRAINSTORM_ADMIN_PUBKEYS="" used to read as; it loses them at
+ * the next add or remove.
+ */
+const keysOnly = (list) => list.filter((p) => typeof p === 'string' && HEX64.test(p));
 
 /**
  * Verify a NIP-05 identifier. Returns hex pubkey or null.
@@ -209,7 +217,7 @@ async function handleAddAdmin(req, res) {
     }
 
     // Add to settings
-    const newAdmins = [...currentAdmins, pubkey];
+    const newAdmins = keysOnly([...currentAdmins, pubkey]);
     updateOverrides({ adminPubkeys: newAdmins });
 
     console.log(`[admin] Added admin: ${pubkey} (by owner ${req.session.pubkey})`);
@@ -236,7 +244,7 @@ async function handleRemoveAdmin(req, res) {
     }
 
     // Remove from settings
-    const newAdmins = currentAdmins.filter(p => p !== pubkey);
+    const newAdmins = keysOnly(currentAdmins.filter(p => p !== pubkey));
     updateOverrides({ adminPubkeys: newAdmins });
 
     console.log(`[admin] Removed admin: ${pubkey} (by owner ${req.session.pubkey})`);

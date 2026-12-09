@@ -6,17 +6,19 @@
 const fs = require('fs');
 const { execSync } = require('child_process');
 const { config } = require('../../lib/config');
+const { confPath } = require('../lib/instance-paths');
 
 /**
  * Get configuration values from /etc/brainstorm.conf (or the file BRAINSTORM_CONF_PATH names, the same shape as
- * TAPESTRY_SETTINGS_PATH; ADR security-auth-exposure/0005 Decision 5)
+ * TAPESTRY_SETTINGS_PATH; ADR security-auth-exposure/0005 Decision 5). A key written with an empty quoted value,
+ * KEY="" or KEY='', answers defaultValue, as an absent key does (ADR graph-operations-first-slice/0068 Decision 8).
  * @param {string} varName - Name of the configuration variable
  * @param {*} defaultValue - Default value to return if variable is not found
  * @returns {string} Value of the configuration variable or default value
  */
 function getConfigFromFile(varName, defaultValue = null) {
     try {
-        const confFile = process.env.BRAINSTORM_CONF_PATH || '/etc/brainstorm.conf';
+        const confFile = confPath();
         if (fs.existsSync(confFile)) {
             // Read the file content directly
             const fileContent = fs.readFileSync(confFile, 'utf8');
@@ -29,9 +31,15 @@ function getConfigFromFile(varName, defaultValue = null) {
             
             // Log the key's name and how it was resolved, never its value: these include
             // NEO4J_PASSWORD, SESSION_SECRET and relay keys (ngit issue c549202b).
-            if (match && match[1]) {
-                console.log(`Found ${varName} (quoted)`);
-                return match[1];
+            if (match) {
+                if (match[1]) {
+                    console.log(`Found ${varName} (quoted)`);
+                    return match[1];
+                }
+                // KEY="" or KEY='': unset, as bash reads it under ${KEY:-default}. Not the unquoted match below, which
+                // would answer the two quote characters (ADR graph-operations-first-slice/0068 Decision 8).
+                console.log(`Found ${varName} (quoted, empty): using the default`);
+                return defaultValue;
             }
             
             // If not found with quotes, try without quotes
