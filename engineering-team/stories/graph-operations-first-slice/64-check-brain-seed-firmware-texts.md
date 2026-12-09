@@ -1,6 +1,6 @@
 # Story 64: `rules check-brain` says what each form of `lifecycle seed-firmware` puts back
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Fix (text only)
 
@@ -22,7 +22,7 @@ As the owner, when `rules check-brain` sends me to `lifecycle seed-firmware`, I 
 
 ## Acceptance criteria
 
-- [ ] **AC1: Each text names its form.** Every way on and cannot-run reason in `src/operations/brain-rules/` that names `lifecycle seed-firmware` names the form that mends its case (a plain run, `--take` naming the node, `--takeAll`), or says that no run does (a link or membership added since; the supersets a fresh install of firmware v1.0.0 leaves out of the superset concept).
+- [ ] **AC1: Each text names its form.** Every way on and cannot-run reason in `src/operations/brain-rules/` that names `lifecycle seed-firmware` names the form that mends its case (a plain run, `--take` naming the node, `--takeAll`), or says that no run does (a link or membership added since; the supersets a fresh install of firmware v1.0.0 leaves out of the superset concept). Each text that names `--takeAll` says that it also rewrites every firmware node edited since, in one clause, the same everywhere.
 - [ ] **AC2: The texts changed.** `enumerated-value-allowed`'s firmware way on (story 63's wording for an edited node); R1's structural and firmware ways on and its cannot-run reason; the cannot-run reason R3, R4, R5, R7 and R9 share; R3's, R5's (each code), R6's, R2's and R8's (each code) firmware ways on; R7's `not-validated` and `not-an-intension` and R9's firmware ways on, which now say `--takeAll` puts back what a plain run doesn't. The description of `rules check-brain` says the same of R1's and the others' cannot-run.
 - [ ] **AC3: True texts stay.** R0's `no-node`, R4's firmware way on, R7's `validates-many` and `tapestry-link-names-a-node`'s are unchanged.
 - [ ] **AC4: A regression fails.** A test pins, for each kind of case, the form its text names, and fails on any text in the folder or the description that says "install the firmware again".

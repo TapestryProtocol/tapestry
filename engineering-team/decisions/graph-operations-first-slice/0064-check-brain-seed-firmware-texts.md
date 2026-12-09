@@ -15,10 +15,12 @@
 Each text names the form that mends its case, or says that no form does. Where a text covers more than one case, it names each case's form in a clause of its own, in the words story 63 used: "lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is", "lifecycle seed-firmware with --takeAll puts it back, where a plain run leaves it out", "No run of lifecycle seed-firmware takes out … added since".
 
 - **An edited node** (enumerated-value-allowed; R8's `not-an-instance`; R2's type nodes): `--take` naming it. enumerated-value-allowed adds that a value the firmware's file holds waits for a firmware release.
-- **A link or membership taken out** (R1's firmware and structural nodes; R3; R5's `no-superset`, `superset-not-in-superset-concept` and `not-a-set`; R6; R7's `not-validated` and `not-an-intension`; R9): `--takeAll`, with a plain run named as leaving it out.
+- **A link or membership taken out** (R1's firmware and structural nodes; R3; R5's `no-superset`, `superset-not-in-superset-concept` and `not-a-set`; R6; R7's `not-validated` and `not-an-intension`; R9): `--takeAll`, with a plain run named as leaving it out. R5's `not-a-set` and R6 name both cases of the link that makes a node a set: a plain run puts it back only when the node at its other end is gone too, since it makes that node with its links, and `--takeAll` puts it back either way.
 - **A node that is gone** (R2 and R8 with ρ's header gone; R1's and the shared cannot-run, a concept's header gone; R5's `no-superset` with the superset gone): a plain run.
-- **A link added since** (R3's IS_THE_CONCEPT_FOR from a node that is no header; R5's `many-supersets` and `not-a-set`; R6's ε and π links): no run takes it out.
+- **A link added since** (R3's IS_THE_CONCEPT_FOR from a node that is no header; R5's `many-supersets`, `not-a-set`, `no-superset` (a firmware node put in the concept for concepts) and `superset-not-in-superset-concept` (an IS_THE_CONCEPT_FOR link that ends at a firmware node); R6's ε and π links): no run takes it out. No graph operation makes the last two, so only a hand edit in Neo4j gets there.
 - **The supersets the install leaves out of the superset concept**: no run puts them there; the way on stays a change to the install.
+
+**What else `--takeAll` does.** It writes every firmware node edited since the install again as its file says, and brings each firmware link whose properties were changed back in line (`plan`'s `pick` and the links' loop). Fourteen texts send the owner to it, nearly all for one link or membership, so each says so right after the flag, in one clause, the same everywhere: "(it also rewrites every firmware node edited since)". `rules check-brain`'s description says it in full beside the cannot-run forms. `--take` doesn't reach links: naming both ends of a cut link left it missing in the run below, so no text offers it for a link.
 
 R5's four codes each get a firmware text of their own, where three shared one, and R8 gets one text for each of its two codes. The cannot-run reason gives both of its cases: a plain run when the concept's header is gone, `--takeAll` when only its IS_THE_CONCEPT_FOR link is. `rules check-brain`'s description says the same of both cannot-runs.
 
@@ -28,7 +30,8 @@ Only texts change: no read, finding, count, page or item order moves, so the cur
 
 ## Consequences
 
-- A test (CB66) pins, for each kind of case, the form its text names, from the texts the suite's other tests meet, and fails on any text in `src/operations/brain-rules/` or the command's description that says "install the firmware again".
+- An owner who kept an edit to a firmware node on purpose is told, in every text that names `--takeAll`, that the run rewrites it.
+- A test (CB66) pins, for each kind of case, the form its text names, the `--takeAll` clause after each of the fourteen and the description's sentence, from the texts the suite's other tests meet, and fails on any text in `src/operations/brain-rules/` or the command's description that says "install the firmware again".
 - A concept header that lost its `TapestryNode` label makes R1 and the others `cannot-run`, and neither clause of the reason fits it: `plan` reads labels without comparing them. What a run does with such a node was not tried.
 - A change to `plan`, such as a plain run that puts back missing links, means these texts change with it.
 
