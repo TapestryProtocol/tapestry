@@ -63,7 +63,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Make an item of a DList the owner watches an element of the owner's concept, or every item of one watched DList, once its author's rank is high enough",
   description: [
-    "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call answers up to 200 items within 40 seconds, both checked before each item, every item answered counting. A call that stops answers `next`: `next.until` to carry on from with `until`, and, when it stopped partway through that second, `next.after`, the id of the last item it answered there, to pass as `after`, so the next call goes on from the item after it (the lower id first) and no item is answered twice. `after` goes only with `until`, on a list call, as 64 lowercase hex; otherwise the call is refused bad-cursor, before anything is read. A second a full page stops in is read again on its own, then by kind, as import nostr reads one; a second still too full is named in `crowded`, and the call goes on past it.",
+    "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call answers up to 200 items within 40 seconds, both checked before each item, every item answered counting. A call that stops answers `next`: `next.until` to carry on from with `until`, and, when it stopped partway through that second, `next.after`, the id of the last item it passed there (answered, or passed over as an older version of one it answered), to pass as `after`, so the next call goes on from the item after it (the lower id first) and no item is answered twice. The time cap waits for the call's first item, so following `next` always makes progress. Across calls, only the newest version of an address is adopted because this instance's own relay, strfry, keeps only the newest version of an addressable item (kind 39999), so an older one isn't there to read; a kind 9999 item has no versions. `after` goes only with `until`, on a list call, as 64 lowercase hex; otherwise the call is refused bad-cursor, before anything is read. A second a full page stops in is read again on its own, then by kind, as import nostr reads one; a second still too full is named in `crowded`, with how many of its items the relay gave the call, by every call that finds it so, a call that stops inside it included, and the call goes on past it.",
     `Each item is checked in this order, the cheap checks first, and gets the first reason that applies, answered as skipped with its reason and a detail that starts with its sub-reason, and nothing changes: \`not-found\`, no such item on this instance's relay, or the event named isn't a list item, kind 9999 or 39999 (not-an-item); \`not-watched\`, none of its z tags is a header on the owner's Watchlist (no-entry), its entry names no concept or one that isn't a concept header (no-concept), or two of the owner's entries watch it, through one header or through two its z tags name, on an item call and a list call alike (watched-twice, naming the headers); \`own\`, its author is the owner or this instance's assistant, with no rank read; \`already-adopted\`, an external source of the owner's names its address (for kind 9999, its id) and something links to it by SOURCED_FROM, with no rank read; then the rank: \`no-rank\`, none could be read (no-owner-map, map-unreadable, no-rank-provider, no-assertion, assertion-unreadable), or \`rank-too-low\`, below the cutoff, ${RANK_CUTOFF}. A rank of exactly ${RANK_CUTOFF} counts.`,
     "An item that passes is adopted in one transaction of its own, under the lock on the watched concept's header, checked again there for already-adopted. If it fits the watched concept's schema, it takes the own-element path: a new element of the owner's own, holding the item's name and the fields of its section, made as graph create-element makes one. If it doesn't fit, or the owner's own element already has its name (nameTaken), it takes the item path: the author's event is recorded as their node, its letter unchanged, and added to the concept as graph add-to-concept with tolerate adds one, every problem listed in tolerated; graph list-misfits lists what is left to fix, and graph update-node fixes it. Either way, an external source of the owner's is made, named \"<name>, from <first 8 hex of the author>\", with sourceType nostr, bTag the item's address and bTagType pointer (own element) or inherit (item), or one already naming the item with nothing linked to it is reused, and the element or the item's node links to it by SOURCED_FROM. A refusal tolerate can't help, such as a concept with no schema, leaves the item failed, and nothing changes. One change entry, graph adopt, records each item adopted, with an item-adopted line; the event's recording is import nostr's own entry.",
     "The Watchlist and the rank are the owner's: only the Watchlist entries of this instance's own count, never another author's, and the rank is the one the provider the owner's Treasure Map names for 30382:rank publishes for the author, read from this instance's relay first, then from the relay the Map names for it, once the relay host guard finds its host public. Nothing is stored: the next call reads again, and another instance watching the same DList reaches its own answer.",
@@ -75,7 +75,7 @@ module.exports = {
     dryRun: { schema: { type: 'boolean', default: false }, description: 'true: answer what each item would get, and write nothing (--dryRun true on a command line); false by default' },
     until: { schema: { type: 'integer', minimum: 0 }, description: "With list: carry on from a call that stopped, by the next.until it answered (a unix time; items created after it aren't read)" },
     // No pattern here: the 64-hex check is run's, so a bad one is refused bad-cursor rather than invalid-input.
-    after: { schema: { type: 'string', maxLength: 2000 }, description: "With list and until: carry on from a call that stopped partway through until's second, by the next.after it answered (the id of the last item it answered there, 64 lowercase hex); that second's items up to and including it, the lower id first, aren't read again" },
+    after: { schema: { type: 'string', maxLength: 2000 }, description: "With list and until: carry on from a call that stopped partway through until's second, by the next.after it answered (the id of the last item it passed there, 64 lowercase hex); that second's items up to and including it, the lower id first, aren't read again" },
   },
   result: {
     description: "What each item got, the counts of each kind of result, and where a list call that stopped goes on",
@@ -99,7 +99,7 @@ module.exports = {
           required: ['until'],
           properties: {
             until: { type: 'integer', description: 'The second to carry on from' },
-            after: { type: 'string', description: "When the call stopped partway through until's second: the id of the last item it answered there, to pass as after. Absent otherwise" },
+            after: { type: 'string', description: "When the call stopped partway through until's second: the id of the last item it passed there, answered or passed over as an older version of one it answered, to pass as after. Absent otherwise" },
           },
           description: "For a list call stopped by its item cap, its time, or a read this instance's relay didn't answer: pass until, and after when it is given, to carry on. Null when it read everything, and for an item call",
         },
@@ -110,7 +110,7 @@ module.exports = {
           items: {
             type: 'object',
             required: ['second', 'read', 'note'],
-            properties: { second: { type: 'integer' }, read: { type: 'integer', description: 'How many of its items were answered' }, note: { type: 'string' } },
+            properties: { second: { type: 'integer' }, read: { type: 'integer', description: "How many of its items the relay gave this call, answered or not" }, note: { type: 'string' } },
           },
         },
       },
@@ -246,9 +246,10 @@ async function adoptAsked(conn, asked, judge, skip) {
 /**
  * A watched DList's items, newest first by until, in pages of PAGE, each address once at its newest version (Decision
  * 4). A full page's oldest second is read again on its own, then split by kind, as import nostr reads one; a part still
- * full is crowded: named in crowded, and the call goes on past it (Amendment 3.1). MAX_ITEMS and BUDGET_MS are checked
- * before each item, every answered item counting; a call stopped partway through a second answers that second as
- * next.until, with after the id of the last item it passed there; a call given after skips until's second's items up
+ * full is crowded: named in crowded by every call that finds it so, and the call goes on past it (Amendments 3.1, 4.2).
+ * MAX_ITEMS and BUDGET_MS are checked before each item, every answered item counting, the time not before the first
+ * (Amendment 4.3); a call stopped partway through a second answers that second as next.until, with after the id of the
+ * last item it passed there, an older version passed over included (Amendment 4.1); a call given after skips until's second's items up
  * to and including it, the lower id first (Amendment 3.2). → { next ({ until, after? } or null), crowded }.
  */
 async function adoptList(conn, { header, until: from, after, decl }, judge, items) {
@@ -257,7 +258,8 @@ async function adoptList(conn, { header, until: from, after, decl }, judge, item
   const crowded = [];
   const done = new Set();
   let counted = 0;
-  const spent = () => counted >= decl.MAX_ITEMS || Date.now() > deadline;
+  // The time cap waits for a first item answered, so following next always makes progress (Amendment 4.3).
+  const spent = () => counted >= decl.MAX_ITEMS || (counted > 0 && Date.now() > deadline);
   // The last item passed, by second and id: what a stop within that second answers as next.after.
   let mark = from !== null && after !== null ? { second: from, id: after } : null;
   const stopAt = (s) => ({ next: { until: s, ...(mark && mark.second === s ? { after: mark.id } : {}) }, crowded });
@@ -308,24 +310,25 @@ async function adoptList(conn, { header, until: from, after, decl }, judge, item
         const swept = await sweep(s, list);
         if (!swept) return stopAt(s);
         ({ events: list, crowd } = swept);
+        // Named now, so a call that stops inside it names it too; read is what the relay gave this call (Amendment 4.2).
+        if (crowd) crowded.push({ second: s, read: list.length, note: NARROWER });
       }
-      const before = items.length;
       // The lower id first: on a tie it is the newer version (NIP-01).
       for (const e of list.sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
         // The cursor: this second's items up to and including after were answered by the call before.
         if (s === from && after !== null && String(e.id).localeCompare(after) <= 0) continue;
+        const why = L().checkEvent(e);
+        const ref = why ? null : L().keyOf(e).address || e.id;
+        // An older version of an address answered in this call: passed over before the caps, so a stop never falls
+        // between an address's newer version and its older one (Amendment 4.1).
+        if (ref !== null && done.has(ref)) { mark = { second: s, id: e.id }; continue; }
         if (spent()) return stopAt(s);
         mark = { second: s, id: e.id };
-        const why = L().checkEvent(e);
         if (why) { counted += 1; items.push({ item: e.id, author: typeof e.pubkey === 'string' ? e.pubkey : null, outcome: 'skipped', reason: 'not-found', detail: `not-an-item: ${why}. Nothing changed.`, path: null, tolerated: [], nameTaken: false, rank: null, element: null, externalSource: null, reused: false, change: null }); continue; }
-        const ref = L().keyOf(e).address || e.id;
-        // An older version of an address answered in this call.
-        if (done.has(ref)) continue;
         done.add(ref);
         items.push(await judge(e));
         counted += 1;
       }
-      if (crowd) crowded.push({ second: s, read: items.length - before, note: NARROWER });
     }
     if (!full) return { next: null, crowded };
     until = oldest - 1;
