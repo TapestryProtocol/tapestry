@@ -71,6 +71,7 @@ One finding for each node, concept and field: `value-not-allowed`, about `{ kind
 
 - the concept's section is kept beside the node (`tapestryOwnSections` holds the concept's key), whatever the node: the view reads the value from there, and `graph update-node --fields` changes that section for another author's node, a person node, a placeholder and one of firmware's own;
 - one of firmware's own (`isFirmwareNode`): its JSON is firmware's; install the firmware again;
+- a person node or a placeholder the import made, the instance's author's or another's: `graph update-node` refuses its JSON (`person-node`, `placeholder-node`); `graph add-to-concept` with `--fields` gives it the instance's section beside it, which `graph update-node --fields` then changes; or `graph unenumerate`;
 - the instance's own: `graph update-node --fields` with a reference;
 - another author's node whose letter holds the section: `graph update-node` refuses it; its author's next letter, or `graph unenumerate`;
 

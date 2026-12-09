@@ -1548,6 +1548,10 @@ test('CB40: enumerated-value-allowed reads a value as its guard does: on the gua
   element('personBeside', 'bot', { project: R(el.infiniteHarness) }, { author: EG.OTHER, labels: ['NostrUser'], beside: keptBad });
   element('placeholderBeside', 'bot', { project: R(el.infiniteHarness) }, { author: EG.OTHER, labels: ['NostrEvent'], noLetter: true, beside: keptBad });
   element('otherSection', 'bot', { project: 'Loom' }, { author: EG.OTHER, beside: { teaHouse: { name: 'Probe tea' } } });
+  // A person node and a placeholder of this instance's own author, with no section beside: graph update-node refuses
+  // their JSON, so the way on is add-to-concept's section, not update-node on the node's JSON.
+  element('personOwn', 'bot', { project: 'Loom' }, { labels: ['NostrUser'] });
+  element('placeholderOwn', 'bot', { project: 'Loom' }, { labels: ['NostrEvent'], noLetter: true });
   const dir = path.dirname(ctx.file);
   const file = path.join(dir, 'graph-cb40.json');
   G.writeState(file, s);
@@ -1632,6 +1636,9 @@ const out = {};
   assert(/lifecycle seed-firmware/.test(way('firmware')) && /firmware/.test(way('firmware')), `firmware's own; got ${show(way('firmware'))}`);
   for (const id of ['firmwareBeside', 'personBeside', 'placeholderBeside']) {
     assert(/kept beside/.test(way(id)) && /graph update-node --fields/.test(way(id)) && !/lifecycle seed-firmware|its author/.test(way(id)), `${id}: the section kept beside, which graph update-node changes; got ${show(way(id))}`);
+  }
+  for (const id of ['personOwn', 'placeholderOwn']) {
+    assert(/person node or a placeholder/.test(way(id)) && /graph add-to-concept/.test(way(id)) && !/this instance's own node|its author's letter/.test(way(id)), `${id}: a section from graph add-to-concept, not the node's JSON; got ${show(way(id))}`);
   }
   assert(/its author/.test(way('otherSection')) && !/kept beside/.test(way('otherSection')), `a section kept beside for another concept: the author's letter; got ${show(way('otherSection'))}`);
   const starts = ['name', 'letter', 'beside', 'firmware'].map((id) => way(id).split('. ')[0]);

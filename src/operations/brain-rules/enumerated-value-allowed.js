@@ -160,6 +160,7 @@ const BY_NODE = Object.freeze({
   firmware: "It is one of firmware's own nodes: its JSON is firmware's, and graph update-node refuses it (firmware-node). Install the firmware again (lifecycle seed-firmware), which writes it as its file says.",
   own: "It is this instance's own node: give the field a reference with graph update-node --fields.",
   beside: "This instance's section for the concept is kept beside the node, and the value is read from it: graph update-node --fields changes that section.",
+  imported: "It is a person node or a placeholder the import made, whose JSON graph update-node refuses (person-node, placeholder-node): graph add-to-concept with --fields gives it this instance's section for the concept, kept beside it and read over its JSON, which graph update-node --fields then changes; or take the link out with graph unenumerate.",
   theirs: "Its JSON is in its author's letter, which graph update-node refuses to change: its author's next letter can mend it, or take the link out with graph unenumerate.",
 });
 /** A sentence for each reason, in the order a way on gives them. */
@@ -173,7 +174,8 @@ const BY_REASON = Object.freeze([
 /**
  * The node's sentence, by the first that fits: the concept's section kept beside the node, whatever the node (the view
  * reads the concept's section from there, and graph update-node changes it for another author's node, a person node,
- * a placeholder or one of firmware's own); firmware's own; the instance's own; another's letter.
+ * a placeholder or one of firmware's own); firmware's own; a person node or a placeholder; the instance's own; another's
+ * letter.
  */
 function byNode(Kc, row, node, oKey) {
   if (oKey && row.own !== null && row.own !== undefined) {
@@ -184,7 +186,8 @@ function byNode(Kc, row, node, oKey) {
   const labels = Array.isArray(row.labels) ? row.labels : [];
   const person = labels.includes('NostrUser');
   const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
-  if (node.own && !person && !placeholder) return BY_NODE.own;
+  if (person || placeholder) return BY_NODE.imported;
+  if (node.own) return BY_NODE.own;
   return BY_NODE.theirs;
 }
 
