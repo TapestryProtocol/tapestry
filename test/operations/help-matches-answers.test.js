@@ -211,7 +211,9 @@ test('HM1: every operation\'s help names each list at the top of its answer by i
       if (!help.includes(`\`${k}\``) && !inShapes.has(k)) unnamed.push(`${label(o)}: ${k}`);
     }
   }
-  assert(lists >= 100, `the walk reads every list at the top of an answer (at least 100); read ${lists}`);
+  // The floor catches a walk that reads nothing: the catalog has 100 lists today, and the floor leaves room for some to
+  // go (second read, Left 8).
+  assert(lists >= 80, `the walk reads every list at the top of an answer (at least 80); read ${lists}`);
   assert(unnamed.length === 0, `each list of an answer is named in the help by its key, in backticks or in a shape, not as a plain word; unnamed: ${show(unnamed)}`);
 });
 
@@ -239,7 +241,8 @@ test('HM2: every shape a help gives in braces names only keys of the part of its
     }
   }
   assert(unread.length === 0, `each brace in a help is a shape the walk reads, or code it lists; unreadable: ${show(unread)}`);
-  assert(shapes >= 30, `the walk reads the shapes the helps give (at least 30); read ${shapes}`);
+  // As HM1's: the helps give 32 shapes today (second read, Left 8).
+  assert(shapes >= 24, `the walk reads the shapes the helps give (at least 24); read ${shapes}`);
   assert(stray.length === 0, `each key a shape names is one the object it describes has; not there: ${show(stray)}`);
   const up = opOf('lifecycle', 'upload-backup');
   assert(up.result.schema.properties.offlineMs && up.result.schema.properties.offlineMs.type === 'integer', `upload-backup declares the offlineMs it answers; got ${show(up.result.schema.properties.offlineMs)}`);
