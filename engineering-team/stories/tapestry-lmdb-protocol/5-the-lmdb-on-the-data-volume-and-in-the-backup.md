@@ -64,6 +64,29 @@ None. No concept and no firmware definition changes, so no firmware reinstall is
 
 None. The owner answered three at planning, 2026-12-08: a backup carries the whole store for now; the store's entries are carried over to the new place; the map size and the ceiling on one value wait.
 
+**On staging and production (2026-12-09).**
+- **CI.** TapestryProtocol/tapestry#274's full gate passed (run 48223084894). The promotion's required checks passed too: `stack-free` (run 48235678059) and `main-source-guard`.
+- **Staging.**
+  - #274 merged at 03:54:35 UTC as `4f4bde9a9`, after a safe verdict on the first check. Deploy run 48224429980 succeeded in 1 min 54 s.
+  - The smoke test was clean on tiers 1–3 and 5. The served bundle carries the new captions, and the served API docs carry `storeEntries` and the restore's `store`, and no longer say "on no volume". Tier 4 was covered by the bundle check: the captions show only on a node with an offloaded tag, and staging had none.
+  - The live check passed, at the owner's word for each server step. The test plan's "What the live check found on staging" has it whole:
+    - the store opened on the volume, mode 0700;
+    - a backup held it;
+    - a hand copy of the Superset header's JSON survived the redeploys of #275 and #276;
+    - a restore put the backup's store in place of the live one, whole.
+- **Production.**
+  - The promotion, TapestryProtocol/tapestry#277, was cut at `74135e280`. Its bundle was #274, #275 and #276 (docs only), and five PRs merged into staging before them: #267, #268, #269, #271 and #272. The owner approved the whole bundle.
+  - It merged at 05:34:45 UTC as `928913ead`, with `--match-head-commit`, after a safe verdict on the first check. Deploy run 48237089586 succeeded in 3 min 08 s.
+  - The smoke test was clean on tiers 1–3 and 5:
+    - the served bundle moved to the build staging serves, with the new captions;
+    - the served API docs carry `storeEntries`;
+    - `/api/tapestry-key/status` gives 3,621 keyed nodes and an empty store, as expected after this last recreate.
+- **Not yet:**
+  - Production's store was not seen on the volume from the server: that needs the owner's word to sign in there.
+  - david.tapestry.ninja and the other hosted Tapestries get this with their next build. Until then, their stores are still emptied on every rebuild.
+  - The agent-memory instance on the owner's Mac loses its store at its next rebuild unless `data.mdb` is copied into the volume first (OPERATIONS §16). It holds only rebuildable copies.
+- **The run records** are in the main checkout's `tmp/lmdb-live-check/`, which git ignores.
+
 ## Linked artifacts
 - ADR: [0003-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md)
 - Test plan: [5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md](5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md)
