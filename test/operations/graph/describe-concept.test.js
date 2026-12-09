@@ -153,6 +153,7 @@ function mainRun() {
       get('cabin', { concept: made.cabin.conceptHeader }),
       elementsOf('le-bot', { concept: c.bot, limit: 10 }),
       elementsOf('le-bot-everyone', { concept: c.bot, limit: 10, pov: 'everyone' }),
+      elementsOf('le-bot-all', { concept: c.bot, limit: 100 }),
       get('admin', { concept: c.bot }, 'admin'),
       get('visitor', { concept: c.bot }, 'visitor'),
       get('stranger', { concept: c.bot }, 'stranger'),
@@ -387,7 +388,9 @@ test('DC8 [AC1, Decision 4]: elements: kept, leftOut and the first ten are list-
   }
   const owner = await main('bot');
   assert(owner.elements.leftOut >= 1 && !owner.elements.first.some((e) => e.tapestryKey === ctx.el.loBot), 'from the owner\'s point of view lo\'s bot is left out');
-  assert(owner.elements.first.some((e) => e.tapestryKey === ctx.el.r2) && owner.elements.first.some((e) => e.tapestryKey === ctx.el.crewMate), 'android\'s element and crew\'s are bot\'s, through its class thread');
+  // The first ten are the first by tapestryKey, a random UUID, so these two are looked for among every element kept.
+  const all = a.req('le-bot-all').body.data.elements.map((e) => e.tapestryKey);
+  assert(all.length === owner.elements.kept && all.includes(ctx.el.r2) && all.includes(ctx.el.crewMate), `android's element and crew's are among the ${owner.elements.kept} bot keeps, through its class thread; got ${show(all.length)}`);
   const everyone = await main('bot-everyone');
   assert(everyone.elements.kept === owner.elements.kept + owner.elements.leftOut && everyone.elements.leftOut === 0, 'from everyone\'s, every element counts');
 });
