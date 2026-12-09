@@ -105,6 +105,17 @@ None open. Answered by the owner on 2026-12-09, each as recommended:
 4. `bTagType` is "pointer" for the owner's own element (AC1) and "inherit" for the other author's item itself (AC2).
 5. An external source that names the item's address but has no `SOURCED_FROM` link doesn't count as adopted; adopting links to it rather than making a second (AC1, AC2).
 
+## Deviations
+
+- **The item path passes the item's section to `add-to-concept` as `fields`.** ADR Decision 7.4 calls it with `{ node, concept, tolerate: true }` and says "with a node that fits, `tolerated` is empty". Without `fields`, the owner's section kept beside the letter holds only the name and slug, and it replaces the letter's whole section when the node is judged, so an item that fits (Decision 8's Lucky) would be tolerated as lacking its description. The fields passed are the same ones `create-element` was given: the item's section minus `name` and `slug`. See `src/operations/catalog/graph/_adopt.js`, `adoptOne` step 4.
+- **The shared change-entry schema's `path` now takes either a property's key list or `item-adopted`'s path.** `src/operations/changes.js` typed `path` as an array of strings, a property's keys. Decision 7.7's `item-adopted` line carries `path`, `own-element` or `item`, which AD3 and AD5 pin as text, and AD42 validates each answer's `change` against that schema. `path` is now `anyOf` the two, and the module's header names the `item-adopted` line, as earlier stories added theirs.
+- **`R.ownerKey()` is now exported from `src/operations/reads.js`.** The ADR names it (`reads.js:141`); it existed but wasn't exported. `winnerOf` is likewise exported from `src/lib/self-map`, as the test plan's contract asks.
+- **The note on a tolerated item adds a sentence naming `graph update-node`.** Decision 9 says it points to `graph list-misfits` and `graph update-node` with `M.say.toleratedNote`, whose words name only `graph list-misfits`.
+- **An item found adopted under the lock is answered from a rolled-back transaction.** Decision 7.2 says "nothing written". Its lock sets and clears a property; `adoptOne` throws the same sentinel the dry run throws, so that transaction rolls back too.
+- **An external source name taken by one that names the same item is that one.** Decision 7.5 adds the d tag only when the name is taken by one "with another `bTag`". When `create-element` answers `already-exists` and its `differs` doesn't name `fields.bTag`, the existing source is linked to and `reused` is true.
+- **A list call stops between seconds.** It answers `next.until` as the first second it didn't read, so items of one second are never split across calls. A full page's oldest second is read again from the next page.
+- **A relay that can't be reached is a failure, not a refusal.** Decision 1 lists no refusal for it. A connection that fails is answered 500 `failed`, as an unexpected error is; a request for one item that the relay doesn't answer leaves that item `failed`.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0004-graph-adopt-one-transaction-per-item.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/4-adopt-an-item-of-a-watched-dlist.test-plan.md`

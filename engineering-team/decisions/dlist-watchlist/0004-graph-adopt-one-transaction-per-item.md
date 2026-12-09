@@ -300,3 +300,13 @@ Writing the tests found eight things this ADR left open. Each is settled here as
    - a `list` whose entry names a missing concept is read, and each item is `not-watched` `no-concept`;
    - a `39998` address given as `item` is `not-found` `not-an-item`.
 8. **The 40-second budget isn't tested by time.** A call is stopped by `MAX_ITEMS` instead, read from the declaration at each call, as `import nostr`'s `BUDGET_MS` is.
+
+## Amendment 2 (Implementation, 2026-12-09; the owner's ruling): graph adopt is the named exception to "every graph write applies"
+
+Decision 1 makes `graph adopt` a write with `run`. That conflicts with ADR graph-operations-foundation/0004 Amendment 2, which test W1 (`test/operations/write-path.test.js`) holds over the shipped catalog: every graph write declares `apply` and no `run`. This ADR missed that ruling. The Implementer found the conflict when W1 failed.
+
+The owner ruled on 2026-12-09 that `graph adopt` keeps its name and its `run`, as the one named exception:
+
+- **Why the rule still holds in substance.** The rule makes every graph change go through the write path. `adopt`'s `run` only reads and loops. Each item's write still goes through `applyWrite` (Decision 7): one transaction, the guards, and its own change entry.
+- **How W1 holds it.** W1 names `adopt` in a list of exceptions. It checks that `adopt` declares `run` and no `apply`, and still fails any other graph write that declares `run`.
+- **The alternative not taken.** Renaming it `import adopt` would have avoided the exception. It would also have changed the story, the catalog row, the docs and the tests, and adopting writes the owner's own elements, which isn't an import.
