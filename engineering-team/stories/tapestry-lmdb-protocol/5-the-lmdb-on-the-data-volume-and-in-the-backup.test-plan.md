@@ -98,6 +98,20 @@ The suites that use the changed helper also run: `download-backup`, `upload-back
 2. Redeploy, or recreate the container, and check that an entry written before reads back with `GET /api/tapestry-key/<key>`.
 3. Restore that backup, and check the answer's `store`.
 
+**What the live check found on staging.**
+- **2026-12-09, after the deploy of TapestryProtocol/tapestry#274** (merge `4f4bde9a9`, run 48224429980):
+  - The control panel logged `[tapestry-store] LMDB opened at /var/lib/brainstorm/tapestry-lmdb`, and the folder is mode 0700. There is no `/root/.tapestry/lmdb`, as expected after a recreate.
+  - Step 1: backup `20261209T040746Z-896dc985` holds `tapestry-lmdb/data.mdb` with no `lock.mdb`. Its manifest records `"store": {"entries": 0}`, and its answer gave `holds.storeEntries: 0` and no warnings. The graph was offline for 68 s (3.88 million nodes).
+- **Step 2's entry, written 2026-12-09 at the owner's word:**
+  - The Superset concept header's `json` tag (619 characters), copied into the store under the node's tapestryKey `286cf31c-8ec2-46da-ac0e-4a4e420cfab6`. It was written through the store module, so Neo4j wasn't touched; the node's `tapestryJsonUpdatedAt` stays `1795323304`.
+  - The envelope's `updatedAt` is `1796790471`, its `source` names this check, and it has no `rebuiltFrom`.
+  - This commit is itself the redeploy it is checked across: any change rebuilds the image (`COPY .`), so `docker compose up -d --build` recreates the container.
+  - Read after that deploy, the entry tells what happened:
+    - unchanged: the store survived;
+    - gone, with the store empty: the deploy lost it;
+    - `rebuiltFrom` with a newer `updatedAt`: a rebuild of that node wrote over it.
+- Step 3, the restore, is still to do.
+
 ## Verification
 
 The new tests fail with the current code, each for the reason the story names. Confirmed on 2026-12-08, on branch `feat/tapestry-lmdb-protocol-store-safe` on top of `b4202cc6d`, through the wrapper:
