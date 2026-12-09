@@ -44,7 +44,7 @@ const count = (n) => Number(n).toLocaleString('en-US');
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: "A concept given as a tapestryKey that names no node of this graph, or names a change entry or an event's tag node" });
-const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept given as a tapestryKey that names a node which isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal names the concepts whose class thread reaches it, to ask for instead" });
+const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept given as a tapestryKey that names a node which isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal names the concepts whose class thread reaches it, to ask for instead; for any other node, graph describe-node" });
 
 /** The reports, each { code, message } in the answer's problems: what is wrong with the concept, which a describe still answers. */
 const PROBLEMS = Object.freeze({
@@ -263,7 +263,7 @@ async function requireHeader(read, key, D) {
       : " No concept's class thread reaches it.";
     throw refusal(NOT_A_CONCEPT.code, `${what} is a ${kind}, not a concept header: graph describe-concept describes a concept.${which}`, { input: 'concept', concepts: keys });
   }
-  throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept. graph list-relationships and graph history read any other node.`, { input: 'concept', concepts: [] });
+  throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept, and graph describe-node any other node.`, { input: 'concept', concepts: [] });
 }
 
 // ── the answer ──
