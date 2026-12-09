@@ -150,7 +150,7 @@ test('M1: at its first open, the store takes in every entry of the legacy $HOME/
   const p = place('m1');
   F.writeStore(p.legacy, LIVE);
   const r = inChild({ BRAINSTORM_BASE_DIR: p.base, HOME: p.home }, `return s.get('k-live-a');`);
-  assert(r.status === 0 && r.out && r.out.data && r.out.data.data.word === 'live a', `the first read finds the legacy entry in the store; got ${show(r.out)} ${r.stderr.slice(-300)}`);
+  assert(r.status === 0 && r.out && r.out.data && r.out.data.word === 'live a', `the first read finds the legacy entry in the store; got ${show(r.out)} ${r.stderr.slice(-300)}`);
   assert(show(F.readStore(p.store)) === show(asObject(LIVE)), `the store holds every legacy entry, with its content; got ${show(F.readStore(p.store))}`);
   assert(!fs.existsSync(p.legacy), `the legacy folder is no longer at ${p.legacy}`);
   const moved = movedFolders(p);
