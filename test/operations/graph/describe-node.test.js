@@ -1,0 +1,505 @@
+'use strict';
+/**
+ * graph describe-node — its own suite, found and run by test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/66-describe-a-node.md (AC1–AC7)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0066-describe-a-node-in-one-read.md (Decisions 1–9)
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/66-describe-a-node.test-plan.md
+ *
+ * Stack-free: the real catalog over the graph test/helpers/describeNodeGraph.js seeds for test/helpers/graphFake.js
+ * (describe-concept's seed, with oddOne's provenance, hub's many relationships, a node with no concept, a placeholder,
+ * a property in two trees, an offloaded element and one whose LMDB entry is missing, and word's firmware record), with
+ * the harness's spy on everything that signs or reads a key; and, for the caps and the shared helpers, the declaration
+ * called in a child process over the same graph with its caps shrunk.
+ *
+ * MAIN: every answer and refusal over the seed, graph list-relationships' and graph history's pages beside them, the
+ * command, and the graph compared whole after them. CAPS: the child.
+ *
+ *   DN1  every answer holds the fields the ADR names and validates against the declared result
+ *   DN2  node: the five facts, kind, labels, hasLetter, person, placeholder, firmware and counts
+ *   DN3  fields: the JSON the writes read; for a node kept beside, the letter and this instance's sections apart; an
+ *        offloaded node's JSON read through the store
+ *   DN4  tags: the tags other than json, each with its values
+ *   DN5  concepts: those whose class thread reaches the node, by name, as graph search names them
+ *   DN6  partOf: the concept a node heads, the concepts reaching a superset or set, a property's tree, a core node's
+ *        concept
+ *   DN7  relationships: every one counted by type each way, and graph list-relationships' first page each way
+ *   DN8  provenance: origin, letter, firmware record, where export sent it, and graph history's newest entries trimmed
+ *   DN9  each report: unreadable-json, no-concept, not-counted, person-node, placeholder-node, tag-node, tangled-tree,
+ *        no-letter; none for a sound node
+ *   DN10 every list is capped and says so; JSON too large is reported with its sections' sizes
+ *   DN11 a key, a name and an address name the same node; a ref that names nothing or more than one is refused
+ *   DN12 a key no node has and a change entry's are unknown-node; a tag's key is described; a pov, a missing or unknown
+ *        input; a visitor 401, a stranger 403, an admin reads what the owner reads
+ *   DN13 it changes nothing, records nothing and signs nothing
+ *   DN14 the command answers what the route answers
+ *   DN15 it is listed for an admin, with its inputs and refusals, and has its /docs entry
+ *   DN16 one relationships read and one concepts read: _relationships.js's statements, which list-relationships and this
+ *        read share; _walk.js's conceptsOf, which search and this read share
+ *   DN17 the catalog's row says what the read takes and answers, and where a node's provenance is recorded
+ */
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+const S = require('../../helpers/graphOpsSuite');
+const NG = require('../../helpers/describeNodeGraph');
+const { PEERS } = require('../../helpers/enumerationGraph');
+
+const { ROOT, OWNER, assert, show, tmp } = S;
+const { test, run } = S.makeSuite('operations: graph describe-node');
+
+const ROUTE = '/api/tapestry/graph/describe-node';
+const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-node.js');
+const ANSWER_KEYS = ['concepts', 'conceptsMore', 'fields', 'node', 'partOf', 'partOfMore', 'pov', 'problems', 'provenance', 'relationships', 'tags', 'tagsMore'];
+const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'tag-node', 'tangled-tree', 'unreadable-json'];
+
+function needDecl() {
+  if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/describe-node.js does not exist yet (ADR graph-operations-first-slice/0066 Decision 1)');
+}
+
+const q = (route, params) => {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) u.set(k, String(v));
+  const text = u.toString();
+  return text ? `${route}?${text}` : route;
+};
+const get = (id, params, caller = 'owner') => ({ id, method: 'GET', url: q(ROUTE, params), caller });
+const other = (id, route, params) => ({ id, method: 'GET', url: q(`/api/tapestry/graph/${route}`, params), caller: 'owner' });
+
+function runOn(file, requests, { cli = [], spy = false } = {}) {
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir: path.dirname(file) });
+  return S.answered(r);
+}
+function answer(x, id) {
+  needDecl();
+  assert(x && x.status === 200 && x.body && x.body.data && x.body.data.node, `${id} must answer 200 with { node, … } (ADR graph-operations-first-slice/0066 Decision 1); got ${x && x.status} ${show(x && x.body).slice(0, 600)}`);
+  return x.body.data;
+}
+function refused(x, id, status, code, input) {
+  needDecl();
+  assert(x.status === status && x.body && x.body.code === code, `${id} must be refused ${status} ${code}; got ${x.status} ${show(x.body).slice(0, 600)}`);
+  if (input !== undefined) assert(x.body.input === input, `${id}: the refusal names the input ${input}; got ${show(x.body.input)}`);
+  assert(typeof x.body.error === 'string' && x.body.error.length > 0, `${id}: the refusal says in words what was wrong; got ${show(x.body)}`);
+  return x.body;
+}
+const codesOf = (d) => (d.problems || []).map((p) => p.code).sort();
+const problemOf = (d, code) => (d.problems || []).find((p) => p.code === code) || null;
+const sorted = (list) => [...list].sort();
+const entriesIn = (g) => g.nodes.filter((n) => n.labels.includes('GraphChange'));
+const graphOf = (g) => show({
+  nodes: g.nodes.map((n) => ({ eid: n.eid, labels: [...n.labels].sort(), props: n.props })),
+  rels: g.rels.map((r) => ({ type: r.type, from: r.from, to: r.to, props: r.props })),
+});
+
+// ── SEED: one graph every run copies, with its store ──
+let SEED = null;
+function seed() {
+  if (!SEED) SEED = NG.prepareNodes('describe-node');
+  return SEED;
+}
+async function copyOf(prefix) {
+  const { file } = await seed();
+  const dir = tmp(prefix);
+  fs.cpSync(path.dirname(file), dir, { recursive: true });
+  return path.join(dir, path.basename(file));
+}
+
+// ── MAIN: every answer and refusal, the pages beside them, the command ──
+let MAIN = null;
+function mainRun() {
+  if (MAIN) return MAIN;
+  MAIN = (async () => {
+    const ctx = await seed();
+    const file = await copyOf('describe-node-main-');
+    const before = S.readState(file);
+    const { c, el, set, sup, nodes, schema, f } = ctx;
+    const odd = before.nodes.find((n) => n.props.tapestryKey === el.oddOne);
+    const named = [
+      ['odd', el.oddOne], ['hub', nodes.hub], ['beside', el.hiBeside], ['broken', el.brokenJson], ['lo', el.loBot], ['plain', nodes.plain],
+      ['placeholder', nodes.placeholder], ['person', nodes.person], ['tag', nodes.oddTag], ['tangled', nodes.tangled], ['primary', nodes.botPrimary],
+      ['schema', schema.bot], ['bot', c.bot], ['superset', sup.bot], ['crew', set.crew], ['offloaded', nodes.offloaded], ['lost', nodes.lost],
+      ['word', c.word], ['project', f.bot.project], ['r2', el.r2], ['other-bot', c.otherBot],
+    ];
+    const a = runOn(file, [
+      ...named.map(([id, key]) => get(id, { node: key })),
+      get('odd-name', { node: 'Odd One' }),
+      get('odd-address', { node: odd.props.uuid }),
+      get('odd-everyone', { node: el.oddOne, pov: 'everyone' }),
+      get('lo-everyone', { node: el.loBot, pov: 'everyone' }),
+      get('hub-everyone', { node: nodes.hub, pov: 'everyone' }),
+      other('lr-hub-out', 'list-relationships', { node: nodes.hub, direction: 'out', limit: 25 }),
+      other('lr-hub-in', 'list-relationships', { node: nodes.hub, direction: 'in', limit: 25 }),
+      other('lr-hub-out-everyone', 'list-relationships', { node: nodes.hub, direction: 'out', limit: 25, pov: 'everyone' }),
+      other('history-odd', 'history', { node: el.oddOne, limit: 5 }),
+      get('admin', { node: el.oddOne }, 'admin'),
+      get('visitor', { node: el.oddOne }, 'visitor'),
+      get('stranger', { node: el.oddOne }, 'stranger'),
+      get('r-bad-ref', { node: 'odd​one' }),
+      get('r-blank', { node: '   ' }),
+      get('r-unknown-name', { node: 'no such node anywhere' }),
+      get('r-ambiguous', { node: 'bot', pov: 'everyone' }),
+      get('r-unknown-key', { node: crypto.randomUUID() }),
+      get('r-entry', { node: ctx.entries[0] }),
+      get('r-pov', { node: el.oddOne, pov: '44'.repeat(32) }),
+      get('r-pov-bad', { node: el.oddOne, pov: 'someone' }),
+      get('r-missing', {}),
+      get('r-input', { node: el.oddOne, limit: 5 }),
+      { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
+    ], {
+      spy: true,
+      cli: [{ id: 'cli', argv: ['graph', 'describe-node', '--node', el.oddOne] }],
+    });
+    return { a, ctx, file, before, after: S.readState(file), named, odd };
+  })();
+  return MAIN;
+}
+async function main(id) { return answer((await mainRun()).a.req(id), id); }
+
+// ── CAPS: the declaration and the shared helpers called in a child, over the seed, with the caps shrunk ──
+let CAPS = null;
+function capsRun() {
+  if (CAPS) return CAPS;
+  CAPS = (async () => {
+    const ctx = await seed();
+    const file = await copyOf('describe-node-caps-');
+    const dir = path.dirname(file);
+    const outFile = path.join(dir, 'out.json');
+    const script = path.join(dir, 'child.js');
+    fs.writeFileSync(script, `'use strict';
+const ROOT = ${JSON.stringify(ROOT)};
+const out = {};
+const settle = async (f) => { try { return { value: await f() }; } catch (e) { return { threw: true, code: e && e.code, message: String(e && e.message), extra: e && e.extra, stack: e && e.code ? undefined : String(e && e.stack) }; } };
+(async () => {
+  try {
+    const G = require(ROOT + '/test/helpers/graphFake.js');
+    Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(${JSON.stringify(file)}));
+    const read = G.readerOver(G.readState(${JSON.stringify(file)}));
+    const W = require(ROOT + '/src/operations/catalog/graph/_walk.js');
+    const REL = require(ROOT + '/src/operations/catalog/graph/_relationships.js');
+    const D = require(${JSON.stringify(DECL)});
+    const k = ${JSON.stringify({ odd: ctx.el.oddOne, hub: ctx.nodes.hub, r2: ctx.el.r2, superset: ctx.sup.bot, tag: ctx.nodes.oddTag, bot: ctx.c.bot })};
+    out.full = {};
+    for (const [id, key] of Object.entries(k)) out.full[id] = await settle(() => D.run({ node: key }));
+    const concepts = await W.conceptsOf(read, [k.odd, k.r2]);
+    out.conceptsOf = { odd: concepts.get(k.odd), r2: concepts.get(k.r2) };
+    out.shared = { conceptsOf: typeof W.conceptsOf, countStatement: typeof REL.countStatement, pageStatement: typeof REL.pageStatement, patternOf: typeof REL.patternOf };
+    Object.assign(D, { MAX_LABELS: 1, MAX_TAGS: 1, MAX_CONCEPTS: 1, MAX_PART_OF: 1, MAX_TYPES: 1, MAX_RELATIONSHIPS: 2, MAX_CHANGES: 2, MAX_DID: 1, MAX_SENT_TO: 1, MAX_SENT_IDS: 1, MAX_TAG_OF: 0 });
+    out.cut = {};
+    for (const [id, key] of Object.entries(k)) out.cut[id] = await settle(() => D.run({ node: key }));
+    Object.assign(D, { MAX_JSON: 100, MAX_SECTIONS: 1 });
+    out.large = await settle(() => D.run({ node: k.odd }));
+  } catch (e) { out.error = String(e && e.stack || e); }
+  require('fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
+  process.exit(0);
+})();
+`);
+    const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+    let out = null;
+    try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported below */ }
+    assert(out, `the child wrote no answer: ${(child.stderr || '').slice(-600)}`);
+    assert(!out.error, `the child failed: ${String(out.error).slice(0, 800)}`);
+    return { out, ctx };
+  })();
+  return CAPS;
+}
+function settled(r, which) {
+  assert(r && !r.threw, `the declaration's run answers (${which}); got ${show(r).slice(0, 600)}`);
+  return r.value;
+}
+
+// ── AC1: the answer ──
+test('DN1 [AC1, Decision 1]: every answer holds the fields the ADR names and validates against the declared result', async () => {
+  const { a, named } = await mainRun();
+  needDecl();
+  delete require.cache[require.resolve(DECL)];
+  const schema = require(DECL).result.schema;
+  assert(show(sorted(schema.required || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(schema.required)}`);
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  for (const id of [...named.map(([x]) => x), 'odd-name', 'odd-address', 'odd-everyone', 'lo-everyone', 'hub-everyone', 'admin']) {
+    const d = answer(a.req(id), id);
+    assert(show(sorted(Object.keys(d))) === show(ANSWER_KEYS), `${id}: the answer has exactly ${ANSWER_KEYS.join(', ')}; got ${show(Object.keys(d))}`);
+    assert(valid(d), `${id}'s answer validates against the declared result; got ${show(valid.errors).slice(0, 600)}`);
+    for (const p of d.problems) assert(REPORTS.includes(p.code) && typeof p.message === 'string' && p.message.length > 0, `${id}: each problem is { code, message } with a code the ADR names; got ${show(p)}`);
+    assert(new Set(d.problems.map((p) => p.code)).size === d.problems.length, `${id}: each code is reported once; got ${show(codesOf(d))}`);
+  }
+  const { out } = await capsRun();
+  for (const which of ['cut', 'full']) for (const [id, r] of Object.entries(out[which])) assert(valid(settled(r, `${which} ${id}`)), `the ${which} answer for ${id} validates too; got ${show(valid.errors).slice(0, 600)}`);
+  assert(valid(settled(out.large, 'large')), `the answer with JSON too large validates; got ${show(valid.errors).slice(0, 600)}`);
+});
+
+test('DN2 [AC1, Decision 1]: node gives the five facts, kind, labels, hasLetter, person, placeholder, firmware and counts', async () => {
+  const { ctx, odd } = await mainRun();
+  const d = await main('odd');
+  assert(d.node.tapestryKey === ctx.el.oddOne && d.node.name === 'Odd One' && d.node.address === odd.props.uuid && d.node.author === ctx.TA && d.node.own === true, `oddOne's five facts; got ${show(d.node)}`);
+  assert(d.node.kind === 'node' && show(d.node.labels) === show(sorted(odd.labels)) && d.node.labelsMore === false, `an element: kind node, its labels sorted; got ${show(d.node)}`);
+  assert(d.node.hasLetter === true && d.node.person === false && d.node.placeholder === false && d.node.firmware === false && d.node.counts === true, `oddOne holds a letter and is counted; got ${show(d.node)}`);
+  assert((await main('bot')).node.kind === 'concept' && (await main('superset')).node.kind === 'superset' && (await main('crew')).node.kind === 'set', 'a header is a concept, the superset a superset, crew a set');
+  assert((await main('word')).node.firmware === true, "word's header is firmware's");
+  const person = await main('person');
+  assert(person.node.person === true && person.node.own === false && person.node.hasLetter === false, `hi is a person; got ${show(person.node)}`);
+  const ph = await main('placeholder');
+  assert(ph.node.placeholder === true && ph.node.hasLetter === false && ph.node.counts === false, `the placeholder is one, OTHER's and not counted; got ${show(ph.node)}`);
+  const lo = await main('lo');
+  const loAll = await main('lo-everyone');
+  assert(lo.node.counts === false && loAll.node.counts === true && lo.node.tapestryKey === ctx.el.loBot, `lo's element: not counted from the owner's point of view, counted from everyone's, described from both; got ${show([lo.node, loAll.node])}`);
+  assert(loAll.pov.name === 'everyone' && lo.pov.name === 'owner', 'the pov read from is answered');
+});
+
+test('DN3 [AC1, Decision 2]: fields are the JSON the writes read; a node kept beside gives its letter and this instance\'s sections apart; an offloaded node is read through the store', async () => {
+  const { before, ctx } = await mainRun();
+  const jsonOf = (key) => {
+    const n = before.nodes.find((x) => x.props.tapestryKey === key);
+    const tagEids = new Set(before.rels.filter((r) => r.from === n.eid && r.type === 'HAS_TAG').map((r) => r.to));
+    const t = before.nodes.find((x) => tagEids.has(x.eid) && x.props.type === 'json');
+    return JSON.parse(t.props.value);
+  };
+  const odd = (await main('odd')).fields;
+  assert(odd.keptIn === 'json-tag' && show(odd.json) === show(jsonOf(ctx.el.oddOne)) && odd.letter === null && show(odd.ownSections) === show({}), `oddOne: its json tag's JSON, no letter apart, no sections beside; got ${show(odd)}`);
+  assert(odd.problem === null && odd.offloaded === false && odd.cached === false && odd.sections === null && odd.sectionsMore === false, `nothing wrong, not offloaded, not cached; got ${show(odd)}`);
+  const beside = (await main('beside')).fields;
+  const letter = jsonOf(ctx.el.hiBeside);
+  const own = JSON.parse(before.nodes.find((x) => x.props.tapestryKey === ctx.el.hiBeside).props.tapestryOwnSections);
+  assert(beside.keptIn === 'beside' && show(beside.letter) === show(letter) && show(beside.ownSections) === show(own), `hi's letter and this instance's bot section, apart; got ${show(beside)}`);
+  assert(beside.json.bot.besideField === 'kept beside' && beside.json.bot.description === undefined && show(beside.json.word) === show(letter.word), `json is the letter with the section kept beside laid over it whole; got ${show(beside.json)}`);
+  const off = (await main('offloaded')).fields;
+  assert(off.offloaded === true && show(off.json) === show(ctx.offEntry) && off.problem === null, `the offloaded element's JSON comes from its store entry; got ${show(off)}`);
+  const plain = (await main('plain')).fields;
+  assert(show(plain.json) === show({}) && plain.problem === null, `a node with no json tag: {}; got ${show(plain)}`);
+});
+
+test('DN4 [AC1, Decision 2]: tags are the tags other than json, each with its values', async () => {
+  const { before, ctx } = await mainRun();
+  const odd = await main('odd');
+  assert(show(odd.tags.map((t) => t.type)) === show(['d', 'name', 'z']) && odd.tagsMore === false, `oddOne's d, name and z tags, by type, json left out; got ${show(odd.tags)}`);
+  assert(show(odd.tags[1].values) === show(['Odd One']) && odd.tags[0].tapestryKey === ctx.nodes.oddTag, `each with its values and its tag node's key; got ${show(odd.tags)}`);
+  const otherBot = await main('other-bot');
+  const names = otherBot.tags.find((t) => t.type === 'names');
+  assert(names && show(names.values) === show(['bot', 'bots']), `a tag's values after the first are given: names bot bots; got ${show(otherBot.tags)}`);
+  assert(before.nodes.some((n) => n.props.tapestryKey === names.tapestryKey && n.labels.includes('NostrEventTag')), 'the key is its tag node\'s');
+});
+
+test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the node, by name, as graph search names them', async () => {
+  const { ctx } = await mainRun();
+  const { out } = await capsRun();
+  const odd = await main('odd');
+  assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot']) && odd.conceptsMore === false, `oddOne: agent and bot, by name; got ${show(odd.concepts)}`);
+  assert(show(odd.concepts) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
+  const r2 = await main('r2');
+  assert(show(r2.concepts) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
+  assert(show((await main('plain')).concepts) === show([]), 'a node no class thread reaches has none');
+});
+
+test('DN6 [AC1, Decision 6]: partOf names the concept a header heads, the concepts reaching a superset or a set, a property\'s tree and a core node\'s concept', async () => {
+  const { ctx } = await mainRun();
+  const parts = async (id) => (await main(id)).partOf.map((p) => [p.concept, p.as]);
+  assert(show(await parts('bot')) === show([[ctx.c.bot, 'header']]), `bot heads bot; got ${show(await parts('bot'))}`);
+  assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'superset'])), `bot's superset: bot's and agent's class threads reach it; got ${show(await parts('superset'))}`);
+  assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'set'])), `crew: bot and agent; got ${show(await parts('crew'))}`);
+  assert(show(await parts('project')) === show([[ctx.c.bot, 'property']]), `project is in bot's tree; got ${show(await parts('project'))}`);
+  assert(show(await parts('primary')) === show([[ctx.c.bot, 'primary-property']]), `bot's primary property; got ${show(await parts('primary'))}`);
+  assert(show(await parts('schema')) === show([[ctx.c.bot, 'schema']]), `bot's JSON schema node; got ${show(await parts('schema'))}`);
+  assert(show(await parts('tangled')) === show(sorted([ctx.c.bot, ctx.c.person]).map((k) => [k, 'property'])), `tangled is in both trees; got ${show(await parts('tangled'))}`);
+  assert((await main('bot')).partOf[0].name === 'bot' && show(await parts('odd')) === show([]), 'each concept named; an element is part of none');
+});
+
+test('DN7 [AC1, Decision 5]: relationships are every one counted by type each way, and graph list-relationships\' first page each way', async () => {
+  const { a, ctx } = await mainRun();
+  const hub = (await main('hub')).relationships;
+  const expected = [['HAS_TAG', 'out', 4], ['LINKS', 'out', 28], ['MENTIONS', 'out', 1], ['CITES', 'in', 26], ['HAS_ELEMENT', 'in', 1], ['MENTIONS', 'in', 1]];
+  assert(show(hub.byType.map((x) => [x.type, x.direction, x.count])) === show(expected) && hub.byTypeMore === false, `hub's counts by type, out then in, tags and lo's link included; got ${show(hub.byType)}`);
+  const page = (id) => a.req(id).body.data.relationships;
+  assert(show(hub.out) === show(page('lr-hub-out').slice(0, 25)) && hub.out.length === 25 && hub.more.out === true, `out is list-relationships --direction out --limit 25's page; got ${hub.out.length} ${show(hub.more)}`);
+  assert(show(hub.in) === show(page('lr-hub-in').slice(0, 25)) && hub.in.length === 25 && hub.more.in === true, `in is list-relationships --direction in --limit 25's page; got ${hub.in.length}`);
+  assert(!hub.out.some((r) => r.node.tapestryKey === ctx.el.loBot) && hub.out.some((r) => r.type === 'LINKS'), "lo's element, which the owner's point of view leaves out, isn't listed");
+  const all = (await main('hub-everyone')).relationships;
+  assert(show(all.out) === show(page('lr-hub-out-everyone').slice(0, 25)) && show(all.byType) === show(hub.byType), "from everyone's point of view: list-relationships' page from it, and the same counts");
+  const odd = (await main('odd')).relationships;
+  assert(show(odd.out) === show([]) && odd.byType.some((x) => x.type === 'HAS_TAG' && x.direction === 'out'), 'tags are counted and never listed');
+});
+
+test('DN8 [AC1, Decision 7]: provenance gives the origin, the letter, the firmware record, where export sent it and graph history\'s newest entries, trimmed to this node', async () => {
+  const { a, ctx, odd: oddNode } = await mainRun();
+  const p = (await main('odd')).provenance;
+  assert(p.author === ctx.TA && p.own === true && p.origin === 'imported', `oddOne: the assistant's, own, a NostrEvent the import shape made; got ${show(p)}`);
+  assert(show(p.letter) === show({ id: oddNode.props.id, kind: 39999, created_at: oddNode.props.created_at, address: oddNode.props.uuid }), `its letter; got ${show(p.letter)}`);
+  assert(show(p.sent) === show({ to: ctx.sent.to, toMore: false, ids: ctx.sent.ids, idsMore: false }), `where export sent it; got ${show(p.sent)}`);
+  assert(p.cameFrom === null && p.installed === null, 'no firmware record');
+  const history = a.req('history-odd').body.data;
+  assert(show(p.changes.entries.map((e) => e.id)) === show(history.entries.map((e) => e.id)) && show(p.changes.entries.map((e) => e.id)) === show(ctx.entries.slice(0, 5)), `the newest five entries graph history gives; got ${show(p.changes.entries.map((e) => e.id))}`);
+  assert(p.changes.more === true && history.cursor !== null, 'it says there are more, as graph history gives a cursor');
+  const [first, second] = p.changes.entries;
+  assert(first.operation === 'export nostr' && first.by.role === 'admin' && show(first.did) === show([{ change: 'letter-sent', count: 1 }]) && first.didMore === false, `the newest, an admin's export: one letter-sent for this node, grokOne's left out; got ${show(first)}`);
+  assert(show(second.did) === show([{ change: 'field-changed', count: 2 }, { change: 'tag-added', count: 1 }]) && second.changes === undefined, `the next: its changes to this node by kind, counted, the changes themselves left out; got ${show(second)}`);
+  const plain = (await main('plain')).provenance;
+  assert(plain.origin === 'made-here' && plain.letter === null && plain.sent === null && show(plain.changes) === show({ entries: [], more: false }), `plain: made here, no letter, never sent, no entries; got ${show(plain)}`);
+  const word = (await main('word')).provenance;
+  assert(word.origin === 'firmware' && show(word.cameFrom) === show(ctx.record.cameFrom) && show(word.installed) === show(ctx.record.installed), `word's header: firmware's, with its install record; got ${show(word)}`);
+  assert((await main('person')).provenance.origin === 'person' && (await main('placeholder')).provenance.origin === 'placeholder' && (await main('tag')).provenance.origin === 'tag', 'a person, a placeholder and a tag say so');
+});
+
+// ── AC3: reports ──
+test('DN9 [AC3, Decision 8]: each report: unreadable-json, no-concept, not-counted, person-node, placeholder-node, tag-node, tangled-tree, no-letter; none for a sound node', async () => {
+  const { ctx } = await mainRun();
+  assert(show(codesOf(await main('odd'))) === show([]) && show(codesOf(await main('beside'))) === show([]), 'a sound element, and another author\'s kept beside: no problems');
+  const broken = await main('broken');
+  assert(show(codesOf(broken)) === show(['unreadable-json']) && broken.fields.json === null && broken.fields.letter === null && broken.fields.ownSections === null, `brokenJson: unreadable-json, its JSON null; got ${show(broken.problems)} ${show(broken.fields)}`);
+  assert(/doesn't parse|isn't JSON that parses/.test(broken.fields.problem) && broken.fields.problem.includes('Broken Json') && !/Nothing changed/.test(broken.fields.problem), `fields.problem says which, naming the node, with no write's words; got ${show(broken.fields.problem)}`);
+  const lost = await main('lost');
+  assert(show(codesOf(lost)) === show(['unreadable-json']) && lost.fields.offloaded === true && /LMDB reference .* entry is missing/.test(lost.fields.problem), `lost: an LMDB entry missing; got ${show(lost.fields)}`);
+  const plain = await main('plain');
+  assert(show(codesOf(plain)) === show(['no-concept', 'no-letter']) && /node-has-a-concept/.test(problemOf(plain, 'no-concept').message), `plain: no concept, the rule named, and no letter; got ${show(plain.problems)}`);
+  assert(/export nostr/.test(problemOf(plain, 'no-letter').message) && plain.provenance.letter === null, 'no-letter names export nostr');
+  const lo = await main('lo');
+  assert(show(codesOf(lo)) === show(['not-counted']) && problemOf(lo, 'not-counted').message.includes(PEERS.lo), `lo's element: not-counted, naming its author; got ${show(lo.problems)}`);
+  assert(show(codesOf(await main('lo-everyone'))) === show([]), "from everyone's point of view it is counted");
+  const person = await main('person');
+  assert(codesOf(person).includes('person-node'), `hi: person-node; got ${show(person.problems)}`);
+  const ph = await main('placeholder');
+  assert(show(codesOf(ph)) === show(['no-concept', 'not-counted', 'placeholder-node']), `the placeholder; got ${show(ph.problems)}`);
+  const tag = await main('tag');
+  assert(show(codesOf(tag)) === show(['tag-node']) && problemOf(tag, 'tag-node').message.includes(ctx.el.oddOne), `oddOne's d tag: tag-node, naming oddOne, and no no-concept; got ${show(tag.problems)}`);
+  const tangled = await main('tangled');
+  const t = problemOf(tangled, 'tangled-tree');
+  assert(t && t.message.includes(ctx.c.bot) && t.message.includes(ctx.c.person) && !/Nothing changed/.test(t.message), `tangled: tangled-tree naming bot and person; got ${show(tangled.problems)}`);
+  assert(!codesOf(tangled).includes('no-concept') && !codesOf(await main('crew')).includes('no-concept'), 'a node that is part of a concept\'s structure is no no-concept');
+});
+
+// ── AC4: caps ──
+test('DN10 [AC4, Decision 8]: every list is capped and says so; JSON too large is reported with its sections\' sizes', async () => {
+  const { out, ctx } = await capsRun();
+  const full = (id) => settled(out.full[id], `full ${id}`);
+  const cut = (id) => settled(out.cut[id], `cut ${id}`);
+  assert(cut('odd').node.labels.length === 1 && cut('odd').node.labelsMore === true, 'labels: one, labelsMore');
+  assert(cut('odd').tags.length === 1 && cut('odd').tagsMore === true && full('odd').tagsMore === false, 'tags: one, tagsMore');
+  assert(show(cut('r2').concepts) === show(full('r2').concepts.slice(0, 1)) && cut('r2').conceptsMore === true, 'concepts: the first by name, conceptsMore');
+  assert(cut('superset').partOf.length === 1 && cut('superset').partOfMore === true && full('superset').partOfMore === false, 'partOf: one, partOfMore');
+  const rel = cut('hub').relationships;
+  assert(show(rel.byType) === show(full('hub').relationships.byType.filter((x) => x.type === 'HAS_TAG' || (x.type === 'CITES' && x.direction === 'in'))) && rel.byTypeMore === true, `byType: the first type each way, byTypeMore; got ${show(rel.byType)}`);
+  assert(show(rel.out) === show(full('hub').relationships.out.slice(0, 2)) && rel.more.out === true && rel.in.length === 2 && rel.more.in === true, 'out and in: two each, more each way');
+  const p = cut('odd').provenance;
+  assert(show(p.changes.entries.map((e) => e.id)) === show(ctx.entries.slice(0, 2)) && p.changes.more === true, 'changes: the newest two, more');
+  assert(show(p.changes.entries[1].did) === show([{ change: 'field-changed', count: 2 }]) && p.changes.entries[1].didMore === true, 'did: one kind, didMore');
+  assert(show(p.sent) === show({ to: ['own'], toMore: true, ids: [ctx.sent.ids[1]], idsMore: true }), `sent: own and the latest id, each list saying more; got ${show(p.sent)}`);
+  const tag = cut('tag').problems.find((x) => x.code === 'tag-node');
+  assert(tag && /more nodes than are named here \(graph list-relationships of it, direction in, lists them\)/.test(tag.message) && !tag.message.includes(ctx.el.oddOne), `the tag's report names none of its nodes and says there are more; got ${show(tag)}`);
+  const large = settled(out.large, 'large');
+  const jl = large.problems.find((x) => x.code === 'json-too-large');
+  assert(jl && large.fields.json === null && large.fields.letter === null && large.fields.ownSections === null, `JSON over the cap: json-too-large, json null; got ${show(large.fields)}`);
+  assert(large.fields.sections.length === 1 && large.fields.sections[0].section === 'bot' && large.fields.sections[0].size === JSON.stringify(full('odd').fields.json.bot).length && large.fields.sectionsMore === true, `sections: the first by name with its size, sectionsMore; got ${show(large.fields.sections)}`);
+  for (const id of Object.keys(out.full)) {
+    const d = full(id);
+    const flags = [d.node.labelsMore, d.tagsMore, d.conceptsMore, d.partOfMore, d.relationships.byTypeMore, d.fields.sectionsMore];
+    assert(flags.every((x) => x === false), `as shipped, nothing of ${id}'s is cut but its relationships and changes; got ${show(flags)}`);
+  }
+});
+
+// ── AC2, AC5: refs and refusals ──
+test('DN11 [AC2, Decision 3]: a key, a name and an address name the same node; a ref that names nothing or more than one is refused', async () => {
+  const { a, ctx } = await mainRun();
+  const odd = await main('odd');
+  assert(show(await main('odd-name')) === show(odd) && show(await main('odd-address')) === show(odd), 'by its name and by its address, oddOne is described as by its key');
+  assert((await main('odd-everyone')).node.tapestryKey === ctx.el.oddOne, "from everyone's point of view too");
+  refused(a.req('r-bad-ref'), 'r-bad-ref', 400, 'bad-ref', 'node');
+  refused(a.req('r-blank'), 'r-blank', 400, 'bad-ref', 'node');
+  refused(a.req('r-unknown-name'), 'r-unknown-name', 404, 'unknown-ref', 'node');
+  const amb = refused(a.req('r-ambiguous'), 'r-ambiguous', 409, 'ambiguous-ref', 'node');
+  const keys = (amb.candidates || []).map((x) => x.tapestryKey);
+  assert(keys.includes(ctx.c.bot) && keys.includes(ctx.c.otherBot), `"bot" from everyone's point of view names both bots among its candidates; got ${show(amb.candidates)}`);
+});
+
+test('DN12 [AC5, Decision 3]: a key no node has and a change entry\'s are unknown-node, the latter naming graph history; a tag\'s key is described; a pov, a missing or unknown input; a visitor 401, a stranger 403, an admin reads what the owner reads', async () => {
+  const { a, ctx } = await mainRun();
+  const none = refused(a.req('r-unknown-key'), 'r-unknown-key', 404, 'unknown-node', 'node');
+  assert(/No node of this graph has the tapestryKey/.test(none.error), `the refusal says no node has the key; got ${none.error}`);
+  const entry = refused(a.req('r-entry'), 'r-entry', 404, 'unknown-node', 'node');
+  assert(entry.error.includes(ctx.entries[0]) && /graph history/.test(entry.error), `a change entry's key: unknown-node, naming graph history; got ${entry.error}`);
+  assert((await main('tag')).node.tapestryKey === ctx.nodes.oddTag, "a tag's key is described");
+  refused(a.req('r-pov'), 'r-pov', 400, 'unknown-pov', 'pov');
+  refused(a.req('r-pov-bad'), 'r-pov-bad', 400, 'invalid-input', 'pov');
+  refused(a.req('r-missing'), 'r-missing', 400, 'missing-input');
+  refused(a.req('r-input'), 'r-input', 400, 'unknown-input');
+  const v = a.req('visitor');
+  const s = a.req('stranger');
+  assert(v.status === 401 && v.body.success === false, `a visitor: 401; got ${v.status} ${show(v.body)}`);
+  assert(s.status === 403 && s.body.success === false, `a stranger: 403; got ${s.status} ${show(s.body)}`);
+  assert(show(await main('admin')) === show(await main('odd')), 'an admin reads what the owner reads');
+});
+
+// ── AC6: a read ──
+test('DN13 [AC6, Decision 9]: it changes nothing, records nothing and signs nothing', async () => {
+  const { a, before, after } = await mainRun();
+  await main('odd');
+  assert(graphOf(after) === graphOf(before), 'the graph is as it was: every node\'s labels and properties, every link');
+  assert(entriesIn(after).length === entriesIn(before).length, `no change entry is recorded; before ${entriesIn(before).length}, after ${entriesIn(after).length}`);
+  assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
+  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s own folder');
+});
+
+test('DN14 [AC6, Decision 9]: the command answers what the route answers', async () => {
+  const { a } = await mainRun();
+  needDecl();
+  const c = a.cmd('cli');
+  assert(c.code === 0, `tapestry graph describe-node exits 0; got ${c.code} ${String(c.stdout).slice(0, 300)} ${String(c.stderr).slice(-300)}`);
+  const body = JSON.parse(c.stdout);
+  assert(body.success === true && show(body.data) === show(await main('odd')), `its answer is the route's; got ${show(body).slice(0, 500)}`);
+});
+
+test('DN15 [AC6, Decision 9]: it is listed for an admin, with its inputs and refusals, and has its /docs entry', async () => {
+  const { a } = await mainRun();
+  needDecl();
+  const listed = a.req('list');
+  const e = ((listed.body.data && listed.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'describe-node');
+  assert(e, `graph describe-node is listed for an admin; problems: ${show(listed.body.data && listed.body.data.problems)}`);
+  assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph describe-node', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['node', 'pov']), `its inputs: node and pov; got ${show(Object.keys(e.inputs))}`);
+  assert(e.inputs.node.required === true && e.inputs.node.schema.maxLength === 1000, `node is a required ref, as resolve.js's refInput gives one; got ${show(e.inputs.node)}`);
+  const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
+  for (const c of ['bad-ref:400', 'unknown-ref:404', 'ambiguous-ref:409', 'unknown-node:404', 'unknown-pov:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+    assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
+  }
+  const child = spawnSync(process.execPath, ['-e', `
+    const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
+    const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];
+    const names = p && p.get ? (p.get.parameters || []).map((x) => x.name).sort() : null;
+    process.stdout.write('RESULT:' + JSON.stringify({ methods: p ? Object.keys(p) : null, names, text: p ? JSON.stringify(p) : null }));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp('describe-node-docs-')) });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  const docs = line ? JSON.parse(line) : null;
+  assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
+  assert(show(docs.names) === show(['node', 'pov']), `/docs gives its two query parameters; got ${show(docs.names)}`);
+  for (const code of REPORTS) assert(docs.text.includes(code), `/docs names the report ${code}`);
+});
+
+// ── AC7: shared code and the catalog ──
+test('DN16 [AC7, Decisions 4 and 5]: one relationships read and one concepts read, each shared, not copied', async () => {
+  const { out } = await capsRun();
+  assert(show(out.shared) === show({ conceptsOf: 'function', countStatement: 'function', pageStatement: 'function', patternOf: 'function' }), `_walk.js exports conceptsOf; _relationships.js exports patternOf, countStatement and pageStatement; got ${show(out.shared)}`);
+  const src = (f) => fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph', f), 'utf8');
+  const lr = src('list-relationships.js');
+  assert(/require\('\.\/_relationships'\)/.test(lr) && /countStatement\(/.test(lr) && /pageStatement\(/.test(lr) && !/function patternOf/.test(lr) && !/const FILTER/.test(lr) && !/count\(CASE WHEN hidden/.test(lr), 'list-relationships counts and pages with _relationships.js\'s statements and writes neither itself');
+  const dn = src('describe-node.js');
+  assert(/require\('\.\/_relationships'\)/.test(dn) && /pageStatement\(/.test(dn) && !/elementId\(r\) > \$afterRid/.test(dn), 'describe-node pages with _relationships.js\'s statement and writes none itself');
+  const search = src('search.js');
+  assert(/require\('\.\/_walk'\)/.test(search) && /conceptsOf/.test(search) && !/async function conceptsOf/.test(search) && !/function types\(/.test(search), 'search takes conceptsOf and types from _walk.js');
+  assert(/require\('\.\/_walk'\)/.test(dn) && /conceptsOf/.test(dn) && !/<-\[:\$\{T\.TERM\}\]-/.test(dn), 'describe-node takes conceptsOf from _walk.js');
+});
+
+test('DN17 [AC7]: the catalog\'s row says what the read takes and answers, and where a node\'s provenance is recorded', () => {
+  const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
+  const row = catalog.split('\n').find((l) => l.startsWith('| `describe-node` |')) || '';
+  for (const w of ['`node`', '`pov?`', '`fields`', '`partOf`', '`provenance`', '`problems`', 'graph-operations-first-slice/0066']) {
+    assert(row.includes(w), `the catalog's describe-node row gives ${w}; got ${show(row.slice(0, 600))}`);
+  }
+  assert(/\| Built: `GET \/api\/tapestry\/graph\/describe-node`/.test(row), `its Today column says it is built, and where; got ${show(row.slice(-600))}`);
+  assert(!/Nothing records where a node came from or where it was sent/.test(row) && /sentTo/.test(row) && /letter-sent/.test(row) && /relay/.test(row), `the Today column says export records where a node was sent and which relay an import read from isn't recorded; got ${show(row.slice(-900))}`);
+  const refs = catalog.split('\n').find((l) => /\*\*How an input takes a ref\.\*\*/.test(l)) || '';
+  assert(/describe-node/.test(refs), `the paragraph on refs names this read; got ${show(refs)}`);
+  const ledger = path.join(ROOT, 'ledger');
+  assert(fs.readdirSync(ledger).some((f) => { const t = fs.readFileSync(path.join(ledger, f), 'utf8'); return /readHistory/.test(t) && /\$node IN c\.keys/.test(t) && /index/.test(t) && /graph-operations-first-slice #66/.test(t); }), 'a ledger row holds finding change entries by node through an index');
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
