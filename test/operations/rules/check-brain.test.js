@@ -61,7 +61,8 @@
  *        install the firmware again
  *   CB32 R1 counts what it doesn't judge, by kind, once a check: no key, person nodes, placeholders, the trust
  *        pipeline's nodes; tags and change entries are neither listed nor counted
- *   CB33 R1's way on fits the node: a structural node, another author's node, this instance's own
+ *   CB33 R1's way on fits the node: a structural node, one of firmware's own, another author's node, this instance's
+ *        own; each case has its own text
  *   CB34 R1's items come in the order of their keys, in one call, page by page and read by read
  *   CB35 R1 can't run with no address for word; notRun says why
  *   CB36 the walk's countLeftOut: a rule without one answers as before, and rules check's rules have none
@@ -1059,7 +1060,7 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   assert(none.length === 0, `a tag and a change entry handed to violations give nothing; got ${show(none)}`);
 });
 
-test('CB33: R1\'s way on fits the node: a structural node, another author\'s node, this instance\'s own', async () => {
+test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s own, another author\'s node, this instance\'s own', async () => {
   const t = kernel();
   const header = loose(t, 'lost header', ['ListHeader', 'ConceptHeader', 'TapestryNode']);
   const superset = loose(t, 'lost superset', ['ListItem', 'Superset', 'TapestryNode']);
@@ -1073,6 +1074,14 @@ test('CB33: R1\'s way on fits the node: a structural node, another author\'s nod
   const mine = loose(t, 'mine', ['ListItem', 'TapestryNode'], { pubkey: TA });
   const mineWord = loose(t, 'mine by word', ['ListItem', 'TapestryNode'], { pubkey: TA });
   t.link(t.c.word.superset, 'HAS_ELEMENT', mineWord);
+  // Two of firmware's own elements, neither a header nor a structural node, out of their sets: graph delete-node
+  // refuses each (firmware-node), so the way on is the install, whichever finding it is.
+  const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const [fwA, fwB] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  assert(fwA && fwB && C.isFirmwareNode(fwA) && C.isFirmwareNode(fwB), `setup: two of firmware's elements, each a firmware node; got ${show([fwA, fwB])}`);
+  const firmwareLoose = loose(t, 'firmware loose', ['ListItem', 'TapestryNode'], { uuid: fwA, pubkey: TA });
+  const firmwareWord = loose(t, 'firmware by word', ['ListItem', 'TapestryNode'], { uuid: fwB, pubkey: TA });
+  t.link(t.c.word.superset, 'HAS_ELEMENT', firmwareWord);
   const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'way on');
   const by = new Map(r1Of(d).map((v) => [v.subject.key, v]));
   const check = (node, code, wayOn, not) => {
@@ -1086,9 +1095,15 @@ test('CB33: R1\'s way on fits the node: a structural node, another author\'s nod
   for (const n of [header, superset, set, property, schema, imported]) check(n, 'no-concept', [/made-elsewhere/, /graph create-concept/, /lifecycle seed-firmware/], [/graph delete-node/]);
   check(theirs, 'no-concept', [/another author's/, /graph delete-node leaves it/, /graph add-to-concept/], [/seed-firmware/]);
   check(theirsWord, 'only-word', [/another author's/, /graph add-to-concept/], [/seed-firmware/]);
-  check(mine, 'no-concept', [/graph add-to-concept/, /graph delete-node takes only a node some concept reaches/], [/another author's/, /seed-firmware/]);
-  check(mineWord, 'only-word', [/a concept other than word \(graph add-to-concept\)/, /delete it \(graph delete-node\)/], [/another author's/, /seed-firmware/]);
-  assert(r1Of(d).length === 10 && d.found === 10, `ten findings; got ${r1Of(d).length}`);
+  check(mine, 'no-concept', [/graph add-to-concept/, /graph delete-node refuses a node no concept's class thread reaches at any depth \(not-an-element\)/], [/another author's/, /seed-firmware/, /can't delete/, /delete it/]);
+  check(mineWord, 'only-word', [/a concept other than word \(graph add-to-concept\)/, /delete it \(graph delete-node\)/], [/another author's/, /seed-firmware/, /not-an-element/]);
+  check(firmwareLoose, 'no-concept', [/firmware's own nodes/, /graph delete-node refuses it \(firmware-node\)/, /lifecycle seed-firmware/], [/add-to-concept/, /another author's/, /made-elsewhere/]);
+  check(firmwareWord, 'only-word', [/firmware's own nodes/, /graph delete-node refuses it \(firmware-node\)/, /lifecycle seed-firmware/], [/add-to-concept/, /another author's/, /made-elsewhere/]);
+  // Each case has its own text, and the two cases of one kind share it.
+  const wayOf = (n) => by.get(n.props.tapestryKey).choice.wayOn;
+  const texts = [header, firmwareLoose, theirs, mineWord, mine].map(wayOf);
+  assert(new Set(texts).size === 5 && wayOf(firmwareWord) === wayOf(firmwareLoose) && wayOf(theirsWord) === wayOf(theirs) && [superset, set, property, schema, imported].every((n) => wayOf(n) === wayOf(header)), `five texts, one a case; got ${show(texts)}`);
+  assert(r1Of(d).length === 12 && d.found === 12, `twelve findings; got ${r1Of(d).length}`);
   // The finding carries its node from R1's own read, as reads answer one.
   const R1 = B().RULES.find((r) => r.name === 'r1').rule;
   const direct = await R1.violations([{ node: mine.props.tapestryKey }, { node: theirs.props.tapestryKey }], readerOf(t.s));

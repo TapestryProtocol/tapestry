@@ -60,9 +60,10 @@ A node that isn't a tag or a change entry is, by the first kind it fits:
 A finding has `node` (the node as reads answer one, from the same read), no fix, and a message naming the node, its address and its labels. `choice.why` says that `rules check-brain` only reports and that the node's concept is the owner's call. `choice.wayOn`, by the first that fits:
 
 - a concept header, superset, set, JSON schema or property (`ConceptHeader`, `ListHeader`, `Superset`, `Set`, `JSONSchema`, `Property`): `graph add-to-concept` refuses the concepts these belong to (`made-elsewhere`), since `graph create-concept`, `create-set` and `add-property` make them with that wiring; install the firmware again if it is firmware's;
+- one of firmware's own nodes, by `_concepts.js`'s `isFirmwareNode` on its address (an element that declares a relationship type, say): `graph delete-node` refuses it (`firmware-node`), so install the firmware again (`lifecycle seed-firmware`), which makes it again as its file says;
 - another author's node: add it to one of this instance's concepts; `graph delete-node` leaves it as its author wrote it;
 - this instance's own, `only-word`: add it to a concept other than word, or delete it;
-- this instance's own, `no-concept`: add it to a concept; `graph delete-node` takes only a node some concept reaches.
+- this instance's own, `no-concept`: add it to a concept; `graph delete-node` refuses a node no concept's class thread reaches at any depth (`not-an-element`). R1 looks 12 sets down and `delete-node` at any depth, so the text says what `delete-node` refuses and leaves it there.
 
 ### Decision 5 — When it can't run
 

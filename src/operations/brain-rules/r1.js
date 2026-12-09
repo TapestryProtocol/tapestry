@@ -55,13 +55,16 @@ const WHY = "rules check-brain only reports. Which concept a node belongs to, or
 const STRUCTURE = Object.freeze(['ConceptHeader', 'ListHeader', 'Superset', 'Set', 'JSONSchema', 'Property']);
 const WAY = Object.freeze({
   structure: "graph add-to-concept refuses (made-elsewhere) to put a concept header, superset, set, JSON schema or property in the concept for its kind: graph create-concept, create-set and add-property make each with that wiring. If it is one of firmware's nodes, install the firmware again (lifecycle seed-firmware).",
+  firmware: "It is one of firmware's own nodes, which its file in the firmware defines: graph delete-node refuses it (firmware-node), and it changes only through the firmware. Install the firmware again (lifecycle seed-firmware), which makes it again as its file says.",
   theirs: "It is another author's node: graph delete-node leaves it as its author wrote it. Add it to one of this instance's concepts (graph add-to-concept).",
   onlyWord: 'Add it to a concept other than word (graph add-to-concept), or delete it (graph delete-node).',
-  none: "Add it to a concept (graph add-to-concept). graph delete-node takes only a node some concept reaches, so it can't delete this one.",
+  none: "Add it to a concept (graph add-to-concept). graph delete-node refuses a node no concept's class thread reaches at any depth (not-an-element).",
 });
 
-function wayOf(labels, own, code) {
+/** The way on for a finding's node, by the first that fits: structural, firmware's own, another author's, this instance's. */
+function wayOf(labels, own, code, address) {
   if (labels.some((l) => STRUCTURE.includes(l))) return WAY.structure;
+  if (concepts().isFirmwareNode(address)) return WAY.firmware;
   if (!own) return WAY.theirs;
   return code === 'only-word' ? WAY.onlyWord : WAY.none;
 }
@@ -168,7 +171,7 @@ const self = {
           : `The node ${who} is an instance of no concept: no concept's class thread reaches it (IS_THE_CONCEPT_FOR to a superset, IS_A_SUPERSET_OF at most ${DEPTH} sets down, then HAS_ELEMENT).`,
         node,
         fix: null,
-        choice: { why: WHY, wayOn: wayOf(labels, node.own, code) },
+        choice: { why: WHY, wayOn: wayOf(labels, node.own, code, node.address) },
       });
     }
     return out;
