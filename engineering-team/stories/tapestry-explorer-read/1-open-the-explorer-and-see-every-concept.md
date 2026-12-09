@@ -82,6 +82,6 @@ Element is the product's name for a word that belongs to a concept, and it has n
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
