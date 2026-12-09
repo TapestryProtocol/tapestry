@@ -68,3 +68,11 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
 - ADR: [0003-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md)
 - Test plan: [5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md](5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md)
 - Review: (filled in after Review phase)
+
+## Deviations
+
+- **The move checks a legacy `data.mdb` for LMDB's magic before opening it.** Opening a file that isn't an LMDB aborts the whole process in lmdb's native code, past any `try`/`catch`, so Decision 2's "on failure, log and open the store anyway" needs the check first. `replaceFrom` checks the same way and throws, which makes the restore roll back (R4). The magic is `0xBEEFC0DE` at byte 24, read from lmdb-js's own files and the agent-memory instance's store (2026-12-08).
+- **The backup's copy is counted from a scratch copy**, removed at once, not by opening the member in place and deleting its `lock.mdb`. Either way the backup's folder ends holding only `data.mdb`; with the scratch copy nothing is ever opened inside it, as the restore's own scratch copy does (Decision 4).
+- **Upload makes each member's own folder,** not only `identity/`, and accepts a `tapestry-lmdb/` folder entry in the tar. Decision 5 said upload needed nothing beyond the member lists; U2 showed it needed this too.
+- **Two UI captions changed.** The Dashboard and a node's Overview page said "A backup doesn't carry the LMDB", which this story makes false. They now say a backup carries the LMDB as it was when taken, and that the node's next derive writes over the entry. Story 4's U5 still asks both pages to say what a backup does with an offloaded tag. The story didn't name them; AC3 drops the same claim from the backup's answer.
+- **M1's assertion read one level too deep,** and was fixed in its own commit at Implementation (4eee2951c); what it asserts is unchanged.

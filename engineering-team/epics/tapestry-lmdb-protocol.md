@@ -25,6 +25,10 @@ The owner wants large values, such as an image or a long text, kept in the Tapes
 
 4. **A guard on the offload** ([story](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md), [test plan](../stories/tapestry-lmdb-protocol/4-a-guard-on-the-offload.test-plan.md), [review](../reviews/tapestry-lmdb-protocol/4-a-guard-on-the-offload.md)). Both offload routes refuse and both buttons go, until the owner decides what the offload becomes (ADR 0001, Decision 13, e). Two buttons and two routes could lose a node's content (ADR 0001, Amendment 2; OPEN.md row `2026-12-01-offload-can-lose-node-content`). The owner made it a story of this epic on 2026-12-03 and approved it on 2026-12-04, with no Architecture phase. Done; reaches staging with its PR.
 
+**The builds,** in code:
+
+5. **The Tapestry LMDB on the data volume, and in `lifecycle backup` and `restore`** (handoff doc §7 step 1; ADR 0001 C6) ([story](../stories/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.md), [ADR 0003](../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md), [test plan](../stories/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md)). The store moves to `/var/lib/brainstorm/tapestry-lmdb`, takes in the old store once, and travels in every backup. The owner approved it on 2026-12-08. In progress.
+
 **To come,** numbered when they are planned:
 
 - **The glossary.** The entries of the owner's glossary that the three ADRs change, on david.tapestry.ninja, each edit with his yes. It is one pass after the third ADR is accepted, as a story of its own (the owner, 2026-12-01).

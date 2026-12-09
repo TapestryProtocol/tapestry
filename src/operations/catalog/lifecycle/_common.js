@@ -26,7 +26,8 @@ const HOLDS = {
     assistantPubkey: str("The instance assistant's pubkey"),
     ownerPubkey: str("The owner's pubkey when the backup was taken"),
     admins: { type: 'array', items: { type: 'string' }, description: 'The admins when the backup was taken' },
-    offloadedJsonTags: int('json tags offloaded to the LMDB, whose content a backup does not carry'),
+    offloadedJsonTags: int('json tags offloaded to the LMDB, whose content a backup taken before backups carried the store does not carry'),
+    storeEntries: { type: 'integer', minimum: 0, nullable: true, description: 'Entries of the Tapestry LMDB the backup carries; null for a backup taken before backups carried the store' },
   },
 };
 const GRAPH = {

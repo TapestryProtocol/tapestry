@@ -11,9 +11,9 @@ module.exports = {
   name: 'backup',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: "Back up the instance: its whole graph, its assistant's key and its admin list",
+  summary: "Back up the instance: its whole graph, its Tapestry LMDB, its assistant's key and its admin list",
   description: [
-    'Takes a full backup: a dump of the whole graph database, the instance assistant\'s key (with the master key it is encrypted under) and the admin list, kept on the instance\'s data volume, where it outlives the container being recreated. The answer gives its id, what it holds, and how long the graph was offline.',
+    'Takes a full backup: a dump of the whole graph database, a copy of the whole Tapestry LMDB taken in the same offline window, the instance assistant\'s key (with the master key it is encrypted under) and the admin list, kept on the instance\'s data volume, where it outlives the container being recreated. The answer gives its id, what it holds, and how long the graph was offline.',
     '**The graph is offline while the backup is taken** — Neo4j Community can only be dumped stopped — usually some seconds, longer on a big graph. Requests that need it fail meanwhile, and everything comes back by itself. The backup runs as a job of its own, so it finishes even if the caller goes away.',
     'A backup is a key: it holds the assistant\'s secret key, so anyone with its file can sign as the instance.',
   ].join('\n\n'),

@@ -25,11 +25,20 @@ const ID_RE = new RegExp(ID_PATTERN);
 /** A backup's files, in the order a downloaded archive carries them (Decision 9). */
 const MEMBERS = Object.freeze(['manifest.json', 'admins.json', 'identity/tapestry-assistant.json', 'identity/master-key', 'neo4j.dump']);
 const PAYLOAD = Object.freeze(MEMBERS.filter((m) => m !== 'manifest.json'));
+/** The Tapestry LMDB's compacted copy, in every backup taken since ADR tapestry-lmdb-protocol/0003 Decision 3. */
+const STORE_MEMBER = 'tapestry-lmdb/data.mdb';
 /**
- * Files a backup holds only when its manifest names them (ADR owner-assistant/0002 Decision 3): the owner's own
- * Tapestry Assistant's key, when the owner has one. In an archive each comes right after identity/master-key.
+ * Files a backup holds only when its manifest names them, each with its place in an archive:
+ * - the owner's own Tapestry Assistant's key, when the owner has one, right after identity/master-key (ADR
+ *   owner-assistant/0002 Decision 3);
+ * - the Tapestry LMDB, right before neo4j.dump, so the dump stays last; a backup without it was taken before backups
+ *   carried the store (ADR tapestry-lmdb-protocol/0003 Decision 3).
  */
-const OPTIONAL_MEMBERS = Object.freeze(['identity/owner-assistant.json']);
+const OPTIONAL_PLACES = Object.freeze([
+  Object.freeze({ member: 'identity/owner-assistant.json', after: 'identity/master-key' }),
+  Object.freeze({ member: STORE_MEMBER, before: 'neo4j.dump' }),
+]);
+const OPTIONAL_MEMBERS = Object.freeze(OPTIONAL_PLACES.map((o) => o.member));
 /** The payload files this manifest names: the five every backup holds, then the optional ones it carries. */
 function payloadOf(manifest) {
   const files = (manifest && manifest.files) || {};
@@ -38,10 +47,12 @@ function payloadOf(manifest) {
 /** Every file of a backup with this manifest, in the order a downloaded archive carries them. */
 function membersOf(manifest) {
   const files = (manifest && manifest.files) || {};
+  const held = OPTIONAL_PLACES.filter((o) => files[o.member]);
   const out = [];
   for (const m of MEMBERS) {
+    out.push(...held.filter((o) => o.before === m).map((o) => o.member));
     out.push(m);
-    if (m === 'identity/master-key') out.push(...OPTIONAL_MEMBERS.filter((o) => files[o]));
+    out.push(...held.filter((o) => o.after === m).map((o) => o.member));
   }
   return out;
 }
@@ -134,6 +145,8 @@ const MANIFEST_SCHEMA = Object.freeze({
       },
     },
     offlineMs: int,
+    // The Tapestry LMDB, when the backup carries it (ADR tapestry-lmdb-protocol/0003 Decision 3).
+    store: { type: 'object', required: ['entries'], properties: { entries: int } },
     files: {
       type: 'object',
       required: [...PAYLOAD],
@@ -189,6 +202,7 @@ function summaryOf(id, manifest, { assistantPubkey } = {}) {
       nodes: g.nodes, relationships: g.relationships, tapestryKeys: g.tapestryKeys, countsExact: g.countsExact,
       assistantPubkey: inst.assistantPubkey, ownerPubkey: inst.ownerPubkey,
       admins: (manifest.admins && manifest.admins.pubkeys) || [], offloadedJsonTags: g.offloadedJsonTags,
+      storeEntries: manifest.store && Number.isInteger(manifest.store.entries) ? manifest.store.entries : null,
     },
     graph: { neo4jVersion: g.neo4jVersion, storeFormat: g.storeFormat, lastCommittedTransaction: g.lastCommittedTransaction },
     offlineMs: manifest.offlineMs,
@@ -333,6 +347,10 @@ async function recoverIfStale(system, waitForGraph) {
       fs.rmSync(folderOf(id), { recursive: true, force: true });
     }
   }
+  // A restore's scratch copy of a backup's Tapestry LMDB (ADR tapestry-lmdb-protocol/0003 Decision 4).
+  if (lock.runId && /^[A-Za-z0-9_-]+$/.test(String(lock.runId))) {
+    fs.rmSync(path.join(backupsDir(), `.restore-${lock.runId}`), { recursive: true, force: true });
+  }
   if (lock.runId && isId(lock.runId)) {
     const prior = readJson(runFile(lock.runId)) || { runId: lock.runId, op: lock.op };
     const safety = isId(lock.safety) ? ` Its safety backup is ${lock.safety}.` : '';
@@ -404,7 +422,7 @@ function lastMigrateRun(name) {
 }
 
 module.exports = {
-  DEFAULT_DIR, ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
+  DEFAULT_DIR, ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, STORE_MEMBER, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
   backupsDir, ensureDir, runsDir, runFile, runLog, newId, isId, folderOf, writeJson, readJson, hashFile,
   manifestProblem, readManifest, ids, summaryOf, listBackups, latest, count, heldIds,
   lockPath, startTimeOf, pidAlive, inspectLock, acquireLock, updateLock, addHolder, releaseLock, busyMessage, recoverIfStale,
