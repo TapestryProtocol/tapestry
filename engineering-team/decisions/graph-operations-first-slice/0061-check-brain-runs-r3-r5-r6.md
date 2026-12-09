@@ -90,7 +90,7 @@ All three judge the whole graph only. R3 needs κ; R5 needs κ and σ. For each:
 ## Consequences
 
 - `rules check-brain` runs nine rules: R0, R1, R2, R3, R5, R6, R8 and the two kept entries. Six answer `not-built`: R4, R7, R9, R10, R11 and `tapestry-link-names-a-node`.
-- Every brain installed from firmware v1.0.0 has nine R5 findings until the install changes (Context 3). They are reported as found, with no exception for them; whether the install or the rule changes is open with the team, and ledger row `2026-12-08-install-leaves-supersets-out-of-superset-concept` holds it.
+- Every brain installed from firmware v1.0.0 has nine R5 findings until the install changes (Context 3). They are reported as found, with no exception for them; whether the install or the rule changes is open with the team, and ledger row `2026-12-08-install-leaves-supersets-outside-sigma` holds it.
 - With R1, a node made to point at itself by `IS_THE_CONCEPT_FOR` and `HAS_ELEMENT`, which R1 lets hold (story 59 review, Left 2), is now R3's finding unless κ reaches it.
 - A set 13 sets below a superset is no set here, so its links are R6's findings and an instance of σ there is R5's, though the engine counts it. R1 says the same of its elements.
 - A concept header imported from another author with its superset and elements is R3's finding unless something puts it in this instance's concept for concepts; no graph operation does today.

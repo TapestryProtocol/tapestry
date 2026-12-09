@@ -1,6 +1,6 @@
 # A fresh firmware install leaves nine of firmware's own supersets out of the superset concept
 
-**Id:** 2026-12-08-install-leaves-supersets-out-of-superset-concept
+**Id:** 2026-12-08-install-leaves-supersets-outside-sigma
 **Type:** protocol
 **Opened:** 2026-12-08 (graph-operations-first-slice #61)
 **Status:** OPEN
