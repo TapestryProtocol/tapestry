@@ -65,6 +65,6 @@ None. No concept and no firmware definition changes, so no firmware reinstall is
 None. The owner answered three at planning, 2026-12-08: a backup carries the whole store for now; the store's entries are carried over to the new place; the map size and the ceiling on one value wait.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: [0003-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
