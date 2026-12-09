@@ -75,8 +75,18 @@ A finding has `node` (the node as reads answer one, from the same read), no fix,
 - The walk's `countLeftOut` hook is shared with `rules check`, which has no rule that uses it.
 - The cursor's version goes from `brain-rules-2` to `brain-rules-3`.
 - A node 13 sets below its concept's superset is `no-concept` here, though the engine counts it.
-- A concept header that no concept reaches is a finding, as the engine has it (every concept is an instance of κ), and no graph operation can add it to the concept-header concept.
+- A concept header that no concept reaches is a finding, and `graph add-to-concept` refuses to add it to the concept-header concept; its way on says so.
+- A read of the scan passes over the nodes it leaves out on its way to a page: on a graph where R1 judges a quarter of the nodes, about four index rows a node judged.
 
 ## Measured
 
-To come.
+On a throwaway Neo4j 5.26 (the plain `neo4j:5.26` image, 2 GB, a 768 MB heap), 2026-12-08, through `callOperation` with the real `graph.read`:
+
+- **A fresh install** of firmware v1.0.0 by `lifecycle seed-firmware` (3,245 nodes, 3,714 links; no `lifecycle migrate` yet). R1 judged 461 nodes and found nothing; it counted 6 placeholders, the nodes the install makes for six `b` tags' claims on another author's concepts (Context 4), and nothing else. The 2,777 json tags and the install's change entry were neither listed nor counted. 13 nodes are reached by a firmware concept and not by word; none is reached by word alone. All four rules in one call: 14 reads, 964 ms; R0 found the missing uniqueness rule.
+- **A large graph.** After `lifecycle migrate --migration tapestry-keys` and the brain's constraints and indexes, the same install grown in bulk to 1,146,020 nodes and 604,298 links: a concept made by `graph create-concept` and `create-set` with 300,000 elements, each with a json tag; 500,000 person nodes; 20,000 placeholders (`NostrEvent`, no `created_at`); 20,000 card sets; 2,000 own nodes in no concept; 500 elements of word's superset alone; 200 nodes with no key and no `TapestryNode`.
+  - R1 alone, pages of 200: 16 calls, 6.6 s in all, the slowest call 1.1 s (the first). 302,970 nodes judged; 2,000 `no-concept` and 500 `only-word`, each the node built for it; `notJudged` `no-key` 200, `person-node` 500,000, `placeholder` 20,006, `trust-pipeline-node` 20,000, the same on the last page whatever the page size. Pages of 50: 50 calls, 5.4 s. All four rules: 17 calls, 6.1 s.
+  - The scan, 608 reads: 2.0 s in all, at most 320 ms. Its plan seeks the key's index by range and filters before the limit; a page of 500 passed about 1,900 index rows and made about 7,000 db hits, since R1 judges about a quarter of the nodes.
+  - The judging read, 606 reads of up to 500 keys: 3.5 s in all, at most 42 ms, about 11,000 db hits a page. Its plan starts from each key by the unique index and runs the class-thread walk as a semi-apply that stops at the first concept it finds. The read asks for word's walk only when that one found nothing (a `CASE`); the profile didn't show it apart.
+  - The four counts, once a check: 442 ms for `no-key` (a scan of every node), 304 ms for `person-node` (the planner seeks the key's index over every keyed node rather than the `NostrUser` label), about 400 ms for `placeholder` and 33 ms for `trust-pipeline-node`.
+
+A read's work grows with a page and the share of nodes R1 leaves out, never with the graph's links. The counts grow with the graph's nodes, once a check. Not measured: a ladder of diamonds under a superset, which the bound of 12 sets keeps finite, and a graph where R1 judges under a few percent of the nodes.
