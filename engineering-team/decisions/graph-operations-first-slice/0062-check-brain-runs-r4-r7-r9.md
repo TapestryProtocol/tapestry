@@ -58,6 +58,9 @@ As in story 61, by the first that fits: one of firmware's own nodes; another aut
 - `graph add-to-concept` refuses the concept for concepts and the set concept (`made-elsewhere`), and refuses a concept's JSON schema or superset in any concept. `graph remove-from-concept` refuses to take any node out of the concept for concepts.
 - `graph add-relationship` and `graph remove-relationship` refuse `IS_THE_JSON_SCHEMA_FOR` (`reserved-type`), so no graph operation adds or takes out a β link.
 - `graph delete-concept` refuses a concept whose JSON schema also validates another, and one whose JSON schema has lost its link (`shared-part`).
+- `graph create-set` makes a set that is an instance of the set concept, so R9 finds nothing on it. `graph add-to-concept` refuses a set into the set concept (`made-elsewhere`), and `graph link-set` refuses a node that isn't a set yet (`not-a-set`).
+- For one of firmware's own nodes, `graph add-to-concept` and `graph remove-from-concept` put it into the validation tool concept and take that membership out again, and refuse to take out a membership the install made (`firmware-membership`). Installing the firmware again (`lifecycle seed-firmware`, 460 unchanged) puts back no link taken out since and takes out no link added since: β links and ε links both.
+- For another author's node, `graph remove-from-concept` takes out a membership the instance made, and refuses one the author's own letter claims (`author-claim`). `graph add-to-concept` puts it into a concept only if it fits that concept's schema (`invalid-fields` otherwise).
 
 ### Decision 5. When they can't run
 
@@ -75,10 +78,40 @@ All three judge the whole graph only.
 - `rules check-brain` runs twelve rules: R0 to R9 and the two kept entries. Three answer `not-built`: R10, R11 and `tapestry-link-names-a-node`.
 - A brain without a set concept at τ's address has R9 in `notRun` (`no-set-concept`), so its check is never `complete`.
 - A concept with two intensions passes R7 until the team rules on the sentence.
-- R3's and R5's judging reads still walk up path by path, and a ladder of sets under a concept costs them 2 to its depth. Moving them onto `_sorts.js` is a change to story 61's rules, left for a story of its own.
+- R3's and R5's judging reads still walk up path by path, and a ladder of sets under a concept costs them 2 to its depth. Moving them onto `_sorts.js` is a change to story 61's rules, left for a story of its own (ledger row `2026-12-09-r3-r5-reads-walk-every-path`).
 - The `no-key` count's `NOT EXISTS` of an earlier kind is `_thread.js`'s `inst()`, read only for nodes with no key.
 - A node at τ's address without the label `TapestryNode` reads as no set concept.
 
 ## Measured
 
-To be written once measured.
+On a throwaway `neo4j:5.26` container (2 GB, heap 768 MB, page cache 512 MB), with firmware v1.0.0 installed by `lifecycle seed-firmware`, then `lifecycle migrate tapestry-keys`, the setup's constraints and indexes, and ADR 0059's large graph. Each read was profiled once with the parameters the check gave it.
+
+**A fresh install** (3,245 nodes, 3,714 links). R4, R7 and R9 to their end: one call, 241 items judged, no finding, nothing in `notJudged`, 0.8 s, 51,270 database hits over every read. The engine's `check()`, run on the same graph's four link types, fails none of the three either. All twelve rules: 1,302 judged, 9 findings, each R5's (ADR 0061's nine supersets).
+
+**A large graph** (1,146,115 nodes, 604,392 links). R4, R7 and R9 to their end: one call, 253 judged, no finding, 34,025 database hits, 1.4 s with a cold cache and 0.16 s after.
+
+| Read | Hits | ms |
+|---|---|---|
+| Items: κ's, ρ's and ν's instances; β starts; ι ends; π ends | 243, 199, 292; 216; 216; 251 | 5 to 11 |
+| `no-key` counts, one a kind | 132 to 224 | 5 to 14 |
+| The node, R4 and R9 (100 keys) / R7 with its β columns (86) | 900 / 1,960 | 10 to 12 |
+| The sorts, R4 with sets (100 keys) / R7 (86) / R9 (67) | 12,329 / 6,768 / 8,122 | 11 to 23 |
+| R9's gate; each concept's handle | 3; 18 | 7 to 9 |
+
+**A ladder of sets** under κ's superset, two wide and twelve deep, 50 own nodes in each bottom set (124 nodes, 4,096 paths from each bottom node to κ's superset), on the large graph. One call, 477 judged, 124 findings: `not-validated` for the 100 own nodes, which are instances of κ that nothing validates, and `not-in-set-concept` for the 24 sets of the ladder. The largest read was R4's sorts read, 59,529 hits for 200 keys, 29 ms, where story 61's form took 8,207,595 hits for 141 (Context 4). Three wide (531,441 paths from each bottom node): 589 judged, 186 findings, the largest read 153,479 hits, 18 ms. On the two-wide ladder, R5's judging read took 4,118,318 hits for 186 keys, 331 ms. The ladder was dropped after.
+
+**A headless ladder** of sets, two wide and twelve deep, with no ι link above it. R9: 89 judged, nothing found; its sorts read 10,226 hits for 89 keys. For four of its nodes, `_thread.js`'s `isSet()` took 73,700 hits.
+
+**The way on, followed.** Each case was made on the fresh install, checked, and put right by the operation its way on names, then checked again:
+
+| Case | Finding | The way on followed | After |
+|---|---|---|---|
+| A concept header put in the relationship type concept | R4 `two-sorts` | `graph remove-from-concept` | nothing |
+| A plain node put in the relationship type and validation tool concepts | R4 `two-sorts` | `graph remove-from-concept` from one | nothing |
+| A plain node given a β link by Cypher | R7 `not-an-intension` | `graph add-to-concept` into the validation tool concept | nothing |
+| A set made by `graph create-set` | none | | |
+| A plain node put under a superset by a π link, by Cypher | R9 `not-in-set-concept` | `graph add-to-concept` into the set concept: `made-elsewhere`; `graph link-set`: `not-a-set` | the finding stays |
+| A concept's JSON schema given a second β link, by Cypher | R7 `validates-many` | `graph delete-concept`: `shared-part` | the finding stays |
+| A concept's β link taken out, by Cypher | R7 `not-validated` | `graph delete-concept`: `shared-part` | the finding stays |
+
+The last three are the cases the way on says no graph operation mends.
