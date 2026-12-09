@@ -5,15 +5,16 @@
  *   SORTS                                   the engine's four sorts, in its order, each { name, param }
  *   sortsOf(read, keys, params, { set })    one read for a page's keys → Map key → { <param>: bool, …, isSet }
  *   wayOf(ways, labels, node)               the way on by the first that fits: firmware's own, another author's, a concept
- *                                           header, a JSON schema or a set another graph operation makes, the instance's own
+ *                                           header, a JSON schema, superset, set or property another graph operation makes,
+ *                                           the instance's own
  *
  * sortsOf collects the sets above each node once, with collect(DISTINCT …), which Neo4j reads breadth first, each set
  * once, where _thread.js's inst() and isSet() walk up path by path: a ladder of sets two wide and twelve deep has 4,096
  * paths from its foot to its top and 23 sets (ADR 0062 Context 4). For each param named, whether an IS_THE_CONCEPT_FOR
  * link from the TapestryNode at that address starts at a set on the node's class thread: the sets its HAS_ELEMENT
  * links start at, and those at most 12 sets above them by IS_A_SUPERSET_OF. With `set`, whether the node is a set: an
- * IS_THE_CONCEPT_FOR link ends at it, or at a node at most 12 sets above it. A key two nodes share answers two rows;
- * the rules judge neither node, as _thread.js's judge() has left the key unjudged. Opens nothing at load.
+ * IS_THE_CONCEPT_FOR link ends at it, or at a node at most 12 sets above it. A key two nodes share answers a row for
+ * each; the rules judge neither node, as _thread.js's judge() has left the key unjudged. Opens nothing at load.
  */
 
 const T = require('./_thread');
@@ -45,7 +46,7 @@ async function sortsOf(read, keys, params, { set = false } = {}) {
   if (set) columns.push(`size([b IN above WHERE EXISTS { ()-[:${INIT}]->(b) }]) > 0 AS isSet`);
   const above = set
     ? `OPTIONAL MATCH (n)<-[:${PROP}*0..${T.DEPTH}]-(b)
-     WITH key, thread, collect(DISTINCT b) AS above`
+     WITH key, n, thread, collect(DISTINCT b) AS above`
     : 'WITH key, thread';
   const rows = await read(
     `UNWIND $keys AS key
@@ -68,25 +69,32 @@ async function sortsOf(read, keys, params, { set = false } = {}) {
   return out;
 }
 
-/** The labels of a concept header, a concept's JSON schema, and a superset or set, as R1 and story 61 read them. */
+/**
+ * The labels of a concept header, a concept's JSON schema, a superset or set, and a property, as _elements.js's
+ * changedElsewhere reads them: graph add-to-concept and graph remove-from-concept refuse each (made-elsewhere), a Set
+ * only with an address.
+ */
 const HEADER = Object.freeze(['ConceptHeader', 'ListHeader']);
 const SCHEMA = Object.freeze(['JSONSchema']);
 const SETS = Object.freeze(['Superset', 'Set']);
+const PROPERTY = Object.freeze(['Property']);
 
 /**
  * The way on for a finding's node from `ways` ({ firmware, theirs, header?, schema?, set?, made?, own }), by the first
- * that fits: one of firmware's own; another author's; a concept header (`header`); a concept's JSON schema with an
- * address (`schema`, else `made`); a set or superset with an address, as graph link-set takes one (`set`, else `made`);
- * the instance's own. A text left out falls to the next that fits.
+ * that fits: one of firmware's own; another author's; a concept header (`header`); a concept's JSON schema (`schema`,
+ * else `made`); a superset, or a set with an address (`set`, else `made`); a property (`made`); the instance's own. A
+ * text left out falls to the next that fits. A node that is an element of a concept whose elements another operation
+ * makes, with none of these labels, gets the instance's own text, which says so.
  */
 function wayOf(ways, labels, node) {
   if (concepts().isFirmwareNode(node.address)) return ways.firmware;
   if (!node.own) return ways.theirs;
   const has = (list) => labels.some((l) => list.includes(l));
   if (ways.header && has(HEADER)) return ways.header;
-  if (node.address && has(SCHEMA) && (ways.schema || ways.made)) return ways.schema || ways.made;
-  if (node.address && has(SETS) && (ways.set || ways.made)) return ways.set || ways.made;
+  if (has(SCHEMA) && (ways.schema || ways.made)) return ways.schema || ways.made;
+  if ((has(['Superset']) || (node.address && has(['Set']))) && (ways.set || ways.made)) return ways.set || ways.made;
+  if (has(PROPERTY) && ways.made) return ways.made;
   return ways.own;
 }
 
-module.exports = { SORTS, sortsOf, wayOf, HEADER, SCHEMA, SETS };
+module.exports = { SORTS, sortsOf, wayOf, HEADER, SCHEMA, SETS, PROPERTY };

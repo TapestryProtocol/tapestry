@@ -2523,6 +2523,13 @@ test('CB53: R4: a node of two sorts or more is two-sorts, naming them in the eng
   const si = kernel16();
   into(si, withConcept(si, 'kettle').superset, 'nu');
   cases.push(['a superset that is an intension', si, [['r4', 'two-sorts', 'kettles']]]);
+  // The two pairs with a set that hold neither ν nor the other: a relationship type that is a set, a concept that is one.
+  const rs = kernel16();
+  into(rs, chain(rs, withConcept(rs, 'kettle').superset, 1, 'rs'), 'rho');
+  cases.push(['a relationship type that is a set', rs, [['r4', 'two-sorts', 'rs 1']]]);
+  const ks = kernel16();
+  into(ks, chain(ks, withConcept(ks, 'kettle').superset, 1, 'ks'), 'kappa');
+  cases.push(['a concept that is a set', ks, [['r4', 'two-sorts', 'ks 1']]]);
   const three = kernel16();
   into(three, loose(three, 'triple'), 'kappa', 'rho', 'nu');
   cases.push(['three sorts', three, [['r4', 'two-sorts', 'triple']]]);
@@ -2539,6 +2546,10 @@ test('CB53: R4: a node of two sorts or more is two-sorts, naming them in the eng
   assert(/is of 2 sorts/.test(m1) && order(m1, ['a concept,', 'a relationship type,']) && m1.includes(KAPPA) && m1.includes(RHO) && !m1.includes('a set,'), `concept, then relationship type, with their addresses; got ${show(m1)}`);
   const m2 = await message(si);
   assert(/is of 2 sorts/.test(m2) && order(m2, ['a set,', 'an intension,']) && m2.includes(NU) && m2.includes('IS_THE_CONCEPT_FOR'), `set, then intension; got ${show(m2)}`);
+  const m3 = await message(rs);
+  assert(/is of 2 sorts/.test(m3) && order(m3, ['a relationship type,', 'a set,']) && !m3.includes('a concept,'), `relationship type, then set; got ${show(m3)}`);
+  const m4 = await message(ks);
+  assert(/is of 2 sorts/.test(m4) && order(m4, ['a concept,', 'a set,']) && !m4.includes('an intension,'), `concept, then set; got ${show(m4)}`);
   assert(/is of 3 sorts/.test(await message(three)) && order(await message(three), ['a concept,', 'a relationship type,', 'an intension,']), 'three sorts, in order');
   assert(/is of 4 sorts/.test(await message(four)) && order(await message(four), ['a concept,', 'a relationship type,', 'a set,', 'an intension,']), 'four sorts, in order');
   // An instance 12 sets below ρ's superset counts; 13 doesn't. A set 12 sets below a superset is one; 13 isn't.
@@ -2684,6 +2695,9 @@ test('CB56: what R4, R7 and R9 judge and count: tags and change entries neither;
     const n = into(p, loose(p, name, labels, props), 'rho', 'nu');
     if (props.created_at === null) delete n.props.created_at;
   }
+  // A tag that carries TapestryNode and a judged node's key is neither judged nor read for its sorts.
+  const tagged = p.s.nodes.find((n) => n.props.name === 'person');
+  p.add(['NostrEventTag', 'TapestryNode'], { uuid: key(), name: 'a tag on the person' }).props.tapestryKey = tagged.props.tapestryKey;
   const pd = await ruleCall(p, ['r4']);
   assert(show(r479Of(pd)) === show(sorted(kinds.map(([name]) => ['r4', 'two-sorts', name]))) && pd.notJudged.length === 0, `each judged and found; got ${show([r479Of(pd), pd.notJudged])}`);
   // Two nodes on one key, each of two sorts: listed once, key-shared, neither judged.
@@ -2745,6 +2759,16 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
   const own4 = into(t, loose(t, 'own sorts'), 'rho', 'nu');
   const bare4 = into(t, loose(t, 'bare schema', ['ListItem', 'JSONSchema', 'TapestryNode']), 'rho', 'nu');
   delete bare4.props.uuid;
+  // Labels graph add-to-concept and graph remove-from-concept refuse by: a superset with no address, a property; a Set
+  // only with one. A header by either label alone; another author's header.
+  const bareSup4 = into(t, loose(t, 'bare superset', ['ListItem', 'Superset', 'TapestryNode']), 'rho', 'nu');
+  delete bareSup4.props.uuid;
+  const prop4 = into(t, loose(t, 'a property', ['ListItem', 'Property', 'TapestryNode']), 'rho', 'nu');
+  const bareSet4 = into(t, loose(t, 'bare set', ['ListItem', 'Set', 'TapestryNode']), 'rho', 'nu');
+  delete bareSet4.props.uuid;
+  const list4 = into(t, loose(t, 'list header', ['ListHeader', 'TapestryNode']), 'rho', 'nu');
+  const conc4 = into(t, loose(t, 'concept header only', ['ConceptHeader', 'TapestryNode']), 'rho', 'nu');
+  const theirHeader4 = into(t, loose(t, 'their header', HEADER_LABELS, { pubkey: THEIRS }), 'rho', 'nu');
   // R7: not-validated (firmware's, another author's, own); not-an-intension (firmware's, another author's, a JSON
   // schema, own); validates-many (firmware's, another author's, own).
   const fwConcept = into(t, loose(t, 'firmware concept', HEADER_LABELS, { uuid: `39998:${TA}:word` }), 'kappa');
@@ -2768,6 +2792,9 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
   const ownSet = chain(t, kettle.superset, 1, 'own set');
   const plainSet = loose(t, 'plain set');
   t.link(kettle.superset, 'IS_A_SUPERSET_OF', plainSet);
+  const bareSet9 = loose(t, 'bare set below', ['ListItem', 'Set', 'TapestryNode']);
+  delete bareSet9.props.uuid;
+  t.link(kettle.superset, 'IS_A_SUPERSET_OF', bareSet9);
 
   const d = await ruleCall(t, R479, { limit: '200' });
   const by = new Map(d.violations.filter((v) => R479.includes(v.rule)).map((v) => [`${v.rule}|${v.code}|${v.subject.key}`, v]));
@@ -2783,20 +2810,26 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
   const r4t = [
     check('r4', 'two-sorts', fw4, [/firmware's own/, /firmware-membership/, /lifecycle seed-firmware\) keeps a membership added since/], [/another author's/]),
     check('r4', 'two-sorts', their4, [/another author's/, /author-claim/], [/seed-firmware/]),
-    check('r4', 'two-sorts', header4, [/concept header/, /made-elsewhere/, /graph delete-concept/, /graph remove-relationship refuses/], [/seed-firmware/]),
-    check('r4', 'two-sorts', schema4, [/JSON schema, superset or set/, /made-elsewhere/, /graph delete-set/], [/seed-firmware/]),
-    check('r4', 'two-sorts', set4, [/JSON schema, superset or set/], [/seed-firmware/]),
-    check('r4', 'two-sorts', own4, [/graph remove-from-concept takes it out/, /no concept but word/, /graph remove-relationship refuses/], [/seed-firmware/, /JSON schema, superset or set/]),
-    check('r4', 'two-sorts', bare4, [/graph remove-from-concept takes it out/, /no concept but word/], [/JSON schema, superset or set/]),
+    check('r4', 'two-sorts', header4, [/concept header/, /made-elsewhere/, /graph delete-concept/, /graph remove-relationship refuses/, /graph unlink-set refuses/], [/seed-firmware/]),
+    check('r4', 'two-sorts', list4, [/concept header/], [/seed-firmware/]),
+    check('r4', 'two-sorts', conc4, [/concept header/], [/seed-firmware/]),
+    check('r4', 'two-sorts', theirHeader4, [/another author's/, /author-claim/], [/concept header/, /seed-firmware/]),
+    check('r4', 'two-sorts', schema4, [/JSON schema, superset, set or property/, /made-elsewhere/, /graph delete-set/], [/seed-firmware/]),
+    check('r4', 'two-sorts', set4, [/JSON schema, superset, set or property/], [/seed-firmware/]),
+    check('r4', 'two-sorts', own4, [/graph remove-from-concept takes it out/, /unless it is an instance of a concept whose elements another graph operation makes/, /no concept but word/, /graph remove-relationship refuses/, /graph unlink-set refuses a node that isn't a set by its labels and address \(not-a-set\)/], [/seed-firmware/, /JSON schema, superset, set or property/]),
+    check('r4', 'two-sorts', bare4, [/JSON schema, superset, set or property/, /made-elsewhere/], [/graph remove-from-concept takes it out/]),
+    check('r4', 'two-sorts', bareSup4, [/JSON schema, superset, set or property/, /made-elsewhere/], [/graph remove-from-concept takes it out/]),
+    check('r4', 'two-sorts', prop4, [/JSON schema, superset, set or property/, /made-elsewhere/], [/graph remove-from-concept takes it out/]),
+    check('r4', 'two-sorts', bareSet4, [/graph remove-from-concept takes it out/, /graph unlink-set refuses/], [/JSON schema, superset, set or property/]),
   ];
   const r7t = [
-    check('r7', 'not-validated', fwConcept, [/firmware's own concepts/, /reserved-type/, /doesn't put back a link/], [/another author's/]),
-    check('r7', 'not-validated', theirConcept, [/another author's concept/, /reserved-type/], [/seed-firmware/, /delete-concept/]),
-    check('r7', 'not-validated', ownConcept, [/reserved-type/, /graph create-concept makes each concept/, /shared-part/], [/seed-firmware/]),
+    check('r7', 'not-validated', fwConcept, [/firmware's own concepts/, /reserved-type/, /doesn't put back a link/], [/another author's/, /skeleton/]),
+    check('r7', 'not-validated', theirConcept, [/another author's concept/, /reserved-type/], [/seed-firmware/, /delete-concept/, /skeleton/]),
+    check('r7', 'not-validated', ownConcept, [/reserved-type/, /graph create-concept makes each concept/, /graph set-schema refuses a concept with none linked \(no-schema\)/, /POST \/api\/normalize\/skeleton with node "schema" makes a JSON schema and its link/, /makes a second schema and leaves the first unlinked/, /shared-part/], [/seed-firmware/]),
     check('r7', 'not-an-intension', fwVal, [/firmware's own nodes/, /graph add-to-concept puts a node/, /doesn't put back a membership/], [/another author's/]),
     check('r7', 'not-an-intension', theirVal, [/another author's node/, /fits that concept's schema/, /reserved-type/], [/seed-firmware/]),
     check('r7', 'not-an-intension', schemaVal, [/concept's JSON schema/, /made-elsewhere/, /graph delete-concept/], [/seed-firmware/]),
-    check('r7', 'not-an-intension', ownVal, [/graph add-to-concept puts it in the validation tool concept/, /reserved-type/], [/seed-firmware/, /made-elsewhere/]),
+    check('r7', 'not-an-intension', ownVal, [/graph add-to-concept puts it in the validation tool concept once its JSON fits that concept's schema \(invalid-fields otherwise\)/, /unless it is an instance of a concept whose elements another graph operation makes/, /reserved-type/], [/seed-firmware/, /It is a concept's JSON schema/]),
     check('r7', 'validates-many', fwMany, [/firmware's own nodes/, /reserved-type/, /keeps a link added since/], [/another author's/]),
     check('r7', 'validates-many', theirMany, [/another author's node/, /reserved-type/], [/seed-firmware/, /shared-part/]),
     check('r7', 'validates-many', kettle.intension, [/reserved-type/, /shared-part/], [/seed-firmware/, /another author's/]),
@@ -2805,7 +2838,8 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
     check('r9', 'not-in-set-concept', jar, [/firmware's own sets/, /made-elsewhere/, /doesn't put back a membership/], [/another author's/]),
     check('r9', 'not-in-set-concept', theirSet, [/another author's set/, /made-elsewhere/], [/seed-firmware/]),
     check('r9', 'not-in-set-concept', ownSet, [/graph create-set makes each set/, /graph delete-set/], [/seed-firmware/]),
-    check('r9', 'not-in-set-concept', plainSet, [/class-thread links alone/, /graph remove-relationship refuses/], [/seed-firmware/, /create-set makes/]),
+    check('r9', 'not-in-set-concept', plainSet, [/class-thread links alone/, /graph remove-relationship refuses/, /graph unlink-set refuses/], [/seed-firmware/, /create-set makes/]),
+    check('r9', 'not-in-set-concept', bareSet9, [/class-thread links alone/, /graph unlink-set refuses/], [/create-set makes/]),
   ];
   assert(new Set(r4t).size === 5 && new Set(r7t).size === 10 && new Set(r9t).size === 4, `each case its own text; got ${show([new Set(r4t).size, new Set(r7t).size, new Set(r9t).size])}`);
   assert(show(r479Of(d).filter(([r]) => r === 'r7').map(([, c, n]) => `${c} ${n}`)) === show([...['not-an-intension firmware validator', 'not-an-intension loose schema', 'not-an-intension own validator', 'not-an-intension their validator', 'not-validated cup', 'not-validated firmware concept', 'not-validated their concept', 'validates-many firmware many', 'validates-many kettle intension', 'validates-many their many']].sort()), `R7: these and no more; got ${show(r479Of(d).filter(([r]) => r === 'r7'))}`);
@@ -2833,6 +2867,14 @@ test('CB59: R4 and R7 can\'t run without κ, ρ or ν; R9 has the engine\'s gate
       if (which === 'nu') assert(/every node that validates a concept would be a finding/.test(whyOf(d).r7), 'r7 without ν says why');
     }
   }
+  // A second node at κ's address without TapestryNode starts no class thread of κ.
+  const twin = kernel16();
+  const fake = twin.add(['ListHeader', 'ConceptHeader'], { uuid: KAPPA, name: 'unlabelled twin' });
+  const twinSet = loose(twin, 'twin superset', ['ListItem', 'Superset', 'TapestryNode']);
+  twin.link(fake, 'IS_THE_CONCEPT_FOR', twinSet);
+  twin.link(twinSet, 'HAS_ELEMENT', into(twin, loose(twin, 'twin element'), 'rho'));
+  const tw = await ruleCall(twin, ['r4']);
+  assert(show(tw.rules) === show(['r4']) && r479Of(tw).length === 0, `an unlabelled node at κ's address: no concept; got ${show([tw.rules, r479Of(tw)])}`);
   // R9: with no node at τ's address, the engine's gate; with τ's header there without its link, cannot-run.
   const none = await ruleCall(kernel16(), R479);
   assert(show(none.rules) === show(['r4', 'r7']) && /^no-set-concept: /.test(whyOf(none).r9) && whyOf(none).r9.includes(TAU) && !/cannot-run/.test(whyOf(none).r9) && none.complete === false, `no τ: r9 in notRun, no-set-concept, naming τ's address; not complete; got ${show([none.rules, whyOf(none).r9, none.complete])}`);
