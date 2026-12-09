@@ -64,4 +64,4 @@ async function sharedKeys(read, keys) {
   return new Set(rows.map((r) => r.key).filter((k) => typeof k === 'string'));
 }
 
-module.exports = { pagedKeys, pageClauses, sharedKeys };
+module.exports = { limitOf, pagedKeys, pageClauses, sharedKeys };

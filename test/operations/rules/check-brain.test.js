@@ -76,7 +76,8 @@
  *   CB38 word-types is the old rule: rules check's findings, ids, fixes and counts, over the graph, a concept and a node
  *   CB39 word-types: a shared key is key-shared and not handed on; the nodes it can't list are no-key, once a check
  *   CB40 enumerated-value-allowed reads a value as its guard does, on the guard's own cases; its findings and ways on
- *   CB41 enumerated-value-allowed's scan: the elements of each enumerated concept, by key, over each scope
+ *   CB41 enumerated-value-allowed's scan: the elements of each enumerated concept, by key, over each scope; each page
+ *        by the cheaper of its two reads, cut by LIMIT
  *   CB42 enumerated-value-allowed's unjudged kinds, key-shared and no-key
  *   CB43 the guard's check, with and without its two new options
  */
@@ -1620,6 +1621,32 @@ test('CB41: enumerated-value-allowed lists the elements of each concept with an 
   }
   assert(show(one) === show(want), `reads of 1 give the same; got ${show(one)}`);
   assert(show(keysOf(await rule.scan(read, { kind: 'graph' }, { after: want[1], limit: 2, inclusive: true }))) === show(want.slice(1, 3)), 'inclusive: from the key itself');
+  // The read a page takes (ADR 0060 Decision 3): the sizes, from the count store and the sets' degrees, then the cheaper
+  // read, each a key-ordered read cut by LIMIT. Down from the headers (ELEMENTS) while held² ≤ 8 × nodes × limit, from
+  // the key's index (LISTED) past it; both list the same page. The toy is small: ELEMENTS.
+  const shapes = read.sent.length;
+  await rule.scan(read, { kind: 'graph' }, { after: null, limit: 100, inclusive: false });
+  const [, sizes, scanRead] = read.sent.slice(shapes);
+  assert(read.sent.length - shapes === 3 && /^MATCH \(n:TapestryNode\)\s+WITH count\(n\) AS nodes\b/.test(sizes) && /sum\(COUNT \{ \(s\)-\[:HAS_ELEMENT\]->\(\) \}\) AS held\s*$/.test(sizes), `three reads, the second the sizes; got ${show(read.sent.slice(shapes))}`);
+  const sized = (await read(sizes, { concepts: [t.c.bot.header.props.tapestryKey] }))[0];
+  assert(show([sized.nodes, sized.held]) === show([t.s.nodes.filter((n) => n.labels.includes('TapestryNode')).length, 6]), `nodes, and held: bot's superset holds five (a tag and a change entry among them), its set one; got ${show(sized)}`);
+  const ELEMENTS_READ = /^MATCH \(h:TapestryNode\)-\[:IS_THE_CONCEPT_FOR\]->\(:Superset\)[\s\S]* ORDER BY key LIMIT 100$/;
+  const LISTED_READ = /^MATCH \(e:TapestryNode\)\s+WHERE e\.tapestryKey > \$after AND NOT e:GraphChange AND NOT e:NostrEventTag\s+AND EXISTS \{[\s\S]* ORDER BY key LIMIT 100$/;
+  assert(ELEMENTS_READ.test(scanRead), `the toy's page: ELEMENTS, cut by LIMIT; got ${show(scanRead)}`);
+  const sizedAs = (nodes, held) => {
+    const r = async (q, p) => { r.sent.push(String(q)); return /count\(n\) AS nodes/.test(q) ? [{ nodes, held }] : read(q, p); };
+    r.sent = [];
+    return r;
+  };
+  for (const [nodes, held, which] of [[1000, 894, 'ELEMENTS'], [1000, 895, 'LISTED'], [10, 1000000, 'LISTED'], [1000000000, 6, 'ELEMENTS'], [0, 0, 'ELEMENTS']]) {
+    const r = sizedAs(nodes, held);
+    const got = keysOf(await rule.scan(r, { kind: 'graph' }, { after: null, limit: 100, inclusive: false }));
+    const last = r.sent[r.sent.length - 1];
+    assert((which === 'LISTED' ? LISTED_READ : ELEMENTS_READ).test(last), `${held} held of ${nodes} nodes, pages of 100: ${which}; got ${show(last)}`);
+    assert(show(got) === show(want), `${which} lists the same page; got ${show(got)}`);
+    const from = keysOf(await rule.scan(r, { kind: 'graph' }, { after: want[0], limit: 2, inclusive: false }));
+    assert(show(from) === show(want.slice(1, 3)), `${which}, from a key, two; got ${show(from)}`);
+  }
   // A concept: bot's elements; project and tea have no enumerated field.
   assert(show(keysOf(await rule.scan(read, { kind: 'concept', key: t.c.bot.header.props.tapestryKey }))) === show(want), 'over bot, its elements');
   for (const c of [t.c.project, t.c.tea]) assert(show(await rule.scan(read, { kind: 'concept', key: c.header.props.tapestryKey })) === '[]', 'over a concept with no enumerated field, nothing');

@@ -10,9 +10,10 @@
  * out, aren't judged. Nothing here requires the old rulebook.
  *
  * Its items are { node }, by tapestryKey. scan(read, scope, page): over the graph, the concepts with an enumerated
- * field, read from the ENUMERATES (ENUMERATED), then their elements a page at a time, from the key's index (LISTED);
- * over a concept, its elements, when it is one of them (ELEMENTS); over a node, that node, with no read. ENUMERATED and
- * ELEMENTS are the scan an unmerged story of the old rulebook built for this rule.
+ * field, read from the ENUMERATES (ENUMERATED), then their elements a page at a time, by the cheaper of two reads
+ * (SIZES): from the key's index (LISTED) when the concepts hold many of the graph's nodes, else down from their headers
+ * (ELEMENTS); over a concept, its elements, when it is one of them (ELEMENTS); over a node, that node, with no read.
+ * ENUMERATED and ELEMENTS are the scan an unmerged story of the old rulebook built for this rule.
  *
  * violations(items, read) judges each node, for each enumerated concept that reaches it, from its JSON as the writes
  * keep it (its json tag, with the owner's sections kept beside it laid over). One finding for each node, concept and
@@ -48,8 +49,8 @@ const ENUMERATED = (T) => `MATCH (:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.ME
 /**
  * Over the graph, a page of the elements of the concepts in $concepts, from the key's index: each TapestryNode past
  * `after`, tags and change entries aside, that one of their class threads reaches, walked up from the node. The keys
- * are read in order and the filter comes before the LIMIT, so the pages of a check pass over the index once, whatever
- * the concepts' size (Decision 3).
+ * are read in order and the filter comes before the LIMIT, so the pages of a check pass over the index once. A page
+ * passes about nodes × limit / held nodes of the index, so it is read only when the concepts hold many (Decision 3).
  */
 const LISTED = (T, where, tail) => `MATCH (e:TapestryNode)
   WHERE ${where} AND NOT e:GraphChange AND NOT e:NostrEventTag
@@ -65,6 +66,25 @@ const ELEMENTS = (T, where, tail) => `MATCH (h:TapestryNode)-[:${T.INIT}]->(:Sup
   MATCH (s)-[:${T.TERM}]->(e:TapestryNode)
   WHERE NOT e:GraphChange AND NOT e:NostrEventTag AND ${where}
   RETURN DISTINCT e.tapestryKey AS key${tail}`;
+/**
+ * What chooses the graph scan's read: the TapestryNodes in the graph, from the count store, and the HAS_ELEMENT links
+ * out of the concepts' supersets and the sets below them, each set once, from each node's degree. Neither touches an
+ * element. `held` counts a node held twice twice, and a tag or change entry held too: it is an estimate, from above.
+ */
+const SIZES = (T) => `MATCH (n:TapestryNode)
+  WITH count(n) AS nodes
+  MATCH (h:TapestryNode)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->(s)
+  WHERE h.tapestryKey IN $concepts
+  WITH DISTINCT nodes, s
+  RETURN nodes, sum(COUNT { (s)-[:${T.TERM}]->() }) AS held`;
+/**
+ * The read costs, in db hits on Neo4j 5.26 (ADR 0060, Measured): LISTED about 37 for each node of the index it passes,
+ * ELEMENTS about 5 for each element held. A page of `limit` by LISTED passes about nodes × limit / held nodes, one by
+ * ELEMENTS reads all `held`; ELEMENTS is cheaper while held² ≤ RATE × nodes × limit. Either way a read costs at most
+ * about 5 × √(RATE × nodes × limit) hits, which grows with the root of the graph, not the graph.
+ */
+const RATE = 8;
+const byIndex = ({ nodes, held }, limit) => Number.isInteger(limit) && held * held > RATE * nodes * limit;
 /** The elements of those concepts that ELEMENTS can't list: no TapestryNode label, or a key that isn't text other than ''. */
 const NO_KEY = (T) => `MATCH (h:TapestryNode)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->(s)
   WHERE h.tapestryKey IN $concepts
@@ -93,10 +113,21 @@ async function enumeratedConcepts(read) {
   return [...new Set(rows.map((r) => r.concept).filter((c) => typeof c === 'string' && c))].sort(byText);
 }
 
-/** The elements of `wanted` (concept keys): over the graph a page by key from the index, over a concept all: one read. */
+const count = (x) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+/**
+ * The elements of `wanted` (concept keys): over the graph a page by key, from the index or down from the headers by
+ * SIZES (two reads); over a concept all, down from its header (one read).
+ */
 async function elementsOf(read, wanted, page, graph) {
+  const T = concepts().rel();
+  let listed = false;
+  if (graph) {
+    const [row] = await read(SIZES(T), { concepts: wanted });
+    listed = byIndex({ nodes: count(row && row.nodes), held: count(row && row.held) }, K.limitOf(page));
+  }
   const { where, tail, params } = K.pageClauses('e.tapestryKey', page);
-  const rows = await read((graph ? LISTED : ELEMENTS)(concepts().rel(), where, tail), { ...params, concepts: wanted });
+  const rows = await read((listed ? LISTED : ELEMENTS)(T, where, tail), { ...params, concepts: wanted });
   return rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
 }
 
