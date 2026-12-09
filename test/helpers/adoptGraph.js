@@ -27,6 +27,8 @@
  *                       ferrets, ferretsAgain  TA's both: zTag ferret-breed, concepts beagle and pet (watched twice)
  *                       petBreeds      OTHER's (another author): zTag pet-breed, concept pet. It must not count
  *                       scrolls        TA's: zTag scroll-breed, concept scroll, which has no schema (failed)
+ *                       lagomorphs     TA's: zTag HEADERS.alsoWatched (lagomorph-breed), concept pet: a second watched
+ *                                      header, so EXTRA.bunny, tagged with both, is watched twice (review round 1)
  *   externalSource    39998:<TA>:external-source, its schema the owner's: an externalSource section requiring name,
  *                     slug, description and sourceType, with bTag and bTagType optional strings and x-tapestry unique
  *                     [name, slug]. Its elements, made here:
@@ -38,6 +40,8 @@
  *                       hollandLopSource   "Holland Lop, from <avi's 8>", bTag Holland Lop's address, UNLINKED: adopting
  *                                          Holland Lop reuses it (story, open question 5)
  *                       unrelatedSource    "word, from Vinney (45c3d038)", bTag another address, unlinked: one of the 22
+ *                       quotedLopSource    "Quoted Lop, from <avi's 8>", bTag EXTRA.quotedLop's address (its d tag holds
+ *                                          a double quote and a backslash), UNLINKED (review round 1, Amendment 3.4)
  *   sourceType        39998:<TA>:source-type, with nostr, its own element made here (keys.nostr)
  *   sourcedFrom       an element of the relationship type concept (39999:<TA>:sourced-from), alias SOURCED_FROM,
  *                     nodeToType externalSource: declared, so relationship-type-allowed lets it through
@@ -65,7 +69,8 @@
  *   englishLop (vinney's), flemishGiant (peer's): already adopted
  *   cavy, hamster, gerbil, ferret, petBreed, scrollItem   avi's, each tagged only with the header its name says
  *   note                    avi's kind 1: not an item
- * MISSING_ITEM is an address the relay doesn't hold.
+ * MISSING_ITEM is an address the relay doesn't hold. EXTRA holds review round 1's two items (bunny, quotedLop; see
+ * its comment), on no relay unless a run puts them there.
  *
  * Rank fixtures (rankFixture(variant)): 'standard' is the owner's Map, kind 10040 in the local strfry, naming provider
  * for 30382:rank at SCORES (wss://scores.example.com, a public host), and provider's assertions in the local strfry: avi
@@ -75,8 +80,10 @@
  * 'private-relay' (the Map's relay is INTRANET, a host that isn't public, holding faraway's 9), 'broader-key' (the Map
  * names 30382).
  *
- * runAdopt({ file, items, rank, requests, cli, spy }) is one harness run with the cypher engine, the relay fake and the
- * rank fake → { req, cmd, spy, error, state(), relayLog(), rankLog() }.
+ * runAdopt({ file, items, rank, requests, cli, spy, ownRelay, timing }) is one harness run with the cypher engine, the
+ * relay fake and the rank fake → { req, cmd, spy, error, state(), relayLog(), rankLog() }. ownRelay is merged into the
+ * instance's relay's fixture entry (relayFake.js: connect 'refuse', noEose [n], close, …) and timing is relayFake's
+ * ({ CONNECT_MS, REQUEST_MS }), both for review round 1's relay failures (Amendment 3.6).
  */
 
 const crypto = require('crypto');
@@ -127,6 +134,7 @@ const HEADERS = Object.freeze({
   twice: peerHeader('ferret-breed'),
   strangers: peerHeader('pet-breed'),
   scroll: peerHeader('scroll-breed'),
+  alsoWatched: peerHeader('lagomorph-breed'),
 });
 
 // ── the items ──
@@ -170,6 +178,18 @@ const refOf = (e) => IF.addressOf(e) || e.id;
 const MISSING_ITEM = `39999:${KEYS.avi.pubkey}:not-on-the-relay`;
 const ALL_ITEMS = Object.freeze(Object.values(ITEMS));
 const LIST_ITEMS = Object.freeze(ALL_ITEMS.filter((e) => e !== ITEMS.lionheadTwo && e.tags.some((t) => t[0] === 'z' && t[1] === WATCHED) && (e.kind === 39999 || e.kind === 9999)));
+/**
+ * Review round 1's items (ADR dlist-watchlist/0004 Amendment 3), kept out of ITEMS, ALL_ITEMS and LIST_ITEMS so the
+ * runs above read what they always read; a run that needs one puts it on its relay itself.
+ *   bunny      avi's, fits; its z tags name WATCHED and HEADERS.alsoWatched, two headers the owner watches, each by
+ *              one entry (Amendment 3.3: skipped not-watched, watched-twice, on both paths)
+ *   quotedLop  avi's, fits; its d tag holds a double quote and a backslash, which the stored JSON escapes; an unlinked
+ *              external source names its address (Amendment 3.4: the re-check under the lock still finds it)
+ */
+const EXTRA = Object.freeze({
+  bunny: itemEvent(KEYS.avi, { name: 'Bunny', description: 'A breed two watched DLists hold', z: [WATCHED, HEADERS.alsoWatched], at: T0 + 17 }),
+  quotedLop: itemEvent(KEYS.avi, { name: 'Quoted Lop', d: 'quoted-"lop"\\back', description: 'A lop whose d tag holds a quote and a backslash', at: T0 + 16 }),
+});
 
 // ── the rank fixtures ──
 const assertion = (author, rank, at = T0 - 1000) => IF.letter(KEYS.provider, { kind: 30382, at, tags: [['d', author.pubkey], ['rank', String(rank)]] });
@@ -315,6 +335,7 @@ function base() {
     named('entryFerretsAgain', entry('ferrets again', { zTag: HEADERS.twice, conceptTapestryKey: keys.pet }));
     named('entryPetBreeds', entry('pet breeds', { zTag: HEADERS.strangers, conceptTapestryKey: keys.pet }, { author: OTHER }));
     named('entryScrolls', entry('scrolls', { zTag: HEADERS.scroll, conceptTapestryKey: keys.scroll }));
+    named('entryLagomorphs', entry('lagomorphs', { zTag: HEADERS.alsoWatched, conceptTapestryKey: keys.pet }));
 
     // ── what is already in: English Lop (item path) and Flemish Giant (own element) ──
     const beagleHeader = nodeOf(beagleKey);
@@ -333,6 +354,7 @@ function base() {
     const fgSource = named('flemishGiantSource', source('Flemish Giant', KEYS.peer.pubkey, refOf(ITEMS.flemishGiant), 'pointer', true));
     link(fg, 'SOURCED_FROM', fgSource);
     named('hollandLopSource', source('Holland Lop', KEYS.avi.pubkey, refOf(ITEMS.hollandLop), 'pointer', true));
+    named('quotedLopSource', source('Quoted Lop', KEYS.avi.pubkey, refOf(EXTRA.quotedLop), 'pointer', true));
     named('unrelatedSource', madeHere(externalSource, 'word, from Vinney (45c3d038)', { description: "Vinney's word concept", sourceType: SOURCE_TYPE, bTag: `39998:${'45c3d038'.padEnd(64, '0')}:word`, bTagType: 'pointer' }));
 
     keys.SOURCE_TYPE = SOURCE_TYPE;
@@ -372,10 +394,10 @@ async function fresh(prefix, opts) {
 
 // ── a run ──
 /** One harness run: the cypher engine over `file`, the relay fake holding `items` at the instance's relay, the rank fake. */
-function runAdopt({ file, items = ALL_ITEMS, rank = rankFixture('standard'), requests = [], cli = [], spy = false }) {
+function runAdopt({ file, items = ALL_ITEMS, rank = rankFixture('standard'), requests = [], cli = [], spy = false, ownRelay = {}, timing = {} }) {
   const dir = path.dirname(file);
   const id = crypto.randomUUID();
-  const relayFile = R.writeFixture(path.join(dir, `relays-${id}.json`), { relays: { [OWN_RELAY]: { events: items } }, dns: {} });
+  const relayFile = R.writeFixture(path.join(dir, `relays-${id}.json`), { relays: { [OWN_RELAY]: { ...ownRelay, events: items } }, dns: {}, timing });
   const rankFile = RF.writeFixture(path.join(dir, `rank-${id}.json`), rank);
   const spec = { owner: OWNER, spy, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, relayFake: { file: relayFile }, rankFake: { file: rankFile }, requests, cli }] };
   const r = S.runHarness(spec, { dir, env: IF.envFor(dir, { signing: true, ownerKey: OWNER }) });
@@ -409,7 +431,7 @@ const entriesIn = (s) => S.entriesOf(s);
 
 module.exports = {
   ROUTE, OWN_RELAY, SCORES, MAPS, INTRANET, T0, RANK_CUTOFF, KEYS, TA, OWNER, OTHER, WATCHED, HEADERS, LIONHEAD_DESC,
-  ITEMS, ALL_ITEMS, LIST_ITEMS, MISSING_ITEM, refOf, short, itemEvent, assertion, ownerMap, rankFixture,
+  ITEMS, ALL_ITEMS, LIST_ITEMS, EXTRA, MISSING_ITEM, refOf, short, itemEvent, assertion, ownerMap, rankFixture,
   seed, fresh, runAdopt, adopt, swapKeys,
   nodeByKey, nodesAt, tagsOfNode, jsonOfNode, outOf, into, sourcesNaming, wholeGraph, entriesIn,
 };

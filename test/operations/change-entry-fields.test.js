@@ -12,6 +12,9 @@
  *       every field it had, with `change` still the only one required
  *   CE2 keysOf adds concept and every key in nodes to node, from and to, each key once
  *   CE3 keysOf still answers what it did for ADR 0004's changes
+ *   CE4 CHANGE declares graph adopt's item-adopted fields: item, author, concept, element, externalSource (strings), path
+ *       (own-element or item), tolerated (a list) and reused (a boolean), so /docs describes them (story dlist-watchlist
+ *       #4, review round 1; ADR dlist-watchlist/0004 Amendment 3, item 5)
  */
 
 const path = require('path');
@@ -51,6 +54,22 @@ test('CE3: keysOf still answers what it did for ADR 0004\'s changes', () => {
   assert(show(keysOf([{ change: 'relationship-added', type: 'CITES', from: K(1), to: K(2) }])) === show([K(1), K(2)]), 'from and to, in that order');
   assert(show(keysOf([{ change: 'relationship-removed', type: 'CITES', from: K(1), to: K(1), count: 2 }])) === show([K(1)]), 'a key named twice, once');
   assert(show(keysOf([{ change: 'x', field: 'breed', property: 'dog_breed' }])) === '[]', 'a field or a property name is no key');
+});
+
+test('CE4: CHANGE declares graph adopt\'s item-adopted fields: item, author, concept, element and externalSource (strings), path (own-element or item), tolerated (a list) and reused (a boolean)', () => {
+  const { CHANGE } = changes();
+  const p = CHANGE.properties || {};
+  const why = 'ADR dlist-watchlist/0004 Amendment 3, item 5: declared in the change schema, so /docs describes them';
+  for (const f of ['item', 'author', 'concept', 'element', 'externalSource']) {
+    assert(p[f] && p[f].type === 'string', `CHANGE has no \`${f}\` string field yet (${why}); its fields: ${show(Object.keys(p))}`);
+  }
+  assert(p.tolerated && p.tolerated.type === 'array', `CHANGE has no \`tolerated\` list yet (${why}); got ${show(p.tolerated)}`);
+  assert(p.reused && p.reused.type === 'boolean', `CHANGE has no \`reused\` boolean yet (${why}); got ${show(p.reused)}`);
+  assert(/own-element/.test(show(p.path)) && /item/.test(show(p.path)), `CHANGE's path covers an adoption's own-element or item (${why}); got ${show(p.path)}`);
+  for (const f of ['item', 'author', 'element', 'externalSource', 'tolerated', 'reused']) {
+    assert(typeof p[f].description === 'string' && p[f].description.length > 0, `\`${f}\` has a description, which /docs shows (${why}); got ${show(p[f].description)}`);
+  }
+  assert(show(CHANGE.required) === show(['change']), `only change is required, as before; got ${show(CHANGE.required)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

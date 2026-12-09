@@ -30,6 +30,11 @@
  *   INPUTS    the input refusals; ACCESS who may call it, the command and the listing
  *   TOGETHER  two adopts of one item at once; MEANWHILE another adopt links the item's external source just before
  *             this one's lock
+ *   Review round 1 (ADR dlist-watchlist/0004 Amendment 3, the owner's rulings of 2026-12-09):
+ *   KIND-SPLIT a second holding more than PAGE (3) items, two of each kind; CROWDED one still full split by kind (PAGE 2);
+ *             CAP-SECOND five items in one second, MAX_ITEMS 2; BUDGET a call whose BUDGET_MS is already spent;
+ *             TWO-HEADERS an item two watched headers name, by item and by list; QUOTED-MEANWHILE the re-check under the
+ *             lock for a d tag holding " and \ ; RELAY the own relay refusing the connection or not answering a request
  *
  *   AD1  AC1: an item that fits becomes the owner's own element, holding the item's name and section
  *   AD2  AC1: a new external source in the owner's shape, linked from the new element by SOURCED_FROM
@@ -76,6 +81,19 @@
  *   AD42 Decision 9: every answer validates against the declared result
  *   AD43 Decision 7.1–7.2: two adopts of one item at once: one adopts, the other is already adopted
  *   AD44 Decision 7.2: the check again under the lock: a link made meanwhile makes it already adopted, nothing written
+ *   AD45 Amendment 3.1: a second more crowded than PAGE is read again, split by kind: every item once, next null
+ *   AD46 Amendment 3.1: a second still full split by kind is named in crowded { second, read, note }; the call goes on
+ *   AD47 Amendment 3.1: crowded is null for an item call and [] for a list call with nothing crowded; declared
+ *   AD48 Amendment 3.2: MAX_ITEMS is checked before each item: next.until that second; every item adopted once
+ *   AD49 Amendment 3.2: BUDGET_MS spent: at most the item in hand, next.until not past that second
+ *   AD50 Amendment 3.3: an item two watched headers name, by item: not-watched, watched-twice, naming both headers
+ *   AD51 Amendment 3.3: the same item by list, over either header: skipped the same way; nothing changes for it
+ *   AD52 Amendment 3.4: the re-check under the lock finds an address with " and \ in its d tag: already-adopted
+ *   AD53 Amendment 3.5: the declared change line declares item-adopted's eight fields and every field it carries
+ *   AD54 Amendment 3.6: the own relay's connection fails: item and list calls refused 500 failed, nothing written
+ *   AD55 Amendment 3.6: an item call's request unanswered: the item failed, nothing written
+ *   AD56 Amendment 3.6: a list call's first read unanswered: refused 500 failed, nothing written
+ *   AD57 Amendment 3.6: a list call's later read unanswered: it stops with next.until; following it adopts each once
  */
 
 const fs = require('fs');
@@ -92,7 +110,8 @@ const { test, run } = S.makeSuite('operations: graph adopt');
 
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/adopt.js');
 const REASONS = ['not-found', 'not-watched', 'own', 'already-adopted', 'no-rank', 'rank-too-low'];
-const ANSWER_KEYS = ['counts', 'dryRun', 'items', 'list', 'next', 'source'];
+// crowded: review round 1 (ADR dlist-watchlist/0004 Amendment 3, item 1), as import nostr answers it.
+const ANSWER_KEYS = ['counts', 'crowded', 'dryRun', 'items', 'list', 'next', 'source'];
 const ITEM_KEYS = ['author', 'change', 'detail', 'element', 'externalSource', 'item', 'nameTaken', 'outcome', 'path', 'rank', 'reason', 'reused', 'tolerated'].sort();
 const OWN_SENTENCE = (name) => `The ${name} in our beagles is our own element, adopted from this author's item on a watched DList.`;
 const ITEM_SENTENCE = (name) => `The ${name} in our beagles is this author's item, adopted from a watched DList.`;
@@ -766,7 +785,7 @@ test('AD41 [AC5, story Out of scope, CLAUDE.md principle 4]: adopting signs and 
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
 });
 
-test('AD42 [Decision 9]: every answer validates against the declared result, which requires source, list, dryRun, counts, items and next, and each item\'s thirteen fields', async () => {
+test('AD42 [Decision 9, Amendment 3.1]: every answer validates against the declared result, which requires source, list, dryRun, counts, items, next and crowded, and each item\'s thirteen fields', async () => {
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const schema = require(DECL).result.schema;
@@ -812,6 +831,286 @@ test('AD44 [Decision 7.2]: the check again under the lock: Holland Lop\'s extern
   const made = after.nodes.filter((n) => !before.nodes.some((b) => b.eid === n.eid));
   assert(made.length === 0, `no node is made; got ${show(made.map((n) => n.labels.concat(n.props.name || '')))}`);
   assert(adoptEntries(after).length === adoptEntries(before).length, 'no graph adopt entry is recorded');
+});
+
+// ── Review round 1 (ADR dlist-watchlist/0004 Amendment 3, the owner's rulings of 2026-12-09) ──
+const A3 = 'ADR dlist-watchlist/0004 Amendment 3';
+const CROWD_AT = AG.T0 + 500;
+const breed = (name, { kind = 39999, at = CROWD_AT, z } = {}) => AG.itemEvent(KEYS.avi, { name, description: `${name}, a breed`, kind, at, ...(z ? { z } : {}) });
+/** One list call's answer, or null with why, for a loop that follows next. */
+function listAnswer(a, id) {
+  const x = a.req(id);
+  return x.status === 200 && x.body && x.body.success === true && x.body.data && Array.isArray(x.body.data.items) ? x.body.data : null;
+}
+/**
+ * List calls over WATCHED, each a harness run on the same graph, following next.until until next is null, at most
+ * `most` calls. → { pages, logs, done, file, k, after }; done false when `most` calls still answered a next; logs[i] is
+ * call i's relay log.
+ */
+async function follow(prefix, items, { caps = {}, most = 10, first = {}, ownRelay = {}, timing = {} } = {}) {
+  const { file, k } = await AG.fresh(prefix);
+  const pages = [];
+  const logs = [];
+  let until = null;
+  let done = false;
+  for (let i = 0; i < most; i++) {
+    const firstCall = i === 0;
+    const a = AG.runAdopt({ file, items, rank: AG.rankFixture('standard', { caps: firstCall && first.caps ? first.caps : caps }), ownRelay: firstCall ? ownRelay : {}, timing: firstCall ? timing : {}, requests: [AG.adopt('page', { list: WATCHED, ...(until !== null ? { until } : {}) })] });
+    needDecl();
+    const d = listAnswer(a, 'page');
+    assert(d, `${prefix}: call ${i + 1} must answer 200 with Decision 9's shape (${A3}); got ${a.req('page').status} ${show(a.req('page').body).slice(0, 500)}`);
+    pages.push(d);
+    logs.push(a.relayLog());
+    if (!d.next) { done = true; break; }
+    assert(Number.isInteger(d.next.until), `${prefix}: call ${i + 1}'s next is { until } (Decision 4); got ${show(d.next)}`);
+    until = d.next.until;
+  }
+  return { pages, logs, done, file, k, after: CG.readState(file) };
+}
+/** Across `pages`: each ref's outcomes, in order. */
+const outcomesByRef = (pages) => {
+  const m = {};
+  for (const p of pages) for (const x of p.items) (m[x.item] = m[x.item] || []).push(x.outcome === 'skipped' ? `skipped:${x.reason}` : x.outcome);
+  return m;
+};
+/** Each of `events` adopted exactly once across the calls, never twice, none missed; repeats only already-adopted. */
+function adoptedOnceEach(label, pages, events, after) {
+  const m = outcomesByRef(pages);
+  for (const e of events) {
+    const got = m[refOf(e)] || [];
+    assert(got.length > 0, `${label}: ${refOf(e)} was never answered: an item the calls never read (${A3}, items 1 and 2: never skipped in silence); answered ${show(Object.keys(m).length)} of ${events.length}`);
+    assert(got.filter((o) => o === 'adopted').length === 1 && got.every((o) => o === 'adopted' || o === 'skipped:already-adopted'), `${label}: ${refOf(e)} is adopted exactly once, any repeat answered already-adopted (${A3}, item 2); got ${show(got)}`);
+    assert(itemAdopted(after, refOf(e)).length === 1, `${label}: one graph adopt entry for ${refOf(e)}; got ${itemAdopted(after, refOf(e)).length}`);
+  }
+}
+
+// Amendment 3.1: a second more crowded than PAGE, read whole once split by kind.
+const KIND_SPLIT = Object.freeze([
+  breed('Split Newer', { at: CROWD_AT + 1 }), breed('Split A'), breed('Split B'), breed('Split C', { kind: 9999 }), breed('Split D', { kind: 9999 }), breed('Split Older', { at: CROWD_AT - 1 }),
+]);
+function kindSplitRuns() { return once('kind-split', () => follow('adopt-kind-split', KIND_SPLIT, { caps: { PAGE: 3 } })); }
+// Amendment 3.1: a second still full split by kind: crowded.
+const CROWDED = Object.freeze([breed('Crowd Newer', { at: CROWD_AT + 1 }), breed('Crowd A'), breed('Crowd B'), breed('Crowd C'), breed('Crowd Older', { at: CROWD_AT - 1 })]);
+function crowdedRun() {
+  return once('crowded', async () => {
+    const { file, k } = await AG.fresh('adopt-crowded');
+    const a = AG.runAdopt({ file, items: CROWDED, rank: AG.rankFixture('standard', { caps: { PAGE: 2 } }), requests: [AG.adopt('crowd', { list: WATCHED })] });
+    return { a, k, after: a.state(), relayLog: a.relayLog() };
+  });
+}
+// Amendment 3.2: MAX_ITEMS reached partway through a second.
+const CAP_SECOND = Object.freeze([...['Cap A', 'Cap B', 'Cap C', 'Cap D', 'Cap E'].map((n) => breed(n)), breed('Cap Older', { at: CROWD_AT - 1 })]);
+function capSecondRuns() { return once('cap-second', () => follow('adopt-cap-second', CAP_SECOND, { caps: { MAX_ITEMS: 2 } })); }
+// Amendment 3.2: BUDGET_MS spent before the call starts: at most the item in hand.
+const BUDGET_SECOND = Object.freeze(['Budget A', 'Budget B', 'Budget C'].map((n) => breed(n)));
+function budgetRuns() { return once('budget', () => follow('adopt-budget', BUDGET_SECOND, { first: { caps: { BUDGET_MS: -60000 } } })); }
+// Amendment 3.3: an item two watched headers name.
+const DUTCH = breed('Dutch', { at: AG.T0 + 15 });
+function twoHeadersRun() {
+  return once('two-headers', async () => {
+    const { file, k } = await AG.fresh('adopt-two-headers');
+    const before = CG.readState(file);
+    const a = AG.runAdopt({ file, items: [AG.EXTRA.bunny, DUTCH], requests: [
+      AG.adopt('item', one(AG.EXTRA.bunny)),
+      AG.adopt('list', { list: WATCHED }),
+      AG.adopt('list-also', { list: HEADERS.alsoWatched }),
+    ] });
+    return { a, k, before, after: a.state() };
+  });
+}
+// Amendment 3.4: the re-check under the lock, for an address whose d tag holds `"` and `\`.
+function quotedMeanwhileRun() {
+  return once('quoted-meanwhile', async () => {
+    const { file, k } = await AG.fresh('adopt-quoted');
+    const s = CG.readState(file);
+    s.failures = { meanwhile: [{ match: k.beagle, rels: [{ from: k.lucky, to: k.quotedLopSource, type: 'SOURCED_FROM' }] }] };
+    CG.writeState(file, s);
+    const before = CG.readState(file);
+    const a = AG.runAdopt({ file, items: [AG.EXTRA.quotedLop], requests: [AG.adopt('q', one(AG.EXTRA.quotedLop))] });
+    return { a, k, before, after: a.state() };
+  });
+}
+// Amendment 3.6: the own relay failing.
+const FAST = { REQUEST_MS: 300, CONNECT_MS: 300 };
+function relayRun(name, ownRelay, requests) {
+  return once(`relay-${name}`, async () => {
+    const { file, k } = await AG.fresh(`adopt-relay-${name}`);
+    const before = CG.readState(file);
+    const a = AG.runAdopt({ file, ownRelay, timing: FAST, requests });
+    return { a, k, before, after: a.state(), relayLog: a.relayLog() };
+  });
+}
+const LATER = Object.freeze(['Later A', 'Later B', 'Later C', 'Later D'].map((n, i) => breed(n, { at: CROWD_AT + 3 - i })));
+function laterPageRuns() { return once('later-page', () => follow('adopt-later-page', LATER, { caps: { PAGE: 2 }, ownRelay: { noEose: [2] }, timing: FAST })); }
+
+function refusedFailed(a, id) {
+  needDecl();
+  const x = a.req(id);
+  assert(x.status === 500 && x.body && x.body.success === false && x.body.code === 'failed', `${id} must be refused 500 failed (${A3}, item 6); got ${x.status} ${show(x.body).slice(0, 400)}`);
+  return x.body;
+}
+
+test('AD45 [Amendment 3.1]: a second holding more items than PAGE (PAGE 3, four items in one second, two of each kind) is read again on its own, then split by kind, and every item is answered once; next null, crowded empty', async () => {
+  const { pages, done, after } = await kindSplitRuns();
+  assert(done, `the calls finish (${A3}, item 1); the last still answered next ${show(pages[pages.length - 1].next)}`);
+  for (const [i, p] of pages.entries()) assert(new Set(p.items.map((x) => x.item)).size === p.items.length, `call ${i + 1} answers each item once`);
+  adoptedOnceEach('AD45', pages, KIND_SPLIT, after);
+  const last = pages[pages.length - 1];
+  assert(Array.isArray(last.crowded) && last.crowded.length === 0, `split by kind, the second was read whole: crowded is [] (${A3}, item 1); got ${show(last.crowded)}`);
+});
+
+test('AD46 [Amendment 3.1]: a second still full when split by kind (PAGE 2, three items of one kind in one second) is named in crowded as { second, read, note }; every item read is answered once, and the call goes on to the older second', async () => {
+  const { a } = await crowdedRun();
+  const d = answerOf(a, 'crowd');
+  assert(Array.isArray(d.crowded), `a list call answers crowded, a list (${A3}, item 1: "Decision 9's answer gains crowded"); got ${show(d.crowded)}`);
+  const entry = d.crowded.find((c) => c && c.second === CROWD_AT);
+  assert(d.crowded.length === 1 && entry, `the second ${CROWD_AT} is named in crowded, and only it; got ${show(d.crowded)}`);
+  assert(show(Object.keys(entry).sort()) === show(['note', 'read', 'second']) && Number.isInteger(entry.read) && typeof entry.note === 'string' && entry.note.length > 0, `each crowded second is { second, read, note }, the note in words (${A3}, item 1, as import nostr's); got ${show(entry)}`);
+  const refs = d.items.map((x) => x.item);
+  assert(new Set(refs).size === refs.length, `every item read is answered once; got ${show(refs)}`);
+  const inSecond = CROWDED.filter((e) => e.created_at === CROWD_AT).map(refOf);
+  const readThere = refs.filter((r) => inSecond.includes(r));
+  assert(entry.read === readThere.length && entry.read >= 1 && entry.read < inSecond.length, `read counts that second's items answered (${readThere.length}), fewer than the ${inSecond.length} it holds; got read ${entry.read}`);
+  assert(refs.includes(refOf(CROWDED[0])), 'the newer second\'s item is answered');
+  assert(refs.includes(refOf(CROWDED[CROWDED.length - 1])), `the call goes on past the crowded second: the older item is answered (${A3}, item 1: "The call then goes on past that second"); got ${show(refs)}`);
+  for (const x of d.items) assert(x.outcome === 'adopted', `${x.item}: adopted; got ${show([x.outcome, x.reason, x.detail])}`);
+});
+
+test('AD47 [Amendment 3.1, Decision 9]: crowded is null for an item call and [] for a list call where no second was crowded, as import nostr answers it (null for ids, a list for a filter); the result declares it as a nullable list of { second, read, note }', async () => {
+  needDecl();
+  delete require.cache[require.resolve(DECL)];
+  const c = ((require(DECL).result.schema || {}).properties || {}).crowded || {};
+  const it = c.items || {};
+  assert(c.type === 'array' && c.nullable === true && show([...(it.required || [])].sort()) === show(['note', 'read', 'second']), `the result declares crowded: a nullable array of { second, read, note }, as import nostr's (${A3}, item 1); got ${show(c)}`);
+  const m = (await mainRun()).a, n = (await noRankRun()).a, l = await listRuns();
+  for (const [label, a, id] of [['own-new', m, 'own-new'], ['tolerated', m, 'tolerated'], ['nf-missing', n, 'nf-missing'], ['aa-item', n, 'aa-item']]) {
+    const d = answerOf(a, id);
+    assert(Object.prototype.hasOwnProperty.call(d, 'crowded') && d.crowded === null, `${label}, an item call: crowded null (${A3}, item 1); got ${show(d.crowded)}`);
+  }
+  for (const [label, a, id] of [['dry', l.dry, 'dry'], ['real', l.real, 'real']]) {
+    const d = answerOf(a, id);
+    assert(Array.isArray(d.crowded) && d.crowded.length === 0, `${label}, a list call with nothing crowded: crowded [] (${A3}, item 1); got ${show(d.crowded)}`);
+  }
+});
+
+test('AD48 [Amendment 3.2]: MAX_ITEMS (2) is checked before each item: a call stopped partway through a second answers next.until that second, no call takes on more than 2 items new to it, and following next adopts every item exactly once', async () => {
+  const { pages, done, after } = await capSecondRuns();
+  assert(pages[0].items.length <= 2, `the first call answers at most MAX_ITEMS items, though five share its first second (${A3}, item 2: "checked before each item"); got ${pages[0].items.length}`);
+  assert(pages[0].next && pages[0].next.until === CROWD_AT, `stopped partway through the second ${CROWD_AT}, it answers next { until: ${CROWD_AT} } (${A3}, item 2); got ${show(pages[0].next)}`);
+  const adoptedBefore = new Set();
+  for (const [i, p] of pages.entries()) {
+    assert(new Set(p.items.map((x) => x.item)).size === p.items.length, `call ${i + 1} answers each item once`);
+    // A repeat of an item an earlier call adopted, answered already-adopted (Amendment 3.2), isn't new work. Whether it
+    // counts toward MAX_ITEMS the amendment leaves open; if it did, a second of MAX_ITEMS or more would never finish.
+    const fresh = p.items.filter((x) => !(adoptedBefore.has(x.item) && x.outcome === 'skipped' && x.reason === 'already-adopted'));
+    assert(fresh.length <= 2, `call ${i + 1} takes on at most MAX_ITEMS (2) items new to it (${A3}, item 2); got ${fresh.length}: ${show(fresh.map((x) => [x.item.slice(-8), x.outcome]))}`);
+    for (const x of p.items) if (x.outcome === 'adopted') adoptedBefore.add(x.item);
+  }
+  assert(done, `following next ends with next null within ${pages.length} calls: each call makes progress through the second (${A3}, item 2); the calls answered ${show(pages.map((p) => p.items.map((x) => `${x.item.slice(-8)}:${x.outcome}${x.reason ? `:${x.reason}` : ''}`)))}`);
+  adoptedOnceEach('AD48', pages, CAP_SECOND, after);
+});
+
+test('AD49 [Amendment 3.2]: BUDGET_MS already spent (set negative on the declaration) stops a call before the next item: at most one item answered, and next.until does not pass the second its items are in; following next adopts each item once', async () => {
+  const { pages, done, after } = await budgetRuns();
+  const p = pages[0];
+  assert(p.items.length <= 1, `a call never runs past BUDGET_MS by more than the item in hand (${A3}, item 2); got ${p.items.length} items`);
+  assert(p.next && Number.isInteger(p.next.until) && p.next.until >= CROWD_AT, `it answers next { until } no older than ${CROWD_AT}, the second its unread items are in, never null with items unread (${A3}, item 2); got ${show(p.next)}`);
+  assert(done, 'following next with the budget restored finishes');
+  adoptedOnceEach('AD49', pages, BUDGET_SECOND, after);
+});
+
+const watchedTwice = (it, label) => {
+  assert(it.outcome === 'skipped' && it.reason === 'not-watched' && it.change === null, `${label}: skipped not-watched, no change (${A3}, item 3); got ${show({ outcome: it.outcome, reason: it.reason, detail: it.detail })}`);
+  assert(typeof it.detail === 'string' && it.detail.startsWith('watched-twice'), `${label}: the detail starts with watched-twice (${A3}, item 3); got ${show(it.detail)}`);
+  assert(it.detail.includes(WATCHED) && it.detail.includes(HEADERS.alsoWatched), `${label}: the detail names both headers, ${WATCHED} and ${HEADERS.alsoWatched} (${A3}, item 3: "The detail names the headers"); got ${show(it.detail)}`);
+};
+const nothingFor = (after, k, e, label) => {
+  assert(AG.nodesAt(after, refOf(e)).length === 0, `${label}: no node at its address`);
+  assert(AG.sourcesNaming(after, k, refOf(e)).length === 0, `${label}: no external source names it`);
+  assert(itemAdopted(after, refOf(e)).length === 0, `${label}: no graph adopt entry names it`);
+};
+
+test('AD50 [Amendment 3.3]: an item whose z tags name two headers the owner watches, each by one entry, asked for by item, is skipped not-watched, watched-twice, naming both headers, and nothing changes', async () => {
+  const { a, k, after } = await twoHeadersRun();
+  watchedTwice(itemOf(a, 'item'), 'by item');
+  nothingFor(after, k, AG.EXTRA.bunny, 'by item');
+});
+
+test('AD51 [Amendment 3.3]: the same item read by a list call over either watched header is skipped the same way, while the list\'s other item is adopted (the list path ran), and nothing changes for it', async () => {
+  const { a, k, after } = await twoHeadersRun();
+  const d = answerOf(a, 'list');
+  const b = d.items.find((x) => x.item === refOf(AG.EXTRA.bunny));
+  assert(b, `the list over WATCHED answers Bunny; got ${show(d.items.map((x) => x.item))}`);
+  watchedTwice(b, 'list WATCHED');
+  const dutch = d.items.find((x) => x.item === refOf(DUTCH));
+  assert(dutch && dutch.outcome === 'adopted', `Dutch, tagged with WATCHED only, is adopted: the list path ran; got ${show(dutch)}`);
+  const also = answerOf(a, 'list-also').items.find((x) => x.item === refOf(AG.EXTRA.bunny));
+  assert(also, 'the list over the other watched header answers Bunny');
+  watchedTwice(also, 'list alsoWatched');
+  nothingFor(after, k, AG.EXTRA.bunny, 'by list');
+});
+
+test('AD52 [Amendment 3.4]: the re-check under the lock finds an external source naming an address whose d tag holds " and \\, as JSON writes it: another adopt links it just before this call\'s lock, and this call is skipped already-adopted, writing nothing', async () => {
+  const { a, k, before, after } = await quotedMeanwhileRun();
+  const ref = refOf(AG.EXTRA.quotedLop);
+  assert(/"/.test(ref) && /\\/.test(ref), `the item's address holds " and \\; got ${show(ref)}`);
+  assert(after.log.some((e) => e.call === 'meanwhile'), 'the other adopt\'s link was committed during this call (the fake\'s meanwhile fired at beagle\'s lock, so the path under the lock ran)');
+  const it = itemOf(a, 'q');
+  assert(it.outcome === 'skipped' && it.reason === 'already-adopted', `exactly one adopt takes the item: the other is already-adopted, found by the re-check under the lock with the address escaped as JSON escapes it (${A3}, item 4); got ${show({ outcome: it.outcome, reason: it.reason, path: it.path, reused: it.reused, externalSource: it.externalSource })}`);
+  assert(show(AG.into(after, k.quotedLopSource, 'SOURCED_FROM')) === show([k.lucky]), `the only link into its external source is the other adopt's; got ${show(AG.into(after, k.quotedLopSource, 'SOURCED_FROM'))}`);
+  const made = after.nodes.filter((n) => !before.nodes.some((b) => b.eid === n.eid));
+  assert(made.length === 0, `no node is made; got ${show(made.map((n) => n.labels.concat(n.props.name || '')))}`);
+  assert(adoptEntries(after).length === adoptEntries(before).length, 'no graph adopt entry is recorded');
+});
+
+test('AD53 [Amendment 3.5]: the declared change line declares the item-adopted change\'s fields, item, author, concept, path, tolerated, element, externalSource and reused, and every field the change actually carries', async () => {
+  needDecl();
+  delete require.cache[require.resolve(DECL)];
+  const entry = ((((require(DECL).result.schema.properties || {}).items || {}).items || {}).properties || {}).change || {};
+  const line = (((entry.properties || {}).changes || {}).items || {}).properties || {};
+  const missing = ['item', 'author', 'concept', 'path', 'tolerated', 'element', 'externalSource', 'reused'].filter((f) => !line[f]);
+  assert(missing.length === 0, `the change line graph adopt's answer declares (src/operations/changes.js's CHANGE, which /docs serves) has no ${missing.join(', ')} yet (${A3}, item 5); its fields: ${show(Object.keys(line))}`);
+  const { a, after } = await mainRun();
+  for (const [id, e] of [['own-new', ITEMS.lionhead], ['tolerated', ITEMS.miniRex]]) {
+    adopted(a, id);
+    const c = changesOf(itemAdopted(after, refOf(e))[0]).find((x) => x.change === 'item-adopted') || {};
+    const undeclared = Object.keys(c).filter((f) => !line[f]);
+    assert(undeclared.length === 0, `${id}: every field its item-adopted change carries is declared; undeclared ${show(undeclared)}`);
+  }
+});
+
+test('AD54 [Amendment 3.6, story Deviation 8]: the connection to the instance\'s own relay fails: an item call and a list call are each refused 500 failed, and nothing is written', async () => {
+  const { a, before, after, relayLog } = await relayRun('refuse', { connect: 'refuse' }, [AG.adopt('item', one(ITEMS.lionhead)), AG.adopt('list', { list: WATCHED })]);
+  refusedFailed(a, 'item');
+  refusedFailed(a, 'list');
+  assert(relayLog.some((e) => e.at === 'connect' && e.ok === false), `the connection was tried and failed (the path ran); the relay saw ${show(relayLog).slice(0, 300)}`);
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'the graph is as it was');
+});
+
+test('AD55 [Amendment 3.6]: the relay doesn\'t answer an item call\'s request: that item is answered failed, and nothing is written', async () => {
+  const { a, before, after, relayLog } = await relayRun('item-silent', { noEose: [1] }, [AG.adopt('item', one(ITEMS.lionhead))]);
+  const it = itemOf(a, 'item');
+  assert(it.outcome === 'failed' && it.change === null, `the item is failed, with no change (${A3}, item 6); got ${show({ outcome: it.outcome, reason: it.reason, detail: it.detail })}`);
+  assert(answerOf(a, 'item').counts.failed === 1, 'counted failed');
+  assert(relayLog.some((e) => e.at === 'no-eose'), 'the request went unanswered (the path ran)');
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'the graph is as it was');
+});
+
+test('AD56 [Amendment 3.6]: the relay doesn\'t answer a list call\'s first read: refused 500 failed, and nothing is written', async () => {
+  const { a, before, after, relayLog } = await relayRun('list-silent', { noEose: [1] }, [AG.adopt('list', { list: WATCHED })]);
+  refusedFailed(a, 'list');
+  assert(relayLog.some((e) => e.at === 'no-eose'), 'the first read went unanswered (the path ran)');
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'the graph is as it was');
+});
+
+test('AD57 [Amendment 3.6]: the relay doesn\'t answer a list call\'s later read (PAGE 2): the call stops with next.until, each item it read answered once, and following next adopts every item exactly once', async () => {
+  const { pages, logs, done, after } = await laterPageRuns();
+  const p = pages[0];
+  assert(logs[0].some((e) => e.at === 'no-eose' && e.n > 1), `a read after the first went unanswered (the path ran); the relay saw ${show(logs[0].filter((e) => e.at !== 'connect')).slice(0, 400)}`);
+  assert(p.next && Number.isInteger(p.next.until), `the first call stops with next { until } (${A3}, item 6); got ${show(p.next)}`);
+  assert(new Set(p.items.map((x) => x.item)).size === p.items.length && p.items.every((x) => x.outcome === 'adopted'), `each item it read is answered once, adopted; got ${show(p.items.map((x) => [x.item.slice(-10), x.outcome]))}`);
+  assert(done, 'following next with the relay answering finishes');
+  adoptedOnceEach('AD57', pages, LATER, after);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

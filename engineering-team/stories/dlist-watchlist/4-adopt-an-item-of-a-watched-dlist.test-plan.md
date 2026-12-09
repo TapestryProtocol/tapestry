@@ -7,7 +7,7 @@
 ## Coverage map
 
 The new tests are in two stack-free suites under `test/operations/`, which `test/operations.test.js` finds by itself, so neither needs a line in `test/registry.js`:
-- `test/operations/graph/adopt.test.js` (AD1–AD44);
+- `test/operations/graph/adopt.test.js` (AD1–AD44; AD45–AD57 added in review round 1);
 - `test/operations/graph/adopt-agent-through-cli.test.js` (XA1).
 
 Their seed and fixtures are a new helper, `test/helpers/adoptGraph.js`, and the rank reads go through a new fake, `test/helpers/rankFake.js` (see Test infrastructure).
@@ -97,6 +97,28 @@ Their seed and fixtures are a new helper, `test/helpers/adoptGraph.js`, and the 
 | AD43 | Two adopts of Lionhead sent `together`: one is adopted and the other `already-adopted`, with one external source, one link and one `graph adopt` entry (Decisions 7.1, 7.2) | integration |
 | AD44 | The check again under the lock. Holland Lop's external source is unlinked when the call reads it. The cypher fake's `meanwhile` commits another adopt's `SOURCED_FROM` link into it just before this call's first write naming beagle (its lock, Decision 7.1). The call is `skipped already-adopted`, makes no node, and records no `graph adopt` entry. The fake's log shows that `meanwhile` fired, which proves this path ran (Decision 7.2) | integration |
 
+### Review round 1 — ADR Amendment 3 (the owner's rulings of 2026-12-09)
+
+These rows were added after review round 1. AD42 changed, and CE4 was added to `test/operations/change-entry-fields.test.js`. See "Review round 1" below for the decisions behind them.
+
+| Test | What it pins | Level |
+|---|---|---|
+| AD42 (changed) | The declared result now also requires `crowded` (`ANSWER_KEYS` gains it). Every answer of MAIN, NORANK, RANKSKIP and LIST still validates (Amendment 3.1) | unit (schema) + integration |
+| AD45 | `PAGE` 3. Four items share one second, two of kind 39999 and two of kind 9999. One item is a second newer and one a second older. Following `next` to null, every item is adopted exactly once, with one entry each. `crowded` is `[]`, because split by kind the second is read whole (Amendment 3.1) | integration (chained runs) |
+| AD46 | `PAGE` 2. Three items of one kind share one second, with one item newer and one older. The second is named in `crowded`, and only it, as exactly `{ second, read, note }` with the note in words. `read` equals that second's items answered, from 1 up to fewer than it holds. Every item read is answered once and adopted, the newer one included. The call goes on to the older item (Amendment 3.1) | integration |
+| AD47 | The result declares `crowded` as a nullable array of `{ second, read, note }`. `crowded` is `null` on item calls (MAIN's own-new and tolerated, NORANK's nf-missing and aa-item) and `[]` on list calls that crowd nothing (LIST's dry and real). This follows import nostr's convention: `null` for an `ids` call, a list for a filter (Amendment 3.1) | unit (schema) + integration |
+| AD48 | `MAX_ITEMS` 2. Five items share one second, and one item is older. The first call answers at most 2 items and `next: { until: <that second> }`. Each call answers each item once and takes on at most 2 items new to it; an `already-adopted` repeat of an item an earlier call adopted isn't counted. Following `next` ends within 10 calls, and every item is adopted exactly once, with one entry each (Amendment 3.2) | integration (chained runs) |
+| AD49 | `BUDGET_MS` −60000 (already spent) on the first call. It answers at most one item, and `next.until` is a whole number no older than the items' second, never null with items unread. Following `next` with the budget restored adopts each item exactly once (Amendment 3.2) | integration (chained runs) |
+| AD50 | Bunny's z tags name WATCHED and `HEADERS.alsoWatched`, each watched by one entry of the owner's. By `item` it is `skipped not-watched`, with `detail` starting `watched-twice` and naming both header addresses. No node is made, no external source names it, and no entry is recorded (Amendment 3.3) | integration |
+| AD51 | The same Bunny is read by a `list` call over WATCHED, and by one over `alsoWatched`. Each time it is skipped the same way. Dutch, on WATCHED only, is adopted, which shows the list path ran. Nothing changes for Bunny (Amendment 3.3) | integration |
+| AD52 | Quoted Lop's d tag holds `"` and `\`. Its seeded external source is unlinked when the call reads it. The cypher fake's `meanwhile` links it at beagle's lock, which shows the path under the lock ran. The call is `skipped already-adopted`: no node, no entry, and the only link is the other adopt's (Amendment 3.4) | integration |
+| AD53 | The change line in adopt's declared result (`CHANGE`, which `/docs` serves) declares item, author, concept, path, tolerated, element, externalSource and reused. Every field the actual `item-adopted` changes carry is declared, on both paths (Amendment 3.5) | unit (schema) + integration |
+| CE4 | In `change-entry-fields.test.js`. `CHANGE` declares item, author, concept, element and externalSource as strings, tolerated as an array, and reused as a boolean, each with a description. `path` covers own-element and item, and only `change` is required (Amendment 3.5) | unit |
+| AD54 | The own relay refuses every connection (relayFake `connect: 'refuse'`). An `item` call and a `list` call are each refused 500 `failed`. The relay log shows the failed connect, and the whole graph is unchanged (Amendment 3.6, Deviation 8) | integration |
+| AD55 | The own relay never ends an item call's request (`noEose: [1]`, `REQUEST_MS` 300). The item is answered `failed`, with no change, and counted failed. The log shows the `no-eose`, and the graph is unchanged (Amendment 3.6) | integration |
+| AD56 | The own relay never ends a `list` call's first read. The call is refused 500 `failed`, and the graph is unchanged (Amendment 3.6) | integration |
+| AD57 | `PAGE` 2, four items at four seconds, and the second request goes unanswered (`noEose: [2]`). The first call's log shows the read that went unanswered, and the call stops with `next: { until }`. Each item it read is answered once and adopted. Following `next` with the relay answering adopts every item exactly once (Amendment 3.6) | integration (chained runs) |
+
 ## Edge cases
 
 - [x] **Concurrent calls** (AD43, AD44): two at once, plus the deterministic re-check under the lock. Before writing them I ran two `graph create-element` calls of one name sent `together` through the cypher fake: one answered created and the other already-exists. So the fake runs concurrent transactions one after another, and AD43 can tell a correct implementation from one with no re-check.
@@ -109,7 +131,8 @@ Their seed and fixtures are a new helper, `test/helpers/adoptGraph.js`, and the 
 - [x] **A refusal tolerate can't help** (AD21: no schema → failed).
 - [x] **Every set-up piece missing, alone and together** (AD33).
 - [ ] **Concept Graph API unavailable:** not applicable. Every suite runs over a fake graph, with no stack.
-- [ ] **The 40-second time budget:** not tested by time. AD32 stops a call by the item cap instead, which ends in the same `next.until`. The cypher fake's `slow` failure could drive the time cap if the Reviewer wants it.
+- [x] **The 40-second time budget** (review round 1): AD49 tests it without timing anything, by setting the budget already spent. AD48 covers the cap checked partway through a second, through `MAX_ITEMS`. A test that lets the budget run out in real time is not written, because it would be flaky (see Review round 1).
+- [x] **A second more crowded than `PAGE`** (AD45, AD46), **an item two watched headers name** (AD50, AD51), **a d tag holding `"` and `\`** (AD52), **the own relay refusing or not answering** (AD54–AD57).
 
 ## Existing suites
 
@@ -159,6 +182,7 @@ On this Mac, only through the wrapper, one suite per process:
 ```bash
 tmp/dlist-watchlist-4/safe-run.sh "$PWD" -e "require('./test/operations/graph/adopt.test.js').run()"
 tmp/dlist-watchlist-4/safe-run.sh "$PWD" -e "require('./test/operations/graph/adopt-agent-through-cli.test.js').run()"
+tmp/dlist-watchlist-4/safe-run.sh "$PWD" -e "require('./test/operations/change-entry-fields.test.js').run()"
 ```
 
 The whole gate is `npm test`. Never run it on this Mac (it writes to the agent-memory instance). In CI, read its result with `npm run gate:status`.
@@ -174,6 +198,38 @@ This was checked read-only on 2026-12-09, against the ADR's two Live preconditio
   - On david.tapestry.ninja today, AC5's live run would answer `rank-too-low` for Avi's items and `no-rank` (`no-assertion`) for Vinney's, until those Assistants reach rank 5 or more from the owner's point of view.
   - That is correct behaviour, but it doesn't demonstrate AC1 and AC2 live. XA1 stands in for that.
 - **The owner's rank provider is an outside provider:** its assertions aren't the instance's own, and they are read from the relay the Map names. So ADR Decision 6's outside-relay branch is the one his instance takes, unless those assertions reach his local strfry. AD8 and AD25 cover that branch.
+
+## Review round 1
+
+The review (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-watched-dlist.md`) asked for changes. The owner ruled on every finding in ADR Amendment 3 (2026-12-09), and these tests pin those rulings:
+
+| Amendment 3 | Finding | Tests |
+|---|---|---|
+| 1. A crowded second is read as import nostr reads one, and named in `crowded` | Blocking 1 | AD45, AD46, AD47, AD42 |
+| 2. The caps hold within a second | Non-blocking 1 | AD48, AD49 |
+| 3. Two watched headers: watched-twice on both paths | Non-blocking 2 | AD50, AD51 |
+| 4. The re-check under the lock matches the address as JSON escapes it | Non-blocking 5 | AD52 |
+| 5. `item-adopted`'s fields declared | Non-blocking 4 | AD53, CE4 |
+| 6. The own relay unreachable or not answering | Non-blocking 6 | AD54–AD57 |
+
+Non-blocking 3 (the wording of Deviation 1) and 7 (W1's edit, for the record) are text, not behaviour, so no test covers them.
+
+**Decisions made in writing these tests:**
+- **`crowded`'s convention is import nostr's** (`src/operations/catalog/import/nostr.js`). Its `ids` calls answer `crowded: null`, and its filter calls always answer a list, `[]` when nothing was crowded. So adopt's `item` call answers `null` and its `list` call answers a list. The entry's shape is import's too: `{ second, read, note }`.
+- **The kind split is the only split.** Amendment 3.1 names "split by kind" and nothing after it. Adopt's filter names no authors, so no author split applies. A part still full is crowded. AD46 is built to be crowded under that rule: three items of one kind against a `PAGE` of 2.
+- **The caps come through the rank fixture's `caps`**, as AD32 sets them on the declaration. The relay's own cap is left at 500.
+- **AD48 doesn't pin whether an `already-adopted` repeat counts toward `MAX_ITEMS`.** Read literally, Amendment 3.2 says the next call reads the stopped second again and answers an item already adopted as `already-adopted`. If those repeats count toward `MAX_ITEMS`, a second holding `MAX_ITEMS` or more items never finishes: call 2 answers the same repeats and stops at the same second. So AD48 limits only the items new to each call. It requires the calls to finish, and it leaves open how the Implementer gets there. The Implementer might not count repeats, or might not answer them. **This is a question for the owner,** to be settled as Amendment 3.2's own wording. It was raised in this phase's hand-off.
+- **AD49 tests `BUDGET_MS` without the clock.** It sets the budget at −60000 ms on the declaration, so every check finds the time already spent. That is deterministic. A test of the budget running out partway through a second would need real elapsed time, for example the cypher fake's `slow` against a budget a few hundred ms long. The set-up reads before the first item would also have to finish inside that budget, and CI runners vary about 1.9× in speed, so such a test would be flaky. Checking the cap partway through a second is AD48's job, through `MAX_ITEMS`, which Amendment 3.2 checks at the same point.
+
+**Tests that pass before the fix, and why they are still here:**
+- **AD49.** Today's code checks the budget before each second, so with the budget already spent it stops before the first item. That meets "at most one item". AD49 guards the bound once checks move to each item.
+- **AD54–AD57.** These pin behaviour that already exists (Deviation 8 and `adopt.js`'s handling of a non-answer) but that Non-blocking 6 found untested. Each checks that its failure path ran: the failed connect, or the `no-eose`, in the relay log.
+
+**Helpers changed** (`test/helpers/adoptGraph.js`, all additive; the existing 44 tests and XA1 still pass):
+- **`HEADERS.alsoWatched`** (`lagomorph-breed`), with a new own Watchlist entry, "lagomorphs", into `pet`.
+- **`EXTRA.bunny`**, tagged with WATCHED and `alsoWatched`.
+- **`EXTRA.quotedLop`**, whose d tag is `quoted-"lop"\back`, with an unlinked external source in the seed, `quotedLopSource`. `EXTRA` is kept out of `ITEMS`, `ALL_ITEMS` and `LIST_ITEMS`, so AD27's 15 items are unchanged.
+- **`runAdopt`** takes `ownRelay`, merged into the own relay's fixture entry (`connect`, `noEose`, …), and `timing` (`REQUEST_MS`, `CONNECT_MS`), both relayFake's existing modes. `relayFake.js` and `rankFake.js` are unchanged.
 
 ## Verification
 
@@ -219,7 +275,53 @@ Before writing the tests, I checked the fakes from scratch scripts in the sessio
 - the real `lookupNewest` over each rank variant;
 - the external CLI server with an admin's own key, the swapped TA and the relay fake.
 
+### Review round 1 (2026-12-09)
+
+Run at `4b798ab50` (the round-1 review commit). This phase's files and ADR Amendment 3 were uncommitted. Each suite ran on its own through `tmp/dlist-watchlist-4/safe-run.sh`. No `safebin:` line appeared.
+
+| Suite | Result | Why |
+|---|---|---|
+| `test/operations/graph/adopt.test.js` | 48 passed, **9 failed** | AD42, AD45–AD48 and AD50–AD53 fail on the missing behaviour. AD1–AD41, AD43 and AD44 still pass. AD49 and AD54–AD57 pass already (see Review round 1) |
+| `test/operations/graph/adopt-agent-through-cli.test.js` | 1 passed, 0 failed | XA1 still passes over the extended seed |
+| `test/operations/change-entry-fields.test.js` | 3 passed, **1 failed** | CE4: `CHANGE` declares none of item, author, element, externalSource, tolerated or reused |
+
+The failing lines, as printed:
+
+```
+  FAIL  AD42 [Decision 9, Amendment 3.1]: every answer validates against the declared result, which requires source, list, dryRun, counts, items, next and crowded, and each item's thirteen fields
+        the result requires counts, crowded, dryRun, items, list, next, source (Decision 9); got ["source","list","dryRun","counts","items","next"]
+  FAIL  AD45 [Amendment 3.1]: a second holding more items than PAGE (PAGE 3, four items in one second, two of each kind) is read again on its own, then split by kind, and every item is answered once; next null, crowded empty
+        AD45: 39999:2e90095a…1d67:split-a was never answered: an item the calls never read (ADR dlist-watchlist/0004 Amendment 3, items 1 and 2: never skipped in silence); answered 5 of 6
+  FAIL  AD46 [Amendment 3.1]: a second still full when split by kind (PAGE 2, three items of one kind in one second) is named in crowded as { second, read, note }; …
+        a list call answers crowded, a list (ADR dlist-watchlist/0004 Amendment 3, item 1: "Decision 9's answer gains crowded"); got undefined
+  FAIL  AD47 [Amendment 3.1, Decision 9]: crowded is null for an item call and [] for a list call where no second was crowded, …
+        the result declares crowded: a nullable array of { second, read, note }, as import nostr's (ADR dlist-watchlist/0004 Amendment 3, item 1); got {}
+  FAIL  AD48 [Amendment 3.2]: MAX_ITEMS (2) is checked before each item: …
+        the first call answers at most MAX_ITEMS items, though five share its first second (ADR dlist-watchlist/0004 Amendment 3, item 2: "checked before each item"); got 5
+  FAIL  AD50 [Amendment 3.3]: an item whose z tags name two headers the owner watches, each by one entry, asked for by item, …
+        by item: the detail names both headers, 39998:f758bfc8…35be:rabbit-breed and 39998:f758bfc8…35be:lagomorph-breed (ADR dlist-watchlist/0004 Amendment 3, item 3: "The detail names the headers"); got "watched-twice: the Watchlist entries \"beagles\" (…) and \"lagomorphs\" (…) both watch it, and which concept it goes to isn't guessed. Nothing changed."
+  FAIL  AD51 [Amendment 3.3]: the same item read by a list call over either watched header is skipped the same way, …
+        list WATCHED: skipped not-watched, no change (ADR dlist-watchlist/0004 Amendment 3, item 3); got {"outcome":"adopted","reason":null,"detail":null}
+  FAIL  AD52 [Amendment 3.4]: the re-check under the lock finds an external source naming an address whose d tag holds " and \, …
+        exactly one adopt takes the item: the other is already-adopted, found by the re-check under the lock with the address escaped as JSON escapes it (ADR dlist-watchlist/0004 Amendment 3, item 4); got {"outcome":"adopted","reason":null,"path":"own-element","reused":true,"externalSource":"3214d76d-…"}
+  FAIL  AD53 [Amendment 3.5]: the declared change line declares the item-adopted change's fields, …
+        the change line graph adopt's answer declares (src/operations/changes.js's CHANGE, which /docs serves) has no item, author, tolerated, element, externalSource, reused yet (ADR dlist-watchlist/0004 Amendment 3, item 5); …
+operations: graph adopt: 48 passed, 9 failed, 0 skipped
+
+  FAIL  CE4: CHANGE declares graph adopt's item-adopted fields: …
+        CHANGE has no `item` string field yet (ADR dlist-watchlist/0004 Amendment 3, item 5: declared in the change schema, so /docs describes them); …
+operations: the change entry's new fields: 3 passed, 1 failed, 0 skipped
+```
+
+Each failure is the reviewer's finding, reproduced:
+- **AD45** is the paging bug, the reviewer's probe in test form: one item of the second never read, and `next` null.
+- **AD52** shows today's narrowed re-check missing the escaped address. The item is adopted a second time, reusing the source.
+- **AD51** is the list path adopting an item two watched headers name.
+
 ## Open questions for the Implementer and Reviewer
+
+**Review round 1:** one question is open for the owner, on Amendment 3.2. Does an `already-adopted` repeat, answered again when a call resumes a stopped second, count toward `MAX_ITEMS`? If it does, a second holding `MAX_ITEMS` or more items never finishes. AD48 requires the calls to finish and doesn't pin how (see Review round 1).
+
 
 None open. Points 1 to 8 of the list the tests were written against are settled by ADR dlist-watchlist/0004 Amendment 1 (2026-12-09), which the tests pin:
 - AD25 expects `assertion-unreadable`;

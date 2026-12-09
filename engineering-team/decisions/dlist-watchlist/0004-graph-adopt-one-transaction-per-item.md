@@ -310,3 +310,25 @@ The owner ruled on 2026-12-09 that `graph adopt` keeps its name and its `run`, a
 - **Why the rule still holds in substance.** The rule makes every graph change go through the write path. `adopt`'s `run` only reads and loops. Each item's write still goes through `applyWrite` (Decision 7): one transaction, the guards, and its own change entry.
 - **How W1 holds it.** W1 names `adopt` in a list of exceptions. It checks that `adopt` declares `run` and no `apply`, and still fails any other graph write that declares `run`.
 - **The alternative not taken.** Renaming it `import adopt` would have avoided the exception. It would also have changed the story, the catalog row, the docs and the tests, and adopting writes the owner's own elements, which isn't an import.
+
+## Amendment 3 (Review round 1, 2026-12-09; the owner's rulings): a crowded second, the caps, and an item two watched headers name
+
+Review round 1 (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-watched-dlist.md`) found that a `list` call skipped the rest of a second holding more than `PAGE` items, and still answered `next: null`. The owner ruled on 2026-12-09 that every finding be fixed before the PR, and that an item two watched headers name is skipped on both paths.
+
+1. **A crowded second is read the way `import nostr` reads one** (`src/operations/catalog/import/nostr.js`, its sweep and judge):
+   - a full page's second is read again on its own (`since` = `until` = that second);
+   - if that read is full too, it is read again split by kind;
+   - a part still full is crowded.
+
+   **A crowded second is never skipped in silence.** Decision 9's answer gains `crowded`: `null` for an `item` call, and for a `list` call the seconds found too crowded to read whole, each as `{ second, read, note }`. The call then goes on past that second. Every item it did read is answered once.
+2. **The caps hold within a second.** `MAX_ITEMS` and `BUDGET_MS` are checked before each item. A call stopped partway through a second answers `next: { until: <that second> }`. The next call reads that second again, and an item already adopted is answered `already-adopted`. A call never runs past either cap by more than the item in hand.
+
+   **An item answered `already-adopted` doesn't count toward `MAX_ITEMS`.** It costs a lookup in the call's own map, with no rank read and no transaction. Without this rule, a second holding `MAX_ITEMS` or more items would never finish: each call would read that second again, answer the same repeats and stop at the same place. The Tester found this while writing AD48, and the Lead chose the fix. The owner ratifies it at the round-2 Review gate. The other fix, a cursor input (`after` an id within `until`'s second), was set aside because it adds an input.
+3. **An item whose z tags name two or more headers the owner watches is skipped `not-watched`, with `detail` `watched-twice`, on both paths.** This holds whether the item comes from an `item` call or a `list` call, since nothing says which concept it belongs to. The `detail` names the headers.
+4. **The re-check under the lock finds an address in the JSON as JSON writes it.** It matches on the address escaped as a JSON string (`JSON.stringify(address).slice(1, -1)`), so a d tag holding `"`, `\` or a control character is still found.
+5. **The `item-adopted` change's fields are declared** in the change schema (`src/operations/changes.js`): `item`, `author`, `concept`, `path`, `tolerated`, `element`, `externalSource` and `reused`. That way `/docs` describes them.
+6. **The own relay unreachable, or not answering, is tested:**
+   - a call whose connection to the relay fails is refused 500 `failed`, with nothing written;
+   - an `item` call whose request the relay doesn't answer answers that item `failed`, with nothing written;
+   - a `list` call whose first read isn't answered is refused 500 `failed`;
+   - a `list` call whose later read isn't answered stops with `next`.
