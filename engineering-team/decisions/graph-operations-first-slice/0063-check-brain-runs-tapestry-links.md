@@ -1,0 +1,97 @@
+# ADR 0063: `rules check-brain` runs the kept entry `tapestry-link-names-a-node`
+
+**Status:** Proposed
+**Date:** 2026-12-09
+**Story:** `engineering-team/stories/graph-operations-first-slice/63-check-brain-runs-tapestry-links.md`
+**Builds on:** ADR graph-rules/0002 (the two link forms, the rule, the parser), ADR graph-operations-first-slice/0057 (the folder, the command), 0058 (the cursor's version), 0059 (R1's items from the key's index, `key-shared`, the walk's `countLeftOut`), 0060 (the kept entries' scopes, a node's JSON as the writes keep it, `unreadable-json`)
+
+## Context
+
+1. **The rule.** `docs/GRAPH_RULES.md` section 9: every `tapestry:` link in the markdown of the instance's own nodes names a node in this graph other than a change entry or a tag, whatever the point of view. It is a graph rule about the instance's own nodes (design D4); links in other people's letters are left alone; a `nostr:` link isn't judged; a value held as an `lmdb:` pointer is read from the text it resolves to (ADR graph-rules/0002 Decision 6); markdown is read with a CommonMark parser (its Implementation notes). It only reports: `graph delete-node` leaves links dead, and a renderer shows one as its text (Decision 4).
+2. **The parser.** `src/lib/markdownLinks.js`'s `findLinks` (micromark 4) gives each inline link, image, autolink, definition and reference with its destination as written; a reference carries its definition's. Nothing in a code span or code block is a link. Export nostr's `rewriteLinks` treats a link as `tapestry:` when its destination starts with that text, in lower case, and turns it into an naddr only when the rest is a key in the graph's form (`_letters.js`'s `REF`, the same as `_enumerations.js`'s): anything else is dropped as "it isn't tapestry: and a tapestryKey".
+3. **Where markdown is.** No schema marks a markdown field (ADR graph-rules/0002 leaves `contentMediaType` to the rendering story), and the graph operations write text in many places: an element's fields in its section (`graph update-node --fields` and `--description`, `graph create-element`), a concept's description (`graph update-concept` and `create-concept` write it into the header's JSON, `conceptHeader.description`, and into a `description` tag, the same text), a set's description (`graph create-set`, its JSON and a `description` tag), a property's description (`graph add-property` and `update-property`, its JSON and a `description` tag, and the schema made from it). Export nostr rewrites every string of a letter.
+4. **Whose text.** `_nodes.js`'s `factsOf` says whose a node is: the instance's own when it is no person node, no placeholder, and its author is none or one of the instance's keys. `_memberships.js`'s `keptIn` says where a write keeps a node's sections: in the json tag of the instance's own non-firmware node, and beside every other node, in `tapestryOwnSections`, which `graph add-to-concept` writes and `graph update-node --fields` changes. Every reader of a node's JSON lays those sections over it (`_fields.js`'s `overlaySections`).
+5. **What changes each node's text.** `graph update-node` refuses a node another operation changes (`_elements.js`'s `changedElsewhere`, by the node's concepts and then its labels: a concept header or a core node, `graph update-concept`; a JSON schema, `graph set-schema`; a property, `graph update-property`; a set, not yet; a graph rule, the rulebook), a node no concept but word reaches (`not-an-element`), and, for a node kept beside, a section its letter or firmware's file holds; it changes the instance's own element's section in its json tag, and the section kept beside any other node. `graph update-concept` changes the description of a concept whose header's author is the instance's assistant and that isn't firmware's (`not-own-concept`, `firmware-concept`).
+6. **Few own nodes.** On an instance that imports letters, most nodes are other authors' letters, person nodes and tags. A read that lists only the instance's own nodes from the key's index, with the test in its `WHERE`, passes about `nodes × limit / own` entries for a page, and the whole index when the own nodes are few: the case ADR 0060's review found for its `LISTED` read. No index holds a node's author.
+
+## Options considered
+
+### For the items
+
+- **A. Every keyed node, by key** (chosen). Each read passes about a page of the index whatever the graph holds; other authors' nodes with nothing beside them are judged with nothing read. `judged` counts every node.
+- **B. Only the nodes that hold something to read**, filtered in the scan. `judged` counts what was read, but a page passes the whole index when own nodes are few (Context 6), and a read can't stop short of its page without ending the rule in the walk.
+- **C. B with a choice of reads**, as ADR 0060's `SIZES`. There is no second way to reach the own nodes: no index on the author, and they aren't under one concept.
+
+### For the fields
+
+- **Every string of the JSON** (chosen), as export nostr reads a letter. A link in any field is found, and the rule needs no list of fields that would go stale.
+- **The fields named markdown**: none is, today (Context 3).
+
+### For the findings
+
+- **One a node** (chosen): its message lists each field and its dead keys. The id hangs on the node and the code, so it holds while any dead link stays; a page holds one entry for a node with fifty dead links.
+- **One a dead link**: an id for each key and field, and a page filled by one node's links.
+
+## Decision
+
+Option A, every string, one finding a node, in `src/operations/brain-rules/tapestry-link-names-a-node.js`, which requires nothing of `src/operations/rules/` or `catalog/rules/`.
+
+### Decision 1. Items and scopes
+
+Over the graph: each `TapestryNode` whose key is text other than `''` and `'{}'`, tags and change entries aside, as R1 reads a key (ADR 0059 Decision 2), from the key's index past `after`, ordered by key and cut by `LIMIT`, `DISTINCT`, so a key two nodes share is one item. Over a concept: its header and the nodes its class thread reaches by `HAS_ELEMENT`, `IS_A_SUPERSET_OF` at most 12 sets down (R1's depth), each once, read down from the header. Over a node: that node, with no read. `canRun` answers null for the three.
+
+### Decision 2. The instance's own markdown in a node
+
+For a node of the instance's own by `factsOf` (firmware's own included, since the assistant is their author): its JSON, read as story 60 reads one (its json tag, an `lmdb:` reference resolved, two that differ not guessed between, an object), with the sections kept beside it laid over. For any other node, another author's letter, a person node or a placeholder: the sections kept beside it alone, which this instance wrote; its letter is left alone. Such a node isn't counted in `notJudged`: the rulebook leaves it out of the rule, and counting it would keep `complete` false on every instance that imports a letter. The judging read gives each node's labels, author, `created_at` and sections kept beside it; `factsOf` decides on that row, the same test the writes make, and a second read fetches the json tags of the nodes it calls the instance's own, so another author's letter is never read.
+
+Each string value of that JSON, at any depth, is read as markdown. A string whose whole value starts with `lmdb:` is read from what the store holds for it (`tapestry-resolve.js`), and each string of that, once: a stored value that is itself `lmdb:` is text. A field is named by its path, `dog.description` or `dog.links.0`; a field whose first key is a section kept beside the node is marked so. Only a string that holds `tapestry:` is parsed. A concept's description is read from `conceptHeader.description` in its header's JSON; the `description` tag a header, a set or a property carries beside the same text isn't read, so one link isn't reported twice. A tag that differs from its JSON is missed.
+
+### Decision 3. Links and dead keys
+
+A link is each entry `findLinks` gives whose destination, as written, starts with `tapestry:`, as export nostr's rewrite reads one: `TAPESTRY:` and a destination written with an entity or an escape aren't judged. A reference repeats its definition's destination, so each key is named once a field. The rest of the destination is the key. A key that isn't in the graph's form (`REF`, 8-4-4-4-12 hexadecimal in lower case) names no node, with no read: a key in upper case, a name, an address, `tapestry:` alone, a key with a fragment. A key in that form is looked up in one read a chunk of 1,000, `UNWIND` on `TapestryNode {tapestryKey}`, change entries and tags aside; with no row it is dead. Neither the node's author nor the owner's point of view counts. A key two nodes share names a node: which one is R0's question.
+
+### Decision 4. The finding
+
+`dead-link`, about `{ kind: node, key }`, `node` the node as the read conventions answer it, `key` null, `fix` null. Its message: `The node "<name>" (<address>), labels <labels>, has <n> tapestry: links that name no node of this graph: <field> links to tapestry:<key> and tapestry:<key>; <field> (this instance's section kept beside it) links to tapestry:<key>, which isn't a tapestryKey. …` At most 20 links are named, and the rest counted (`and 3 more`), so one node's text can't fill a page.
+
+### Decision 5. The way on
+
+`choice.why`: `rules check-brain` only reports, and which node a link means, or whether it stays a link, is the owner's to say. `choice.wayOn` is one sentence for the links in the node's JSON and one for those in a section kept beside it, each chosen by the first that fits, then a last sentence: point each link at a node that exists (`graph resolve` gives a node's key from its name), or make it plain text. For the node, the two reads `graph update-node` makes of a node's concepts (`_fields.js`'s `conceptsOfNodes`, then `_concepts.js`'s `headersByKey`), for the nodes with a finding only, then `changedElsewhere`, so the way on and `graph update-node`'s refusal are one reading:
+
+- links in its JSON, one of firmware's own nodes: no graph operation changes what firmware's file holds; installing the firmware again (`lifecycle seed-firmware`) writes it as its file says;
+- a node another operation changes: a concept header (`graph update-concept --description` changes `conceptHeader.description`, for a concept whose header's author is the assistant; `graph update-node` refuses it, `made-elsewhere`); a concept's other core nodes (`graph update-concept` changes only the names they take from it); a JSON schema (`graph update-property --description` changes a property's description in it, `graph set-schema` the schema whole); a property (`graph update-property --description`); a set or superset (no graph operation changes a set's text yet); a graph rule (the rulebook). This sentence covers a section kept beside such a node too, since `graph update-node` refuses the node before it reads a section;
+- links in its JSON, a node of the instance's own that no concept but word reaches: `graph update-node` refuses it (`not-an-element`), and `graph add-to-concept` makes it an element first;
+- links in its JSON, the instance's own element: `graph update-node --fields` changes a field of the section of one of its concepts, with `--concept` when it has more than one; its word block changes only with its name;
+- links in a section kept beside the node, whatever the node: `graph update-node --fields`, with `--concept` the section's concept, changes that section.
+
+### Decision 6. Counts
+
+`key-shared`, from the judging read: two rows for a key. `unreadable-json`: a node of the instance's own whose json tags differ, whose json tag doesn't parse, isn't an object, or is an `lmdb:` reference the store has no entry for or that throws; sections kept beside any node that aren't JSON of an object; a string of the JSON, `lmdb:<key>`, the store has no entry for or throws on. Such a node gets no finding, as in story 60. `countLeftOut`, over the graph only, `no-key`: each node, tags and change entries aside, that the scan can't list (no `TapestryNode`, or a key that isn't text other than `''` and `'{}'`) and that holds something the rule would read: the instance's own by the same test with a json tag, or any node with sections kept beside it. One read, once a check. A node with no json tag and nothing beside it holds no markdown: it is judged, and isn't `no-json`.
+
+### Decision 7. Cost
+
+Each page: the scan (about a page of the index, tags and change entries passed over); the judging read (the page's nodes); the json tags of the instance's own among them; the lookups, 1,000 keys a read; and, when a finding is made, `graph update-node`'s two reads of those nodes' concepts. No read but the last takes more than a page's worth of the graph. That one walks up each node's class threads path by path, as `graph update-node` does, at any depth: on a ladder of sets two wide and twelve deep it would read 4,096 paths for each node with a finding (ledger `2026-12-09-r3-r5-reads-walk-every-path`). It runs for the nodes with a finding alone. The `no-key` count reads every node once a check, as R1's does.
+
+### Decision 8. The cursor
+
+`CURSOR_VERSION` goes to `brain-rules-7`.
+
+### Decision 9. The rulebook's entry
+
+`docs/GRAPH_RULES.md` says of this rule "Enforced by: nothing yet. `rules check` (A10.31) will." and its status is proposed. Nothing in `src/operations/rules/` holds it, and `src/firmware/graph-rules.js` reads that line beside the rule files. The file is left as it is; its lines for this rule change when the old rulebook is taken out and `rules check-brain` takes its place.
+
+## Consequences
+
+- `rules check-brain` runs thirteen rules: R0 to R9 and the three kept entries. R10 and R11 answer `not-built`.
+- `judged` counts every keyed node for this rule, other authors' letters among them. Over a large graph the rule takes about one call for each 20,000 nodes (Measured).
+- Every string is read as markdown, so a `[x](tapestry:…)` in a name or a slug is judged too; a marker for markdown fields, when it comes, can narrow it.
+- A link in a `description` tag that differs from the JSON's description is missed (Decision 2).
+- A destination written with an entity or an escape, or `TAPESTRY:`, isn't judged, as export nostr doesn't rewrite one.
+- The way on reads a node's concepts as `graph update-node` does, path by path; it is read only for the nodes with a finding, and costs what that refusal's read costs.
+- Over a concept the items go 12 sets down, as R1 reads a class thread; the way on, as `graph update-node`, reads at any depth.
+- The `no-key` count reads every node once a check.
+- The rulebook's "Enforced by" line for the rule stays out of date until the old rulebook is taken out (Decision 9).
+
+## Measured
+
+To come.

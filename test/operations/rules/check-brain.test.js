@@ -10,6 +10,8 @@
  *   R4-R9: engineering-team/stories/graph-operations-first-slice/62-check-brain-runs-r4-r7-r9.md, ADR 0062, and its test plan
  *   Kept:  engineering-team/stories/graph-operations-first-slice/60-check-brain-runs-two-kept-entries.md, ADR 0060, and its
  *          test plan
+ *   Links: engineering-team/stories/graph-operations-first-slice/63-check-brain-runs-tapestry-links.md, ADR 0063, and its
+ *          test plan
  *
  * Stack-free. The operation runs in this process through callOperation, with src/operations/graph.js's read replaced
  * by test/helpers/cypherEngine.js over a graph built here; SHOW CONSTRAINTS, which the engine doesn't run, answers the
@@ -19,7 +21,7 @@
  * no set on any concept's class thread.
  *
  *   CB1  the registry: 15 rules, in order, each with its id, name and sentence
- *   CB2  over the whole graph it runs R0 to R9 and two kept entries, and names the other 3 not-built, in order;
+ *   CB2  over the whole graph it runs R0 to R9 and the three kept entries, and names R10 and R11 not-built, in order;
  *        complete is false;
  *        the walk is given the list's order
  *   CB3  R0 on a clean graph finds nothing
@@ -34,7 +36,7 @@
  *   CB9  a concept's or a node's scope: the firmware's rules built can't run there, and say why
  *   CB10 rules names some: the rest are not-asked; naming one not built runs nothing; an unknown name is refused
  *   CB11 the cursor: pages give one call's findings and counts; read by read inside a call too, a full read followed
- *        by one more; its fingerprint; a place changed by hand, a cursor from before R4, R7 and R9 were built, another rules list's
+ *        by one more; its fingerprint; a place changed by hand, a cursor from before tapestry-link-names-a-node was built, another rules list's
  *        cursor and text that isn't one are refused; the same rules named in another order carry on
  *   CB12 the walk keeps the order it is given; with none, the order it had
  *   CB13 the old rulebook doesn't see the new folder, the new folder doesn't require it, and rules check doesn't know
@@ -109,6 +111,12 @@
  *        the instance's own
  *   CB59 R4 and R7 can't run without κ, ρ or ν; R9's gate, no-set-concept, and its cannot-run; behind canRun, no-address
  *   CB60 a diamond ladder of sets: the same findings as a chain, and the sets above each node read once
+ *   CB61 tapestry-link-names-a-node: every keyed node by key over the graph, in pages and read by read; a concept's
+ *        header and elements, 12 sets down; a node with no read
+ *   CB62 what it reads (the instance's own JSON, the sections kept beside any node, lmdb: values) and what is dead
+ *   CB63 its finding: one a node, its id, its message, 20 links named, and the way on of each kind of node
+ *   CB64 key-shared, unreadable-json, and no-key once a check for the nodes it can't list that hold text
+ *   CB65 its reads stay bounded: no link, no lookup; 1,000 keys a lookup; concepts read for a finding only
  */
 
 const crypto = require('crypto');
@@ -161,11 +169,11 @@ const SAYS = [
   'Each value of an enumerated property names an element of the set that enumerates it.',
   'A node\'s wordTypes hold the key of each concept whose class thread reaches it.',
 ];
-const BUILT = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
+const BUILT = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
 /** The firmware's rules built, which judge the whole graph only. */
 const FIRMWARE_BUILT = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9'];
 /** The kept entries built, which run over any scope. */
-const KEPT_BUILT = ['enumerated-value-allowed', 'word-types-hold-concept-keys'];
+const KEPT_BUILT = ['tapestry-link-names-a-node', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
 const UNBUILT = NAMES.filter((n) => !BUILT.includes(n));
 
 /** The uniqueness rule lifecycle migrate's tapestry-keys makes, as SHOW CONSTRAINTS answers it. */
@@ -281,10 +289,10 @@ test('CB1: the registry holds the 15 rules, in order, each with its id, name and
     assert(typeof r.canRun === 'function', `${r.name} has canRun`);
     assert(r.rule === null || (r.rule.name === r.name && typeof r.rule.scan === 'function' && typeof r.rule.violations === 'function' && typeof r.rule.subjectOf === 'function'), `${r.name}: a rule the walk can run, named for it, or null`);
   }
-  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0 to R9 and the two kept entries alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
+  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0 to R9 and the three kept entries alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
 });
 
-test('CB2: over the whole graph it runs R0 to R9 and two kept entries, names the other 3 not-built in order, and isn\'t complete', async () => {
+test('CB2: over the whole graph it runs R0 to R9 and the three kept entries, names R10 and R11 not-built in order, and isn\'t complete', async () => {
   const walker = X();
   const realWalk = walker.walk;
   let order;
@@ -301,8 +309,9 @@ test('CB2: over the whole graph it runs R0 to R9 and two kept entries, names the
   // The walk's own order would put r10 before r9, from the old rulebook's files; the command passes the list's.
   const standIns = ['r9', 'r10'].map((name) => ({ name }));
   assert(typeof order === 'function' && show(order(standIns).map((r) => r.name)) === show(['r9', 'r10']), `the walk is given the list's order; got ${show(order && order(standIns).map((r) => r.name))}`);
-  assert(show(d.rules) === show(BUILT), `it ran r0 to r9, enumerated-value-allowed and word-types-hold-concept-keys; got ${show(d.rules)}`);
-  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `the 3 others, in order, not-built; got ${show(d.notRun)}`);
+  assert(show(d.rules) === show(BUILT), `it ran r0 to r9 and the three kept entries; got ${show(d.rules)}`);
+  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `r10 and r11, in order, not-built; got ${show(d.notRun)}`);
+  assert(show(d.notRun.map((x) => x.name)) === show(['r10', 'r11']), `notRun names r10 and r11 alone; got ${show(d.notRun)}`);
   assert(d.complete === false && d.cursor === null && d.stopped === null, `not complete, with no cursor; got ${show([d.complete, d.cursor, d.stopped])}`);
   assert(show(d.scope) === show({ kind: 'graph' }) && Array.isArray(d.notJudged) && d.notJudged.every((n) => n.rule === 'word-types-hold-concept-keys' && n.why === 'no-json'), `its scope, and notJudged only the nodes word-types finds no json on; got ${show([d.scope, d.notJudged])}`);
 });
@@ -491,15 +500,15 @@ test('CB18: R8 finds ρ where the graph operations\' firmwareUuid says it is', a
   }
 });
 
-test('CB9: over a concept or a node, R0, R1, R2 and R8 can\'t run, and say why; the two kept entries run', async () => {
+test('CB9: over a concept or a node, the firmware\'s rules can\'t run, and say why; the three kept entries run', async () => {
   const t = toy();
   const header = t.s.nodes.find((n) => n.props.uuid === HANDLE).props.tapestryKey;
   const node = t.s.nodes.find((n) => n.props.uuid === `39999:${TA}:class_thread_propagation`).props.tapestryKey;
   for (const scope of [header, node]) {
     const d = ok(await call(t.s, { scope }), scope);
-    assert(show(d.rules) === show(KEPT_BUILT) && d.violations.length === 0, `the two kept entries ran, and found nothing; got ${show([d.rules, d.violations])}`);
+    assert(show(d.rules) === show(KEPT_BUILT) && d.violations.length === 0, `the three kept entries ran, and found nothing; got ${show([d.rules, d.violations])}`);
     for (const n of FIRMWARE_BUILT) assert(/^cannot-run: .*whole graph/.test(whyOf(d)[n]), `${n} says it judges the whole graph; got ${show(whyOf(d)[n])}`);
-    assert(d.notRun.length === 13 && d.complete === false, `the 13 others in notRun; got ${d.notRun.length}`);
+    assert(d.notRun.length === 12 && d.complete === false, `the 12 others in notRun; got ${d.notRun.length}`);
   }
 });
 
@@ -508,8 +517,8 @@ test('CB10: rules names some; the rest are not-asked; one not built runs nothing
   const one = ok(await call(s, { scope: 'graph', rules: 'r8' }), 'r8 alone');
   assert(show(one.rules) === show(['r8']) && whyOf(one).r0 === 'not-asked' && whyOf(one).r10 === 'not-built', `r0 not-asked, r10 not-built; got ${show(one.notRun)}`);
   assert(show(one.notRun.map((x) => x.name)) === show(NAMES.filter((n) => n !== 'r8')), 'notRun keeps the registry\'s order');
-  const unbuilt = ok(await call(s, { scope: 'graph', rules: ['r10', 'tapestry-link-names-a-node'] }), 'two not built');
-  assert(unbuilt.rules.length === 0 && whyOf(unbuilt).r10 === 'not-built' && whyOf(unbuilt)['tapestry-link-names-a-node'] === 'not-built' && whyOf(unbuilt).r0 === 'not-asked' && whyOf(unbuilt)['word-types-hold-concept-keys'] === 'not-asked', `nothing ran; got ${show(unbuilt.notRun)}`);
+  const unbuilt = ok(await call(s, { scope: 'graph', rules: ['r10', 'r11'] }), 'two not built');
+  assert(unbuilt.rules.length === 0 && whyOf(unbuilt).r10 === 'not-built' && whyOf(unbuilt).r11 === 'not-built' && whyOf(unbuilt)['tapestry-link-names-a-node'] === 'not-asked' && whyOf(unbuilt).r0 === 'not-asked' && whyOf(unbuilt)['word-types-hold-concept-keys'] === 'not-asked', `nothing ran; got ${show(unbuilt.notRun)}`);
   const bad = await call(s, { scope: 'graph', rules: ['r0', 'r12'] });
   assert(bad.status === 400 && bad.body.code === 'unknown-rule' && /r12/.test(bad.body.error) && /r0, r1, r2/.test(bad.body.error), `unknown-rule naming it and the rules; got ${bad.status} ${show(bad.body)}`);
   const old = await call(s, { scope: 'graph', rules: 'set-has-a-parent' });
@@ -554,10 +563,10 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   // The cursor's fingerprint: the version, the scope and the names asked for.
   const decoded = JSON.parse(Buffer.from(first.cursor, 'base64url').toString('utf8'));
   const reads = require(path.join(ROOT, 'src/operations/reads'));
-  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-6', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
-  // A cursor made before R1, R2, the kept entries, R3, R5 and R6, or R4, R7 and R9 were built, whose place is past R2's, is refused:
+  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-7', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
+  // A cursor made before R1, R2, the kept entries, R3, R5 and R6, R4, R7 and R9, or tapestry-link-names-a-node were built, whose place is past R2's, is refused:
   // carried on, a rule built since would never run.
-  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4', 'brain-rules-5']) {
+  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4', 'brain-rules-5', 'brain-rules-6']) {
     const before = Buffer.from(JSON.stringify([decoded[0], reads.scopeOf([version, 'graph', NAMES]), { ...decoded[2], at: ['r2', null, null] }])).toString('base64url');
     const old = await call(t.s, { scope: 'graph', limit: '2', cursor: before }, { constraints });
     assert(old.status === 400 && old.body.code === 'invalid-cursor', `a cursor of ${version} is refused; got ${old.status} ${show(old.body).slice(0, 300)}`);
@@ -627,6 +636,8 @@ test('CB13: the old rulebook doesn\'t see the new folder, and rules check doesn\
   const toy = enumToy();
   const toyBad = toy.bot('bad', { project: 'Loom' }).props.tapestryKey;
   toy.bot('good', { project: ref(toy.loom) });
+  // A dead link, which tapestry-link-names-a-node finds; its project is allowed.
+  toy.bot('linked', { project: ref(toy.loom), notes: '[gone](tapestry:00000000-0000-4000-8000-0000000000aa)' });
   const toyFile = path.join(runDir, 'graph.json');
   G.writeState(toyFile, toy.s);
   const script = path.join(runDir, 'run-rules.js');
@@ -664,9 +675,10 @@ const read = async (q, p) => (/^\\s*SHOW\\s+CONSTRAINTS\\b/i.test(q) ? [] : E.ru
     assert(got && show(got.ran) === show(names), `${label}: the rules ran in a fresh process; got ${show(got)} ${String(child.stderr).slice(-400)}`);
     return got;
   };
-  const others = runOf(['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'enumerated-value-allowed'], 'others');
+  const others = runOf(['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'tapestry-link-names-a-node', 'enumerated-value-allowed'], 'others');
   assert(others.found['enumerated-value-allowed'] === 1, `enumerated-value-allowed reached its finding, the bad value; got ${show(others.found)}`);
-  assert(show(others.old) === '[]', `running R0 to R9 and enumerated-value-allowed loads nothing of the old rulebook or of catalog/rules/; got ${show(others.old)}`);
+  assert(others.found['tapestry-link-names-a-node'] === 1, `tapestry-link-names-a-node reached its finding, the dead link; got ${show(others.found)}`);
+  assert(show(others.old) === '[]', `running R0 to R9, tapestry-link-names-a-node and enumerated-value-allowed loads nothing of the old rulebook or of catalog/rules/; got ${show(others.old)}`);
   const wordTypes = runOf(['word-types-hold-concept-keys'], 'word-types');
   assert(show(wordTypes.old) === show(['rules/index.js', 'rules/word-types-hold-concept-keys.js']), `running word-types loads, of the old rulebook, its rule and that rule's rules/index.js alone, and nothing of catalog/rules/; got ${show(wordTypes.old)}`);
   const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
@@ -701,13 +713,13 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', 'tapestry-link-names-a-node', 'dead-link', 'thirteen']) assert(text.includes(w), `the description says ${w}`);
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
-  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
+  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
   assert(/At a glance \(67 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 67, and 4 rules operations');
 });
 
@@ -2960,6 +2972,294 @@ test('CB60: a diamond ladder of sets: the same findings as a chain, and the sets
   const UP = /<-\[:HAS_ELEMENT\]-\(\)<-\[:IS_A_SUPERSET_OF\*0\.\.12\]-\(\)<-\[:IS_THE_CONCEPT_FOR\]-|EXISTS \{ MATCH \(n\)<-\[:IS_A_SUPERSET_OF\*0\.\.12\]-\(\)<-\[:IS_THE_CONCEPT_FOR\]-\(\) \}/;
   assert(judging.length >= 6 && !judging.some((q) => UP.test(q)), `no up-walk in ${judging.length} judging reads`);
   assert(judging.filter((q) => /collect\(DISTINCT a\) AS thread/.test(q)).length >= 3, 'the sorts read, for each rule, collects the sets once');
+});
+
+// ── tapestry-link-names-a-node (story 63) ──
+
+const TL = 'tapestry-link-names-a-node';
+const linkRule = () => keptRule(TL);
+/** A key in the graph's form that no node holds, numbered. */
+const nobody = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const md = (k) => `see [this](tapestry:${k})`;
+
+/**
+ * A graph for the links: kettle, a concept of the instance's own with a superset and a set below it, and its header's
+ * JSON. node(name, json, more) makes a node, an element of kettle's superset (more.holder: another holder, or null for
+ * none), with a json tag holding `json` (more.tags: several, or none) and, with more.beside, sections kept beside it;
+ * more.author, more.labels, more.address and more.noLetter set who it is. live is an element of kettle's own with no link.
+ */
+function linkToy() {
+  const s = G.emptyState();
+  const h = handOf(s);
+  const add = (labels, props) => h.add(labels, { tapestryKey: key(), created_at: 1796400000, ...props });
+  const tag = (n, value) => h.link(n, 'HAS_TAG', add(['NostrEventTag', 'TapestryNode'], { uuid: key(), type: 'json', value: typeof value === 'string' ? value : JSON.stringify(value) }));
+  const header = add(['ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:kettle`, name: 'kettle', pubkey: TA });
+  const superset = add(['ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:kettle-superset`, name: 'kettles', pubkey: TA });
+  h.link(header, 'IS_THE_CONCEPT_FOR', superset);
+  const set = add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:steel-kettles`, name: 'steel kettles', pubkey: TA });
+  h.link(superset, 'IS_A_SUPERSET_OF', set);
+  const headerJson = (description) => ({ conceptHeader: { description, oNames: { singular: 'kettle', plural: 'kettles' }, oKeys: { singular: 'kettle', plural: 'kettles' } } });
+  tag(header, headerJson('A kettle boils water.'));
+  const node = (name, json, { author = TA, labels = ['ListItem'], address = `39999:${author}:${name.toLowerCase()}`, beside, holder = superset, tags, noLetter = false, props = {} } = {}) => {
+    const n = add([...labels, 'TapestryNode'], { uuid: address, name, pubkey: author, ...(beside ? { tapestryOwnSections: typeof beside === 'string' ? beside : JSON.stringify(beside) } : {}), ...props });
+    if (noLetter) delete n.props.created_at;
+    for (const v of tags || (json === undefined ? [] : [json])) tag(n, v);
+    if (holder) h.link(holder, 'HAS_ELEMENT', n);
+    return n;
+  };
+  const live = node('live', { word: { slug: 'live', wordTypes: ['word', 'kettle'] }, kettle: { name: 'live' } });
+  return { s, h, add, tag, header, superset, set, headerJson, node, live };
+}
+/** An element's JSON, its kettle section holding `kettle`. */
+const kettleJson = (name, kettle) => ({ word: { slug: name, wordTypes: ['word', 'kettle'] }, kettle: { name, ...kettle } });
+const deadOf = (d) => Object.fromEntries(of(d, TL).map((v) => [v.node && v.node.name, v]));
+/** The store's get, given entries by key, while `fn` runs; a key mapped to an Error throws it. */
+async function withStore(entries, fn) {
+  const store = require(path.join(ROOT, 'src/lib/tapestry-store'));
+  const before = store.get;
+  store.get = (k) => {
+    if (!Object.prototype.hasOwnProperty.call(entries, k)) return undefined;
+    if (entries[k] instanceof Error) throw entries[k];
+    return { updatedAt: 1, data: entries[k] };
+  };
+  try { return await fn(); } finally { store.get = before; }
+}
+
+test('CB61: tapestry-link-names-a-node lists every keyed node by key over the graph, a concept\'s header and elements, and a node with no read', async () => {
+  const t = linkToy();
+  t.node('plain', kettleJson('plain', {}));
+  t.node('inSet', kettleJson('inSet', {}), { holder: t.set });
+  t.add(['ListItem'], { name: 'unlabelled' });
+  t.add(['ListItem', 'TapestryNode'], { tapestryKey: '', name: 'blank' });
+  t.add(['ListItem', 'TapestryNode'], { tapestryKey: '{}', name: 'braces' });
+  t.add(['GraphChange', 'TapestryNode'], { at: 1 });
+  // Thirteen sets down from the superset: the node there is past the class thread's bound.
+  let below = t.set;
+  for (let i = 0; i < 12; i++) { const next = t.add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:deep-${i}`, name: `deep ${i}` }); t.h.link(below, 'IS_A_SUPERSET_OF', next); below = next; }
+  const deep = t.node('deep', kettleJson('deep', {}), { holder: below });
+  const want = t.s.nodes.filter((n) => n.labels.includes('TapestryNode') && !n.labels.includes('NostrEventTag') && !n.labels.includes('GraphChange') && typeof n.props.tapestryKey === 'string' && n.props.tapestryKey && n.props.tapestryKey !== '{}').map((n) => n.props.tapestryKey).sort(byText);
+  const read = readerOf(t.s);
+  const items = await linkRule().scan(read, { kind: 'graph' });
+  assert(show(items.map((i) => i.node)) === show(want), `every keyed TapestryNode but tags and change entries, by key; got ${items.length} of ${want.length}`);
+  const one = ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'one call');
+  assert(one.judged === want.length && one.violations.length === 0, `each judged, nothing found; got ${show([one.judged, one.violations.length])}`);
+  const paged = await pages(t.s, { scope: 'graph', rules: TL, limit: '1' });
+  assert(paged[paged.length - 1].judged === want.length, 'pages of 1 judge the same');
+  const small = await X().walk(readerOf(t.s), { kind: 'graph' }, [linkRule()], { limit: 200, bounds: { read: 1, items: 1000, ms: 60000 }, order: (rs) => rs });
+  assert(small.judged === want.length && small.next === null, `one key a read; got ${show([small.judged, small.stopped])}`);
+  // The scan alone, from a key: past it, and from it when inclusive; its read from the key's index, cut by LIMIT.
+  const page = await linkRule().scan(read, { kind: 'graph' }, { after: want[2], limit: 3, inclusive: false });
+  assert(show(page.map((i) => i.node)) === show(want.slice(3, 6)), `past a key; got ${show(page)}`);
+  const from = await linkRule().scan(read, { kind: 'graph' }, { after: want[2], limit: 3, inclusive: true });
+  assert(show(from.map((i) => i.node)) === show(want.slice(2, 5)), `from a key; got ${show(from)}`);
+  const q = String(read.sent[read.sent.length - 1]).replace(/\s+/g, ' ').trim();
+  assert(/^MATCH \(n:TapestryNode\) WHERE n\.tapestryKey >= \$after/.test(q) && / ORDER BY key LIMIT 3$/.test(q), `from the key's index, cut by LIMIT; got ${q}`);
+  // Over the concept: its header and the nodes its superset and the sets below it hold by HAS_ELEMENT, 12 sets down.
+  const inConcept = (await linkRule().scan(read, { kind: 'concept', key: t.header.props.tapestryKey })).map((i) => i.node);
+  const held = t.s.rels.filter((r) => r.type === 'HAS_ELEMENT').map((r) => t.s.nodes.find((n) => n.eid === r.to).props.tapestryKey).filter((k) => k !== deep.props.tapestryKey);
+  assert(show(inConcept) === show([t.header.props.tapestryKey, ...held].sort(byText)) && !inConcept.includes(deep.props.tapestryKey), `the header and its elements, not the one 13 sets down; got ${show(inConcept)}`);
+  const before = read.sent.length;
+  const alone = await linkRule().scan(read, { kind: 'node', key: deep.props.tapestryKey });
+  assert(show(alone) === show([{ node: deep.props.tapestryKey }]) && read.sent.length === before, 'a node, with no read');
+  for (const scope of [{ kind: 'graph' }, { kind: 'concept', key: 'k' }, { kind: 'node', key: 'k' }]) assert(await linkRule().canRun(read, scope) === null, `it runs over ${scope.kind}`);
+});
+
+test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and the sections kept beside any node; what a link is, and what is dead', async () => {
+  const t = linkToy();
+  const other = 'cc'.repeat(32);
+  const theirs = t.node('theirs', kettleJson('theirs', {}), { author: other });
+  const tagged = t.add(['NostrEventTag', 'TapestryNode'], { type: 'name', value: 'x' });
+  const change = t.add(['GraphChange', 'TapestryNode'], { at: 1 });
+  const unlabelled = t.add(['ListItem'], { name: 'unlabelled', tapestryKey: key() });
+  const sharedKey = key();
+  t.add(['ListItem', 'TapestryNode'], { tapestryKey: sharedKey, name: 'twin a' });
+  t.add(['ListItem', 'TapestryNode'], { tapestryKey: sharedKey, name: 'twin b' });
+  const liveKey = t.live.props.tapestryKey;
+  const [fw] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  assert(require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js')).isFirmwareNode(fw), 'setup: one of firmware\'s elements');
+  const n = (name, kettle, more) => t.node(name, kettleJson(name, kettle), more);
+  // What is dead.
+  n('missing', { notes: md(nobody(1)) });
+  n('tagOnly', { notes: md(tagged.props.tapestryKey) });
+  n('changeOnly', { notes: md(change.props.tapestryKey) });
+  n('unlabelledOnly', { notes: md(unlabelled.props.tapestryKey) });
+  n('upper', { notes: md(liveKey.toUpperCase()) });
+  n('bareWord', { notes: '[a](tapestry:kettle)' });
+  n('empty', { notes: '[a](tapestry:)' });
+  n('fragment', { notes: `[a](tapestry:${liveKey}#top)` });
+  // What isn't: a live key, another author's node, a key two nodes share, a node that doesn't count from the owner's
+  // point of view.
+  n('live2', { notes: md(liveKey) });
+  n('toTheirs', { notes: md(theirs.props.tapestryKey) });
+  n('toShared', { notes: md(sharedKey) });
+  const peer = 'ab'.repeat(32);
+  t.add(['NostrUser'], { pubkey: peer, influence: 0.01 });
+  n('toUncounted', { notes: md(t.node('uncounted', kettleJson('uncounted', {}), { author: peer }).props.tapestryKey) });
+  // The forms of a link, and what isn't one.
+  n('image', { notes: `![a kettle](tapestry:${nobody(2)})` });
+  n('autolink', { notes: `<tapestry:${nobody(3)}>` });
+  n('reference', { notes: `[one][r] and [two][r]\n\n[r]: tapestry:${nobody(4)}` });
+  n('code', { notes: `\`[a](tapestry:${nobody(5)})\`\n\n\`\`\`\n[b](tapestry:${nobody(5)})\n\`\`\`` });
+  n('capital', { notes: `[a](TAPESTRY:${nobody(6)})` });
+  n('nostr', { notes: '[a](nostr:npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq)' });
+  n('nested', { parts: { lid: ['plain', md(nobody(7))] } });
+  // Whose markdown is read.
+  n('ownBeside', {}, { beside: { kettle: { name: 'ownBeside', notes: md(nobody(8)) } } });
+  n('theirLetter', { notes: md(nobody(9)) }, { author: other });
+  n('theirBeside', { notes: md(nobody(10)) }, { author: other, beside: { kettle: { notes: md(nobody(11)) } } });
+  n('person', { notes: md(nobody(12)) }, { labels: ['NostrUser'], beside: { kettle: { notes: md(nobody(13)) } } });
+  n('placeholder', { notes: md(nobody(14)) }, { labels: ['NostrEvent'], noLetter: true, beside: { kettle: { notes: md(nobody(15)) } } });
+  n('firmware', { notes: md(nobody(16)) }, { address: fw });
+  // An lmdb: json tag, and lmdb: strings inside the JSON: one text, one an object.
+  t.node('storedTag', undefined, { tags: ['lmdb:stored-tag'] });
+  n('storedText', { notes: 'lmdb:stored-text' });
+  n('storedObject', { notes: 'lmdb:stored-object' });
+  // The header's description, in its JSON and in its description tag.
+  const headerTag = t.s.rels.find((r) => r.from === t.header.eid && r.type === 'HAS_TAG');
+  t.s.nodes.find((x) => x.eid === headerTag.to).props.value = JSON.stringify(t.headerJson(md(nobody(17))));
+  t.h.link(t.header, 'HAS_TAG', t.add(['NostrEventTag', 'TapestryNode'], { type: 'description', value: md(nobody(17)) }));
+  const entries = {
+    'stored-tag': JSON.stringify(kettleJson('storedTag', { notes: md(nobody(18)) })),
+    'stored-text': `${md(nobody(19))} and lmdb:not-read`,
+    'stored-object': { deep: md(nobody(20)), again: 'lmdb:stored-text' },
+  };
+  const d = await withStore(entries, async () => ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'a check'));
+  const found = deadOf(d);
+  const dead = {
+    missing: [['kettle.notes', nobody(1)]], tagOnly: [['kettle.notes', 'x']], changeOnly: [['kettle.notes', 'x']], unlabelledOnly: [['kettle.notes', 'x']],
+    upper: [['kettle.notes', liveKey.toUpperCase()]], bareWord: [['kettle.notes', 'kettle']], empty: [['kettle.notes', '']], fragment: [['kettle.notes', `${liveKey}#top`]],
+    image: [['kettle.notes', nobody(2)]], autolink: [['kettle.notes', nobody(3)]], reference: [['kettle.notes', nobody(4)]], nested: [['kettle.parts.lid.1', nobody(7)]],
+    ownBeside: [['kettle.notes', nobody(8)]], theirBeside: [['kettle.notes', nobody(11)]], person: [['kettle.notes', nobody(13)]], placeholder: [['kettle.notes', nobody(15)]],
+    firmware: [['kettle.notes', nobody(16)]], storedTag: [['kettle.notes', nobody(18)]], storedText: [['kettle.notes', nobody(19)]], storedObject: [['kettle.notes.deep', nobody(20)]],
+    kettle: [['conceptHeader.description', nobody(17)]],
+  };
+  dead.tagOnly[0][1] = tagged.props.tapestryKey;
+  dead.changeOnly[0][1] = change.props.tapestryKey;
+  dead.unlabelledOnly[0][1] = unlabelled.props.tapestryKey;
+  assert(show(Object.keys(found).sort()) === show(Object.keys(dead).sort()), `the nodes with a dead link, and no other; got ${show(Object.keys(found).sort())}`);
+  for (const [name, fields] of Object.entries(dead)) {
+    const m = found[name].message;
+    for (const [field, k] of fields) assert(m.includes(`${field}`) && m.includes(`tapestry:${k}`), `${name}: ${field} and tapestry:${k}; got ${m}`);
+    assert((m.match(/tapestry:/g) || []).length === 2, `${name}: one link named, once; got ${m}`);
+  }
+  for (const name of ['upper', 'bareWord', 'empty', 'fragment']) assert(/which isn't a tapestryKey/.test(found[name].message), `${name}: not a key in the graph's form; got ${found[name].message}`);
+  for (const name of ['missing', 'tagOnly', 'image']) assert(!/isn't a tapestryKey/.test(found[name].message), `${name}: a key in the graph's form; got ${found[name].message}`);
+  for (const name of ['ownBeside', 'theirBeside', 'person', 'placeholder']) assert(/kept beside it\) links to/.test(found[name].message), `${name}: the field marked kept beside; got ${found[name].message}`);
+  for (const name of ['missing', 'firmware', 'storedText', 'kettle']) assert(!/kept beside it\)/.test(found[name].message), `${name}: not marked; got ${found[name].message}`);
+  assert(show(d.notJudged) === show([{ rule: TL, why: 'key-shared', count: 1 }]), `the twins' key, and nothing else, is left out: the unlabelled node holds nothing to read; got ${show(d.notJudged)}`);
+});
+
+test('CB63: tapestry-link-names-a-node\'s finding: one a node, its id, its message, and a way on that fits the node', async () => {
+  const t = linkToy();
+  const other = 'cc'.repeat(32);
+  const [fw] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const n = (name, kettle, more) => t.node(name, kettleJson(name, kettle), more);
+  const many = n('many', { a: Array.from({ length: 15 }, (_, i) => md(nobody(100 + i))).join(' '), b: Array.from({ length: 10 }, (_, i) => md(nobody(200 + i))).join(' ') });
+  const two = n('two', { a: `${md(nobody(1))} ${md('kettle')} ${md(nobody(1))}`, b: md(nobody(2)) });
+  n('own', { notes: md(nobody(3)) });
+  t.node('loose', { thing: { notes: md(nobody(4)) } }, { holder: null });
+  t.node('kettleProperty', { property: { description: md(nobody(5)) } }, { labels: ['ListItem', 'Property'], holder: null });
+  t.node('kettleSchema', { jsonSchema: { description: md(nobody(6)) } }, { labels: ['JSONSchema'], holder: null });
+  t.node('aSet', { set: { description: md(nobody(7)) } }, { labels: ['ListItem', 'Set'], holder: null });
+  n('firmware', { notes: md(nobody(8)) }, { address: fw });
+  n('theirBeside', {}, { author: other, beside: { kettle: { notes: md(nobody(9)) } } });
+  t.node('theirHeader', { conceptHeader: {} }, { author: other, labels: ['ListHeader', 'ConceptHeader'], holder: null, beside: { kettle: { notes: md(nobody(10)) } } });
+  t.node('both', { ...kettleJson('both', {}), extra: { notes: md(nobody(11)) } }, { beside: { kettle: { name: 'both', notes: md(nobody(12)) } } });
+  const headerTag = t.s.rels.find((r) => r.from === t.header.eid && r.type === 'HAS_TAG');
+  t.s.nodes.find((x) => x.eid === headerTag.to).props.value = JSON.stringify(t.headerJson(md(nobody(13))));
+  const d = ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'a check');
+  const found = deadOf(d);
+  const f = found.two;
+  assert(of(d, TL).filter((v) => v.node.name === 'two').length === 1, 'one finding a node');
+  assert(f.code === 'dead-link' && show(f.subject) === show({ kind: 'node', key: two.props.tapestryKey }) && f.node.tapestryKey === two.props.tapestryKey && f.key === null && f.fix === null, `its code, subject, node, key and fix; got ${show(f)}`);
+  assert(new RegExp(`^${TL}:[0-9a-f-]{36}:[0-9a-f]{12}$`).test(f.id) && /only reports/.test(f.choice.why), `its id and why; got ${show([f.id, f.choice])}`);
+  assert(f.message === `The node "two" (${two.props.tapestryKey}) has 3 tapestry: links that name no node of this graph: kettle.a links to tapestry:${nobody(1)} and tapestry:kettle, which isn't a tapestryKey; kettle.b links to tapestry:${nobody(2)}.`, `its message; got ${f.message}`);
+  // The id holds while the node has a dead link, whichever.
+  const tagOf = t.s.nodes.find((x) => x.eid === t.s.rels.find((r) => r.from === two.eid && r.type === 'HAS_TAG').to);
+  tagOf.props.value = JSON.stringify(kettleJson('two', { a: md(nobody(99)) }));
+  const again = deadOf(ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'again')).two;
+  assert(again.id === f.id && again.message !== f.message, `the same id, another message; got ${show([again.id, f.id])}`);
+  const m = found.many.message;
+  assert(/has 25 tapestry: links/.test(m) && (m.match(/tapestry:0/g) || []).length === 20 && /; and 5 more\.$/.test(m) && m.includes(nobody(204)) && !m.includes(nobody(205)), `20 named, 5 counted; got ${m}`);
+  assert(found.many.node.tapestryKey === many.props.tapestryKey, 'many\'s node');
+  const way = (name) => found[name].choice.wayOn;
+  const LAST = /Point each link at a node that exists \(graph resolve gives a node's key from its name\), or make it plain text\.$/;
+  for (const name of Object.keys(found)) assert(LAST.test(way(name)), `${name}: the last sentence; got ${way(name)}`);
+  assert(/this instance's own element: graph update-node --fields/.test(way('own')) && !/kept beside|made-elsewhere|firmware/.test(way('own')), `own: ${way('own')}`);
+  assert(/not-an-element/.test(way('loose')) && /graph add-to-concept/.test(way('loose')), `loose: ${way('loose')}`);
+  assert(/graph update-concept --description/.test(way('kettle')) && /made-elsewhere/.test(way('kettle')), `the header: ${way('kettle')}`);
+  assert(/It is a property/.test(way('kettleProperty')) && /graph update-property --description/.test(way('kettleProperty')), `a property: ${way('kettleProperty')}`);
+  assert(/JSON schema/.test(way('kettleSchema')) && /graph set-schema/.test(way('kettleSchema')), `a schema: ${way('kettleSchema')}`);
+  assert(/It is a set/.test(way('aSet')) && /no graph operation changes a set's text/.test(way('aSet')), `a set: ${way('aSet')}`);
+  assert(/one of firmware's own nodes/.test(way('firmware')) && /lifecycle seed-firmware/.test(way('firmware')), `firmware: ${way('firmware')}`);
+  assert(/kept beside the node: graph update-node --fields, with --concept/.test(way('theirBeside')) && !/own element|firmware/.test(way('theirBeside')), `kept beside: ${way('theirBeside')}`);
+  assert(/graph update-concept/.test(way('theirHeader')) && !/kept beside the node: graph update-node/.test(way('theirHeader')), `another author's header, kept beside: update-node refuses it; got ${way('theirHeader')}`);
+  assert(/own element/.test(way('both')) && /kept beside the node/.test(way('both')), `both: ${way('both')}`);
+  const starts = ['own', 'loose', 'kettle', 'kettleProperty', 'kettleSchema', 'aSet', 'firmware', 'theirBeside'].map((x) => way(x).split(': ')[0]);
+  assert(new Set(starts).size === starts.length, `each its own text; got ${show(starts)}`);
+});
+
+test('CB64: tapestry-link-names-a-node counts key-shared, unreadable-json, and the nodes it can\'t list that hold text, once a check', async () => {
+  const t = linkToy();
+  const other = 'cc'.repeat(32);
+  const dead = kettleJson('x', { notes: md(nobody(1)) });
+  const sharedKey = key();
+  t.node('twinA', dead, { props: { tapestryKey: sharedKey } });
+  t.node('twinB', dead, { props: { tapestryKey: sharedKey } });
+  t.node('twoTags', undefined, { tags: [JSON.stringify(dead), JSON.stringify(kettleJson('y', {}))] });
+  t.node('sameTwice', undefined, { tags: [JSON.stringify(dead), JSON.stringify(dead)] });
+  t.node('badParse', undefined, { tags: ['{'] });
+  t.node('aList', undefined, { tags: ['[]'] });
+  t.node('badBeside', undefined, { tags: [], beside: '{' });
+  t.node('tagMissing', undefined, { tags: ['lmdb:none'] });
+  t.node('tagThrows', undefined, { tags: ['lmdb:throws'] });
+  t.node('innerMissing', kettleJson('innerMissing', { notes: 'lmdb:none' }));
+  t.node('innerThrows', kettleJson('innerThrows', { notes: 'lmdb:throws' }));
+  t.node('noJson', undefined, { tags: [] });
+  t.node('theirBadLetter', undefined, { author: other, tags: ['{'] });
+  // Left out of the scan: counted when it holds what the rule would read.
+  t.node('keylessOwn', dead, { labels: ['ListItem'], props: { tapestryKey: key() } }).labels = ['ListItem'];
+  t.node('blankOwn', dead, { props: { tapestryKey: '' } });
+  t.node('bracesOwn', dead, { props: { tapestryKey: '{}' } });
+  t.node('keylessTheirsBeside', undefined, { author: other, tags: [], props: { tapestryKey: '' }, beside: { kettle: {} } });
+  t.node('keylessOwnNoTag', undefined, { tags: [], props: { tapestryKey: '' } });
+  t.node('keylessTheirLetter', dead, { author: other, props: { tapestryKey: '' } });
+  t.add(['NostrEventTag'], { tapestryKey: '', type: 'json', value: '{}' });
+  t.add(['GraphChange'], { tapestryKey: '', at: 1 });
+  const want = [{ rule: TL, why: 'key-shared', count: 1 }, { rule: TL, why: 'no-key', count: 4 }, { rule: TL, why: 'unreadable-json', count: 8 }];
+  await withStore({ throws: new Error('the store broke') }, async () => {
+    const d = ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'a check');
+    assert(show(d.notJudged) === show(want), `key-shared once, eight unreadable, four left out; got ${show(d.notJudged)}`);
+    assert(show(Object.keys(deadOf(d)).sort()) === show(['sameTwice']), `only the node whose two tags agree is judged and found; got ${show(Object.keys(deadOf(d)))}`);
+    const total = t.s.nodes.filter((x) => x.labels.includes('TapestryNode') && !x.labels.includes('NostrEventTag') && !x.labels.includes('GraphChange') && typeof x.props.tapestryKey === 'string' && x.props.tapestryKey && x.props.tapestryKey !== '{}');
+    assert(d.judged === new Set(total.map((x) => x.props.tapestryKey)).size - 1 - 8, `every listed node judged, the shared key and the unreadable aside; got ${d.judged}`);
+    const paged = await pages(t.s, { scope: 'graph', rules: TL, limit: '1' });
+    const last = paged[paged.length - 1];
+    assert(show(last.notJudged) === show(want) && paged.slice(0, -1).every((p) => !p.notJudged.some((x) => x.why === 'no-key')), `pages of 1: no-key once, on the last; got ${show(paged.map((p) => p.notJudged))}`);
+    for (const scope of [t.header.props.tapestryKey, t.live.props.tapestryKey]) {
+      const one = ok(await call(t.s, { scope, rules: TL }), scope);
+      assert(!one.notJudged.some((x) => x.why === 'no-key'), `over a concept or a node, nothing is no-key; got ${show(one.notJudged)}`);
+    }
+  });
+});
+
+test('CB65: tapestry-link-names-a-node\'s reads stay bounded: no link, no lookup; keys looked up 1,000 a read; concepts read only for a finding', async () => {
+  const t = linkToy();
+  for (let i = 0; i < 5; i++) t.node(`quiet${i}`, kettleJson(`quiet${i}`, { notes: 'no links here, [a](https://example.com)' }));
+  const keys = t.s.nodes.filter((n) => n.labels.includes('TapestryNode') && !n.labels.includes('NostrEventTag')).map((n) => ({ node: n.props.tapestryKey }));
+  const sent = [];
+  const base = readerOf(t.s);
+  const read = async (q, p) => { sent.push({ q: String(q).replace(/\s+/g, ' ').trim(), p: p || {} }); return base(q, p); };
+  assert((await linkRule().violations(keys, read)).length === 0 && sent.length === 2, `the nodes and their json tags, and nothing else; got ${show(sent.map((s) => s.q.slice(0, 60)))}`);
+  const many = t.node('many', kettleJson('many', { notes: Array.from({ length: 2500 }, (_, i) => md(nobody(i + 1))).join('\n\n'), word: md('kettle') }));
+  sent.length = 0;
+  const found = await linkRule().violations([{ node: many.props.tapestryKey }, { node: t.live.props.tapestryKey }], read);
+  const lookups = sent.filter((s) => /^UNWIND \$keys AS key MATCH \(n:TapestryNode \{tapestryKey: key\}\) WHERE NOT n:GraphChange AND NOT n:NostrEventTag RETURN DISTINCT key$/.test(s.q));
+  assert(show(lookups.map((s) => s.p.keys.length)) === show([1000, 1000, 500]) && !lookups.some((s) => s.p.keys.includes('kettle')), `2,500 keys in three reads, the word never looked up; got ${show(lookups.map((s) => s.p.keys.length))}`);
+  assert(found.length === 1 && /has 2501 tapestry: links/.test(found[0].message) && /; and 2481 more\.$/.test(found[0].message), `one finding, 20 named; got ${show(found.map((f) => f.message.slice(-80)))}`);
+  // Then graph update-node's two reads of a node's concepts, for the node with a finding alone.
+  const after = sent.slice(2 + lookups.length);
+  assert(lookups.length === 3 && after.length === 2 && show(after[0].p.keys) === show([many.props.tapestryKey]), `the nodes, the tags, the lookups, then the concepts of the node with a finding; got ${show(sent.map((s) => [s.q.slice(0, 50), s.p.keys && s.p.keys.length]))}`);
 });
 
 module.exports = { run };
