@@ -1,0 +1,93 @@
+# Story 2: Import a tapestry file
+
+**Status:** Approved
+**Created:** 2026-12-09
+**Type:** Feature
+
+## Background
+
+Story 1 writes a tapestry, and everything beneath it, to one JSON file that names no instance (`docs/TAPESTRY_GRAPH_FILE.md`). This story is its other half: an instance reads that file and ends up holding the same tapestry, under its own key, with every link between its nodes pointing at its own copies. With both halves built, the operator can test the round trip: export on one instance, import on another, compare.
+
+The book's first use is still firmware: a small firmware graph authored on a clean instance, exported once, imported by new instances (book `engineering-team/audits/firmware-from-file/book.md`).
+
+**Not only into an empty instance (operator, 2026-12-09).** The book's frame said import goes only into an empty graph (ratified 2026-12-07). The operator has widened that. If import only worked on a nearly empty instance, a Neo4j dump and restore would already do the job. So the import goes into an instance that already holds other things, as long as none of the file's nodes are there already. A later "add what's missing" mode, which matches nodes the instance already has, stays out of scope.
+
+**Deliberately not nostr,** as in story 1: nothing is signed and nothing is sent to a relay. The imported nodes live in the graph, which is the instance's own self (BIBLE §30). They have no letters behind them, and nothing may treat them as rebuildable from the relay.
+
+**Known from story 1, for this story** (epic `engineering-team/epics/firmware-from-file.md`, "To come"):
+- **Element addresses.** An element's address ends in a hash computed under the exporting instance's key. This instance looks firmware elements up by recomputing that address under its own key (aburra16 on PR #270, confirmed in the code). So each imported element must end up at the address this instance would have given it, with every reference to it following.
+- **Lists of integers.** The file names only single-integer properties in `integers`, so a list of whole numbers isn't named. No kept property holds one today.
+
+Affected: the operator and the team, who move tapestries, firmware first, from one instance to another.
+
+Tests use a small, generic dummy tapestry, never the real firmware.
+
+## User-facing description
+
+As the owner or an admin of a Tapestry instance, I want to pick a tapestry file from my computer, see what it will add, and import it, so that this instance holds that tapestry, with its concepts, elements and links working as if they had been made here.
+
+## Acceptance criteria
+
+- [ ] **AC1: Preview, then import.**
+  - **Given** the owner or an admin, **when** they choose "Import from file" on the Tapestries page and pick a tapestry file, **then** they see, before anything changes:
+    - what the file holds, as counts by label and by relationship type;
+    - what the import would leave out or couldn't connect;
+  - and they can **Import** or **Cancel**. Cancel changes nothing.
+  - The same import is available from the command line, with a dry run that previews without changing anything.
+- [ ] **AC2: Only the owner and admins.**
+  - **Given** a visitor or a signed-in user who isn't the owner or an admin, **then** they see no import control, and the import itself is refused.
+- [ ] **AC3: The same graph, under this instance's key.**
+  - **Given** a file exported from instance A, **when** it is imported into instance B, **then** B holds every node and relationship the file lists.
+  - Each node has the labels, properties and tags the file gives it.
+  - Wherever A's assistant key stood, B's stands. Wherever an element's address ends in A's hash, it ends in the hash B would compute.
+  - Properties the file names as integers are whole numbers in B's graph.
+- [ ] **AC4: Links point at this instance's copies.**
+  - **Given** a node whose text or field links another node in the file (`tapestry:{{KEY:<address>}}` in the file), **then** after import that link names the importing instance's copy of that node, by its new key.
+  - A link the file reports as unresolved stays as it was and is reported again.
+- [ ] **AC5: Nothing that's already there.**
+  - **Given** an instance that already holds a node at any of the file's addresses, once its own key is substituted, **when** the import runs, **then** it is refused.
+  - The refusal names those nodes, and the instance's graph is unchanged.
+  - **Except another author's node already present.** That is the same signed node, so the import links to the copy already here and reports it (operator, 2026-12-09). Only an overlap with this instance's own nodes refuses the file.
+- [ ] **AC6: All or nothing.**
+  - **Given** a file that is malformed, of an unknown format version, or that contradicts itself, **when** the import runs, **then** it is refused with a reason and the graph is unchanged. "Contradicts itself" covers, for example, a relationship naming an address the file doesn't hold, a label the format doesn't allow, or a placeholder that doesn't resolve.
+  - **Given** a failure partway through, **then** nothing the import began remains.
+- [ ] **AC7: Other authors' nodes come along.**
+  - **Given** a file holding another author's node (reported `other-author` on export), **then** it is imported with its author, as it is in the file, and the import's summary lists it.
+- [ ] **AC8: Proof of the round trip.**
+  - **Given** a tapestry exported from A and imported into B, **when** B exports the imported tapestry, **then** the two files are the same, apart from the export time and the element addresses B recomputed.
+  - The import's result shows what landed, read back from B's graph.
+  - The imported concepts appear on B's Concepts page.
+- [ ] **AC9: Links the export left out are restored where they can be.**
+  - **Given** a file whose reports list links to nodes outside the file, for example a concept header's place in firmware's list of concept headers, **when** it is imported into an instance that holds the other end once its own key is substituted, **then** that link is restored.
+  - Each one this instance can't restore, because it has no such node, is reported.
+  - This is how imported concepts get filed where this instance files its own (operator, 2026-12-09).
+- [ ] **AC10: Nothing signed or sent, and nothing else changed.**
+  - The import signs nothing and sends nothing to any relay.
+  - It changes no node that was already in the graph, except to add the links AC9 restores, and those add relationships only.
+
+## Concepts touched
+
+- The tapestry concept, from firmware (`39998:<SBA>:tapestry`): an imported tapestry is one of its elements.
+- Concept headers, supersets, sets, elements, properties and JSON schemas: what a tapestry file holds. The Architect should resolve handles against a live graph.
+
+## Out of scope
+
+- **Matching nodes the instance already has** ("add what's missing", or merge). A file that overlaps is refused (AC5).
+- **Import from a URL** (story 4) and **install on first boot** (a later book).
+- **The installed check reading the graph, and a fresh clone reporting firmware installed** (story 3).
+- **Listing imported tapestries on the Tapestries page,** which reads the local relay. This gap was accepted on 2026-12-07 and confirmed by the operator on 2026-12-09. The round trip is proven by AC8 instead.
+- Rewriting bech32 entities that encode a key (`encoded-key` reports).
+- Signing the imported nodes or publishing them.
+
+## Open questions
+
+- **1. Overlap is refused (operator, 2026-12-09).** None of the file's nodes may already be in the graph; otherwise the import is refused, and names what overlaps (AC5). One case to be aware of: a tapestry that lists a firmware concept carries the exporting instance's copy of it. On an instance that has firmware installed, that address exists after the key swap, so the file is refused. *PO's recommendation:* accept that for this story; firmware files don't list firmware they don't contain.
+- **2. Another author's node that's already here:** use the existing copy and report it (operator, 2026-12-09; AC5).
+- **3. Links the export left out:** restore each whose other end this instance holds, and report the rest (operator, 2026-12-09; AC9).
+- **4. Plain-language summary.** The import's preview and result use the same groups as the export's dialog, with what won't connect first.
+- **5. Other-author nodes import as they are** (operator, 2026-12-09; AC7).
+
+## Linked artifacts
+- ADR: (filled in after Architecture phase)
+- Test plan: (filled in after Test Design phase)
+- Review: (filled in after Review phase)

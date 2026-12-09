@@ -13,7 +13,7 @@
 ### Acceptance frame
 
 - [ ] **Export.** From the Tapestries page, the owner exports a chosen tapestry and everything beneath it to one JSON file, with the instance's key replaced by a placeholder.
-- [ ] **Import.** On an empty instance, importing that file from a local file reproduces the same graph under the local key.
+- [ ] **Import.** On an instance that holds none of the file's own nodes, importing that file from a local file reproduces the same graph under the local key. *Widened by the operator on 2026-12-09 from "on an empty instance": an import that only works on a nearly empty instance is no better than a Neo4j dump and restore. Story 2 records it.*
 - [ ] **Fresh clone.** On a fresh clone, after the import, the instance reports firmware installed and the firmware concepts resolve.
 - [ ] **From a URL.** Import also works from an HTTPS URL, such as an S3 object.
 

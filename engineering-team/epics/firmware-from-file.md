@@ -16,6 +16,7 @@ Firmware in the repo means a firmware change ships only with new code. The team 
 ## Stories
 
 1. **Export a tapestry to a file** ([story](../stories/firmware-from-file/1-export-a-tapestry-to-a-file.md)).
+2. **Import a tapestry file** ([story](../stories/firmware-from-file/2-import-a-tapestry-file.md)): into any instance that holds none of the file's own nodes (widened from "an empty graph" by the operator, 2026-12-09).
 
 **To come,** numbered when they are planned:
 
