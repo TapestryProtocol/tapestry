@@ -1397,16 +1397,31 @@ test('CB39: word-types: a key two nodes share is key-shared and not handed on; t
   h.link(hound, 'HAS_ELEMENT', h.add(['ListItem', 'TapestryNode'], { tapestryKey: 5, uuid: `39999:${TA}:five`, name: 'five', pubkey: TA, created_at: 1 }));
   h.link(hound, 'HAS_ELEMENT', h.add(['NostrEventTag', 'TapestryNode'], { tapestryKey: key(), type: 'json', value: '{}' }));
   h.link(hound, 'HAS_ELEMENT', h.add(['GraphChange'], { at: 1 }));
+  // Not counted again or at all: an unkeyed node held by the superset and by a set below it is one; a tag without
+  // TapestryNode is none; an unkeyed node under a superset whose concept node isn't a header is none.
+  const below = h.add(['Set', 'TapestryNode'], { tapestryKey: key(), uuid: `39999:${TA}:below`, name: 'below' });
+  h.link(hound, 'IS_A_SUPERSET_OF', below);
+  const both = h.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:both`, name: 'both', pubkey: TA, created_at: 1 });
+  h.link(hound, 'HAS_ELEMENT', both);
+  h.link(below, 'HAS_ELEMENT', both);
+  h.link(hound, 'HAS_ELEMENT', h.add(['NostrEventTag'], { type: 'json', value: '{}' }));
+  const notHeader = h.add(['TapestryNode'], { tapestryKey: key(), uuid: `39999:${TA}:not-header`, name: 'not a header' });
+  const itsSuperset = h.add(['Superset', 'TapestryNode'], { tapestryKey: key(), uuid: `39999:${TA}:its-superset`, name: 'its superset' });
+  h.link(notHeader, 'IS_THE_CONCEPT_FOR', itsSuperset);
+  h.link(itsSuperset, 'HAS_ELEMENT', h.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:under-no-header`, name: 'under no header' }));
+  // A tag and a change entry that carry a judged node's key share it with nobody: the node stays judged.
+  h.add(['NostrEventTag', 'TapestryNode'], { tapestryKey: seed.k.rex, type: 'json', value: '{}' });
+  h.add(['GraphChange', 'TapestryNode'], { tapestryKey: seed.k.walker, at: 1 });
   const old = require(path.join(ROOT, 'src/operations/rules/word-types-hold-concept-keys.js'));
   const real = old.violations;
   const handed = [];
   old.violations = async (items, read) => { handed.push(...items.map((i) => i.node)); return real.call(old, items, read); };
-  const want = [{ rule: WT, why: 'key-shared', count: 1 }, { rule: WT, why: 'no-json', count: 1 }, { rule: WT, why: 'no-key', count: 3 }, { rule: WT, why: 'unreadable-json', count: 4 }];
+  const want = [{ rule: WT, why: 'key-shared', count: 1 }, { rule: WT, why: 'no-json', count: 1 }, { rule: WT, why: 'no-key', count: 4 }, { rule: WT, why: 'unreadable-json', count: 4 }];
   try {
     const d = ok(await call(s, { scope: 'graph', rules: WT, limit: '200' }), 'a shared key');
     assert(!d.violations.some((v) => v.subject.key === seed.k.halfChamp) && d.violations.length === seed.FINDINGS.length - 1, `the shared key's finding is gone, the others stay; got ${show(d.violations.map((v) => v.subject.key))}`);
     assert(handed.length > 0 && !handed.includes(seed.k.halfChamp), `the old rule is never handed the shared key; got ${show(handed.length)}`);
-    assert(show(d.notJudged) === show(want), `key-shared once, and no-key for the unlabelled node, '' and 5; got ${show(d.notJudged)}`);
+    assert(show(d.notJudged) === show(want), `key-shared once (not rex's or walker's, whose twins are a tag and a change entry), and no-key for the unkeyed node held twice, the unlabelled node, '' and 5; got ${show(d.notJudged)}`);
     const paged = await pages(s, { scope: 'graph', rules: WT, limit: '1' });
     assert(show(paged[paged.length - 1].notJudged) === show(want) && paged.slice(0, -1).every((p) => !p.notJudged.some((t) => t.why === 'no-key')), `pages of 1: counted once, on the last; got ${show(paged.map((p) => p.notJudged))}`);
     const out = await keptRule(WT).violations([{ node: seed.k.halfChamp }], readerOf(s));
@@ -1465,7 +1480,7 @@ function enumToy() {
   const low = element(c.project.superset, 'low', JSON.stringify({ project: { name: 'low' } }), { props: { pubkey: peer } });
   const lapsang = element(c.tea.superset, 'lapsang', JSON.stringify({ tea: { name: 'lapsang' } }));
   const bot = (name, fields, more = {}) => element(c.bot.superset, name, JSON.stringify({ word: { slug: name, wordTypes: ['word', 'bot'] }, bot: { name, ...fields } }), { ...more, props: { pubkey: TA, ...(more.props || {}) }, ...(more.json !== undefined ? { tags: [more.json] } : {}) });
-  return { s, h, add, tag, c, pp, prop, element, loom, harness, low, lapsang, bot, peer };
+  return { s, h, add, tag, concept, c, pp, prop, element, loom, harness, low, lapsang, bot, peer };
 }
 const ref = (n) => `tapestry:${n.props.tapestryKey}`;
 
@@ -1694,6 +1709,10 @@ test('CB41: enumerated-value-allowed lists the elements of each concept with an 
   // A node: itself, with no read.
   const quiet = readerOf(t.s);
   assert(show(keysOf(await rule.scan(quiet, { kind: 'node', key: bad.props.tapestryKey }))) === show([bad.props.tapestryKey]) && quiet.sent.length === 0, 'over a node, itself, with no read');
+  // A node that is no element of an enumerated concept, with no json tag: listed over the node, judged, and left alone.
+  const stray = t.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:stray`, name: 'stray' });
+  const strayAt = ok(await call(t.s, { scope: stray.props.tapestryKey, rules: EV }), 'a node no enumerated field reaches');
+  assert(strayAt.judged === 1 && strayAt.violations.length === 0 && strayAt.notJudged.length === 0, `judged, nothing found, nothing unjudged; got ${show([strayAt.judged, strayAt.violations, strayAt.notJudged])}`);
 
   // Through the command: the bad values, in one call and in pages of 1.
   const d = ok(await call(t.s, { scope: 'graph', rules: EV }), 'the toy');
@@ -1712,6 +1731,44 @@ test('CB41: enumerated-value-allowed lists the elements of each concept with an 
   t.s.nodes.find((n) => n.eid === tag.to).props.value = JSON.stringify({ word: { slug: 'bad', wordTypes: ['word', 'bot'] }, bot: { name: 'bad', project: 'Something Else' } });
   const again = ok(await call(t.s, { scope: bad.props.tapestryKey, rules: EV }), 'another bad value');
   assert(again.violations.length === 1 && again.violations[0].id === before && /Something Else/.test(again.violations[0].message), `the same id for another bad value; got ${show(again.violations.map((v) => [v.id, before]))}`);
+
+  // Two enumerated concepts, and a node in both: crew, whose tea field tea's superset ENUMERATES. Over a concept, its
+  // own elements alone; the node in both is judged for each, and its bad value in each found.
+  const two = enumToy();
+  const crew = two.concept('crew', 'crew');
+  const crewPrimary = two.add(['ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${TA}:crew-primary-property`, name: 'crew', pubkey: TA });
+  two.h.link(crewPrimary, 'IS_THE_PRIMARY_PROPERTY_FOR', crew.header);
+  const crewTea = two.add(['ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${TA}:crew-tea`, name: 'tea', pubkey: TA });
+  two.h.link(crewTea, 'IS_A_PROPERTY_OF', crewPrimary);
+  two.h.link(two.c.tea.superset, 'ENUMERATES', crewTea);
+  const botOnly = two.bot('botOnly', { project: ref(two.loom) });
+  const dual = two.element(two.c.bot.superset, 'dual', JSON.stringify({ word: { slug: 'dual', wordTypes: ['word', 'bot', 'crew'] }, bot: { name: 'dual', project: 'Loom' }, crew: { name: 'dual', tea: 'Lapsang' } }), { props: { pubkey: TA } });
+  two.h.link(crew.superset, 'HAS_ELEMENT', dual);
+  const crewOnly = two.element(crew.superset, 'crewOnly', JSON.stringify({ crew: { name: 'crewOnly', tea: ref(two.lapsang) } }), { props: { pubkey: TA } });
+  // squad's one enumerated field is nested, lead under team; and a chain to a node that isn't a header, with an element.
+  const squad = two.concept('squad', 'squad');
+  const prop2 = (name, under) => { const n = two.add(['ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${TA}:${name}`, name: name.split('-').pop(), pubkey: TA }); two.h.link(n, under[0], under[1]); return n; };
+  const squadPrimary = prop2('squad-primary', ['IS_THE_PRIMARY_PROPERTY_FOR', squad.header]);
+  const squadLead = prop2('squad-lead', ['IS_A_PROPERTY_OF', prop2('squad-team', ['IS_A_PROPERTY_OF', squadPrimary])]);
+  two.h.link(two.c.tea.superset, 'ENUMERATES', squadLead);
+  const squadEl = two.element(squad.superset, 'squadEl', JSON.stringify({ squad: { name: 'squadEl', team: { lead: 'Lapsang' } } }), { props: { pubkey: TA } });
+  const notHeader = two.add(['TapestryNode'], { uuid: `39999:${TA}:not-a-header`, name: 'not a header' });
+  const notHeaderSuperset = two.add(['ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:not-a-header-superset`, name: 'its superset' });
+  two.h.link(notHeader, 'IS_THE_CONCEPT_FOR', notHeaderSuperset);
+  two.h.link(two.c.tea.superset, 'ENUMERATES', prop2('not-a-header-field', ['IS_A_PROPERTY_OF', prop2('not-a-header-primary', ['IS_THE_PRIMARY_PROPERTY_FOR', notHeader])]));
+  two.element(notHeaderSuperset, 'underNoHeader', JSON.stringify({ x: { field: 'Lapsang' } }), { props: { pubkey: TA } });
+  const k2 = (...ns) => ns.map((n) => n.props.tapestryKey).sort(byText);
+  const read2 = readerOf(two.s);
+  assert(show(keysOf(await rule.scan(read2, { kind: 'concept', key: two.c.bot.header.props.tapestryKey }))) === show(k2(botOnly, dual)), 'over bot, its elements, not crew\'s');
+  assert(show(keysOf(await rule.scan(read2, { kind: 'concept', key: crew.header.props.tapestryKey }))) === show(k2(dual, crewOnly)), 'over crew, its elements, not bot\'s');
+  assert(show(keysOf(await rule.scan(read2, { kind: 'graph' }, { after: null, limit: 100, inclusive: false }))) === show(k2(botOnly, dual, crewOnly, squadEl)), 'over the graph, each once: squad\'s too, whose field is nested; none under a node that isn\'t a header');
+  const squadFound = (await rule.violations([{ node: squadEl.props.tapestryKey }], read2)).filter((f) => !f.unjudged);
+  assert(show(squadFound.map((f) => [f.key, f.values])) === show([['squad.team.lead', ['Lapsang']]]), `squad's nested value found; got ${show(squadFound)}`);
+  const dualFound = (await rule.violations([{ node: dual.props.tapestryKey }], read2)).filter((f) => !f.unjudged);
+  const dualWant = [['bot.project', two.c.bot.header.props.tapestryKey, ['Loom']], ['crew.tea', crew.header.props.tapestryKey, ['Lapsang']]].sort((a, b) => byText(a[1], b[1]));
+  assert(show(dualFound.map((f) => [f.key, ...f.concepts.map((x) => x.tapestryKey), f.values])) === show(dualWant), `the node in both: a finding under each concept; got ${show(dualFound)}`);
+  const overCrew = ok(await call(two.s, { scope: crew.header.props.tapestryKey, rules: EV }), 'over crew');
+  assert(overCrew.judged === 2 && show(overCrew.violations.map((v) => [v.subject.key, v.key]).sort((a, b) => byText(a[1], b[1]))) === show([[dual.props.tapestryKey, 'bot.project'], [dual.props.tapestryKey, 'crew.tea']]), `over crew: two judged, and the node in both judged whole; got ${show([overCrew.judged, overCrew.violations.map((v) => v.key)])}`);
 });
 
 test('CB42: enumerated-value-allowed: a node it can\'t judge is unjudged by kind; a shared key is key-shared; one it can\'t list is no-key, once a check', async () => {
@@ -1724,7 +1781,7 @@ test('CB42: enumerated-value-allowed: a node it can\'t judge is unjudged by kind
     const d = ok(await call(t.s, { scope: 'graph', rules: EV, limit: '200' }), 'the unjudged');
     const want = [{ rule: EV, why: 'key-shared', count: 1 }, { rule: EV, why: 'no-json', count: 1 }, { rule: EV, why: 'no-key', count: 2 }, { rule: EV, why: 'unreadable-json', count: 6 }];
     assert(show(d.notJudged) === show(want), `by kind; got ${show(d.notJudged)}`);
-    assert(d.violations.length === 1 && d.violations[0].subject.key === t.judged && d.judged === 1, `the one node it reads is judged; got ${show([d.violations.map((v) => v.subject), d.judged])}`);
+    assert(show(d.violations.map((v) => v.subject.key)) === show([t.judged, t.sectionsOnly].sort(byText)) && d.judged === 2, `the two nodes it reads are judged, one with only a section kept beside it; got ${show([d.violations.map((v) => v.subject), d.judged])}`);
     const paged = await pages(t.s, { scope: 'graph', rules: EV, limit: '1' });
     const last = paged[paged.length - 1];
     assert(show(last.notJudged) === show(want) && paged.slice(0, -1).every((p) => !p.notJudged.some((x) => x.why === 'no-key')), `pages of 1: no-key counted once, on the last; got ${show(paged.map((p) => p.notJudged))}`);
@@ -1741,6 +1798,7 @@ test('CB42: enumerated-value-allowed: a node it can\'t judge is unjudged by kind
   function toy2() {
     const t = enumToy();
     t.judged = t.bot('judged', { project: 'Loom' }).props.tapestryKey;
+    t.sectionsOnly = t.bot('sectionsOnly', {}, { tags: [], props: { tapestryOwnSections: JSON.stringify({ bot: { name: 'sectionsOnly', project: 'Loom' } }) } }).props.tapestryKey;
     t.bot('mute', {}, { tags: [] });
     t.bot('twoJson', {}, { tags: [JSON.stringify({ bot: { project: 'a' } }), JSON.stringify({ bot: { project: 'b' } })] });
     t.bot('garbled', {}, { json: '{not json' });
