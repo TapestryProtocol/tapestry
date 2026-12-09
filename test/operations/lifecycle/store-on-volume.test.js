@@ -19,6 +19,9 @@
  *   M4  with no legacy store, or an empty legacy folder, the store opens and nothing is renamed (AC2)
  *   M5  with TAPESTRY_LMDB_PATH set, the store is there, and the legacy store is left alone (AC1, AC2)
  *   M6  a legacy store that can't be read is left where it is, and the store opens anyway (AC2; ADR Decision 2)
+ *   M7  a process that finds the legacy folder already moved by another logs no error (review round 1, N1)
+ *   M8  a folder the operator named keeps its own mode; only a folder the store makes is 0700 (review round 1, N2)
+ *   M9  a legacy path that is a symlink to the store itself is no legacy store (review round 1, N3)
  *   K1  a backup carries the whole store as tapestry-lmdb/data.mdb, named in its manifest, and says how many entries (AC3)
  *   K2  the store is copied while the graph is offline: after neo4j stops, before it starts again (AC3)
  *   K3  an instance whose store was never opened backs up an empty one: zero entries (AC3)
@@ -26,16 +29,23 @@
  *   R1  a restore puts the backup's store in place of the live one, exactly, and drops the out-of-step warning (AC4)
  *   R2  the safety backup carries the store as it was before the restore (AC4)
  *   R3  a backup from before this change leaves the store as it is, and says it held none (AC4)
- *   R4  a store member that isn't an LMDB leaves both the graph and the store as they were (AC4; ADR Decision 4)
+ *   R4  a store member that isn't an LMDB is refused damaged-backup before anything stops (AC4; review round 1, N4)
  *   R5  a store member that isn't the file its manifest recorded is refused damaged-backup before anything stops (AC4)
  *   R6  a restore leaves nothing behind: no scratch folder, nothing added to the backup's own folder (ADR Decision 4)
+ *   R7  a replace that fails inside its transaction leaves every live entry as it was (review round 1, N5)
+ *   R8  a dead restore's scratch folder is removed by the next operation's recovery (review round 1, N5)
  *   U1  download sends the store's member just before neo4j.dump, byte for byte (AC4)
  *   U2  upload keeps a backup that carries the store, and refuses one whose manifest and members disagree about it (AC4)
+ *   U3  optional members sit by their anchors: the owner's key after master-key, the store before the dump (review round 1, N5)
+ *   U4  upload refuses a store member that isn't an LMDB (review round 1, N4)
  *   D1  the docs: BIBLE §29/§30, OPERATIONS.md §16, ADR 0001's pointer and the epic file say what is true (AC5)
+ *   D2  the offload routes' answer and API reference, OPERATIONS §16's recovery note, the epic's tense (review round 1, B1, N7, N8)
  *
  * EXPECTED NOW (pre-implementation): V3, M5, R4 and R5 PASS — what must not change (R4 and R5 because today's manifest
  * check refuses any backup naming the store); every other test FAILS. M6 fails by the child crashing: today the
  * store opens the legacy path itself.
+ * EXPECTED AT REVIEW ROUND 1's FIXES (tests first): M7, M8, M9, R4, U4 and D2 FAIL; R7, R8 and U3 PASS — they pin
+ * behaviour the code already has (the review found it correct by reading).
  */
 
 const fs = require('fs');
@@ -234,6 +244,48 @@ function withStore() {
   });
 }
 
+test('M7: a process that finds the legacy folder already moved by another, as it renames it, logs no error: the move was done (review round 1, N1)', () => {
+  const p = place('m7');
+  F.writeStore(p.legacy, LIVE);
+  const r = inChild({ BRAINSTORM_BASE_DIR: p.base, HOME: p.home }, `
+    const fs = require('fs');
+    const path = require('path');
+    const errors = [];
+    console.error = (...a) => errors.push(a.join(' '));
+    const legacy = path.join(process.env.HOME, '.tapestry', 'lmdb');
+    const real = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (path.resolve(String(from)) === path.resolve(legacy) && fs.existsSync(legacy)) real(legacy, legacy + '.moved-by-another-process');
+      return real(from, to);
+    };
+    const got = s.get('k-live-a');
+    fs.renameSync = real;
+    return { errors, got };`);
+  assert(r.status === 0 && r.out && r.out.got, `the store opens and holds the moved entries; got ${show(r.out)} ${r.stderr.slice(-300)}`);
+  assert(show(r.out.errors) === show([]), `no error is logged; got ${show(r.out.errors)}`);
+});
+
+test('M8: a folder the operator named with TAPESTRY_LMDB_PATH keeps its own mode; only a folder the store makes is made 0700 (review round 1, N2)', () => {
+  const p = place('m8');
+  const own = path.join(p.dir, 'operator-store');
+  fs.mkdirSync(own);
+  fs.chmodSync(own, 0o750);
+  const r = inChild({ TAPESTRY_LMDB_PATH: own, HOME: p.home }, `await s.put('k-m8', { n: 8 }); return s.stats().path;`);
+  assert(r.status === 0 && r.out === own, `the store opens at ${own}; got ${show(r.out)} ${r.stderr.slice(-300)}`);
+  assert((fs.statSync(own).mode & 0o777) === 0o750, `the folder keeps mode 0750; got ${(fs.statSync(own).mode & 0o777).toString(8)}`);
+});
+
+test('M9: a legacy path that is a symlink to the store itself is no legacy store: nothing is moved or renamed (review round 1, N3)', () => {
+  const p = place('m9');
+  F.writeStore(p.store, LIVE);
+  fs.mkdirSync(path.dirname(p.legacy), { recursive: true });
+  fs.symlinkSync(p.store, p.legacy);
+  const r = inChild({ BRAINSTORM_BASE_DIR: p.base, HOME: p.home }, `await s.put('k-m9', { n: 9 }); return [s.get('k-m9'), s.get('k-live-a')];`);
+  assert(r.status === 0 && r.out && r.out[0] && r.out[1], `the store opens and works; got ${show(r.out)} ${r.stderr.slice(-300)}`);
+  assert(fs.lstatSync(p.legacy).isSymbolicLink(), 'the symlink is where it was');
+  assert(show(movedFolders(p)) === show([]), `nothing is renamed; got ${show(movedFolders(p))}`);
+});
+
 test('K1: a backup carries the whole store as tapestry-lmdb/data.mdb, every entry with its content, named in its manifest with its size, sha256 and entry count, and its answer says how many (AC3)', async () => {
   const { inst, run } = await withStore();
   const d = S.okData(run, 'owner');
@@ -331,11 +383,12 @@ test('R3: restoring a backup taken before backups carried the store leaves the s
   assert((d.warnings || []).some((w) => /holds no store/i.test(w)), `a warning says the backup holds no store; got ${show(d.warnings)}`);
 });
 
-test('R4: a backup whose store member is the file its manifest recorded but not an LMDB fails the restore, and leaves both the graph and the store as they were (AC4; ADR 0003 Decision 4)', async () => {
+test('R4: a backup whose store member is the file its manifest recorded but not an LMDB is refused 422 damaged-backup before anything stops, and the graph and the store are as they were (AC4; review round 1, N4)', async () => {
   const junk = Buffer.from('not an LMDB environment'.repeat(500));
   const { inst, run, extra } = await restoring('restore-junk', { storeBytes: junk, storeEntries: 2 });
   const r = F.pick(run, 'r');
-  assert(!(r.status === 200 && r.body && r.body.success === true), `the restore does not succeed; got ${r.status} ${show(r.body).slice(0, 400)}`);
+  assert(r.status === 422 && r.body && r.body.code === 'damaged-backup' && /tapestry-lmdb|LMDB/.test(String(r.body.error)), `422 damaged-backup naming the store's member; got ${r.status} ${show(r.body).slice(0, 400)}`);
+  assert(!F.trace(inst.state).includes('stop neo4j'), `nothing stopped; the trace was ${show(F.trace(inst.state))}`);
   assert(show(F.readStore(liveStore(inst))) === show(asObject(LIVE)), `the store is as it was; got ${show(F.readStore(liveStore(inst)))}`);
   const g = F.readState(inst.state).graph;
   assert(show(F.countsOf(g)) === show(F.countsOf(extra.graphBefore)) && g.tx === extra.graphBefore.tx, `the graph is as it was (transaction ${extra.graphBefore.tx}); got transaction ${g.tx}, ${show(F.countsOf(g))}`);
@@ -360,6 +413,43 @@ test('R6: a restore leaves nothing behind — no scratch folder in the backups f
   const now = F.folderFiles(extra.b.folder);
   assert(show(Object.keys(now).sort()) === show(Object.keys(extra.files).sort()), `the backup's folder holds what it held; got ${show(Object.keys(now).sort())}`);
   for (const [k, v] of Object.entries(extra.files)) assert(now[k].equals(v), `${k} is unchanged`);
+});
+
+test('R7: a replace that fails inside its transaction leaves every live entry as it was: clear and put are one transaction (ADR 0003 Decision 4; review round 1, N5)', () => {
+  const p = place('r7');
+  const src = path.join(p.dir, 'source');
+  F.writeStore(src, SAVED);
+  const r = inChild({ TAPESTRY_LMDB_PATH: path.join(p.dir, 'live'), HOME: p.home }, `
+    const db = s.getDb();
+    for (const [k, v] of ${show(LIVE)}) await db.put(k, v);
+    const real = db.putSync.bind(db);
+    let n = 0;
+    db.putSync = (k, v) => { if (++n === 2) throw new Error('a put that fails, as the test makes it'); return real(k, v); };
+    let threw = null;
+    try { s.replaceFrom(${show(src)}); } catch (e) { threw = e.message; }
+    db.putSync = real;
+    const out = {};
+    for (const { key, value } of db.getRange()) out[key] = value;
+    return { threw, out };`);
+  assert(r.status === 0 && r.out && /a put that fails/.test(String(r.out.threw)), `replaceFrom throws the put's error; got ${show(r.out)} ${r.stderr.slice(-300)}`);
+  assert(show(r.out.out) === show(asObject(LIVE)), `every live entry is as it was, and none of the backup's is in; got ${show(r.out && r.out.out)}`);
+});
+
+test('R8: a restore that died leaves its scratch copy, .restore-<runId>, and the next lifecycle operation removes it as it recovers the stale lock (ADR 0003 Decision 4; review round 1, N5)', async () => {
+  const { inst, run, extra } = await S.setup('stale-restore-scratch', {
+    mustExist: DECLS,
+    before: (i) => {
+      const lock = F.writeLock(i.backupsDir, { op: 'restore', pid: F.deadPid(), stage: 'online' });
+      const scratch = path.join(i.backupsDir, `.restore-${lock.runId}`);
+      fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(path.join(scratch, 'data.mdb'), 'a scratch copy a dead restore left');
+      return { lock, scratch };
+    },
+    scenario: () => ({ requests: [backupPost('after', 'owner')] }),
+  });
+  S.okData(run, 'after');
+  assert(!fs.existsSync(extra.scratch), `the dead restore's scratch folder ${path.basename(extra.scratch)} is removed`);
+  assert(show(F.leftovers(inst.backupsDir)) === show([]), `the backups folder holds only complete backups; got ${show(F.leftovers(inst.backupsDir))}`);
 });
 
 // ── Download and upload ────────────────────────────────────────────────────────────────────────────────────────────
@@ -426,6 +516,32 @@ function section(file, n) {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
+test('U3: an archive places each optional member by its anchor: the owner\'s key right after identity/master-key, the store right before neo4j.dump, alone or together (ADR 0003 Decision 3; review round 1, N5)', () => {
+  const st = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_store.js'));
+  const OWNER_KEY = 'identity/owner-assistant.json';
+  const of = (names) => st.membersOf({ files: Object.fromEntries(names.map((n) => [n, { size: 0, sha256: '0'.repeat(64) }])) });
+  assert(show(of([])) === show(F.MEMBER_ORDER), `with neither, the five; got ${show(of([]))}`);
+  assert(show(of([MEMBER])) === show(F.TAKEN_ORDER), `with the store, the taken order; got ${show(of([MEMBER]))}`);
+  const both = ['manifest.json', 'admins.json', 'identity/tapestry-assistant.json', 'identity/master-key', OWNER_KEY, MEMBER, 'neo4j.dump'];
+  assert(show(of([MEMBER, OWNER_KEY])) === show(both), `with both, ${show(both)}; got ${show(of([MEMBER, OWNER_KEY]))}`);
+  assert(show(st.payloadOf({ files: { [MEMBER]: {}, [OWNER_KEY]: {} } }).slice().sort()) === show(both.filter((n) => n !== 'manifest.json').sort()), 'the payload with both is every member but the manifest');
+});
+
+test('U4: upload refuses 422 not-a-backup a backup whose store member is the file its manifest recorded but not an LMDB, and keeps nothing (review round 1, N4)', async () => {
+  const { inst, run } = await S.setup('upload-junk-store', {
+    mustExist: DECLS,
+    before: async () => {
+      const origin = await F.makeInstance(S.base(), { name: 'upload-junk-origin', owner: OWNER, admins: [] });
+      const junk = F.writeBackup(path.join(origin.dir, 'made'), { identityDir: origin.keysDir, assistantPubkey: origin.identity.pubkey, ownerPubkey: OWNER, admins: [], storeBytes: Buffer.from('not an LMDB environment'.repeat(500)), storeEntries: 2 });
+      return { tar: F.tarWrite(F.backupMembers(junk.folder)) };
+    },
+    scenario: (i, e) => ({ requests: [{ id: 'up', method: 'POST', url: UPLOAD, caller: 'owner', contentType: TAR, rawBase64: Buffer.from(e.tar).toString('base64') }] }),
+  });
+  const r = F.pick(run, 'up');
+  assert(r.status === 422 && r.body && r.body.code === 'not-a-backup' && /tapestry-lmdb|LMDB/.test(String(r.body.error)), `422 not-a-backup naming the store's member; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  assert(F.backupIds(inst.backupsDir).length === 0 && show(F.leftovers(inst.backupsDir)) === show([]), 'nothing is kept');
+});
+
 test('D1: the docs say what is true — BIBLE §29 and §30, OPERATIONS.md §16, ADR 0001\'s pointer to ADR 0003, and the epic file (AC5)', () => {
   const bible = section('BIBLE.md', 29) + section('BIBLE.md', 30);
   assert(/\/var\/lib\/brainstorm\/tapestry-lmdb/.test(bible), 'BIBLE §29 or §30 says the store is at /var/lib/brainstorm/tapestry-lmdb');
@@ -438,6 +554,18 @@ test('D1: the docs say what is true — BIBLE §29 and §30, OPERATIONS.md §16,
   assert(/0003-the-lmdb-on-the-data-volume-and-in-the-backup/.test(adr1), 'ADR 0001 points to ADR 0003, which builds step 1');
   const epic = fs.readFileSync(path.join(ROOT, 'engineering-team/epics/tapestry-lmdb-protocol.md'), 'utf8');
   assert(/5-the-lmdb-on-the-data-volume-and-in-the-backup\.md/.test(epic), 'the epic file lists story 5');
+});
+
+test('D2: nothing served or documented still says the store is on no volume and in no backup — the offload routes\' 410 answer and their API reference — and OPERATIONS.md §16 says what to do when the store can\'t be opened (review round 1, B1, N7, N8)', () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  for (const rel of ['src/api/tapestry-key/index.js', 'src/api/openapi.yaml']) {
+    const text = read(rel).replace(/\s+/g, ' ');
+    assert(!/on no (Docker )?volume|in no backup/i.test(text), `${rel} no longer says the store is on no volume or in no backup`);
+  }
+  const ops = section('OPERATIONS.md', 16);
+  assert(/(can't|cannot) be opened|won't open/i.test(ops), 'OPERATIONS.md §16 says what to do when the store can\'t be opened');
+  const epic = read('engineering-team/epics/tapestry-lmdb-protocol.md');
+  assert(!/the store is on no data volume/i.test(epic), 'the epic file says the store was on no data volume when it opened, not that it is');
 });
 
 module.exports = { run: () => S.run() };
