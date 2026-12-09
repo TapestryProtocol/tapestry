@@ -41,9 +41,13 @@
 
    Fix: in `create-element.js`, a problem whose path is `<key>.name` or `<key>.slug` (or below either) isn't one `fields` mends. Name `name` when every problem is one of those, `fields` when every problem is elsewhere in the section, and no input for a mix or for anything outside the section. Say so in the description and in the story's second choice. Tests: a schema with a limit on `name` answers `input: name`; one that breaks `name` and a field answers no input.
 
+   Fixed: `create-element.js` sorts each problem by its path. One at `<key>.name` or `<key>.slug`, or below either, is the name's; one elsewhere under `<key>` is the fields'. The refusal names `name` when every problem is the name's, `fields` when every one is the fields', and no input otherwise. The description gives the three cases in one sentence, and AC3 and the story's second choice say the same. CE61 runs on two concepts the suite makes with `graph create-concept`. `graph set-schema` refuses on this suite's seed, because the property nodes it makes are elements of firmware's property concept and the seed gives that concept no JSON schema. So CE61 writes each schema into its concept's JSON schema node, as the seed writes its own. On gizmo, whose schema gives `name` a `maxLength` of 8 and `slug` a pattern of letters only, CE61 checks four calls: a name too long (`input: name`), a name too long whose slug misfits too (`name`), a name too long with a `size` of the wrong type (no input), and the `size` alone (`fields`). CE60's regex now holds the whole sentence. Six mutations die (see Mutations): H01, H01n, H05, H17, H18 and H19.
+
 ### Non-blocking
 
 2. **`docs/GRAPH_OPERATIONS_CATALOG.md` still calls them findings.** The rows of the four rules operations say "finding" eleven times: `list-rules` once ("fixes some of its findings"), `check` once ("Each finding has a `subject`"), `check-brain` eight times and `repair` once. The story's first choice says the catalog's rows already say violations. The `check` and `repair` rows do in places; the `check-brain` row says violation once. An agent or a person who reads the catalog and then `--help` meets the two words the story set out to make one. Fix: say violation in those four rows, leaving `list-misfits`' `findings`, which is its answer's key.
+
+   Fixed: the four rows say violation in all eleven places, and the `list-misfits` row is unchanged. The story's first choice now says the rows said violation in some places and finding in eleven others. Nothing else in the catalog changed.
 
 3. **HM1 takes any whole-word occurrence of the key, so an unrelated word names a list.** 34 of the 100 top-level lists are named in their help only as a plain word, with no backticks and no shape. For most the word does describe the list ("the links taken out", "each relationship removed"). For some it doesn't:
    - `graph search`'s `words`: the help says "found by the words in their names", and the result's description calls the list "what was searched for".
@@ -52,12 +56,16 @@
 
    A new list called `left` added to `graph create-element`'s result passes with no help written, because the description says "a field left out" (A12). A list declared `type: ['array', 'null']` isn't walked at all (A11). Fix: have HM1 ask for the key in backticks or in a shape, add the key to the helps that then fail as the twelve were done, and count a schema that can be an array as a list.
 
+   Fixed: HM1 takes a key only in backticks or as a key of a shape the help gives, and counts any schema whose `type` is or holds `array`. 37 lists failed it. Each now has its key in backticks in its result's description, beside the words that already described it: `reports` and `letters` (export nostr), `items` (adopt), `nodes` and `relationships` (delete-concept, delete-set), `concepts` and `relationships` (delete-node), `properties` and `problems` (describe-concept), `tags`, `concepts` and `problems` (describe-node), `entries` (history), `elements` (list-elements, list-misfits), `relationships` (list-relationships), `marks` (map-fields), `concepts` and `letters` (move-element), `links`, `left` and `concepts` (remove-from-concept), `removed` (remove-property), `candidates` (resolve), `matches` and `words` (search), `changed` (update-concept, update-property), `changed` and `concepts` (update-node), `nodes` (walk, seed-firmware), `events`, `graphs` and `crowded` (import nostr) and `rules` (list-rules). delete-set's description gains "each node that went or would go", since it didn't mention `nodes` at all. A11 and A12 die.
+
 4. **HM2 reads less than it seems to.**
    - A shape inside a shape hides the outer one. The reader's pattern takes the innermost braces only, so of `lifecycle restore`'s `{ restored, safetyBackup, graph: { transaction, counts }, … }` it reads `{ transaction, counts }` and never the other ten keys. A made-up key added to the outer shape passes (B04).
    - A key is looked for anywhere in the answer, at any depth. `{ id, name, why }` for `notRun` still passes after `notRun`'s `why` is renamed in the schema, because `notJudged` has a `why` (B05b), and `{ rule, why, kind }` for `notJudged` passes because a violation's `subject` has a `kind` (B06). A renamed key is caught only when no other part of the answer has the old name.
    - An item it can't read is dropped without a word. `{ bogus?, id, … }` passes (B07), and one bracket in a shape, `{ bogus[], id, … }`, skips the shape whole (B11). The five braces skipped today are code (`{source: 'b-tag'}` three times, two JSON Schema examples), so nothing true is skipped now.
 
    Fix: read braces with their nesting; check a shape in a result's description against the top-level keys, and any other shape against one object of the answer that has all its keys; take a trailing `?` off a key; and fail on a shape that can't be read unless it is on a short list of code examples.
+
+   Fixed: HM2 reads each brace group with the groups nested in it, and splits items at commas outside braces and `<placeholders>`. A key may end in `?`, which is taken off. A shape in the result's description is held to the answer's top-level keys. Any other shape is held to one object of the answer that has all its keys, and a nested shape to the object under its key. A group that isn't `key`, `key?`, `key: value` or an ellipsis fails the test, unless it is one of four listed code examples: `{source: 'b-tag'}`, the two JSON Schema examples and `{}`. The walk reads 32 shapes and 100 lists today. B04, B05b, B06, B07 and B11 die. Left 2 (shapes inside the result schemas' own descriptions) stands.
 
 5. **AC3's "no other refusal changes" is held for `create-element` only, and its own test has no mixed case.**
    - With `checkElements` changed to name `fields` for every caller, the suites of `add-to-concept`, `add-to-concept-tolerate`, `update-node` and `create-set` all pass (H08). The story puts those writes' `input` out of scope, and nothing would say if it crept in.
@@ -67,7 +75,11 @@
 
    Fix: one assertion in each of the three other suites that an `invalid-fields` body has no `input`; a mixed case in CE60; and a regex that holds "when every problem is in the concept's section".
 
+   Fixed: AT57 (`add-to-concept`), TT9 (`add-to-concept-tolerate`), UN20 (`update-node`) and CS29 (`create-set`) each assert that their `invalid-fields` body has no `input`, and H08 dies on all four. CE61 has the mixed cases. wor is a concept whose key, `wor`, begins the word block's, and its schema asks the word block for a wordType no set gives. A problem in wor's word block alone names no input, which kills H05. A problem in wor's section together with one in its word block names no input, which kills H01, and gizmo's name-and-size case covers the mix within the section. CE60's regex holds the whole sentence, so H17 dies.
+
 6. **Nothing holds the words of `rules repair`'s refusals.** AC1 says the words that name an id say a violation's id. With "a finding's id" put back in `repair.js`'s `bad-target` message, or in `_rules.js`'s `unknown-violation` message, the new suite, `repair` and `check` all pass (D04, D04b). HM4 reads the declared `when` of each refusal, which is a different text. HM4's check of the result's description is `/violations/`, which the sentence "how many violations there are" satisfies with the key's backticks gone (D06); HM1 has the same hole there. Fix: an assertion in `repair.test.js` that neither refusal's words say finding, and the backticked key in HM4's test of the result.
+
+   Fixed: RP13 in `repair.test.js` reads the words of all three `bad-target` refusals and both `unknown-violation` refusals. Each must say "a violation's id" and never say finding. HM4 asks for `` `violations` `` in backticks in the result's description. D04, D04b and D06 die.
 
 7. **Three sentences of `check-brain`'s description lost their footing in the move.**
    - "The three kept entries count in `notJudged` `key-shared` the same way". In the old text "the same way" followed the sentence about R3 to R9 that says how: once a check, a node once however many ways it is reached. That sentence is now five paragraphs up, after three paragraphs about other rules. Say the way again, or name the paragraph.
@@ -76,6 +88,8 @@
 
    Nothing is false. `scope`'s own description says a concept header's key runs a concept, and "What it takes" says "`graph` … or a node's tapestryKey", as the old text did; a clause there would help the kept entries' "a concept or a node" make sense.
 
+   Fixed, each of them, with every fact kept. The kept entries' paragraph says they count `key-shared` "as R3, R4, R5, R6, R7 and R9 do, once a check and a node once however many ways it is reached". R7's and R9's paragraphs end with the fresh-install sentence, as R4's does. The shared paragraph opens with what R3, R4, R5 and R7 share, then says "Each violation of R3, R4, R5, R6, R7 and R9 gives `node` and a way on". "What it takes" says a concept header's key stands for that concept. The longest paragraph is 169 words. The story's third choice names these joins.
+
 8. **The suites would let these help texts go.**
    - `check-brain`: the paragraph on what the three kept entries count in `notJudged` can be deleted whole (G12); so can "A fresh install … breaks none of R4, R7 and R9" (G08) and "`node` is null on the violations of R0, R2 and R8" (G20). The test plan says CB15 and CB66 hold each word and code the description said. They hold many: seven other deletions were caught by them and not by HM7 (G06, G09, G13, G15, G17, G19, G21).
    - HM7's "a paragraph for each rule" passes for R3 with R3's own paragraph gone, because the shared paragraph begins "R3, R4, …" (G06; CB15 caught it). Its test of the list of 15 is `includes`, so "R1" taken out of the list passes on "R10" (G05).
@@ -83,7 +97,11 @@
 
    Fix: in HM7, find each rule's paragraph by its opening "R3, " or "R3: " and match the list's ids as whole words; add the three sentences to CB15's list; in HM6, match the required fields in one clause, hold "must give", and compare the example with the key the child printed.
 
+   Fixed: HM7 matches each id in the list of 15 as a whole word. It finds each built rule's paragraph by its id followed by a comma or a colon, and not by a list of rules (`^R3[,:] (?!R\d)`). CB15 now holds "`node` is null on the violations of R0, R2 and R8" and the kept entries' `key-shared` sentence, and it checks that R4's, R7's and R9's paragraphs each hold the fresh-install sentence. HM6 asks for "`name`, `slug` and `description` are required, each text" in one clause and for "its `fields` must give a `description`". It also asks for the example "(`coffeeHouse` for a concept named coffee house)", with the key the child built. G05, G06, G08, G08b, G12, G20, F02, F07 and F09 die.
+
 9. **`upload-backup`'s `offlineMs` is declared and nothing checks it is answered.** With `offlineMs` taken out of the handler's answer, the new suite and `upload-backup.test.js` pass (K02). AC2's words are "declares the `offlineMs` it answers", and HM2 holds the first half. Fix: one assertion in `upload-backup.test.js` that the answer has an integer `offlineMs`.
+
+   Fixed: U2 asserts that the answer's `offlineMs` is an integer equal to the uploaded backup's manifest. K02 dies.
 
 ### Left
 
@@ -181,6 +199,12 @@ Ids: A against HM1, B against HM2, C against HM3, D against HM4, E against HM5, 
 | K01 | `create-element`: an undeclared key in the answer | survived (Left 1) |
 | K03 | `upload-backup`: an undeclared key in the answer | survived (Left 1) |
 
+After the fixes, by the builder, each mutation made again on `d2f2c7d49` and run against the same suites as above. H01n, H18 and H19 are new: H01n turns the name test's `every` into `some`, H18 drops the name test, and H19 counts a problem at `name` or `slug` as the fields'. G08b drops the fresh-install sentence from R7's paragraph. Each file was restored by `git checkout` after its run.
+
+Killed (27 of 27): A11, A12 (HM1); B04, B05b, B06, B07, B11 (HM2); D06 (HM4); D04, D04b (RP13); F02, F07, F09 (HM6); G05 (HM7); G06 (HM7 and CB15); G08, G08b, G12, G20 (CB15); H01, H01n, H05, H18, H19 (CE61); H17 (CE60); H08 (AT57, TT9, UN20 and CS29); K02 (U2).
+
+Still surviving: B09 (Left 2), H09 and H10 (Left 5), K01 and K03 (Left 1), as the review left them.
+
 ## Verdict
 
 **CHANGES_REQUESTED**
@@ -190,3 +214,9 @@ One finding blocks the merge, and its fix is small. Finding 1: the story gives `
 ## Next
 
 - [ ] The story's status stays `In review` until finding 1 is fixed and read again. The other findings can be fixed in the same round or filed.
+
+## Fixes, by the builder
+
+Findings 1 to 9 are fixed as each one's Fixed note says, in `46bef4856` (the failing tests) and `d2f2c7d49` (the fixes). Left 1 to 6 stand as the review wrote them. After the fixes, `node test/operations.test.js` ran once in full: 2,042 passed, 0 failed, 20 skipped, one more than the review's count, CE61. `scripts/harness-lint.sh` is clean, and `~/.tapestry/lmdb` doesn't exist after any run.
+
+- [ ] The verdict above stands, and the story stays `In review`, until a reviewer reads these fixes again, as Next asks for finding 1.
