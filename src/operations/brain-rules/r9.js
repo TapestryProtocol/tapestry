@@ -22,7 +22,7 @@ const TAU = 'set';
 const KINDS = () => [T.ends('INIT'), T.ends('PROP')];
 
 const WAY = Object.freeze({
-  firmware: "It is one of firmware's own sets. graph add-to-concept refuses the set concept (made-elsewhere), and installing the firmware again (lifecycle seed-firmware) doesn't put back a membership taken out since the install.",
+  firmware: "It is one of firmware's own sets. graph add-to-concept refuses the set concept (made-elsewhere). A plain run of lifecycle seed-firmware doesn't put back a membership taken out since the install; lifecycle seed-firmware --takeAll does.",
   theirs: "It is another author's set: graph add-to-concept refuses the set concept (made-elsewhere), naming graph create-set, and no graph operation puts another author's set there.",
   set: "graph add-to-concept refuses to put a set in the set concept (made-elsewhere): graph create-set makes each set with its place there, and graph create-concept each superset. graph delete-set deletes one of this instance's own sets once nothing is in it.",
   own: "It is a set by its class-thread links alone. graph add-to-concept refuses the set concept (made-elsewhere). graph remove-relationship refuses the class-thread link that makes it a set, and graph unlink-set refuses a node that isn't a set by its labels and address (not-a-set).",

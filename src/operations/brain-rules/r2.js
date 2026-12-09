@@ -25,7 +25,7 @@ const WHY = "rules check-brain only reports. A link's type can't be changed, and
 /** The way on when ρ's concept isn't in the graph: no concept to declare a type in until the firmware puts it back. */
 const NO_CONCEPT = Object.freeze({
   why: 'rules check-brain only reports.',
-  wayOn: 'Install the firmware again (lifecycle seed-firmware): it puts back the relationship type concept and the types it declares. Then check again.',
+  wayOn: "Run lifecycle seed-firmware. A plain run makes the relationship type concept's header and any of its type nodes again, with their links, when they are gone. A type node edited since the install comes back as its file says with --take naming it, where a plain run keeps it as it is; a membership taken out since comes back with --takeAll. Then check again.",
 });
 
 const rho = require('./_rho');

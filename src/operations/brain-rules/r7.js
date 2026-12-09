@@ -30,12 +30,12 @@ const KINDS = () => [T.instancesOf('kappa'), T.starts('SCHEMA')];
 const NO_LINK = 'no graph operation adds or takes out an IS_THE_JSON_SCHEMA_FOR link: graph add-relationship and graph remove-relationship refuse the type (reserved-type)';
 const WAY = Object.freeze({
   'not-validated': {
-    firmware: `It is one of firmware's own concepts, and ${NO_LINK}. Installing the firmware again (lifecycle seed-firmware) doesn't put back a link taken out since the install.`,
+    firmware: `It is one of firmware's own concepts, and ${NO_LINK}. A plain run of lifecycle seed-firmware doesn't put back a link taken out since the install; lifecycle seed-firmware --takeAll does.`,
     theirs: `It is another author's concept, and ${NO_LINK}.`,
     own: `${NO_LINK[0].toUpperCase()}${NO_LINK.slice(1)}, graph create-concept makes each concept with its JSON schema linked, and graph set-schema refuses a concept with none linked (no-schema). Outside the graph operations, POST /api/normalize/skeleton with node "schema" makes a JSON schema and its link for a concept that has none linked; where a link was cut, it makes a second schema and leaves the first unlinked. graph delete-concept deletes one of this instance's own concepts once nothing depends on it, and refuses one whose JSON schema has lost its link (shared-part).`,
   },
   'not-an-intension': {
-    firmware: "It is one of firmware's own nodes. graph add-to-concept puts a node in the validation tool concept, and refuses a concept's JSON schema (made-elsewhere). Installing the firmware again (lifecycle seed-firmware) doesn't put back a membership taken out since the install.",
+    firmware: "It is one of firmware's own nodes. graph add-to-concept puts a node in the validation tool concept, and refuses a concept's JSON schema (made-elsewhere). A plain run of lifecycle seed-firmware doesn't put back a membership taken out since the install; lifecycle seed-firmware --takeAll does.",
     theirs: "It is another author's node. graph add-to-concept puts a node in the validation tool concept once its JSON fits that concept's schema, and graph remove-relationship refuses its IS_THE_JSON_SCHEMA_FOR link (reserved-type).",
     schema: "It is a concept's JSON schema, which graph create-concept makes an element of the JSON schema concept, whose superset is below the validation tool concept's. graph add-to-concept refuses it (made-elsewhere), and graph delete-concept deletes one of this instance's own concepts with its JSON schema once nothing depends on it.",
     own: "graph add-to-concept puts it in the validation tool concept once its JSON fits that concept's schema (invalid-fields otherwise), which makes it an intension, unless it is an instance of a concept whose elements another graph operation makes, such as the JSON schema or property concept (made-elsewhere). graph remove-relationship refuses to take its IS_THE_JSON_SCHEMA_FOR link out (reserved-type).",

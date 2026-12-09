@@ -19,7 +19,11 @@
  */
 
 const NAME = 'r8';
-const WAY_ON = 'Install the firmware again (lifecycle seed-firmware): its relationship type concept holds class thread propagation, the type IS_A_SUPERSET_OF, in its set class threads.';
+/** The way on of each finding: what each form of lifecycle seed-firmware puts back (ADR graph-operations-first-slice/0064). */
+const WAY_ON = Object.freeze({
+  'no-concept': "If the relationship type concept's header is gone, a plain run of lifecycle seed-firmware makes it again with its links.",
+  'not-an-instance': "The relationship type concept holds class thread propagation, the type IS_A_SUPERSET_OF, in its set class threads. If that node is gone, a plain run of lifecycle seed-firmware makes it again. If it was edited since the install, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is. If its membership was taken out since, lifecycle seed-firmware --takeAll puts it back.",
+});
 
 /** ρ and its instances, read as R2 reads them (ADR graph-operations-first-slice/0058 Decision 1). */
 const rho = require('./_rho');
@@ -55,16 +59,16 @@ const self = {
     if (!handle) return items.map((item) => ({ item, unjudged: true, code: 'no-address' }));
     const got = await rho.declared(read, handle);
     for (const item of items) {
-      const choice = { why: 'rules check-brain only reports.', wayOn: WAY_ON };
+      const choice = (code) => ({ why: 'rules check-brain only reports.', wayOn: WAY_ON[code] });
       if (!got.found) {
-        out.push({ item, code: 'no-concept', message: `This instance's relationship type concept, ${handle}, isn't in the graph, so π (${item.type}) is an instance of nothing. A concept header without the label TapestryNode isn't seen here: if R0 has findings, see to them first.`, choice });
+        out.push({ item, code: 'no-concept', message: `This instance's relationship type concept, ${handle}, isn't in the graph, so π (${item.type}) is an instance of nothing. A concept header without the label TapestryNode isn't seen here: if R0 has findings, see to them first.`, choice: choice('no-concept') });
       } else if (got.aliases.has(item.type)) {
         continue;
       } else if (got.unreadable) {
         // An element whose json couldn't be read may be the one that names π.
         out.push({ item, unjudged: true, code: 'json-unreadable' });
       } else {
-        out.push({ item, code: 'not-an-instance', message: `No element of a set on the class thread of the relationship type concept ${handle} names ${item.type}, so π isn't an instance of ρ.`, choice });
+        out.push({ item, code: 'not-an-instance', message: `No element of a set on the class thread of the relationship type concept ${handle} names ${item.type}, so π isn't an instance of ρ.`, choice: choice('not-an-instance') });
       }
     }
     return out;

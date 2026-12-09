@@ -57,8 +57,8 @@ const WHY = "rules check-brain only reports. Which concept a node belongs to, or
 /** The labels of a concept's header and the nodes graph create-concept, create-set and add-property make with it. */
 const STRUCTURE = Object.freeze(['ConceptHeader', 'ListHeader', 'Superset', 'Set', 'JSONSchema', 'Property']);
 const WAY = Object.freeze({
-  structure: "graph add-to-concept refuses (made-elsewhere) to put a concept header, superset, set, JSON schema or property in the concept for its kind: graph create-concept, create-set and add-property make each with that wiring. If it is one of firmware's nodes, install the firmware again (lifecycle seed-firmware).",
-  firmware: "It is one of firmware's own nodes, which its file in the firmware defines: graph delete-node refuses it (firmware-node), and it changes only through the firmware. Install the firmware again (lifecycle seed-firmware), which makes it again as its file says.",
+  structure: "graph add-to-concept refuses (made-elsewhere) to put a concept header, superset, set, JSON schema or property in the concept for its kind: graph create-concept, create-set and add-property make each with that wiring. If it is one of firmware's nodes, lifecycle seed-firmware with --takeAll puts back a membership firmware makes that was taken out since the install, where a plain run leaves it out.",
+  firmware: "It is one of firmware's own nodes, which its file in the firmware defines: graph delete-node refuses it (firmware-node), and it changes only through the firmware. lifecycle seed-firmware with --takeAll puts back a membership firmware makes that was taken out since the install, where a plain run leaves it out.",
   theirs: "It is another author's node: graph delete-node leaves it as its author wrote it. Add it to one of this instance's concepts (graph add-to-concept).",
   onlyWord: 'Add it to a concept other than word (graph add-to-concept), or delete it (graph delete-node).',
   none: "Add it to a concept (graph add-to-concept). graph delete-node refuses a node no concept's class thread reaches at any depth (not-an-element).",
@@ -191,7 +191,7 @@ const self = {
     if (!word) return "this instance has no assistant key, or its firmware has no word concept, so word has no address to tell a node only word's class thread reaches";
     const { INIT } = concepts().rel();
     const found = await read(`MATCH (h:TapestryNode {uuid: $word})-[:${INIT}]->() RETURN h.tapestryKey AS key LIMIT 1`, { word });
-    if (!found.length) return `no concept is at word's address on this instance, ${word}, in the graph (a TapestryNode with that uuid and a ${INIT} link), so a node only word's class thread reaches couldn't be told from one another concept reaches; install the firmware again (lifecycle seed-firmware)`;
+    if (!found.length) return `no concept is at word's address on this instance, ${word}, in the graph (a TapestryNode with that uuid and a ${INIT} link), so a node only word's class thread reaches couldn't be told from one another concept reaches; if word's header is gone, a plain run of lifecycle seed-firmware makes it again with its links, and if only its ${INIT} link is gone, lifecycle seed-firmware --takeAll puts that back`;
     return null;
   },
 };

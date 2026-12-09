@@ -868,8 +868,9 @@ test('CB24: R2 with ρ\'s concept missing: every type in use is a finding, and t
     const f = of(d, 'r2');
     assert(show(f.map((x) => x.subject.key)) === show(used) && f.every((x) => x.code === 'not-declared'), `${show(more)}: each type in use, ${show(used)}; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
     assert(f.every((x) => x.message.includes(HANDLE) && /declares no type/.test(x.message)), `each message names ρ's concept and says the graph declares no type; got ${show(f[0].message)}`);
-    // There is no concept to declare a type in: the way on is to install the firmware again, as R8's is.
-    assert(f.every((x) => /Install the firmware again \(lifecycle seed-firmware\)/.test(x.choice.wayOn) && !/as an element of a set|take its links out/.test(x.choice.wayOn) && !/declare the type|take its links out/.test(x.choice.why)), `the way on is to install the firmware again, with no choice between declaring and taking out; got ${show(f[0].choice)}`);
+    // There is no concept to declare a type in: the way on is lifecycle seed-firmware, each form for what it puts back
+    // (story 64).
+    assert(f.every((x) => /^Run lifecycle seed-firmware\. A plain run makes the relationship type concept's header/.test(x.choice.wayOn) && /--take naming it/.test(x.choice.wayOn) && /--takeAll/.test(x.choice.wayOn) && !/Install the firmware again/.test(x.choice.wayOn) && !/as an element of a set|take its links out/.test(x.choice.wayOn) && !/declare the type|take its links out/.test(x.choice.why)), `the way on is lifecycle seed-firmware, by form, with no choice between declaring and taking out; got ${show(f[0].choice)}`);
   }
 });
 
@@ -2209,7 +2210,7 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   texts.push(check('r5', 'many-supersets', many.header, [/graph remove-relationship refuses a class-thread link/, /graph delete-concept/], [/seed-firmware/]));
   assert(/end at 2 nodes/.test(by.get(`r5|many-supersets|${many.header.props.tapestryKey}`).message), 'many-supersets counts them');
   texts.push(check('r5', 'superset-not-in-superset-concept', outOwn, [/made-elsewhere/, /graph create-concept/], [/seed-firmware/]));
-  texts.push(check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /makes the memberships the install makes/, /2026-12-08-install-leaves-supersets-outside-sigma/, /change to the install/], [/nine/, /doesn't put it there/]));
+  texts.push(check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /--takeAll puts it back, where a plain run leaves it out/, /2026-12-08-install-leaves-supersets-outside-sigma/, /no run of lifecycle seed-firmware puts those there/, /change to the install/], [/nine/, /doesn't put it there/, /makes the memberships the install makes/]));
   assert(by.get(`r5|superset-not-in-superset-concept|${outOwn.props.tapestryKey}`).message.includes(SIGMA), 'R5\'s message names σ\'s address');
   texts.push(check('r5', 'not-a-set', setLabelled, [/graph link-set/, /graph delete-set/], [/remove-from-concept/]));
   texts.push(check('r5', 'not-a-set', plainMember, [/No graph operation takes it out/, /graph remove-from-concept refuses it \(made-elsewhere\)/], [/graph link-set puts it/, /Take it out/]));
