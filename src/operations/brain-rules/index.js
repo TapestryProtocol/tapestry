@@ -3,8 +3,8 @@
  * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
  * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
- * R8 are built, and two kept entries, enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR
- * graph-operations-first-slice/0060).
+ * R8 are built, R3, R5 and R6 (story #61, ADR graph-operations-first-slice/0061, which share _thread.js), and two kept
+ * entries, enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060).
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
@@ -26,12 +26,15 @@ const { refusal } = require('../refusal');
 const R0 = require('./r0');
 const R1 = require('./r1');
 const R2 = require('./r2');
+const R3 = require('./r3');
+const R5 = require('./r5');
+const R6 = require('./r6');
 const R8 = require('./r8');
 const ENUMERATED_VALUE_ALLOWED = require('./enumerated-value-allowed');
 const WORD_TYPES_HOLD_CONCEPT_KEYS = require('./word-types-hold-concept-keys');
 
 const BUILT = Object.freeze({
-  R0, R1, R2, R8,
+  R0, R1, R2, R3, R5, R6, R8,
   'enumerated-value-allowed': ENUMERATED_VALUE_ALLOWED,
   'word-types-hold-concept-keys': WORD_TYPES_HOLD_CONCEPT_KEYS,
 });
