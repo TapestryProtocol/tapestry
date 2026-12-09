@@ -9,7 +9,7 @@
 
 1. **The ask.** An agent needs a concept's definition before it writes to it: its names, its schema, its fields with their marks and sources, its sets and how many elements it has. It also needs to know which fields the elements hold, against what the schema declares. Today it calls four reads by tapestryKey and reads the schema node's JSON itself.
 2. **The readers already there.** `_concepts.js` answers a concept (`describeConcept`, `rolesOf`, `headersByKey`, `isFirmware`). `_schemas.js`'s `schemaOf` reads a concept's schema as the derive step and the rule `element-fits-schema` read it, and answers a problem in words instead of throwing. `_properties.js` reads the property tree as the property writes read it (`PRIMARY_PROPERTIES`, `treeOf`, `below`, `pathOf`, `requiredIn`, `viewType`, `planFor`, `schemaProblem`). `_fields.js`'s `marksOf` gives each mark, `_enumerations.js`'s `enumeratedFieldsOf` each field's source, `_elements.js`'s `conceptsReaching` the concepts whose class thread reaches a set. `_memberships.js` reads many nodes' JSON at once as the writes read it (`nodesWithJson`, `keptIn`, `jsonFrom`), as `list-misfits` judges a chunk.
-3. **The element count.** `list-elements` counts a concept's elements across its class thread from a point of view, exactly, with one statement, and pages them with another. `list-misfits` copies neither: it took `walkOf` from `_walk.js` and wrote the two statements again around it, in `list-misfits.js` and `_misfits.js`. A third reader that counts its own way could disagree with the other two.
+3. **The element count.** `list-elements` counts a concept's elements across its class thread from a point of view, exactly, with one statement, and pages them with another. `list-misfits` copied both: it took `walkOf` from `_walk.js` and wrote the two statements again around it, in `list-misfits.js` and `_misfits.js`. A third reader that counts its own way could disagree with the other two.
 4. **Refs.** `export nostr` is the only operation whose inputs take a ref (ADR 0034). Its `refOf` resolves one with `resolveOne` from the owner's point of view, then reads that the key names a node that is neither a change entry nor a tag, and refuses `unknown-ref` in its own words otherwise. The catalog's paragraph on refs says the first operation that takes one builds the helper.
 5. **The test fake.** `graphFake.js` and `pathCypherFake.js` run only statements they have been taught. The path fake runs `EXISTS { MATCH … }` and no `COUNT { … }`.
 
@@ -44,7 +44,7 @@
 | `pov` | `resolvePov` |
 | `schema` | `schemaOf`: `node`, `document`, or `problem` in words |
 | `properties` | The primary property read (`PRIMARY_PROPERTIES`), `treeOf`, `below`, `pathOf`, `requiredIn`, `viewType`; a new-shape node's piece gives its type and description, an old-shape node's JSON, type and `description` tag, as the property writes read them; `marksOf` gives `marked`, `enumeratedFieldsOf` gives `enumerates` |
-| `treeInLine` | `planFor(tree, section)`, read only: false when it would add, change or remove a node, or change the root, as the next property write would |
+| `treeInLine` | `planFor(tree, section)`, read only, and called only when `schemaProblem` finds nothing, as the writes call it: false when it would add, change or remove a node, or change the root, as the next property write would |
 | `superset` | `rolesOf`'s superset, as a node's five facts |
 | `sets` | DC1 (Decision 8) |
 | `under` | DC2 (Decision 8) and `conceptsReaching` |
@@ -62,7 +62,14 @@ This read passes its own point of view and `kind: concept`, so a name or slug na
 
 ### Decision 3. One object, every list capped
 
-No paging. 1,000 properties (`MAX_PROPERTIES` in `_properties.js`), 50 sets, 50 nodes above, 10 elements, 200 sampled, a schema of 1,000,000 characters (`MAX_JSON` in `_elements.js`). Each capped list says so: `sets.more`, `under.more`, `elements.more`, `fieldsUsed.complete`, `properties-cut`, `schema-too-large`. The declaration's description and the result's field descriptions name the read that pages each: `graph walk` for sets, `graph list-relationships` for what is above, `graph list-elements` for elements. The caps are on the declaration, read at each call, so a suite can shrink them.
+No paging. 1,000 properties (`MAX_PROPERTIES` in `_properties.js`), 50 sets, 50 nodes above, 10 elements, 200 sampled, a schema of 1,000,000 characters (`MAX_JSON` in `_elements.js`). In `fieldsUsed`, 200 fields and 200 sections: every declared field is kept, and the rest are the ones the most elements hold, then by name. 50 concepts named for each node above and in the refusal for a set, and 10 tangled properties reported. Each capped list says when it is cut: `sets.more`, `under.more`, `elements.more`, `fieldsUsed.complete`, `fieldsMore`, `sectionsMore`, `conceptsMore`, `properties-cut`, `schema-too-large`, the refusal's "and N more", and one more `tangled-tree` report counting the rest. Where another read pages what was cut, the declaration's description and the result's field descriptions name it: `graph walk` for sets and for the concepts reaching a node, `graph list-relationships` for what is above, `graph list-elements` for elements, `graph list-misfits` for the elements whose fields the schema refuses. No read pages the properties, `fieldsUsed`'s counts or `problems`. The caps are on the declaration, read at each call, so a suite can shrink them.
+
+Some caps bound the statements and some only the answer. Bounded in the read: the sets and the nodes above (a count, then `LIMIT`), the sample (`pageOf` at 200, though it sorts every element to find them, as Decision 4 says), and the concepts named, which are read for the first 50 only. Read whole and then cut:
+
+- the property tree, which `treeOf` reads within 33 levels with its tags before `MAX_PROPERTIES` cuts the list. Path order and the tangled test need the whole tree, so a `LIMIT` would give a wrong one. The property writes refuse a schema of more than 1,000 properties, so only a tree made by hand or imported gets past it;
+- the marks, which `marksOf` reads for the whole instance and then keeps this concept's;
+- the concepts reaching each node above, one `conceptsReaching` walk for each of up to 50 nodes, with no depth bound;
+- the schema document, measured after it is read, and the 200 sampled elements' JSON, each as the element writes keep it, at most 1,000,000 characters unless imported.
 
 ### Decision 4. The element count and the first page are `list-elements`' statements, moved to `_walk.js`
 
@@ -74,7 +81,7 @@ The count tests trust once an element: for each element it looks up the author's
 
 Refused: `bad-ref` (400), `unknown-ref` (404) and `ambiguous-ref` (409) from `resolve.js`; `unknown-concept` (404) for a key that names no node, a change entry or a tag; `not-a-concept` (409) for a node that isn't a concept header (`ConceptHeader`, or `ListHeader` for an imported one); `unknown-pov` as every read; and the built-in refusals.
 
-For a set or a superset, `not-a-concept` names the concepts whose class thread reaches it (`conceptsReaching`), in its words and in a new refusal field, `concepts`, a list of tapestryKeys. `refusal.js` passes `concepts` through as it passes `candidates`. For any other node it names `graph list-relationships` and `graph history`, the reads that answer any node today.
+For a set or a superset, `not-a-concept` names the concepts whose class thread reaches it (`conceptsReaching`), the first 50 by tapestryKey, in its words and in a new refusal field, `concepts`, a list of tapestryKeys. Its words count the rest and name `graph walk`, which reaches them. `refusal.js` passes `concepts` through as it passes `candidates`. For any other node it names `graph list-relationships` and `graph history`, the reads that answer any node today.
 
 Reported in `problems`, each `{ code, message }`, the answer otherwise whole:
 
@@ -82,10 +89,11 @@ Reported in `problems`, each `{ code, message }`, the answer otherwise whole:
 |---|---|---|
 | `no-schema` | No JSON schema node, more than one, or one whose JSON can't be read or isn't a schema (`schemaOf`'s problem) | `schema.document`; `treeInLine` |
 | `not-wrapped` | The schema's top level isn't the concept's key alone (`schemaProblem`) | `treeInLine` |
+| `unreadable-schema` | `schemaProblem` finds anything else: a field with no type or defined as `null`, a key no field can have, a description the writes refuse, properties under a field that isn't an object, more than 1,000 properties or 32 levels, or a schema that doesn't compile. The property writes refuse the concept with the same code, so the words give `schemaProblem`'s message and the one way on, `graph set-schema`. For a concept the writes don't change (another author's, or firmware's) they say so instead | `treeInLine`; `fieldsUsed.declared` still reads the section |
 | `no-superset` | None, or more than one; the words say how many | With none: `superset`, `sets`, `under`, `elements` |
 | `no-primary-property` | None, or more than one | `properties`, `treeInLine`; `fieldsUsed.declared` reads the schema |
-| `tangled-tree` | A property under two parents, or more than 32 levels down (`treeOf().tangled`); names it | It and what hangs under it, from `properties`; `treeInLine` |
-| `tree-behind-schema` | `planFor` would change the tree; names up to 10 paths | Nothing: `properties` lists the tree |
+| `tangled-tree` | A property under two parents, or more than 32 levels down (`treeOf().tangled`); one report each for the first 10, naming it, and one counting the rest | It and what hangs under it, from `properties`; `treeInLine` |
+| `tree-behind-schema` | `planFor` would change the tree; names up to 10 paths. For the instance's own concept that isn't firmware's, the next property write is the way on; for any other, the words say the writes don't change it | Nothing: `properties` lists the tree |
 | `missing-core-node` | A role of the eight is missing; names the roles | That role in `concept.nodes` |
 | `unreadable-elements` | Sampled elements whose JSON can't be read; the count | They aren't counted in `fields` or `sections` |
 | `schema-too-large` | The schema is over 1,000,000 characters; gives its size | `schema.document` |
@@ -95,7 +103,7 @@ Reported in `problems`, each `{ code, message }`, the answer otherwise whole:
 
 The first 200 elements the point of view keeps, by tapestryKey, from `pageOf`. Their JSON is read in one call with `nodesWithJson`, then `jsonFrom` with `keptIn` and `letter: true`, as `list-misfits` reads a chunk: the json tag, with this instance's sections kept beside laid over. A tapestryKey is a random UUID, so the first 200 are an even sample that stays the same from call to call.
 
-Each key under the concept's key is a field, counted in the elements that hold it; each other top-level key is a section. `declared` is whether the schema's section declares the field, or, when the schema can't be read, whether the tree's top level holds it. A declared field no sampled element holds is listed with count 0. `marked` is `marksOf`'s node property for it. `withSection` counts the elements holding an object under the concept's key, and `noJson` those with neither a json tag nor a section kept beside. An element whose JSON can't be read is counted in `unreadable` and reported.
+Each key under the concept's key is a field, counted in the elements that hold it; each other top-level key is a section. `declared` is whether the schema's section declares the field, or, when the schema can't be read, whether the tree's top level holds it. A declared field no sampled element holds is listed with count 0. `marked` is `marksOf`'s node property for it. `withSection` counts the elements holding an object under the concept's key; `noSection` those whose JSON holds nothing there, or a value of another kind; `noJson` those with neither a json tag nor a section kept beside, or that went between the page and the JSON read. An element whose JSON can't be read is counted in `unreadable` and reported. The four add up to `sampled`.
 
 ### Decision 7. A read the CLI already knows
 
@@ -113,7 +121,7 @@ The design this story builds was written before the code was read line by line. 
 2. **A key that names a tag is `unknown-concept` too.** The design named a missing node or a change entry. Export's confirming read also leaves out tag nodes, and `refOf` keeps it.
 3. **The refusal for a node that is neither a header nor a set names `graph list-relationships` and `graph history`.** The design named `graph describe-node`, which the next story builds; that story changes the words.
 4. **`not-a-concept` carries `concepts`.** The design said the refusal names the concepts; a refusal's fields were only `rule`, `input`, `candidates` and `more`, so `refusal.js` gains `concepts`, as an agent needs the keys and not only the words.
-5. **`fieldsUsed` adds `withSection` and `noJson`.** Without them `sampled` can't be squared with each field's count.
+5. **`fieldsUsed` adds `withSection`, `noSection` and `noJson`.** With `unreadable` they add up to `sampled`, so each field's count can be read against the elements that could hold it.
 6. **`treeInLine` is false for a concept `graph create-concept` made and no property write has touched.** Create-concept writes a schema with `name`, `slug` and `description` and no property nodes for them; `planFor` says the next property write adds them, and the answer says so. That is what the writes would do, so it is reported as it is.
 7. **`enumerates` is one source or null,** as the design said: `graph enumerate` refuses a second source (`enumerated-elsewhere`). Were there two, the first by tapestryKey is given.
 
@@ -122,7 +130,8 @@ The design this story builds was written before the code was read line by line. 
 - An agent reads a concept in one call, by name, and is told what is wrong with it instead of being refused.
 - `list-elements`, `list-misfits` and this read can't disagree on a count: they run one statement. A change to it, such as the ledger row's, changes all three.
 - `export nostr` and this read resolve refs the same way. The next read that takes a ref calls `refOf`.
-- The count is exact and visits every element of the class thread: on a concept of 200,000 elements, 200,000 nodes and their authors (Measured). The walk's `IS_A_SUPERSET_OF*0..` has no depth bound, which `list-elements` and `list-misfits` already carry.
+- The count is exact and visits every element of the class thread: on a concept of 202,000 elements, every one of them and its author, from the owner's point of view as from everyone's (Measured). The walk's `IS_A_SUPERSET_OF*0..` has no depth bound, which `list-elements` and `list-misfits` already carry.
+- The read is bounded by its caps for sets, the nodes above, the sample and the concepts named. The property tree, the marks, the concepts reaching each node above, the schema document and the sampled JSON are read whole and cut after (Decision 3); a tree, a schema or an element's JSON past the writes' bounds gets there only by hand or by import.
 - A refusal can carry `concepts`. Another refusal that names the nodes to ask for instead can use it.
 
 ## Measured
