@@ -30,20 +30,22 @@ const KINDS = () => [T.instancesOf('kappa'), T.ends('INIT'), T.instancesOf('sigm
 
 /** The labels of a superset and a set, which graph link-set puts under another. */
 const SETS = Object.freeze(['Superset', 'Set']);
-const FIRMWARE = "It is one of firmware's own nodes, which its file in the firmware defines. Install the firmware again (lifecycle seed-firmware), which makes it as its file says.";
 const THEIRS = "It is another author's node: graph remove-relationship refuses a class-thread link, and no graph operation changes another author's concept or superset.";
 const WAY = Object.freeze({
   'no-superset': {
+    firmware: "It is one of firmware's own concepts, which its file in the firmware defines. If its IS_THE_CONCEPT_FOR link was taken out since the install, lifecycle seed-firmware with --takeAll (it also rewrites every firmware node edited since) puts it back, where a plain run leaves it out; if its superset is gone, a plain run makes it again with its links. No run of lifecycle seed-firmware takes it out of the concept for concepts if it was put there since.",
     own: "A concept with no superset has no class thread to hold an element: graph add-to-concept refuses it (no-superset), no graph operation gives an existing concept one, and graph delete-concept refuses it too (no-superset). That refusal names POST /api/normalize/skeleton, which makes a concept its superset. graph create-concept makes a concept with its superset.",
   },
   'many-supersets': {
+    firmware: "It is one of firmware's own concepts, which its file in the firmware defines with one superset. No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since the install, with --takeAll or without, and graph remove-relationship refuses a class-thread link.",
     own: "graph remove-relationship refuses a class-thread link, so no graph operation takes the second IS_THE_CONCEPT_FOR link out. graph delete-concept deletes one of this instance's own concepts once nothing depends on it, and graph create-concept makes one with a single superset.",
   },
   'superset-not-in-superset-concept': {
-    firmware: "It is one of firmware's own supersets. graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere). Installing the firmware again (lifecycle seed-firmware) makes the memberships the install makes, and a fresh install of firmware v1.0.0 leaves some of firmware's own supersets out of the superset concept (ledger row 2026-12-08-install-leaves-supersets-outside-sigma); for those, the way on is a change to the install.",
+    firmware: "It is one of firmware's own supersets. graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere). If its membership there was taken out since the install, lifecycle seed-firmware with --takeAll (it also rewrites every firmware node edited since) puts it back, where a plain run leaves it out. No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since that ends at it. A fresh install of firmware v1.0.0 leaves some of firmware's own supersets out of the superset concept (ledger row 2026-12-08-install-leaves-supersets-outside-sigma), and no run of lifecycle seed-firmware puts those there: for them, the way on is a change to the install.",
     own: "graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere): graph create-concept makes each superset with that place. graph delete-concept deletes one of this instance's own concepts, with its superset, once nothing depends on it.",
   },
   'not-a-set': {
+    firmware: "It is one of firmware's own nodes, which its file in the firmware defines. If the IS_THE_CONCEPT_FOR or IS_A_SUPERSET_OF link that makes it a set was taken out since the install, a plain run of lifecycle seed-firmware puts it back only when the node at its other end is gone too, and makes that node again; lifecycle seed-firmware with --takeAll (it also rewrites every firmware node edited since) puts it back either way. No run of lifecycle seed-firmware takes it out of the superset concept if it was put there since.",
     set: "graph link-set puts it under a superset or set of a concept, which makes it a set; for another author's node it adds this instance's link and leaves the node as its author wrote it. graph delete-set deletes one of this instance's own sets once nothing is in it.",
     own: "No graph operation takes it out of the superset concept or makes it a set: graph remove-from-concept refuses it (made-elsewhere), since the superset concept's class thread reaches it, and graph link-set takes only a set or a superset with an address.",
   },
@@ -56,7 +58,7 @@ const WAY = Object.freeze({
  */
 function wayOf(code, labels, node) {
   const way = WAY[code];
-  if (concepts().isFirmwareNode(node.address)) return way.firmware || FIRMWARE;
+  if (concepts().isFirmwareNode(node.address)) return way.firmware;
   if (code === 'not-a-set' && node.address && labels.some((l) => SETS.includes(l))) return way.set;
   if (!node.own) return THEIRS;
   return way.own;

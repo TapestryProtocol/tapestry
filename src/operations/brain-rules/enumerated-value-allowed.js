@@ -157,7 +157,7 @@ function viewOf(F, row) {
 // ── the way on (Decision 5) ──
 const WHY = "rules check-brain only reports. Which element a value means is the owner's to say.";
 const BY_NODE = Object.freeze({
-  firmware: "It is one of firmware's own nodes: its JSON is firmware's, and graph update-node refuses it (firmware-node). Install the firmware again (lifecycle seed-firmware), which writes it as its file says.",
+  firmware: "It is one of firmware's own nodes: its JSON is firmware's, and graph update-node refuses it (firmware-node). If it was edited since it was installed, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is; a value its file holds waits for a firmware release.",
   own: "It is this instance's own node: give the field a reference with graph update-node --fields.",
   beside: "This instance's section for the concept is kept beside the node, and the value is read from it: graph update-node --fields changes that section.",
   imported: "It is a person node or a placeholder the import made, whose JSON graph update-node refuses (person-node, placeholder-node): graph add-to-concept with --fields gives it this instance's section for the concept, kept beside it and read over its JSON, which graph update-node --fields then changes; or take the link out with graph unenumerate.",

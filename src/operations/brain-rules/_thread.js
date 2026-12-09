@@ -170,7 +170,7 @@ async function cannotRun(read, scope, needs = []) {
   const { INIT } = concepts().rel();
   for (const { slug, at, so } of needs) {
     if (!at) return `this instance has no assistant key, or its firmware has no ${slug} concept, so that concept has no address to look up`;
-    if (!(await present(read, at))) return `no concept is at ${slug}'s address on this instance, ${at}, in the graph (a TapestryNode with that uuid and a ${INIT} link), so ${so}; install the firmware again (lifecycle seed-firmware)`;
+    if (!(await present(read, at))) return `no concept is at ${slug}'s address on this instance, ${at}, in the graph (a TapestryNode with that uuid and a ${INIT} link), so ${so}; if its header is gone, a plain run of lifecycle seed-firmware makes it again with its links, and if only its ${INIT} link is gone, lifecycle seed-firmware --takeAll (it also rewrites every firmware node edited since) puts that back`;
   }
   return null;
 }

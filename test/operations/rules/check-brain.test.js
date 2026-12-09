@@ -12,6 +12,8 @@
  *          test plan
  *   Links: engineering-team/stories/graph-operations-first-slice/63-check-brain-runs-tapestry-links.md, ADR 0063, and its
  *          test plan
+ *   Seed:  engineering-team/stories/graph-operations-first-slice/64-check-brain-seed-firmware-texts.md, ADR 0064, and its
+ *          test plan
  *
  * Stack-free. The operation runs in this process through callOperation, with src/operations/graph.js's read replaced
  * by test/helpers/cypherEngine.js over a graph built here; SHOW CONSTRAINTS, which the engine doesn't run, answers the
@@ -117,6 +119,9 @@
  *   CB63 its finding: one a node, its id, its message, 20 links named, and the way on of each kind of node
  *   CB64 key-shared, unreadable-json, and no-key once a check for the nodes it can't list that hold text
  *   CB65 its reads stay bounded: no link, no lookup; 1,000 keys a lookup; concepts read for a finding only
+ * Story 64 (ADR 0064), what each form of lifecycle seed-firmware puts back:
+ *   CB66 each way on and cannot-run reason that names lifecycle seed-firmware names the form that mends its case (a
+ *        plain run, --take naming the node, --takeAll), or says no run does; none says "install the firmware again"
  */
 
 const crypto = require('crypto');
@@ -261,6 +266,12 @@ async function call(state, query, { constraints, caller = 'admin', name = 'check
 const ok = (r, what) => { assert(r.status === 200 && r.data, `${what} must answer 200; got ${r.status} ${show(r.body).slice(0, 500)}`); return r.data; };
 const of = (d, name) => d.violations.filter((v) => v.rule === name);
 const whyOf = (d) => Object.fromEntries(d.notRun.map((x) => [x.name, x.why]));
+/**
+ * Story 64: each text that sends the owner to lifecycle seed-firmware, by the kind of case it is about, as the tests
+ * that make the case meet it. CB66 reads them, and pins the form of the command each names.
+ */
+const SEED_WAYS = new Map();
+const seen = (kind, text) => { if (!SEED_WAYS.has(kind)) SEED_WAYS.set(kind, text); return text; };
 
 /** Every page of a check, from the first: [data, …]. */
 async function pages(state, query, opts) {
@@ -344,6 +355,7 @@ test('CB4: R0 finds each node with no tapestryKey, one item each, in rising orde
   assert(d.judged === 5, `the rule, three nodes and the graph; got ${d.judged}`);
 
   const empty = ok(await call(G.emptyState(), { scope: 'graph', rules: 'r0' }), 'an empty graph');
+  if (empty.violations.length) seen('r0 no-node', empty.violations[0].choice.wayOn);
   assert(show(empty.violations.map((v) => [v.code, v.subject])) === show([['no-node', { kind: 'graph', key: 'graph' }]]), `a graph with no node breaks R0, as the firmware's engine has it; got ${show(empty.violations.map((v) => [v.code, v.subject]))}`);
 
   // The read orders by the subject's text, not by when a node was made: nodes made as 9, 10, 98, 99 and 100 come
@@ -462,6 +474,7 @@ test('CB7: R8 finds π missing, an element of no set of ρ\'s, or ρ\'s concept 
     assert(f.length === 1 && f[0].code === code && show(f[0].subject) === show({ kind: 'type', key: 'IS_A_SUPERSET_OF' }), `${pi}, concept ${concept}: one ${code} finding about the type; got ${show(f.map((x) => [x.code, x.subject]))}`);
     assert(/^r8:type=IS_A_SUPERSET_OF:[0-9a-f]{12}$/.test(f[0].id) && f[0].node === null && f[0].fix === null && f[0].choice, `its id, no node, no fix, a choice; got ${show(f[0])}`);
     assert(f[0].message.includes(HANDLE), `the message names ρ's concept; got ${show(f[0].message)}`);
+    seen(`r8 ${code}`, f[0].choice.wayOn);
     if (code === 'no-concept') assert(/TapestryNode/.test(f[0].message) && /R0/.test(f[0].message), `no-concept says a header without TapestryNode isn't seen, and R0 comes first; got ${show(f[0].message)}`);
   }
 });
@@ -868,8 +881,10 @@ test('CB24: R2 with ρ\'s concept missing: every type in use is a finding, and t
     const f = of(d, 'r2');
     assert(show(f.map((x) => x.subject.key)) === show(used) && f.every((x) => x.code === 'not-declared'), `${show(more)}: each type in use, ${show(used)}; got ${show(f.map((x) => [x.code, x.subject.key]))}`);
     assert(f.every((x) => x.message.includes(HANDLE) && /declares no type/.test(x.message)), `each message names ρ's concept and says the graph declares no type; got ${show(f[0].message)}`);
-    // There is no concept to declare a type in: the way on is to install the firmware again, as R8's is.
-    assert(f.every((x) => /Install the firmware again \(lifecycle seed-firmware\)/.test(x.choice.wayOn) && !/as an element of a set|take its links out/.test(x.choice.wayOn) && !/declare the type|take its links out/.test(x.choice.why)), `the way on is to install the firmware again, with no choice between declaring and taking out; got ${show(f[0].choice)}`);
+    seen('r2 no concept', f[0].choice.wayOn);
+    // There is no concept to declare a type in: the way on is lifecycle seed-firmware, each form for what it puts back
+    // (story 64).
+    assert(f.every((x) => /^Run lifecycle seed-firmware\. A plain run makes the relationship type concept's header/.test(x.choice.wayOn) && /--take naming it/.test(x.choice.wayOn) && /--takeAll/.test(x.choice.wayOn) && !/Install the firmware again/.test(x.choice.wayOn) && !/as an element of a set|take its links out/.test(x.choice.wayOn) && !/declare the type|take its links out/.test(x.choice.why)), `the way on is lifecycle seed-firmware, by form, with no choice between declaring and taking out; got ${show(f[0].choice)}`);
   }
 });
 
@@ -1098,6 +1113,7 @@ test('CB31: R1: a node word alone reaches is only-word; word is found at firmwar
   const cannot = (d, what) => {
     assert(!d.rules.includes('r1') && r1Of(d).length === 0, `${what}: r1 doesn't run; got ${show(d.rules)}`);
     assert(/^cannot-run: /.test(whyOf(d).r1) && whyOf(d).r1.includes(WORD) && /lifecycle seed-firmware/.test(whyOf(d).r1), `${what}: cannot-run, naming word's address and the install; got ${show(whyOf(d).r1)}`);
+    seen('r1 cannot-run', whyOf(d).r1);
   };
   const gone = kernel();
   gone.link(gone.c.word.superset, 'HAS_ELEMENT', loose(gone, 'alone'));
@@ -1267,6 +1283,8 @@ test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s ow
   check(firmwareWord, 'only-word', [/firmware's own nodes/, /graph delete-node refuses it \(firmware-node\)/, /lifecycle seed-firmware/], [/add-to-concept/, /another author's/, /made-elsewhere/]);
   // Each case has its own text, and the two cases of one kind share it.
   const wayOf = (n) => by.get(n.props.tapestryKey).choice.wayOn;
+  seen('r1 firmware', wayOf(firmwareLoose));
+  seen('r1 structure', wayOf(header));
   const texts = [header, firmwareLoose, theirs, mineWord, mine].map(wayOf);
   assert(new Set(texts).size === 5 && wayOf(firmwareWord) === wayOf(firmwareLoose) && wayOf(theirsWord) === wayOf(theirs) && [conceptHeaderOnly, superset, set, property, schema, imported].every((n) => wayOf(n) === wayOf(header)), `five texts, one a case; got ${show(texts)}`);
   assert(r1Of(d).length === 13 && d.found === 13, `thirteen findings; got ${r1Of(d).length}`);
@@ -1679,6 +1697,7 @@ const out = {};
   assert(/its author/i.test(way('letter')) && /graph unenumerate/.test(way('letter')) && !/kept beside/.test(way('letter')), `another author's letter; got ${show(way('letter'))}`);
   assert(/kept beside/.test(way('beside')) && /graph update-node/.test(way('beside')), `a section kept beside; got ${show(way('beside'))}`);
   assert(/lifecycle seed-firmware/.test(way('firmware')) && /firmware/.test(way('firmware')), `firmware's own; got ${show(way('firmware'))}`);
+  seen('enumerated-value-allowed firmware', way('firmware'));
   for (const id of ['firmwareBeside', 'personBeside', 'placeholderBeside']) {
     assert(/kept beside/.test(way(id)) && /graph update-node --fields/.test(way(id)) && !/lifecycle seed-firmware|its author/.test(way(id)), `${id}: the section kept beside, which graph update-node changes; got ${show(way(id))}`);
   }
@@ -2171,6 +2190,18 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   const plainMember = loose(t, 'plain member');
   const theirMember = loose(t, 'their member', ['ListItem', 'TapestryNode'], { pubkey: THEIRS });
   for (const n of [setLabelled, plainMember, theirMember]) t.link(t.c.sigma.superset, 'HAS_ELEMENT', n);
+  // Firmware's own (story 64): tag's header with no superset, web-of-trust's with a second, and an element of firmware's
+  // in σ that is no set.
+  const [, fwElement] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const fwNoSup = loose(t, 'firmware no superset', ['ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:tag` });
+  t.link(t.c.kappa.superset, 'HAS_ELEMENT', fwNoSup);
+  const fwMany = withConcept(t, 'web-of-trust');
+  const fwSecond = loose(t, 'firmware second superset', ['ListItem', 'Superset', 'TapestryNode']);
+  t.link(fwMany.header, 'IS_THE_CONCEPT_FOR', fwSecond);
+  t.link(t.c.sigma.superset, 'HAS_ELEMENT', fwSecond);
+  const fwMember = loose(t, 'firmware member', ['ListItem', 'TapestryNode'], { uuid: fwElement });
+  t.link(t.c.sigma.superset, 'HAS_ELEMENT', fwMember);
+  for (const n of [fwNoSup, fwMany.header, fwMember]) assert(C.isFirmwareNode(n.props.uuid), `setup: ${n.props.uuid} is firmware's`);
   // R6: firmware's, another author's, a set's labels, a plain node.
   const holder = (name, labels, props) => { const n = loose(t, name, labels, props); t.link(t.c.rho.superset, 'HAS_ELEMENT', n); t.link(n, 'HAS_ELEMENT', loose(t, `${name} held`)); return n; };
   const [fwA] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
@@ -2203,18 +2234,21 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   texts.push(check('r3', 'not-a-concept', ownHeader, [/made-elsewhere/, /graph create-concept/, /graph delete-concept/], [/seed-firmware/, /another author's/]));
   texts.push(check('r3', 'not-a-concept', theirHeader, [/another author's/, /made-elsewhere/], [/seed-firmware/, /delete-concept/]));
   texts.push(check('r3', 'not-a-concept', notHeader, [/isn't a concept header/, /graph remove-relationship refuses a class-thread link/, /made-elsewhere/], [/seed-firmware/]));
-  texts.push(check('r3', 'not-a-concept', fwHeader, [/firmware's own/, /lifecycle seed-firmware/], [/made-elsewhere/, /another author's/]));
+  texts.push(seen('r3 firmware', check('r3', 'not-a-concept', fwHeader, [/firmware's own/, /lifecycle seed-firmware/], [/made-elsewhere/, /another author's/])));
   assert(/concept with an instance/.test(by.get(`r3|not-a-concept|${ownHeader.props.tapestryKey}`).message) && by.get(`r3|not-a-concept|${ownHeader.props.tapestryKey}`).message.includes(KAPPA), 'R3\'s message names κ\'s address');
   texts.push(check('r5', 'no-superset', noSup, [/no-superset/, /graph create-concept/, /graph delete-concept refuses it too \(no-superset\)/, /POST \/api\/normalize\/skeleton/], [/seed-firmware/, /deletes one/]));
   texts.push(check('r5', 'many-supersets', many.header, [/graph remove-relationship refuses a class-thread link/, /graph delete-concept/], [/seed-firmware/]));
   assert(/end at 2 nodes/.test(by.get(`r5|many-supersets|${many.header.props.tapestryKey}`).message), 'many-supersets counts them');
   texts.push(check('r5', 'superset-not-in-superset-concept', outOwn, [/made-elsewhere/, /graph create-concept/], [/seed-firmware/]));
-  texts.push(check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /makes the memberships the install makes/, /2026-12-08-install-leaves-supersets-outside-sigma/, /change to the install/], [/nine/, /doesn't put it there/]));
+  texts.push(seen('r5 superset-not-in-superset-concept firmware', check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back, where a plain run leaves it out/, /No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since that ends at it/, /2026-12-08-install-leaves-supersets-outside-sigma/, /no run of lifecycle seed-firmware puts those there/, /change to the install/], [/nine/, /doesn't put it there/, /makes the memberships the install makes/])));
   assert(by.get(`r5|superset-not-in-superset-concept|${outOwn.props.tapestryKey}`).message.includes(SIGMA), 'R5\'s message names σ\'s address');
   texts.push(check('r5', 'not-a-set', setLabelled, [/graph link-set/, /graph delete-set/], [/remove-from-concept/]));
   texts.push(check('r5', 'not-a-set', plainMember, [/No graph operation takes it out/, /graph remove-from-concept refuses it \(made-elsewhere\)/], [/graph link-set puts it/, /Take it out/]));
   texts.push(check('r5', 'not-a-set', theirMember, [/another author's/], [/link-set/, /remove-from-concept/]));
-  texts.push(check('r6', 'not-a-set', fwHolder, [/firmware's own/, /lifecycle seed-firmware/], [/another author's/]));
+  texts.push(seen('r5 no-superset firmware', check('r5', 'no-superset', fwNoSup, [/firmware's own concepts/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back, where a plain run leaves it out/, /if its superset is gone, a plain run makes it again/, /No run of lifecycle seed-firmware takes it out of the concept for concepts if it was put there since/], [/no-superset\)/, /another author's/])));
+  texts.push(seen('r5 many-supersets firmware', check('r5', 'many-supersets', fwMany.header, [/firmware's own concepts/, /No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since/], [/puts it back/, /delete-concept/])));
+  texts.push(seen('r5 not-a-set firmware', check('r5', 'not-a-set', fwMember, [/firmware's own nodes/, /a plain run of lifecycle seed-firmware puts it back only when the node at its other end is gone too/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back either way/, /No run of lifecycle seed-firmware takes it out of the superset concept/], [/link-set/, /another author's/, /where a plain run leaves it out/])));
+  texts.push(seen('r6 firmware', check('r6', 'not-a-set', fwHolder, [/firmware's own/, /lifecycle seed-firmware/], [/another author's/])));
   texts.push(check('r6', 'not-a-set', theirHolder, [/another author's/, /graph delete-node leaves/], [/seed-firmware/]));
   texts.push(check('r6', 'not-a-set', setHolder, [/graph link-set/], [/seed-firmware/, /holds-elements/]));
   texts.push(check('r6', 'not-a-set', plainHolder, [/holds-elements/, /graph remove-relationship refuses a class-thread link/], [/seed-firmware/, /link-set/]));
@@ -2224,8 +2258,8 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
     assert(f && want.test(f.choice.wayOn) && !not.test(f.choice.wayOn) && f.node.address === null, `${n.props.name}: no address, its own way on; got ${show(f && [f.choice.wayOn, f.node])}`);
   }
   // Each way on of a rule is its own text.
-  const [r3t, r5t, r6t] = [texts.slice(0, 4), texts.slice(4, 11), texts.slice(11)];
-  assert(new Set(r3t).size === 4 && new Set(r5t).size === 7 && new Set(r6t).size === 4, `each case its own text; got ${show([new Set(r3t).size, new Set(r5t).size, new Set(r6t).size])}`);
+  const [r3t, r5t, r6t] = [texts.slice(0, 4), texts.slice(4, 14), texts.slice(14)];
+  assert(new Set(r3t).size === 4 && new Set(r5t).size === 10 && new Set(r6t).size === 4, `each case its own text; got ${show([new Set(r3t).size, new Set(r5t).size, new Set(r6t).size])}`);
   // violations alone gives the node, own or not.
   const direct = await brainRule('r6').violations([{ node: plainHolder.props.tapestryKey }, { node: theirHolder.props.tapestryKey }], readerOf(t.s));
   for (const [n, own] of [[plainHolder, true], [theirHolder, false]]) {
@@ -2391,6 +2425,7 @@ test('CB50: R5 on a fresh install\'s shape: each superset left under set\'s supe
 test('CB51: R3 and R5 can\'t run without κ, R5 without σ, and say why; R6 needs neither; behind canRun, no-address', async () => {
   const cannot = (d, rule, address) => {
     assert(!d.rules.includes(rule) && /^cannot-run: /.test(whyOf(d)[rule]) && whyOf(d)[rule].includes(address) && /lifecycle seed-firmware/.test(whyOf(d)[rule]), `${rule}: cannot-run, naming ${address} and the install; got ${show(whyOf(d)[rule])}`);
+    seen(`${rule} cannot-run`, whyOf(d)[rule]);
   };
   const gone = (t, which) => { const h = t.c[which].header; t.s.rels = t.s.rels.filter((r) => r.from !== h.eid && r.to !== h.eid); t.s.nodes = t.s.nodes.filter((n) => n !== h); };
   const unlinked = (t, which) => { const h = t.c[which].header; t.s.rels = t.s.rels.filter((r) => !(r.from === h.eid && r.type === 'IS_THE_CONCEPT_FOR')); };
@@ -2820,7 +2855,7 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
     return f.choice.wayOn;
   };
   const r4t = [
-    check('r4', 'two-sorts', fw4, [/firmware's own/, /firmware-membership/, /lifecycle seed-firmware\) keeps a membership added since/], [/another author's/]),
+    seen('r4 firmware', check('r4', 'two-sorts', fw4, [/firmware's own/, /firmware-membership/, /lifecycle seed-firmware\) keeps a membership added since/], [/another author's/])),
     check('r4', 'two-sorts', their4, [/another author's/, /author-claim/], [/seed-firmware/]),
     check('r4', 'two-sorts', header4, [/concept header/, /made-elsewhere/, /graph delete-concept/, /graph remove-relationship refuses/, /graph unlink-set refuses/], [/seed-firmware/]),
     check('r4', 'two-sorts', list4, [/concept header/], [/seed-firmware/]),
@@ -2835,19 +2870,19 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
     check('r4', 'two-sorts', bareSet4, [/graph remove-from-concept takes it out/, /graph unlink-set refuses/], [/JSON schema, superset, set or property/]),
   ];
   const r7t = [
-    check('r7', 'not-validated', fwConcept, [/firmware's own concepts/, /reserved-type/, /doesn't put back a link/], [/another author's/, /skeleton/]),
+    seen('r7 not-validated firmware', check('r7', 'not-validated', fwConcept, [/firmware's own concepts/, /reserved-type/, /doesn't put back a link/], [/another author's/, /skeleton/])),
     check('r7', 'not-validated', theirConcept, [/another author's concept/, /reserved-type/], [/seed-firmware/, /delete-concept/, /skeleton/]),
     check('r7', 'not-validated', ownConcept, [/reserved-type/, /graph create-concept makes each concept/, /graph set-schema refuses a concept with none linked \(no-schema\)/, /POST \/api\/normalize\/skeleton with node "schema" makes a JSON schema and its link/, /makes a second schema and leaves the first unlinked/, /shared-part/], [/seed-firmware/]),
-    check('r7', 'not-an-intension', fwVal, [/firmware's own nodes/, /graph add-to-concept puts a node/, /doesn't put back a membership/], [/another author's/]),
+    seen('r7 not-an-intension firmware', check('r7', 'not-an-intension', fwVal, [/firmware's own nodes/, /graph add-to-concept puts a node/, /doesn't put back a membership/], [/another author's/])),
     check('r7', 'not-an-intension', theirVal, [/another author's node/, /fits that concept's schema/, /reserved-type/], [/seed-firmware/]),
     check('r7', 'not-an-intension', schemaVal, [/concept's JSON schema/, /made-elsewhere/, /graph delete-concept/], [/seed-firmware/]),
     check('r7', 'not-an-intension', ownVal, [/graph add-to-concept puts it in the validation tool concept once its JSON fits that concept's schema \(invalid-fields otherwise\)/, /unless it is an instance of a concept whose elements another graph operation makes/, /reserved-type/], [/seed-firmware/, /It is a concept's JSON schema/]),
-    check('r7', 'validates-many', fwMany, [/firmware's own nodes/, /reserved-type/, /keeps a link added since/], [/another author's/]),
+    seen('r7 validates-many firmware', check('r7', 'validates-many', fwMany, [/firmware's own nodes/, /reserved-type/, /keeps a link added since/], [/another author's/])),
     check('r7', 'validates-many', theirMany, [/another author's node/, /reserved-type/], [/seed-firmware/, /shared-part/]),
     check('r7', 'validates-many', kettle.intension, [/reserved-type/, /shared-part/], [/seed-firmware/, /another author's/]),
   ];
   const r9t = [
-    check('r9', 'not-in-set-concept', jar, [/firmware's own sets/, /made-elsewhere/, /doesn't put back a membership/], [/another author's/]),
+    seen('r9 firmware', check('r9', 'not-in-set-concept', jar, [/firmware's own sets/, /made-elsewhere/, /doesn't put back a membership/], [/another author's/])),
     check('r9', 'not-in-set-concept', theirSet, [/another author's set/, /made-elsewhere/], [/seed-firmware/]),
     check('r9', 'not-in-set-concept', ownSet, [/graph create-set makes each set/, /graph delete-set/], [/seed-firmware/]),
     check('r9', 'not-in-set-concept', plainSet, [/class-thread links alone/, /graph remove-relationship refuses/, /graph unlink-set refuses/], [/seed-firmware/, /create-set makes/]),
@@ -2860,6 +2895,7 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
 test('CB59: R4 and R7 can\'t run without κ, ρ or ν; R9 has the engine\'s gate, no-set-concept; behind canRun, no-address', async () => {
   const cannot = (d, rule, address) => {
     assert(!d.rules.includes(rule) && /^cannot-run: /.test(whyOf(d)[rule]) && whyOf(d)[rule].includes(address) && /lifecycle seed-firmware/.test(whyOf(d)[rule]), `${rule}: cannot-run, naming ${address} and the install; got ${show(whyOf(d)[rule])}`);
+    seen(`${rule} cannot-run`, whyOf(d)[rule]);
   };
   const gone = (t, h) => { t.s.rels = t.s.rels.filter((r) => r.from !== h.eid && r.to !== h.eid); t.s.nodes = t.s.nodes.filter((n) => n !== h); };
   const unlinked = (t, h) => { t.s.rels = t.s.rels.filter((r) => !(r.from === h.eid && r.type === 'IS_THE_CONCEPT_FOR')); };
@@ -3243,6 +3279,8 @@ test('CB63: tapestry-link-names-a-node\'s finding: one a node, its id, its messa
   assert(/one of firmware's own nodes/.test(way('firmware')) && /firmware-node/.test(way('firmware')) && /lifecycle seed-firmware with --take/.test(way('firmware')), `firmware: ${way('firmware')}`);
   assert(/one of firmware's own nodes/.test(way('word')) && /made-elsewhere for a concept header/.test(way('word')) && !/graph update-concept --description/.test(way('word')), `firmware's header: ${way('word')}`);
   assert(/firmware's graph rules/.test(way('aRule')) && /any run of lifecycle seed-firmware puts it back/.test(way('aRule')) && !/--take/.test(way('aRule')), `firmware's graph rule: ${way('aRule')}`);
+  seen('tapestry-link firmware', way('firmware'));
+  seen('tapestry-link graph rule', way('aRule'));
   assert(/one of a concept's core nodes/.test(way('kettles')), `a core node: ${way('kettles')}`);
   assert(/It is a set/.test(way('setElement')), `made elsewhere by its concept: ${way('setElement')}`);
   assert(/not-an-element/.test(way('wordOnly')) && !/own element/.test(way('wordOnly')), `word alone: ${way('wordOnly')}`);
@@ -3335,6 +3373,76 @@ test('CB65: tapestry-link-names-a-node\'s reads stay bounded: no link, no lookup
   // Then graph update-node's two reads of a node's concepts, for the node with a finding alone.
   const after = sent.slice(2 + lookups.length);
   assert(lookups.length === 3 && after.length === 2 && show(after[0].p.keys) === show([many.props.tapestryKey]), `the nodes, the tags, the lookups, then the concepts of the node with a finding, not the one whose links are live; got ${show(sent.map((s) => [s.q.slice(0, 50), s.p.keys && s.p.keys.length]))}`);
+});
+
+// ── Story 64 (ADR 0064): what each form of lifecycle seed-firmware puts back ──
+
+/**
+ * What a run of lifecycle seed-firmware does, as its plan reads it (catalog/lifecycle/_seed.js): a plain run adds a
+ * firmware node that is gone, with its links, keeps one edited since the install as it is, and puts graph-rule items
+ * back; --take <ref> writes the named edited node again as its file says; --takeAll does that for every node and puts
+ * back a link gone between two nodes that are there, which neither of the others does; no run takes out a link added
+ * since. Each case kind's text names the form that mends it, or says that none does.
+ */
+const PLAIN_MAKES = /[Aa] plain run (of lifecycle seed-firmware )?makes (it|the relationship type concept's header)[^.;]* again/;
+const TAKE = /lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is|comes back as its file says with --take naming it, where a plain run keeps it as it is/;
+/** What --takeAll does beside the case, said the same way after each --takeAll a text sends the owner to (review 64, finding 1). */
+const TAKE_ALL_ALSO = ' (it also rewrites every firmware node edited since)';
+const TAKE_ALL = /lifecycle seed-firmware (with )?--takeAll \(it also rewrites every firmware node edited since\) (puts|does)|comes back with --takeAll \(it also rewrites every firmware node edited since\)/;
+/** A link that makes a node a set: a plain run puts it back with the node at its other end, when that node is gone too. */
+const PLAIN_OTHER_END = /a plain run of lifecycle seed-firmware puts it back only when the node at its other end is gone too, and makes that node again; lifecycle seed-firmware with --takeAll \(it also rewrites every firmware node edited since\) puts it back either way/;
+const PLAIN_LEAVES = /where a plain run leaves it out|A plain run of lifecycle seed-firmware doesn't put back/;
+const NONE = /No run of lifecycle seed-firmware takes|no run of lifecycle seed-firmware puts those there|keeps a (link|membership) added since/;
+const SEED_KINDS = Object.freeze({
+  'r0 no-node': { want: [/^Install the firmware: lifecycle seed-firmware\.$/], not: [/--take/] },
+  'r1 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
+  'r1 firmware': { want: [TAKE_ALL, PLAIN_LEAVES], not: [/--take naming/] },
+  'r1 structure': { want: [TAKE_ALL, PLAIN_LEAVES], not: [/--take naming/] },
+  'r2 no concept': { want: [PLAIN_MAKES, TAKE, TAKE_ALL], not: [] },
+  'r3 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
+  'r3 firmware': { want: [TAKE_ALL, PLAIN_LEAVES, NONE], not: [/--take naming/] },
+  'r4 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
+  'r4 firmware': { want: [NONE], not: [/--take/] },
+  'r5 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
+  'r5 no-superset firmware': { want: [TAKE_ALL, PLAIN_LEAVES, /if its superset is gone, a plain run makes it again/, NONE], not: [/--take naming/] },
+  'r5 many-supersets firmware': { want: [NONE, /with --takeAll or without/], not: [PLAIN_MAKES, /puts it back/] },
+  'r5 superset-not-in-superset-concept firmware': { want: [TAKE_ALL, PLAIN_LEAVES, NONE, /change to the install/], not: [/--take naming/] },
+  'r5 not-a-set firmware': { want: [TAKE_ALL, PLAIN_OTHER_END, NONE], not: [/--take naming/, PLAIN_LEAVES] },
+  'r6 firmware': { want: [TAKE_ALL, PLAIN_OTHER_END, NONE], not: [/--take naming/, PLAIN_LEAVES] },
+  'r7 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
+  'r7 not-validated firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
+  'r7 not-an-intension firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
+  'r7 validates-many firmware': { want: [NONE], not: [/--take/] },
+  'r8 no-concept': { want: [PLAIN_MAKES], not: [/--take/] },
+  'r8 not-an-instance': { want: [PLAIN_MAKES, TAKE, TAKE_ALL], not: [] },
+  'r9 cannot-run': { want: [TAKE_ALL], not: [/--take naming/] },
+  'r9 firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
+  'enumerated-value-allowed firmware': { want: [TAKE, /a value its file holds waits for a firmware release/], not: [/--takeAll/] },
+  'tapestry-link firmware': { want: [/lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is/], not: [/--takeAll/] },
+  'tapestry-link graph rule': { want: [/any run of lifecycle seed-firmware puts it back/], not: [/--take/] },
+});
+
+test('CB66: each way on that sends the owner to lifecycle seed-firmware names the form that mends its case, or says none does', () => {
+  const met = [...SEED_WAYS.keys()].sort();
+  assert(show(met) === show(Object.keys(SEED_KINDS).sort()), `the tests before met each kind of case once; got ${show(met)}, want ${show(Object.keys(SEED_KINDS).sort())}`);
+  for (const [kind, { want, not }] of Object.entries(SEED_KINDS)) {
+    const text = SEED_WAYS.get(kind);
+    assert(want.every((w) => w.test(text)) && !not.some((w) => w.test(text)), `${kind}: the form it names; got ${show(text)}, want ${show(want.map(String))}, not ${show(not.map(String))}`);
+    // "Installing the firmware again" stays where it is true of every form: R4's and R7's "keeps … added since".
+    assert(!/install the firmware again/i.test(text), `${kind}: no bare "install the firmware again"; got ${show(text)}`);
+  }
+  // No text in the folder or the description says it bare, whether or not a test meets it.
+  const dir = path.join(ROOT, 'src/operations/brain-rules');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => path.join(dir, f)).concat(path.join(ROOT, 'src/operations/catalog/rules/check-brain.js'));
+  const bare = files.filter((f) => /install the firmware again/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
+  assert(bare.length === 0, `no file says "install the firmware again"; got ${show(bare)}`);
+  // Each --takeAll a text sends the owner to says what else it does; the one that says no form mends its case needn't.
+  const unsaid = files.filter((f) => !f.endsWith('check-brain.js')).flatMap((f) => fs.readFileSync(f, 'utf8').split('--takeAll').slice(1).filter((rest) => !rest.startsWith(TAKE_ALL_ALSO) && !rest.startsWith(' or without')).map(() => path.relative(ROOT, f)));
+  assert(unsaid.length === 0, `each --takeAll says it also rewrites every firmware node edited since; got ${show(unsaid)}`);
+  const sends = files.reduce((n, f) => n + fs.readFileSync(f, 'utf8').split(`--takeAll${TAKE_ALL_ALSO}`).length - 1, 0);
+  assert(sends === 14, `fourteen texts send the owner to --takeAll; got ${sends}`);
+  const description = op().declaration.description;
+  assert(description.includes('`--takeAll` also writes every firmware node edited since the install again as its file says, and brings each firmware link whose properties were changed back in line'), `the description says what else --takeAll does; got ${show(description.slice(description.indexOf('--takeAll') - 200, description.indexOf('--takeAll') + 400))}`);
 });
 
 module.exports = { run };
