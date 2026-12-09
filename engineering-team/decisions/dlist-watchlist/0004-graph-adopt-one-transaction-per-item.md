@@ -338,10 +338,11 @@ Review round 1 (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-w
 
 ## Amendment 4 (Review round 2, 2026-12-09; the owner's ruling): the five round-2 findings
 
-Review round 2 passed with five findings that don't block (R2-1 to R2-5 in the review). The owner ruled on 2026-12-09 that all five be fixed before the PR. The Lead chose each fix below; the owner ratifies them at the round-3 Review gate.
+Review round 2 passed with five findings that don't block (R2-1 to R2-5 in the review). The owner ruled on 2026-12-09 that all five be fixed before the PR. The Lead chose each fix below; the owner ratified them at the round-3 Review gate, on 2026-12-09.
 
 1. **R2-1: older versions within a call, and across calls.**
-   - Within a second, an older version of an address answered earlier in the call is passed over before the caps are checked. A stop therefore never falls between an address's newer version and its older one in that second.
+   - Within a call, an older version of an address answered earlier in the call is passed over before the caps are checked. A stop therefore never falls right after an address's newer version and before its older one.
+   - If another item's id sorts between the two versions in one second, a stop can still fall between them. The next call then answers the address again, as `already-adopted` or with the same skip, and adopts nothing new for it (review round 3, R3-1). Like the across-calls case below, this needs two versions of one address on the own relay.
    - Across calls and seconds, "only the newest version is adopted" (Decision 4) rests on the instance's own relay. strfry keeps only the newest version of an addressable event (kind 39999), so an older one isn't there to read. Kind 9999 items have no versions. The answer's description says so.
    - No extra read per item is added.
 2. **R2-2: a crowded second is named by every call that finds it crowded,** including a call that stops partway through it. `read` is the number of that second's items the relay gave this call, whether answered or not. A resumed call that reads the second again names it again with its own `read`.
