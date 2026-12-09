@@ -60,7 +60,8 @@
  *        header gone, without its link or without TapestryNode, or at another address), R1 can't run and says to
  *        install the firmware again
  *   CB32 R1 counts what it doesn't judge, by kind, once a check: no key, person nodes, placeholders, the trust
- *        pipeline's nodes; tags and change entries are neither listed nor counted
+ *        pipeline's nodes; tags and change entries are neither listed nor counted; the scan alone lists none of them,
+ *        and it, the counts and the tags and change entries cover every node once
  *   CB33 R1's way on fits the node: a structural node, one of firmware's own, another author's node, this instance's
  *        own; each case has its own text
  *   CB34 R1's items come in the order of their keys, in one call, page by page and read by read
@@ -1024,6 +1025,17 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   drop(plain(['NostrEventTag'], {}), 'tapestryKey');
   drop(plain(['GraphChange'], {}), 'tapestryKey');
   const want = [{ rule: 'r1', why: 'no-key', count: 7 }, { rule: 'r1', why: 'person-node', count: 2 }, { rule: 'r1', why: 'placeholder', count: 2 }, { rule: 'r1', why: 'trust-pipeline-node', count: 2 }];
+  // The scan alone lists no node of a kind it leaves out, so violations never sees one: a scan that did would give the
+  // same totals, one item at a time. With the four counts and the tags and change entries, it covers every node once.
+  const R1scan = B().RULES.find((r) => r.name === 'r1').rule;
+  const scanned = new Set((await R1scan.scan(readerOf(t.s), { kind: 'graph' })).map((i) => i.node));
+  const leftOutKind = (n) => ['NostrUser', 'NostrEventTag', 'GraphChange', 'SetOfNostrUserWotMetricsCards', 'NostrUserWotMetricsCard'].some((l) => n.labels.includes(l))
+    || (n.props.created_at === undefined && (n.labels.includes('NostrEvent') || (typeof n.props.uuid === 'string' && n.props.uuid !== '' && n.labels.length === 1)));
+  const leaks = t.s.nodes.filter((n) => scanned.has(n.props.tapestryKey) && leftOutKind(n));
+  assert(leaks.length === 0, `the scan lists no person node, placeholder, card set, card, tag or change entry; got ${show(leaks.map((n) => n.labels))}`);
+  const tallied = (await R1scan.countLeftOut(readerOf(t.s), { kind: 'graph' })).reduce((a, c) => a + c.count, 0);
+  const exempt = t.s.nodes.filter((n) => n.labels.includes('NostrEventTag') || n.labels.includes('GraphChange')).length;
+  assert(scanned.size + tallied + exempt === t.s.nodes.length, `listed ${scanned.size}, counted ${tallied}, tags and change entries ${exempt}: every node once, of ${t.s.nodes.length}`);
   const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'left out');
   assert(show(d.notJudged) === show(want), `each kind counted; got ${show(d.notJudged)}`);
   assert(show(r1Of(d).map((v) => v.subject.key).sort()) === show([lettered.props.tapestryKey, unaddressed.props.tapestryKey].sort()) && r1Of(d).every((v) => v.code === 'no-concept'), `the lone TapestryNodes that aren't placeholders are judged; got ${show(r1Of(d).map((v) => [v.code, v.message]))}`);
