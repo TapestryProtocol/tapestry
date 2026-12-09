@@ -343,3 +343,87 @@ None new.
 Every round-1 finding is fixed as Amendment 3 rules. The round-1 blocker no longer reproduces: a crowded second is read again, then by kind, and named when it is still full, never skipped with `next: null`. The cursor holds at a second's boundary, through a resumed crowded second, and in a dry run. The gate is green (`20261209T202922Z-14772-5baf`: PASS, 2518 passed, 0 failed, 22 skipped, 150/150).
 
 None of R2-1 to R2-5 blocks a merge. R2-1 needs two versions of one address on the own relay with a call stopping between them, which strfry's replacement makes rare. R2-2 loses nothing for a caller that follows `next`. R2-1 and R2-2 should still be fixed or written down before story 5 relies on `--list`. The story's status and any book offer are the parent's to do.
+
+## Round 3
+
+**Date:** 2026-12-09
+**Diff:** `git diff 2c4dc8e64..HEAD` (HEAD `c760a7ce4`): three commits.
+- `f7ca9be84`: ADR 0004 Amendment 4, and the owner's ratification of Amendment 3.2's cursor;
+- `d8a98e40d`: the failing tests AD62–AD68;
+- `c760a7ce4`: the fixes in `adopt.js` and the catalog row.
+
+**Against:** Amendment 4, items 1–5, and R2-1 to R2-5 above. The owner ratifies Amendment 4's fixes at this gate.
+
+**Safety:** the same as before. Everything ran through `tmp/dlist-watchlist-4/safe-run.sh`, and no run printed a `safebin:` line. The probe ran on scratch seeds. Nothing in the repository was edited except this section. The story's `**Status:** Done`, set by the round-2 commit, is left as it is.
+
+### Quality gates (run by reviewer)
+
+- [x] **Scoped gate**, label `dlist-watchlist-4-review-r3`. It uses round 2's 14 registered entries, derived again from `d4ed7e85c..HEAD`: this round changes no file that would add a suite. Its `gate:status` line:
+
+  ```
+  20261209T210834Z-30001-315a [dlist-watchlist-4-review-r3] started 2026-12-09T21:08:34.995Z on c760a7ce — PASS, exit 0, 2525 passed, 0 failed, 22 skipped, 150/150 suites · tmp/gate-runs/20261209T210834Z-30001-315a.json
+  ```
+
+  `operations/graph/adopt: PASS (68 passed)`, `adopt-agent-through-cli: PASS (1)`, `change-entry-fields: PASS (4)`, `write-path: PASS (13)`, `harness-lint: PASS (85)`, `ledger-row-ids: PASS (6)` and `session-start: PASS (32)`. The 22 skips are the same as rounds 1 and 2: three scratch-stack live suites, `shared-keys` and `schema-save`.
+- [x] **The round-2 probe, re-run** (`probe-paging-r2.js` in the session scratchpad), with four round-3 cases added (F–I):
+
+  | Case | Round 2 | Round 3 |
+  |---|---|---|
+  | Two versions of one address, then another item, one second, `MAX_ITEMS` 1 | address answered twice | **once**: `next.after` is the passed-over older version's id, and the second call answers only the other item |
+  | Two versions only, one second, `MAX_ITEMS` 1 | answered twice | **once**: one call, `next` null |
+  | Newer version `watched-twice`, older watched once, in **two seconds**, `MAX_ITEMS` 1 | older version **adopted** by call 2 | **one call**: newer skipped, older passed over, `next` null, nothing adopted. Passing over before the caps works across seconds too, as long as nothing else falls between the two versions |
+  | Crowded second a later call resumes (`PAGE` 2, `MAX_ITEMS` 1) | call 1 `crowded: []`; call 2 `read: 1` | call 1 and call 2 each name it, `read: 2` |
+  | **F:** X newer < Y < X older by id, one second, `MAX_ITEMS` 1 | — | **X answered twice**: adopted, then `already-adopted` in call 3 (R3-1) |
+  | **G:** `BUDGET_MS` −1, a dry run, three items | — | each call answers exactly one item; three calls, then `next` null |
+  | **H:** `BUDGET_MS` −1, first item **fails** (`bad-name`) | — | call 1 answers it `failed`, call 2 adopts the next; the chain ends |
+  | **I:** crowded second, five items, `PAGE` 2, `MAX_ITEMS` 1 | — | both calls that read the second name it (`read: 2`), the third reads past it |
+  | Round 1's cases, the boundary stop, the dry run with a cursor (graph unchanged), crowded with no stop | hold | still hold |
+
+### R2 findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **R2-1:** older versions across call boundaries | **Fixed within a call; the rest is documented, with one gap in the ADR's wording** | `adopt.js:324` passes over an older version (`done.has(ref)`) before the caps at `:325`, and moves the cursor (`mark`) over it. The probe's two round-2 cases now answer the address once (AD62, AD63). Because the check precedes the caps in any second, the two-second `watched-twice` case is now handled in one call as well, better than Amendment 4.1 promised. Across calls, the description now rests "only the newest version is adopted" on strfry keeping only the newest version of an addressable item (`adopt.js:66`, pinned by AD64). That is honest: it names the relay as the guarantee, and says a kind 9999 item has no versions. I didn't verify the strfry behaviour against this instance's build; it is the amendment's stated basis. One gap remains: R3-1 |
+| **R2-2:** crowded not named by a call that stops inside | **Fixed** | `adopt.js:314` names the second as soon as its sweep finds it crowded, before its items are answered, with `read` the number of its items the relay gave this call (`list.length`). The declared description (`:113`) says so. The probe and AD65 show the stopping call and the resuming call each name it |
+| **R2-3:** catalog row | **Fixed** | `docs/GRAPH_OPERATIONS_CATALOG.md:117` names `after?` (with `until`, on a list call), `next.after` (the last item passed), `crowded` (null for an item call) and `bad-cursor`. AD67 pins it |
+| **R2-4:** "answered" versus "passed" | **Fixed** | The description (`:66`), the `after` input (`:78`) and `next.after` (`:102`) all say the last item passed, an older version passed over included. AD68 pins it |
+| **R2-5:** no progress with the budget spent | **Fixed** | `spent()` at `:262` lets the time cap stop a call only once it has counted an item. AD66, and probe G and H (a dry run, and a first item that fails), each make one item of progress a call |
+
+### Regressions looked for
+
+- **The crowded entry is now made before the second's items are answered** (`:314`). I see no false or doubled entry.
+  - A call that stops *before* sweeping the second (`:309`) didn't read it, and doesn't name it.
+  - A sweep that isn't answered stops the call with no entry.
+  - A second is swept at most once per call, since `until` then moves below it (`:334`).
+  - Each call that does sweep it names it once.
+- **The cursor moving over passed-over older versions.** `mark` is set to the older version's id (`:324`). Older versions sort after their newer version by id within a second (NIP-01's tie rule), so `after` covers everything the call answered or passed over in that second. The next call skips them all. The probe shows the older version isn't answered again. Across seconds, `mark` moves into the older version's second, and a stop at that second's next item resumes after it. That is consistent: everything in that second with a lower id was handled first.
+- **`counted > 0` in `spent()`** (`:262`).
+  - In a dry run, `counted` rises per judged item exactly as in a real one (probe G).
+  - A first item that fails is still counted (`failed`, then `counted += 1`; probe H). An item that doesn't verify is counted too.
+  - Only passed-over versions and cursor skips don't count. Each needs an answered item first, or lies only in `until`'s own second, so a call can't run on past the time cap reading pages with nothing to count.
+  - `MAX_ITEMS` still stops the call regardless.
+
+### New findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **R3-1: ADR 0004 Amendment 4.1, line 344, and `adopt.js:324`. "A stop therefore never falls between an address's newer version and its older one in that second" holds only when no other item's id sorts between the two versions.**
+   - Probe F: X newer < Y < X older by id, in one second, `MAX_ITEMS` 1. Call 1 adopts X and stops at Y. Call 2 answers Y and stops at X older (`after` = Y). Call 3 answers X again, `already-adopted`.
+   - The same applies across seconds when an item lies between the two versions in time.
+   - The outcome is benign here (`already-adopted`). With the newer version skipped `watched-twice` instead, it would adopt the older version, as in round 2.
+   - It only needs two versions of one address on the instance's own relay, which the description already rests on strfry not keeping. So the code's documented guarantee covers it, but the ADR's "therefore" sentence overclaims.
+   - Asked: qualify that sentence ("when nothing else sorts between them; otherwise, as across seconds, it rests on the relay keeping only the newest version"). A code change isn't needed. Optional, if wanted: skip an event whose address has a newer version in the same page's or sweep's events, which costs no extra read.
+
+### Harness friction
+
+None new.
+
+### Round 3 verdict
+
+**PASS**
+
+R2-1 to R2-5 are fixed as Amendment 4 rules, and R2-1's within-call fix reaches further than promised (the two-second case too). The documented reliance on strfry across calls is stated honestly in the operation's description. I found no regressions from the crowded entry's new position, the cursor's move over passed-over versions, or `spent()`'s `counted > 0`. The gate is green (`20261209T210834Z-30001-315a`: PASS, 2525 passed, 0 failed, 22 skipped, 150/150). R3-1 is an ADR wording fix and doesn't block a merge.
