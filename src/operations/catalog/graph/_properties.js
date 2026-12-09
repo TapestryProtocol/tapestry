@@ -1107,4 +1107,6 @@ module.exports = {
   pieceOf, viewType, viewOf, documentOf, withFillIns, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
   requireInstalled, conceptOfProperty, load, commit, labelOfRec, conceptLabel,
+  // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).
+  PRIMARY_PROPERTIES, treeOf, typeOfRec,
 };

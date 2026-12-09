@@ -25,6 +25,9 @@
  * sets and supersets that have an address. Whether a candidate counts is reads.js's trust test (C2), a fragment of the
  * query, run at read time: nothing about a point of view is stored (CLAUDE.md, principles 1–3).
  *
+ * refOf(read, { input, ref, kind, pov }) is resolveOne for an operation's input, followed by the read that the key names
+ * a node (ADR graph-operations-first-slice/0065 Decision 2): export nostr's inputs and graph describe-concept's take it.
+ *
  * It opens nothing at load (ADR graph-operations-foundation/0001 Decision 10): nostr-tools, the config and the
  * assistant's key are required when first called.
  */
@@ -297,9 +300,33 @@ async function resolveOne(read, { input, ref, kind = 'node', pov }) {
   throw refusal(AMBIGUOUS_REF.code, `The ${input} ${shown} names ${nodes(Math.max(kept, rows.length))}${as} from ${from}, so it can't say which is meant: ${listed.join('; ')}${more ? '; and more, which graph resolve lists' : ''}. Pass the tapestryKey of the one you mean.`, { input, candidates, more });
 }
 
+/** A ref as a node input's refusal quotes it: JSON, cut to 80 characters (export nostr's words, kept as they were). */
+const quoted = (x) => { const s = JSON.stringify(String(x)); return s.length > 80 ? `${s.slice(0, 77)}…"` : s; };
+
+/**
+ * The node an operation's input names by a ref (story graph-operations-first-slice #65, ADR
+ * graph-operations-first-slice/0065 Decision 2; first written for export nostr, ADR 0034): resolveOne from `pov`, then a
+ * read that the key names a node of this graph that is neither a change entry nor an event's tag node. A ref shaped
+ * like a tapestryKey is used as given, so a key names its node whatever the point of view. With no `pov`, the owner's
+ * is used, and read only for a ref that needs it, as a write resolves its refs. A key that names no such node is refused
+ * by `absent(key)` when given, else unknown-ref, its words ending with `tail`. → the node's tapestryKey
+ */
+async function refOf(read, { input, ref, kind = 'node', pov = null, tail = '', absent = null }) {
+  const p = pov || (readingsOf(ref, input).family === 'key' ? { name: 'owner', own: R.ownKeys() } : await R.resolvePov(read, 'owner'));
+  const key = await resolveOne(read, { input, ref, kind, pov: p });
+  const rows = await read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange AND NOT n:NostrEventTag RETURN n.tapestryKey AS key LIMIT 1', { key });
+  if (!rows.length) {
+    if (typeof absent === 'function') throw absent(key);
+    throw refusal(UNKNOWN_REF.code, `The ${input} ${quoted(String(ref).trim())} names no node of this graph: no node has that tapestryKey. Pass a node's tapestryKey, or a name, slug or address that names one node; graph resolve lists what a ref names.${tail}`, { input });
+  }
+  return key;
+}
+
 module.exports = {
   REF_INPUT, KIND_INPUT, refInput,
   BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF,
   READING, CANDIDATE,
-  readingsOf, candidatesOf, candidateOf, kindOf, resolveOne,
+  readingsOf, candidatesOf, candidateOf, kindOf, resolveOne, refOf,
+  // export nostr quotes the refs and relays its other refusals name with it.
+  quoted,
 };
