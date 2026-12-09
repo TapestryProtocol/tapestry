@@ -6,6 +6,8 @@
  *   Plan:  engineering-team/stories/graph-operations-first-slice/57-check-brain-runs-r0-and-r8.test-plan.md
  *   R2:    engineering-team/stories/graph-operations-first-slice/58-check-brain-runs-r2.md, ADR 0058, and its test plan
  *   R1:    engineering-team/stories/graph-operations-first-slice/59-check-brain-runs-r1.md, ADR 0059, and its test plan
+ *   R3-R6: engineering-team/stories/graph-operations-first-slice/61-check-brain-runs-r3-r5-r6.md, ADR 0061, and its test plan
+ *   R4-R9: engineering-team/stories/graph-operations-first-slice/62-check-brain-runs-r4-r7-r9.md, ADR 0062, and its test plan
  *   Kept:  engineering-team/stories/graph-operations-first-slice/60-check-brain-runs-two-kept-entries.md, ADR 0060, and its
  *          test plan
  *
@@ -17,8 +19,7 @@
  * no set on any concept's class thread.
  *
  *   CB1  the registry: 15 rules, in order, each with its id, name and sentence
- *   CB2  over the whole graph it runs R0, R1, R2, R3, R5, R6, R8 and two kept entries, and names the other 6 not-built,
- *        in order;
+ *   CB2  over the whole graph it runs R0 to R9 and two kept entries, and names the other 3 not-built, in order;
  *        complete is false;
  *        the walk is given the list's order
  *   CB3  R0 on a clean graph finds nothing
@@ -33,7 +34,7 @@
  *   CB9  a concept's or a node's scope: the firmware's rules built can't run there, and say why
  *   CB10 rules names some: the rest are not-asked; naming one not built runs nothing; an unknown name is refused
  *   CB11 the cursor: pages give one call's findings and counts; read by read inside a call too, a full read followed
- *        by one more; its fingerprint; a place changed by hand, a cursor from before R3, R5 and R6 were built, another rules list's
+ *        by one more; its fingerprint; a place changed by hand, a cursor from before R4, R7 and R9 were built, another rules list's
  *        cursor and text that isn't one are refused; the same rules named in another order carry on
  *   CB12 the walk keeps the order it is given; with none, the order it had
  *   CB13 the old rulebook doesn't see the new folder, the new folder doesn't require it, and rules check doesn't know
@@ -96,6 +97,18 @@
  *        no-address
  *   CB52 R6 reads down from the sets while every ε and π link starts at one, from the links otherwise; both list the
  *        same keys and count the same
+ * Story 62 (ADR 0062), R4, R7 and R9, on the same kernel and the engine's cases:
+ *   CB53 R4: a node of two sorts or three is two-sorts, naming them in the engine's order; 12 sets down counts, 13 doesn't
+ *   CB54 R7: not-validated, not-an-intension and validates-many, each the engine's case; two intensions for one concept
+ *        and two links from one intension to one concept hold
+ *   CB55 R9: with τ above σ's superset, nothing; without, each superset; a set outside τ; a π target that isn't a set
+ *        holds; 12 sets down counts as a set, 13 doesn't
+ *   CB56 what they judge and count: tags and change entries neither; no-key once; placeholders judged; a shared key once
+ *   CB57 their items by key, in one call, page by page and read by read; the scan alone, from a key
+ *   CB58 the way on of each code, by node: firmware's own, another author's, a concept header, a JSON schema or a set,
+ *        the instance's own
+ *   CB59 R4 and R7 can't run without κ, ρ or ν; R9's gate, no-set-concept, and its cannot-run; behind canRun, no-address
+ *   CB60 a diamond ladder of sets: the same findings as a chain, and the sets above each node read once
  */
 
 const crypto = require('crypto');
@@ -148,9 +161,9 @@ const SAYS = [
   'Each value of an enumerated property names an element of the set that enumerates it.',
   'A node\'s wordTypes hold the key of each concept whose class thread reaches it.',
 ];
-const BUILT = ['r0', 'r1', 'r2', 'r3', 'r5', 'r6', 'r8', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
+const BUILT = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'enumerated-value-allowed', 'word-types-hold-concept-keys'];
 /** The firmware's rules built, which judge the whole graph only. */
-const FIRMWARE_BUILT = ['r0', 'r1', 'r2', 'r3', 'r5', 'r6', 'r8'];
+const FIRMWARE_BUILT = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9'];
 /** The kept entries built, which run over any scope. */
 const KEPT_BUILT = ['enumerated-value-allowed', 'word-types-hold-concept-keys'];
 const UNBUILT = NAMES.filter((n) => !BUILT.includes(n));
@@ -268,10 +281,10 @@ test('CB1: the registry holds the 15 rules, in order, each with its id, name and
     assert(typeof r.canRun === 'function', `${r.name} has canRun`);
     assert(r.rule === null || (r.rule.name === r.name && typeof r.rule.scan === 'function' && typeof r.rule.violations === 'function' && typeof r.rule.subjectOf === 'function'), `${r.name}: a rule the walk can run, named for it, or null`);
   }
-  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0, R1, R2, R3, R5, R6, R8 and the two kept entries alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
+  assert(show(rules.filter((r) => r.rule).map((r) => r.name)) === show(BUILT), `R0 to R9 and the two kept entries alone are built; got ${show(rules.filter((r) => r.rule).map((r) => r.name))}`);
 });
 
-test('CB2: over the whole graph it runs R0, R1, R2, R3, R5, R6, R8 and two kept entries, names the other 6 not-built in order, and isn\'t complete', async () => {
+test('CB2: over the whole graph it runs R0 to R9 and two kept entries, names the other 3 not-built in order, and isn\'t complete', async () => {
   const walker = X();
   const realWalk = walker.walk;
   let order;
@@ -280,6 +293,7 @@ test('CB2: over the whole graph it runs R0, R1, R2, R3, R5, R6, R8 and two kept 
   try {
     const t = kernel16();
     withConcept(t, 'word');
+    withTau(t);
     d = ok(await call(t.s, { scope: 'graph' }), 'a check');
   } finally {
     walker.walk = realWalk;
@@ -287,8 +301,8 @@ test('CB2: over the whole graph it runs R0, R1, R2, R3, R5, R6, R8 and two kept 
   // The walk's own order would put r10 before r9, from the old rulebook's files; the command passes the list's.
   const standIns = ['r9', 'r10'].map((name) => ({ name }));
   assert(typeof order === 'function' && show(order(standIns).map((r) => r.name)) === show(['r9', 'r10']), `the walk is given the list's order; got ${show(order && order(standIns).map((r) => r.name))}`);
-  assert(show(d.rules) === show(BUILT), `it ran r0, r1, r2, r3, r5, r6, r8, enumerated-value-allowed and word-types-hold-concept-keys; got ${show(d.rules)}`);
-  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `the 6 others, in order, not-built; got ${show(d.notRun)}`);
+  assert(show(d.rules) === show(BUILT), `it ran r0 to r9, enumerated-value-allowed and word-types-hold-concept-keys; got ${show(d.rules)}`);
+  assert(show(d.notRun) === show(B().RULES.filter((r) => !BUILT.includes(r.name)).map((r) => ({ id: r.id, name: r.name, why: 'not-built' }))), `the 3 others, in order, not-built; got ${show(d.notRun)}`);
   assert(d.complete === false && d.cursor === null && d.stopped === null, `not complete, with no cursor; got ${show([d.complete, d.cursor, d.stopped])}`);
   assert(show(d.scope) === show({ kind: 'graph' }) && Array.isArray(d.notJudged) && d.notJudged.every((n) => n.rule === 'word-types-hold-concept-keys' && n.why === 'no-json'), `its scope, and notJudged only the nodes word-types finds no json on; got ${show([d.scope, d.notJudged])}`);
 });
@@ -492,10 +506,10 @@ test('CB9: over a concept or a node, R0, R1, R2 and R8 can\'t run, and say why; 
 test('CB10: rules names some; the rest are not-asked; one not built runs nothing; an unknown name is refused', async () => {
   const s = toy().s;
   const one = ok(await call(s, { scope: 'graph', rules: 'r8' }), 'r8 alone');
-  assert(show(one.rules) === show(['r8']) && whyOf(one).r0 === 'not-asked' && whyOf(one).r4 === 'not-built', `r0 not-asked, r4 not-built; got ${show(one.notRun)}`);
+  assert(show(one.rules) === show(['r8']) && whyOf(one).r0 === 'not-asked' && whyOf(one).r10 === 'not-built', `r0 not-asked, r10 not-built; got ${show(one.notRun)}`);
   assert(show(one.notRun.map((x) => x.name)) === show(NAMES.filter((n) => n !== 'r8')), 'notRun keeps the registry\'s order');
-  const unbuilt = ok(await call(s, { scope: 'graph', rules: ['r4', 'tapestry-link-names-a-node'] }), 'two not built');
-  assert(unbuilt.rules.length === 0 && whyOf(unbuilt).r4 === 'not-built' && whyOf(unbuilt)['tapestry-link-names-a-node'] === 'not-built' && whyOf(unbuilt).r0 === 'not-asked' && whyOf(unbuilt)['word-types-hold-concept-keys'] === 'not-asked', `nothing ran; got ${show(unbuilt.notRun)}`);
+  const unbuilt = ok(await call(s, { scope: 'graph', rules: ['r10', 'tapestry-link-names-a-node'] }), 'two not built');
+  assert(unbuilt.rules.length === 0 && whyOf(unbuilt).r10 === 'not-built' && whyOf(unbuilt)['tapestry-link-names-a-node'] === 'not-built' && whyOf(unbuilt).r0 === 'not-asked' && whyOf(unbuilt)['word-types-hold-concept-keys'] === 'not-asked', `nothing ran; got ${show(unbuilt.notRun)}`);
   const bad = await call(s, { scope: 'graph', rules: ['r0', 'r12'] });
   assert(bad.status === 400 && bad.body.code === 'unknown-rule' && /r12/.test(bad.body.error) && /r0, r1, r2/.test(bad.body.error), `unknown-rule naming it and the rules; got ${bad.status} ${show(bad.body)}`);
   const old = await call(s, { scope: 'graph', rules: 'set-has-a-parent' });
@@ -540,10 +554,10 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   // The cursor's fingerprint: the version, the scope and the names asked for.
   const decoded = JSON.parse(Buffer.from(first.cursor, 'base64url').toString('utf8'));
   const reads = require(path.join(ROOT, 'src/operations/reads'));
-  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-5', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
-  // A cursor made before R1, R2, the kept entries or R3, R5 and R6 were built, whose place is past R2's, is refused:
+  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-6', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
+  // A cursor made before R1, R2, the kept entries, R3, R5 and R6, or R4, R7 and R9 were built, whose place is past R2's, is refused:
   // carried on, a rule built since would never run.
-  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4']) {
+  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4', 'brain-rules-5']) {
     const before = Buffer.from(JSON.stringify([decoded[0], reads.scopeOf([version, 'graph', NAMES]), { ...decoded[2], at: ['r2', null, null] }])).toString('base64url');
     const old = await call(t.s, { scope: 'graph', limit: '2', cursor: before }, { constraints });
     assert(old.status === 400 && old.body.code === 'invalid-cursor', `a cursor of ${version} is refused; got ${old.status} ${show(old.body).slice(0, 300)}`);
@@ -650,9 +664,9 @@ const read = async (q, p) => (/^\\s*SHOW\\s+CONSTRAINTS\\b/i.test(q) ? [] : E.ru
     assert(got && show(got.ran) === show(names), `${label}: the rules ran in a fresh process; got ${show(got)} ${String(child.stderr).slice(-400)}`);
     return got;
   };
-  const others = runOf(['r0', 'r1', 'r2', 'r3', 'r5', 'r6', 'r8', 'enumerated-value-allowed'], 'others');
+  const others = runOf(['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8', 'r9', 'enumerated-value-allowed'], 'others');
   assert(others.found['enumerated-value-allowed'] === 1, `enumerated-value-allowed reached its finding, the bad value; got ${show(others.found)}`);
-  assert(show(others.old) === '[]', `running R0, R1, R2, R3, R5, R6, R8 and enumerated-value-allowed loads nothing of the old rulebook or of catalog/rules/; got ${show(others.old)}`);
+  assert(show(others.old) === '[]', `running R0 to R9 and enumerated-value-allowed loads nothing of the old rulebook or of catalog/rules/; got ${show(others.old)}`);
   const wordTypes = runOf(['word-types-hold-concept-keys'], 'word-types');
   assert(show(wordTypes.old) === show(['rules/index.js', 'rules/word-types-hold-concept-keys.js']), `running word-types loads, of the old rulebook, its rule and that rule's rules/index.js alone, and nothing of catalog/rules/; got ${show(wordTypes.old)}`);
   const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
@@ -687,13 +701,13 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept']) assert(text.includes(w), `the description says ${w}`);
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
-  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
+  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
   assert(/At a glance \(67 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 67, and 4 rules operations');
 });
 
@@ -702,14 +716,14 @@ test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each 
   const R8 = require(path.join(ROOT, 'src/operations/brain-rules/r8'));
   const R2 = require(path.join(ROOT, 'src/operations/brain-rules/r2'));
   const R1 = require(path.join(ROOT, 'src/operations/brain-rules/r1'));
-  const [R3, R5, R6] = ['r3', 'r5', 'r6'].map((n) => require(path.join(ROOT, "src/operations/brain-rules", n)));
+  const [R3, R4, R5, R6, R7, R9] = ['r3', 'r4', 'r5', 'r6', 'r7', 'r9'].map((n) => require(path.join(ROOT, "src/operations/brain-rules", n)));
   const rowsOf = (id) => async (q) => (/tapestryKey/.test(q) ? [{ id, labels: [], key: id.replace(/:/g, '%3A') }] : []);
   const fine = await R0.scan(rowsOf('4:db:7'), { kind: 'graph' });
   assert(show(fine.map((i) => i.kind)) === show(['constraint', 'element-id', 'graph']), `setup: an id of digits and ':' is read; got ${show(fine)}`);
   let odd = null;
   try { await R0.scan(rowsOf('4:db:a b'), { kind: 'graph' }); } catch (e) { odd = e; }
   assert(odd && /order/.test(odd.message), `an id whose text encodes more than ':' is the scan's error; got ${show(odd && odd.message)}`);
-  for (const rule of [R0, R1, R2, R3, R5, R6, R8]) {
+  for (const rule of [R0, R1, R2, R3, R4, R5, R6, R7, R8, R9]) {
     for (const scope of [{ kind: 'concept', key: 'k' }, { kind: 'node', key: 'k' }, null]) {
       let refused = null;
       try { await rule.scan(async () => [], scope); } catch (e) { refused = e; }
@@ -2475,6 +2489,435 @@ test('CB52: R6 reads down from the sets while every ε and π link starts at one
   let refused = null;
   try { R6.kinds('nodes'); } catch (e) { refused = e; }
   assert(refused, 'kinds refuses a read it doesn\'t have');
+});
+
+// ── R4, R7 and R9 (story 62) ──
+
+const RHO = `39998:${TA}:relationship-type`;
+const NU = `39998:${TA}:validation-tool`;
+const TAU = `39998:${TA}:set`;
+const R479 = ['r4', 'r7', 'r9'];
+/** The findings of R4, R7 and R9, each [rule, code, the node's name], sorted. */
+const r479Of = (d) => d.violations.filter((v) => R479.includes(v.rule)).map((v) => [v.rule, v.code, v.node && v.node.name]).sort((a, b) => byText(a.join('|'), b.join('|')));
+const sorted = (list) => [...list].sort((a, b) => byText(a.join('|'), b.join('|')));
+/** The set concept τ, added to the kernel as the engine's cases add it; with `under`, set's superset is above σ's. */
+function withTau(t, { under = true } = {}) {
+  const tau = withConcept(t, 'set');
+  if (under) t.link(tau.superset, 'IS_A_SUPERSET_OF', t.c.sigma.superset);
+  return tau;
+}
+/** `n` made an element of the supersets of the kernel's concepts named, by their keys in t.c. */
+const into = (t, n, ...which) => { for (const w of which) t.link(t.c[w].superset, 'HAS_ELEMENT', n); return n; };
+const HEADER_LABELS = ['ListHeader', 'ConceptHeader', 'TapestryNode'];
+
+test('CB53: R4: a node of two sorts or more is two-sorts, naming them in the engine\'s order; 12 sets down counts, 13 doesn\'t', async () => {
+  const cases = [];
+  cases.push(['the 16-node kernel', kernel16(), []]);
+  const kc = kernel16();
+  withConcept(kc, 'kettle');
+  cases.push(['the kernel with a concept', kc, []]);
+  // The engine's two R4 cases: a concept in ρ's superset; a concept's superset in ν's.
+  const cr = kernel16();
+  into(cr, withConcept(cr, 'kettle').header, 'rho');
+  cases.push(['a concept that is a relationship type', cr, [['r4', 'two-sorts', 'kettle']]]);
+  const si = kernel16();
+  into(si, withConcept(si, 'kettle').superset, 'nu');
+  cases.push(['a superset that is an intension', si, [['r4', 'two-sorts', 'kettles']]]);
+  const three = kernel16();
+  into(three, loose(three, 'triple'), 'kappa', 'rho', 'nu');
+  cases.push(['three sorts', three, [['r4', 'two-sorts', 'triple']]]);
+  const four = kernel16();
+  into(four, withConcept(four, 'kettle').superset, 'kappa', 'rho', 'nu');
+  cases.push(['four sorts', four, [['r4', 'two-sorts', 'kettles']]]);
+  for (const [what, t, want] of cases) {
+    const d = await ruleCall(t, ['r4']);
+    assert(show(d.rules) === show(['r4']) && show(r479Of(d)) === show(want), `${what}: ${show(want)}; got ${show([d.rules, r479Of(d)])}`);
+  }
+  const message = async (t) => of(await ruleCall(t, ['r4']), 'r4')[0].message;
+  const order = (m, parts) => parts.every((p, i) => m.includes(p) && (i === 0 || m.indexOf(parts[i - 1]) < m.indexOf(p)));
+  const m1 = await message(cr);
+  assert(/is of 2 sorts/.test(m1) && order(m1, ['a concept,', 'a relationship type,']) && m1.includes(KAPPA) && m1.includes(RHO) && !m1.includes('a set,'), `concept, then relationship type, with their addresses; got ${show(m1)}`);
+  const m2 = await message(si);
+  assert(/is of 2 sorts/.test(m2) && order(m2, ['a set,', 'an intension,']) && m2.includes(NU) && m2.includes('IS_THE_CONCEPT_FOR'), `set, then intension; got ${show(m2)}`);
+  assert(/is of 3 sorts/.test(await message(three)) && order(await message(three), ['a concept,', 'a relationship type,', 'an intension,']), 'three sorts, in order');
+  assert(/is of 4 sorts/.test(await message(four)) && order(await message(four), ['a concept,', 'a relationship type,', 'a set,', 'an intension,']), 'four sorts, in order');
+  // An instance 12 sets below ρ's superset counts; 13 doesn't. A set 12 sets below a superset is one; 13 isn't.
+  for (const [depth, want] of [[12, [['r4', 'two-sorts', 'kettle']]], [13, []]]) {
+    const t = kernel16();
+    t.link(chain(t, t.c.rho.superset, depth), 'HAS_ELEMENT', withConcept(t, 'kettle').header);
+    const got = r479Of(await ruleCall(t, ['r4']));
+    assert(show(got) === show(want), `a concept ${depth} sets below ρ's superset: ${show(want)}; got ${show(got)}`);
+  }
+  for (const [depth, want] of [[12, [['r4', 'two-sorts', 'step 12']]], [13, []]]) {
+    const t = kernel16();
+    into(t, chain(t, withConcept(t, 'kettle').superset, depth), 'nu');
+    const got = r479Of(await ruleCall(t, ['r4']));
+    assert(show(got) === show(want), `a node ${depth} sets below a superset, in ν's: ${show(want)}; got ${show(got)}`);
+  }
+  // Its items: the instances of κ, ρ and ν, each once, by key.
+  const t = kernel16();
+  const both = into(t, loose(t, 'both'), 'kappa', 'rho');
+  const listed = (await brainRule('r4').scan(readerOf(t.s), { kind: 'graph' })).map((i) => i.node);
+  const want = [...Object.values(t.c).flatMap((c) => [c.header, c.intension]), ...t.s.nodes.filter((n) => /:link-type-/.test(n.props.uuid || '')), both].map((n) => n.props.tapestryKey).sort();
+  assert(show(listed) === show(want), `κ's, ρ's and ν's instances, each once, by key; got ${listed.length} of ${want.length}`);
+});
+
+test('CB54: R7: not-validated, not-an-intension and validates-many, each the engine\'s case; two intensions or two links hold', async () => {
+  const SCHEMA = 'IS_THE_JSON_SCHEMA_FOR';
+  const cases = [];
+  cases.push(['the 16-node kernel', kernel16(), []]);
+  const kc = kernel16();
+  withConcept(kc, 'kettle');
+  cases.push(['the kernel with a concept', kc, []]);
+  const noB = kernel16();
+  withConcept(noB, 'kettle', { noB: true });
+  cases.push(['a concept no link validates', noB, [['r7', 'not-validated', 'kettle']]]);
+  const two = kernel16();
+  two.link(withConcept(two, 'kettle').intension, SCHEMA, two.c.kappa.header);
+  cases.push(['an intension that validates κ too', two, [['r7', 'validates-many', 'kettle intension']]]);
+  const x = kernel16();
+  const kx = withConcept(x, 'kettle', { noB: true });
+  const xn = loose(x, 'x');
+  x.link(kx.superset, 'HAS_ELEMENT', xn);
+  x.link(xn, SCHEMA, kx.header);
+  cases.push(['an element of the concept that validates it', x, [['r7', 'not-an-intension', 'x']]]);
+  const twice = kernel16();
+  const kt = withConcept(twice, 'kettle');
+  twice.link(kt.intension, SCHEMA, kt.header);
+  cases.push(['two links from one intension to one concept', twice, []]);
+  const pair = kernel16();
+  const kp = withConcept(pair, 'kettle');
+  pair.link(into(pair, loose(pair, 'second intension', ['ListItem', 'JSONSchema', 'TapestryNode']), 'nu'), SCHEMA, kp.header);
+  cases.push(['two intensions for one concept', pair, []]);
+  const both = kernel16();
+  const kb = withConcept(both, 'kettle');
+  const mb = withConcept(both, 'mug');
+  const xb = loose(both, 'x');
+  both.link(xb, SCHEMA, kb.header);
+  both.link(xb, SCHEMA, mb.header);
+  cases.push(['a node outside ν that validates two', both, [['r7', 'not-an-intension', 'x'], ['r7', 'validates-many', 'x']]]);
+  for (const [what, t, want] of cases) {
+    const d = await ruleCall(t, ['r7']);
+    assert(show(d.rules) === show(['r7']) && show(r479Of(d)) === show(want), `${what}: ${show(want)}; got ${show([d.rules, r479Of(d)])}`);
+  }
+  const msg = async (t, code) => of(await ruleCall(t, ['r7']), 'r7').find((f) => f.code === code).message;
+  assert((await msg(noB, 'not-validated')).includes(KAPPA) && /no IS_THE_JSON_SCHEMA_FOR link ends at it/.test(await msg(noB, 'not-validated')), 'not-validated names κ and the link');
+  assert((await msg(x, 'not-an-intension')).includes(NU), 'not-an-intension names ν');
+  assert(/links to 2 nodes/.test(await msg(two, 'validates-many')), 'validates-many counts them');
+  const bd = await ruleCall(both, ['r7']);
+  assert(new Set(of(bd, 'r7').map((f) => f.id)).size === 2 && of(bd, 'r7').every((f) => f.subject.key === xb.props.tapestryKey), 'two ids, one subject');
+  // Its items: κ's instances and the nodes a β link starts at, each once, by key.
+  const listed = (await brainRule('r7').scan(readerOf(x.s), { kind: 'graph' })).map((i) => i.node);
+  const want = [...Object.values(x.c).flatMap((c) => [c.header, c.intension]), kx.header, xn].map((n) => n.props.tapestryKey).sort();
+  assert(show(listed) === show(want), `κ's instances and β's starts, each once; got ${listed.length} of ${want.length}`);
+});
+
+test('CB55: R9: with τ above σ\'s superset nothing; without, every superset; a set outside τ; a π end that isn\'t a set holds', async () => {
+  const under = kernel16();
+  withTau(under);
+  const du = await ruleCall(under, ['r9']);
+  assert(show(du.rules) === show(['r9']) && r479Of(du).length === 0 && du.judged === 5, `τ above σ's superset: nothing, the 5 supersets judged; got ${show([du.rules, r479Of(du), du.judged])}`);
+  const over = kernel16();
+  withTau(over, { under: false });
+  const want = ['concept headers', 'relationship types', 'supersets', 'validation tools', 'sets'].map((n) => ['r9', 'not-in-set-concept', n]);
+  assert(show(r479Of(await ruleCall(over, ['r9']))) === show(sorted(want)), 'τ not above σ\'s superset: each superset, set\'s own among them');
+  // A set under κ's superset, outside τ; put in τ's superset, it holds.
+  const t = kernel16();
+  const tau = withTau(t);
+  const tee = chain(t, t.c.kappa.superset, 1, 'tee');
+  const dt = await ruleCall(t, ['r9']);
+  assert(show(r479Of(dt)) === show([['r9', 'not-in-set-concept', 'tee 1']]), `a set outside τ; got ${show(r479Of(dt))}`);
+  const m = of(dt, 'r9')[0].message;
+  assert(m.includes(TAU) && /isn't an instance of τ/.test(m) && /IS_THE_CONCEPT_FOR/.test(m), `the message names τ; got ${show(m)}`);
+  t.link(tau.superset, 'HAS_ELEMENT', tee);
+  assert(r479Of(await ruleCall(t, ['r9'])).length === 0, 'in τ\'s superset: nothing');
+  // A π link between two nodes that aren't sets: its end is an item, and holds here (its start is R6's).
+  const p = kernel16();
+  withTau(p);
+  const below = loose(p, 'below');
+  p.link(loose(p, 'above'), 'IS_A_SUPERSET_OF', below);
+  const dp = await ruleCall(p, ['r9']);
+  assert(r479Of(dp).length === 0 && dp.judged === 6, `a π end that isn't a set: judged, nothing; got ${show([r479Of(dp), dp.judged])}`);
+  // A node 12 sets below a superset is a set; 13 below isn't.
+  for (const [depth, want2] of [[12, [['r9', 'not-in-set-concept', 'step 12']]], [13, []]]) {
+    const d = kernel16();
+    const dtau = withTau(d);
+    chain(d, withConcept(d, 'kettle').superset, depth);
+    for (const n of d.s.nodes.filter((x) => /^step \d+$/.test(x.props.name || '') && Number(x.props.name.slice(5)) < depth)) d.link(dtau.superset, 'HAS_ELEMENT', n);
+    const got = r479Of(await ruleCall(d, ['r9']));
+    assert(show(got) === show(want2), `${depth} sets down, the ones above in τ: ${show(want2)}; got ${show(got)}`);
+  }
+});
+
+test('CB56: what R4, R7 and R9 judge and count: tags and change entries neither; no-key once; placeholders judged; a shared key once', async () => {
+  const t = kernel16();
+  withTau(t);
+  for (const labels of [['NostrEventTag', 'TapestryNode'], ['GraphChange', 'TapestryNode'], ['NostrEventTag'], ['GraphChange']]) {
+    const x = into(t, t.add(labels, { uuid: key(), name: `aside ${labels.join(' ')}` }), 'kappa', 'rho', 'nu');
+    t.link(x, 'IS_THE_JSON_SCHEMA_FOR', t.c.kappa.header);
+    t.link(loose(t, `aside start ${labels.join(' ')}`, HEADER_LABELS), 'IS_THE_CONCEPT_FOR', x);
+    t.link(t.c.kappa.superset, 'IS_A_SUPERSET_OF', x);
+  }
+  const asides = t.s.nodes.filter((n) => n.labels.includes('NostrEventTag') || n.labels.includes('GraphChange')).map((n) => n.props.tapestryKey);
+  for (const r of R479) {
+    const listed = (await brainRule(r).scan(readerOf(t.s), { kind: 'graph' })).map((i) => i.node);
+    assert(!listed.some((k) => asides.includes(k)), `${r} lists no tag and no change entry`);
+    assert(show(await brainRule(r).countLeftOut(readerOf(t.s), { kind: 'graph' })) === show([{ why: 'no-key', count: 0 }]), `${r} counts none of them`);
+  }
+  // Unkeyed nodes of each kind, counted no-key, a node of two kinds once.
+  const u = kernel16();
+  withTau(u);
+  const unkeyed = (name, labels = ['ListItem', 'TapestryNode'], tapestryKey) => { const n = u.add(labels, { uuid: `39999:${TA}:${name}`, name }); if (tapestryKey === undefined) delete n.props.tapestryKey; else n.props.tapestryKey = tapestryKey; return n; };
+  into(u, unkeyed('no key node'), 'kappa', 'rho');
+  into(u, unkeyed('braces key', ['ListItem', 'TapestryNode'], '{}'), 'nu');
+  u.link(unkeyed('number key', ['ListItem', 'TapestryNode'], 7), 'IS_THE_JSON_SCHEMA_FOR', u.c.kappa.header);
+  u.link(loose(u, 'its concept'), 'IS_THE_CONCEPT_FOR', unkeyed('no label', ['ListItem'], key()));
+  const want = [{ rule: 'r4', why: 'no-key', count: 2 }, { rule: 'r7', why: 'no-key', count: 2 }, { rule: 'r9', why: 'no-key', count: 1 }];
+  const once = await ruleCall(u, R479);
+  assert(show(once.notJudged) === show(want), `no-key by rule, each node once; got ${show(once.notJudged)}`);
+  const paged = await pages(u.s, { scope: 'graph', rules: R479, limit: '1' });
+  assert(show(paged[paged.length - 1].notJudged) === show(want) && paged[paged.length - 1].judged === once.judged, `pages of 1: the same; got ${show(paged[paged.length - 1].notJudged)}`);
+  // A placeholder, a person node and a card set of two sorts are judged and found.
+  const p = kernel16();
+  const kinds = [['placeholder', ['NostrEvent', 'TapestryNode'], { created_at: null }], ['person', ['NostrUser', 'TapestryNode'], {}], ['card set', ['SetOfNostrUserWotMetricsCards', 'TapestryNode'], {}]];
+  for (const [name, labels, props] of kinds) {
+    const n = into(p, loose(p, name, labels, props), 'rho', 'nu');
+    if (props.created_at === null) delete n.props.created_at;
+  }
+  const pd = await ruleCall(p, ['r4']);
+  assert(show(r479Of(pd)) === show(sorted(kinds.map(([name]) => ['r4', 'two-sorts', name]))) && pd.notJudged.length === 0, `each judged and found; got ${show([r479Of(pd), pd.notJudged])}`);
+  // Two nodes on one key, each of two sorts: listed once, key-shared, neither judged.
+  const sh = kernel16();
+  const a = into(sh, loose(sh, 'shared a'), 'rho', 'nu');
+  into(sh, loose(sh, 'shared b'), 'rho', 'nu').props.tapestryKey = a.props.tapestryKey;
+  const listed = (await brainRule('r4').scan(readerOf(sh.s), { kind: 'graph' })).map((i) => i.node);
+  assert(listed.filter((k) => k === a.props.tapestryKey).length === 1, 'the shared key is listed once');
+  const sd = await ruleCall(sh, ['r4']);
+  assert(r479Of(sd).length === 0 && show(sd.notJudged) === show([{ rule: 'r4', why: 'key-shared', count: 1 }]), `key-shared once, neither judged; got ${show([r479Of(sd), sd.notJudged])}`);
+  for (const r of R479) {
+    const out = await brainRule(r).violations([{ node: a.props.tapestryKey }], readerOf(sh.s));
+    assert(show(out.map((y) => [y.unjudged, y.code])) === show([[true, 'key-shared']]), `${r} handed it: key-shared; got ${show(out)}`);
+  }
+});
+
+test('CB57: R4\'s, R7\'s and R9\'s items come in the order of their keys, in one call, page by page and read by read', async () => {
+  const t = kernel16();
+  withTau(t, { under: false });
+  for (let i = 0; i < 6; i++) into(t, withConcept(t, `kettle${i}`, { noB: i % 2 === 0 }).header, 'rho');
+  const once = await ruleCall(t, R479);
+  for (const r of R479) {
+    const keys = of(once, r).map((v) => v.subject.key);
+    assert(keys.length >= 3 && show(keys) === show([...keys].sort()), `${r}: by key; got ${show(keys.length)}`);
+  }
+  const paged = await pages(t.s, { scope: 'graph', rules: R479, limit: '1' });
+  assert(show(paged.flatMap((p) => p.violations.map((v) => v.id))) === show(once.violations.map((v) => v.id)) && paged[paged.length - 1].judged === once.judged, 'pages of 1 give the one call\'s findings and totals');
+  const rules = R479.map(brainRule);
+  for (const size of [1, 2, 3]) {
+    const small = await X().walk(readerOf(t.s), { kind: 'graph' }, rules, { limit: 200, bounds: { read: size, items: 1000, ms: 60000 }, order: (rs) => rs });
+    assert(show(small.page.map((x) => x.id)) === show(once.violations.map((v) => v.id)) && small.judged === once.judged, `${size} a read; got ${show([small.page.length, small.judged])}`);
+  }
+  const read = readerOf(t.s);
+  for (const r of R479) {
+    const all = (await brainRule(r).scan(read, { kind: 'graph' })).map((i) => i.node);
+    assert(all.length >= 6 && show(all) === show([...new Set(all)].sort()), `${r}: rising, each once; got ${all.length}`);
+    const inc = (await brainRule(r).scan(read, { kind: 'graph' }, { after: all[2], limit: 2, inclusive: true })).map((i) => i.node);
+    const exc = (await brainRule(r).scan(read, { kind: 'graph' }, { after: all[2], limit: 2 })).map((i) => i.node);
+    assert(show(inc) === show(all.slice(2, 4)) && show(exc) === show(all.slice(3, 5)), `${r}: inclusive from the key, exclusive past it; got ${show([inc, exc])}`);
+  }
+});
+
+test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each finding has its node, its message, no fix and its id', async () => {
+  const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const [fwA, fwB, fwC] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  assert(fwA && fwB && fwC && [fwA, fwB, fwC].every((a) => C.isFirmwareNode(a)), 'setup: three of firmware\'s own addresses');
+  const SCHEMA = 'IS_THE_JSON_SCHEMA_FOR';
+  const t = kernel16();
+  withTau(t);
+  const kettle = withConcept(t, 'kettle');
+  const mug = withConcept(t, 'mug');
+  // R4: firmware's own, another author's, a concept header, a JSON schema, a superset, the instance's own, a JSON
+  // schema with no address.
+  const fw4 = into(t, loose(t, 'firmware sorts', ['ListItem', 'TapestryNode'], { uuid: fwA }), 'rho', 'nu');
+  const their4 = into(t, loose(t, 'their sorts', ['ListItem', 'TapestryNode'], { pubkey: THEIRS }), 'rho', 'nu');
+  const header4 = into(t, withConcept(t, 'pot').header, 'rho');
+  const schema4 = into(t, withConcept(t, 'pan').intension, 'rho');
+  const set4 = into(t, withConcept(t, 'jug').superset, 'nu');
+  const own4 = into(t, loose(t, 'own sorts'), 'rho', 'nu');
+  const bare4 = into(t, loose(t, 'bare schema', ['ListItem', 'JSONSchema', 'TapestryNode']), 'rho', 'nu');
+  delete bare4.props.uuid;
+  // R7: not-validated (firmware's, another author's, own); not-an-intension (firmware's, another author's, a JSON
+  // schema, own); validates-many (firmware's, another author's, own).
+  const fwConcept = into(t, loose(t, 'firmware concept', HEADER_LABELS, { uuid: `39998:${TA}:word` }), 'kappa');
+  const theirConcept = into(t, loose(t, 'their concept', HEADER_LABELS, { pubkey: THEIRS }), 'kappa');
+  const ownConcept = withConcept(t, 'cup', { noB: true }).header;
+  const validator = (name, labels, props) => { const n = loose(t, name, labels, props); t.link(n, SCHEMA, kettle.header); return n; };
+  const fwVal = validator('firmware validator', ['ListItem', 'TapestryNode'], { uuid: fwB });
+  const theirVal = validator('their validator', ['ListItem', 'TapestryNode'], { pubkey: THEIRS });
+  const schemaVal = validator('loose schema', ['ListItem', 'JSONSchema', 'TapestryNode']);
+  const ownVal = validator('own validator');
+  const many = (name, props) => { const n = into(t, loose(t, name, ['ListItem', 'TapestryNode'], props), 'nu'); t.link(n, SCHEMA, kettle.header); t.link(n, SCHEMA, mug.header); return n; };
+  const fwMany = many('firmware many', { uuid: fwC });
+  const theirMany = many('their many', { pubkey: THEIRS });
+  t.link(kettle.intension, SCHEMA, mug.header);
+  // R9: firmware's own superset, another author's, a set with an address, a set by its links alone.
+  const jar = withConcept(t, 'jar', { noS: true }).superset;
+  jar.props.uuid = `39999:${TA}:word-superset`;
+  jar.props.name = 'firmware superset';
+  assert(C.isFirmwareNode(jar.props.uuid), 'setup: word\'s superset is firmware\'s');
+  const theirSet = withConcept(t, 'bowl', { noS: true, props: { pubkey: THEIRS } }).superset;
+  const ownSet = chain(t, kettle.superset, 1, 'own set');
+  const plainSet = loose(t, 'plain set');
+  t.link(kettle.superset, 'IS_A_SUPERSET_OF', plainSet);
+
+  const d = await ruleCall(t, R479, { limit: '200' });
+  const by = new Map(d.violations.filter((v) => R479.includes(v.rule)).map((v) => [`${v.rule}|${v.code}|${v.subject.key}`, v]));
+  const check = (rule, code, node, wayOn, not = []) => {
+    const f = by.get(`${rule}|${code}|${node.props.tapestryKey}`);
+    assert(f, `${node.props.name}: ${rule} ${code}; got ${show([...by.keys()].filter((k) => k.endsWith(node.props.tapestryKey)))}`);
+    assert(wayOn.every((w) => w.test(f.choice.wayOn)) && !not.some((w) => w.test(f.choice.wayOn)), `${node.props.name}, ${code}: its way on; got ${show(f.choice.wayOn)}`);
+    assert(f.fix === null && /only reports/.test(f.choice.why) && f.node && f.node.tapestryKey === node.props.tapestryKey && f.node.name === node.props.name && f.node.address === (node.props.uuid || null), `${node.props.name}: no fix, a why, and the node; got ${show(f)}`);
+    assert(f.message.includes(node.props.uuid ? `"${node.props.name}" (${node.props.uuid})` : `"${node.props.name}" (${node.props.tapestryKey})`) && f.message.includes(`labels ${[...node.labels].sort(byText).join(', ')},`), `${node.props.name}: the message names it and its labels; got ${show(f.message)}`);
+    assert(new RegExp(`^${rule}:${node.props.tapestryKey}:[0-9a-f]{12}$`).test(f.id) && X().parseId(f.id).rule === rule, `${node.props.name}: its id; got ${f.id}`);
+    return f.choice.wayOn;
+  };
+  const r4t = [
+    check('r4', 'two-sorts', fw4, [/firmware's own/, /firmware-membership/, /lifecycle seed-firmware\) keeps a membership added since/], [/another author's/]),
+    check('r4', 'two-sorts', their4, [/another author's/, /author-claim/], [/seed-firmware/]),
+    check('r4', 'two-sorts', header4, [/concept header/, /made-elsewhere/, /graph delete-concept/, /graph remove-relationship refuses/], [/seed-firmware/]),
+    check('r4', 'two-sorts', schema4, [/JSON schema, superset or set/, /made-elsewhere/, /graph delete-set/], [/seed-firmware/]),
+    check('r4', 'two-sorts', set4, [/JSON schema, superset or set/], [/seed-firmware/]),
+    check('r4', 'two-sorts', own4, [/graph remove-from-concept takes it out/, /no concept but word/, /graph remove-relationship refuses/], [/seed-firmware/, /JSON schema, superset or set/]),
+    check('r4', 'two-sorts', bare4, [/graph remove-from-concept takes it out/, /no concept but word/], [/JSON schema, superset or set/]),
+  ];
+  const r7t = [
+    check('r7', 'not-validated', fwConcept, [/firmware's own concepts/, /reserved-type/, /doesn't put back a link/], [/another author's/]),
+    check('r7', 'not-validated', theirConcept, [/another author's concept/, /reserved-type/], [/seed-firmware/, /delete-concept/]),
+    check('r7', 'not-validated', ownConcept, [/reserved-type/, /graph create-concept makes each concept/, /shared-part/], [/seed-firmware/]),
+    check('r7', 'not-an-intension', fwVal, [/firmware's own nodes/, /graph add-to-concept puts a node/, /doesn't put back a membership/], [/another author's/]),
+    check('r7', 'not-an-intension', theirVal, [/another author's node/, /fits that concept's schema/, /reserved-type/], [/seed-firmware/]),
+    check('r7', 'not-an-intension', schemaVal, [/concept's JSON schema/, /made-elsewhere/, /graph delete-concept/], [/seed-firmware/]),
+    check('r7', 'not-an-intension', ownVal, [/graph add-to-concept puts it in the validation tool concept/, /reserved-type/], [/seed-firmware/, /made-elsewhere/]),
+    check('r7', 'validates-many', fwMany, [/firmware's own nodes/, /reserved-type/, /keeps a link added since/], [/another author's/]),
+    check('r7', 'validates-many', theirMany, [/another author's node/, /reserved-type/], [/seed-firmware/, /shared-part/]),
+    check('r7', 'validates-many', kettle.intension, [/reserved-type/, /shared-part/], [/seed-firmware/, /another author's/]),
+  ];
+  const r9t = [
+    check('r9', 'not-in-set-concept', jar, [/firmware's own sets/, /made-elsewhere/, /doesn't put back a membership/], [/another author's/]),
+    check('r9', 'not-in-set-concept', theirSet, [/another author's set/, /made-elsewhere/], [/seed-firmware/]),
+    check('r9', 'not-in-set-concept', ownSet, [/graph create-set makes each set/, /graph delete-set/], [/seed-firmware/]),
+    check('r9', 'not-in-set-concept', plainSet, [/class-thread links alone/, /graph remove-relationship refuses/], [/seed-firmware/, /create-set makes/]),
+  ];
+  assert(new Set(r4t).size === 5 && new Set(r7t).size === 10 && new Set(r9t).size === 4, `each case its own text; got ${show([new Set(r4t).size, new Set(r7t).size, new Set(r9t).size])}`);
+  assert(show(r479Of(d).filter(([r]) => r === 'r7').map(([, c, n]) => `${c} ${n}`)) === show([...['not-an-intension firmware validator', 'not-an-intension loose schema', 'not-an-intension own validator', 'not-an-intension their validator', 'not-validated cup', 'not-validated firmware concept', 'not-validated their concept', 'validates-many firmware many', 'validates-many kettle intension', 'validates-many their many']].sort()), `R7: these and no more; got ${show(r479Of(d).filter(([r]) => r === 'r7'))}`);
+});
+
+test('CB59: R4 and R7 can\'t run without κ, ρ or ν; R9 has the engine\'s gate, no-set-concept; behind canRun, no-address', async () => {
+  const cannot = (d, rule, address) => {
+    assert(!d.rules.includes(rule) && /^cannot-run: /.test(whyOf(d)[rule]) && whyOf(d)[rule].includes(address) && /lifecycle seed-firmware/.test(whyOf(d)[rule]), `${rule}: cannot-run, naming ${address} and the install; got ${show(whyOf(d)[rule])}`);
+  };
+  const gone = (t, h) => { t.s.rels = t.s.rels.filter((r) => r.from !== h.eid && r.to !== h.eid); t.s.nodes = t.s.nodes.filter((n) => n !== h); };
+  const unlinked = (t, h) => { t.s.rels = t.s.rels.filter((r) => !(r.from === h.eid && r.type === 'IS_THE_CONCEPT_FOR')); };
+  const unlabelled = (t, h) => { h.labels = h.labels.filter((l) => l !== 'TapestryNode'); };
+  const at = { kappa: KAPPA, rho: RHO, nu: NU };
+  for (const [what, change] of [['gone', gone], ['without its link', unlinked], ['without TapestryNode', unlabelled]]) {
+    for (const which of ['kappa', 'rho', 'nu']) {
+      const t = kernel16();
+      withTau(t);
+      change(t, t.c[which].header);
+      const d = await ruleCall(t, R479);
+      cannot(d, 'r4', at[which]);
+      assert(/no node would be of the sort/.test(whyOf(d).r4), `r4 says what it would misjudge; got ${show(whyOf(d).r4)}`);
+      if (which === 'rho') assert(d.rules.includes('r7'), `ρ ${what}: R7 runs`);
+      else cannot(d, 'r7', at[which]);
+      if (which === 'kappa') assert(/no concept would be judged for its intension/.test(whyOf(d).r7), 'r7 without κ says why');
+      if (which === 'nu') assert(/every node that validates a concept would be a finding/.test(whyOf(d).r7), 'r7 without ν says why');
+    }
+  }
+  // R9: with no node at τ's address, the engine's gate; with τ's header there without its link, cannot-run.
+  const none = await ruleCall(kernel16(), R479);
+  assert(show(none.rules) === show(['r4', 'r7']) && /^no-set-concept: /.test(whyOf(none).r9) && whyOf(none).r9.includes(TAU) && !/cannot-run/.test(whyOf(none).r9) && none.complete === false, `no τ: r9 in notRun, no-set-concept, naming τ's address; not complete; got ${show([none.rules, whyOf(none).r9, none.complete])}`);
+  const alone = await ruleCall(kernel16(), ['r9']);
+  assert(alone.rules.length === 0 && /^no-set-concept: /.test(whyOf(alone).r9) && alone.complete === false, `r9 alone: no-set-concept, not complete; got ${show([alone.rules, whyOf(alone).r9])}`);
+  const noLink = kernel16();
+  unlinked(noLink, withTau(noLink).header);
+  const dl = await ruleCall(noLink, ['r9']);
+  cannot(dl, 'r9', TAU);
+  assert(/every set would be a finding/.test(whyOf(dl).r9), `r9 says what it would misjudge; got ${show(whyOf(dl).r9)}`);
+  const noLabel = kernel16();
+  unlabelled(noLabel, withTau(noLabel).header);
+  assert(/^no-set-concept: /.test(whyOf(await ruleCall(noLabel, ['r9'])).r9), 'τ\'s header without TapestryNode: no-set-concept');
+  // No address: cannot-run, naming the assistant's key.
+  const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  const before = C.firmwareUuid;
+  for (const [slug, rules] of [['concept-header', ['r4', 'r7']], ['relationship-type', ['r4']], ['validation-tool', ['r4', 'r7']], ['set', ['r9']]]) {
+    C.firmwareUuid = (x) => (x === slug ? null : before(x));
+    try {
+      const t = kernel16();
+      withTau(t);
+      const d = await ruleCall(t, R479);
+      for (const r of rules) assert(/^cannot-run: /.test(whyOf(d)[r]) && /assistant key/.test(whyOf(d)[r]) && whyOf(d)[r].includes(slug), `no address for ${slug}: ${r} cannot-run; got ${show(whyOf(d)[r])}`);
+      assert(show(d.rules) === show(R479.filter((r) => !rules.includes(r))), `no address for ${slug}: the others run; got ${show(d.rules)}`);
+    } finally {
+      C.firmwareUuid = before;
+    }
+  }
+  // Behind canRun, each item no-address, once.
+  const t = kernel16();
+  const item = { node: t.c.kappa.header.props.tapestryKey };
+  for (const [rule, field] of [['r4', 'kappa'], ['r4', 'rho'], ['r4', 'nu'], ['r7', 'kappa'], ['r7', 'nu'], ['r9', 'tau']]) {
+    const r = brainRule(rule);
+    const handles = r.handles;
+    r.handles = () => ({ ...handles(), [field]: null });
+    try {
+      const out = await r.violations([item, item], readerOf(t.s));
+      assert(show(out.map((x) => [x.unjudged, x.code])) === show([[true, 'no-address']]), `${rule} with no ${field}: no-address, once; got ${show(out)}`);
+    } finally {
+      r.handles = handles;
+    }
+  }
+  for (const rule of R479) {
+    for (const scope of [{ kind: 'concept', key: 'k' }, { kind: 'node', key: 'k' }]) {
+      const why = await brainRule(rule).canRun(readerOf(t.s), scope);
+      assert(typeof why === 'string' && /whole graph/.test(why), `${rule} over ${scope.kind}: the whole graph only; got ${show(why)}`);
+    }
+  }
+});
+
+test('CB60: a diamond ladder of sets: the same findings as a chain, and the sets above each node read once', async () => {
+  const deepCase = (build) => {
+    const t = kernel16();
+    const tau = withTau(t);
+    const bottom = build(t);
+    for (const n of t.s.nodes.filter((x) => /^rung /.test(x.props.name || ''))) t.link(tau.superset, 'HAS_ELEMENT', n);
+    const deep = into(t, loose(t, 'deep header', HEADER_LABELS), 'rho');
+    for (const b of bottom) t.link(b, 'HAS_ELEMENT', deep);
+    return t;
+  };
+  // Two wide and twelve deep under κ's superset: 4,096 paths from its foot to κ's superset, 24 sets.
+  const ladder = deepCase((t) => {
+    let level = [t.c.kappa.superset];
+    for (let d = 1; d <= 12; d++) {
+      const next = [1, 2].map((i) => loose(t, `rung ${d}.${i}`, ['ListItem', 'Set', 'TapestryNode']));
+      for (const a of level) for (const b of next) t.link(a, 'IS_A_SUPERSET_OF', b);
+      level = next;
+    }
+    return level;
+  });
+  const straight = deepCase((t) => {
+    let at = t.c.kappa.superset;
+    for (let d = 1; d <= 12; d++) { const next = loose(t, `rung ${d}`, ['ListItem', 'Set', 'TapestryNode']); t.link(at, 'IS_A_SUPERSET_OF', next); at = next; }
+    return [at];
+  });
+  const want = [['r4', 'two-sorts', 'deep header'], ['r7', 'not-validated', 'deep header']];
+  const viaLadder = await call(ladder.s, { scope: 'graph', rules: R479 });
+  const d = ok(viaLadder, 'the ladder');
+  assert(show(r479Of(d)) === show(want), `the ladder: ${show(want)}; got ${show(r479Of(d))}`);
+  assert(show(r479Of(await ruleCall(straight, R479))) === show(want), 'a chain: the same');
+  // Each judging read of the three reads no class thread path by path: the sorts read collects the sets once.
+  const judging = viaLadder.sent.filter((q) => /^\s*UNWIND \$keys AS key/.test(q));
+  const UP = /<-\[:HAS_ELEMENT\]-\(\)<-\[:IS_A_SUPERSET_OF\*0\.\.12\]-\(\)<-\[:IS_THE_CONCEPT_FOR\]-|EXISTS \{ MATCH \(n\)<-\[:IS_A_SUPERSET_OF\*0\.\.12\]-\(\)<-\[:IS_THE_CONCEPT_FOR\]-\(\) \}/;
+  assert(judging.length >= 6 && !judging.some((q) => UP.test(q)), `no up-walk in ${judging.length} judging reads`);
+  assert(judging.filter((q) => /collect\(DISTINCT a\) AS thread/.test(q)).length >= 3, 'the sorts read, for each rule, collects the sets once');
 });
 
 module.exports = { run };
