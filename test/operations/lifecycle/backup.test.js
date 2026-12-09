@@ -11,12 +11,14 @@
  * job run in the same process.
  *
  *   B1   the declaration: a write for the owner and admins, a `note` of 1–200 characters, refusals busy and graph-unavailable
- *   B2   a backup folder holds the graph's dump, the assistant's key, its master key and the admins, with a manifest
+ *   B2   a backup folder holds the graph's dump, the assistant's key, its master key, the admins and (since story
+ *        tapestry-lmdb-protocol #5) the store, with a manifest
  *   B3   the answer: id, when, note, size, what it holds, how long the graph was offline
  *   B4   the offline window: writers paused, counted, server stopped, info, dump, server started, counted, writers resumed
  *   B5   a writer that wasn't running isn't started
  *   B6   a write while the backup is taken leaves the counts marked not exact, with a warning
- *   B7   json tags offloaded to the LMDB are counted and warned about
+ *   B7   json tags offloaded to the LMDB are counted, and no longer warned about: the backup carries the store
+ *        (story tapestry-lmdb-protocol #5)
  *   B8   a dump that fails: the server comes back, the writers resume, nothing is kept, the lock is gone
  *   B9   a store that needs recovery after the stop is never dumped, and the server comes back
  *   B10  while a backup or restore runs, backup refuses busy and touches nothing
@@ -116,7 +118,8 @@ test('B2: a backup folder holds the dump, the assistant key and master key byte 
   assert(fs.existsSync(folder), `the backup is the folder ${folder}`);
   const files = F.folderFiles(folder);
   const names = Object.keys(files).sort();
-  assert(show(names) === show([...F.MEMBER_ORDER].sort()), `a backup taken here holds exactly ${show([...F.MEMBER_ORDER].sort())}; got ${show(names)}`);
+  // Since story tapestry-lmdb-protocol #5 a backup taken here also holds the store (ADR tapestry-lmdb-protocol/0003 Decision 3).
+  assert(show(names) === show([...F.TAKEN_ORDER].sort()), `a backup taken here holds exactly ${show([...F.TAKEN_ORDER].sort())}; got ${show(names)}`);
   assert(files['identity/tapestry-assistant.json'].equals(fs.readFileSync(path.join(inst.keysDir, 'tapestry-assistant.json'))),
     'identity/tapestry-assistant.json is the secure-keys file, byte for byte');
   assert(files['identity/master-key'].equals(fs.readFileSync(path.join(inst.keysDir, '.master-key'))),
@@ -139,7 +142,7 @@ test('B2: a backup folder holds the dump, the assistant key and master key byte 
   assert(g.neo4jVersion === '5.26.10' && g.storeFormat === 'record-aligned-1.1' && g.lastCommittedTransaction === '18' && g.countsExact === true && g.offloadedJsonTags === 0,
     `manifest.graph records the version, the store format and transaction (as info prints them), exact counts and no offloaded tags; got ${show(g)}`);
   assert(Number.isInteger(m.offlineMs) && m.offlineMs >= 0, `manifest.offlineMs is a whole number of ms; got ${show(m.offlineMs)}`);
-  for (const name of F.MEMBER_ORDER.filter((n) => n !== 'manifest.json')) {
+  for (const name of F.TAKEN_ORDER.filter((n) => n !== 'manifest.json')) {
     const e = (m.files || {})[name];
     assert(e && e.size === files[name].length && e.sha256 === F.sha256(files[name]), `manifest.files['${name}'] has its size and sha256; got ${show(e)}`);
   }
@@ -215,11 +218,11 @@ test('B6: a write that lands while the backup is taken leaves the counts of befo
   assert((d.warnings || []).some((w) => /chang/i.test(w)), `a warning says the graph changed while the backup was taken; got ${show(d.warnings)}`);
 });
 
-test('B7: json tags offloaded to the LMDB, which a backup doesn\'t carry, are counted and warned about (AC1)', async () => {
+test('B7: json tags offloaded to the LMDB are counted, and no longer warned about: the backup carries the store, and their content with it (AC1; ADR tapestry-lmdb-protocol/0003 Decision 3)', async () => {
   const { run } = await edgy();
   const d = okData(run, 'edgy');
   assert(d.holds && d.holds.offloadedJsonTags === 3, `holds.offloadedJsonTags counts them; got ${show(d.holds)}`);
-  assert((d.warnings || []).some((w) => /offload|LMDB|cache/i.test(w)), `a warning says they aren't in the backup; got ${show(d.warnings)}`);
+  assert(!(d.warnings || []).some((w) => /offload/i.test(w)), `no warning says their content isn't in the backup; got ${show(d.warnings)}`);
 });
 
 test('B8: a dump that fails brings the server back and the writers with it, keeps nothing and leaves no lock', async () => {

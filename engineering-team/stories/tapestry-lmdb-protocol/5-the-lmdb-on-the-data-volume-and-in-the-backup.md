@@ -66,5 +66,5 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
 
 ## Linked artifacts
 - ADR: [0003-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md](5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md)
 - Review: (filled in after Review phase)
