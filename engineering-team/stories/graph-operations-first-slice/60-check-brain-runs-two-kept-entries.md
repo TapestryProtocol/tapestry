@@ -1,6 +1,6 @@
 # Story 60: `rules check-brain` runs two kept entries, `enumerated-value-allowed` and `word-types-hold-concept-keys`
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 
