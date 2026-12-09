@@ -4,8 +4,9 @@
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
  * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
  * R8 are built, R3, R5 and R6 (story #61, ADR graph-operations-first-slice/0061, which share _thread.js), R4, R7 and R9
- * (story #62, ADR graph-operations-first-slice/0062, which share _sorts.js), and two kept entries,
- * enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060).
+ * (story #62, ADR graph-operations-first-slice/0062, which share _sorts.js), and the three kept entries,
+ * enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060) and
+ * tapestry-link-names-a-node (story #63, ADR graph-operations-first-slice/0063). R10 and R11 aren't built.
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
@@ -35,11 +36,13 @@ const R6 = require('./r6');
 const R7 = require('./r7');
 const R8 = require('./r8');
 const R9 = require('./r9');
+const TAPESTRY_LINK_NAMES_A_NODE = require('./tapestry-link-names-a-node');
 const ENUMERATED_VALUE_ALLOWED = require('./enumerated-value-allowed');
 const WORD_TYPES_HOLD_CONCEPT_KEYS = require('./word-types-hold-concept-keys');
 
 const BUILT = Object.freeze({
   R0, R1, R2, R3, R4, R5, R6, R7, R8, R9,
+  'tapestry-link-names-a-node': TAPESTRY_LINK_NAMES_A_NODE,
   'enumerated-value-allowed': ENUMERATED_VALUE_ALLOWED,
   'word-types-hold-concept-keys': WORD_TYPES_HOLD_CONCEPT_KEYS,
 });
