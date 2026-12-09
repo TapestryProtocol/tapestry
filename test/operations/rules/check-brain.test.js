@@ -576,7 +576,7 @@ test('CB13: the old rulebook doesn\'t see the new folder, and rules check doesn\
   // (ADR 0060 Decision 1): taking the old rulebook out moves that rule's file here. Any other require of it fails.
   const brainDir = path.join(ROOT, 'src/operations/brain-rules');
   const OLD_REQUIRE = /require\(\s*[^)]*?(?:\.\.\/rules\b|operations\/rules\b)[^)]*\)/g;
-  const joins = fs.readdirSync(brainDir).filter((f) => f.endsWith('.js')).flatMap((f) => [...fs.readFileSync(path.join(brainDir, f), 'utf8').matchAll(OLD_REQUIRE)].map((m) => `${f}: ${m[0]}`));
+  const joins = fs.readdirSync(brainDir, { recursive: true }).filter((f) => f.endsWith('.js')).flatMap((f) => [...fs.readFileSync(path.join(brainDir, f), 'utf8').matchAll(OLD_REQUIRE)].map((m) => `${f}: ${m[0]}`));
   assert(show(joins) === show(["word-types-hold-concept-keys.js: require('../rules/word-types-hold-concept-keys')"]), `the word-types entry alone requires the old rulebook, and only its rule; got ${show(joins)}`);
   const entryText = fs.readFileSync(path.join(brainDir, 'word-types-hold-concept-keys.js'), 'utf8');
   assert(/=>\s*require\('\.\.\/rules\/word-types-hold-concept-keys'\)/.test(entryText), 'it requires the old rule inside a function');
@@ -585,6 +585,47 @@ test('CB13: the old rulebook doesn\'t see the new folder, and rules check doesn\
   const probe = spawnSync(process.execPath, ['-e', `const B = require(${JSON.stringify(brainDir)}); const old = Object.keys(require.cache).filter((k) => k.includes(${JSON.stringify(`${path.sep}src${path.sep}operations${path.sep}rules${path.sep}`)})); process.stdout.write(JSON.stringify({ rules: B.RULES.length, old }));`], { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
   const fresh = (() => { try { return JSON.parse(probe.stdout); } catch { return null; } })();
   assert(fresh && fresh.rules === 15 && fresh.old.length === 0, `a fresh process that requires the folder loads nothing of src/operations/rules/; got ${show(fresh)} ${String(probe.stderr).slice(-300)}`);
+  // Run, in a fresh process, each built rule's scan over each scope, its violations, its count and canRun, over a graph
+  // that answers no rows: of the old rulebook, only word-types' lazy load of its rule is loaded, and what that rule loads
+  // itself, rules/index.js. The other five run in a process of their own and load none of it. A require that reaches
+  // the old rulebook any other way, by any path, fails here.
+  const runDir = S.tmp('check-brain-cb13-');
+  const script = path.join(runDir, 'run-rules.js');
+  fs.writeFileSync(script, `'use strict';
+const B = require(${JSON.stringify(brainDir)});
+const OLD = ${JSON.stringify(`${path.sep}src${path.sep}operations${path.sep}rules${path.sep}`)};
+const read = async () => [];
+const KEY = '00000000-0000-4000-8000-000000000001';
+(async () => {
+  const ran = [];
+  const only = JSON.parse(process.argv[2]);
+  for (const entry of B.RULES.filter((r) => r.rule && only.includes(r.name))) {
+    const rule = entry.rule;
+    for (const scope of [{ kind: 'graph' }, { kind: 'concept', key: KEY }, { kind: 'node', key: KEY }]) {
+      try { await entry.canRun(read, scope); } catch {}
+      try { await rule.scan(read, scope, { after: null, limit: 10, inclusive: false }); } catch {}
+      try { if (typeof rule.countLeftOut === 'function') await rule.countLeftOut(read, scope); } catch {}
+    }
+    try { await rule.violations([{ node: KEY }], read); } catch {}
+    ran.push(entry.name);
+  }
+  const old = Object.keys(require.cache).filter((k) => k.includes(OLD)).map((k) => k.slice(k.indexOf(OLD) + OLD.length)).sort();
+  require('fs').writeFileSync(process.argv[3], JSON.stringify({ ran, old }));
+  process.exit(0);
+})();
+`);
+  const runEnv = S.childEnv(runDir);
+  const runOf = (names, label) => {
+    const out = path.join(runDir, `${label}.json`);
+    const child = spawnSync(process.execPath, [script, JSON.stringify(names), out], { cwd: ROOT, encoding: 'utf8', env: runEnv, timeout: 120000 });
+    const got = (() => { try { return JSON.parse(fs.readFileSync(out, 'utf8')); } catch { return null; } })();
+    assert(got && show(got.ran) === show(names), `${label}: the rules ran in a fresh process; got ${show(got)} ${String(child.stderr).slice(-400)}`);
+    return got.old;
+  };
+  const others = runOf(['r0', 'r1', 'r2', 'r8', 'enumerated-value-allowed'], 'others');
+  assert(show(others) === '[]', `running R0, R1, R2, R8 and enumerated-value-allowed loads nothing of the old rulebook; got ${show(others)}`);
+  const wordTypes = runOf(['word-types-hold-concept-keys'], 'word-types');
+  assert(show(wordTypes) === show(['index.js', 'word-types-hold-concept-keys.js']), `running word-types loads, of the old rulebook, its rule and that rule's rules/index.js alone; got ${show(wordTypes)}`);
   const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
   assert(show(SEED_RULES) === show(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']), `the install's list is as it was; got ${show(SEED_RULES)}`);
   assert(show(X().rulesNamed().map((r) => r.name).sort()) === show(['property-has-one-parent', 'set-has-a-parent', 'word-types-hold-concept-keys']), 'rules check runs what it ran');
