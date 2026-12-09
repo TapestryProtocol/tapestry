@@ -63,15 +63,17 @@ const sameDeps = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 
 /**
  * One environment: a fake React, a loader over it, and a renderer. `stubs(h)` answers { key: exports }, where a key is
  * a bare import ('react-router-dom') or a ui/src path without its extension ('context/AuthContext'); `h` is this
- * environment's createElement, for stubs that draw.
+ * environment's createElement, for stubs that draw. `onCommit(tree)`, if given, runs after each tree is built and before
+ * that render's effects, where React attaches refs.
  */
-function jsxEnv({ stubs = () => ({}) } = {}) {
+function jsxEnv({ stubs = () => ({}), onCommit = null } = {}) {
   let current = null;
   const instances = new Map();
   const contexts = new Map();
   const effects = [];
   const errors = [];
   let dirty = false;
+  let useIdCount = 0;
   let root = null;
   let tree = null;
 
@@ -103,15 +105,32 @@ function jsxEnv({ stubs = () => ({}) } = {}) {
       }
       return [cell.value, cell.set];
     },
-    useReducer(reducer, init) {
-      const [s, set] = React.useState(init);
-      return [s, (a) => set((prev) => reducer(prev, a))];
+    // As React's: an optional third argument computes the first state from the second, and the dispatch function stays
+    // the same across renders, so an effect may list it (tapestry-explorer-read #1, test plan "Harness changes").
+    useReducer(reducer, initArg, init) {
+      const { inst, i } = hook();
+      if (!(i in inst.hooks)) {
+        const cell = { value: typeof init === 'function' ? init(initArg) : initArg };
+        cell.dispatch = (a) => {
+          const next = cell.reducer(cell.value, a);
+          if (!Object.is(next, cell.value)) { cell.value = next; dirty = true; }
+        };
+        inst.hooks[i] = cell;
+      }
+      const cell = inst.hooks[i];
+      cell.reducer = reducer;
+      return [cell.value, cell.dispatch];
+    },
+    useId() {
+      const { inst, i } = hook();
+      if (!(i in inst.hooks)) inst.hooks[i] = { id: `:r${(useIdCount += 1)}:` };
+      return inst.hooks[i].id;
     },
     useEffect(fn, deps) {
       const { inst, i } = hook();
       const prev = inst.hooks[i];
       if (!prev || !deps || !sameDeps(prev.deps, deps)) {
-        const cell = { deps, cleanup: prev && prev.cleanup };
+        const cell = { effect: true, deps, cleanup: prev && prev.cleanup };
         inst.hooks[i] = cell;
         effects.push(() => {
           if (typeof cell.cleanup === 'function') { try { cell.cleanup(); } catch (err) { errors.push(err); } }
@@ -144,6 +163,17 @@ function jsxEnv({ stubs = () => ({}) } = {}) {
     },
   };
   React.useLayoutEffect = React.useEffect;
+  // As React's, for a component that reads a store outside React: the snapshot is read on every render, and a change
+  // the store reports renders again (tapestry-explorer-read #1, test plan "Harness changes").
+  React.useSyncExternalStore = (subscribe, getSnapshot) => {
+    const snapshot = getSnapshot();
+    React.useEffect(() => subscribe(() => { dirty = true; }), [subscribe]);
+    return snapshot;
+  };
+  // forwardRef and memo render their inner component, as React's do; forwardRef's render takes the ref apart from the
+  // props. Before, an element of either type rendered nothing, silently.
+  React.forwardRef = (render) => ({ $forwardRef: render });
+  React.memo = (component) => ({ $memo: component });
   React.default = React;
 
   const given = stubs(h) || {};
@@ -197,6 +227,14 @@ function jsxEnv({ stubs = () => ({}) } = {}) {
       contexts.get(ctx).push(props.value);
       try { return expand(props.children, `${place}/P`); } finally { contexts.get(ctx).pop(); }
     }
+    if (type && type.$memo) return expand({ ...node, type: type.$memo }, place);
+    if (type && type.$forwardRef) {
+      const render = type.$forwardRef;
+      const { ref, ...rest } = props;
+      const inner = (p) => render(p, ref === undefined ? null : ref);
+      Object.defineProperty(inner, 'name', { value: render.name || 'forwardRef' });
+      return expand({ ...node, type: inner, props: rest }, place);
+    }
     if (typeof type === 'function') {
       const at = `${place}/${type.name || 'anon'}`;
       if (!instances.has(at)) instances.set(at, { hooks: [] });
@@ -219,7 +257,21 @@ function jsxEnv({ stubs = () => ({}) } = {}) {
     for (const inst of instances.values()) inst.seen = false;
     dirty = false;
     tree = { type: '#root', props: {}, children: expand(root, 'r') };
-    for (const [at, inst] of instances) if (!inst.seen) instances.delete(at);
+    // onCommit sees each built tree before that render's effects run, so a suite can attach refs where React's commit
+    // does (tapestry-explorer-read #1).
+    if (onCommit) { try { onCommit(tree); } catch (err) { errors.push(err); } }
+    // A component that left the tree runs its effects' cleanups, as React's unmount does (tapestry-explorer-read #1).
+    for (const [at, inst] of instances) {
+      if (inst.seen) continue;
+      instances.delete(at);
+      for (const cell of inst.hooks) {
+        if (cell && cell.effect && typeof cell.cleanup === 'function') {
+          const cleanup = cell.cleanup;
+          cell.cleanup = null;
+          try { cleanup(); } catch (err) { errors.push(err); }
+        }
+      }
+    }
     while (effects.length) {
       const run = effects.shift();
       try { run(); } catch (err) { errors.push(err); }

@@ -131,12 +131,14 @@ test('C5 writeStoredChoice stores the choice under the key and reports success; 
   }
 });
 
-test('C6 isDesignShellPath matches /dictionary, /treasure-map and /assistants exactly or below them, and nothing else', () => {
+test('C6 isDesignShellPath matches /dictionary, /treasure-map, /assistants and /explorer exactly or below them, and nothing else', () => {
+  // Re-aimed by tapestry-explorer-read #1 (ADR tapestry-explorer-read/0001 Decision 7): /explorer joins the design family.
   const L = loadLib();
   const yes = ['/dictionary', '/dictionary/', '/dictionary/new', '/dictionary/39998%3Aabc%3Adog/items/x', '/treasure-map',
-    '/treasure-map/advanced', '/assistants', '/assistants/'];
+    '/treasure-map/advanced', '/assistants', '/assistants/', '/explorer', '/explorer/concepts'];
   const no = ['/', '', '/dictionaryx', '/dictionaries', '/treasure-mapping', '/assistant', '/assistant/profile',
-    '/assistantsx', '/settings', '/about', '/tapestry/dictionaries/concepts', '/x/dictionary', '/user/abc'];
+    '/assistantsx', '/settings', '/about', '/tapestry/dictionaries/concepts', '/x/dictionary', '/user/abc', '/explorerx',
+    '/tapestry/explorer'];
   for (const p of yes) assert(L.isDesignShellPath(p) === true, `isDesignShellPath(${show(p)}) should be true`);
   for (const p of no) assert(L.isDesignShellPath(p) === false, `isDesignShellPath(${show(p)}) should be false`);
 });

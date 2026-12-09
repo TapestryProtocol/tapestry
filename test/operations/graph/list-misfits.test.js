@@ -814,7 +814,8 @@ test('LM23 [AC5, Decision 9]: the rulebook\'s rules 7 and 10 name it in their Ch
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const reads = glance.split('\n').find((l) => /Graph reads/.test(l)) || '';
-  assert(/At a glance \(67 operations\)/.test(catalog) && /Graph reads \(11\)/.test(reads) && /\blist-misfits\b/.test(reads), `"At a glance" counts 67 operations (65 until this story, 66 until story graph-operations-first-slice #57 added rules check-brain) and 11 graph reads, list-misfits among them; got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}, ${show(reads)}`);
+  // 68 operations and 12 graph reads since story tapestry-explorer-read #1 added graph list-concepts (ADR tapestry-explorer-read/0001).
+  assert(/At a glance \(68 operations\)/.test(catalog) && /Graph reads \(12\)/.test(reads) && /\blist-misfits\b/.test(reads), `"At a glance" counts 68 operations (65 until this story, 66 until story graph-operations-first-slice #57 added rules check-brain, 67 until story tapestry-explorer-read #1 added graph list-concepts) and 12 graph reads, list-misfits among them; got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}, ${show(reads)}`);
   const bible = sectionOf('BIBLE.md', '### Intentional Violations');
   const bullet = bible.split('\n').find((l) => /Tolerated misfits/.test(l)) || '';
   assert(/graph list-misfits/.test(bullet), `BIBLE §10's Tolerated misfits bullet names graph list-misfits for finding what is left to fix; got ${show(bullet)}`);
