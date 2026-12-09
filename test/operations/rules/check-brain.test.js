@@ -66,7 +66,8 @@
  *        own; each case has its own text
  *   CB34 R1's items come in the order of their keys, in one call, page by page and read by read
  *   CB35 R1 can't run with no address for word; notRun says why
- *   CB36 the walk's countLeftOut: a rule without one answers as before, and rules check's rules have none
+ *   CB36 the walk's countLeftOut: a rule without one answers as before, and rules check's rules have none; its counts
+ *        add to what violations marked; a page that fills inside a subject counts nothing
  *   CB37 R1 lists a key two nodes share once and leaves it unjudged, key-shared, in one read and in reads of 1
  */
 
@@ -1017,14 +1018,26 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   drop(plain(['TapestryNode'], { uuid: `39998:${'dd'.repeat(32)}:other-thing` }), 'created_at');
   plain(['SetOfNostrUserWotMetricsCards', 'TapestryNode'], {});
   plain(['NostrUserWotMetricsCard', 'TapestryNode'], {});
-  // Not left out: a lone TapestryNode with a letter, and one with neither a letter nor an address; each a finding.
+  // A node that fits more than one kind is counted under the first it fits: a person node that is also a card is a
+  // person node; a card shaped as a placeholder is a placeholder; a NostrUser with a key and no TapestryNode has no key;
+  // a card that is a tag is counted nowhere.
+  plain(['NostrUser', 'NostrUserWotMetricsCard', 'TapestryNode'], { pubkey: 'c1'.repeat(32) });
+  const cardPlaceholder = drop(plain(['NostrUserWotMetricsCard', 'NostrEvent', 'TapestryNode'], {}), 'created_at');
+  plain(['NostrUser'], { pubkey: 'c2'.repeat(32) });
+  plain(['NostrEventTag', 'NostrUserWotMetricsCard', 'TapestryNode'], {});
+  // Not left out: a lone TapestryNode with a letter, one with neither a letter nor an address, one with no letter whose
+  // address is '' or isn't text, and one with an address, no letter and a second label; each a finding.
   const lettered = plain(['TapestryNode'], { uuid: `39999:${TA}:lettered` });
   const unaddressed = drop(plain(['TapestryNode'], {}), 'created_at');
+  const emptyAddress = drop(plain(['TapestryNode'], { uuid: '' }), 'created_at');
+  const numberAddress = drop(plain(['TapestryNode'], { uuid: 5 }), 'created_at');
+  const twoLabels = drop(plain(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:two-labels` }), 'created_at');
+  const judgedHere = [lettered, unaddressed, emptyAddress, numberAddress, twoLabels];
   // Neither listed nor counted: more tags and change entries, one without a key.
   plain(['NostrEventTag', 'TapestryNode'], { type: 'p', value: 'x' });
   drop(plain(['NostrEventTag'], {}), 'tapestryKey');
   drop(plain(['GraphChange'], {}), 'tapestryKey');
-  const want = [{ rule: 'r1', why: 'no-key', count: 7 }, { rule: 'r1', why: 'person-node', count: 2 }, { rule: 'r1', why: 'placeholder', count: 2 }, { rule: 'r1', why: 'trust-pipeline-node', count: 2 }];
+  const want = [{ rule: 'r1', why: 'no-key', count: 8 }, { rule: 'r1', why: 'person-node', count: 3 }, { rule: 'r1', why: 'placeholder', count: 3 }, { rule: 'r1', why: 'trust-pipeline-node', count: 2 }];
   // The scan alone lists no node of a kind it leaves out, so violations never sees one: a scan that did would give the
   // same totals, one item at a time. With the four counts and the tags and change entries, it covers every node once.
   const R1scan = B().RULES.find((r) => r.name === 'r1').rule;
@@ -1038,11 +1051,11 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
   assert(scanned.size + tallied + exempt === t.s.nodes.length, `listed ${scanned.size}, counted ${tallied}, tags and change entries ${exempt}: every node once, of ${t.s.nodes.length}`);
   const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'left out');
   assert(show(d.notJudged) === show(want), `each kind counted; got ${show(d.notJudged)}`);
-  assert(show(r1Of(d).map((v) => v.subject.key).sort()) === show([lettered.props.tapestryKey, unaddressed.props.tapestryKey].sort()) && r1Of(d).every((v) => v.code === 'no-concept'), `the lone TapestryNodes that aren't placeholders are judged; got ${show(r1Of(d).map((v) => [v.code, v.message]))}`);
-  assert(d.judged === KERNEL_JUDGED + 2 && d.complete === false, `the kernel's nodes and the two; got ${show([d.judged, d.complete])}`);
+  assert(show(r1Of(d).map((v) => v.subject.key).sort()) === show(judgedHere.map((n) => n.props.tapestryKey).sort()) && r1Of(d).every((v) => v.code === 'no-concept'), `the nodes that aren't placeholders are judged; got ${show(r1Of(d).map((v) => [v.code, v.message]))}`);
+  assert(d.judged === KERNEL_JUDGED + judgedHere.length && d.complete === false, `the kernel's nodes and the five; got ${show([d.judged, d.complete])}`);
   // Counted once a check: in pages of 1, and in calls of three items.
   const paged = await pages(t.s, { scope: 'graph', rules: 'r1', limit: '1' });
-  assert(paged.length === 2 && show(paged[paged.length - 1].notJudged) === show(want) && paged[0].notJudged.length === 0, `pages of 1: counted on the call R1 ends in; got ${show(paged.map((p) => p.notJudged))}`);
+  assert(paged.length === judgedHere.length && show(paged[paged.length - 1].notJudged) === show(want) && paged.slice(0, -1).every((p) => p.notJudged.length === 0), `pages of 1: counted on the call R1 ends in; got ${show(paged.map((p) => p.notJudged))}`);
   const R1 = B().RULES.find((r) => r.name === 'r1').rule;
   const read = readerOf(t.s);
   let from = null;
@@ -1059,12 +1072,19 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
     [(n) => n.props.uuid === `39998:${'dd'.repeat(32)}:thing`, 'placeholder'],
     [(n) => n.props.uuid === `39998:${'dd'.repeat(32)}:other-thing`, 'placeholder'],
     [(n) => n.labels.includes('SetOfNostrUserWotMetricsCards'), 'trust-pipeline-node'],
-    [(n) => n.labels.includes('NostrUserWotMetricsCard'), 'trust-pipeline-node'],
+    [(n) => show(n.labels) === show(['NostrUserWotMetricsCard', 'TapestryNode']), 'trust-pipeline-node'],
+    [(n) => n.props.pubkey === 'c1'.repeat(32), 'person-node'],
+    [(n) => n === cardPlaceholder, 'placeholder'],
   ];
   for (const [which, kind] of handed) {
     const n = t.s.nodes.find(which);
     const out = await R1.violations([{ node: n.props.tapestryKey }], read);
     assert(show(out.map((x) => [x.unjudged, x.code])) === show([[true, kind]]), `${show(n.labels)} handed to violations: unjudged, ${kind}; got ${show(out)}`);
+  }
+  // Handed a node it judges, whatever its address, violations judges it as the scan lists it.
+  for (const n of judgedHere) {
+    const out = await R1.violations([{ node: n.props.tapestryKey }], read);
+    assert(show(out.map((x) => [x.unjudged === true, x.code])) === show([[false, 'no-concept']]), `${show([n.labels, n.props.uuid])} handed to violations: no-concept; got ${show(out)}`);
   }
   const tag = t.s.nodes.find((n) => n.labels.includes('NostrEventTag') && n.props.tapestryKey);
   const entry = t.s.nodes.find((n) => n.labels.includes('GraphChange') && n.props.tapestryKey);
@@ -1075,6 +1095,7 @@ test('CB32: R1 counts what it doesn\'t judge, by kind, once a check; tags and ch
 test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s own, another author\'s node, this instance\'s own', async () => {
   const t = kernel();
   const header = loose(t, 'lost header', ['ListHeader', 'ConceptHeader', 'TapestryNode']);
+  const conceptHeaderOnly = loose(t, 'lost concept header', ['ConceptHeader', 'TapestryNode']);
   const superset = loose(t, 'lost superset', ['ListItem', 'Superset', 'TapestryNode']);
   const set = loose(t, 'lost set', ['ListItem', 'Set', 'TapestryNode']);
   const property = loose(t, 'lost property', ['ListItem', 'Property', 'TapestryNode']);
@@ -1104,7 +1125,9 @@ test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s ow
     assert(f.message.includes(node.props.uuid) && f.message.includes(`"${node.props.name}"`) && node.labels.every((l) => f.message.includes(l)), `${node.props.name}: the message names it, its address and its labels; got ${show(f.message)}`);
     assert(new RegExp(`^r1:${node.props.tapestryKey}:[0-9a-f]{12}$`).test(f.id) && X().parseId(f.id).rule === 'r1', `${node.props.name}: its id; got ${f.id}`);
   };
-  for (const n of [header, superset, set, property, schema, imported]) check(n, 'no-concept', [/made-elsewhere/, /graph create-concept/, /lifecycle seed-firmware/], [/graph delete-node/]);
+  for (const n of [header, conceptHeaderOnly, superset, set, property, schema, imported]) check(n, 'no-concept', [/made-elsewhere/, /graph create-concept/, /lifecycle seed-firmware/], [/graph delete-node/]);
+  // The labels come in the order of their text, whatever order the graph gives them in.
+  assert(by.get(header.props.tapestryKey).message.includes('labels ConceptHeader, ListHeader, TapestryNode,'), `the labels by their text; got ${show(by.get(header.props.tapestryKey).message)}`);
   check(theirs, 'no-concept', [/another author's/, /graph delete-node leaves it/, /graph add-to-concept/], [/seed-firmware/]);
   check(theirsWord, 'only-word', [/another author's/, /graph add-to-concept/], [/seed-firmware/]);
   check(mine, 'no-concept', [/graph add-to-concept/, /graph delete-node refuses a node no concept's class thread reaches at any depth \(not-an-element\)/], [/another author's/, /seed-firmware/, /can't delete/, /delete it/]);
@@ -1114,8 +1137,8 @@ test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s ow
   // Each case has its own text, and the two cases of one kind share it.
   const wayOf = (n) => by.get(n.props.tapestryKey).choice.wayOn;
   const texts = [header, firmwareLoose, theirs, mineWord, mine].map(wayOf);
-  assert(new Set(texts).size === 5 && wayOf(firmwareWord) === wayOf(firmwareLoose) && wayOf(theirsWord) === wayOf(theirs) && [superset, set, property, schema, imported].every((n) => wayOf(n) === wayOf(header)), `five texts, one a case; got ${show(texts)}`);
-  assert(r1Of(d).length === 12 && d.found === 12, `twelve findings; got ${r1Of(d).length}`);
+  assert(new Set(texts).size === 5 && wayOf(firmwareWord) === wayOf(firmwareLoose) && wayOf(theirsWord) === wayOf(theirs) && [conceptHeaderOnly, superset, set, property, schema, imported].every((n) => wayOf(n) === wayOf(header)), `five texts, one a case; got ${show(texts)}`);
+  assert(r1Of(d).length === 13 && d.found === 13, `thirteen findings; got ${r1Of(d).length}`);
   // The finding carries its node from R1's own read, as reads answer one.
   const R1 = B().RULES.find((r) => r.name === 'r1').rule;
   const direct = await R1.violations([{ node: mine.props.tapestryKey }, { node: theirs.props.tapestryKey }], readerOf(t.s));
@@ -1183,8 +1206,25 @@ test('CB36: the walk\'s countLeftOut: a rule without one answers as before, and 
   const made = (name, extra = {}) => ({ name, scan: async (read, scope, page) => (page && page.after ? [] : [{ node: 'k' }]), violations: async (items) => items.map((item) => ({ item, unjudged: true, code: 'x' })), ...extra });
   const plain = await X().walk(async () => [], { kind: 'graph' }, [made('a')], { limit: 10, order: (rs) => rs });
   assert(show(plain.notJudged) === show([{ rule: 'a', why: 'x', count: 1 }]), `without countLeftOut, only what violations marks; got ${show(plain.notJudged)}`);
-  const counted = await X().walk(async () => [], { kind: 'graph' }, [made('a', { countLeftOut: async () => [{ why: 'y', count: 4 }, { why: 'z', count: 0 }] })], { limit: 10, order: (rs) => rs });
-  assert(show(counted.notJudged) === show([{ rule: 'a', why: 'x', count: 1 }, { rule: 'a', why: 'y', count: 4 }]), `with it, its counts above 0 are added; got ${show(counted.notJudged)}`);
+  const counted = await X().walk(async () => [], { kind: 'graph' }, [made('a', { countLeftOut: async () => [{ why: 'x', count: 3 }, { why: 'y', count: 4 }, { why: 'z', count: 0 }] })], { limit: 10, order: (rs) => rs });
+  assert(show(counted.notJudged) === show([{ rule: 'a', why: 'x', count: 4 }, { rule: 'a', why: 'y', count: 4 }]), `with it, its counts above 0 are added, to what violations marked of the same kind too; got ${show(counted.notJudged)}`);
+  // A page that fills inside a subject doesn't end the rule: what it left out is counted once, on the call it ends in.
+  const twice = made('t', {
+    // One subject: listed from the start, and again on a page that starts at it; past it, nothing.
+    scan: async (read, scope, page) => (page && page.after !== null && page.inclusive !== true ? [] : [{ node: 'k' }]),
+    violations: async (items) => items.flatMap((item) => [{ item, code: 'f1', message: 'm1' }, { item, code: 'f2', message: 'm2' }]),
+    countLeftOut: async () => [{ why: 'y', count: 2 }],
+  });
+  const calls = [];
+  let at = null;
+  for (let i = 0; i < 5; i++) {
+    const one = await X().walk(async () => [], { kind: 'graph' }, [twice], { limit: 1, from: at, order: (rs) => rs });
+    calls.push(one);
+    if (!one.next) break;
+    at = one.next;
+  }
+  assert(calls.length >= 2 && calls[0].stopped === 'page-full' && calls[0].next.at[2] !== null, `setup: the first call's page fills inside the subject; got ${show(calls.map((c) => [c.stopped, c.next && c.next.at]))}`);
+  assert(calls.slice(0, -1).every((c) => c.notJudged.length === 0) && show(calls[calls.length - 1].notJudged) === show([{ rule: 't', why: 'y', count: 2 }]) && calls[calls.length - 1].found === 2, `counted once, on the last call; got ${show(calls.map((c) => [c.found, c.notJudged]))}`);
   // A whole rule's are counted on the call that starts it, once, however its findings are paged.
   const wholeRule = made('w', { whole: true, scan: async () => [{ node: 'k1' }, { node: 'k2' }], violations: async (items) => items.map((item) => ({ item, code: 'f', message: 'm' })), countLeftOut: async () => [{ why: 'y', count: 2 }] });
   let from = null;

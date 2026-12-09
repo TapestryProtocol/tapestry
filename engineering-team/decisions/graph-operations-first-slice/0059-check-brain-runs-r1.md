@@ -49,7 +49,7 @@ A node that isn't a tag or a change entry is, by the first kind it fits:
 
 - `no-key`: not a `TapestryNode` with a text `tapestryKey` other than `''` and `'{}'`. R0 names each by its element id, and `lifecycle migrate --migration tapestry-keys` gives it a key and the label;
 - `person-node`: a `NostrUser`;
-- `placeholder`: no `created_at`, and a `NostrEvent`, or a node with an address and no label but `TapestryNode` (Context 4);
+- `placeholder`: no `created_at`, and a `NostrEvent`, or a node with an address and no label but `TapestryNode` (Context 4). An address is a `uuid` that is text other than `''`, in the Cypher (`coalesce(n.uuid > '', false)`) and in `violations` alike, so a node whose `uuid` is `''` or a number is judged;
 - `trust-pipeline-node`: a `SetOfNostrUserWotMetricsCards` or a `NostrUserWotMetricsCard`;
 - else it is listed and judged.
 

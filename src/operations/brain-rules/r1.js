@@ -28,8 +28,11 @@ const { DEPTH } = require('./_rho');
 const EXEMPT = 'NOT n:GraphChange AND NOT n:NostrEventTag';
 const KEYED = "n:TapestryNode AND coalesce(n.tapestryKey > '' AND n.tapestryKey <> '{}', false)";
 const PERSON = 'n:NostrUser';
-/** A node with no letter: a NostrEvent the import made, or a node seed-firmware made for a b tag's claim (Context 4). */
-const PLACEHOLDER = '(n.created_at IS NULL AND (n:NostrEvent OR (n.uuid IS NOT NULL AND size(labels(n)) = 1)))';
+/**
+ * A node with no letter: a NostrEvent the import made, or a node seed-firmware made for a b tag's claim (Context 4),
+ * whose address is text other than ''. leftOutOf reads an address the same way.
+ */
+const PLACEHOLDER = "(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))";
 const TRUST = '(n:SetOfNostrUserWotMetricsCards OR n:NostrUserWotMetricsCard)';
 const NOT_LEFT_OUT = `${EXEMPT} AND NOT ${PERSON} AND NOT ${PLACEHOLDER} AND NOT ${TRUST}`;
 
@@ -44,7 +47,7 @@ const LEFT_OUT = Object.freeze([
 /** The same kinds from a node's labels, whether it has a letter, and its address, for a node violations reads. */
 function leftOutOf(labels, noLetter, address) {
   if (labels.includes('NostrUser')) return 'person-node';
-  if (noLetter && (labels.includes('NostrEvent') || (address && labels.length === 1))) return 'placeholder';
+  if (noLetter && (labels.includes('NostrEvent') || (typeof address === 'string' && address !== '' && labels.length === 1))) return 'placeholder';
   if (labels.includes('SetOfNostrUserWotMetricsCards') || labels.includes('NostrUserWotMetricsCard')) return 'trust-pipeline-node';
   return null;
 }

@@ -223,7 +223,7 @@
     },
     {
       "file": "src/operations/brain-rules/r1.js",
-      "text": "const PLACEHOLDER = '(n.created_at IS NULL AND (n:NostrEvent OR (n.uuid IS NOT NULL AND size(labels(n)) = 1)))';",
+      "text": "const PLACEHOLDER = \"(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))\";",
       "reason": "rules check-brain's R1 (ADR graph-operations-first-slice/0059 Decision 3): a test of one node already found, whether it is a placeholder for an event the graph doesn't hold, a NostrEvent with no created_at as the import makes one, beside the event-less shape seed-firmware makes. About the event itself, not a scan or a walk that should find sets."
     }
   ]
