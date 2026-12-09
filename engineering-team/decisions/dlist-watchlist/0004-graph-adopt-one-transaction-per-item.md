@@ -325,7 +325,7 @@ Review round 1 (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-w
 
    **A stopped call answers a cursor within the second: `next: { until, after }`.** `after` is the id of the last item it passed in `until`'s second. That is the last item it answered, or an older version of an address it passed over because the newer version was answered first. A call given `after` skips that second's items up to and including that id, in the order items are answered (the lower id first). Each item is then answered once across the calls, and a second holding `MAX_ITEMS` or more items still finishes, whatever their outcomes. `after` is a new optional input: 64 hex, only with `until`, only on a `list` call. A bad one is refused `bad-cursor` (400). Every answered item counts toward `MAX_ITEMS`.
 
-   *How this was chosen.* The first fix only stopped `already-adopted` answers from counting toward `MAX_ITEMS`. The Tester (AD48) and then the Implementer showed it wasn't enough: a second holding `MAX_ITEMS` or more items that are skipped for any other reason (`own`, `rank-too-low` and so on) would be read again by every call, which would stop at the same item each time. So the Lead chose the cursor. The owner ratifies it at the round-2 Review gate.
+   *How this was chosen.* The first fix only stopped `already-adopted` answers from counting toward `MAX_ITEMS`. The Tester (AD48) and then the Implementer showed it wasn't enough: a second holding `MAX_ITEMS` or more items that are skipped for any other reason (`own`, `rank-too-low` and so on) would be read again by every call, which would stop at the same item each time. So the Lead chose the cursor. The owner ratified it at the round-2 Review gate, on 2026-12-09.
 
 3. **An item whose z tags name two or more headers the owner watches is skipped `not-watched`, with `detail` `watched-twice`, on both paths.** This holds whether the item comes from an `item` call or a `list` call, since nothing says which concept it belongs to. The `detail` names the headers.
 4. **The re-check under the lock finds an address in the JSON as JSON writes it.** It matches on the address escaped as a JSON string (`JSON.stringify(address).slice(1, -1)`), so a d tag holding `"`, `\` or a control character is still found.
@@ -335,3 +335,16 @@ Review round 1 (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-w
    - an `item` call whose request the relay doesn't answer answers that item `failed`, with nothing written;
    - a `list` call whose first read isn't answered is refused 500 `failed`;
    - a `list` call whose later read isn't answered stops with `next`.
+
+## Amendment 4 (Review round 2, 2026-12-09; the owner's ruling): the five round-2 findings
+
+Review round 2 passed with five findings that don't block (R2-1 to R2-5 in the review). The owner ruled on 2026-12-09 that all five be fixed before the PR. The Lead chose each fix below; the owner ratifies them at the round-3 Review gate.
+
+1. **R2-1: older versions within a call, and across calls.**
+   - Within a second, an older version of an address answered earlier in the call is passed over before the caps are checked. A stop therefore never falls between an address's newer version and its older one in that second.
+   - Across calls and seconds, "only the newest version is adopted" (Decision 4) rests on the instance's own relay. strfry keeps only the newest version of an addressable event (kind 39999), so an older one isn't there to read. Kind 9999 items have no versions. The answer's description says so.
+   - No extra read per item is added.
+2. **R2-2: a crowded second is named by every call that finds it crowded,** including a call that stops partway through it. `read` is the number of that second's items the relay gave this call, whether answered or not. A resumed call that reads the second again names it again with its own `read`.
+3. **R2-5: a call always answers at least one item before `BUDGET_MS` can stop it.** The budget is checked before each item but the first. So following `next` always makes progress. `MAX_ITEMS` is at least 1.
+4. **R2-3:** the catalog's adopt row (`docs/GRAPH_OPERATIONS_CATALOG.md`) names `after`, `next.after`, `crowded` and `bad-cursor`.
+5. **R2-4:** the operation's description says `after` names the last item *passed*, as Amendment 3.2 does.
