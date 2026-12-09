@@ -220,6 +220,16 @@
       "file": "src/operations/catalog/import/_letters.js",
       "text": "MERGE (p:NostrEvent {id: i})",
       "reason": "A MERGE by id, which can't take a label disjunction: the placeholder for an e or b tag's event named by id, made only when no node holds that id or a uuid that is it (Decision 8). An event by definition."
+    },
+    {
+      "file": "src/operations/brain-rules/r1.js",
+      "text": "const PLACEHOLDER = \"(n.created_at IS NULL AND (n:NostrEvent OR (coalesce(n.uuid > '', false) AND size(labels(n)) = 1)))\";",
+      "reason": "rules check-brain's R1 (ADR graph-operations-first-slice/0059 Decision 3): the placeholder test in R1's scan filter and in two of its counts, placeholder and trust-pipeline-node. Each of those reads finds its nodes by the label TapestryNode and the tapestryKey, which event-less sets share; :NostrEvent here only asks of a node so found whether it is a placeholder the import made, a NostrEvent with no created_at, beside the event-less shape seed-firmware makes. It finds no node by NostrEvent."
+    },
+    {
+      "file": "src/operations/brain-rules/tapestry-link-names-a-node.js",
+      "text": "OR (NOT n:NostrUser AND NOT (n:NostrEvent AND n.created_at IS NULL)",
+      "reason": "rules check-brain's tapestry-link-names-a-node (ADR graph-operations-first-slice/0063 Decision 6): its no-key count's test of whether a node it can't list is the instance's own, as _nodes.js's factsOf tests one (not a person node, not a placeholder the import made, a NostrEvent with no created_at). The read passes every node once a check, as R1's no-key count does, whatever its labels; :NostrEvent here only asks of a node so found whether it is a placeholder. It finds no node by NostrEvent."
     }
   ]
 }

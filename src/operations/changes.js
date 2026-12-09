@@ -63,6 +63,9 @@ const KEY = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-
  * adding node, concept, rule and problems, each { path, message } (story dlist-watchlist #1, ADR dlist-watchlist/0001
  * Decision 6; story dlist-watchlist #2, ADR dlist-watchlist/0002 Decision 9). An update-node's field-changed for a node
  * kept beside adds property, tapestryOwnSections, where the owner's section it changed is kept.
+ * An adoption's is item-adopted, after the changes of the writes it made, adding item (its address or id), author,
+ * concept, path (own-element or item), tolerated, element, externalSource and reused (story dlist-watchlist #4, ADR
+ * dlist-watchlist/0004 Decision 7.7).
  */
 const CHANGE = Object.freeze({
   type: 'object',
@@ -74,9 +77,18 @@ const CHANGE = Object.freeze({
     to: { type: 'string', description: 'The tapestryKey of the node it runs to' },
     node: { type: 'string', description: 'The tapestryKey of a node the change is about' },
     count: { type: 'integer', minimum: 1, description: 'How many, when the change removed more than one thing alike, or touched the nodes it names' },
-    concept: { type: 'string', description: "The tapestryKey of the concept header the change is about" },
+    concept: { type: 'string', description: "The tapestryKey of the concept header the change is about; for an item adopted, the watched concept it went into" },
     field: { type: 'string', description: "The field the change is about: the field a mark is for, a concept's name, plural, slug or description, an element's field, or a property's key" },
-    path: { type: 'array', items: { type: 'string' }, description: "For a property, the keys from its concept's section down to it, such as ['address', 'city']" },
+    path: {
+      anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string', enum: ['own-element', 'item'] }],
+      description: "For a property, the keys from its concept's section down to it, such as ['address', 'city']; for an item adopted (graph adopt's item-adopted), the path it took, own-element or item",
+    },
+    item: { type: 'string', description: "For an item adopted, the item's address, or a kind 9999 item's event id" },
+    author: { type: 'string', description: "For an item adopted, the item's author, by pubkey" },
+    element: { type: 'string', description: "For an item adopted, the tapestryKey of the owner's new element (own-element), or of the item's node (item)" },
+    externalSource: { type: 'string', description: 'For an item adopted, the tapestryKey of the external source the element links to by SOURCED_FROM' },
+    reused: { type: 'boolean', description: 'For an item adopted, true when an external source already naming the item was linked to rather than a new one made' },
+    tolerated: { type: 'array', items: { type: 'object' }, description: "For an item adopted by the item path, each misfit graph add-to-concept's tolerate let through, as the answer's tolerated lists it; empty otherwise" },
     catchUp: { type: 'boolean', description: "For a property, true when the change was made while the write brought the concept's property nodes in line with its schema, before its own change; absent otherwise" },
     rule: { type: 'string', description: 'For a repair, the rule whose violation the change fixed, such as property-has-one-parent; for a misfit tolerated, the rule whose refusal tolerate set aside, element-fits-schema or enumerated-value-allowed' },
     problems: {

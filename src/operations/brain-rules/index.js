@@ -2,28 +2,50 @@
 /**
  * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
- * R0, R2 (story #58, ADR graph-operations-first-slice/0058) and R8 are built.
+ * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
+ * R8 are built, R3, R5 and R6 (story #61, ADR graph-operations-first-slice/0061, which share _thread.js), R4, R7 and R9
+ * (story #62, ADR graph-operations-first-slice/0062, which share _sorts.js), and the three kept entries,
+ * enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060) and
+ * tapestry-link-names-a-node (story #63, ADR graph-operations-first-slice/0063). R10 and R11 aren't built.
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
  *   name      lower case, as a finding's id holds it: 'r0' … 'r11', or the kept entry's name
  *   says      the rule, as the firmware states it
- *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole? }), or null while
+ *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole?, countLeftOut? }), or null while
  *             no scan is built
- *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words
+ *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words, or { why, reason } for a
+ *             gate the firmware's engine has, such as R9's no-set-concept (ADR 0062 Decision 5)
  *
  * This folder is not src/operations/rules/. That folder's loader, the firmware's graph-rule items
  * (src/firmware/graph-rules.js) and lifecycle seed-firmware read only it, so nothing here joins the old rulebook, its
- * guards or an install (ADR 0057 Decision 1). Loading opens nothing: a rule requires what it reads when it runs.
+ * guards or an install (ADR 0057 Decision 1). Loading opens nothing: a rule requires what it reads when it runs. One
+ * file here, word-types-hold-concept-keys.js, requires one rule of the old rulebook, that rule, when it runs (ADR 0060
+ * Decision 1); taking the old rulebook out moves that rule's file into this folder.
  */
 
 const { refusal } = require('../refusal');
 
 const R0 = require('./r0');
+const R1 = require('./r1');
 const R2 = require('./r2');
+const R3 = require('./r3');
+const R4 = require('./r4');
+const R5 = require('./r5');
+const R6 = require('./r6');
+const R7 = require('./r7');
 const R8 = require('./r8');
+const R9 = require('./r9');
+const TAPESTRY_LINK_NAMES_A_NODE = require('./tapestry-link-names-a-node');
+const ENUMERATED_VALUE_ALLOWED = require('./enumerated-value-allowed');
+const WORD_TYPES_HOLD_CONCEPT_KEYS = require('./word-types-hold-concept-keys');
 
-const BUILT = Object.freeze({ R0, R2, R8 });
+const BUILT = Object.freeze({
+  R0, R1, R2, R3, R4, R5, R6, R7, R8, R9,
+  'tapestry-link-names-a-node': TAPESTRY_LINK_NAMES_A_NODE,
+  'enumerated-value-allowed': ENUMERATED_VALUE_ALLOWED,
+  'word-types-hold-concept-keys': WORD_TYPES_HOLD_CONCEPT_KEYS,
+});
 
 const FIRMWARE = [
   ['R0', 'Every node has one identifier.'],
@@ -56,7 +78,7 @@ const entry = (id, name, says, rule) => Object.freeze({
 
 const RULES = Object.freeze([
   ...FIRMWARE.map(([id, says]) => entry(id, id.toLowerCase(), says, BUILT[id])),
-  ...KEPT.map(([name, says]) => entry(name, name, says, null)),
+  ...KEPT.map(([name, says]) => entry(name, name, says, BUILT[name])),
 ]);
 
 const UNKNOWN_RULE = Object.freeze({ code: 'unknown-rule', status: 400, when: 'A rule that is none of the 15 rules check-brain knows: r0 to r11, tapestry-link-names-a-node, enumerated-value-allowed and word-types-hold-concept-keys; the refusal names it and them' });

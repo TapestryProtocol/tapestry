@@ -20,7 +20,8 @@
  *     graph-operations-first-slice/0034) export nostr's fake strfry import over the fixture spec.strfry names
  *     (relayFake.js's installStrfry), and the assistant's key, spec.assistantKeys ({ privkey } or null), which
  *     src/utils/assistantKeys.js's getOwnerAssistantKeys answers from before anything loads it
- *     (test/helpers/assistantKeysFake.js).
+ *     (test/helpers/assistantKeysFake.js); and (story dlist-watchlist #4, ADR dlist-watchlist/0004) graph adopt's
+ *     rank reads over the fixture spec.rankFake names (test/helpers/rankFake.js's install).
  * Every request carries X-Forwarded-For before the central check sees it, as nginx traffic does, so no request is
  * trusted as a direct-local caller: the CLI has to sign in, as it does on a real instance.
  *
@@ -116,6 +117,8 @@ async function main() {
     }
     // Story graph-operations-first-slice #34: export nostr's fake strfry import, before the catalog loads.
     if (spec.strfry) require(path.join(__dirname, 'relayFake.js')).installStrfry({ root: ROOT, file: spec.strfry });
+    // Story dlist-watchlist #4: graph adopt's rank reads, before the catalog loads.
+    if (spec.rankFake) require(path.join(__dirname, 'rankFake.js')).install({ root: ROOT, file: spec.rankFake });
     registerOperationRoutes(app, { dir: spec.catalogDir });
   }
 

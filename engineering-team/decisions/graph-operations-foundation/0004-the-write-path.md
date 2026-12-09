@@ -313,3 +313,5 @@ Decision 1 had the loader refuse a `graph` write that declares `run`. The loader
 - **The gate holds "every graph write applies"** with a test over the shipped catalog. Every write in `src/operations/catalog/graph/` declares `apply` and no `run`. A graph write added with `run` fails in CI, rather than going quietly missing from an instance.
 
 The write path's suite (W1) checks both. Story 1's and story 6's suites are unchanged.
+
+*Exception (owner's ruling, 2026-12-09):* `graph adopt` declares `run` and no `apply`, because it writes one transaction per item, each through the write path. W1 names it, and it alone. See ADR dlist-watchlist/0004 Amendment 2.

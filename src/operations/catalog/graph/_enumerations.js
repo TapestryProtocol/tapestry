@@ -18,7 +18,8 @@
  *   linksInto(read, property)           every ENUMERATES into a property: its start, and the start's concept
  *   enumeratedFieldsOf(read, concept)   rule 10's first read: the concept's enumerated properties, each chain's path
  *   judgeValues(read, pairs, pov)       rule 10's second read: which references are allowed, all in one UNWIND
- *   check(read, items, { fields, pov }) rule 10's findings for items { concept, json }, given its first read's fields
+ *   check(read, items, { fields, pov }) rule 10's findings for items { concept, json }, given its first read's fields;
+ *                                       two options a guard leaves off, headers and codes (story #60)
  *   allowedOf(read, superset, pov)      the elements a value may name, the first 50 by tapestryKey (Decision 9)
  *   valuesReport(read, concept, fields, pov)  the property's concept's elements, judged by rule 10 (Decision 9)
  *   the refusals' declarations (Amendment 1), their words (say), and SOURCE, ALLOWED, VALUES and LETTERS_ENUM
@@ -295,14 +296,21 @@ function valueAt(json, oKey, path) {
  * of each item that holds a value the link doesn't allow → [{ item, concept, code, field, values, source, message }],
  * `item` the item itself, `field` its place under the concept's key (bot.team.lead), `values` those not allowed, and
  * `source` { concept, name, superset }.
+ *
+ * Two options, both off unless asked for, so a guard's findings are as they were (story graph-operations-first-slice
+ * #60, ADR graph-operations-first-slice/0060 Decision 4): `headers`, a Map, keeps each header it reads, and one already
+ * there isn't read again; `codes: true` adds `reasons`, one for each value not allowed: not-a-reference,
+ * names-no-node, not-in-source or not-counted.
  */
-async function check(read, items, { fields, pov }) {
+async function check(read, items, { fields, pov, headers: kept = null, codes: withCodes = false }) {
   const fieldsOf = (c) => (fields && typeof fields.get === 'function' && fields.get(c)) || [];
   const list = (Array.isArray(items) ? items : []).filter((i) => isObject(i) && typeof i.concept === 'string' && fieldsOf(i.concept).length);
   if (!list.length) return [];
   const concepts = [...new Set(list.map((i) => i.concept))];
   const sources = [...new Set(concepts.flatMap((c) => fieldsOf(c).map((f) => f.source)).filter((s) => typeof s === 'string'))];
-  const headers = new Map((await K.headersByKey(read, [...new Set([...concepts, ...sources])])).map((h) => [h.key, h]));
+  const headers = kept instanceof Map ? kept : new Map();
+  const unread = [...new Set([...concepts, ...sources])].filter((k) => !headers.has(k));
+  if (unread.length) for (const h of await K.headersByKey(read, unread)) headers.set(h.key, h);
   const held = [];
   const pairs = new Map();
   for (const item of list) {
@@ -328,14 +336,15 @@ async function check(read, items, { fields, pov }) {
     const name = src ? src.names.singular || null : null;
     const bad = [];
     const reasons = [];
+    const codes = [];
     for (const x of values) {
       const key = refOf(x);
       const j = key ? judged.get(`${key}|${field.superset}`) : null;
-      const why = !key ? say.notAReference(x)
-        : !j || !j.found ? say.namesNoNode(x, key)
-          : !j.held ? say.notHeld(x, j, name || field.superset)
-            : !j.counts ? say.notCounted(x, j, name || field.superset) : null;
-      if (why) { bad.push(x); reasons.push(why); }
+      const [code, why] = !key ? ['not-a-reference', say.notAReference(x)]
+        : !j || !j.found ? ['names-no-node', say.namesNoNode(x, key)]
+          : !j.held ? ['not-in-source', say.notHeld(x, j, name || field.superset)]
+            : !j.counts ? ['not-counted', say.notCounted(x, j, name || field.superset)] : [null, null];
+      if (why) { bad.push(x); reasons.push(why); codes.push(code); }
     }
     if (!bad.length) continue;
     const place = P.placeOf(oKey, field.path);
@@ -345,6 +354,7 @@ async function check(read, items, { fields, pov }) {
       code: 'value-not-allowed',
       field: place,
       values: bad,
+      ...(withCodes === true ? { reasons: codes } : {}),
       source: { concept: field.source, name, superset: field.superset },
       message: say.notAllowed({ place, reasons, src, superset: field.superset }),
     });
