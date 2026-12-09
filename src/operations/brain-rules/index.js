@@ -3,8 +3,9 @@
  * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
  * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
- * R8 are built, R3, R5 and R6 (story #61, ADR graph-operations-first-slice/0061, which share _thread.js), and two kept
- * entries, enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060).
+ * R8 are built, R3, R5 and R6 (story #61, ADR graph-operations-first-slice/0061, which share _thread.js), R4, R7 and R9
+ * (story #62, ADR graph-operations-first-slice/0062, which share _sorts.js), and two kept entries,
+ * enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR graph-operations-first-slice/0060).
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
@@ -12,7 +13,8 @@
  *   says      the rule, as the firmware states it
  *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole?, countLeftOut? }), or null while
  *             no scan is built
- *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words
+ *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words, or { why, reason } for a
+ *             gate the firmware's engine has, such as R9's no-set-concept (ADR 0062 Decision 5)
  *
  * This folder is not src/operations/rules/. That folder's loader, the firmware's graph-rule items
  * (src/firmware/graph-rules.js) and lifecycle seed-firmware read only it, so nothing here joins the old rulebook, its
@@ -27,14 +29,17 @@ const R0 = require('./r0');
 const R1 = require('./r1');
 const R2 = require('./r2');
 const R3 = require('./r3');
+const R4 = require('./r4');
 const R5 = require('./r5');
 const R6 = require('./r6');
+const R7 = require('./r7');
 const R8 = require('./r8');
+const R9 = require('./r9');
 const ENUMERATED_VALUE_ALLOWED = require('./enumerated-value-allowed');
 const WORD_TYPES_HOLD_CONCEPT_KEYS = require('./word-types-hold-concept-keys');
 
 const BUILT = Object.freeze({
-  R0, R1, R2, R3, R5, R6, R8,
+  R0, R1, R2, R3, R4, R5, R6, R7, R8, R9,
   'enumerated-value-allowed': ENUMERATED_VALUE_ALLOWED,
   'word-types-hold-concept-keys': WORD_TYPES_HOLD_CONCEPT_KEYS,
 });
