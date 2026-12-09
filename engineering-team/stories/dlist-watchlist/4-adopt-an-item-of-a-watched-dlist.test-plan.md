@@ -107,7 +107,7 @@ These rows were added after review round 1. AD42 changed, and CE4 was added to `
 | AD45 | `PAGE` 3. Four items share one second, two of kind 39999 and two of kind 9999. One item is a second newer and one a second older. Following `next` to null, every item is adopted exactly once, with one entry each. `crowded` is `[]`, because split by kind the second is read whole (Amendment 3.1) | integration (chained runs) |
 | AD46 | `PAGE` 2. Three items of one kind share one second, with one item newer and one older. The second is named in `crowded`, and only it, as exactly `{ second, read, note }` with the note in words. `read` equals that second's items answered, from 1 up to fewer than it holds. Every item read is answered once and adopted, the newer one included. The call goes on to the older item (Amendment 3.1) | integration |
 | AD47 | The result declares `crowded` as a nullable array of `{ second, read, note }`. `crowded` is `null` on item calls (MAIN's own-new and tolerated, NORANK's nf-missing and aa-item) and `[]` on list calls that crowd nothing (LIST's dry and real). This follows import nostr's convention: `null` for an `ids` call, a list for a filter (Amendment 3.1) | unit (schema) + integration |
-| AD48 | `MAX_ITEMS` 2. Five items share one second, and one item is older. The first call answers at most 2 items and `next: { until: <that second> }`. Each call answers each item once and takes on at most 2 items new to it; an `already-adopted` repeat of an item an earlier call adopted isn't counted. Following `next` ends within 10 calls, and every item is adopted exactly once, with one entry each (Amendment 3.2) | integration (chained runs) |
+| AD48 (rewritten for the cursor) | `MAX_ITEMS` 2. Five items share one second, and one item is older. The result declares `next.after` as a string. Every call answers at most 2 items, because every answered item counts. A stopped call answers `next: { until, after }`: `until` is the second it stopped in, and `after` is the id (64 hex) of the last item it answered there. Following the cursor ends with `next` null within 10 calls. Every item is answered exactly once, none repeated and none missed, and that second's items go in answer order, the lower id first. Each is adopted once, with one entry (Amendment 3.2 as amended, `aaf72a4ce`) | unit (schema) + integration (chained runs) |
 | AD49 | `BUDGET_MS` −60000 (already spent) on the first call. It answers at most one item, and `next.until` is a whole number no older than the items' second, never null with items unread. Following `next` with the budget restored adopts each item exactly once (Amendment 3.2) | integration (chained runs) |
 | AD50 | Bunny's z tags name WATCHED and `HEADERS.alsoWatched`, each watched by one entry of the owner's. By `item` it is `skipped not-watched`, with `detail` starting `watched-twice` and naming both header addresses. No node is made, no external source names it, and no entry is recorded (Amendment 3.3) | integration |
 | AD51 | The same Bunny is read by a `list` call over WATCHED, and by one over `alsoWatched`. Each time it is skipped the same way. Dutch, on WATCHED only, is adopted, which shows the list path ran. Nothing changes for Bunny (Amendment 3.3) | integration |
@@ -117,6 +117,12 @@ These rows were added after review round 1. AD42 changed, and CE4 was added to `
 | AD54 | The own relay refuses every connection (relayFake `connect: 'refuse'`). An `item` call and a `list` call are each refused 500 `failed`. The relay log shows the failed connect, and the whole graph is unchanged (Amendment 3.6, Deviation 8) | integration |
 | AD55 | The own relay never ends an item call's request (`noEose: [1]`, `REQUEST_MS` 300). The item is answered `failed`, with no change, and counted failed. The log shows the `no-eose`, and the graph is unchanged (Amendment 3.6) | integration |
 | AD56 | The own relay never ends a `list` call's first read. The call is refused 500 `failed`, and the graph is unchanged (Amendment 3.6) | integration |
+| AD58 | `MAX_ITEMS` 2. One second holds five items, all skipped: three `rank-too-low` (low's) and two `own` (the owner's). Every call answers at most 2 items, and following the cursor ends within 10 calls. Each item is answered exactly once, with its reason, and the whole graph is unchanged (Amendment 3.2: "still finishes, whatever their outcomes") | integration (chained runs) |
+| AD59 | `{ list, after }` with no `until` is refused 400 `bad-cursor`, and the error mentions `after`. Nothing is read from the relay or for a rank, and the graph is unchanged (Amendment 3.2) | integration |
+| AD60 | `{ item, until, after }`, `after` on an item call, is refused 400 `bad-cursor`, with nothing read (Amendment 3.2) | integration |
+| AD61 | `after` given as words, or as 63 hex, is refused 400 `bad-cursor`, not the inputs check's generic `invalid-input`, with nothing read (Amendment 3.2) | integration |
+| AD38 (changed) | The listed inputs are exactly item, list, dryRun, until and after. `bad-cursor:400` is among the refusals, and `/docs` mentions `after` and `bad-cursor` (Amendment 3.2) | integration |
+| AD32, AD45–AD49, AD57 (their runs) | Their chained calls follow the whole cursor, `until` and `after` when given, through `cursorOf(next)`. No assertion changed | — |
 | AD57 | `PAGE` 2, four items at four seconds, and the second request goes unanswered (`noEose: [2]`). The first call's log shows the read that went unanswered, and the call stops with `next: { until }`. Each item it read is answered once and adopted. Following `next` with the relay answering adopts every item exactly once (Amendment 3.6) | integration (chained runs) |
 
 ## Edge cases
@@ -206,7 +212,7 @@ The review (`engineering-team/reviews/dlist-watchlist/4-adopt-an-item-of-a-watch
 | Amendment 3 | Finding | Tests |
 |---|---|---|
 | 1. A crowded second is read as import nostr reads one, and named in `crowded` | Blocking 1 | AD45, AD46, AD47, AD42 |
-| 2. The caps hold within a second | Non-blocking 1 | AD48, AD49 |
+| 2. The caps hold within a second, with the cursor `next: { until, after }` (amended `aaf72a4ce`) | Non-blocking 1, and AD48's finding | AD48, AD49, AD58, AD59–AD61, AD38 |
 | 3. Two watched headers: watched-twice on both paths | Non-blocking 2 | AD50, AD51 |
 | 4. The re-check under the lock matches the address as JSON escapes it | Non-blocking 5 | AD52 |
 | 5. `item-adopted`'s fields declared | Non-blocking 4 | AD53, CE4 |
@@ -218,7 +224,14 @@ Non-blocking 3 (the wording of Deviation 1) and 7 (W1's edit, for the record) ar
 - **`crowded`'s convention is import nostr's** (`src/operations/catalog/import/nostr.js`). Its `ids` calls answer `crowded: null`, and its filter calls always answer a list, `[]` when nothing was crowded. So adopt's `item` call answers `null` and its `list` call answers a list. The entry's shape is import's too: `{ second, read, note }`.
 - **The kind split is the only split.** Amendment 3.1 names "split by kind" and nothing after it. Adopt's filter names no authors, so no author split applies. A part still full is crowded. AD46 is built to be crowded under that rule: three items of one kind against a `PAGE` of 2.
 - **The caps come through the rank fixture's `caps`**, as AD32 sets them on the declaration. The relay's own cap is left at 500.
-- **AD48 doesn't pin whether an `already-adopted` repeat counts toward `MAX_ITEMS`.** Read literally, Amendment 3.2 says the next call reads the stopped second again and answers an item already adopted as `already-adopted`. If those repeats count toward `MAX_ITEMS`, a second holding `MAX_ITEMS` or more items never finishes: call 2 answers the same repeats and stops at the same second. So AD48 limits only the items new to each call. It requires the calls to finish, and it leaves open how the Implementer gets there. The Implementer might not count repeats, or might not answer them. **This is a question for the owner,** to be settled as Amendment 3.2's own wording. It was raised in this phase's hand-off.
+- **AD48's finding, and the cursor.** As first written, Amendment 3.2 resumed a stopped call at the second only. If an `already-adopted` repeat counted toward `MAX_ITEMS`, a second of `MAX_ITEMS` or more items never finished. The Implementer then showed that not counting `already-adopted` isn't enough. A second of `MAX_ITEMS` or more items skipped for any other reason, such as `own` or `rank-too-low`, loops the same way. So the Lead amended 3.2 (`aaf72a4ce`; the owner ratifies it at the round-2 Review gate):
+  - a stopped call answers `next: { until, after }`;
+  - every answered item counts toward `MAX_ITEMS`;
+  - `after` is a new input, 64 hex, only with `until`, only on a `list` call, and anything else is refused `bad-cursor` (400).
+
+  AD48 now pins the cursor itself, and AD58 pins the loop the Implementer found. On today's code AD58 answers the same two items in all ten calls.
+- **`bad-cursor` must come from `adopt`, not the inputs check.** `src/operations/inputs.js` refuses a value its schema rejects as `invalid-input`, before `run` sees it. AD61 expects `bad-cursor` for an `after` that isn't 64 hex, so `after`'s declared schema can't carry the hex pattern; the check belongs in `run`. That's a constraint on the Implementer that comes from the ADR's wording, not a choice the tests make. The empty `after` (`""`) isn't tested.
+- **AD60 gives the item call an `until` as well.** That way the only thing wrong is that it's an item call, not a missing `until`.
 - **AD49 tests `BUDGET_MS` without the clock.** It sets the budget at −60000 ms on the declaration, so every check finds the time already spent. That is deterministic. A test of the budget running out partway through a second would need real elapsed time, for example the cypher fake's `slow` against a budget a few hundred ms long. The set-up reads before the first item would also have to finish inside that budget, and CI runners vary about 1.9× in speed, so such a test would be flaky. Checking the cap partway through a second is AD48's job, through `MAX_ITEMS`, which Amendment 3.2 checks at the same point.
 
 **Tests that pass before the fix, and why they are still here:**
@@ -318,9 +331,35 @@ Each failure is the reviewer's finding, reproduced:
 - **AD52** shows today's narrowed re-check missing the escaped address. The item is adopted a second time, reusing the source.
 - **AD51** is the list path adopting an item two watched headers name.
 
+### Review round 1, the cursor (2026-12-09)
+
+Run at `aaf72a4ce` (Amendment 3.2 amended; the round-1 fixes are `03bb13f9f`), with this phase's changes uncommitted. Each suite ran on its own through `tmp/dlist-watchlist-4/safe-run.sh`. No `safebin:` line appeared.
+
+| Suite | Result | Why |
+|---|---|---|
+| `test/operations/graph/adopt.test.js` | 55 passed, **6 failed** | AD38, AD48 and AD58–AD61 fail: the cursor doesn't exist yet. AD1–AD37, AD39–AD47 and AD49–AD57 pass |
+| `test/operations/graph/adopt-agent-through-cli.test.js` | 1 passed, 0 failed | XA1 |
+| `test/operations/change-entry-fields.test.js` | 4 passed, 0 failed | CE4 passes since `03bb13f9f` |
+
+```
+  FAIL  AD38 [AC5, Decision 1, Amendment 3.2]: listed for an admin as a POST write for the owner and admins, with inputs item, list, dryRun, until and after and its refusals, bad-cursor among them; /docs has its POST
+        its inputs are item, list, dryRun, until and after (Decision 1; ADR dlist-watchlist/0004 Amendment 3, item 2: after, the cursor); got ["item","list","dryRun","until"]
+  FAIL  AD48 [Amendment 3.2, the cursor]: MAX_ITEMS (2), five items in one second: …
+        the result declares next.after, a string (ADR dlist-watchlist/0004 Amendment 3, item 2: "next: { until, after }"); got {"type":"object","nullable":true,"required":["until"],"properties":{"until":{"type":"integer"}}, …}
+  FAIL  AD58 [Amendment 3.2, the cursor]: a second holding more than MAX_ITEMS (2) items, all skipped (three rank-too-low, two own): …
+        following next ends: the cursor carries each call past the items the last one answered, whatever their outcome (ADR dlist-watchlist/0004 Amendment 3, item 2: "a second holding MAX_ITEMS or more items still finishes, whatever their outcomes"); 10 calls answered [[":own-a:own",":low-c:rank-too-low"],[":own-a:own",":low-c:rank-too-low"], … (the same two, ten times)]
+  FAIL  AD59 [Amendment 3.2, bad-cursor]: after without until is refused 400 bad-cursor, with nothing read
+        no-until must be refused 400 bad-cursor (ADR dlist-watchlist/0004); got 400 {"success":false,"error":"'after' is not an input of graph adopt. Its inputs: item, list, dryRun, until.","code":"unknown-input","input":"after"}
+  FAIL  AD60 [Amendment 3.2, bad-cursor]: after on an item call (with until) is refused 400 bad-cursor, with nothing read
+        item-call must be refused 400 bad-cursor (ADR dlist-watchlist/0004); got 400 {… "code":"unknown-input","input":"after"}
+  FAIL  AD61 [Amendment 3.2, bad-cursor]: an after that isn't 64 hex (words; 63 hex) is refused 400 bad-cursor, not a generic input refusal, with nothing read
+        not-hex must be refused 400 bad-cursor (ADR dlist-watchlist/0004); got 400 {… "code":"unknown-input","input":"after"}
+operations: graph adopt: 55 passed, 6 failed, 0 skipped
+```
+
 ## Open questions for the Implementer and Reviewer
 
-**Review round 1:** one question is open for the owner, on Amendment 3.2. Does an `already-adopted` repeat, answered again when a call resumes a stopped second, count toward `MAX_ITEMS`? If it does, a second holding `MAX_ITEMS` or more items never finishes. AD48 requires the calls to finish and doesn't pin how (see Review round 1).
+**Review round 1:** none open. The question AD48 raised, whether a repeat counts toward `MAX_ITEMS`, is answered by Amendment 3.2's cursor (`aaf72a4ce`).
 
 
 None open. Points 1 to 8 of the list the tests were written against are settled by ADR dlist-watchlist/0004 Amendment 1 (2026-12-09), which the tests pin:

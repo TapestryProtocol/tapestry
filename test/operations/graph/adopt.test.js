@@ -35,6 +35,8 @@
  *             CAP-SECOND five items in one second, MAX_ITEMS 2; BUDGET a call whose BUDGET_MS is already spent;
  *             TWO-HEADERS an item two watched headers name, by item and by list; QUOTED-MEANWHILE the re-check under the
  *             lock for a d tag holding " and \ ; RELAY the own relay refusing the connection or not answering a request
+ *   Amendment 3.2's cursor: SKIPPED-SECOND a second of five items, all skipped (rank-too-low, own), MAX_ITEMS 2;
+ *             BAD-CURSOR after without until, on an item call, and not 64 hex
  *
  *   AD1  AC1: an item that fits becomes the owner's own element, holding the item's name and section
  *   AD2  AC1: a new external source in the owner's shape, linked from the new element by SOURCED_FROM
@@ -73,7 +75,7 @@
  *   AD35 Decision 4: a list no own Watchlist entry watches is refused not-watched-list, before reading
  *   AD36 AC5: a visitor gets 401 and a stranger 403; an admin is answered as the owner is
  *   AD37 AC5: the command, with no sign-in, answers what the route answers
- *   AD38 AC5, Decision 1: listed with its inputs and refusals; its /docs entry
+ *   AD38 AC5, Decision 1, Amendment 3.2: listed with its inputs (after among them) and refusals (bad-cursor); /docs
  *   AD39 AC5, Decision 9: the declaration and its description: the order of the checks, the reasons, the owner's rank
  *        and Watchlist
  *   AD40 AC5, Decision 10: the catalog's row and "At a glance"
@@ -84,7 +86,7 @@
  *   AD45 Amendment 3.1: a second more crowded than PAGE is read again, split by kind: every item once, next null
  *   AD46 Amendment 3.1: a second still full split by kind is named in crowded { second, read, note }; the call goes on
  *   AD47 Amendment 3.1: crowded is null for an item call and [] for a list call with nothing crowded; declared
- *   AD48 Amendment 3.2: MAX_ITEMS is checked before each item: next.until that second; every item adopted once
+ *   AD48 Amendment 3.2: MAX_ITEMS, five in one second: at most 2 a call, next { until, after }, each answered once
  *   AD49 Amendment 3.2: BUDGET_MS spent: at most the item in hand, next.until not past that second
  *   AD50 Amendment 3.3: an item two watched headers name, by item: not-watched, watched-twice, naming both headers
  *   AD51 Amendment 3.3: the same item by list, over either header: skipped the same way; nothing changes for it
@@ -94,6 +96,10 @@
  *   AD55 Amendment 3.6: an item call's request unanswered: the item failed, nothing written
  *   AD56 Amendment 3.6: a list call's first read unanswered: refused 500 failed, nothing written
  *   AD57 Amendment 3.6: a list call's later read unanswered: it stops with next.until; following it adopts each once
+ *   AD58 Amendment 3.2: a second of more than MAX_ITEMS items, all skipped (rank-too-low, own): following next ends
+ *   AD59 Amendment 3.2: after without until is refused bad-cursor (400), nothing read
+ *   AD60 Amendment 3.2: after on an item call is refused bad-cursor
+ *   AD61 Amendment 3.2: an after that isn't 64 hex is refused bad-cursor
  */
 
 const fs = require('fs');
@@ -116,6 +122,9 @@ const ITEM_KEYS = ['author', 'change', 'detail', 'element', 'externalSource', 'i
 const OWN_SENTENCE = (name) => `The ${name} in our beagles is our own element, adopted from this author's item on a watched DList.`;
 const ITEM_SENTENCE = (name) => `The ${name} in our beagles is this author's item, adopted from a watched DList.`;
 const sourceName = (name, author) => `${name}, from ${AG.short(author.pubkey)}`;
+
+/** The inputs a list call carries on with: next's until, and its after when it gives one (Amendment 3.2). */
+const cursorOf = (next) => ({ until: next.until, ...(typeof next.after === 'string' ? { after: next.after } : {}) });
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/adopt.js does not exist yet (ADR dlist-watchlist/0004 Decision 1)');
@@ -243,13 +252,13 @@ function capsRuns() {
   return once('caps', async () => {
     const { file, k } = await AG.fresh('adopt-caps');
     const pages = [];
-    let until = null;
+    let cursor = {};
     for (let i = 0; i < 5; i++) {
-      const a = AG.runAdopt({ file, items: CAPS_ITEMS, rank: AG.rankFixture('standard', { caps: { MAX_ITEMS: 2 } }), requests: [AG.adopt('page', { list: WATCHED, ...(until !== null ? { until } : {}) })] });
+      const a = AG.runAdopt({ file, items: CAPS_ITEMS, rank: AG.rankFixture('standard', { caps: { MAX_ITEMS: 2 } }), requests: [AG.adopt('page', { list: WATCHED, ...cursor })] });
       const d = answerOf(a, 'page');
       pages.push(d);
       if (!d.next) break;
-      until = d.next.until;
+      cursor = cursorOf(d.next);
     }
     return { pages, k, after: CG.readState(file) };
   });
@@ -727,16 +736,16 @@ test('AD37 [AC5]: tapestry graph adopt, run with no sign-in as a shell inside th
   assert(body.success === true && show(body.data) === show(answerOf(a, 'owner')), `its answer is the route's; got ${show(body).slice(0, 500)}`);
 });
 
-test('AD38 [AC5, Decision 1]: listed for an admin as a POST write for the owner and admins, with inputs item, list, dryRun and until and its refusals; /docs has its POST', async () => {
+test('AD38 [AC5, Decision 1, Amendment 3.2]: listed for an admin as a POST write for the owner and admins, with inputs item, list, dryRun, until and after and its refusals, bad-cursor among them; /docs has its POST', async () => {
   const { a } = await accessRun();
   needDecl();
   const listed = a.req('list');
   const e = ((listed.body.data && listed.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'adopt');
   assert(e, `graph adopt is listed for an admin; problems: ${show(listed.body.data && listed.body.data.problems)}`);
   assert(e.kind === 'write' && e.method === 'POST' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph adopt', `a POST write for the owner and admins (Decision 1); got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs).sort()) === show(['dryRun', 'item', 'list', 'until']), `its inputs are item, list, dryRun and until (Decision 1); got ${show(Object.keys(e.inputs))}`);
+  assert(show(Object.keys(e.inputs).sort()) === show(['after', 'dryRun', 'item', 'list', 'until']), `its inputs are item, list, dryRun, until and after (Decision 1; ADR dlist-watchlist/0004 Amendment 3, item 2: after, the cursor); got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['no-source:400', 'two-sources:400', 'bad-item:400', 'bad-list:400', 'not-set-up:409', 'sign-in-required:401', 'not-allowed:403']) {
+  for (const c of ['no-source:400', 'two-sources:400', 'bad-item:400', 'bad-list:400', 'bad-cursor:400', 'not-set-up:409', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   assert(codes.some((c) => c.startsWith('not-watched-list:')), `its refusals include not-watched-list; got ${show(codes)}`);
@@ -748,7 +757,7 @@ test('AD38 [AC5, Decision 1]: listed for an admin as a POST write for the owner 
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['post']), `/docs has POST ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
-  for (const w of ['item', 'list', 'dryRun', 'until', 'already-adopted', 'rank-too-low']) assert(docs.text.includes(w), `/docs, made from the declaration, mentions ${w}`);
+  for (const w of ['item', 'list', 'dryRun', 'until', 'after', 'bad-cursor', 'already-adopted', 'rank-too-low']) assert(docs.text.includes(w), `/docs, made from the declaration, mentions ${w}`);
 });
 
 test('AD39 [AC5, Decisions 1, 6 and 9]: the declaration: a write with run, not apply, at src/operations/catalog/graph/adopt.js; its caps on it; its description names the checks in their order, each reason, the cutoff, and that the rank and the Watchlist are the owner\'s', () => {
@@ -843,19 +852,20 @@ function listAnswer(a, id) {
   return x.status === 200 && x.body && x.body.success === true && x.body.data && Array.isArray(x.body.data.items) ? x.body.data : null;
 }
 /**
- * List calls over WATCHED, each a harness run on the same graph, following next.until until next is null, at most
- * `most` calls. → { pages, logs, done, file, k, after }; done false when `most` calls still answered a next; logs[i] is
- * call i's relay log.
+ * List calls over WATCHED, each a harness run on the same graph, following next (its until, and its after when it
+ * gives one: Amendment 3.2's cursor) until next is null, at most `most` calls. → { pages, logs, done, file, k, before,
+ * after }; done false when `most` calls still answered a next; logs[i] is call i's relay log.
  */
 async function follow(prefix, items, { caps = {}, most = 10, first = {}, ownRelay = {}, timing = {} } = {}) {
   const { file, k } = await AG.fresh(prefix);
+  const before = CG.readState(file);
   const pages = [];
   const logs = [];
-  let until = null;
+  let cursor = {};
   let done = false;
   for (let i = 0; i < most; i++) {
     const firstCall = i === 0;
-    const a = AG.runAdopt({ file, items, rank: AG.rankFixture('standard', { caps: firstCall && first.caps ? first.caps : caps }), ownRelay: firstCall ? ownRelay : {}, timing: firstCall ? timing : {}, requests: [AG.adopt('page', { list: WATCHED, ...(until !== null ? { until } : {}) })] });
+    const a = AG.runAdopt({ file, items, rank: AG.rankFixture('standard', { caps: firstCall && first.caps ? first.caps : caps }), ownRelay: firstCall ? ownRelay : {}, timing: firstCall ? timing : {}, requests: [AG.adopt('page', { list: WATCHED, ...cursor })] });
     needDecl();
     const d = listAnswer(a, 'page');
     assert(d, `${prefix}: call ${i + 1} must answer 200 with Decision 9's shape (${A3}); got ${a.req('page').status} ${show(a.req('page').body).slice(0, 500)}`);
@@ -863,9 +873,9 @@ async function follow(prefix, items, { caps = {}, most = 10, first = {}, ownRela
     logs.push(a.relayLog());
     if (!d.next) { done = true; break; }
     assert(Number.isInteger(d.next.until), `${prefix}: call ${i + 1}'s next is { until } (Decision 4); got ${show(d.next)}`);
-    until = d.next.until;
+    cursor = cursorOf(d.next);
   }
-  return { pages, logs, done, file, k, after: CG.readState(file) };
+  return { pages, logs, done, file, k, before, after: CG.readState(file) };
 }
 /** Across `pages`: each ref's outcomes, in order. */
 const outcomesByRef = (pages) => {
@@ -993,20 +1003,26 @@ test('AD47 [Amendment 3.1, Decision 9]: crowded is null for an item call and [] 
   }
 });
 
-test('AD48 [Amendment 3.2]: MAX_ITEMS (2) is checked before each item: a call stopped partway through a second answers next.until that second, no call takes on more than 2 items new to it, and following next adopts every item exactly once', async () => {
+test('AD48 [Amendment 3.2, the cursor]: MAX_ITEMS (2), five items in one second: every call answers at most 2 items; a stopped call answers next { until, after }, after the id of the last item it answered in that second; following next answers every item exactly once, the lower id first, then next is null', async () => {
+  needDecl();
+  delete require.cache[require.resolve(DECL)];
+  const nextSchema = ((require(DECL).result.schema || {}).properties || {}).next || {};
+  assert(nextSchema.properties && nextSchema.properties.after && nextSchema.properties.after.type === 'string', `the result declares next.after, a string (${A3}, item 2: "next: { until, after }"); got ${show(nextSchema)}`);
   const { pages, done, after } = await capSecondRuns();
-  assert(pages[0].items.length <= 2, `the first call answers at most MAX_ITEMS items, though five share its first second (${A3}, item 2: "checked before each item"); got ${pages[0].items.length}`);
-  assert(pages[0].next && pages[0].next.until === CROWD_AT, `stopped partway through the second ${CROWD_AT}, it answers next { until: ${CROWD_AT} } (${A3}, item 2); got ${show(pages[0].next)}`);
-  const adoptedBefore = new Set();
+  const idOf = Object.fromEntries(CAP_SECOND.map((e) => [refOf(e), e.id]));
   for (const [i, p] of pages.entries()) {
-    assert(new Set(p.items.map((x) => x.item)).size === p.items.length, `call ${i + 1} answers each item once`);
-    // A repeat of an item an earlier call adopted, answered already-adopted (Amendment 3.2), isn't new work. Whether it
-    // counts toward MAX_ITEMS the amendment leaves open; if it did, a second of MAX_ITEMS or more would never finish.
-    const fresh = p.items.filter((x) => !(adoptedBefore.has(x.item) && x.outcome === 'skipped' && x.reason === 'already-adopted'));
-    assert(fresh.length <= 2, `call ${i + 1} takes on at most MAX_ITEMS (2) items new to it (${A3}, item 2); got ${fresh.length}: ${show(fresh.map((x) => [x.item.slice(-8), x.outcome]))}`);
-    for (const x of p.items) if (x.outcome === 'adopted') adoptedBefore.add(x.item);
+    assert(p.items.length <= 2, `call ${i + 1} answers at most MAX_ITEMS (2) items: every answered item counts (${A3}, item 2); got ${p.items.length}: ${show(p.items.map((x) => [x.item.slice(-8), x.outcome, x.reason]))}`);
+    if (!p.next) continue;
+    const there = p.items.filter((x) => idOf[x.item] && CAP_SECOND.find((e) => e.id === idOf[x.item]).created_at === p.next.until);
+    assert(there.length > 0, `call ${i + 1} stopped partway through the second ${p.next.until}, so it answered items there; got ${show(p.items.map((x) => x.item.slice(-8)))}`);
+    assert(/^[0-9a-f]{64}$/.test(String(p.next.after)) && p.next.after === idOf[there[there.length - 1].item], `call ${i + 1}'s next is { until, after }, after the id of the last item it answered in that second, ${idOf[there[there.length - 1].item]} (${A3}, item 2); got ${show(p.next)}`);
   }
-  assert(done, `following next ends with next null within ${pages.length} calls: each call makes progress through the second (${A3}, item 2); the calls answered ${show(pages.map((p) => p.items.map((x) => `${x.item.slice(-8)}:${x.outcome}${x.reason ? `:${x.reason}` : ''}`)))}`);
+  assert(pages[0].next && pages[0].next.until === CROWD_AT, `the first call stops in the second ${CROWD_AT}; got ${show(pages[0].next)}`);
+  assert(done, `following next ends with next null within ${pages.length} calls (${A3}, item 2); the calls answered ${show(pages.map((p) => p.items.map((x) => `${x.item.slice(-8)}:${x.outcome}${x.reason ? `:${x.reason}` : ''}`)))}`);
+  const answered = pages.flatMap((p) => p.items.map((x) => x.item));
+  assert(show([...answered].sort()) === show(CAP_SECOND.map(refOf).sort()), `every item is answered exactly once across the calls, none repeated, none missed (${A3}, item 2); got ${show(answered.map((r) => r.slice(-8)))}`);
+  const inSecond = answered.filter((r) => CAP_SECOND.find((e) => refOf(e) === r).created_at === CROWD_AT).map((r) => idOf[r]);
+  assert(show(inSecond) === show([...inSecond].sort()), `the second's items are answered in answer order, the lower id first, across the calls (${A3}, item 2); got ${show(inSecond.map((x) => x.slice(0, 8)))}`);
   adoptedOnceEach('AD48', pages, CAP_SECOND, after);
 });
 
@@ -1111,6 +1127,61 @@ test('AD57 [Amendment 3.6]: the relay doesn\'t answer a list call\'s later read 
   assert(new Set(p.items.map((x) => x.item)).size === p.items.length && p.items.every((x) => x.outcome === 'adopted'), `each item it read is answered once, adopted; got ${show(p.items.map((x) => [x.item.slice(-10), x.outcome]))}`);
   assert(done, 'following next with the relay answering finishes');
   adoptedOnceEach('AD57', pages, LATER, after);
+});
+
+// Amendment 3.2: a second of MAX_ITEMS or more items, none adopted (rank-too-low and own), still finishes.
+const SKIPPED_SECOND = Object.freeze([
+  ...['Low A', 'Low B', 'Low C'].map((name) => AG.itemEvent(KEYS.low, { name, description: `${name}, a breed`, at: CROWD_AT })),
+  ...['Own A', 'Own B'].map((name) => AG.itemEvent(KEYS.owner, { name, description: `${name}, a breed`, at: CROWD_AT })),
+]);
+function skippedSecondRuns() { return once('skipped-second', () => follow('adopt-skipped-second', SKIPPED_SECOND, { caps: { MAX_ITEMS: 2 } })); }
+// Amendment 3.2: bad-cursor.
+const SOME_ID = ITEMS.lionhead.id;
+function badCursorRun() {
+  return once('bad-cursor', async () => {
+    const { file, k } = await AG.fresh('adopt-bad-cursor');
+    const before = CG.readState(file);
+    const a = AG.runAdopt({ file, requests: [
+      AG.adopt('no-until', { list: WATCHED, after: SOME_ID }),
+      AG.adopt('item-call', { item: refOf(ITEMS.lionhead), until: AG.T0 + 40, after: SOME_ID }),
+      AG.adopt('not-hex', { list: WATCHED, until: AG.T0 + 40, after: 'not-an-event-id' }),
+      AG.adopt('short-hex', { list: WATCHED, until: AG.T0 + 40, after: SOME_ID.slice(1) }),
+    ] });
+    return { a, k, before, after: a.state(), relayLog: a.relayLog(), rankLog: a.rankLog() };
+  });
+}
+async function badCursor(ids) {
+  const { a, before, after, relayLog, rankLog } = await badCursorRun();
+  for (const id of ids) {
+    const body = refused(a, id, 400, 'bad-cursor');
+    assert(/after/.test(body.error), `${id}: the refusal says in words what is wrong with after; got ${show(body.error)}`);
+  }
+  assert(relayReqs(relayLog).length === 0 && reads(rankLog).length === 0, `nothing is read from the relay or for a rank (${A3}, item 2); the relay saw ${show(relayReqs(relayLog)).slice(0, 300)}`);
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'the graph is as it was');
+}
+
+test('AD58 [Amendment 3.2, the cursor]: a second holding more than MAX_ITEMS (2) items, all skipped (three rank-too-low, two own): following next ends, each item answered exactly once, and nothing is written', async () => {
+  const { pages, done, before, after } = await skippedSecondRuns();
+  for (const [i, p] of pages.entries()) assert(p.items.length <= 2, `call ${i + 1} answers at most 2 items; got ${p.items.length}`);
+  assert(done, `following next ends: the cursor carries each call past the items the last one answered, whatever their outcome (${A3}, item 2: "a second holding MAX_ITEMS or more items still finishes, whatever their outcomes"); ${pages.length} calls answered ${show(pages.map((p) => p.items.map((x) => `${x.item.slice(-6)}:${x.reason}`)))}`);
+  const m = outcomesByRef(pages);
+  for (const e of SKIPPED_SECOND) {
+    const want = e.pubkey === KEYS.owner.pubkey ? 'skipped:own' : 'skipped:rank-too-low';
+    assert(show(m[refOf(e)] || []) === show([want]), `${refOf(e).slice(-8)} is answered exactly once, ${want}; got ${show(m[refOf(e)] || [])}`);
+  }
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'nothing is written: the whole graph, change entries included, is as it was');
+});
+
+test('AD59 [Amendment 3.2, bad-cursor]: after without until is refused 400 bad-cursor, with nothing read', async () => {
+  await badCursor(['no-until']);
+});
+
+test('AD60 [Amendment 3.2, bad-cursor]: after on an item call (with until) is refused 400 bad-cursor, with nothing read', async () => {
+  await badCursor(['item-call']);
+});
+
+test('AD61 [Amendment 3.2, bad-cursor]: an after that isn\'t 64 hex (words; 63 hex) is refused 400 bad-cursor, not a generic input refusal, with nothing read', async () => {
+  await badCursor(['not-hex', 'short-hex']);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
