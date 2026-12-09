@@ -58,7 +58,7 @@ A link is each entry `findLinks` gives whose destination, as written, starts wit
 
 `choice.why`: `rules check-brain` only reports, and which node a link means, or whether it stays a link, is the owner's to say. `choice.wayOn` is one sentence for the links in the node's JSON and one for those in a section kept beside it, each chosen by the first that fits, then a last sentence: point each link at a node that exists (`graph resolve` gives a node's key from its name), or make it plain text. For the node, the two reads `graph update-node` makes of a node's concepts (`_fields.js`'s `conceptsOfNodes`, then `_concepts.js`'s `headersByKey`), for the nodes with a finding only, then `changedElsewhere`, so the way on and `graph update-node`'s refusal are one reading:
 
-- links in its JSON, one of firmware's own nodes: no graph operation changes what firmware's file holds; installing the firmware again (`lifecycle seed-firmware`) writes it as its file says;
+- links in its JSON, one of firmware's own nodes: `graph update-node` refuses it (`firmware-node`); if it was edited since it was installed, `lifecycle seed-firmware` with `--take` naming it writes it again as its file says, where a plain run keeps an edited node as it is (`kept`); a link firmware's file holds waits for a firmware release;
 - a node another operation changes: a concept header (`graph update-concept --description` changes `conceptHeader.description`, for a concept whose header's author is the assistant; `graph update-node` refuses it, `made-elsewhere`); a concept's other core nodes (`graph update-concept` changes only the names they take from it); a JSON schema (`graph update-property --description` changes a property's description in it, `graph set-schema` the schema whole); a property (`graph update-property --description`); a set or superset (no graph operation changes a set's text yet); a graph rule (the rulebook). This sentence covers a section kept beside such a node too, since `graph update-node` refuses the node before it reads a section;
 - links in its JSON, a node of the instance's own that no concept but word reaches: `graph update-node` refuses it (`not-an-element`), and `graph add-to-concept` makes it an element first;
 - links in its JSON, the instance's own element: `graph update-node --fields` changes a field of the section of one of its concepts, with `--concept` when it has more than one; its word block changes only with its name;
@@ -89,9 +89,49 @@ Each page: the scan (about a page of the index, tags and change entries passed o
 - A destination written with an entity or an escape, or `TAPESTRY:`, isn't judged, as export nostr doesn't rewrite one.
 - The way on reads a node's concepts as `graph update-node` does, path by path; it is read only for the nodes with a finding, and costs what that refusal's read costs.
 - Over a concept the items go 12 sets down, as R1 reads a class thread; the way on, as `graph update-node`, reads at any depth.
+- Over a concept, the walk reads the concept's items whole, once a call (ADR 0053): for a concept of 200,000 elements, 1.2 million database hits and half a second a call (Measured).
 - The `no-key` count reads every node once a check.
 - The rulebook's "Enforced by" line for the rule stays out of date until the old rulebook is taken out (Decision 9).
 
 ## Measured
 
-To come.
+On a throwaway `neo4j:5.26` container (2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), with the setup's constraints and indexes, firmware v1.0.0 installed by `lifecycle seed-firmware` (460 added, 21.8 s), then `lifecycle migrate tapestry-keys` (the uniqueness rule and the uuid index added). Each read the rule made was logged with its parameters and the largest of each kind profiled once. Before the migration the key's index isn't there, and the judging read took 3,035,967 database hits for 467 keys: the rule, like every reader by key, needs it.
+
+**A fresh install** (3,245 nodes, 3,714 links). The rule alone: one call, 467 judged, nothing found, nothing in `notJudged`, 0.48 s. Firmware's text holds no dead link. All thirteen rules: one call, 1,769 judged, 9 findings (R5's, ADR 0061's nine supersets), R10 and R11 `not-built`, 1.4 s.
+
+| Read (fresh) | Hits | ms |
+|---|---|---|
+| The scan, 467 keys | 6,959 | 22 |
+| The nodes, 467 keys | 5,604 | 26 |
+| Their json tags, 467 keys, 417 the instance's own | 10,602 | 45 |
+| `no-key`, every node once | 7,427 | 11 |
+
+**A large graph** (503,520 nodes, 403,898 links): the fresh install, a concept made by `graph create-concept` with a set made by `graph create-set`, and, made by Cypher, 100,000 of the instance's own elements, each with a json tag whose description holds two live links (one inline, one a reference), a link inside a code span, a dead link in each hundredth and a link to `tapestry:Proof Note` in each five hundredth; 100,000 elements of another author's letters, each with a dead link in its letter, half with this instance's section kept beside them holding a live link, and a dead one in each hundredth of those; 100,000 person nodes; 100 of the instance's own nodes with a json tag and no key.
+
+The rule alone, to its end: 16 calls, 300,476 judged, 2,000 findings (the 1,000 own elements and the 1,000 sections kept beside, each named; the 100,000 dead links in other authors' letters and the links in code left alone), `no-key` 100, 21.8 s; each call stopped at 20,000 items in 1.2 to 1.5 s, the first 2.8 s with the `no-key` count and a cold cache.
+
+| Read (large) | Reads | Largest: keys, hits, ms |
+|---|---|---|
+| The scan | 601 | 500 keys, 2,126 hits, 20 ms |
+| The nodes | 601 | 500 keys, 5,500 hits, 19 ms |
+| Their json tags | 601 | 202 keys, 2,222 hits, 11 ms |
+| The lookups | 601 | 487 keys, 1,936 hits, 15 ms |
+| The concepts, `graph update-node`'s read, for the nodes with a finding | 574 | 9 keys, 171 hits, 17 ms |
+| The headers, `headersByKey` | 574 | 1 key, 44 hits, 15 ms |
+| `no-key`, every node once a check | 1 | 1,608,999 hits, 205 ms |
+
+Over the concept (its header and 200,002 elements): a call reads the concept's elements once, 1,200,096 hits and 0.45 to 0.54 s for 200,003 keys, then judges 19,975 items (page full at 200 findings), 2.7 s; the walk reads a scope other than the graph whole, once a call (ADR 0053), as `enumerated-value-allowed` does.
+
+**The way on, followed.** Each case was made on the large graph, judged, and handled as its way on says, then judged again:
+
+| Case | The way on followed | After |
+|---|---|---|
+| An element made by `graph create-element` with a dead link | `graph update-node --fields` | nothing |
+| A concept header's description, given a dead link by `graph update-concept --description` | `graph update-node`: `made-elsewhere`; `graph update-concept --description` | nothing |
+| A property made by `graph add-property` with a dead link in its description, and the JSON schema it goes into | `graph update-node` on the property: `made-elsewhere`; `graph update-property --description` | nothing on either |
+| A set made by `graph create-set` with a dead link in its description | `graph update-node`: `made-elsewhere` | the finding stays |
+| An own node no concept reaches, made by Cypher | `graph update-node`: `not-an-element`; `graph add-to-concept`, then `graph update-node --fields` | nothing |
+| This instance's section kept beside another author's node | `graph update-node --concept --fields` | nothing |
+| One of firmware's own elements, its JSON given a dead link by Cypher | `graph update-node`: `firmware-node`; `lifecycle seed-firmware`: `kept`, the finding stays; `lifecycle seed-firmware --take` | nothing |
+
+The container was removed after.
