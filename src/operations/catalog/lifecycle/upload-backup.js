@@ -102,6 +102,9 @@ module.exports = {
         const have = got.get(m);
         if (have.size !== want.size || have.sha256 !== want.sha256) throw notABackup(`its ${m} is not the file its manifest recorded`);
       }
+      if (got.has(store.STORE_MEMBER) && !require('../../../lib/tapestry-store').looksLikeLmdb(path.join(incoming, store.STORE_MEMBER))) {
+        throw notABackup(`its ${store.STORE_MEMBER} is not an LMDB environment`);
+      }
       const check = await system.neo4jAdmin(['database', 'load', '--info', '--from-stdin', 'neo4j'], { stdin: fs.createReadStream(path.join(incoming, 'neo4j.dump')) });
       if (check.code !== 0) throw notABackup("its neo4j.dump is not an archive the graph database can load");
       if (!(await identity.checkIdentity(incoming, manifest.instance.assistantPubkey))) throw notABackup("its assistant key doesn't decrypt to the assistant its manifest names");

@@ -36,6 +36,19 @@ All the new tests are in `test/operations/lifecycle/store-on-volume.test.js`. It
 | AC4 | U2 — upload keeps a backup carrying the store, byte for byte, and answers `holds.storeEntries`. It refuses 422 `not-a-backup` when the manifest and the members disagree about the store, either way. | store-on-volume | integration (harness) |
 | AC5 | D1 — BIBLE §29/§30 name `/var/lib/brainstorm/tapestry-lmdb`, say a backup carries the store, and no longer say it's on no volume. OPERATIONS.md §16 names `tapestry-lmdb` and no longer says a backup doesn't hold the LMDB. ADR 0001 links ADR 0003. The epic file lists story 5. | store-on-volume | static |
 
+### Added at review round 1 (tests first, commit 8bbd0217b)
+
+| Finding | Test | Level |
+|---|---|---|
+| N1 | M7 — a process that finds the legacy folder already moved by another logs no error | integration (child) |
+| N2 | M8 — a folder named by `TAPESTRY_LMDB_PATH` keeps its own mode | integration (child) |
+| N3 | M9 — a legacy path that is a symlink to the store is no legacy store | integration (child) |
+| N4 | R4 (rewritten) — a store member that isn't an LMDB is refused 422 `damaged-backup` before anything stops; U4 — upload refuses it 422 `not-a-backup` | integration (harness) |
+| N5 | R7 — a replace that fails inside its transaction leaves every live entry; R8 — a dead restore's scratch folder goes at the next recovery; U3 — optional members sit by their anchors, alone or together | unit (child) / integration (harness) / unit |
+| B1, N7, N8 | D2 — the offload routes' answer and API reference, OPERATIONS §16's recovery note, the epic's tense | static |
+
+Before the fixes, M7, M8, M9, R4, U4 and D2 failed and R7, R8 and U3 passed; after them, 30 of 30.
+
 ## Edge cases
 
 - [x] **A store never opened** (K3), and an empty or missing legacy folder (M4).

@@ -11,7 +11,7 @@ This epic realizes book [tapestry-lmdb-protocol](../audits/tapestry-lmdb-protoco
 
 ## Why it matters
 
-The owner wants large values, such as an image or a long text, kept in the Tapestry LMDB and not in Neo4j, so that Neo4j stays lean (2026-11-29). When this epic opened, on 2026-12-01, the spec called that store a cache that can always be rebuilt (BIBLE §29 and §30, as they stood before story 1), and the store is on no data volume and in no backup. So nothing can be kept there as its only copy until the spec says which part of the store is part of the self, and the store is made safe to match.
+The owner wants large values, such as an image or a long text, kept in the Tapestry LMDB and not in Neo4j, so that Neo4j stays lean (2026-11-29). When this epic opened, on 2026-12-01, the spec called that store a cache that can always be rebuilt (BIBLE §29 and §30, as they stood before story 1), and the store was on no data volume and in no backup. So nothing can be kept there as its only copy until the spec says which part of the store is part of the self, and the store is made safe to match.
 
 ## Stories
 

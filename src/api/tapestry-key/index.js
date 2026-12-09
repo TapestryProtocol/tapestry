@@ -211,8 +211,8 @@ async function handlePut(req, res) {
  * Closed to every caller: the owner, an admin and a direct-local caller alike
  * (story tapestry-lmdb-protocol #4). Both routes moved a `json` tag's content
  * out of Neo4j into the Tapestry LMDB and left an `lmdb:` pointer in the tag.
- * That can lose the content: the store is on no volume and in no backup, and
- * the node's next derive writes over the entry. ADR tapestry-lmdb-protocol/0001
+ * That can lose the content: the node's next derive writes over the entry,
+ * under the same key. ADR tapestry-lmdb-protocol/0001
  * holds the rule (Decision 9, as Amendment 2 reads it). What the offload
  * becomes is still the owner's to decide (Decision 13, e).
  *
@@ -222,8 +222,7 @@ async function handlePut(req, res) {
  * table still turns away anyone who is not the owner, an admin or direct-local.
  */
 const OFFLOAD_CLOSED = 'The offload is closed. It moved a json tag\'s content out of Neo4j into the Tapestry LMDB, '
-  + 'where it can be lost: the store is on no volume and in no backup, and the node\'s next derive writes over '
-  + 'the entry. See BIBLE §29.';
+  + 'where it can be lost: the node\'s next derive writes over the entry, under the same key. See BIBLE §29.';
 
 function handleOffloadClosed(req, res) {
   res.status(410).json({ success: false, error: OFFLOAD_CLOSED });

@@ -119,6 +119,11 @@ async function verifyForRestore(id, system) {
     const h = await store.hashFile(p);
     if (h.size !== manifest.files[m].size || h.sha256 !== manifest.files[m].sha256) throw damaged(`its ${m} is not the file its manifest recorded`);
   }
+  // A store member that isn't an LMDB is refused here, before the graph goes offline (review round 1 of
+  // tapestry-lmdb-protocol #5, N4), not found by the replace after the load.
+  if (manifest.files[store.STORE_MEMBER] && !require('../../../lib/tapestry-store').looksLikeLmdb(path.join(folder, store.STORE_MEMBER))) {
+    throw damaged(`its ${store.STORE_MEMBER} is not an LMDB environment`);
+  }
   const check = await system.neo4jAdmin(['database', 'load', '--info', '--from-stdin', 'neo4j'], { stdin: fs.createReadStream(path.join(folder, 'neo4j.dump')) });
   if (check.code !== 0) throw damaged(`its neo4j.dump is not an archive the graph database can load (${tail(check.stderr || check.stdout)})`);
   const bytes = Number((String(check.stdout).match(/Bytes:\s*(\d+)/) || [])[1]);

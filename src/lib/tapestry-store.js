@@ -57,6 +57,11 @@ function legacyPath() {
   return path.join(process.env.HOME || '/root', '.tapestry', 'lmdb');
 }
 
+/** Whether two paths name one folder, symlinks followed; false when either can't be resolved. */
+function sameFolder(a, b) {
+  try { return fs.realpathSync(a) === fs.realpathSync(b); } catch { return path.resolve(a) === path.resolve(b); }
+}
+
 /** A UTC time as backup ids write it: YYYYMMDDTHHMMSSZ. */
 function stamp(date = new Date()) {
   const s = date.toISOString();
@@ -92,7 +97,8 @@ function looksLikeLmdb(file) {
 function moveLegacy(db) {
   const legacy = legacyPath();
   if (!fs.existsSync(path.join(legacy, 'data.mdb'))) return;
-  if (path.resolve(legacy) === path.resolve(storePath())) return;
+  // The same folder by another name (a symlink an operator made) is no legacy store.
+  if (sameFolder(legacy, storePath())) return;
   if (!looksLikeLmdb(path.join(legacy, 'data.mdb'))) {
     console.error(`[tapestry-store] ${legacy}/data.mdb is not an LMDB environment, so it was not moved. It is left where it is.`);
     return;
@@ -115,7 +121,16 @@ function moveLegacy(db) {
     old.close();
     old = null;
     const aside = path.join(path.dirname(legacy), `lmdb.moved-${stamp()}`);
-    fs.renameSync(legacy, aside);
+    try {
+      fs.renameSync(legacy, aside);
+    } catch (err) {
+      // Another process opening the store at the same moment moved it first: its entries are in, as are ours.
+      if (err.code === 'ENOENT' && !fs.existsSync(legacy)) {
+        console.log(`[tapestry-store] ${legacy} was moved aside by another process; its ${moved + present} entries are in ${storePath()}`);
+        return;
+      }
+      throw err;
+    }
     console.log(`[tapestry-store] moved ${moved} entries from ${legacy} into ${storePath()} (${present} already there); the old folder is kept as ${aside}`);
   } catch (err) {
     console.error(`[tapestry-store] could not move the legacy store at ${legacy}: ${err.message}. It is left where it is, and the next open tries again.`);
@@ -129,8 +144,11 @@ function moveLegacy(db) {
 function getDb() {
   if (!_db) {
     const dir = storePath();
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.chmodSync(dir, 0o700);
+    // A folder the store makes is mode 0700; one that is already there, such as one an operator named, keeps its own.
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.chmodSync(dir, 0o700);
+    }
     _db = open({ path: dir, ...OPTIONS });
     _openedAt = dir;
     console.log(`[tapestry-store] LMDB opened at ${dir}`);
