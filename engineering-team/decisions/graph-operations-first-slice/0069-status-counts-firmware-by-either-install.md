@@ -1,8 +1,8 @@
 # ADR 0069: `lifecycle status` counts firmware concepts by the node at each address, from either install
 
-**Status:** Accepted
+**Status:** Proposed
 **Date:** 2026-12-09
-**Accepted:** 2026-12-09, at review round 1 (PASS WITH FIXES), with its findings 1 to 3 folded into Decisions 3 and 4, Consequences and Amendment 1.
+**Reviewed:** 2026-12-09, review round 1 (PASS WITH FIXES), with its findings 1 to 3 folded into Decisions 3 and 4, Consequences and Amendment 1.
 **Story:** `engineering-team/stories/graph-operations-first-slice/69-status-says-firmware-installed-by-either-path.md`
 **Amends:** ADR graph-operations-first-slice/0037 Decision 12, its "What stays" (the all, some or none of today's reader)
 **Builds on:** ADR graph-operations-first-slice/0016 (`supersetsOf`, the writes' `not-installed`), 0037 (seed-firmware, the installed-firmware graph, `seeded`), 0043 (firmware ships as pinned releases)
