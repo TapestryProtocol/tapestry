@@ -11,17 +11,21 @@
  * every test reads those. The help is what `tapestry <group> <operation> --help` shows: the summary, the description
  * and the result's description (src/operations/cli.js, clients/cli/src/operations.js).
  *
- *   HM1  every operation's help names each list at the top of its answer by its key                        [AC1, AC6]
- *   HM2  every shape a help gives in braces names only keys its answer has                                 [AC2, AC6]
+ *   HM1  every operation's help names each list at the top of its answer by its key, in backticks or in a
+ *        shape; a schema whose type holds array is a list                                                  [AC1, AC6]
+ *   HM2  every shape a help gives in braces, nested shapes read with it, names only keys of what it describes:
+ *        a shape in the result's description the answer's own keys, any other one object of the answer;
+ *        a brace it can't read fails, but for a short list of code                                        [AC2, AC6]
  *   HM3  no paragraph of any operation's description is over 400 words                                     [AC5, AC6]
  *   HM4  rules check, check-brain, repair and list-rules say violation, never finding; check and check-brain
  *        name `violations`                                                                                 [AC1]
  *   HM5  graph describe-concept names `links` as each set's element count                                  [AC1]
- *   HM6  graph create-concept's help gives the schema conceptNodes makes: the section, each required field,
- *        each unique one, what create-element must be given, and the writes that change it                 [AC4]
+ *   HM6  graph create-concept's help gives the schema conceptNodes makes: the section and its key, every required
+ *        field in one clause, each unique one, that create-element's fields must give a description, and the
+ *        writes that change it                                                                             [AC4]
  *   HM7  rules check-brain's description: paragraphs of at most 200 words; what it takes, naming each input;
- *        what it answers, naming each key; the rules; a paragraph for each built rule; notJudged, notRun,
- *        complete and paging each a paragraph of their own                                                 [AC5]
+ *        what it answers, naming each key; the rules, each id a whole word; a paragraph of its own for each
+ *        built rule; notJudged, notRun, complete and paging each a paragraph of their own                   [AC5]
  */
 
 const path = require('path');
@@ -76,17 +80,9 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Whether `text` holds `word` whole: not inside a longer identifier or a hyphenated code. */
 const holdsWord = (text, word) => new RegExp(`(^|[^A-Za-z0-9_-])${escape(word)}($|[^A-Za-z0-9_-])`).test(text);
 const wordsIn = (p) => p.split(/\s+/).filter(Boolean).length;
+/** Whether a schema is a list: its type is array, or a list of types that holds array. */
+const isList = (s) => !!s && (s.type === 'array' || (Array.isArray(s.type) && s.type.includes('array')));
 
-/** Every key of a schema, at any depth, through properties, items and the combinators. */
-function keysOf(schema, out = new Set(), depth = 0) {
-  if (!schema || typeof schema !== 'object' || depth > 20) return out;
-  if (Array.isArray(schema)) { for (const s of schema) keysOf(s, out, depth + 1); return out; }
-  if (schema.properties && typeof schema.properties === 'object') {
-    for (const [k, v] of Object.entries(schema.properties)) { out.add(k); keysOf(v, out, depth + 1); }
-  }
-  for (const k of ['items', 'oneOf', 'anyOf', 'allOf', 'additionalProperties']) if (schema[k]) keysOf(schema[k], out, depth + 1);
-  return out;
-}
 /** Every description string in a schema, at any depth. */
 function descriptionsOf(schema, out = [], depth = 0) {
   if (!schema || typeof schema !== 'object' || depth > 20) return out;
@@ -96,44 +92,155 @@ function descriptionsOf(schema, out = [], depth = 0) {
   return out;
 }
 /**
- * The keys each shape in braces names, as [shape, [key, …]]: `{ a, b: x, c }` names a, b and c. A brace whose items
- * hold a quote or a bracket is code or JSON, not a shape, and is skipped; an item whose left side isn't a plain
- * identifier (a placeholder's tail, such as `URI-encoded>`) is skipped.
+ * The brace groups of a text at its top level, each read with the groups nested in it: `{ a, b: { c, d }, … }` is one
+ * group, whose b holds a group of its own.
  */
-function shapesIn(text) {
+function bracesIn(text) {
   const out = [];
-  for (const m of text.matchAll(/\{([^{}]*)\}/g)) {
-    const inside = m[1];
-    if (!inside.trim() || /["'()[\]]/.test(inside)) continue;
-    const keys = inside.split(',').map((item) => item.split(':')[0].trim()).filter((k) => /^[A-Za-z][A-Za-z0-9]*$/.test(k));
-    if (keys.length) out.push([m[0], keys]);
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') { if (depth === 0) start = i; depth++; }
+    else if (text[i] === '}' && depth > 0) { depth--; if (depth === 0) out.push(text.slice(start, i + 1)); }
   }
+  if (depth > 0) out.push(text.slice(start));
   return out;
 }
+/** The items of a brace group's inside, split at the commas no nested brace or <placeholder> holds. */
+function itemsOf(inside) {
+  const items = [];
+  let depth = 0;
+  let at = 0;
+  for (let i = 0; i < inside.length; i++) {
+    const c = inside[i];
+    if (c === '{' || c === '<') depth++;
+    else if ((c === '}' || c === '>') && depth > 0) depth--;
+    else if (c === ',' && depth === 0) { items.push(inside.slice(at, i)); at = i + 1; }
+  }
+  items.push(inside.slice(at));
+  return items.map((x) => x.trim());
+}
+/**
+ * A brace group read as a shape → { keys: [{ key, shape }], read: true }, each key with the shape nested under it or
+ * null, or { read: false } when an item isn't `key`, `key?`, `key: <a value>` or an ellipsis. `{ a, b: x }` names a and
+ * b; a trailing ? marks a key that may be left out and is taken off.
+ */
+function shapeOf(group) {
+  const inside = group.slice(1, -1);
+  if (!inside.trim() || !group.endsWith('}')) return { read: false };
+  const keys = [];
+  for (const item of itemsOf(inside)) {
+    if (item === '…' || item === '...') continue;
+    const m = /^([A-Za-z_][A-Za-z0-9_]*)\??(?:\s*:\s*([\s\S]+))?$/.exec(item);
+    if (!m) return { read: false };
+    const value = m[2] === undefined ? null : m[2].trim();
+    if (value === null || !value.includes('{')) {
+      if (value !== null && /[{}"'[\]]/.test(value)) return { read: false };
+      keys.push({ key: m[1], shape: null });
+      continue;
+    }
+    if (!(value.startsWith('{') && value.endsWith('}'))) return { read: false };
+    const nested = shapeOf(value);
+    if (!nested.read) return { read: false };
+    keys.push({ key: m[1], shape: nested });
+  }
+  return keys.length ? { read: true, keys } : { read: false };
+}
+/**
+ * Brace groups in a help that are code, not shapes: JSON Schema examples, a Cypher map and the empty object. Any other
+ * group the reader can't read as a shape fails HM2.
+ */
+const CODE = Object.freeze(["{source: 'b-tag'}", '{"enum": ["a", "b"]}', '{"items": {"type": "integer"}}', '{}']);
+/** Every key a shape names, nested shapes too. */
+const shapeKeys = (shape, out = new Set()) => { for (const { key, shape: s } of shape.keys) { out.add(key); if (s) shapeKeys(s, out); } return out; };
+/** The keys every shape a text gives names, at any depth. */
+function keysInShapes(text) {
+  const out = new Set();
+  for (const g of bracesIn(text)) { const sh = shapeOf(g); if (sh.read) shapeKeys(sh, out); }
+  return out;
+}
+/** Every object schema in a schema, at any depth, through properties, items and the combinators. */
+function objectsOf(schema, out = [], depth = 0) {
+  if (!schema || typeof schema !== 'object' || depth > 20) return out;
+  if (Array.isArray(schema)) { for (const s of schema) objectsOf(s, out, depth + 1); return out; }
+  if (schema.properties && typeof schema.properties === 'object') {
+    out.push(schema);
+    for (const v of Object.values(schema.properties)) objectsOf(v, out, depth + 1);
+  }
+  for (const k of ['items', 'oneOf', 'anyOf', 'allOf', 'additionalProperties']) if (schema[k]) objectsOf(schema[k], out, depth + 1);
+  return out;
+}
+/** The object schemas a value's schema can hold: itself, its items, or one of its alternatives. */
+function heldObjects(schema) {
+  if (!schema || typeof schema !== 'object') return [];
+  const out = [];
+  if (schema.properties && typeof schema.properties === 'object') out.push(schema);
+  if (schema.items) out.push(...heldObjects(schema.items));
+  for (const k of ['oneOf', 'anyOf', 'allOf']) if (Array.isArray(schema[k])) for (const s of schema[k]) out.push(...heldObjects(s));
+  return out;
+}
+/**
+ * The keys of `shape` that `object` (an object schema) lacks, nested shapes held against the object under their key →
+ * [key, …], empty when the object has every key the shape names.
+ */
+function strayIn(shape, object) {
+  const stray = [];
+  for (const { key, shape: nested } of shape.keys) {
+    const s = object.properties[key];
+    if (!s) { stray.push(key); continue; }
+    if (nested) {
+      const held = heldObjects(s);
+      const best = held.map((o) => strayIn(nested, o)).sort((a, b) => a.length - b.length)[0];
+      if (!best) stray.push(...[...shapeKeys(nested)].map((k) => `${key}.${k}`));
+      else stray.push(...best.map((k) => `${key}.${k}`));
+    }
+  }
+  return stray;
+}
 
-test('HM1: every operation\'s help names each list at the top of its answer by its key', () => {
+test('HM1: every operation\'s help names each list at the top of its answer by its key, in backticks or in a shape', () => {
   const unnamed = [];
+  let lists = 0;
   for (const o of loaded().ops) {
     const props = (o.result && o.result.schema && o.result.schema.properties) || {};
     const help = helpOf(o);
-    for (const [k, s] of Object.entries(props)) if (s && s.type === 'array' && !holdsWord(help, k)) unnamed.push(`${label(o)}: ${k}`);
+    const inShapes = keysInShapes(help);
+    for (const [k, s] of Object.entries(props)) {
+      if (!isList(s)) continue;
+      lists++;
+      if (!help.includes(`\`${k}\``) && !inShapes.has(k)) unnamed.push(`${label(o)}: ${k}`);
+    }
   }
-  assert(unnamed.length === 0, `each list of an answer is named in the help by its key; unnamed: ${show(unnamed)}`);
+  assert(lists >= 100, `the walk reads every list at the top of an answer (at least 100); read ${lists}`);
+  assert(unnamed.length === 0, `each list of an answer is named in the help by its key, in backticks or in a shape, not as a plain word; unnamed: ${show(unnamed)}`);
 });
 
-test('HM2: every shape a help gives in braces names only keys its answer has', () => {
+test('HM2: every shape a help gives in braces names only keys of the part of its answer it describes', () => {
   const stray = [];
+  const unread = [];
   let shapes = 0;
   for (const o of loaded().ops) {
     if (!o.result || !o.result.schema) continue;
-    const keys = keysOf(o.result.schema);
-    for (const [shape, named] of shapesIn(helpOf(o))) {
-      shapes++;
-      for (const k of named) if (!keys.has(k)) stray.push(`${label(o)}: ${k} in ${shape}`);
+    const top = o.result.schema;
+    const objects = objectsOf(top);
+    const texts = [[o.summary, false], [o.description, false], [o.result.description, true]];
+    for (const [text, isResult] of texts) {
+      if (typeof text !== 'string') continue;
+      for (const g of bracesIn(text)) {
+        if (CODE.includes(g)) continue;
+        const shape = shapeOf(g);
+        if (!shape.read) { unread.push(`${label(o)}: ${g.slice(0, 120)}`); continue; }
+        shapes++;
+        // A shape in the result's description gives the answer itself; any other gives one object of the answer.
+        const against = isResult ? [top] : objects;
+        const fits = against.map((x) => strayIn(shape, x)).sort((a, b) => a.length - b.length)[0];
+        if (!fits || fits.length) stray.push(`${label(o)}: ${show(fits || [...shapeKeys(shape)])} in ${g}`);
+      }
     }
   }
-  assert(shapes >= 15, `the walk reads the shapes the helps give (at least 15); read ${shapes}`);
-  assert(stray.length === 0, `each key a shape names is one its answer has; not in the answer: ${show(stray)}`);
+  assert(unread.length === 0, `each brace in a help is a shape the walk reads, or code it lists; unreadable: ${show(unread)}`);
+  assert(shapes >= 30, `the walk reads the shapes the helps give (at least 30); read ${shapes}`);
+  assert(stray.length === 0, `each key a shape names is one the object it describes has; not there: ${show(stray)}`);
   const up = opOf('lifecycle', 'upload-backup');
   assert(up.result.schema.properties.offlineMs && up.result.schema.properties.offlineMs.type === 'integer', `upload-backup declares the offlineMs it answers; got ${show(up.result.schema.properties.offlineMs)}`);
 });
@@ -160,7 +267,7 @@ test('HM4: rules check, check-brain, repair and list-rules say violation, never 
   }
   for (const name of ['check', 'check-brain']) {
     const o = opOf('rules', name);
-    assert(o.description.includes('`violations`') && /violations/.test(o.result.description), `rules ${name}'s description and result name \`violations\`; got ${show(o.result.description)}`);
+    assert(o.description.includes('`violations`') && o.result.description.includes('`violations`'), `rules ${name}'s description and result name \`violations\`, in backticks; got ${show(o.result.description)}`);
     assert(/violation/.test(o.result.schema.properties.found.description), `rules ${name}'s found counts violations; got ${show(o.result.schema.properties.found.description)}`);
   }
 });
@@ -184,14 +291,14 @@ test('HM6: graph create-concept\'s help gives the schema conceptNodes makes, and
   const para = o.description.split('\n\n').find((p) => /schema/i.test(p) && /required/.test(p)) || '';
   assert(para, `a paragraph of the description gives the schema; got ${show(o.description)}`);
   assert(/under (the|its) concept's key/.test(para), `it says the section is under the concept's key; got ${show(para)}`);
-  for (const f of required) {
-    assert(para.includes(`\`${f}\``), `it names the required field \`${f}\`; got ${show(para)}`);
-    assert(section.properties[f].type === 'string', `${f} is text in the schema`);
-  }
-  assert(/each text/.test(para), `it says each is text; got ${show(para)}`);
+  for (const f of required) assert(section.properties[f].type === 'string', `${f} is text in the schema`);
+  const ticked = (fs) => fs.map((f) => `\`${f}\``);
+  const listed = (fs) => (fs.length > 1 ? `${ticked(fs).slice(0, -1).join(', ')} and ${ticked(fs).slice(-1)[0]}` : ticked(fs)[0]);
+  assert(para.includes(`${listed(required)} are required, each text`), `it names every required field in one clause, "${listed(required)} are required, each text"; got ${show(para)}`);
+  assert(para.includes(`(\`${key}\` for a concept named ${NAME})`), `its example of the concept's key is the key the schema has, \`${key}\` for ${NAME}; got ${show(para)}`);
   assert(/unique/.test(para) && unique.every((f) => para.includes(`\`${f}\``)), `it names the unique ones; got ${show(para)}`);
   assert(/x-tapestry/.test(para), `it names the mark, x-tapestry.unique; got ${show(para)}`);
-  assert(/graph create-element/.test(para) && /`fields`/.test(para) && /`description`/.test(para), `it says graph create-element's fields must give a description; got ${show(para)}`);
+  assert(/graph create-element/.test(para) && para.includes('its `fields` must give a `description`'), `it says graph create-element's fields must give a description; got ${show(para)}`);
   assert(/graph add-property/.test(help) && /graph set-schema/.test(help), `it names the writes that change the schema; got ${show(para)}`);
 });
 
@@ -209,10 +316,12 @@ test('HM7: rules check-brain\'s description is in parts: what it takes, what it 
   for (const k of Object.keys(o.result.schema.properties)) assert(answers.includes(`\`${k}\``), `what it answers names \`${k}\`; got ${show(answers)}`);
   const rules = loaded().rules;
   const list = starting(/^The rules\b/);
-  assert(list && rules.every((r) => list.includes(r.id.replace('graph-rule/', ''))), `a paragraph begins "The rules" and names all ${rules.length}; got ${show(list)}`);
+  const missing = rules.map((r) => r.id.replace('graph-rule/', '')).filter((id) => !list || !holdsWord(list, id));
+  assert(list && missing.length === 0, `a paragraph begins "The rules" and names all ${rules.length}, each as a whole word; missing ${show(missing)} from ${show(list)}`);
   for (const r of rules.filter((x) => x.built)) {
     const at = r.id.replace('graph-rule/', '');
-    assert(starting(new RegExp(`^${escape(at)}\\b`)), `a paragraph begins with ${at}; got ${show(paras.map((p) => p.slice(0, 40)))}`);
+    // Its own paragraph: the id, then a comma or a colon, then what it judges; not a paragraph that lists rules.
+    assert(starting(new RegExp(`^${escape(at)}[,:] (?!R\\d)`)), `a paragraph of its own begins with ${at}; got ${show(paras.map((p) => p.slice(0, 40)))}`);
   }
   assert(starting(/^Each violation\b/) && starting(/^Each violation\b/).includes('`violations`'), 'a paragraph begins "Each violation", naming `violations`');
   for (const k of ['notJudged', 'notRun', 'complete']) assert(starting(new RegExp(`^\`${k}\``)), `a paragraph begins with \`${k}\``);

@@ -77,6 +77,9 @@
  *   Story graph-operations-first-slice #67 (its test plan):
  *   CE60 invalid-fields names its input: `fields` when every problem is in the concept's section, none when one is in
  *        the word block; no-schema, value-not-allowed and bad-fields are as before
+ *   CE61 on schemas that ask more of name, slug or the word block: `name` when every problem is at the section's name or slug; none for one at
+ *        the name and one elsewhere in the section, for one in the section and one in the word block, or for one in the
+ *        word block of a concept whose key begins the word block's (review finding 1 and 5)
  */
 
 const fs = require('fs');
@@ -934,7 +937,77 @@ test('CE60 [story 67 AC3]: invalid-fields names its input, fields, when every pr
   const both = refusedRun.req('both');
   assert(both.body.code === 'invalid-fields' && both.body.input === 'fields', `rule 4's refusal of bot.project names fields; got ${show(both.body).slice(0, 300)}`);
   const decl = require(DECL);
-  assert(/`invalid-fields`[^.]*`input`[^.]*`fields`/.test(decl.description), `the description says invalid-fields names fields in input; got ${show(decl.description)}`);
+  const said = /`invalid-fields`[^.]*\. Its `input` names the input that mends them: `name` when every problem is at the section's `name` or `slug`[^;]*; `fields` when every problem is elsewhere in the concept's section; and no input when they lie in both, or any lies outside the section/;
+  assert(said.test(decl.description), `the description says invalid-fields names name, fields or no input, by where every problem is; got ${show(decl.description)}`);
+});
+
+// ── INV: invalid-fields's input on schemas that ask more of name and slug, or of the word block (story 67, review
+// finding 1 and 5) ──
+const GIZMO_SCHEMA = {
+  type: 'object',
+  required: ['gizmo'],
+  properties: { gizmo: { type: 'object', required: ['name', 'slug', 'size'], properties: { name: { type: 'string', maxLength: 8 }, slug: { type: 'string', pattern: '^[a-z]+$' }, size: { type: 'integer' } } } },
+};
+// wor's key begins the word block's: its schema asks the word block for a wordType no set gives.
+const WOR_SCHEMA = {
+  type: 'object',
+  required: ['wor'],
+  properties: { wor: { type: 'object', required: ['name', 'slug', 'description'], properties: { name: { type: 'string' }, slug: { type: 'string' }, description: { type: 'string' } } } },
+  allOf: [{ properties: { word: { properties: { wordTypes: { contains: { const: 'colored' } } } } } }],
+};
+let INV = null;
+function inv() {
+  if (INV) return INV;
+  INV = (async () => {
+    const { file } = await fresh();
+    const concept = (id, name) => ({ id, method: 'POST', url: '/api/tapestry/graph/create-concept', caller: 'owner', body: { name } });
+    const made = runOn(file, [concept('mk-gizmo', 'gizmo'), concept('mk-wor', 'wor')]).a;
+    const keyOf = (id) => { const x = made.req(id); assert(x.status === 200, `setup: ${id} answers 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data.concept.conceptHeader; };
+    // graph set-schema can't write these on this seed: the property nodes it makes are elements of firmware's property
+    // concept, which the seed gives no JSON schema. So each schema is put in its concept's JSON schema node, as the seed
+    // puts its own.
+    const state = S.readState(file);
+    for (const [id, doc] of [['mk-gizmo', GIZMO_SCHEMA], ['mk-wor', WOR_SCHEMA]]) {
+      const schemaNode = made.req(id).body.data.concept.nodes.jsonSchema;
+      const tag = C.tags(state, schemaNode).find((t) => t.type === 'json');
+      const held = tag && JSON.parse(tag.value);
+      assert(held && held.jsonSchema, `setup: ${id}'s JSON schema node holds its schema; got ${show(tag)}`);
+      state.nodes.find((n) => n.props.tapestryKey === tag.key).props.value = JSON.stringify({ ...held, jsonSchema: doc });
+    }
+    require('../../helpers/graphFake').writeState(file, state);
+    const gizmo = keyOf('mk-gizmo');
+    const wor = keyOf('mk-wor');
+    const { a } = runOn(file, [
+      post('gz-name', 'owner', { concept: gizmo, name: 'Gizmotron', fields: { size: 3 } }),
+      post('gz-slug', 'owner', { concept: gizmo, name: 'Gizmo Two', fields: { size: 3 } }),
+      post('gz-name-size', 'owner', { concept: gizmo, name: 'Gizmotron', fields: { size: 'big' } }),
+      post('gz-size', 'owner', { concept: gizmo, name: 'Gizmo', fields: { size: 'big' } }),
+      post('wor-word', 'owner', { concept: wor, name: 'Wordy', fields: { description: 'a wor' } }),
+      post('wor-mixed', 'owner', { concept: wor, name: 'Mixy', fields: { description: 5 } }),
+    ]);
+    return { a };
+  })();
+  return INV;
+}
+async function invRefused(id) {
+  const x = (await inv()).a.req(id);
+  assert(x.status === 400 && x.body.code === 'invalid-fields' && x.body.rule === RULE, `${id} is refused 400 invalid-fields by ${RULE}; got ${x.status} ${show(x.body).slice(0, 600)}`);
+  return x.body;
+}
+
+test('CE61 [story 67 AC3, review finding 1 and 5]: on schemas that ask more of name, slug or the word block, invalid-fields names name when every problem is at the section\'s name or slug, fields when every one is elsewhere in it, and no input for a mix or the word block', async () => {
+  const name = await invRefused('gz-name');
+  assert(/gizmo\.name/.test(err(name)) && !/gizmo\.slug/.test(err(name)) && name.input === 'name', `a name longer than the schema takes is the name's to mend, not fields': input name; got ${show(name)}`);
+  const slug = await invRefused('gz-slug');
+  assert(/gizmo\.name/.test(err(slug)) && /gizmo\.slug/.test(err(slug)) && slug.input === 'name', `a name too long whose slug the schema's pattern refuses: both come from the name, input name; got ${show(slug)}`);
+  const both = await invRefused('gz-name-size');
+  assert(/gizmo\.name/.test(err(both)) && /gizmo\.size/.test(err(both)) && !('input' in both), `one problem at the name and one in another field: no one input mends both, so none; got ${show(both)}`);
+  const size = await invRefused('gz-size');
+  assert(/gizmo\.size/.test(err(size)) && size.input === 'fields', `a field's problem alone is fields' to mend; got ${show(size)}`);
+  const word = await invRefused('wor-word');
+  assert(/word\.wordTypes/.test(err(word)) && !('input' in word), `wor's key begins word's: a problem in the word block isn't in wor's section, so no input; got ${show(word)}`);
+  const mixed = await invRefused('wor-mixed');
+  assert(/wor\.description/.test(err(mixed)) && /word\.wordTypes/.test(err(mixed)) && !('input' in mixed), `one problem in the section and one in the word block: no input; got ${show(mixed)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
