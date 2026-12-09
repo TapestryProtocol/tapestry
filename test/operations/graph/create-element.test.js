@@ -79,7 +79,9 @@
  *        the word block; no-schema, value-not-allowed and bad-fields are as before
  *   CE61 on schemas that ask more of name, slug or the word block: `name` when every problem is at the section's name or slug; none for one at
  *        the name and one elsewhere in the section, for one in the section and one in the word block, or for one in the
- *        word block of a concept whose key begins the word block's (review finding 1 and 5)
+ *        word block of a concept whose key begins the word block's (review finding 1 and 5); none for a section that
+ *        doesn't take a name or a slug, `fields` for one that doesn't take a field fields gave, and `name` for a schema
+ *        that asks the name to be an object (second read, Left 7 and 9)
  */
 
 const fs = require('fs');
@@ -939,6 +941,8 @@ test('CE60 [story 67 AC3]: invalid-fields names its input, fields, when every pr
   const decl = require(DECL);
   const said = /`invalid-fields`[^.]*\. Its `input` names the input that mends them: `name` when every problem is at the section's `name` or `slug`[^;]*; `fields` when every problem is elsewhere in the concept's section; and no input when they lie in both, or any lies outside the section/;
   assert(said.test(decl.description), `the description says invalid-fields names name, fields or no input, by where every problem is; got ${show(decl.description)}`);
+  const refusedName = /No input is named either when the concept's section doesn't take a `name` or a `slug` at all: every element's section holds both, so no input mends it\./;
+  assert(refusedName.test(decl.description), `the description says a schema that doesn't take name or slug in the section gets no input (review Left 7); got ${show(decl.description)}`);
 });
 
 // ── INV: invalid-fields's input on schemas that ask more of name and slug, or of the word block (story 67, review
@@ -946,8 +950,15 @@ test('CE60 [story 67 AC3]: invalid-fields names its input, fields, when every pr
 const GIZMO_SCHEMA = {
   type: 'object',
   required: ['gizmo'],
-  properties: { gizmo: { type: 'object', required: ['name', 'slug', 'size'], properties: { name: { type: 'string', maxLength: 8 }, slug: { type: 'string', pattern: '^[a-z]+$' }, size: { type: 'integer' } } } },
+  properties: { gizmo: { type: 'object', required: ['name', 'slug', 'size'], additionalProperties: false, properties: { name: { type: 'string', maxLength: 8 }, slug: { type: 'string', pattern: '^[a-z]+$' }, size: { type: 'integer' } } } },
 };
+// prb's section doesn't take a name, and prs's doesn't take a slug: every element's section holds both, so no input
+// mends either (second read, Left 7). obj's asks the name to be an object, which the name, always text, never is: the
+// problem is at the section's name, the name's (second read, Left 9).
+const sectionSchema = (key, properties) => ({ type: 'object', required: [key], properties: { [key]: { type: 'object', additionalProperties: false, properties } } });
+const PRB_SCHEMA = sectionSchema('prb', { slug: { type: 'string' }, description: { type: 'string' } });
+const PRS_SCHEMA = sectionSchema('prs', { name: { type: 'string' }, description: { type: 'string' } });
+const OBJ_SCHEMA = sectionSchema('obj', { name: { type: 'object' }, slug: { type: 'string' }, description: { type: 'string' } });
 // wor's key begins the word block's: its schema asks the word block for a wordType no set gives.
 const WOR_SCHEMA = {
   type: 'object',
@@ -961,13 +972,13 @@ function inv() {
   INV = (async () => {
     const { file } = await fresh();
     const concept = (id, name) => ({ id, method: 'POST', url: '/api/tapestry/graph/create-concept', caller: 'owner', body: { name } });
-    const made = runOn(file, [concept('mk-gizmo', 'gizmo'), concept('mk-wor', 'wor')]).a;
+    const made = runOn(file, [concept('mk-gizmo', 'gizmo'), concept('mk-wor', 'wor'), concept('mk-prb', 'prb'), concept('mk-prs', 'prs'), concept('mk-obj', 'obj')]).a;
     const keyOf = (id) => { const x = made.req(id); assert(x.status === 200, `setup: ${id} answers 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data.concept.conceptHeader; };
     // graph set-schema can't write these on this seed: the property nodes it makes are elements of firmware's property
     // concept, which the seed gives no JSON schema. So each schema is put in its concept's JSON schema node, as the seed
     // puts its own.
     const state = S.readState(file);
-    for (const [id, doc] of [['mk-gizmo', GIZMO_SCHEMA], ['mk-wor', WOR_SCHEMA]]) {
+    for (const [id, doc] of [['mk-gizmo', GIZMO_SCHEMA], ['mk-wor', WOR_SCHEMA], ['mk-prb', PRB_SCHEMA], ['mk-prs', PRS_SCHEMA], ['mk-obj', OBJ_SCHEMA]]) {
       const schemaNode = made.req(id).body.data.concept.nodes.jsonSchema;
       const tag = C.tags(state, schemaNode).find((t) => t.type === 'json');
       const held = tag && JSON.parse(tag.value);
@@ -977,6 +988,7 @@ function inv() {
     require('../../helpers/graphFake').writeState(file, state);
     const gizmo = keyOf('mk-gizmo');
     const wor = keyOf('mk-wor');
+    const [prb, prs, obj] = ['mk-prb', 'mk-prs', 'mk-obj'].map(keyOf);
     const { a } = runOn(file, [
       post('gz-name', 'owner', { concept: gizmo, name: 'Gizmotron', fields: { size: 3 } }),
       post('gz-slug', 'owner', { concept: gizmo, name: 'Gizmo Two', fields: { size: 3 } }),
@@ -984,6 +996,10 @@ function inv() {
       post('gz-size', 'owner', { concept: gizmo, name: 'Gizmo', fields: { size: 'big' } }),
       post('wor-word', 'owner', { concept: wor, name: 'Wordy', fields: { description: 'a wor' } }),
       post('wor-mixed', 'owner', { concept: wor, name: 'Mixy', fields: { description: 5 } }),
+      post('gz-extra', 'owner', { concept: gizmo, name: 'Gizmo', fields: { size: 3, color: 'red' } }),
+      post('prb-name', 'owner', { concept: prb, name: 'Probe', fields: { description: 'a prb' } }),
+      post('prs-slug', 'owner', { concept: prs, name: 'Press', fields: { description: 'a prs' } }),
+      post('obj-name', 'owner', { concept: obj, name: 'Objet', fields: { description: 'an obj' } }),
     ]);
     return { a };
   })();
@@ -1008,6 +1024,18 @@ test('CE61 [story 67 AC3, review finding 1 and 5]: on schemas that ask more of n
   assert(/word\.wordTypes/.test(err(word)) && !('input' in word), `wor's key begins word's: a problem in the word block isn't in wor's section, so no input; got ${show(word)}`);
   const mixed = await invRefused('wor-mixed');
   assert(/wor\.description/.test(err(mixed)) && /word\.wordTypes/.test(err(mixed)) && !('input' in mixed), `one problem in the section and one in the word block: no input; got ${show(mixed)}`);
+  const extra = await invRefused('gz-extra');
+  assert(/`gizmo\.color` isn't a field the schema takes/.test(err(extra)) && extra.input === 'fields', `a field fields gave that the section doesn't take is fields' to mend; got ${show(extra)}`);
+  const noName = await invRefused('prb-name');
+  assert(/`prb\.name` isn't a field the schema takes/.test(err(noName)) && !('input' in noName), `a section that doesn't take a name: every element's section has one, so no input mends it (second read, Left 7); got ${show(noName)}`);
+  const noSlug = await invRefused('prs-slug');
+  assert(/`prs\.slug` isn't a field the schema takes/.test(err(noSlug)) && !('input' in noSlug), `a section that doesn't take a slug: no input mends it (second read, Left 7); got ${show(noSlug)}`);
+  const objName = await invRefused('obj-name');
+  assert(/`obj\.name` must be an object/.test(err(objName)) && objName.input === 'name', `a problem at the section's name, from a schema that asks it to be an object, is the name's, as the code reads it (second read, Left 9); got ${show(objName)}`);
+  // A problem stays { path, message }, whatever the refusal's input is read from.
+  const { problemOf } = require('../../../src/operations/catalog/graph/_schemas');
+  const forbidden = problemOf({ keyword: 'additionalProperties', instancePath: '/prb', params: { additionalProperty: 'name' } });
+  assert(show(Object.keys(forbidden)) === show(['path', 'message']) && forbidden.path === 'prb', `a problem holds path and message alone, its path the section's; got ${show(forbidden)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
