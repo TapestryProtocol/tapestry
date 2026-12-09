@@ -85,6 +85,14 @@ Survived (30): V39, V39a (finding 1); V5, K5 (finding 2); W17, W18 (finding 3); 
 
 After the fixes, made again by the builder: V39 (the section-first test dropped), V19a, V5, always `LISTED`, the turn moved by one, K5, W17, W18, V5b, V46, V50, V32 as described, V42, V43, V34, V47, V38, W10, W4b, W9 and K4 are killed. V39a's line is gone. V32 made instead as a loop over every key handed on, with the JSON still read for the judged alone, survives: a key with no row is passed over, so it changes no answer. The mutations of Left 5 are left, since they change no answer today.
 
+## Second review
+
+A second reviewer read the fixes above and found the rest sound, the scan's choice of read included. Three more, none blocking, fixed after `269219bc7`:
+
+1. CB13's child process got no rows back, so enumerated-value-allowed returned before `elementsOf`, `sharedKeys`, `viewOf`, `byNode` and the `NO_KEY` read, and a lazy require in any of them passed. Fixed: the two processes run each rule over `enumToy`'s graph on the fake engine with one bad value, `violations` over what the scans listed, and CB13 asserts enumerated's one finding. They also refuse anything of `catalog/rules/`, which nothing in the folder loads. A `require('../catalog/rules/_rules')` and a `path.join` require of `rules/index.js`, each put in turn into `elementsOf`, `viewOf`, `violations` past step 1, `countLeftOut`, `byNode` and `_keys.sharedKeys`, fail CB13, twelve runs; so does the first in word-types' `noKeyRead`. Decision 1 and the test plan say so.
+2. A person node or a placeholder of the instance's own author with no section beside it got the sentence about its author's letter, and dropping `!person` or `!placeholder` passed. Fixed: `byNode` gives them a sentence of their own after firmware's: `graph update-node` refuses their JSON, `graph add-to-concept` with `--fields` gives them a section beside, which `graph update-node --fields` then changes, or `graph unenumerate`. CB40 adds both; dropping either test, or asking for the instance's own first, fails it. Decision 5, AC6 and the test plan say so.
+3. Decision 3 said the estimate "costs only speed". The bound holds while `held` is about what the scan can list; duplicates, tags, change entries and unkeyed elements break it by held ÷ listable, and with none listable one read passes the whole index. Decision 3 no longer says so, and the Consequences now state the case and that nothing bounds it yet. No code changed for it.
+
 ## Verdict
 
 **PASS WITH FIXES**
