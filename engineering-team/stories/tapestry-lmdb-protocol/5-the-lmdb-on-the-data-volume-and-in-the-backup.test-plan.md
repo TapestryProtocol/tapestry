@@ -105,12 +105,14 @@ The suites that use the changed helper also run: `download-backup`, `upload-back
 - **Step 2's entry, written 2026-12-09 at the owner's word:**
   - The Superset concept header's `json` tag (619 characters), copied into the store under the node's tapestryKey `286cf31c-8ec2-46da-ac0e-4a4e420cfab6`. It was written through the store module, so Neo4j wasn't touched; the node's `tapestryJsonUpdatedAt` stays `1795323304`.
   - The envelope's `updatedAt` is `1796790471`, its `source` names this check, and it has no `rebuiltFrom`.
-  - This commit is itself the redeploy it is checked across: any change rebuilds the image (`COPY .`), so `docker compose up -d --build` recreates the container.
-  - Read after that deploy, the entry tells what happened:
-    - unchanged: the store survived;
-    - gone, with the store empty: the deploy lost it;
-    - `rebuiltFrom` with a newer `updatedAt`: a rebuild of that node wrote over it.
-- Step 3, the restore, is still to do.
+- **Step 2, across the redeploy of TapestryProtocol/tapestry#275** (merge `718b1149b`, run 48230880217, a docs-only change that still rebuilt the image and recreated the container at 04:46:49Z): the entry read back byte-identical to the copy saved before, with the same `updatedAt` and no `rebuiltFrom`. The new container logged the same open line and found the store file last written at 04:27, before the deploy. **The store survives a redeploy.**
+- **Step 3, a restore, 2026-12-09:**
+  - Backup `20261209T050232Z-2855b0f4` was taken first, so the restore would roll the graph back by only minutes. Its answer gave `holds.storeEntries: 1` and no warnings; offline 74 s.
+  - A marker entry, under a key no node has, was then written to the live store, which then held 2 entries.
+  - `tapestry lifecycle restore --backup 20261209T050232Z-2855b0f4` answered `store: {restored: true, entries: 1}`, with the graph's transaction and counts exact and no warnings; offline 103 s. Its safety backup `20261209T050501Z-452fdcf6` holds the store with `"entries": 2`, the marker included.
+  - Afterwards the Superset entry read back byte-identical, the marker was gone, and no `.restore-<runId>` folder was left. Staging answered normally.
+  - **Restore puts the backup's store in place of the live one, whole.**
+- The Superset entry is left in staging's store, as a copy; Neo4j still holds the node's JSON.
 
 ## Verification
 
