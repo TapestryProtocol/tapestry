@@ -1,6 +1,6 @@
 # Story 5: The Tapestry LMDB on the data volume, and in `lifecycle backup` and `restore`
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 **Loom:** no task of its own. A10.54 is the parent decision task, and its story list names this build ("the LMDB on the data volume and in `lifecycle backup`"). A memo there names the pull request once it is open, as for story 4.
@@ -67,7 +67,7 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
 ## Linked artifacts
 - ADR: [0003-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../decisions/tapestry-lmdb-protocol/0003-the-lmdb-on-the-data-volume-and-in-the-backup.md)
 - Test plan: [5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md](5-the-lmdb-on-the-data-volume-and-in-the-backup.test-plan.md)
-- Review: [5-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../reviews/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.md)
+- Review: [5-the-lmdb-on-the-data-volume-and-in-the-backup.md](../../reviews/tapestry-lmdb-protocol/5-the-lmdb-on-the-data-volume-and-in-the-backup.md) (two rounds)
 
 ## Deviations
 

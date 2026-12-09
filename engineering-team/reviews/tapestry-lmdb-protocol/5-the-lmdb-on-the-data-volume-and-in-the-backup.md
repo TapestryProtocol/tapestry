@@ -152,3 +152,88 @@ One blocking finding, B1: the offload routes' served 410 answer and the OpenAPI 
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not applicable at this verdict.
 - [ ] Completion detection. Not applicable at this verdict.
+
+## Round 2
+
+**Date:** 2026-12-08
+**Diff:** `git diff 47bf121e9..HEAD` (HEAD `d957d274a`).
+
+| Commit | What it holds |
+|---|---|
+| `c07c028e8`, `2d81d14c8`, `53b566d4e` | Harness only: this file's closing heading renamed so the verdict parser reads round 1 as written, and two `meta` ledger files. |
+| `8bbd0217b` | Tests first: M7, M8, M9, R4 rewritten, R7, R8, U3, U4, D2. |
+| `d957d274a` | The fixes. |
+
+Every change was read in full. Line numbers below are at `d957d274a`.
+
+### Gates, run again by the reviewer
+
+All runs went through the safe wrapper, each with a fresh temporary `HOME`. No run printed a `safebin:` line, and no run wrote anything under `HOME`. `npm test` and Playwright were not run, for the round-1 reasons.
+
+- **`store-on-volume.test.js` alone:** 30 passed, 0 failed, 0 skipped.
+- **`test/operations.test.js`:** `operations: 1872 passed, 0 failed, 20 skipped`.
+  - Lifecycle: backup 21/0, backup job 17/0, download-backup 7/0, list-backups 6/0, owner's Tapestry Assistant 13/0, restore 23/0, store-on-volume 30/0, upload-backup 10/0.
+- **The suites B1 touches:** offload-guard 15/0, openapi-document 10/0, tapestry-key-put-await 3/0.
+- **The tests-first claim, checked.** I extracted `8bbd0217b` (tests in, fixes not) into a scratch tree with `git archive` and ran `store-on-volume.test.js` there through the same wrapper: 24 passed, 6 failed.
+  - The six that fail are M7, M8, M9, R4, U4 and D2. R7, R8 and U3 pass.
+  - That is exactly the split the test plan records. So each new test that pins a fix fails without it.
+  - The scratch tree was removed afterwards.
+
+### Round-1 findings, each checked again
+
+1. **B1 — fixed.**
+   - **The change.** The 410 answer (`src/api/tapestry-key/index.js:224–225`), the handler's comment (`:214–215`) and both OpenAPI descriptions (`src/api/openapi.yaml:5331–5332`, `:5354–5355`) now give the reason that is still true: the node's next derive writes over the entry, under the same key.
+   - **Re-derived.** `tapestry-derive.js` puts under `node.tapestryKey`, the offload wrote under the same key (BIBLE §29, "Write / derive path"), and nothing in the new text speaks of volumes or backups.
+   - **Tests.** offload-guard still finds "closed", a form of "lose" and "BIBLE §29" (15/0). D2 pins the absence of "on no volume" and "in no backup" in both files.
+2. **N1 — fixed.**
+   - **The change.** `renameSync` failing with `ENOENT` while the legacy path is gone is now read as another process having moved it. It logs at info and returns (`src/lib/tapestry-store.js:124–133`). Any other rename failure still goes to the error branch, and the folder is left for the next open.
+   - **The edge case.** By the time any process reaches the rename, its transaction has committed, so the entries are in whichever process renamed. The log's count of entries is this process's moved plus present, which is the legacy store's full count.
+   - **Test.** M7 forces the race and finds no error logged.
+3. **N2 — fixed.**
+   - **The change.** `getDb()` sets 0700 only on a folder it makes (`:146–151`). A folder that is already there keeps its mode (M8: 0750 stays 0750).
+   - **Where it's recorded.** The story's Deviations section. See N9 for a doc sentence this leaves slightly too broad.
+4. **N3 — fixed.**
+   - **The change.** `sameFolder` compares `realpathSync` of both paths, and falls back to `path.resolve` when either can't be resolved (`:61–63`). The move checks it (`:101`).
+   - **Test.** M9 symlinks the legacy path to the store. Nothing is renamed and the store works.
+5. **N4 — fixed.**
+   - **The change.** `verifyForRestore` refuses a store member that isn't an LMDB with `damaged-backup`, after the hash checks and before `neo4j-admin … --info` (`_common.js:122–126`). The upload refuses it with `not-a-backup` (`upload-backup.js:105–107`).
+   - **Safe in the control panel.** Both run there, and `looksLikeLmdb` is a 28-byte read that opens no environment. Loading `tapestry-store` opens nothing either, since the path is read only at open.
+   - **The rollback stays.** It still covers a failure inside the replace's transaction.
+   - **Tests.** R4, rewritten, now asserts 422 and that nothing stopped. U4 covers the upload.
+   - **A change from ADR 0003 Decision 4.** The bad member is now caught before the graph goes offline, where Decision 4 had the replace find it. The story's Deviations section records this; see N10.
+6. **N5 — fixed.** Each test reads correctly:
+   - **R7** wraps `db.putSync` so the second put throws inside `replaceFrom`'s transaction. The live store keeps every entry.
+   - **R8** leaves a dead restore's lock with a `.restore-<runId>` folder, and the next backup's recovery removes it.
+   - **U3** checks `membersOf` with neither optional member, with the store alone, and with both. The expected order for both is the one round 1 gave.
+7. **N6 — deferred to the two-tables story,** as round 1 suggested. Accepted.
+8. **N7 — fixed.** OPERATIONS §16 has a new paragraph, "When the store can't be opened". Each claim was checked against the code:
+   - **A failed backup keeps nothing.** `takeBackup`'s `finally` removes an unkept folder (`_jobs.js` `kept`).
+   - **A restore fails at its safety backup, before any load.** `copyStoreInto(safetyFolder)` runs before `loadFrom`, and the unkept safety folder is removed.
+   - **The graph comes back.** Both jobs' `finally` starts neo4j again.
+   - **A job that dies is recovered.** `recoverIfStale` starts neo4j for an `offline` lock.
+   - **The restart command is right.** `supervisorctl restart brainstorm` names the same program the restore's own restart does, and a fresh control panel makes an empty store at its first open.
+   - **Moving the folder aside first matters.** The running control panel holds the old environment open, so the restart is needed after the move.
+9. **N8 — fixed.** The epic now reads "the store was on no data volume". D2 pins it.
+
+### New findings
+
+#### Non-blocking
+
+1. **N9 — `BIBLE.md:2081` ("folder mode 0700"), `OPERATIONS.md:1194` ("(mode 0700)").**
+   - **What happens.** Since N2's fix, 0700 holds only for a folder the store makes. On a container's fresh volume that's always the case. But OPERATIONS §16's own advice, to copy `data.mdb` into `/var/lib/brainstorm/tapestry-lmdb/` by hand before a rebuild, makes the folder by hand, and it then keeps whatever mode it was given.
+   - **Optional.** Say "made mode 0700", or add `chmod 700` to the hand-copy instruction.
+2. **N10 — ADR 0003 Decision 4.**
+   - **What happens.** It still says a member that isn't an LMDB is found by the replace and rolled back. Since N4, the restore's checks refuse it first. The story's Deviations section records the change.
+   - **Optional.** A one-line amendment to the ADR at the next gate, so the ADR and the code say the same thing.
+
+#### Harness
+
+The two round-1 harness items are now ledger rows: `ledger/2026-12-08-review-gate-on-live-instance.md` and `ledger/2026-12-08-on-pass-heading-reads-as-verdict.md`. Both read accurately.
+
+### Round 2 verdict
+
+Every round-1 finding is fixed or deliberately deferred (N6), and each fix has a test that fails without it. The scoped gate is clean. The two new findings are optional and documentary.
+
+**PASS**
+
+The story's status is left for the session to flip, in the same commit as this review, as the closing section above describes.
