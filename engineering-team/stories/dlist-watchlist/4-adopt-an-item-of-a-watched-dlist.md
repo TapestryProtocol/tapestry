@@ -107,5 +107,5 @@ None open. Answered by the owner on 2026-12-09, each as recommended:
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0004-graph-adopt-one-transaction-per-item.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/dlist-watchlist/4-adopt-an-item-of-a-watched-dlist.test-plan.md`
 - Review: (filled in after Review phase)

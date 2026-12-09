@@ -280,10 +280,11 @@ test('DS14 [AC5, Decision 10]: the docs: the catalog\'s §2 rows, "At a glance",
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
   for (const op of H.DECLS) assert(s2.split('\n').some((l) => l.startsWith(`| \`${op}\``)), `the catalog's §2 has a row for ${op}`);
   // 66 since story dlist-watchlist #3 added list-misfits, a read (ADR dlist-watchlist/0003 Decision 9); 67 since story
-  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057).
-  assert(/At a glance \(67 operations\)/.test(catalog), `"At a glance" counts 67 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66; story #57: 67)`);
+  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since story
+  // dlist-watchlist #4 added graph adopt, a write (ADR dlist-watchlist/0004 Decision 10).
+  assert(/At a glance \(68 operations\)/.test(catalog), `"At a glance" counts 68 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66; story #57: 67; story dlist-watchlist #4: 68)`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
-  assert(/Graph writes \(29\)/.test(glance), 'and 29 graph writes (26 → 29)');
+  assert(/Graph writes \(30\)/.test(glance), 'and 30 graph writes (26 → 29; graph adopt, story dlist-watchlist #4: 30)');
   const concepts = glance.split('\n').find((l) => /^\s*- concepts:/.test(l)) || '';
   assert(H.DECLS.every((op) => concepts.includes(op)), `its concepts line lists the three; got ${show(concepts)}`);
   const s9 = catalog.slice(catalog.indexOf('## 9.'), catalog.indexOf('## 10.'));

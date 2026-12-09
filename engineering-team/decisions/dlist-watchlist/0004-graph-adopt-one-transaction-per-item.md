@@ -277,3 +277,26 @@ We chose **Option A** with **ranks from the Trusted Assertion the owner's Map na
 - A newer version of an adopted item updating the owner's element; deletions and retractions; a cutoff other than 5; points of view other than the owner's (story, Out of scope).
 - Linking the owner's 22 existing unlinked external sources to anything.
 - Moving the Watchlist, external source, source type or `sourced from` into firmware.
+
+## Amendment 1 (Test Design, 2026-12-09): the points the tests had to pin
+
+Writing the tests found eight things this ADR left open. Each is settled here as the tests now pin it, for the owner to ratify at the Test Design gate.
+
+1. **The flag is `--dryRun true`.** The CLI makes each flag from its input's name. Consequences' `--dry-run` example was wrong.
+2. **How `lookupNewest`'s answer maps onto Decision 6's reasons:**
+   - a local scan that throws: `map-unreadable`;
+   - a lookup that finished and found no Map anywhere: `no-owner-map`;
+   - a lookup that didn't finish after a local miss (`no-outside-relays`, `outside-unreachable`): `map-unreadable`, since a Map may exist where it couldn't look.
+3. **A Map relay on a host that isn't public is never read, and the item is `no-rank` with `assertion-unreadable`.** The detail says the relay's host isn't public. The assertion may exist, so it isn't `no-assertion`.
+4. **Statuses.**
+   - `not-watched-list` is 409, a state of the owner's graph, as `not-set-up` is.
+   - `no-source`, `two-sources`, `bad-item` and `bad-list` are 400.
+5. **Decision 8's owner's element is named in `detail`.** When `nameTaken` is true, `detail` gives its tapestryKey. Decision 9's item fields stay as they are.
+6. **`detail` is text.**
+   - For `skipped` and `failed`, it starts with the sub-reason where one applies: `no-entry`, `no-concept`, `watched-twice`, `not-an-item`, `no-owner-map`, `map-unreadable`, `no-rank-provider`, `no-assertion` or `assertion-unreadable`. For `rank-too-low`, it gives the cutoff.
+   - For an item adopted on the item path with misfits, it carries `tolerate`'s note pointing to `graph list-misfits` and `graph update-node`.
+7. **Three edges, decided here and not tested:**
+   - an item with no name takes the item path, and its external source is named "`<d tag, or the id's first 8>`, from `<8 hex>`";
+   - a `list` whose entry names a missing concept is read, and each item is `not-watched` `no-concept`;
+   - a `39998` address given as `item` is `not-found` `not-an-item`.
+8. **The 40-second budget isn't tested by time.** A call is stopped by `MAX_ITEMS` instead, read from the declaration at each call, as `import nostr`'s `BUDGET_MS` is.

@@ -37,6 +37,12 @@
  *     strfry import: strfry: { file } runs relayFake.js's installStrfry over the relay fixture in that file, which
  *     replaces src/operations/catalog/export/_send.js's strfryImport with one that puts the letters into that
  *     fixture's instance's own relay, ws://127.0.0.1:7777, or fails as the fixture says, and sets its exportTiming.
+ *   - (story dlist-watchlist #4, ADR dlist-watchlist/0004 Decision 6 and Implementation notes) install the rank fake:
+ *     rankFake: { file } runs test/helpers/rankFake.js's install, before the catalog loads: _rank.js's defaultDeps() then
+ *     answers its five reads (the local strfry scan, an outside relay's read, the relay host guard, the current-Map
+ *     relays and the config) from the fixture in that file, logging each call there, and the fixture's caps are set on
+ *     graph adopt's declaration. A missing _rank.js, or one with no defaultDeps, stops the run with the reason as its
+ *     error, as a missing _relay.js does for relayFake.
  *
  * spec.assistantKeys (story graph-operations-first-slice #34, ADR 0034 Decision 1), when the spec has it: { privkey } (a
  * 64-hex secret) or null. Before the catalog loads, src/utils/assistantKeys.js's getOwnerAssistantKeys answers that
@@ -341,6 +347,18 @@ function installStrfry(cfg) {
   strfryInstalled = cfg.file;
 }
 
+/** Story dlist-watchlist #4 (ADR dlist-watchlist/0004): the rank fake in, once a run, before the catalog loads. */
+let rankFakeInstalled = null;
+function installRankFake(cfg) {
+  if (!cfg) return;
+  if (rankFakeInstalled) {
+    if (rankFakeInstalled !== cfg.file) throw new Error('one harness run installs one rank fake');
+    return;
+  }
+  require(path.join(__dirname, 'rankFake.js')).install({ root: ROOT, file: cfg.file });
+  rankFakeInstalled = cfg.file;
+}
+
 function applyStubs(stubs) {
   if (!stubs) return;
   const status = need('src/operations/catalog/lifecycle/status.js');
@@ -370,6 +388,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
       installGraphFake(scenario.graphFake);
       installRelayFake(scenario.relayFake);
       installStrfry(scenario.strfry);
+      installRankFake(scenario.rankFake);
       const out = { requests: [], cli: [] };
       for (const r of scenario.requests || []) {
         const group = Array.isArray(r.together) ? r.together : [r];
