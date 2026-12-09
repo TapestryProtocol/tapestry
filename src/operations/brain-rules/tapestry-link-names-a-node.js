@@ -105,11 +105,12 @@ function stored(value, where) {
 
 /**
  * Each string of `value` that holds tapestry:, with its place → [{ path, text }], in the order they stand. A string
- * that is an lmdb: reference whole is read from the store, once: what it holds is text.
+ * that is an lmdb: reference whole, lmdb: and a key in the store's form (a tapestryKey), is read from the store, once:
+ * what it holds is text. Any other string, one that starts "lmdb: " among them, is text.
  */
 function stringsOf(value, path, out, resolveRefs = true) {
   if (typeof value === 'string') {
-    if (resolveRefs && value.startsWith(LMDB)) {
+    if (resolveRefs && value.startsWith(LMDB) && KEY_FORM.test(value.slice(LMDB.length))) {
       stringsOf(stored(value, path.length ? `its field ${path.join('.')}` : 'a field'), path, out, false);
     } else if (value.includes(TAPESTRY)) out.push({ path, text: value });
   } else if (Array.isArray(value)) {
@@ -174,10 +175,12 @@ const ELSEWHERE = Object.freeze({
   set: "It is a set, which graph update-node refuses (made-elsewhere), and no graph operation changes a set's text yet.",
   'graph-rule': 'It is a graph rule, which graph update-node refuses (made-elsewhere): its text is the rulebook\'s, and no graph operation changes it.',
 });
-const FIRMWARE = "It is one of firmware's own nodes, whose JSON no graph operation changes (graph update-node refuses it, firmware-node): if it was edited since it was installed, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is; a link its file holds waits for a firmware release.";
+const FIRMWARE = "It is one of firmware's own nodes, whose JSON no graph operation changes (graph update-node refuses it: firmware-node for an element, made-elsewhere for a concept header or another part of a concept): if it was edited since it was installed, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is; a link its file holds waits for a firmware release.";
+const FIRMWARE_RULE = "It is one of firmware's graph rules, whose text the rulebook holds: graph update-node refuses it (made-elsewhere), and any run of lifecycle seed-firmware puts it back as the rulebook says; a link the rulebook holds waits for the rulebook to change.";
 const NOT_AN_ELEMENT = "It is this instance's own node, but no concept's class thread reaches it but word's, so graph update-node refuses it (not-an-element): graph add-to-concept makes it an element first.";
 const OWN = "It is this instance's own element: graph update-node --fields changes a field of the section of one of its concepts, with --concept when it has more than one; its word block changes only with its name.";
-const BESIDE = "The links in a section marked kept beside are in this instance's own section for a concept, kept beside the node: graph update-node --fields, with --concept that section's concept, changes it.";
+const BESIDE = "The links in a section marked kept beside are in this instance's own section for a concept, kept beside the node: graph update-node --fields, with --concept that section's concept, changes it while that concept's class thread reaches the node (not-its-concept otherwise: graph add-to-concept puts the node in it again).";
+const BESIDE_NOT_AN_ELEMENT = "The links in a section marked kept beside are in this instance's own section for a concept, kept beside the node, but no concept's class thread reaches the node now but word's, so graph update-node refuses it (not-an-element): graph add-to-concept makes it an element of that concept again first.";
 
 /** The way on: one sentence for the links in its JSON, one for those kept beside, then the last. */
 function wayOf(node, labels, { json, beside }, its) {
@@ -185,14 +188,14 @@ function wayOf(node, labels, { json, beside }, its) {
   const elsewhere = elements().changedElsewhere({ conceptUuids: its.uuids, labels, uuid: node.address });
   const elsewhereSay = elsewhere ? ELSEWHERE[elsewhere.slug] || ELSEWHERE.core : null;
   if (json) {
-    if (concepts().isFirmwareNode(node.address)) sentences.push(FIRMWARE);
+    if (concepts().isFirmwareNode(node.address)) sentences.push(elsewhere && elsewhere.slug === 'graph-rule' ? FIRMWARE_RULE : FIRMWARE);
     else if (elsewhereSay) sentences.push(elsewhereSay);
     else if (!its.judged) sentences.push(NOT_AN_ELEMENT);
     else sentences.push(OWN);
   }
   if (beside) {
     if (elsewhereSay && !sentences.includes(elsewhereSay)) sentences.push(elsewhereSay);
-    else if (!elsewhereSay) sentences.push(BESIDE);
+    else if (!elsewhereSay) sentences.push(its.judged ? BESIDE : BESIDE_NOT_AN_ELEMENT);
   }
   sentences.push(LAST);
   return sentences.join(' ');
