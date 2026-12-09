@@ -128,7 +128,7 @@ const WHY = "rules check-brain only reports. Which element a value means is the 
 const BY_NODE = Object.freeze({
   firmware: "It is one of firmware's own nodes: its JSON is firmware's, and graph update-node refuses it (firmware-node). Install the firmware again (lifecycle seed-firmware), which writes it as its file says.",
   own: "It is this instance's own node: give the field a reference with graph update-node --fields.",
-  beside: "It is another author's node, with this instance's section for the concept kept beside its letter: graph update-node --fields changes that section.",
+  beside: "This instance's section for the concept is kept beside the node, and the value is read from it: graph update-node --fields changes that section.",
   theirs: "Its JSON is in its author's letter, which graph update-node refuses to change: its author's next letter can mend it, or take the link out with graph unenumerate.",
 });
 /** A sentence for each reason, in the order a way on gives them. */
@@ -139,17 +139,21 @@ const BY_REASON = Object.freeze([
   ['not-counted', "A node that doesn't count from the owner's point of view: name an element of the source that does."],
 ]);
 
-/** The node's sentence, by the first that fits: firmware's own, the instance's own, a section kept beside, another's letter. */
+/**
+ * The node's sentence, by the first that fits: the concept's section kept beside the node, whatever the node (the view
+ * reads the concept's section from there, and graph update-node changes it for another author's node, a person node,
+ * a placeholder or one of firmware's own); firmware's own; the instance's own; another's letter.
+ */
 function byNode(Kc, row, node, oKey) {
+  if (oKey && row.own !== null && row.own !== undefined) {
+    const kept = fieldsOfJson().ownSectionsOf(row.own);
+    if (kept.sections && Object.prototype.hasOwnProperty.call(kept.sections, oKey)) return BY_NODE.beside;
+  }
   if (Kc.isFirmwareNode(node.address)) return BY_NODE.firmware;
   const labels = Array.isArray(row.labels) ? row.labels : [];
   const person = labels.includes('NostrUser');
   const placeholder = labels.includes('NostrEvent') && (row.createdAt === null || row.createdAt === undefined);
   if (node.own && !person && !placeholder) return BY_NODE.own;
-  if (!person && !placeholder && oKey && row.own !== null && row.own !== undefined) {
-    const kept = fieldsOfJson().ownSectionsOf(row.own);
-    if (kept.sections && Object.prototype.hasOwnProperty.call(kept.sections, oKey)) return BY_NODE.beside;
-  }
   return BY_NODE.theirs;
 }
 

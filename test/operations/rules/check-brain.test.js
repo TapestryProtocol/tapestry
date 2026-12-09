@@ -1455,12 +1455,13 @@ test('CB40: enumerated-value-allowed reads a value as its guard does: on the gua
   const s = G.readState(ctx.file);
   const h = handOf(s);
   const supOf = (header) => { const n = h.byKey(header); const r = s.rels.find((x) => x.from === n.eid && x.type === 'IS_THE_CONCEPT_FOR'); return s.nodes.find((x) => x.eid === r.to); };
-  const fw = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()][0];
+  const [fw, fw2] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  assert(typeof fw === 'string' && typeof fw2 === 'string', 'setup: two of firmware\'s element addresses');
   const made = {};
-  const element = (id, conceptId, fields, { author = TA, address = `39999:${author}:probe-${id.toLowerCase()}`, beside = null } = {}) => {
+  const element = (id, conceptId, fields, { author = TA, address = `39999:${author}:probe-${id.toLowerCase()}`, beside = null, labels = [], noLetter = false } = {}) => {
     const oKey = conceptId;
     const json = EG.elementJson(oKey, fields, `Probe ${id}`);
-    const n = h.add(['ListItem', 'TapestryNode'], { tapestryKey: key(), uuid: address, kind: 39999, pubkey: author, name: `Probe ${id}`, created_at: 1796400000, ...(beside ? { tapestryOwnSections: JSON.stringify(beside) } : {}) });
+    const n = h.add(['ListItem', ...labels, 'TapestryNode'], { tapestryKey: key(), uuid: address, kind: 39999, pubkey: author, name: `Probe ${id}`, ...(noLetter ? {} : { created_at: 1796400000 }), ...(beside ? { tapestryOwnSections: JSON.stringify(beside) } : {}) });
     h.link(n, 'HAS_TAG', h.add(['NostrEventTag', 'TapestryNode'], { tapestryKey: key(), uuid: key(), type: 'json', value: JSON.stringify(json) }));
     h.link(supOf(c[conceptId]), 'HAS_ELEMENT', n);
     // The guard judges the JSON a write would store: with a section kept beside, the node's view.
@@ -1472,6 +1473,13 @@ test('CB40: enumerated-value-allowed reads a value as its guard does: on the gua
   element('letter', 'bot', { project: 'Loom' }, { author: EG.OTHER });
   element('beside', 'bot', { project: R(el.infiniteHarness) }, { author: EG.OTHER, beside: { bot: { name: 'Probe beside', project: 'Loom' } } });
   element('firmware', 'bot', { project: 'Loom' }, { address: fw });
+  // The concept's section kept beside a node graph update-node can change only there: one of firmware's own, a person
+  // node, a placeholder. And another author's node whose only kept section is another concept's.
+  const keptBad = { bot: { name: 'Probe kept', project: 'Loom' } };
+  element('firmwareBeside', 'bot', { project: R(el.infiniteHarness) }, { address: fw2, beside: keptBad });
+  element('personBeside', 'bot', { project: R(el.infiniteHarness) }, { author: EG.OTHER, labels: ['NostrUser'], beside: keptBad });
+  element('placeholderBeside', 'bot', { project: R(el.infiniteHarness) }, { author: EG.OTHER, labels: ['NostrEvent'], noLetter: true, beside: keptBad });
+  element('otherSection', 'bot', { project: 'Loom' }, { author: EG.OTHER, beside: { teaHouse: { name: 'Probe tea' } } });
   const dir = path.dirname(ctx.file);
   const file = path.join(dir, 'graph-cb40.json');
   G.writeState(file, s);
@@ -1543,7 +1551,9 @@ const out = {};
   assert(checkOf('name').length === 1 && named.code === 'value-not-allowed' && named.key === 'bot.project' && named.message === out.guard.name[0].message, `one finding, its place, the guard's message; got ${show(named)}`);
   assert(show(named.concepts) === show([c.bot]) && named.fix === null && named.choice && /only reports/.test(named.choice.why), `the concept, no fix, a choice; got ${show(named)}`);
   const twice = checkOf('twice');
-  assert(twice.length === 1 && out.guard.twice.length === 2 && out.guard.twice.every((g) => twice[0].message.includes(g.message)), `a field linked from two supersets is one finding, with both messages; got ${show([twice, out.guard.twice])}`);
+  const bySuperset = [...out.guard.twice].sort((a, b) => byText(a.source.superset, b.source.superset)).map((g) => g.message).join(' ');
+  assert(twice.length === 1 && out.guard.twice.length === 2 && twice[0].message === bySuperset, `a field linked from two supersets is one finding, its messages in the order of the supersets' keys; got ${show([twice, out.guard.twice])}`);
+  assert(show(twice[0].values) === show(['Loom']) && show(twice[0].reasons) === show(['not-a-reference']), `its value and its reason, each once; got ${show([twice[0].values, twice[0].reasons])}`);
   assert(show(checkOf('twoFields').map((f) => f.key).sort()) === show(['bot.project', 'bot.projects']), 'two fields, two findings');
   assert(show(checkOf('reasons')[0].reasons) === show(['names-no-node', 'not-in-source', 'not-counted', 'not-a-reference']), `each value's reason, in the values' order; got ${show(checkOf('reasons')[0].reasons)}`);
   // The way on: by the node, then a sentence for each reason, in a fixed order.
@@ -1552,6 +1562,10 @@ const out = {};
   assert(/its author/i.test(way('letter')) && /graph unenumerate/.test(way('letter')) && !/kept beside/.test(way('letter')), `another author's letter; got ${show(way('letter'))}`);
   assert(/kept beside/.test(way('beside')) && /graph update-node/.test(way('beside')), `a section kept beside; got ${show(way('beside'))}`);
   assert(/lifecycle seed-firmware/.test(way('firmware')) && /firmware/.test(way('firmware')), `firmware's own; got ${show(way('firmware'))}`);
+  for (const id of ['firmwareBeside', 'personBeside', 'placeholderBeside']) {
+    assert(/kept beside/.test(way(id)) && /graph update-node --fields/.test(way(id)) && !/lifecycle seed-firmware|its author/.test(way(id)), `${id}: the section kept beside, which graph update-node changes; got ${show(way(id))}`);
+  }
+  assert(/its author/.test(way('otherSection')) && !/kept beside/.test(way('otherSection')), `a section kept beside for another concept: the author's letter; got ${show(way('otherSection'))}`);
   const starts = ['name', 'letter', 'beside', 'firmware'].map((id) => way(id).split('. ')[0]);
   assert(new Set(starts).size === 4, `each node's case its own text; got ${show(starts)}`);
   // Each reason's sentence, once, in a fixed order: not-a-reference, names-no-node, not-in-source, not-counted.
