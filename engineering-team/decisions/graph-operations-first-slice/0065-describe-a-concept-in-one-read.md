@@ -127,4 +127,25 @@ The design this story builds was written before the code was read line by line. 
 
 ## Measured
 
-To follow in this story's last commit.
+On a throwaway `neo4j:5.26` container (the plain image; 2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), with the setup's constraints and indexes, firmware v1.0.0 installed by `lifecycle seed-firmware` (460 added, 16.0 s; 3,245 nodes, 3,714 links). The `tapestry-keys` migration's effect was applied by hand, since its backup step needs the instance's own container: no node lacked a key, and its uniqueness rule `tapestry_key` and index `tapestry_node_uuid` were added. The container was removed after.
+
+Proof gadget was made with `graph create-concept`, given five more fields with `graph set-schema`, its color marked with `graph mark-field`, and given a set under its superset and a set under that with `graph create-set`. Then, by Cypher, shaped as `graph create-element` makes one, each with a json tag: 150,000 of the assistant's elements under the superset, 30,000 in the first set and 20,000 in the second, half holding a color, a fifth a size, a seventh tags and an eleventh `legacyCode`, a field the schema lacks; and 2,000 under the superset by an author with no score. The graph: 407,381 nodes, 407,866 links.
+
+| Call | ms | Reads | Answer |
+|---|---|---|---|
+| By name, cold | 2,410 | 23 | kept 200,000, leftOut 2,000; 8 properties, in line; 1 set (links 30,000); 200 sampled; `legacyCode` 14, not declared; no problems |
+| By name, warm (twice) | 810, 799 | 23 | the same |
+| By key | 804 | 20 | the same |
+| By key, `pov=everyone` | 711 | 19 | kept 202,000, leftOut 0 |
+
+The two statements `list-elements` runs are nearly all of it. Each walks the class thread to every element and tests its author:
+
+| Read (warm, by name) | ms | Hits | Rows |
+|---|---|---|---|
+| The page, `pageOf` at 200 | 386 | 1,010,646 | 200 |
+| The count, `countOf` | 369 | 1,010,046 | 1 |
+| The 200 elements' JSON, `nodesWithJson` | 6 | 4,400 | 200 |
+| The name, `resolveOne` | 5 | 517 | 1 |
+| DC1's page, with `links` | 1 | 18 | 1 |
+
+`links` of 30,000 cost 18 hits: Neo4j reads a node's degree for `COUNT { MATCH (s)-[:HAS_ELEMENT]->() }` and no node at the far end. Every other read took under 3 ms. The page sorts every element by key to give the first 200, so it costs what the count costs; `list-elements` pays the same for its first page. Grouping by author before the trust test (the ledger row) would cut the count's per-element lookups; both walks still visit every element.
