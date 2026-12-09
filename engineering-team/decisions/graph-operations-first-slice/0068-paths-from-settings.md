@@ -130,6 +130,11 @@ The story's AC9 says what each caller sees.
 
 The developer records here any site this ADR names that turned out to need another shape, with why.
 
+- Decision 1: `src/middleware/auth.js` keeps its own load of nostr-tools in a `try`, and with nostr-tools unfindable from that file it loads with no signature check. With nostr-tools missing from every file it can't load, now or before this change: it requires `src/utils/customerManager.js`, which requires `src/utils/customerRelayKeys.js`, which loads nostr-tools at its top. PS2 hides nostr-tools from `auth.js` alone.
+- Decision 3: where a folder was a module constant and nothing else named it, it became a function read at use. Three exported constants went with it: `avatar.js` exports `generatedDir()` for `GENERATED_DIR`, and lifecycle's `_store.js` (`DEFAULT_DIR`) and the tagging-edges `state.js` (`DEFAULT_STATE_DIR`) export no default, since `backupsDir()` and `stateDir()` answer it. Nothing outside those files used the three.
+- Decision 4: `src/api/scheduled-tasks`, `src/api/customer-schedule` and `src/manage/taskQueue/queue/entryResolver.js` each export `eventsPath()`, so the test reads the events log's place from the module.
+- Decision 4: the parser in `src/utils/brainstormConfig.js` reads `KEY=value` lines and never read `export KEY=value`, which `lib/config.js` reads. That is unchanged.
+
 ## Consequences
 
 - A server started from a checkout with `BRAINSTORM_BASE_DIR`, `BRAINSTORM_LOG_DIR`, `BRAINSTORM_CONF_PATH`, `BRAINSTORM_ROUTER_CONFIG_PATH`, `TAPESTRY_LMDB_LEGACY_PATH` and `BRAINSTORM_SECURE_STORAGE_ENV` set, and its master key in its key folder, loads its modules from the checkout and opens its own files only under those names. The routes and scripts in Decision 7 are the exception, and a run from a checkout doesn't call them.
