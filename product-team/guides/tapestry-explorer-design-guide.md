@@ -105,7 +105,7 @@ The product team made each call below. The screens draw it as an assumption, and
 | 6 | The graph picker lists no names for a kind that a reader cannot choose. It shows the count and one line. | The option that the owner chose says the kinds "are listed". The other choice: list the names as plain text. |
 | 10 | Words stand where pictograms would stand, and links take the accent color. | Three rules clash. The brief says to use the design system. The design system's notes say its pictograms come from an icon kit. The design guardrail bans icon kits. The owner decides which rule gives way. |
 | 12 | As it opens, the picture of a graph draws no HAS_ELEMENT from a superset to a concept header directly in it. Pressing the type in the picture's foot draws them. | Draw them from the start. Or never draw them. |
-| 17 | The graph picker files each concept's concept graph under "One concept's own graph" and its two other graphs under "Other". That gives the counts 92 and 184. | File all three graphs under the first kind. That gives 276 and 0. |
+| 17 | The graph picker files each concept's concept graph under "One concept's own graph" and its two other graphs under "Other". That gives the counts 92 and 184. | The owner chose this filing already: the option the owner chose for decision 8 of the discovery brief names it. The other choice: file all three graphs under the first kind, which gives 276 and 0. |
 | 18 | The marks read "Passes", "Fails" and "Could not be checked". | The brief says "marked pass or fail". The owner chose three marks. The forms "Passes" and "Fails" are the product team's. |
 | 21 | The Explorer works a mark out when the reader opens the page, and it keeps none. | Keep marks, and show when the Explorer worked each out. |
 | 22 | Only the three marks are pills. A Fails mark is solid. What a stored place holds is plain text. | Show what a stored place holds as a pill too. |
@@ -2813,7 +2813,7 @@ The examples of two reason sentences are inferred too: RS7 in both forms, and th
 
 ## Calls the owner has not confirmed
 
-The design makes 96 calls that the owner has not confirmed. The product team made each call while it designed the Explorer, and asked the owner about none of them first. Where a screen draws one of these calls, it draws the assumption in the middle column below. No screen presents an assumption as the owner's decision. The owner can overturn any row when the owner reviews this guide. The right column gives what the owner could choose in its place.
+The design makes 96 calls. The owner has not confirmed 95 of them. Call 17 turned out to be the owner's own choice, and it keeps its row so that the numbers hold. The product team made each call while it designed the Explorer, and asked the owner about none of them first. Where a screen draws one of these calls, it draws the assumption in the middle column below. No screen presents an assumption as the owner's decision. The owner can overturn any row when the owner reviews this guide. The right column gives what the owner could choose in its place.
 
 The product team holds 22 questions for the owner on these calls. The questions fill 24 rows, and each of those rows starts with the words "Waiting question." One question, on the pieces built by hand, fills three rows: 69, 70 and 78.
 
@@ -2844,7 +2844,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 | 14 | The Concepts table counts 98 rows. 92 are concepts with a superset. 6 are concept headers with no superset in this graph, each with counts of 0. The filter has a fourth choice for those 6. The counts 27 and 65 of two other choices are inferred. | Mark the six rows another way, or leave the fourth choice out. |
 | 15 | Waiting question. A concept's Properties table lists its property nodes. Fields that the JSON Schema names with no property node go in a note, and the count leaves them out. | List and count every field the JSON Schema names. |
 | 16 | Inside a tapestry the Concepts table lists the concepts that the tapestry's own list names. A concept header that is in the tapestry only as an element of another concept shows under that concept's Elements. | List every concept header the tapestry holds, whatever brings it in. |
-| 17 | The graph picker files the concept graph of each concept under "One concept's own graph", and its two other graphs under "Other". That gives 92 and 184. The domain document files them so, under decision 8 of the discovery brief, and the owner has not confirmed this filing. A reader can choose neither kind in the first version. | File all three graphs of a concept under "One concept's own graph". That gives 276 and 0. |
+| 17 | The graph picker files the concept graph of each concept under "One concept's own graph", and its two other graphs under "Other". That gives 92 and 184. The domain document files them so, under decision 8 of the discovery brief. The option the owner chose for that decision names this filing, so the filing is the owner's choice. The row keeps its number so that the numbers hold. A reader can choose neither kind in the first version. | File all three graphs of a concept under "One concept's own graph". That gives 276 and 0. |
 
 ### The marks and their words
 
