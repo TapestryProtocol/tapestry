@@ -11,7 +11,8 @@
  *   externalSourcesByBTag(read, externalSource, { ref })
  *                                    the instance's own external sources by their bTag → Map(bTag → [{ key, name,
  *                                    linked }]), linked when something links to one by SOURCED_FROM. With ref, only those
- *                                    whose JSON text holds it are read (Decision 7.2's narrowing)
+ *                                    whose JSON text holds it, escaped as a JSON string, are read (Decision 7.2's
+ *                                    narrowing; Amendment 3.4)
  *   conceptFor(read, key)            the watched concept an entry names, with its plural, or null (no-concept)
  *   adoptOne(inputs, ctx)            one item, in the write transaction ctx.tx (Decision 7) → { data, changes }
  *   Answer                           what adoptOne throws to roll its transaction back and still answer: the dry run's
@@ -142,7 +143,9 @@ async function watchlistOf(read, watchlist) {
 
 /** The instance's own external sources by bTag, each with whether something links to it by SOURCED_FROM. */
 async function externalSourcesByBTag(read, externalSource, { ref = null } = {}) {
-  const list = (await ownElements(read, externalSource, { contains: ref })).filter((e) => isText(e.section.bTag) && (ref === null || e.section.bTag === ref));
+  // The address as the stored JSON text writes it: a d tag holding ", \ or a control character is escaped there (Amendment 3.4).
+  const contains = ref === null ? null : JSON.stringify(ref).slice(1, -1);
+  const list = (await ownElements(read, externalSource, { contains })).filter((e) => isText(e.section.bTag) && (ref === null || e.section.bTag === ref));
   const out = new Map();
   if (!list.length) return out;
   const rows = await read(
@@ -235,7 +238,7 @@ async function adoptOne(inputs, ctx) {
     const L = require('../import/_letters');
     const rec = await L.record(tx, event, { own: R.ownKeys(), caller: ctx.caller });
     if (rec.outcome === 'own' || !isText(rec.node)) throw new Error(`the item ${ref} couldn't be recorded as its author's node (${rec.outcome})`);
-    const added = await require('./add-to-concept').apply({ node: rec.node, concept: concept.key, tolerate: true, fields }, ctx);
+    const added = await require('./add-to-concept').apply({ node: rec.node, concept: concept.key, tolerate: true }, ctx);
     answer.element = rec.node;
     answer.tolerated = added.data.tolerated;
     changes.push(...added.changes);

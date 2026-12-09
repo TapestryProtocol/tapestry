@@ -21,6 +21,7 @@ const PAGE = 500;
 const BUDGET_MS = 40000;
 const OWN_RELAY = 'ws://127.0.0.1:7777';
 const ITEM_KINDS = Object.freeze([9999, 39999]);
+const NARROWER = "More items may be held in this second than this instance's relay answers one request, even read by kind: the items it didn't answer weren't read";
 
 const NO_SOURCE = Object.freeze({ code: 'no-source', status: 400, when: 'Neither item nor list: nothing to adopt' });
 const TWO_SOURCES = Object.freeze({ code: 'two-sources', status: 400, when: 'Both item and list: a call adopts one item or one watched DList' });
@@ -61,8 +62,8 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "Make an item of a DList the owner watches an element of the owner's concept, or every item of one watched DList, once its author's rank is high enough",
   description: [
-    "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call takes up to 200 items within 40 seconds, and answers `next.until` to carry on from with `until`.",
-    `Each item is checked in this order, the cheap checks first, and gets the first reason that applies, answered as skipped with its reason and a detail that starts with its sub-reason, and nothing changes: \`not-found\`, no such item on this instance's relay, or the event named isn't a list item, kind 9999 or 39999 (not-an-item); \`not-watched\`, none of its z tags is a header on the owner's Watchlist (no-entry), its entry names no concept or one that isn't a concept header (no-concept), or two of the owner's entries watch it (watched-twice); \`own\`, its author is the owner or this instance's assistant, with no rank read; \`already-adopted\`, an external source of the owner's names its address (for kind 9999, its id) and something links to it by SOURCED_FROM, with no rank read; then the rank: \`no-rank\`, none could be read (no-owner-map, map-unreadable, no-rank-provider, no-assertion, assertion-unreadable), or \`rank-too-low\`, below the cutoff, ${RANK_CUTOFF}. A rank of exactly ${RANK_CUTOFF} counts.`,
+    "Adopts an item of a DList the owner watches into the owner's graph, with no LLM involved: `item`, an item's address (39999:<pubkey>:<d-tag>, or an naddr), or a kind 9999 item's event id (hex, a note or an nevent); or `list`, a DList header's address, as a Watchlist entry's zTag gives it, for every item of it on this instance's own relay, each once, newest first. One of the two. Items are read from this instance's own relay only, which the router's streams fill. With `dryRun: true` (`--dryRun true` on a command line), each item is answered as it would be, and nothing is written. A list call takes up to 200 items within 40 seconds, both checked before each item, and answers `next.until` to carry on from with `until`; an item an earlier call adopted, answered again, doesn't count toward the 200. A second a full page stops in is read again on its own, then by kind, as import nostr reads one; a second still too full is named in `crowded`, and the call goes on past it.",
+    `Each item is checked in this order, the cheap checks first, and gets the first reason that applies, answered as skipped with its reason and a detail that starts with its sub-reason, and nothing changes: \`not-found\`, no such item on this instance's relay, or the event named isn't a list item, kind 9999 or 39999 (not-an-item); \`not-watched\`, none of its z tags is a header on the owner's Watchlist (no-entry), its entry names no concept or one that isn't a concept header (no-concept), or two of the owner's entries watch it, through one header or through two its z tags name, on an item call and a list call alike (watched-twice, naming the headers); \`own\`, its author is the owner or this instance's assistant, with no rank read; \`already-adopted\`, an external source of the owner's names its address (for kind 9999, its id) and something links to it by SOURCED_FROM, with no rank read; then the rank: \`no-rank\`, none could be read (no-owner-map, map-unreadable, no-rank-provider, no-assertion, assertion-unreadable), or \`rank-too-low\`, below the cutoff, ${RANK_CUTOFF}. A rank of exactly ${RANK_CUTOFF} counts.`,
     "An item that passes is adopted in one transaction of its own, under the lock on the watched concept's header, checked again there for already-adopted. If it fits the watched concept's schema, it takes the own-element path: a new element of the owner's own, holding the item's name and the fields of its section, made as graph create-element makes one. If it doesn't fit, or the owner's own element already has its name (nameTaken), it takes the item path: the author's event is recorded as their node, its letter unchanged, and added to the concept as graph add-to-concept with tolerate adds one, every problem listed in tolerated; graph list-misfits lists what is left to fix, and graph update-node fixes it. Either way, an external source of the owner's is made, named \"<name>, from <first 8 hex of the author>\", with sourceType nostr, bTag the item's address and bTagType pointer (own element) or inherit (item), or one already naming the item with nothing linked to it is reused, and the element or the item's node links to it by SOURCED_FROM. A refusal tolerate can't help, such as a concept with no schema, leaves the item failed, and nothing changes. One change entry, graph adopt, records each item adopted, with an item-adopted line; the event's recording is import nostr's own entry.",
     "The Watchlist and the rank are the owner's: only the Watchlist entries of this instance's own count, never another author's, and the rank is the one the provider the owner's Treasure Map names for 30382:rank publishes for the author, read from this instance's relay first, then from the relay the Map names for it, once the relay host guard finds its host public. Nothing is stored: the next call reads again, and another instance watching the same DList reaches its own answer.",
     "An instance without the Watchlist for DLists, external source or source type concept, source type's own element \"nostr\", or the relationship type SOURCED_FROM refuses every call (not-set-up), naming each piece missing, before anything is read. A list whose header no Watchlist entry of the owner's names is refused (not-watched-list), before anything is read. Nothing is signed or published.",
@@ -77,7 +78,7 @@ module.exports = {
     description: "What each item got, the counts of each kind of result, and where a list call that stopped goes on",
     schema: {
       type: 'object',
-      required: ['source', 'list', 'dryRun', 'counts', 'items', 'next'],
+      required: ['source', 'list', 'dryRun', 'counts', 'items', 'next', 'crowded'],
       properties: {
         source: { type: 'string', enum: ['item', 'list'], description: 'item or list, the input given' },
         list: { type: 'string', nullable: true, description: "The watched DList's header address, for a list call; null for an item call" },
@@ -94,7 +95,17 @@ module.exports = {
           nullable: true,
           required: ['until'],
           properties: { until: { type: 'integer' } },
-          description: 'For a list call stopped by its item cap or its time: pass until to carry on. Null when it read everything, and for an item call',
+          description: "For a list call stopped by its item cap, its time, or a read this instance's relay didn't answer: pass until to carry on. Null when it read everything, and for an item call",
+        },
+        crowded: {
+          type: 'array',
+          nullable: true,
+          description: "For a list call, each second whose items one request could not read whole, even by kind; null for an item call",
+          items: {
+            type: 'object',
+            required: ['second', 'read', 'note'],
+            properties: { second: { type: 'integer' }, read: { type: 'integer', description: 'How many of its items were answered' }, note: { type: 'string' } },
+          },
         },
       },
     },
@@ -148,9 +159,8 @@ module.exports = {
     const blank = (ref, author) => ({ item: ref, author, outcome: 'skipped', reason: null, detail: null, path: null, tolerated: [], nameTaken: false, rank: null, element: null, externalSource: null, reused: false, change: null });
     const skip = (ref, author, reason, detail, extra = {}) => ({ ...blank(ref, author), reason, detail, ...extra });
 
-    /** The entries watching an item: the list's for a list call, else every entry its z tags name, each once. */
+    /** The entries watching an item: every entry its z tags name, each once, on an item call and a list call alike (Amendment 3.3). */
     const entriesFor = (e) => {
-      if (header !== null) return watch.get(header) || [];
       const out = [];
       for (const t of e.tags) if (t[0] === 'z' && watch.has(t[1])) for (const x of watch.get(t[1])) if (!out.some((y) => y.key === x.key)) out.push(x);
       return out;
@@ -162,7 +172,7 @@ module.exports = {
       if (!ITEM_KINDS.includes(e.kind)) return skip(ref, e.pubkey, 'not-found', `not-an-item: the event is kind ${e.kind}, not a list item (kind 9999 or 39999). Nothing changed.`);
       const entries = entriesFor(e);
       if (!entries.length) return skip(ref, e.pubkey, 'not-watched', "no-entry: none of the item's z tags is a header a Watchlist entry of this instance's own names. Nothing changed.");
-      if (entries.length > 1) return skip(ref, e.pubkey, 'not-watched', `watched-twice: the Watchlist entries ${entries.map((x) => `${quote(x.name)} (${x.key})`).join(' and ')} both watch it, and which concept it goes to isn't guessed. Nothing changed.`);
+      if (entries.length > 1) return skip(ref, e.pubkey, 'not-watched', `watched-twice: ${entries.length} of this instance's own Watchlist entries watch it, ${entries.map((x) => `${quote(x.name)} (${x.key}) through the header ${x.zTag}`).join(' and ')}, so which concept it goes to isn't guessed. Nothing changed.`);
       const entry = entries[0];
       const concept = entry.conceptTapestryKey ? await conceptOf(entry.conceptTapestryKey) : null;
       if (!concept) {
@@ -192,15 +202,16 @@ module.exports = {
     if (conn.error) throw new Error(`this instance's own relay, ${OWN_RELAY}, couldn't be reached: ${conn.error}`);
     const items = [];
     let next = null;
+    let crowded = null;
     try {
       if (source === 'item') items.push(await adoptAsked(conn, asked, judge, skip));
-      else next = await adoptList(conn, { header, until: Number.isInteger(inputs.until) ? inputs.until : null, decl }, judge, items);
+      else ({ next, crowded } = await adoptList(conn, { header, until: Number.isInteger(inputs.until) ? inputs.until : null, decl }, judge, items));
     } finally {
       conn.close();
     }
     const counts = { adopted: 0, skipped: 0, failed: 0 };
     for (const x of items) counts[x.outcome] += 1;
-    return { source, list: header, dryRun, counts, items, next };
+    return { source, list: header, dryRun, counts, items, next, crowded };
   },
 };
 
@@ -222,43 +233,83 @@ async function adoptAsked(conn, asked, judge, skip) {
 
 /**
  * A watched DList's items, newest first by until, in pages of PAGE, each address once at its newest version (Decision
- * 4). It stops between seconds once MAX_ITEMS items are answered or BUDGET_MS has passed → next ({ until }) or null.
+ * 4). A full page's oldest second is read again on its own, then split by kind, as import nostr reads one; a part still
+ * full is crowded: named in crowded, and the call goes on past it (Amendment 3.1). MAX_ITEMS and BUDGET_MS are checked
+ * before each item, an item answered already-adopted not counting toward MAX_ITEMS; a call stopped partway through a
+ * second answers that second as next.until (Amendment 3.2). → { next ({ until } or null), crowded }.
  */
 async function adoptList(conn, { header, until: from, decl }, judge, items) {
   const deadline = Date.now() + decl.BUDGET_MS;
-  const seen = new Set();
+  const base = { kinds: [...ITEM_KINDS], '#z': [header] };
+  const crowded = [];
   const done = new Set();
-  let until = from;
-  let readAny = false;
-  for (;;) {
-    const answer = await conn.request({ kinds: [...ITEM_KINDS], '#z': [header], limit: decl.PAGE, ...(until !== null ? { until } : {}) });
-    if (!answer.ok) {
-      if (!readAny) throw new Error(`this instance's own relay didn't answer the request for ${header}'s items: ${answer.error}`);
-      return until !== null ? { until } : null;
+  let counted = 0;
+  const spent = () => counted >= decl.MAX_ITEMS || Date.now() > deadline;
+  const usable = (list) => list.filter((e) => isObject(e) && typeof e.id === 'string' && Number.isSafeInteger(e.created_at));
+  /** The second `s` read again on its own, then by kind when that is full too → { events, crowd }, or null unanswered. */
+  const sweep = async (s, events) => {
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const read = async (extra) => {
+      const answer = await conn.request({ ...base, ...extra, since: s, until: s, limit: decl.PAGE });
+      if (!answer.ok) return null;
+      for (const e of usable(answer.events)) if (e.created_at === s && !byId.has(e.id)) byId.set(e.id, e);
+      return answer.events.length >= decl.PAGE;
+    };
+    const full = await read({});
+    if (full === null) return null;
+    let crowd = false;
+    if (full) {
+      for (const k of ITEM_KINDS) {
+        const f = await read({ kinds: [k] });
+        if (f === null) return null;
+        if (f) crowd = true;
+      }
     }
-    readAny = true;
-    const fresh = answer.events.filter((e) => isObject(e) && typeof e.id === 'string' && Number.isSafeInteger(e.created_at) && !seen.has(e.id));
-    if (!fresh.length) return null;
+    return { events: [...byId.values()], crowd };
+  };
+
+  let until = from;
+  let first = true;
+  for (;;) {
+    if (!first && spent()) return { next: { until }, crowded };
+    const answer = await conn.request({ ...base, limit: decl.PAGE, ...(until !== null ? { until } : {}) });
+    if (!answer.ok) {
+      if (first) throw new Error(`this instance's own relay didn't answer the request for ${header}'s items: ${answer.error}`);
+      return { next: { until }, crowded };
+    }
+    first = false;
+    const got = usable(answer.events);
+    if (!got.length) return { next: null, crowded };
     const full = answer.events.length >= decl.PAGE;
-    const seconds = [...new Set(fresh.map((e) => e.created_at))].sort((a, b) => b - a);
-    // A full page's oldest second may hold more than it answered: read again from it, unless it is the only one.
-    const held = full && seconds.length > 1 ? seconds[seconds.length - 1] : null;
+    const seconds = [...new Set(got.map((e) => e.created_at))].sort((a, b) => b - a);
+    const oldest = seconds[seconds.length - 1];
     for (const s of seconds) {
-      if (s === held) break;
-      if (items.length >= decl.MAX_ITEMS || Date.now() > deadline) return { until: s };
+      let list = got.filter((e) => e.created_at === s);
+      let crowd = false;
+      // A full page's oldest second may hold more than it answered: read it again on its own (Amendment 3.1).
+      if (full && s === oldest) {
+        if (spent()) return { next: { until: s }, crowded };
+        const swept = await sweep(s, list);
+        if (!swept) return { next: { until: s }, crowded };
+        ({ events: list, crowd } = swept);
+      }
+      const before = items.length;
       // The lower id first: on a tie it is the newer version (NIP-01).
-      for (const e of fresh.filter((x) => x.created_at === s).sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
-        seen.add(e.id);
+      for (const e of list.sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+        if (spent()) return { next: { until: s }, crowded };
         const why = L().checkEvent(e);
-        if (why) { items.push({ item: e.id, author: typeof e.pubkey === 'string' ? e.pubkey : null, outcome: 'skipped', reason: 'not-found', detail: `not-an-item: ${why}. Nothing changed.`, path: null, tolerated: [], nameTaken: false, rank: null, element: null, externalSource: null, reused: false, change: null }); continue; }
+        if (why) { counted += 1; items.push({ item: e.id, author: typeof e.pubkey === 'string' ? e.pubkey : null, outcome: 'skipped', reason: 'not-found', detail: `not-an-item: ${why}. Nothing changed.`, path: null, tolerated: [], nameTaken: false, rank: null, element: null, externalSource: null, reused: false, change: null }); continue; }
         const ref = L().keyOf(e).address || e.id;
         // An older version of an address answered in this call.
         if (done.has(ref)) continue;
         done.add(ref);
-        items.push(await judge(e));
+        const answered = await judge(e);
+        items.push(answered);
+        if (answered.reason !== 'already-adopted') counted += 1;
       }
+      if (crowd) crowded.push({ second: s, read: items.length - before, note: NARROWER });
     }
-    if (!full) return null;
-    until = held !== null ? held : seconds[seconds.length - 1] - 1;
+    if (!full) return { next: null, crowded };
+    until = oldest - 1;
   }
 }
