@@ -7,7 +7,8 @@
  * `extra` adds fields to the refusal's answer beside `error` and `code`: the rule a guard's refusal comes from
  * (`rule`), or the input it is about (`input`) (ADR graph-operations-foundation/0004 Decision 3); and, for a ref that
  * names more than one node, the `candidates` it names, a list, and whether there are `more` of them, true or false
- * (ADR graph-operations-first-slice/0009 Decision 5 and Amendment 1).
+ * (ADR graph-operations-first-slice/0009 Decision 5 and Amendment 1); and, for a node that is not the kind asked for,
+ * the `concepts` to ask for instead, a list of tapestryKeys (ADR graph-operations-first-slice/0065 Decision 5).
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input']);
@@ -22,6 +23,7 @@ class Refusal extends Error {
     for (const k of EXTRA_FIELDS) if (extra && typeof extra[k] === 'string') this.extra[k] = extra[k];
     if (extra && Array.isArray(extra.candidates)) this.extra.candidates = extra.candidates;
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
+    if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
   }
 }
 

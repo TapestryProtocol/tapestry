@@ -1,0 +1,500 @@
+'use strict';
+/**
+ * graph describe-concept — a concept's definition in one answer, and which fields its elements use (catalog §1; story
+ * graph-operations-first-slice #65; ADR graph-operations-first-slice/0065). A read: it opens no write transaction and
+ * writes nothing.
+ *
+ * It takes a ref (resolve.js's refOf, Decision 2) and answers one object, every list in it capped, each capped list
+ * saying so and naming the read that pages it (Decision 3). What is wrong with the concept comes back in `problems`;
+ * only a ref that names nothing, or more than one concept, or a node that is no concept header is refused (Decision 5).
+ * Each part is read by the module that already reads it for the operations (Decision 1):
+ *
+ *   the concept, its author   _concepts.js's rolesOf and headersByKey, as describeConcept answers one
+ *   its schema                _schemas.js's schemaOf, as the derive step and the rule element-fits-schema read it
+ *   its properties            _properties.js's tree, as the property writes read it (treeOf, planFor), with the marks
+ *                             (_fields.js's marksOf) and the enumerations (_enumerations.js's enumeratedFieldsOf)
+ *   its sets and what it is under  statements DC1 and DC2 below, one level each way
+ *   its elements              _walk.js's two statements, the ones graph list-elements runs (Decision 4)
+ *   fieldsUsed                the first SAMPLE elements of that page, each one's JSON as the writes read it
+ *                             (_memberships.js's nodesWithJson, keptIn and jsonFrom)
+ */
+
+const graph = require('../../graph');
+const R = require('../../reads');
+const RS = require('../../resolve');
+const { refusal } = require('../../refusal');
+const { types, countElements, pageOf } = require('./_walk');
+
+// The caps (Decision 3): the property writes' bound on a tree, and the bound the element writes put on a node's JSON.
+const MAX_PROPERTIES = require('./_properties').MAX_PROPERTIES;
+const MAX_SCHEMA = require('./_elements').MAX_JSON;
+const MAX_SETS = 50;
+const MAX_UNDER = 50;
+const MAX_FIRST = 10;
+const SAMPLE = 200;
+
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
+const count = (n) => Number(n).toLocaleString('en-US');
+const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: "A concept given as a tapestryKey that names no node of this graph, or names a change entry or an event's tag node" });
+const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept given as a tapestryKey that names a node which isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal names the concepts whose class thread reaches it, to ask for instead" });
+
+/** The reports, each { code, message } in the answer's problems: what is wrong with the concept, which a describe still answers. */
+const PROBLEMS = Object.freeze({
+  'no-schema': 'no JSON schema node, more than one, or one whose JSON can\'t be read or isn\'t a schema: schema.problem says which',
+  'not-wrapped': "a schema whose top level isn't the concept's key alone, so its fields can't be told from its sections",
+  'no-superset': 'no superset, or more than one: superset, sets and under are read from the first',
+  'no-primary-property': 'no primary property, or more than one: properties is null',
+  'tangled-tree': 'a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties',
+  'tree-behind-schema': "the property tree and the schema differ (treeInLine false): the next property write brings the tree in line",
+  'missing-core-node': 'one of the eight core nodes is missing: concept.nodes holds null for it',
+  'unreadable-elements': "sampled elements whose JSON can't be read: fieldsUsed.unreadable counts them",
+  'schema-too-large': `a schema document over ${count(MAX_SCHEMA)} characters: schema.document is null`,
+  'properties-cut': `more than ${count(MAX_PROPERTIES)} properties: the first ${count(MAX_PROPERTIES)}, in path order, are listed`,
+});
+
+const FACTS = R.NODE;
+const KINDED = (extra, required) => ({
+  type: 'object',
+  required: [...FACTS.required, 'kind', ...required],
+  properties: { ...FACTS.properties, kind: { type: 'string', enum: ['concept', 'superset', 'set', 'node'], description: 'A concept header, a superset, a set (each with an address), or another node' }, ...extra },
+});
+const CONCEPT_REF = { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } };
+
+const PROPERTY = {
+  type: 'object',
+  required: ['property', 'name', 'path', 'type', 'required', 'description', 'marked', 'enumerates'],
+  properties: {
+    property: { type: 'string', description: "The property node's tapestryKey" },
+    name: { type: 'string', description: 'Its key: the field it is under its parent' },
+    path: { type: 'array', items: { type: 'string' }, description: "The keys from the concept's section down to it, such as ['address', 'city']" },
+    type: { type: 'string', nullable: true, description: 'Its type, or the first type other than null of a list of them' },
+    required: { type: 'boolean', description: 'Whether its parent requires it' },
+    description: { type: 'string', nullable: true, description: 'Its description, or null' },
+    marked: { type: 'string', nullable: true, description: "The node property each element carries for it, <key>_<field> such as dog_breed, when it is marked (graph mark-field); null otherwise" },
+    enumerates: {
+      type: 'object',
+      nullable: true,
+      required: ['superset', 'concept'],
+      description: "Where its values come from (graph enumerate): the superset or set linked to it, and that superset's concept (null for a set); null when it is not enumerated",
+      properties: { superset: { type: 'string' }, concept: { type: 'string', nullable: true } },
+    },
+  },
+};
+
+module.exports = {
+  group: 'graph',
+  name: 'describe-concept',
+  kind: 'read',
+  access: 'owner-and-admins',
+  summary: "A concept's definition in one answer: its schema, properties, sets and elements, and which fields its elements use",
+  description: [
+    "Describes one concept (`concept`): its tapestryKey, or a ref graph resolve reads (a name, a slug or an address). A name two concepts share is refused ambiguous-ref with the candidates; pass the tapestryKey of the one meant. Nothing guesses.",
+    `The answer holds: the concept (its names, slug, key, description and core nodes), whose it is and whether it is firmware's; its JSON schema, as the schema check reads it; its properties, up to ${count(MAX_PROPERTIES)} in path order, each with its type, whether it is required, its mark and where its values come from; whether the property tree is in line with the schema; its superset, the sets directly under it (${MAX_SETS} listed, by tapestryKey, each with its own element count) and the supersets and sets it is directly under (${MAX_UNDER} listed); its elements, counted exactly across the whole class thread from the point of view, with the first ${MAX_FIRST}; and fieldsUsed: which fields the first ${SAMPLE} elements by tapestryKey hold under the concept's key, against what the schema declares, and which other sections they carry.`,
+    "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`), as graph list-elements reads one. The point of view decides which elements count; the concept, its sets and its properties are answered whoever wrote them.",
+    `A broken concept is still described: what is wrong comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
+    'graph list-elements pages every element; graph walk goes further down the sets; graph list-misfits judges each element against the schema.',
+  ].join('\n\n'),
+  inputs: {
+    concept: { ...RS.refInput("The concept: its header's tapestryKey, or a name, slug or address that names one concept"), required: true },
+    pov: R.POV_INPUT,
+  },
+  result: {
+    description: 'The concept, its schema, properties, sets, elements and the fields its elements use, with what is wrong with it in problems',
+    schema: {
+      type: 'object',
+      required: ['concept', 'author', 'own', 'firmware', 'pov', 'schema', 'properties', 'treeInLine', 'superset', 'sets', 'under', 'elements', 'fieldsUsed', 'problems'],
+      properties: {
+        concept: require('./_concepts').CONCEPT,
+        author: { type: 'string', nullable: true, description: "Its header's author, a hex pubkey; null when it records none" },
+        own: { type: 'boolean', description: "Whether it is the instance's own: its header's author is the instance's assistant or its owner, or it records none" },
+        firmware: { type: 'boolean', description: 'Whether it is a firmware concept, which a firmware reinstall rebuilds from its definition' },
+        pov: R.POV,
+        schema: {
+          type: 'object',
+          required: ['node', 'document', 'problem'],
+          properties: {
+            node: { type: 'string', nullable: true, description: "The JSON schema node's tapestryKey; null when there isn't exactly one" },
+            document: { type: 'object', nullable: true, description: `The schema, as the schema check reads it; null when it can't be read or is over ${count(MAX_SCHEMA)} characters` },
+            problem: { type: 'string', nullable: true, description: "Why there is no document, in words; null when there is one" },
+          },
+        },
+        properties: { type: 'array', nullable: true, items: PROPERTY, description: `The property tree under the primary property, in path order (each parent before what is under it), up to ${count(MAX_PROPERTIES)}; null with no primary property, or more than one` },
+        treeInLine: { type: 'boolean', nullable: true, description: "Whether the property tree says what the schema says: false when they differ, so the next property write brings the tree in line; null when they can't be compared (no tree, or a schema that isn't wrapped or can't be read)" },
+        superset: { ...FACTS, nullable: true, description: "Its superset, as the read conventions answer a node; null when it has none" },
+        sets: {
+          type: 'object',
+          required: ['count', 'listed', 'more'],
+          description: 'The sets and supersets directly under its superset',
+          properties: {
+            count: { type: 'integer', minimum: 0, description: 'How many there are' },
+            listed: { type: 'array', items: KINDED({ concept: { ...CONCEPT_REF, nullable: true, description: "For another concept's superset under this one, that concept; else null" }, links: { type: 'integer', minimum: 0, description: 'How many elements hang directly under it (its HAS_ELEMENT relationships), whoever wrote them' } }, ['concept', 'links']), description: `The first ${MAX_SETS} by tapestryKey` },
+            more: { type: 'boolean', description: 'Whether there are more than are listed: graph walk from the superset lists them all' },
+          },
+        },
+        under: {
+          type: 'object',
+          required: ['count', 'listed', 'more'],
+          description: 'The supersets and sets its superset is directly under',
+          properties: {
+            count: { type: 'integer', minimum: 0 },
+            listed: { type: 'array', items: KINDED({ concepts: { type: 'array', items: CONCEPT_REF, description: 'The concepts whose class thread reaches it' } }, ['concepts']), description: `The first ${MAX_UNDER} by tapestryKey` },
+            more: { type: 'boolean', description: "Whether there are more than are listed: graph list-relationships of the superset, direction in, lists them all" },
+          },
+        },
+        elements: {
+          type: 'object',
+          required: ['kept', 'leftOut', 'first', 'more'],
+          description: 'Its elements, across its whole class thread, each once, from the point of view: the count graph list-elements gives',
+          properties: {
+            kept: { type: 'integer', minimum: 0, description: 'How many the point of view keeps' },
+            leftOut: { type: 'integer', minimum: 0, description: 'How many it leaves out' },
+            first: { type: 'array', items: FACTS, description: `The first ${MAX_FIRST} it keeps, by tapestryKey` },
+            more: { type: 'boolean', description: 'Whether it keeps more than are listed: graph list-elements pages them all' },
+          },
+        },
+        fieldsUsed: {
+          type: 'object',
+          required: ['sampled', 'complete', 'unreadable', 'noJson', 'withSection', 'fields', 'sections'],
+          description: `What the first ${SAMPLE} elements the point of view keeps, by tapestryKey, hold: each one's JSON as the writes read it, with this instance's sections kept beside another author's letter laid over`,
+          properties: {
+            sampled: { type: 'integer', minimum: 0, description: `How many elements were read, at most ${SAMPLE}` },
+            complete: { type: 'boolean', description: 'Whether they are every element the point of view keeps' },
+            unreadable: { type: 'integer', minimum: 0, description: "How many of them have JSON that can't be read" },
+            noJson: { type: 'integer', minimum: 0, description: 'How many have no json tag and no section kept beside them' },
+            withSection: { type: 'integer', minimum: 0, description: "How many hold an object under the concept's key" },
+            fields: {
+              type: 'array',
+              description: "Each field found under the concept's key, and each the schema declares, by name",
+              items: {
+                type: 'object',
+                required: ['field', 'count', 'declared', 'marked'],
+                properties: {
+                  field: { type: 'string' },
+                  count: { type: 'integer', minimum: 0, description: 'How many sampled elements hold it' },
+                  declared: { type: 'boolean', description: "Whether the schema declares it (the property tree's, when the schema can't be read)" },
+                  marked: { type: 'string', nullable: true, description: 'The node property its mark copies it to, or null' },
+                },
+              },
+            },
+            sections: {
+              type: 'array',
+              description: "Each other top-level key the sampled elements carry, such as word, graphContext or another concept's key, by name",
+              items: { type: 'object', required: ['section', 'count'], properties: { section: { type: 'string' }, count: { type: 'integer', minimum: 0 } } },
+            },
+          },
+        },
+        problems: {
+          type: 'array',
+          description: "What is wrong with the concept, each with its code and words; empty when nothing is",
+          items: { type: 'object', required: ['code', 'message'], properties: { code: { type: 'string', enum: Object.keys(PROBLEMS) }, message: { type: 'string' } } },
+        },
+      },
+    },
+  },
+  refusals: [RS.BAD_REF, RS.UNKNOWN_REF, RS.AMBIGUOUS_REF, UNKNOWN_CONCEPT, NOT_A_CONCEPT, R.UNKNOWN_POV],
+  // The caps, read through the declaration at each call, so a suite can shrink them.
+  MAX_PROPERTIES,
+  MAX_SETS,
+  MAX_UNDER,
+  MAX_FIRST,
+  SAMPLE,
+  MAX_SCHEMA,
+
+  async run(inputs) {
+    const D = module.exports;
+    const read = (cypher, params) => graph.read(cypher, params);
+    const pov = await R.resolvePov(read, inputs.pov);
+    const key = await RS.refOf(read, {
+      input: 'concept',
+      ref: inputs.concept,
+      kind: 'concept',
+      pov,
+      absent: (k) => refusal(UNKNOWN_CONCEPT.code, `No node of this graph has the tapestryKey ${k}, which concept names (a change entry or an event's tag node is none). Pass a concept header's tapestryKey, or a name, slug or address that names one concept; graph resolve lists what a ref names.`, { input: 'concept' }),
+    });
+    await requireHeader(read, key);
+    return describe(read, key, pov, D);
+  },
+};
+
+// ── the concept (Decision 5) ──
+
+/** The node keyed `key` is a concept header, else not-a-concept, naming the concepts to ask for when it is a set. */
+async function requireHeader(read, key) {
+  const [n] = await read(
+    `MATCH (n:TapestryNode {tapestryKey: $key})
+     WHERE NOT n:GraphChange
+     RETURN n.tapestryKey AS key, coalesce(n.tapestryValue, n.name) AS name, n.uuid AS address, n:ConceptHeader OR n:ListHeader AS isHeader,
+            n:Superset AS isSuperset, n:Set AS isSet`,
+    { key },
+  );
+  if (!n) throw refusal(UNKNOWN_CONCEPT.code, `No node of this graph has the tapestryKey ${key}, which concept names.`, { input: 'concept' });
+  if (n.isHeader) return;
+  const kind = RS.kindOf(n);
+  const what = n.name ? `${key} ("${n.name}")` : key;
+  if (kind === 'superset' || kind === 'set') {
+    const EL = require('./_elements');
+    const K = require('./_concepts');
+    const reaching = await EL.conceptsReaching(read, key);
+    const headers = await K.headersByKey(read, reaching.map((c) => c.concept));
+    const named = headers.map((h) => `${h.key}${h.names.singular ? ` ("${h.names.singular}")` : ''}`).sort();
+    throw refusal(NOT_A_CONCEPT.code, `${what} is a ${kind}, not a concept header: graph describe-concept describes a concept.${named.length ? ` The concepts whose class thread reaches it: ${named.join(', ')}; pass one as concept.` : ' No concept\'s class thread reaches it.'}`, { input: 'concept', concepts: named.length ? reaching.map((c) => c.concept).sort() : [] });
+  }
+  throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept. graph list-relationships and graph history read any other node.`, { input: 'concept', concepts: [] });
+}
+
+// ── the answer ──
+
+/** The whole answer for the concept header keyed `key`, from the point of view `pov`, with the caps of `D`. */
+async function describe(read, key, pov, D) {
+  const K = require('./_concepts');
+  const problems = [];
+  const report = (code, message) => problems.push({ code, message });
+
+  // The concept, and whose it is.
+  const roles = await K.rolesOf(read, key);
+  const [h] = await K.headersByKey(read, [key]);
+  if (!roles || !h) throw refusal(UNKNOWN_CONCEPT.code, `No concept header has the tapestryKey ${key}; it went while it was read.`, { input: 'concept' });
+  const concept = K.answerOf(h, roles.nodes);
+  const label = `${h.names.singular || 'The concept'} (${h.uuid || key})`;
+  const author = typeof h.author === 'string' && h.author ? h.author : null;
+  const missing = K.ROLES.filter((r) => roles.nodes[r] === null);
+  if (missing.length) report('missing-core-node', `${label} lacks ${missing.length === 1 ? 'its core node' : `${missing.length} of its core nodes`}: ${missing.join(', ')}.`);
+  const supersets = roles.supersets || [];
+  if (supersets.length !== 1) {
+    report('no-superset', supersets.length
+      ? `${label} has ${supersets.length} supersets (${supersets.join(', ')}), where a concept has one: superset, sets and under are read from the first, and its elements are counted through each.`
+      : `${label} has no superset, so no class thread: it has no sets and no elements.`);
+  }
+
+  // Its schema, its properties and its fields, with each mark (_fields.js's marksOf) read once.
+  const marks = await require('./_fields').marksOf(read, { concept: key });
+  const schema = await schemaPart(read, key, label, h.oKey, report, D);
+  const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D);
+
+  // Its superset, its sets and what it is under.
+  const T = types();
+  const superset = roles.nodes.superset ? await nodeFacts(read, roles.nodes.superset, pov) : null;
+  const sets = superset ? await setsPart(read, superset.tapestryKey, pov, D) : { count: 0, listed: [], more: false };
+  const under = superset ? await underPart(read, superset.tapestryKey, pov, D) : { count: 0, listed: [], more: false };
+
+  // Its elements: the count and the page graph list-elements reads (Decision 4).
+  const walk = { fromConcept: true, direct: false };
+  const params = { key, ...R.trustParams(pov) };
+  const { seen, kept } = await countElements(read, T, walk, params);
+  const sample = supersets.length ? await read(pageOf(T, walk, D.SAMPLE), { ...params, after: null }) : [];
+  const first = sample.slice(0, D.MAX_FIRST).map((r) => R.nodeOf(r, pov.own));
+  const fieldsUsed = await fieldsPart(read, h.oKey, sample, kept, schema, tree, marks, report);
+
+  return {
+    concept,
+    author,
+    own: author === null || pov.own.includes(author),
+    firmware: K.isFirmware(h.uuid),
+    pov: { name: pov.name, observer: pov.observer, cutoff: pov.cutoff, scored: pov.scored },
+    schema: { node: schema.node, document: schema.document, problem: schema.problem },
+    properties: tree.properties,
+    treeInLine: tree.inLine,
+    superset,
+    sets,
+    under,
+    elements: { kept, leftOut: Math.max(0, seen - kept), first, more: kept > first.length },
+    fieldsUsed,
+    problems,
+  };
+}
+
+/** The schema, as _schemas.js's schemaOf reads it → { node, document, problem, wrappedSection }. */
+async function schemaPart(read, key, label, oKey, report, D) {
+  const X = require('./_schemas');
+  const P = require('./_properties');
+  const s = await X.schemaOf(read, key);
+  if (!s.schema) {
+    const problem = s.problem || "its JSON schema can't be read";
+    report('no-schema', `${problem}.`);
+    return { node: s.nodes && s.nodes.length === 1 ? s.nodes[0].tapestryKey : null, document: null, problem, section: null };
+  }
+  const size = JSON.stringify(s.schema).length;
+  const wrapped = P.schemaProblem(s.schema, oKey);
+  let section = null;
+  if (wrapped && wrapped.code === 'not-wrapped') report('not-wrapped', `${label}'s JSON schema isn't wrapped: ${wrapped.message}. Its fields can't be told from its sections.`);
+  else if (oKey && isObject(s.schema.properties) && isObject(s.schema.properties[oKey])) section = s.schema.properties[oKey];
+  if (size > D.MAX_SCHEMA) {
+    const problem = `${label}'s JSON schema is ${count(size)} characters, over the ${count(D.MAX_SCHEMA)} a describe answers`;
+    report('schema-too-large', `${problem}.`);
+    return { node: s.node, document: null, problem, section };
+  }
+  return { node: s.node, document: s.schema, problem: null, section };
+}
+
+/** The property tree, as the property writes read it → { properties, inLine, recs: the tree or null }. */
+async function propertiesPart(read, key, label, oKey, schema, marked, report, D) {
+  const K = require('./_concepts');
+  const P = require('./_properties');
+  const EN = require('./_enumerations');
+  const { PRIMARY } = K.rel();
+  const pps = [...new Set((await read(P.PRIMARY_PROPERTIES(PRIMARY), { key })).map((r) => r.key).filter((k) => typeof k === 'string'))].sort(byKey);
+  if (pps.length !== 1) {
+    report('no-primary-property', `${label} has ${pps.length ? `${pps.length} primary properties (${pps.join(', ')})` : 'no primary property'}, where its fields' property nodes hang under one: properties is null.`);
+    return { properties: null, inLine: null, tree: null };
+  }
+  const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '' });
+  for (const { rec, why } of tree.tangled) report('tangled-tree', `${label}'s property tree isn't a tree: ${P.labelOfRec(rec)} ${why}. It is left out of properties, with what hangs under it.`);
+  const recs = P.below(tree);
+  if (recs.length > D.MAX_PROPERTIES) report('properties-cut', `${label} has ${count(recs.length)} properties, more than the ${count(D.MAX_PROPERTIES)} a describe answers: the first ${count(D.MAX_PROPERTIES)}, in path order, are listed.`);
+  const marks = new Map(marked.map((m) => [m.node, m.property]));
+  const enums = new Map();
+  for (const e of await EN.enumeratedFieldsOf(read, key)) {
+    if (!enums.has(e.property)) enums.set(e.property, new Map());
+    enums.get(e.property).set(e.superset, e.source);
+  }
+  const properties = recs.slice(0, D.MAX_PROPERTIES).map((rec) => {
+    const old = isObject(rec.json) && isObject(rec.json.property) ? rec.json.property : {};
+    const descTag = (rec.tags || []).find((t) => t.type === 'description');
+    const description = isObject(rec.piece) ? (typeof rec.piece.description === 'string' ? rec.piece.description : null)
+      : (typeof old.description === 'string' ? old.description : descTag && typeof descTag.value === 'string' ? descTag.value : null);
+    const t = isObject(rec.piece) ? P.viewType(rec.piece) : P.viewType({ type: P.typeOfRec(rec) });
+    const linked = enums.get(rec.key);
+    return {
+      property: rec.key,
+      name: rec.field,
+      path: P.pathOf(tree, rec),
+      type: typeof t === 'string' ? t : null,
+      required: P.requiredIn(tree, rec),
+      description,
+      marked: marks.get(rec.key) || null,
+      // A property has one source (graph enumerate refuses a second); were there more, the first by key is given.
+      enumerates: linked ? [...linked.entries()].sort(([a], [b]) => byKey(a, b)).map(([superset, source]) => ({ superset, concept: source || null }))[0] : null,
+    };
+  });
+  let inLine = null;
+  if (schema.section && !tree.tangled.length) {
+    const plan = P.planFor(tree, schema.section);
+    inLine = !(plan.added.length || plan.changed.length || plan.removed.length || plan.rootChanged);
+    if (!inLine) {
+      const named = [...plan.added.map((x) => `${x.path.join('.')} has no node`), ...plan.changed.map((x) => `${x.path.join('.')} differs`), ...plan.removed.map((x) => `${x.path.join('.')} isn't in the schema`)];
+      report('tree-behind-schema', `${label}'s property tree doesn't say what its schema says${named.length ? `: ${named.slice(0, 10).join('; ')}${named.length > 10 ? `; and ${named.length - 10} more` : ''}` : ': its primary property holds another definition of the section'}. The next property write (graph add-property, update-property, remove-property or set-schema) brings the tree in line.`);
+    }
+  }
+  return { properties, inLine, tree };
+}
+
+/** A node's five facts, by its tapestryKey; null when it went. */
+async function nodeFacts(read, key, pov) {
+  const [r] = await read(`MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN ${R.nodeColumns('n')}`, { key });
+  return r ? R.nodeOf(r, pov.own) : null;
+}
+
+/** DC1: the sets and supersets directly under the superset keyed `superset`, counted, the first MAX_SETS listed. */
+async function setsPart(read, superset, pov, D) {
+  const K = require('./_concepts');
+  const { PROP, TERM, INIT } = K.rel();
+  const match = `MATCH (sup:TapestryNode {tapestryKey: $key})-[:${PROP}]->(s:TapestryNode)
+     WHERE NOT s:GraphChange AND s.tapestryKey IS NOT NULL AND s.tapestryKey <> '{}'`;
+  const [c] = await read(`${match}
+     RETURN count(DISTINCT s) AS n`, { key: superset });
+  const n = c ? asCount(c.n) : 0;
+  const rows = n ? await read(`${match}
+     WITH DISTINCT s
+     ORDER BY s.tapestryKey
+     LIMIT ${D.MAX_SETS}
+     RETURN ${R.nodeColumns('s')}, s:Superset AS isSuperset, s:Set AS isSet, COUNT { MATCH (s)-[:${TERM}]->() } AS links
+     ORDER BY tapestryKey`, { key: superset }) : [];
+  const keys = rows.map((r) => r.tapestryKey);
+  const conceptOf = new Map();
+  if (rows.some((r) => r.isSuperset === true)) {
+    const heads = await read(
+      `MATCH (h:TapestryNode)-[:${INIT}]->(s:TapestryNode)
+       WHERE s.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader)
+       RETURN s.tapestryKey AS holder, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name
+       ORDER BY concept`,
+      { keys },
+    );
+    for (const x of heads) if (typeof x.holder === 'string' && typeof x.concept === 'string' && !conceptOf.has(x.holder)) conceptOf.set(x.holder, { tapestryKey: x.concept, name: typeof x.name === 'string' && x.name ? x.name : null });
+  }
+  return {
+    count: n,
+    listed: rows.map((r) => ({ ...R.nodeOf(r, pov.own), kind: RS.kindOf(r), concept: conceptOf.get(r.tapestryKey) || null, links: asCount(r.links) })),
+    more: n > rows.length,
+  };
+}
+
+/** DC2: the supersets and sets the superset keyed `superset` is directly under, each with the concepts reaching it. */
+async function underPart(read, superset, pov, D) {
+  const K = require('./_concepts');
+  const EL = require('./_elements');
+  const { PROP } = K.rel();
+  const match = `MATCH (sup:TapestryNode {tapestryKey: $key})<-[:${PROP}]-(u:TapestryNode)
+     WHERE NOT u:GraphChange AND u.tapestryKey IS NOT NULL AND u.tapestryKey <> '{}'`;
+  const [c] = await read(`${match}
+     RETURN count(DISTINCT u) AS n`, { key: superset });
+  const n = c ? asCount(c.n) : 0;
+  const rows = n ? await read(`${match}
+     WITH DISTINCT u
+     ORDER BY u.tapestryKey
+     LIMIT ${D.MAX_UNDER}
+     RETURN ${R.nodeColumns('u')}, u:ConceptHeader OR u:ListHeader AS isHeader, u:Superset AS isSuperset, u:Set AS isSet
+     ORDER BY tapestryKey`, { key: superset }) : [];
+  const reaching = new Map();
+  for (const r of rows) reaching.set(r.tapestryKey, (await EL.conceptsReaching(read, r.tapestryKey)).map((x) => x.concept));
+  const names = new Map((await K.headersByKey(read, [...new Set([...reaching.values()].flat())])).map((x) => [x.key, x.names.singular || x.name || null]));
+  return {
+    count: n,
+    listed: rows.map((r) => ({
+      ...R.nodeOf(r, pov.own),
+      kind: RS.kindOf(r),
+      concepts: [...new Set(reaching.get(r.tapestryKey))].sort(byKey).map((k) => ({ tapestryKey: k, name: names.get(k) || null })),
+    })),
+    more: n > rows.length,
+  };
+}
+
+/** fieldsUsed, from the sampled elements' JSON, against the schema's top-level fields (the tree's when it has none). */
+async function fieldsPart(read, oKey, sample, kept, schema, tree, marked, report) {
+  const M = require('./_memberships');
+  const counts = new Map();
+  const sections = new Map();
+  let unreadable = 0;
+  let noJson = 0;
+  let withSection = 0;
+  const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  const nodes = sample.length ? await M.nodesWithJson(read, sample.map((r) => r.tapestryKey)) : new Map();
+  for (const r of sample) {
+    const got = nodes.get(r.tapestryKey);
+    if (!got) continue;
+    let json;
+    try {
+      json = M.jsonFrom(got.facts, got.row, got.tags, M.keptIn(got.facts), { letter: true });
+    } catch (e) {
+      if (!e || e.code !== M.UNREADABLE_JSON.code) throw e;
+      unreadable += 1;
+      continue;
+    }
+    if (!json.jsonTags.length && !Object.keys(json.own).length) { noJson += 1; continue; }
+    for (const [k, v] of Object.entries(json.view)) {
+      if (oKey && k === oKey && isObject(v)) {
+        withSection += 1;
+        for (const f of Object.keys(v)) bump(counts, f);
+      } else if (!(oKey && k === oKey)) bump(sections, k);
+    }
+  }
+  if (unreadable) report('unreadable-elements', `${unreadable} of the ${sample.length} elements sampled have JSON that can't be read, so what they hold isn't counted: graph list-misfits names each, with why.`);
+  const declared = schema.section && isObject(schema.section.properties) ? Object.keys(schema.section.properties)
+    : tree && tree.tree ? require('./_properties').childrenOf(tree.tree, tree.tree.root).map((r) => r.field) : [];
+  const marks = new Map(marked.map((m) => [m.field, m.property]));
+  const names = [...new Set([...declared, ...counts.keys()])].sort(byKey);
+  return {
+    sampled: sample.length,
+    complete: sample.length >= kept,
+    unreadable,
+    noJson,
+    withSection,
+    fields: names.map((f) => ({ field: f, count: counts.get(f) || 0, declared: declared.includes(f), marked: marks.get(f) || null })),
+    sections: [...sections.keys()].sort(byKey).map((s) => ({ section: s, count: sections.get(s) })),
+  };
+}
+
+// For a suite: the reports and their words.
+module.exports.PROBLEMS = PROBLEMS;

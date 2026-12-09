@@ -24,7 +24,7 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { WALK } = require('../rules/_rules');
 const { KEY_PATTERN } = require('./_nodes');
-const { types, walkOf } = require('./_walk');
+const { types, pageOf } = require('./_walk');
 
 const RULE7 = 'element-fits-schema';
 const RULE10 = 'enumerated-value-allowed';
@@ -152,17 +152,7 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
     }
     // The read's size is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
     const size = Math.max(1, Math.min(bounds.read, bounds.items - handled));
-    const rows = await read(
-      `${walkOf(T, { fromConcept: true, direct: false })}
-       WITH DISTINCT e
-       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
-       ${R.trust('e')}
-       WHERE counts
-       RETURN ${R.nodeColumns('e')}
-       ORDER BY tapestryKey
-       LIMIT ${size}`,
-      { ...params, after },
-    );
+    const rows = await read(pageOf(T, { fromConcept: true, direct: false }, size), { ...params, after });
     const judgedRows = rows.length ? await judgeChunk(read, concept, rows) : [];
     for (const x of judgedRows) {
       const named = !x.gone && x.outcome !== null;

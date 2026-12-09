@@ -216,18 +216,12 @@ async function relaysOf(list) {
   return [...new Set(urls.map(({ u }) => normalizeRelay(u)))];
 }
 
-/** The node a ref names (resolve.js's resolveOne, from the owner's point of view), refused unknown-ref when none has a key. */
+/**
+ * The node a ref names: resolve.js's refOf, from the owner's point of view, read only for a ref that needs it; refused
+ * unknown-ref when no node has the key, its words ending as every refusal of this call's does.
+ */
 async function refOf(read, input, ref) {
-  const { resolveOne, readingsOf } = require('../../resolve');
-  const R = require('../../reads');
-  // A tapestryKey is used as given, so the point of view is read only for a ref that needs it.
-  const pov = readingsOf(ref, input).family === 'key' ? { name: 'owner', own: R.ownKeys() } : await R.resolvePov(read, 'owner');
-  const key = await resolveOne(read, { input, ref, kind: 'node', pov });
-  const rows = await read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange AND NOT n:NostrEventTag RETURN n.tapestryKey AS key LIMIT 1', { key });
-  if (!rows.length) {
-    throw refusal(UNKNOWN_REF.code, `The ${input} ${quote(String(ref).trim())} names no node of this graph: no node has that tapestryKey. Pass a node's tapestryKey, or a name, slug or address that names one node; graph resolve lists what a ref names. Nothing was signed or sent.`, { input });
-  }
-  return key;
+  return require('../../resolve').refOf(read, { input, ref, tail: ' Nothing was signed or sent.' });
 }
 
 /** The assistant's key: { sk, pubkey }, or the refusal no-assistant-key (Decision 1). */
