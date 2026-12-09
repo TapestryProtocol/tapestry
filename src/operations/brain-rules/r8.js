@@ -22,7 +22,7 @@ const NAME = 'r8';
 /** The way on of each finding: what each form of lifecycle seed-firmware puts back (ADR graph-operations-first-slice/0064). */
 const WAY_ON = Object.freeze({
   'no-concept': "If the relationship type concept's header is gone, a plain run of lifecycle seed-firmware makes it again with its links.",
-  'not-an-instance': "The relationship type concept holds class thread propagation, the type IS_A_SUPERSET_OF, in its set class threads. If that node is gone, a plain run of lifecycle seed-firmware makes it again. If it was edited since the install, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is. If its membership was taken out since, lifecycle seed-firmware --takeAll puts it back.",
+  'not-an-instance': "The relationship type concept holds class thread propagation, the type IS_A_SUPERSET_OF, in its set class threads. If that node is gone, a plain run of lifecycle seed-firmware makes it again. If it was edited since the install, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is. If its membership was taken out since, lifecycle seed-firmware --takeAll (it also rewrites every firmware node edited since) puts it back.",
 });
 
 /** ρ and its instances, read as R2 reads them (ADR graph-operations-first-slice/0058 Decision 1). */

@@ -2240,14 +2240,14 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   texts.push(check('r5', 'many-supersets', many.header, [/graph remove-relationship refuses a class-thread link/, /graph delete-concept/], [/seed-firmware/]));
   assert(/end at 2 nodes/.test(by.get(`r5|many-supersets|${many.header.props.tapestryKey}`).message), 'many-supersets counts them');
   texts.push(check('r5', 'superset-not-in-superset-concept', outOwn, [/made-elsewhere/, /graph create-concept/], [/seed-firmware/]));
-  texts.push(seen('r5 superset-not-in-superset-concept firmware', check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /--takeAll puts it back, where a plain run leaves it out/, /2026-12-08-install-leaves-supersets-outside-sigma/, /no run of lifecycle seed-firmware puts those there/, /change to the install/], [/nine/, /doesn't put it there/, /makes the memberships the install makes/])));
+  texts.push(seen('r5 superset-not-in-superset-concept firmware', check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back, where a plain run leaves it out/, /No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since that ends at it/, /2026-12-08-install-leaves-supersets-outside-sigma/, /no run of lifecycle seed-firmware puts those there/, /change to the install/], [/nine/, /doesn't put it there/, /makes the memberships the install makes/])));
   assert(by.get(`r5|superset-not-in-superset-concept|${outOwn.props.tapestryKey}`).message.includes(SIGMA), 'R5\'s message names σ\'s address');
   texts.push(check('r5', 'not-a-set', setLabelled, [/graph link-set/, /graph delete-set/], [/remove-from-concept/]));
   texts.push(check('r5', 'not-a-set', plainMember, [/No graph operation takes it out/, /graph remove-from-concept refuses it \(made-elsewhere\)/], [/graph link-set puts it/, /Take it out/]));
   texts.push(check('r5', 'not-a-set', theirMember, [/another author's/], [/link-set/, /remove-from-concept/]));
-  texts.push(seen('r5 no-superset firmware', check('r5', 'no-superset', fwNoSup, [/firmware's own concepts/, /--takeAll puts it back, where a plain run leaves it out/, /if its superset is gone, a plain run makes it again/], [/no-superset\)/, /another author's/])));
+  texts.push(seen('r5 no-superset firmware', check('r5', 'no-superset', fwNoSup, [/firmware's own concepts/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back, where a plain run leaves it out/, /if its superset is gone, a plain run makes it again/, /No run of lifecycle seed-firmware takes it out of the concept for concepts if it was put there since/], [/no-superset\)/, /another author's/])));
   texts.push(seen('r5 many-supersets firmware', check('r5', 'many-supersets', fwMany.header, [/firmware's own concepts/, /No run of lifecycle seed-firmware takes out an IS_THE_CONCEPT_FOR link added since/], [/puts it back/, /delete-concept/])));
-  texts.push(seen('r5 not-a-set firmware', check('r5', 'not-a-set', fwMember, [/firmware's own nodes/, /--takeAll puts it back, where a plain run leaves it out/, /No run of lifecycle seed-firmware takes it out of the superset concept/], [/link-set/, /another author's/])));
+  texts.push(seen('r5 not-a-set firmware', check('r5', 'not-a-set', fwMember, [/firmware's own nodes/, /a plain run of lifecycle seed-firmware puts it back only when the node at its other end is gone too/, /--takeAll \(it also rewrites every firmware node edited since\) puts it back either way/, /No run of lifecycle seed-firmware takes it out of the superset concept/], [/link-set/, /another author's/, /where a plain run leaves it out/])));
   texts.push(seen('r6 firmware', check('r6', 'not-a-set', fwHolder, [/firmware's own/, /lifecycle seed-firmware/], [/another author's/])));
   texts.push(check('r6', 'not-a-set', theirHolder, [/another author's/, /graph delete-node leaves/], [/seed-firmware/]));
   texts.push(check('r6', 'not-a-set', setHolder, [/graph link-set/], [/seed-firmware/, /holds-elements/]));
@@ -3386,7 +3386,11 @@ test('CB65: tapestry-link-names-a-node\'s reads stay bounded: no link, no lookup
  */
 const PLAIN_MAKES = /[Aa] plain run (of lifecycle seed-firmware )?makes (it|the relationship type concept's header)[^.;]* again/;
 const TAKE = /lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is|comes back as its file says with --take naming it, where a plain run keeps it as it is/;
-const TAKE_ALL = /lifecycle seed-firmware (with )?--takeAll (puts|does)|comes back with --takeAll/;
+/** What --takeAll does beside the case, said the same way after each --takeAll a text sends the owner to (review 64, finding 1). */
+const TAKE_ALL_ALSO = ' (it also rewrites every firmware node edited since)';
+const TAKE_ALL = /lifecycle seed-firmware (with )?--takeAll \(it also rewrites every firmware node edited since\) (puts|does)|comes back with --takeAll \(it also rewrites every firmware node edited since\)/;
+/** A link that makes a node a set: a plain run puts it back with the node at its other end, when that node is gone too. */
+const PLAIN_OTHER_END = /a plain run of lifecycle seed-firmware puts it back only when the node at its other end is gone too, and makes that node again; lifecycle seed-firmware with --takeAll \(it also rewrites every firmware node edited since\) puts it back either way/;
 const PLAIN_LEAVES = /where a plain run leaves it out|A plain run of lifecycle seed-firmware doesn't put back/;
 const NONE = /No run of lifecycle seed-firmware takes|no run of lifecycle seed-firmware puts those there|keeps a (link|membership) added since/;
 const SEED_KINDS = Object.freeze({
@@ -3400,11 +3404,11 @@ const SEED_KINDS = Object.freeze({
   'r4 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
   'r4 firmware': { want: [NONE], not: [/--take/] },
   'r5 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
-  'r5 no-superset firmware': { want: [TAKE_ALL, PLAIN_LEAVES, /if its superset is gone, a plain run makes it again/], not: [/--take naming/] },
+  'r5 no-superset firmware': { want: [TAKE_ALL, PLAIN_LEAVES, /if its superset is gone, a plain run makes it again/, NONE], not: [/--take naming/] },
   'r5 many-supersets firmware': { want: [NONE, /with --takeAll or without/], not: [PLAIN_MAKES, /puts it back/] },
   'r5 superset-not-in-superset-concept firmware': { want: [TAKE_ALL, PLAIN_LEAVES, NONE, /change to the install/], not: [/--take naming/] },
-  'r5 not-a-set firmware': { want: [TAKE_ALL, PLAIN_LEAVES, NONE], not: [/--take naming/] },
-  'r6 firmware': { want: [TAKE_ALL, PLAIN_LEAVES, NONE], not: [/--take naming/] },
+  'r5 not-a-set firmware': { want: [TAKE_ALL, PLAIN_OTHER_END, NONE], not: [/--take naming/, PLAIN_LEAVES] },
+  'r6 firmware': { want: [TAKE_ALL, PLAIN_OTHER_END, NONE], not: [/--take naming/, PLAIN_LEAVES] },
   'r7 cannot-run': { want: [PLAIN_MAKES, TAKE_ALL], not: [/--take naming/] },
   'r7 not-validated firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
   'r7 not-an-intension firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
@@ -3432,6 +3436,13 @@ test('CB66: each way on that sends the owner to lifecycle seed-firmware names th
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => path.join(dir, f)).concat(path.join(ROOT, 'src/operations/catalog/rules/check-brain.js'));
   const bare = files.filter((f) => /install the firmware again/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(ROOT, f));
   assert(bare.length === 0, `no file says "install the firmware again"; got ${show(bare)}`);
+  // Each --takeAll a text sends the owner to says what else it does; the one that says no form mends its case needn't.
+  const unsaid = files.filter((f) => !f.endsWith('check-brain.js')).flatMap((f) => fs.readFileSync(f, 'utf8').split('--takeAll').slice(1).filter((rest) => !rest.startsWith(TAKE_ALL_ALSO) && !rest.startsWith(' or without')).map(() => path.relative(ROOT, f)));
+  assert(unsaid.length === 0, `each --takeAll says it also rewrites every firmware node edited since; got ${show(unsaid)}`);
+  const sends = files.reduce((n, f) => n + fs.readFileSync(f, 'utf8').split(`--takeAll${TAKE_ALL_ALSO}`).length - 1, 0);
+  assert(sends === 14, `fourteen texts send the owner to --takeAll; got ${sends}`);
+  const description = op().declaration.description;
+  assert(description.includes('`--takeAll` also writes every firmware node edited since the install again as its file says, and brings each firmware link whose properties were changed back in line'), `the description says what else --takeAll does; got ${show(description.slice(description.indexOf('--takeAll') - 200, description.indexOf('--takeAll') + 400))}`);
 });
 
 module.exports = { run };
