@@ -79,3 +79,4 @@ None. The owner answered three at planning, 2026-12-08: a backup carries the who
 - **Review round 1's fixes** (B1, N1–N5, N7, N8; N6 waits for the two-tables story):
   - **N4 moves a check earlier.** Restore and upload now refuse a store member that isn't an LMDB before anything stops (422 `damaged-backup` or `not-a-backup`), where ADR 0003 Decision 4 had the replace find it after the load and roll back. The rollback on a failed replace stays, for a failure inside its transaction; R7 checks that transaction directly, since no lifecycle test can make a valid-looking member fail without crashing the process.
   - **N2:** only a folder the store makes is set to 0700. A folder already there, such as one an operator named, keeps its own mode.
+  - ADR 0003 Amendment 2 records N4 and N2 as changes to Decisions 4 and 1, for the owner to ratify (review round 2, N10). BIBLE §29 and OPERATIONS §16 say the mode as it now is (N9).

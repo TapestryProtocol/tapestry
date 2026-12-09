@@ -200,3 +200,14 @@ Two changes found while writing the tests. The decision, Option A, stands.
 - That's how `src/config/settings.js:17` and `src/api/assistant/selfMapChoice.js:33` find the data volume. In a container it comes to the same path.
 - It lets a test exercise the move with `TAPESTRY_LMDB_PATH` unset and nothing written under `/var/lib`. It also means a suite that sets `BRAINSTORM_BASE_DIR` and leaves the path unset opens a store in its own temporary folder.
 - `TAPESTRY_LMDB_PATH` still wins, and still means "no move".
+
+## Amendment 2 (2026-12-08, at Review) — a member that isn't an LMDB is refused first, and an existing folder keeps its mode
+
+**Status:** proposed, for the owner to ratify at the next gate. The code already does what it says (review round 1, findings N4 and N2; commit `d957d274a`).
+
+**1. Decision 4: a store member that isn't an LMDB is refused before anything stops.** Restore's checks (`verifyForRestore`) and upload now read the member's first 28 bytes for LMDB's magic, `0xBEEFC0DE` at byte 24. A member that lacks it is refused, 422 `damaged-backup` for a restore and 422 `not-a-backup` for an upload, before the graph goes offline. Decision 4 had the replace find it after the load, and roll the graph back. The check opens nothing, so it's safe in the control panel.
+
+- **The rollback on a failed replace stays,** for a failure inside the replace's transaction. That transaction is all-or-nothing (test R7).
+- **Why:** a load and a rollback cost an offline window. A member that looks like an LMDB but is damaged inside can still end the job outright, in lmdb's native code. That is so with or without this check, and the stale-lock recovery then starts the graph again.
+
+**2. Decision 1: only a folder the store makes is mode 0700.** A folder already there, such as one an operator named with `TAPESTRY_LMDB_PATH` or one made by hand, keeps its own mode. Decision 1 set every open's folder to 0700. A store that changed the mode of a folder it doesn't own could stop opening there.
