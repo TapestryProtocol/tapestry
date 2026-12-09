@@ -84,6 +84,6 @@ The Product Owner filled in these details, for the owner to change or confirm at
 - **AC5:** the first sweep runs as soon as the trigger is turned on.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/dlist-watchlist/0005-auto-adopt-program-calls-graph-adopt.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
