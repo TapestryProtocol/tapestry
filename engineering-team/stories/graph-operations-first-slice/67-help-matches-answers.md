@@ -1,6 +1,6 @@
 # Story 67: Each operation's help says what its answer holds, by the answer's own keys
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Fix (help texts, and one refusal's `input`)
 

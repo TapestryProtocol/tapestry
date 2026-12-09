@@ -220,3 +220,62 @@ One finding blocks the merge, and its fix is small. Finding 1: the story gives `
 Findings 1 to 9 are fixed as each one's Fixed note says, in `46bef4856` (the failing tests) and `d2f2c7d49` (the fixes). Left 1 to 6 stand as the review wrote them. After the fixes, `node test/operations.test.js` ran once in full: 2,042 passed, 0 failed, 20 skipped, one more than the review's count, CE61. `scripts/harness-lint.sh` is clean, and `~/.tapestry/lmdb` doesn't exist after any run.
 
 - [ ] The verdict above stands, and the story stays `In review`, until a reviewer reads these fixes again, as Next asks for finding 1.
+
+## Second read
+
+**Reader:** a Claude agent acting as second Reviewer. It wrote none of the diff and none of the fixes.
+**Date:** 2026-12-09
+**Diff:** `git diff 6f79f6bfb..bd56fbd9d` (the builder's three commits after the review).
+
+### What was checked
+
+- [x] The suites, each run alone: `help-matches-answers` 7 passed, `create-element` 41, `check-brain` 66, `repair` 16, `check` 11, `upload-backup` 10, `add-to-concept` 60, `add-to-concept-tolerate` 19, `update-node` 46, `create-set` 35; 0 failed and 0 skipped in each. `scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` doesn't exist after any run. The full `node test/operations.test.js` wasn't run again; 2,042 passed is the builder's count.
+- [x] **Finding 1, fixed.** A problem's `path` is ajv's instance path with its slashes turned to dots (`problemOf` in `_schemas.js`), so a problem at the section's name has the path `<key>.name`, and a required field left out has the section's own path, `<key>`. `inputOf` takes a path that is a place or begins with the place and a dot. So `<key>` and `<key>.size` are the fields', `<key>.name` and `<key>.slug` and anything below them are the name's, and `word.wordTypes` is neither for a concept keyed `wor`. A field called `nameplate` is the fields', since `<key>.nameplate` doesn't begin `<key>.name.`. The description's sentence, AC3 and the story's second choice each give the same three cases as the code. One edge is Left 7 below.
+- [x] **CE61's setup is sound, and the test plan says what it does.** `graph set-schema` was run on the suite's seed for gizmo with CE61's schema: it answers 409 `no-schema`, because firmware's property concept has no JSON schema node on this seed, as the Fixed note says. CE61 makes both concepts with `graph create-concept` and swaps the document inside each JSON schema node's json tag, keeping the rest of the tag. The rule then reads the schema the way it reads any concept's. The test plan's AC3 row says the schemas are put in the JSON schema nodes and why.
+- [x] **Findings 3 and 4, fixed.** HM1 asks for the key in backticks or as a key of a shape, and counts a type that holds `array`. HM2 reads nested braces, holds a result description's shape to the top-level keys and any other to one object of the answer, takes a trailing `?` off, and fails on a brace it can't read. Its list of code has four entries, and each is in a help today: `{source: 'b-tag'}` in three, `{}` in two, and the two JSON Schema examples in `graph update-property`. A new help that shows JSON in braces will fail HM2 until its brace is added to that list; the failure names the brace. See Left 8 for HM1's floor.
+- [x] **The 37 keys added to 24 result descriptions.** Each addition is the key in backticks, in parentheses after the words that already described the list; `git diff --word-diff` shows no other word changed, but for `graph delete-set`. Seventeen operations were read against their result schemas' own descriptions of those keys: export nostr, adopt, delete-set, delete-concept, delete-node, remove-from-concept, remove-property, search, update-node, update-property, map-fields, move-element, import nostr, seed-firmware, list-misfits, walk and list-rules. Each key sits beside words that describe its list. `graph delete-set`'s "each node that went or would go (`nodes`)" is its schema's "Each node that went, or would go, as it was".
+- [x] **Finding 7, fixed.** The word diff of `check-brain`'s description shows five changes. Three add words: the clause on a concept header's key, and the fresh-install sentence in R7's and R9's paragraphs. One replaces "the same way" with how R3 to R9 count `key-shared`. One drops the opener "R3, R4, R5, R6, R7 and R9 share these." and turns "Each of R3's … violations gives" into "Each violation of R3, R4, R5, R6, R7 and R9 gives". No fact left. 27 paragraphs, the longest 169 words.
+- [x] **Finding 2, fixed.** The word diff of `docs/GRAPH_OPERATIONS_CATALOG.md` is eleven words in four rows, each "finding" or "findings" made "violation" or "violations". `list-misfits`' row is unchanged.
+- [x] **Findings 5, 6, 8 and 9, fixed**, by the mutations below.
+- [x] **Hard rules.** `git diff --stat 532082dd7..HEAD` over `src/operations/rules`, `src/operations/brain-rules`, `src/firmware`, `firmware`, `docs/GRAPH_RULES.md`, `catalog/lifecycle/_seed.js`, `clients` and `test/external-cli.test.js` is empty. No person's name and no private path is in the added lines or the commit messages. The task id in the catalog's `check` and `repair` rows was there before the branch.
+
+### Mutations, by the second reader
+
+28 runs, one at a time, each file restored by `git checkout` after its run. All 28 were killed. An id ending in n or c is new in this read.
+
+| Id | Mutation | Killed by |
+|---|---|---|
+| A11, A12 | as the review's | HM1 |
+| A16n | `graph search`: `` (`words`) `` made `(words)` | HM1 |
+| A17n | `graph delete-set`: `` (`nodes`) `` out | HM1 |
+| B04, B06, B07 | as the review's | HM2 |
+| B14n | `lifecycle restore`: the nested shape made `graph: { transaction, restored }`, a key of the outer object | HM2 |
+| B15n | `rules check`: `id: [text]` in the violation's shape | HM2, unreadable |
+| B16n | `lifecycle upload-backup`: `transaction`, a key of a deeper object, added to its shape | HM2 |
+| D04, D06 | as the review's | RP13; HM4 |
+| G05 | as the review's | HM7 |
+| G08b, G12 | as the builder's and the review's | CB15 |
+| G08c | `check-brain`: the fresh-install sentence out of R9's paragraph | CB15 |
+| H01, H01n, H05, H18, H19 | as the review's and the builder's | CE61 |
+| H20n | `create-element`: a problem at the slug no longer the name's | CE61 |
+| H21n | `create-element`: a path equal to a place no longer under it | CE60 and CE61 |
+| H22n | `create-element`: a problem at the name no longer the name's | CE61 |
+| H23n | `create-element`: `fields` for a mix | CE60 and CE61 |
+| H08 | as the review's | AT57, TT9, UN20 and CS29 |
+| K02 | as the review's | U2 |
+
+### Left, by the second read
+
+7. A schema whose section refuses `name` or `slug` outright, with `additionalProperties: false` and no `name` among its properties, is refused with `input: fields`. ajv reports that problem at the section's path, so `inputOf` reads it as the fields'. Seen on a third concept put beside CE61's two: `` `prb.name` isn't a field the schema takes ``, `input: fields`. No input mends it, since every element's section has a name; such a schema fits no element at all. The answer ought to name no input. Fix, when it is wanted: give each problem the field it is about, and sort by that.
+8. HM1's floor is `lists >= 100`, and the catalog has 100 lists today, no more. Taking a list out of any answer fails HM1 with "read 99" until the number is lowered. HM2's floor of 30 has two to spare.
+9. No test has a problem below `<key>.name`, such as a schema that asks `name` to be an object. The code takes it as the name's.
+
+### Verdict after the second read
+
+**PASS WITH FIXES**
+
+Finding 1 is fixed: the refusal names `name`, `fields` or no input as the description, AC3 and the second choice say, and CE61 holds each case. Findings 2 to 9 are fixed as their notes say, and nothing the fixes changed broke a fact in a help. Left 1 to 9 stand.
+
+## On PASS
+
+- [x] Story `**Status:**` flipped to `Done`. Findings 1 to 9 are fixed and read again by a second reviewer. The pull request's CI is still to come.
