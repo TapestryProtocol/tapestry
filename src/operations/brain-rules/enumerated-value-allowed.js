@@ -10,9 +10,9 @@
  * out, aren't judged. Nothing here requires the old rulebook.
  *
  * Its items are { node }, by tapestryKey. scan(read, scope, page): over the graph, the concepts with an enumerated
- * field, read from the ENUMERATES (ENUMERATED), then their elements a page at a time, by key (ELEMENTS); over a
- * concept, its elements, when it is one of them; over a node, that node, with no read. Both reads are the scan an
- * unmerged story of the old rulebook built for this rule.
+ * field, read from the ENUMERATES (ENUMERATED), then their elements a page at a time, from the key's index (LISTED);
+ * over a concept, its elements, when it is one of them (ELEMENTS); over a node, that node, with no read. ENUMERATED and
+ * ELEMENTS are the scan an unmerged story of the old rulebook built for this rule.
  *
  * violations(items, read) judges each node, for each enumerated concept that reaches it, from its JSON as the writes
  * keep it (its json tag, with the owner's sections kept beside it laid over). One finding for each node, concept and
@@ -46,8 +46,18 @@ const ENUMERATED = (T) => `MATCH (:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.ME
   WHERE h:ConceptHeader OR h:ListHeader
   RETURN DISTINCT h.tapestryKey AS concept`;
 /**
- * The elements of the concepts in $concepts, each once, by key. The walk down the class thread is pruned by WITH
- * DISTINCT, so a set many paths reach is read once. `where` and `tail` are the page's.
+ * Over the graph, a page of the elements of the concepts in $concepts, from the key's index: each TapestryNode past
+ * `after`, tags and change entries aside, that one of their class threads reaches, walked up from the node. The keys
+ * are read in order and the filter comes before the LIMIT, so the pages of a check pass over the index once, whatever
+ * the concepts' size (Decision 3).
+ */
+const LISTED = (T, where, tail) => `MATCH (e:TapestryNode)
+  WHERE ${where} AND NOT e:GraphChange AND NOT e:NostrEventTag
+    AND EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h:TapestryNode) WHERE h.tapestryKey IN $concepts }
+  RETURN DISTINCT e.tapestryKey AS key${tail}`;
+/**
+ * Over a concept, its elements, each once, by key: down its class thread, pruned by WITH DISTINCT so a set many paths
+ * reach is read once.
  */
 const ELEMENTS = (T, where, tail) => `MATCH (h:TapestryNode)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->(s)
   WHERE h.tapestryKey IN $concepts
@@ -83,10 +93,10 @@ async function enumeratedConcepts(read) {
   return [...new Set(rows.map((r) => r.concept).filter((c) => typeof c === 'string' && c))].sort(byText);
 }
 
-/** The elements of `wanted` (concept keys), a page's worth by key: one read. */
-async function elementsOf(read, wanted, page) {
+/** The elements of `wanted` (concept keys): over the graph a page by key from the index, over a concept all: one read. */
+async function elementsOf(read, wanted, page, graph) {
   const { where, tail, params } = K.pageClauses('e.tapestryKey', page);
-  const rows = await read(ELEMENTS(concepts().rel(), where, tail), { ...params, concepts: wanted });
+  const rows = await read((graph ? LISTED : ELEMENTS)(concepts().rel(), where, tail), { ...params, concepts: wanted });
   return rows.map((r) => r.key).filter((k) => typeof k === 'string' && k);
 }
 
@@ -160,9 +170,9 @@ const self = {
     const listed = await enumeratedConcepts(read);
     let keys = [];
     if (!isObject(scope) || scope.kind === 'graph') {
-      keys = listed.length ? await elementsOf(read, listed, page) : [];
+      keys = listed.length ? await elementsOf(read, listed, page, true) : [];
     } else if (scope.kind === 'concept' && listed.includes(scope.key)) {
-      keys = await elementsOf(read, [scope.key], null);
+      keys = await elementsOf(read, [scope.key], null, false);
     }
     return K.pagedKeys(keys, page).map((node) => ({ node }));
   },

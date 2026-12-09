@@ -23,13 +23,19 @@ const old = () => require('../rules/word-types-hold-concept-keys');
 const concepts = () => require('../catalog/graph/_concepts');
 const SCOPES = Object.freeze(['graph', 'concept', 'node']);
 
-/** The count of no-key: each node the old scan's class thread reaches and can't list, one read. */
+/**
+ * The count of no-key: each node the old scan's class thread reaches and can't list, one read. It walks down from the
+ * headers, each set once (WITH DISTINCT), as a read from every node up was planned with the walk before the filter
+ * (ADR 0060, Measured).
+ */
 function noKeyRead() {
   const { INIT, PROP, TERM } = concepts().rel();
-  return `MATCH (e)
+  return `MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->(s)
+     WHERE h:ConceptHeader OR h:ListHeader
+     WITH DISTINCT s
+     MATCH (s)-[:${TERM}]->(e)
      WHERE NOT e:GraphChange AND NOT e:NostrEventTag AND NOT coalesce(e:TapestryNode AND e.tapestryKey > '', false)
-       AND EXISTS { MATCH (e)<-[:${TERM}]-()<-[:${PROP}*0..]-(:Superset)<-[:${INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }
-     RETURN count(e) AS count`;
+     RETURN count(DISTINCT e) AS count`;
 }
 
 const self = {
