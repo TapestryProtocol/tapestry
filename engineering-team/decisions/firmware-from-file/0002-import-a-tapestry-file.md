@@ -317,3 +317,18 @@ RETURN k, collect(DISTINCT m.uuid)
 - Rewriting encoded keys.
 - Signing or publishing imported nodes.
 - APOC: not required. Decision 6 works with label-grouped batches alone.
+
+## Amendment 1 (2026-12-09, Test Design questions, ruled by the Architect)
+
+1. **A node's `d` tag follows its new address.** When Decision 4 recomputes an address, Decision 2's step 5 also rewrites that node's own `d` tag value to the new d-tag. A `d` tag holds the bare d-tag, not a whole address, so the whole-address rewrite alone would miss it. Without this, a letter later built from the node's tags would land at the old address.
+2. **The catalog's planned import row named `file`, "Record a file … as a node", is renamed `resource`.** Its "Today" column is `create-resource`. This operation takes the name `file`, alongside `export file`. Decision 11's count of 68 stands: one new row.
+3. **Two refusals, two codes.**
+   - **A body past `maxBytes`** is the built-in `too-large` (413), which the operation can't rename.
+   - **More than `MAX_NODES` nodes** is `too-big` (413).
+
+   Both are listed, and both end "Nothing was imported." where the operation writes the words.
+4. **Smaller points, settled as the test plan chose:**
+   - `landed` has the shape the test plan gives it, and doesn't count restored links. Those are in `counts.linksRestored`.
+   - A dry run that finds an overlap is refused `already-here`, as the real import would be.
+   - `counts.nodes` counts nodes created. Reused nodes are in `counts.reused`, and are reported once, as `already-here-reused`, not also as `other-author`.
+   - `kind` and `created_at` are stored as `_eventless.makeNode` stores them, so an imported node is indistinguishable from one made here.

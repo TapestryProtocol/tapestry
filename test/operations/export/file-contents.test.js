@@ -36,6 +36,12 @@
  *   FC15 [AC4, review round 1] with rows shaped as the real driver hands them over (a whole number inside a map is the
  *        driver's Integer: test/helpers/cypherGraphFake.js's driver.integers), weight is still 3, no {high, low} object
  *        reaches the file, and the file is the one the plain engine gives, apart from exportedAt
+ *   FC16 [story firmware-from-file #2; ADR firmware-from-file/0001 Amendment 2, ADR 0002 Decision 4] each node whose
+ *        d-tag ends in a hash records dParent, the neutral address its hash was taken over: Sprocket widget's header,
+ *        Cog gadget's, Blue Widgets widget's superset, each property its concept's primary property; a node with no
+ *        hashed d-tag (the headers, the core nodes, the tapestry, alice's cat) has none
+ *   FC17 [same] on the extended dummy (test/helpers/fileImportFixtures.js): depth's dParent is dimensions', itself a
+ *        derived node; Shelf's is firmware's tapestry superset, a neighbor outside the file
  */
 
 const S = require('../../helpers/graphOpsSuite');
@@ -243,6 +249,43 @@ test('FC15 [AC4, Decision 4, review round 1]: with the real driver\'s integers, 
   assert(cites && cites.properties && cites.properties.weight === 3, `Cog CITES Sprocket carries weight 3, a number; got ${show(cites)}`);
   assert(doc.nodes.every((n) => Number.isInteger(n.kind)), `every kind is a whole number; got ${show(doc.nodes.map((n) => n.kind))}`);
   assert(D.withoutTime(text) === D.withoutTime(one.text), 'the file is the one the plain engine gives, apart from exportedAt');
+});
+
+test('FC16 [story firmware-from-file #2; ADR 0001 Amendment 2, ADR 0002 Decision 4]: each node whose d-tag ends in a hash names its parent in dParent, neutral; a node with no hashed d-tag has none', async () => {
+  const { one, d } = await main();
+  const { hash8 } = require(require('path').join(S.ROOT, 'src/lib/dtag.js'));
+  const want = {
+    sprocket: d.addr.widgetHeader, cog: d.addr.gadgetHeader, blueWidgets: X.nodeByKey(d.state, d.keys.widgetSuperset).props.uuid,
+    size: X.nodeByKey(d.state, d.keys.widgetPrimaryProperty).props.uuid, partner: X.nodeByKey(d.state, d.keys.gadgetPrimaryProperty).props.uuid,
+  };
+  for (const [name, parent] of Object.entries(want)) {
+    const rec = D.recordAt(one.doc, d.addr[name]);
+    assert(rec, `${name}'s record is in the file at ${neutral(d.addr[name])}`);
+    assert(rec.dParent === neutral(parent), `${name}'s record names its parent, ${neutral(parent)}, in dParent; got ${show(rec.dParent)}`);
+    // The hash in the d-tag is the parent's: the field isn't a guess.
+    assert(d.addr[name].endsWith(`-${hash8(parent)}`), `setup: ${name}'s address ends in the hash of ${parent}`);
+  }
+  // Every hashed node of the file has one, written neutral.
+  const hashed = one.doc.nodes.filter((n) => /-[0-9a-f]{8}(~\d+)?$/.test(n.address.split(':').slice(2).join(':')));
+  assert(hashed.length === 11, `the dummy's file holds 11 nodes whose d-tag ends in a hash; got ${hashed.length}`);
+  const without = hashed.filter((n) => typeof n.dParent !== 'string' || !n.dParent);
+  assert(!without.length, `every node whose d-tag ends in a hash has a dParent; none on ${show(without.map((n) => n.address))}`);
+  assert(!hashed.some((n) => String(n.dParent).includes(D.TA)), 'each dParent is neutral: the assistant\'s key appears in none');
+  for (const name of ['widgetHeader', 'gadgetHeader', 'widgetConceptGraph', 'tapestry', 'catHeader']) {
+    const rec = D.recordAt(one.doc, d.addr[name]);
+    assert(rec && !('dParent' in rec), `${name}, whose d-tag ends in no hash, has no dParent; got ${show(rec && rec.dParent)}`);
+  }
+});
+
+test('FC17 [story firmware-from-file #2; ADR 0001 Amendment 2, ADR 0002 Decision 4]: a property under a derived property names it; a set made under a node outside the file names that node', async () => {
+  const I = require('../../helpers/fileImportFixtures');
+  const { doc, ext } = await I.exported();
+  const rec = (name) => D.recordAt(doc, ext.addr[name]);
+  assert(rec('depth') && rec('depth').dParent === neutral(ext.addr.dimensions), `depth names dimensions, itself derived, in dParent; got ${show(rec('depth') && rec('depth').dParent)}`);
+  assert(rec('dimensions') && rec('dimensions').dParent === neutral(X.nodeByKey(ext.state, ext.keys.widgetPrimaryProperty).props.uuid), `dimensions names widget's primary property; got ${show(rec('dimensions') && rec('dimensions').dParent)}`);
+  const shelf = rec('shelf');
+  assert(shelf && shelf.dParent === neutral(ext.addr.tapestrySuperset), `Shelf names firmware's tapestry superset, its parent when made, in dParent; got ${show(shelf && shelf.dParent)}`);
+  assert(!D.recordAt(doc, ext.addr.tapestrySuperset), 'and that superset is outside the file: the parent is found among the node\'s neighbors, not only the file');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

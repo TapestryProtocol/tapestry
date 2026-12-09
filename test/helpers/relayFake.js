@@ -67,7 +67,8 @@
  *   exportTiming: { BUDGET_MS, SEND_CUTOFF_MS, MAX_SCOPE, MAX_SEND, OK_MS, IN_FLIGHT, NOW }: set by installStrfry before
  *     the catalog loads, on export nostr's declaration (the first four) and on _send.js's object (OK_MS, IN_FLIGHT, and
  *     now(), answering NOW), which the code reads through those objects at each call; and FILE_MAX_NODES, set as export
- *     file's MAX_NODES (story firmware-from-file #1), on its declaration
+ *     file's MAX_NODES (story firmware-from-file #1), on its declaration; and IMPORT_FILE_MAX_NODES, set as import
+ *     file's MAX_NODES (story firmware-from-file #2), on its declaration
  *   a live relay answers each EVENT with OK true; dropOnEvent n terminates the connection when the n-th EVENT it ever
  *     gets arrives. The log gains { at: 'live-event', url, conn, n, id, t } and { at: 'live-drop-event', url, conn, n, t }
  *
@@ -435,6 +436,12 @@ function installStrfry({ root, file }) {
     const fileDecl = path.join(root, 'src/operations/catalog/export/file.js');
     if (!fs.existsSync(fileDecl)) throw new Error('src/operations/catalog/export/file.js does not exist yet (ADR firmware-from-file/0001 Decision 1)');
     require(fileDecl).MAX_NODES = t.FILE_MAX_NODES;
+  }
+  // import file's MAX_NODES (story firmware-from-file #2; ADR firmware-from-file/0002 Decision 1), shrunk for too-big.
+  if (Number.isFinite(t.IMPORT_FILE_MAX_NODES)) {
+    const importDecl = path.join(root, 'src/operations/catalog/import/file.js');
+    if (!fs.existsSync(importDecl)) throw new Error('src/operations/catalog/import/file.js does not exist yet (ADR firmware-from-file/0002 Decision 1)');
+    require(importDecl).MAX_NODES = t.IMPORT_FILE_MAX_NODES;
   }
 }
 

@@ -89,5 +89,5 @@ As the owner or an admin of a Tapestry instance, I want to pick a tapestry file 
 
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md
-- Test plan: (filled in after Test Design phase)
+- Test plan: engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.test-plan.md
 - Review: (filled in after Review phase)

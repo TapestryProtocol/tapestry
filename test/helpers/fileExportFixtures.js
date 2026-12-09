@@ -49,7 +49,9 @@ const DECL = path.join(ROOT, 'src/operations/catalog/export/file.js');
 const PUBKEY_PLACEHOLDER = '{{ASSISTANT_PUBKEY}}';
 const KEPT_LABELS = Object.freeze(['ListHeader', 'ListItem', 'ConceptHeader', 'Superset', 'JSONSchema', 'Property', 'Set']);
 const KEPT_PROPERTIES = Object.freeze(['aTag', 'name', 'slug', 'tapestryValue', 'content', 'pubkey']);
-const NODE_RECORD_KEYS = Object.freeze(['address', 'kind', 'labels', 'properties', 'integers', 'tags']);
+// dParent is optional: a node whose d-tag hash was computed over a parent's address (ADR firmware-from-file/0001
+// Amendment 2; ADR firmware-from-file/0002 Decision 4).
+const NODE_RECORD_KEYS = Object.freeze(['address', 'kind', 'labels', 'properties', 'integers', 'tags', 'dParent']);
 const REL_RECORD_KEYS = Object.freeze(['type', 'from', 'to', 'properties', 'integers']);
 
 function needDecl() {
