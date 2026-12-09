@@ -125,6 +125,10 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
 54. `stories/graph-operations-first-slice/54-repair-gives-nodes-their-word-types.md` — `rules repair` gives the
     instance's own nodes the concept keys their `wordTypes` lack (rule 12's repair, story 47's follow-up), leaving
     firmware's own nodes to a reinstall and another author's to their letter (part of Loom A10.31).
+68. `stories/graph-operations-first-slice/68-paths-from-settings.md`: the server takes its modules, its data folder,
+    its conf and the router's config file from its settings, so it boots from a checkout with environment settings
+    alone while every container loads and writes what it did; and an empty quoted conf value reads as unset, so the
+    admin list holds no `""` entry (the first of three stories toward an instance run from a checkout, with 70 and 71).
 
 ## Key facts / guardrails
 
