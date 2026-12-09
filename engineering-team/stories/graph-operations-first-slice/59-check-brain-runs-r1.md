@@ -1,6 +1,6 @@
 # Story 59: `rules check-brain` runs R1, every node is an instance of some concept
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 

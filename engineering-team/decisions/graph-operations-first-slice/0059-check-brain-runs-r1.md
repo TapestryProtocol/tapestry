@@ -79,6 +79,7 @@ A finding has `node` (the node as reads answer one, from the same read), no fix,
 - A node 13 sets below its concept's superset is `no-concept` here, though the engine counts it.
 - A concept header that no concept reaches is a finding, and `graph add-to-concept` refuses to add it to the concept-header concept; its way on says so.
 - A read of the scan passes over the nodes it leaves out on its way to a page: on a graph where R1 judges a quarter of the nodes, about four index rows a node judged.
+- The four counts grow with the graph: `no-key` scans every node, the other three every keyed node. They run after R1's last read, and the walk doesn't look at the call's time limit between them. No run on a graph where R1 judges under 1% of the nodes has been measured, so whether one read of the scan, or the counts, stay inside a call's 20 seconds there is not known.
 
 ## Measured
 
