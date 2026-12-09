@@ -1,6 +1,6 @@
 # A Reviewer on a Mac whose local stack is a live instance can't give the gate line the review workflow asks for
 
-**Id:** 2026-12-08-review-gate-line-on-a-live-local-instance
+**Id:** 2026-12-08-review-gate-on-live-instance
 **Type:** meta
 **Opened:** 2026-12-08 (tapestry-lmdb-protocol #5, review round 1, Harness friction 1)
 **Status:** OPEN

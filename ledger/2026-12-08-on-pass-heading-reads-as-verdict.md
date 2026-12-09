@@ -1,6 +1,6 @@
 # The review template's "On PASS" heading makes a CHANGES_REQUESTED review read as PASS-final
 
-**Id:** 2026-12-08-review-template-on-pass-heading-reads-as-verdict
+**Id:** 2026-12-08-on-pass-heading-reads-as-verdict
 **Type:** meta
 **Opened:** 2026-12-08 (tapestry-lmdb-protocol #5, review round 1)
 **Status:** OPEN
