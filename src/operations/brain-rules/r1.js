@@ -13,7 +13,8 @@
  *   only-word    word alone reaches it: the stricter reading, since word's class thread reaches nearly every element
  *                through the other concepts' supersets under its own;
  *   no-concept   nothing reaches it, the kernel's sentence.
- * Word is the node at _concepts.js's firmwareUuid('word'); `handle()` gives it, or null, and a suite may replace it.
+ * Word is the node at _concepts.js's firmwareUuid('word'); `handle()` gives it, or null, and a suite may replace it. With
+ * no address, or no concept at it in the graph, R1 can't run (Decision 5).
  *
  * countLeftOut(read, scope) counts what the scan leaves out, by the first kind a node fits (Decision 3): no-key, a
  * person node, a placeholder, the trust pipeline's card sets and cards. The walk adds the counts when R1 ends, once a
@@ -173,9 +174,18 @@ const self = {
     return out;
   },
 
+  /**
+   * Why R1 can't run, or null: a scope that isn't the graph; no address for word; or no concept at that address in the
+   * graph, where word would be taken for any other concept and an only-word node would hold (Decision 5). The last is
+   * one read, of one row at most, each call.
+   */
   async canRun(read, scope) {
     if (!wholeGraph(scope)) return 'it judges the whole graph, so it runs only with scope graph';
-    if (!self.handle()) return "this instance has no assistant key, or its firmware has no word concept, so word has no address to tell a node only word's class thread reaches";
+    const word = self.handle();
+    if (!word) return "this instance has no assistant key, or its firmware has no word concept, so word has no address to tell a node only word's class thread reaches";
+    const { INIT } = concepts().rel();
+    const found = await read(`MATCH (h:TapestryNode {uuid: $word})-[:${INIT}]->() RETURN h.tapestryKey AS key LIMIT 1`, { word });
+    if (!found.length) return `no concept is at word's address on this instance, ${word}, in the graph (a TapestryNode with that uuid and a ${INIT} link), so a node only word's class thread reaches couldn't be told from one another concept reaches; install the firmware again (lifecycle seed-firmware)`;
     return null;
   },
 };

@@ -56,7 +56,9 @@
  *   CB29 R1 on the kernel toy finds nothing, judges each node but its tags, and lists no change entry
  *   CB30 R1: a node no concept's class thread reaches, 12 sets down at most, is no-concept; the concept and the first
  *        set below it need no label
- *   CB31 R1: a node word alone reaches is only-word; word is found at firmwareUuid('word')
+ *   CB31 R1: a node word alone reaches is only-word; word is found at firmwareUuid('word'); with no concept there (its
+ *        header gone, without its link or without TapestryNode, or at another address), R1 can't run and says to
+ *        install the firmware again
  *   CB32 R1 counts what it doesn't judge, by kind, once a check: no key, person nodes, placeholders, the trust
  *        pipeline's nodes; tags and change entries are neither listed nor counted
  *   CB33 R1's way on fits the node: a structural node, another author's node, this instance's own
@@ -124,7 +126,8 @@ const key = () => crypto.randomUUID();
  * says: 'subset' (the default), 'superset', 'loose' (a node of its own, an element of no set), 'other' (an element of
  * another concept's superset) or 'none'. Every node has a key and the label TapestryNode. `headerLabel` false leaves
  * ρ's header without the label ConceptHeader; `headerNode` false leaves it without the label TapestryNode;
- * `supersetLabel` false leaves its superset without the label Superset.
+ * `supersetLabel` false leaves its superset without the label Superset. Word's header, at firmwareUuid('word'),
+ * IS_THE_CONCEPT_FOR its superset, so R1 can run; neither is an element of a set.
  */
 function toy({ pi = 'subset', concept = true, headerLabel = true, headerNode = true, supersetLabel = true } = {}) {
   const s = G.emptyState();
@@ -137,6 +140,8 @@ function toy({ pi = 'subset', concept = true, headerLabel = true, headerNode = t
     link(e, 'HAS_TAG', t);
     return e;
   };
+  const word = add(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:word`, name: 'word' });
+  link(word, 'IS_THE_CONCEPT_FOR', add(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:word-superset`, name: 'words' }));
   const other = add(['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:dog`, name: 'dog' });
   const otherSuper = add(['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], { uuid: `39999:${TA}:dog-superset`, name: 'dogs' });
   link(other, 'IS_THE_CONCEPT_FOR', otherSuper);
@@ -460,13 +465,13 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   for (let i = 0; i < 7; i++) t.add(['Set'], { tapestryKey: i % 2 ? '{}' : '' });
   const constraints = [];
   const whole = ok(await call(t.s, { scope: 'graph', limit: '200' }, { constraints }), 'one call');
-  // π not declared breaks R2 too: links of IS_A_SUPERSET_OF are in use. R1 finds the two headers, the two supersets and
-  // the set, which no concept reaches in this toy, and counts the seven nodes with no key.
-  assert(whole.found === 15 && whole.violations.length === 15 && whole.cursor === null, `the rule, seven nodes, five unreached, π's type and π; got ${show([whole.found, whole.violations.length])}`);
-  assert(show(whole.violations.map((v) => v.rule)) === show([...Array(8).fill('r0'), ...Array(5).fill('r1'), 'r2', 'r8']), `r0's findings, then r1's, r2's and r8's; got ${show(whole.violations.map((v) => v.rule))}`);
+  // π not declared breaks R2 too: links of IS_A_SUPERSET_OF are in use. R1 finds the three headers, the three
+  // supersets and the set, which no concept reaches in this toy, and counts the seven nodes with no key.
+  assert(whole.found === 17 && whole.violations.length === 17 && whole.cursor === null, `the rule, seven nodes, seven unreached, π's type and π; got ${show([whole.found, whole.violations.length])}`);
+  assert(show(whole.violations.map((v) => v.rule)) === show([...Array(8).fill('r0'), ...Array(7).fill('r1'), 'r2', 'r8']), `r0's findings, then r1's, r2's and r8's; got ${show(whole.violations.map((v) => v.rule))}`);
   assert(show(whole.notJudged) === show([{ rule: 'r1', why: 'no-key', count: 7 }]), `r1 counts the seven nodes with no key; got ${show(whole.notJudged)}`);
   const all = await pages(t.s, { scope: 'graph', limit: '2' }, { constraints });
-  assert(all.length === 8 && all.slice(0, -1).every((p) => p.cursor && p.stopped === 'page-full' && p.complete === false), `five pages, each full but the last; got ${show(all.map((p) => [p.violations.length, p.stopped]))}`);
+  assert(all.length === 9 && all.slice(0, -1).every((p) => p.cursor && p.stopped === 'page-full' && p.complete === false), `nine pages, each full but the last; got ${show(all.map((p) => [p.violations.length, p.stopped]))}`);
   assert(show(all.flatMap((p) => p.violations.map((v) => v.id))) === show(whole.violations.map((v) => v.id)), 'the pages\' findings are the call\'s, in its order');
   const last = all[all.length - 1];
   assert(last.found === whole.found && last.judged === whole.judged && show(last.notRun) === show(whole.notRun) && show(last.notJudged) === show(whole.notJudged), `the last page has the totals; got ${show([last.found, last.judged, last.notJudged])}`);
@@ -943,7 +948,7 @@ test('CB30: R1: a node no concept\'s class thread reaches, 12 sets down at most,
   assert(show(r1Of(d3).map((v) => v.subject.key).sort()) === show([bare.props.tapestryKey, top.props.tapestryKey].sort()), `the element of a bare concept holds; the bare concept and its top don't; got ${show(r1Of(d3).map((v) => v.message))}`);
 });
 
-test('CB31: R1: a node word alone reaches is only-word; word is found at firmwareUuid(\'word\')', async () => {
+test('CB31: R1: a node word alone reaches is only-word; word is found at firmwareUuid(\'word\'), and with no concept there R1 can\'t run', async () => {
   const t = kernel();
   const wordy = loose(t, 'wordy');
   t.link(t.c.word.superset, 'HAS_ELEMENT', wordy);
@@ -954,16 +959,25 @@ test('CB31: R1: a node word alone reaches is only-word; word is found at firmwar
   assert(show(r1Of(d).map((v) => [v.code, v.subject.key])) === show([['only-word', wordy.props.tapestryKey]]), `only-word for the node word alone reaches; the other holds; got ${show(r1Of(d).map((v) => [v.code, v.subject.key]))}`);
   assert(/word alone/.test(r1Of(d)[0].message) && r1Of(d)[0].message.includes(wordy.props.uuid), `the message says word alone reaches it, and names it; got ${show(r1Of(d)[0].message)}`);
 
-  // With word's header gone, nothing reaches word's superset's own elements.
+  // With no concept at word's address, word can't be told from another concept, so R1 can't run, and says to install
+  // the firmware again: word's header gone, or there without its IS_THE_CONCEPT_FOR link.
+  const cannot = (d, what) => {
+    assert(!d.rules.includes('r1') && r1Of(d).length === 0, `${what}: r1 doesn't run; got ${show(d.rules)}`);
+    assert(/^cannot-run: /.test(whyOf(d).r1) && whyOf(d).r1.includes(WORD) && /lifecycle seed-firmware/.test(whyOf(d).r1), `${what}: cannot-run, naming word's address and the install; got ${show(whyOf(d).r1)}`);
+  };
   const gone = kernel();
-  const alone = loose(gone, 'alone');
-  gone.link(gone.c.word.superset, 'HAS_ELEMENT', alone);
+  gone.link(gone.c.word.superset, 'HAS_ELEMENT', loose(gone, 'alone'));
   gone.s.rels = gone.s.rels.filter((r) => r.from !== gone.c.word.header.eid && r.to !== gone.c.word.header.eid);
   gone.s.nodes = gone.s.nodes.filter((n) => n !== gone.c.word.header);
-  const g = ok(await call(gone.s, { scope: 'graph', rules: 'r1' }), 'word\'s header gone');
-  assert(show(r1Of(g).map((v) => [v.code, v.subject.key])) === show([['no-concept', alone.props.tapestryKey]]), `no-concept; got ${show(r1Of(g).map((v) => [v.code, v.subject.key]))}`);
+  cannot(ok(await call(gone.s, { scope: 'graph', rules: 'r1' }), 'word\'s header gone'), 'word\'s header gone');
+  const unlinked = kernel();
+  unlinked.s.rels = unlinked.s.rels.filter((r) => !(r.from === unlinked.c.word.header.eid && r.type === 'IS_THE_CONCEPT_FOR'));
+  cannot(ok(await call(unlinked.s, { scope: 'graph', rules: 'r1' }), 'word\'s header unlinked'), 'word\'s header without its link');
+  const unlabelled = kernel();
+  unlabelled.c.word.header.labels = unlabelled.c.word.header.labels.filter((l) => l !== 'TapestryNode');
+  cannot(ok(await call(unlabelled.s, { scope: 'graph', rules: 'r1' }), 'word\'s header without TapestryNode'), 'word\'s header without TapestryNode');
 
-  // Word is the node at firmwareUuid('word'): moved there, it is still word; the node at the old address is another concept.
+  // Word is the node at firmwareUuid('word'): moved there, it is still word; with only the old address held, R1 can't run.
   const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
   const before = C.firmwareUuid;
   const moved = `39998:${TA}:word-moved`;
@@ -973,7 +987,7 @@ test('CB31: R1: a node word alone reaches is only-word; word is found at firmwar
     const w = loose(m, 'w');
     m.link(m.c.word.superset, 'HAS_ELEMENT', w);
     const at = ok(await call(m.s, { scope: 'graph', rules: 'r1' }), 'word at the old address');
-    assert(r1Of(at).length === 0, `word at another address than firmwareUuid's counts as a concept; got ${show(r1Of(at).map((v) => v.code))}`);
+    assert(!at.rules.includes('r1') && /^cannot-run: /.test(whyOf(at).r1) && whyOf(at).r1.includes(moved) && /lifecycle seed-firmware/.test(whyOf(at).r1), `word at another address than firmwareUuid's: cannot-run, naming the address it looked at; got ${show(whyOf(at).r1)}`);
     m.c.word.header.props.uuid = moved;
     const there = ok(await call(m.s, { scope: 'graph', rules: 'r1' }), 'word at the moved address');
     assert(show(r1Of(there).map((v) => v.code)) === show(['only-word']), `word found at the moved address; got ${show(r1Of(there).map((v) => v.code))}`);

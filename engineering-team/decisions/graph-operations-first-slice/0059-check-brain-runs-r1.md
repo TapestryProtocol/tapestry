@@ -66,7 +66,7 @@ A finding has `node` (the node as reads answer one, from the same read), no fix,
 
 ### Decision 5 — When it can't run
 
-`canRun` asks for the whole graph and an address for word. With none, `notRun` says `cannot-run` and why: without word's address an `only-word` node would pass. Behind `canRun`, a call with no address leaves each item unjudged, `no-address`.
+`canRun` asks for the whole graph, an address for word, and a concept at that address in the graph: a `TapestryNode` whose `uuid` is word's address and that starts an `IS_THE_CONCEPT_FOR` link. With no address, `notRun` says `cannot-run` and why: without it an `only-word` node would pass. With no concept at the address, it says the same and names the address and `lifecycle seed-firmware`: the graph's word may sit at another address (firmware installed under an earlier assistant key, or a graph restored from another instance), and the judging read would then take it for any other concept, so an `only-word` node would hold. A header at the address without the label `TapestryNode` counts as none, which refuses rather than passes. This costs one more read each call, a lookup of one row by word's address. Behind `canRun`, a call with no address leaves each item unjudged, `no-address`.
 
 ## Consequences
 
@@ -74,6 +74,7 @@ A finding has `node` (the node as reads answer one, from the same read), no fix,
 - A brain with person nodes, placeholders or trust-pipeline nodes is never `complete`: they are counted in `notJudged` on every check.
 - The walk's `countLeftOut` hook is shared with `rules check`, which has no rule that uses it.
 - The cursor's version goes from `brain-rules-2` to `brain-rules-3`.
+- R1 doesn't run on a graph with no word concept at this instance's address for it: a graph restored from another instance, or installed under another assistant key, needs the firmware installed again first. Each call makes one read to find out.
 - A node 13 sets below its concept's superset is `no-concept` here, though the engine counts it.
 - A concept header that no concept reaches is a finding, and `graph add-to-concept` refuses to add it to the concept-header concept; its way on says so.
 - A read of the scan passes over the nodes it leaves out on its way to a page: on a graph where R1 judges a quarter of the nodes, about four index rows a node judged.
