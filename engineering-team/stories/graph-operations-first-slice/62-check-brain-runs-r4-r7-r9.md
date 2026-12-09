@@ -1,6 +1,6 @@
 # Story 62: `rules check-brain` runs R4, R7 and R9
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 
@@ -26,7 +26,7 @@ As an agent or the owner, I want `rules check-brain` to name each node that is o
 - [ ] **AC4: R9.** Its items are the nodes an `IS_THE_CONCEPT_FOR` or `IS_A_SUPERSET_OF` link ends at, each once. One that is a set and no instance of τ is a finding, `not-in-set-concept`. One that isn't a set (an `IS_A_SUPERSET_OF` link from a node that isn't one) holds here: it is R6's finding.
 - [ ] **AC5: What is judged.** As in story 61: each rule judges a `TapestryNode` whose `tapestryKey` is text other than `''` and `'{}'`, tags and change entries aside, which are neither listed nor counted; placeholders, person nodes and trust-pipeline nodes are judged; a key two nodes share is listed once and left unjudged, `key-shared`; over the whole graph each counts `no-key` once a check, a node once however many of its kinds of item it is. Each reads a class thread as story 61 does, 12 sets down at most.
 - [ ] **AC6: Order and pages.** Each rule's items come in the order of their keys, in one call, in pages of 1 and read by read; the kinds merged, each key once.
-- [ ] **AC7: The way on.** Each finding has the node, no fix, a message naming the node, its address and its labels, and a way on that fits its code and the node: one of firmware's own; another author's; a node another operation makes with its wiring (a concept header, a JSON schema, a superset or set); the instance's own. Each names the operation that refuses where no graph operation mends the finding.
+- [ ] **AC7: The way on.** Each finding has the node, no fix, a message naming the node, its address and its labels, and a way on that fits its code and the node: one of firmware's own; another author's; a node another operation makes with its wiring (a concept header, a JSON schema, a superset, a set with an address, or a property); the instance's own. Each names the operation that refuses where no graph operation mends the finding, and no way on sends the owner to an operation that refuses the node.
 - [ ] **AC8: Can't run.** All three judge the whole graph only. R4 needs κ, ρ and ν; R7 needs κ and ν; with no address for one, or no concept at its address in the graph, the rule is `cannot-run`, as in story 61. R9 needs τ's address: with none it is `cannot-run`; with no node at it, it is in `notRun` as `no-set-concept: <reason>`, the engine's gate and no failure; with a node there that starts no `IS_THE_CONCEPT_FOR` link it is `cannot-run`, since every set would be a finding. Behind `canRun`, a call with no address leaves each item unjudged, `no-address`.
 - [ ] **AC9: Cost.** No judging read walks up a class thread path by path: each concept's sets, and the graph's sets, are read once a read, node by node, so a diamond of sets under a superset costs its nodes and not its paths. Measured on a fresh install and on ADR 0061's large graph, with a diamond ladder.
 - [ ] **AC10: The cursor.** The cursor's version is `brain-rules-6`. A cursor of `brain-rules-5` or before is refused, `invalid-cursor`.
@@ -37,7 +37,7 @@ As an agent or the owner, I want `rules check-brain` to name each node that is o
 
 - R10 and R11, which stay `not-built`, as ADRs 0057 to 0061 left them.
 - A repair for any of the three.
-- R3's and R5's judging reads, which walk up a class thread path by path (ADR 0062 Consequences).
+- R3's, R5's and R6's judging reads, which walk up a class thread path by path (ADR 0062 Consequences).
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0062-check-brain-runs-r4-r7-r9.md`
