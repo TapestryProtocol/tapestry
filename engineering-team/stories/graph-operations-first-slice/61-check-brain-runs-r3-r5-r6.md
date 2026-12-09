@@ -1,6 +1,6 @@
 # Story 61: `rules check-brain` runs R3, R5 and R6
 
-**Status:** In review
+**Status:** Done
 **Created:** 2026-12-08
 **Type:** Feature
 
@@ -28,7 +28,7 @@ As an agent or the owner, I want `rules check-brain` to name each concept outsid
 - [ ] **AC4 — R6.** Its items are the nodes a `HAS_ELEMENT` or `IS_A_SUPERSET_OF` link starts at, each once. One that is no set (no `IS_THE_CONCEPT_FOR` link ends at it or at a node above it by `IS_A_SUPERSET_OF`, at most 12 sets up) is a finding, `not-a-set`, its message giving how many links of each type start at it. R6 needs no concept.
 - [ ] **AC5 — What is judged.** Each rule judges a `TapestryNode` with a `tapestryKey` that is text other than `''` and `'{}'`; tags and change entries are neither listed nor counted. A placeholder, a person node or a trust-pipeline node is judged like any other. A key two nodes share is listed once and left unjudged, `key-shared`. Over the whole graph each counts in `notJudged`, once a check, `no-key`: each node of its items that has no such key, or no label `TapestryNode`, counted once however many of its kinds of item it is.
 - [ ] **AC6 — Order and pages.** Each rule's items come in the order of their keys, in one call, in pages of 1 and read by read; a rule that reads several kinds of item merges them in that order, each key once.
-- [ ] **AC7 — The way on.** Each finding has the node, no fix, a message naming the node, its address and its labels, and a way on that fits its code and the node: one of firmware's own; a concept header, superset or set, which other operations make; another author's node; the instance's own. A superset of firmware's that the install leaves out of the superset concept says that reinstalling doesn't put it there today.
+- [ ] **AC7 — The way on.** Each finding has the node, no fix, a message naming the node, its address and its labels, and a way on that fits its code and the node, by the first that fits (ADR 0061 Decision 4). For R3: one of firmware's own; another author's node; a concept header; the instance's own. For R5's and R6's `not-a-set`: one of firmware's own; a superset or set that `graph link-set` takes, whoever wrote it; another author's node; the instance's own. A superset of firmware's outside the superset concept says what a reinstall makes, and names the ledger row for the supersets a fresh install of v1.0.0 leaves out. No way on sends the owner to an operation that refuses the node.
 - [ ] **AC8 — Can't run.** All three judge the whole graph only. R3 needs κ, R5 needs κ and σ: with no address for one (no assistant key, or no such concept in the firmware), or no concept at its address in the graph (a `TapestryNode` with that `uuid` and an `IS_THE_CONCEPT_FOR` link), the rule is `cannot-run`, the reason naming the concept's address and `lifecycle seed-firmware`. Behind `canRun`, a call with no address leaves each item unjudged, `no-address`.
 - [ ] **AC9 — Cost.** No read lists or counts R6's items by walking every `HAS_ELEMENT` link while every such link starts at a set: it reads down from the sets then, and walks the links only when some link starts elsewhere, which is when R6 has something to report. Both reads list the same items.
 - [ ] **AC10 — The cursor.** The cursor's version is `brain-rules-5`. A cursor made before these three were built is refused, `invalid-cursor`.
