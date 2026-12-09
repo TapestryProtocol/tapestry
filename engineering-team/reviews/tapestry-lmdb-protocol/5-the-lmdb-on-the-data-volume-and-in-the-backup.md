@@ -148,7 +148,7 @@
 
 One blocking finding, B1: the offload routes' served 410 answer and the OpenAPI reference still say the store is on no volume and in no backup. The code itself checks out against the ADR, by test and by probe: the move, the backup's copy inside the offline window, the restore's all-or-nothing replace and its rollback, the manifest's back-compatibility, and the download and upload order. Once B1 is fixed and `offload-guard.test.js` passes again, this is a PASS.
 
-## On PASS (same commit)
+## Once it passes (same commit)
 
 - [ ] Story `**Status:**` flipped to `Done` in place. Not applicable at this verdict.
 - [ ] Completion detection. Not applicable at this verdict.
