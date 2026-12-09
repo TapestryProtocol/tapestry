@@ -80,7 +80,7 @@ module.exports = {
     takeAll: { schema: { type: 'boolean' }, required: false, description: 'Bring every kept node and relationship in line' },
   },
   result: {
-    description: 'What was installed from, each node\'s outcome but the unchanged, the counts, the relationships, the nodes whose letter is out of date, how many caches failed, rules check, the change entry and a note',
+    description: 'What was installed from, each node\'s outcome but the unchanged, the counts, the relationships, the nodes whose letter is out of date (`letterOutOfDate`), how many caches failed, rules check, the change entry and a note',
     schema: {
       type: 'object',
       properties: {

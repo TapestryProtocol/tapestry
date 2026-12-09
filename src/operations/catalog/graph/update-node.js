@@ -156,7 +156,7 @@ module.exports = {
     tolerate: { schema: { type: 'boolean', default: false }, description: "true: save the change even when the JSON it leaves doesn't fit a concept's schema (invalid-fields) or holds a value an enumerated field doesn't allow (value-not-allowed), and list every problem in tolerated and in the change entry (--tolerate true on a command line); false by default. A concept with no schema to check against is still refused (no-schema), and so is every other refusal" },
   },
   result: {
-    description: 'The node as it now is; what this call changed; each concept the node belongs to, and whether its JSON fits that concept\'s schema; each misfit tolerate let through; the node properties its concepts\' marks carry; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)',
+    description: 'The node as it now is; what this call changed; each concept the node belongs to, and whether its JSON fits that concept\'s schema; each misfit tolerate let through; the node properties its concepts\' marks carry (`copies`), and what couldn\'t be carried, and why (`skipped`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'changed', 'concepts', 'tolerated', 'copies', 'skipped', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

@@ -42,7 +42,8 @@
  *                                 update-node, whose change can break more than one concept's section; ADR
  *                                 graph-operations-first-slice/0021 Decision 11). With { wayOn }, a sentence the
  *                                 refusal ends with when every finding it names is one tolerate lets through (ADR
- *                                 dlist-watchlist/0002 Decision 6)
+ *                                 dlist-watchlist/0002 Decision 6). With { inputOf }, a function of the finding thrown
+ *                                 that names the refusal's input (graph create-element; story #67, AC3)
  *   findingsOf(read, name, items)  the rule named `name`'s findings over the items, each with rule set, thrown by no
  *                                 one: tolerateFindings keeps those it may let through (ADR dlist-watchlist/0001
  *                                 Decision 7); checkElements and checkRule throw from it
@@ -382,13 +383,14 @@ const TOLERATED_ITEM = Object.freeze({
  * `wayOn`, a sentence, ends the refusal when every finding it names is one tolerate lets through, so it never names
  * tolerate for a refusal tolerate wouldn't save (ADR dlist-watchlist/0002 Decision 6).
  */
-function throwFindings(found, every, wayOn) {
+function throwFindings(found, every, wayOn, inputOf = null) {
   if (!found.length) return;
   const { refusal } = require('../../refusal');
   const named = every ? found : [found[0]];
   const message = named.map((x) => x.message).join(' ');
   const way = typeof wayOn === 'string' && wayOn && named.every((x) => TOLERABLE.includes(x.code)) ? ` ${wayOn}` : '';
-  throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule });
+  const input = typeof inputOf === 'function' ? inputOf(found[0]) : null;
+  throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule, ...(typeof input === 'string' && input ? { input } : {}) });
 }
 
 /**
@@ -396,10 +398,12 @@ function throwFindings(found, every, wayOn) {
  * `rule` set (as _concepts.js's recheck does): each element write calls it in apply, once it has built the JSON it
  * would store (Decisions 12 and 16). With `every`, the refusal's message joins every finding's, so a change that
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
- * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change.
+ * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change. With `inputOf`, a
+ * function of the finding thrown, the refusal's `input` is what it returns, when that is text; left out, or when it
+ * returns null, the refusal names no input, as before (story graph-operations-first-slice #67, AC3).
  */
-async function checkElements(read, items, { every = false, wayOn = null } = {}) {
-  throwFindings(await findingsOf(read, 'element-fits-schema', items), every, wayOn);
+async function checkElements(read, items, { every = false, wayOn = null, inputOf = null } = {}) {
+  throwFindings(await findingsOf(read, 'element-fits-schema', items), every, wayOn, inputOf);
 }
 
 /**

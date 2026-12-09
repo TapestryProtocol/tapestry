@@ -41,7 +41,7 @@ const RULE = Object.freeze({
       items: { type: 'object', required: ['code', 'status', 'when'], properties: { code: { type: 'string' }, status: { type: 'integer' }, when: { type: 'string' } } },
     },
     checked: { type: 'boolean', description: 'Whether rules check can run it' },
-    repaired: { type: 'boolean', description: 'Whether rules repair makes a fix for some of its findings' },
+    repaired: { type: 'boolean', description: 'Whether rules repair makes a fix for some of its violations' },
     installed: { type: 'string', nullable: true, enum: ['same', 'differs', 'missing', 'blocked', null], description: "The graph's element for it, as the next firmware install would find it; null when there is nothing to compare" },
   },
 });
@@ -89,7 +89,7 @@ module.exports = {
   summary: "List the rulebook's rules: what each asks for, whether it refuses a write or only reports, and whether the check runs it",
   description: [
     "Answers each rule of the rulebook, `docs/GRAPH_RULES.md`, by number, retired ones too: what it says, its kind, whether it refuses a write or only reports, what enforces it, its status and its source, in the rulebook's words.",
-    'Then what this instance does with it. `refuses` and `refusals` are its rule file\'s; `refuses` is null for a rule with none loaded, though something else may enforce it. `checked` is whether `rules check` can run it, and `repaired` whether `rules repair` makes a fix for some of its findings. Go by these two where a rule\'s own words say something is still to come.',
+    'Then what this instance does with it. `refuses` and `refusals` are its rule file\'s; `refuses` is null for a rule with none loaded, though something else may enforce it. `checked` is whether `rules check` can run it, and `repaired` whether `rules repair` makes a fix for some of its violations. Go by these two where a rule\'s own words say something is still to come.',
     "Then the graph's own copy, the element firmware installs for each rule. `installed` is what the next firmware install would find: `same`, it holds what the rule's file does; `differs`, the instance's own element holds other JSON, or JSON that can't be read, so install would sign it again; `missing`, there is none, so install would make it; `blocked`, only another author's element has the name, so install would leave it; or null, when there is nothing to compare: the rule's file can't be read, the rulebook lacks the rule, or the instance has no SBA key.",
     "The rules come from the files of the firmware this instance runs, so they are as new as its code, whatever the graph holds. `bookRead` is false when none of those files can be read: the answer then has no numbers and no words, and holds the rules the code holds, with any named by a file that couldn't be read. With some unreadable, only theirs are missing. It changes nothing and records nothing.",
   ].join('\n\n'),

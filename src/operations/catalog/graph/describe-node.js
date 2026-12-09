@@ -100,7 +100,7 @@ module.exports = {
     pov: R.POV_INPUT,
   },
   result: {
-    description: 'The node, its fields, tags, concepts, structure, relationships and provenance, with what is wrong with it in problems',
+    description: 'The node, its fields, tags, concepts, the concepts whose structure it is part of (`partOf`), its relationships and provenance, with what is wrong with it in problems',
     schema: {
       type: 'object',
       required: ['node', 'pov', 'fields', 'tags', 'tagsMore', 'concepts', 'conceptsMore', 'partOf', 'partOfMore', 'relationships', 'provenance', 'problems'],
