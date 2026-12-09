@@ -325,6 +325,8 @@ Already open in BIBLE §30, and still so: how a serialization run is marked, pro
 | 8, 9: the value table is the self, and the store is safe first | The store is on no volume and in no backup. It is empty on the three instances measured. | step 1 |
 | 10: a rebuild touches the cache table only | Four writers, and the offload shares the derive step's key. | steps 1 and 6 |
 
+*Step 1 is built (2026-12-08):* the store is on the data volume, and `lifecycle backup` and `restore` carry it whole — story tapestry-lmdb-protocol #5, [ADR 0003](0003-the-lmdb-on-the-data-volume-and-in-the-backup.md). The row of Decisions 8 and 9 above is kept as it was written (Decision 11); its value table, step 2, is not built.
+
 ## Consequences
 
 **What this enables**

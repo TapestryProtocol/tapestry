@@ -11,7 +11,7 @@
  * slot story 2 will mint into.
  *
  *   O1  a backup carries the owner's key byte for byte as identity/owner-assistant.json, named in its manifest (AC-5)
- *   O2  with no owner's key, a backup holds exactly the five files it holds today, and names none (AC-6)
+ *   O2  with no owner's key, a backup holds exactly the files a backup taken today holds, and names none (AC-6)
  *   O3  an owner's key that doesn't decrypt fails the backup before the server stops; nothing is kept (ADR Decision 3)
  *   O4  restoring a backup that carries the owner's key, onto an instance of the same owner with another master key,
  *       puts it in the owner's slot, readable with THIS instance's master key; the answer says so in pubkeys (AC-5)
@@ -108,7 +108,7 @@ test('O1: a backup carries the owner\'s key byte for byte as identity/owner-assi
   S.okData(run, 'admin'); // an admin's backup carries it too: the 2026-11-28 ruling (ADR owner-assistant/0002, Consequences)
 });
 
-test('O2: with no owner\'s key, a backup holds exactly the five files it holds today, and names no owner\'s key (AC-6)', async () => {
+test('O2: with no owner\'s key, a backup holds exactly the files a backup taken today holds (the five, and the store since tapestry-lmdb-protocol #5), and names no owner\'s key (AC-6)', async () => {
   const { inst, run } = await S.setup('no-owner-key', {
     mustExist: DECLS,
     scenario: () => ({ requests: [backupPost('owner', 'owner')] }),
@@ -116,7 +116,8 @@ test('O2: with no owner\'s key, a backup holds exactly the five files it holds t
   const d = S.okData(run, 'owner');
   const folder = path.join(inst.backupsDir, String(d.backup.id));
   const names = Object.keys(F.folderFiles(folder)).sort();
-  assert(show(names) === show([...F.MEMBER_ORDER].sort()), `exactly ${show([...F.MEMBER_ORDER].sort())}; got ${show(names)}`);
+  // TAKEN_ORDER: since story tapestry-lmdb-protocol #5 a backup taken here also holds the store.
+  assert(show(names) === show([...F.TAKEN_ORDER].sort()), `exactly ${show([...F.TAKEN_ORDER].sort())}; got ${show(names)}`);
   const m = manifestOf(folder);
   assert(!m.files[MEMBER], `manifest.files names no ${MEMBER}; got ${show(Object.keys(m.files))}`);
   assert(m.instance.ownerAssistantPubkey === undefined || m.instance.ownerAssistantPubkey === null,

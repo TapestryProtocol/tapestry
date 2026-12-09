@@ -670,7 +670,7 @@ function TapestryKeyStatus() {
               </div>
               {hasOffloadedTags && (
                 <div style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: '0.25rem' }}>
-                  A backup doesn't carry the LMDB, so it doesn't hold their JSON.
+                  A backup carries the LMDB as it was when taken, but each node's next derive writes over its entry, so their JSON can be lost.
                   {offloadStatus.inline > 0 && ` The other ${offloadStatus.inline} are inline in Neo4j.`}
                 </div>
               )}

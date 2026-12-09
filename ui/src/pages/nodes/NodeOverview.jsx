@@ -116,7 +116,7 @@ export default function NodeOverview() {
                     )}
                   </span>
                   <span style={{ fontSize: '0.8rem', opacity: 0.7 }}>
-                    A backup doesn't carry the LMDB, so it doesn't hold this JSON.
+                    A backup carries the LMDB as it was when taken, but the node's next derive writes over this entry, so this JSON can be lost.
                   </span>
                 </span>
               ) : (

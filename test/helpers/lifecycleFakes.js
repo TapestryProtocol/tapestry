@@ -631,6 +631,41 @@ function newId(date = new Date(), hex = crypto.randomBytes(4).toString('hex')) {
   return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}Z-${hex}`;
 }
 const MEMBER_ORDER = ['manifest.json', 'admins.json', 'identity/tapestry-assistant.json', 'identity/master-key', 'neo4j.dump'];
+/**
+ * The Tapestry LMDB in a backup (story tapestry-lmdb-protocol #5, ADR tapestry-lmdb-protocol/0003 Decision 3): one
+ * optional member, a compacted copy of the store, placed just before neo4j.dump. A backup taken by the new code holds
+ * it; one written before (MEMBER_ORDER) doesn't. TAKEN_ORDER is a backup taken today with no owner's key.
+ */
+const STORE_MEMBER = 'tapestry-lmdb/data.mdb';
+const TAKEN_ORDER = [...MEMBER_ORDER.slice(0, -1), STORE_MEMBER, 'neo4j.dump'];
+/** The store's own open options (ADR 0003, Implementation notes): every copy opens with them. */
+const STORE_OPTIONS = Object.freeze({ compression: true, mapSize: 256 * 1024 * 1024 });
+function lmdb() { return require(require.resolve('lmdb', { paths: [ROOT] })); }
+/** Write entries ([[key, value], …]) into an LMDB environment at `dir`, made if missing; closes it. */
+function writeStore(dir, entries) {
+  fs.mkdirSync(dir, { recursive: true });
+  const db = lmdb().open({ path: dir, ...STORE_OPTIONS });
+  db.transactionSync(() => { for (const [k, v] of entries) db.putSync(k, v); });
+  db.close();
+}
+/**
+ * Every entry of the LMDB environment in `dir` ({ key: value }), or null when it holds no data.mdb. It reads a copy
+ * in a scratch folder, so the read leaves no lock.mdb beside a backup's member or a store.
+ */
+function readStore(dir) {
+  if (!fs.existsSync(path.join(dir, 'data.mdb'))) return null;
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lmdb-read-'));
+  try {
+    fs.copyFileSync(path.join(dir, 'data.mdb'), path.join(scratch, 'data.mdb'));
+    const db = lmdb().open({ path: scratch, ...STORE_OPTIONS, readOnly: true });
+    const out = {};
+    for (const { key, value } of db.getRange()) out[key] = value;
+    db.close();
+    return out;
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
 
 /**
  * Write a backup folder as ADR Decisions 2 and 3 lay it out.
@@ -638,6 +673,8 @@ const MEMBER_ORDER = ['manifest.json', 'admins.json', 'identity/tapestry-assista
  *   o.assistantPubkey, o.ownerPubkey, o.admins, o.adminsFrom, o.graph, o.note, o.reason, o.restoring,
  *   o.countsExact, o.neo4jVersion, o.takenAt, o.id, o.dump (raw bytes instead of the graph's dump),
  *   o.manifest (fields replacing the computed ones; graph: {...} is merged), o.received ({ receivedAt, by })
+ *   o.store ([[key, value], …]: the store's member, a real LMDB copy, and manifest.store), o.storeBytes (raw bytes for
+ *   that member, with o.storeEntries as manifest.store.entries): ADR tapestry-lmdb-protocol/0003 Decision 3
  */
 function writeBackup(backupsDir, o) {
   const graph = isNodeGraph(o.graph) ? o.graph : defaultGraph(o.graph || {});
@@ -653,6 +690,19 @@ function writeBackup(backupsDir, o) {
     'identity/tapestry-assistant.json': fs.readFileSync(path.join(o.identityDir, 'tapestry-assistant.json')),
     'identity/master-key': fs.readFileSync(path.join(o.identityDir, '.master-key')),
   };
+  if (o.store || o.storeBytes) {
+    // The store's member (ADR tapestry-lmdb-protocol/0003 Decision 3): a real LMDB copy of o.store's entries, or
+    // o.storeBytes as they are (a damaged member).
+    let bytes = o.storeBytes ? Buffer.from(o.storeBytes) : null;
+    if (!bytes) {
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lmdb-write-'));
+      writeStore(scratch, o.store);
+      bytes = fs.readFileSync(path.join(scratch, 'data.mdb'));
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+    fs.mkdirSync(path.join(folder, 'tapestry-lmdb'), { recursive: true, mode: 0o700 });
+    files[STORE_MEMBER] = bytes;
+  }
   for (const [rel, data] of Object.entries(files)) fs.writeFileSync(path.join(folder, rel), data, { mode: 0o600 });
   const manifest = {
     format: 'tapestry-backup',
@@ -675,6 +725,8 @@ function writeBackup(backupsDir, o) {
     offlineMs: 4321,
     files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { size: v.length, sha256: sha256(v) }])),
   };
+  if (o.store) manifest.store = { entries: o.store.length };
+  else if (o.storeBytes) manifest.store = { entries: o.storeEntries || 0 };
   const over = o.manifest || {};
   for (const [k, v] of Object.entries(over)) {
     if (k === 'graph') Object.assign(manifest.graph, v);
@@ -699,7 +751,8 @@ function folderFiles(folder) {
 }
 /** The members of a backup folder, in ADR Decision 9's order, for tarWrite. */
 function backupMembers(folder) {
-  return MEMBER_ORDER.map((name) => ({ name, data: fs.readFileSync(path.join(folder, name)) }));
+  const order = fs.existsSync(path.join(folder, STORE_MEMBER)) ? TAKEN_ORDER : MEMBER_ORDER;
+  return order.map((name) => ({ name, data: fs.readFileSync(path.join(folder, name)) }));
 }
 
 // ── ustar, independent of the code under test (ADR Decision 9) ────────────────────────────────────────────────────
@@ -993,6 +1046,7 @@ module.exports = {
   suite, assert, modeOf,
   inOrder,
   ROOT, DEAD, OWNER, ADMIN, STRANGER, ID_RE, MEMBER_ORDER, WRITERS, DUMP_MAGIC,
+  STORE_MEMBER, TAKEN_ORDER, STORE_OPTIONS, writeStore, readStore,
   isNodeGraph, realKey, gnode, nodeGraph, migratedSchema, keysOf, lockStageNow,
   sha256, show, defaultGraph, newFakeState, readState, writeState, fakeSystem, fakeDumpBytes, parseFakeDump, keyDigest,
   countsOf, confPubkey, makeIdentity, addAccountKey, readKey, newId, writeBackup, folderFiles, backupMembers, tarWrite,
