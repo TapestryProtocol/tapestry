@@ -184,3 +184,19 @@ We chose **Option A**. It's the only option that keeps the local instance's stor
 - The offload, which stays closed.
 - Rebuilding the cache after a restore of an old backup, and the cache operations (Loom A10.36).
 - A lossless serialization of the self (BIBLE §30).
+
+## Amendment 1 (2026-12-08, at Test Design) — a fact corrected, and the default's base folder
+
+Two changes found while writing the tests. The decision, Option A, stands.
+
+**1. The local instance has no bind mount.** The Context and the Decision said this Mac's local instance has its repo bind-mounted, so the move would reach its 1.1 MB store. That is wrong. The container `tapestry` on this Mac is the agent-memory instance. `docker inspect` (2026-12-08) shows only its four volumes, `agent-memory_tapestry-*`, and no checkout. New code reaches it only through a rebuild, which recreates the container and drops `/root/.tapestry/lmdb` before the move can run.
+
+- **Where the move does run:** a stack started from `docker-compose.dev.yml`, which bind-mounts the repo over the image's code (line 20), when its control panel restarts on new code. It also runs on any instance restarted on new code without a recreate.
+- **The agent-memory instance:** its store holds copies the graph can rebuild (the offload is closed, and it holds no offloaded tag). Its next rebuild starts it on an empty store on the volume, as a recreate does today. Keeping it needs a hand copy of `data.mdb` into the volume before the rebuild. That is the owner's call, and outside this story.
+- **Why A over B.** "The only option that keeps the local instance's store" is replaced by: A is the only option whose move reaches a running container on new code, and the only one that needs no compose file rewritten. Option B's other cons stand.
+
+**2. The default follows `BRAINSTORM_BASE_DIR`.** Decision 1's default becomes `path.join(process.env.BRAINSTORM_BASE_DIR || '/var/lib/brainstorm', 'tapestry-lmdb')`, read when `storePath()` is called.
+
+- That's how `src/config/settings.js:17` and `src/api/assistant/selfMapChoice.js:33` find the data volume. In a container it comes to the same path.
+- It lets a test exercise the move with `TAPESTRY_LMDB_PATH` unset and nothing written under `/var/lib`. It also means a suite that sets `BRAINSTORM_BASE_DIR` and leaves the path unset opens a store in its own temporary folder.
+- `TAPESTRY_LMDB_PATH` still wins, and still means "no move".
