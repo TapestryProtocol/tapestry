@@ -88,6 +88,6 @@ As the owner or an admin of a Tapestry instance, I want to pick a tapestry file 
 - **5. Other-author nodes import as they are** (operator, 2026-12-09; AC7).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)

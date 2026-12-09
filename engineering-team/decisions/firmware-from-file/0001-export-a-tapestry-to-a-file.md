@@ -259,3 +259,11 @@ We chose **Option A**. It reuses the scope and operation framework already built
 - The export converts each to a plain number.
 - One past JavaScript's safe range (±2^53 − 1) can't be written exactly as a JSON number. It is left out and reported `left-out-property`, never rounded.
 
+
+## Amendment 2 (2026-12-09, story firmware-from-file #2)
+
+**Each derived d-tag's parent is recorded** (ADR firmware-from-file/0002 Decision 4).
+- **Which nodes.** A node whose d-tag ends in `-<8 hex>[~n]`: elements, sets made by create-set, and properties. That hash is taken over the full address of the node it was made under, so the address includes the exporting instance's key.
+- **How the parent is found.** The export takes the first address, among the file's addresses and the node's neighbours in the graph, whose `hash8` equals that hash.
+- **What is recorded.** That address goes in the node's record as `dParent`, neutralized like every other string. The importer uses it to recompute the d-tag under its own key.
+- **Format version.** It stays 1: no file has been written outside this branch.
