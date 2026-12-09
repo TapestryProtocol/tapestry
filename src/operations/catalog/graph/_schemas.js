@@ -43,7 +43,8 @@
  *                                 graph-operations-first-slice/0021 Decision 11). With { wayOn }, a sentence the
  *                                 refusal ends with when every finding it names is one tolerate lets through (ADR
  *                                 dlist-watchlist/0002 Decision 6). With { inputOf }, a function of the finding thrown
- *                                 that names the refusal's input (graph create-element; story #67, AC3)
+ *                                 that names the refusal's input (graph create-element; story #67, AC3), given too
+ *                                 what each of its problems is about, { keyword, field }, which no answer shows
  *   findingsOf(read, name, items)  the rule named `name`'s findings over the items, each with rule set, thrown by no
  *                                 one: tolerateFindings keeps those it may let through (ADR dlist-watchlist/0001
  *                                 Decision 7); checkElements and checkRule throw from it
@@ -165,8 +166,26 @@ const typeText = (t) => {
   return `${/^[aeiou]/i.test(words) ? 'an' : 'a'} ${words}`;
 };
 
+/**
+ * What each problem is about, beside it and never in it: { keyword, field }, ajv's keyword and the field the problem
+ * names, as dots. A problem's path is where ajv found it, so a field left out or not taken has its object's path; its
+ * field is the field itself. Only aboutOf reads it, for checkElements' inputOf (story graph-operations-first-slice #67,
+ * second read, Left 7); a problem stays { path, message } wherever it is answered.
+ */
+const ABOUT = new WeakMap();
+const aboutOf = (problem) => (problem && typeof problem === 'object' && ABOUT.get(problem)) || null;
+
 /** One of ajv's errors as { path, message }: the path as dots, or "the element's JSON" at the top (Decision 11). */
 function problemOf(err) {
+  const problem = problemWords(err);
+  const at = dotted(err.instancePath);
+  const p = err.params || {};
+  const named = err.keyword === 'required' ? p.missingProperty : err.keyword === 'additionalProperties' ? p.additionalProperty : null;
+  const field = named === null || named === undefined ? at : (at ? `${at}.${named}` : String(named));
+  ABOUT.set(problem, { keyword: err.keyword, field: field || TOP });
+  return problem;
+}
+function problemWords(err) {
   const at = dotted(err.instancePath);
   const path = at || TOP;
   const where = at ? tick(at) : TOP;
@@ -389,7 +408,8 @@ function throwFindings(found, every, wayOn, inputOf = null) {
   const named = every ? found : [found[0]];
   const message = named.map((x) => x.message).join(' ');
   const way = typeof wayOn === 'string' && wayOn && named.every((x) => TOLERABLE.includes(x.code)) ? ` ${wayOn}` : '';
-  const input = typeof inputOf === 'function' ? inputOf(found[0]) : null;
+  const abouts = Array.isArray(found[0].problems) ? found[0].problems.map(aboutOf) : [];
+  const input = typeof inputOf === 'function' ? inputOf(found[0], abouts) : null;
   throw refusal(found[0].code, `${message}${way}`, { rule: found[0].rule, ...(typeof input === 'string' && input ? { input } : {}) });
 }
 
@@ -400,7 +420,9 @@ function throwFindings(found, every, wayOn, inputOf = null) {
  * breaks two concepts' sections names the problems of both; its code is the first finding's (ADR 0021 Decision 11).
  * With `wayOn`, throwFindings ends it with that sentence when tolerate would save the change. With `inputOf`, a
  * function of the finding thrown, the refusal's `input` is what it returns, when that is text; left out, or when it
- * returns null, the refusal names no input, as before (story graph-operations-first-slice #67, AC3).
+ * returns null, the refusal names no input, as before (story graph-operations-first-slice #67, AC3). inputOf's second
+ * argument lists, for each of the finding's problems in order, what it is about, { keyword, field }, or null when that
+ * isn't known (second read, Left 7).
  */
 async function checkElements(read, items, { every = false, wayOn = null, inputOf = null } = {}) {
   throwFindings(await findingsOf(read, 'element-fits-schema', items), every, wayOn, inputOf);
