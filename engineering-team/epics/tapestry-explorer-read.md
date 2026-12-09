@@ -1,0 +1,35 @@
+# Epic: Tapestry Explorer, Read the graph, end to end
+
+**Created:** 2026-12-09
+**Status:** Open
+**Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
+**Source PRD:** `product-team/prd/tapestry-explorer.md`
+**Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
+**Queue:** `product-team/stories-queue.md`, "Stories Queue: Tapestry Explorer", Block 1 (queue stories 1 to 6). The queue order is the pickup order.
+
+## What this is
+
+The first block carries a reader from the account menu to the reason a word fails. It delivers the frame with its role check and refusal, the Concepts table with counts that follow D7, one concept's overview and tables, one word's marks, reasons and tier, and the column of marks in a concept's Elements table. After it, engineering can demo design guide Journey 5 ("What is broken").
+
+## Stories
+
+`stories/tapestry-explorer-read/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
+
+1. **Open the Explorer and see every concept** (queue story 1). Not yet promoted.
+2. **The Concepts table in full, and the rules every table shares** (queue story 2). Not yet promoted.
+3. **One concept: its overview and its tables** (queue story 3). Not yet promoted.
+4. **One word: each validation node's mark and its reason** (queue story 4). Not yet promoted.
+5. **One word: its fields at its tier** (queue story 5). Not yet promoted.
+6. **The failing words of a concept** (queue story 6). Not yet promoted.
+
+## ADRs
+
+`decisions/tapestry-explorer-read/`, created per story at Architecture.
+
+## Key facts / guardrails
+
+- **The first version only reads (D3).** No story changes the graph, publishes anything or reads a relay. The Explorer reads the graph in Neo4j, and the Tapestry LMDB beside it for a word's Tapestry JSON.
+- **Strings come verbatim from the words file, by id.** The PRD binds on scope and the design guide on looks and behavior.
+- **Every author's nodes show, with no mark of the author (D2).** Whose point of view applies is PRD open question 6. The instance's assistant key is resolved at runtime and never hardcoded (house rule).
+- **Only an instance's owner and its admins open the Explorer (D1).** Sign-in is the product's existing one.
+- **The design calls the owner has not confirmed** are named in each story's notes; the owner's review of the canvas (PRD open question 56) can overturn any of them.
