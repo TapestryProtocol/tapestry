@@ -12,7 +12,7 @@
    - R5: each instance of κ has exactly one ι target (the engine keeps a triple once, so two links between the same two nodes are one); each ι target is an instance of σ; each instance of σ is in `sets`.
    - R6: the first node of each ε and π triple is in `sets`.
 2. **The mapping.** κ is this instance's `concept-header` concept and σ its `superset` concept, each at `_concepts.js`'s `firmwareUuid(slug)`. A fresh install makes each concept header an element of concept-header's superset and each superset an element of superset's or of set's (the graph operations' `MEMBERSHIPS` do the same for a new concept). ε, ι and π are `_concepts.js`'s `rel()` `TERM`, `INIT` and `PROP`.
-3. **A fresh install of firmware v1.0.0** gives nothing for R3 or R6, and nine findings for R5 (b): firmware's own supersets of superset, word, validation-tool and six more are elements of set's superset and of no set on superset's class thread. Superset's own superset is one of them. The other supersets of the install are elements of superset's superset. The install's prune step is the likely cause: it takes out a link to a set that is also reachable another way, and set's superset is below superset's. `graph add-to-concept` refuses the superset concept (`made-elsewhere`), so no graph operation puts them back; reinstalling makes the same graph (Measured).
+3. **A fresh install of firmware v1.0.0** gives nothing for R3 or R6, and nine findings for R5 (b): nine of firmware's own supersets, superset's own among them, are elements of set's superset alone, and set's superset is above superset's (`IS_A_SUPERSET_OF`), so no class thread of σ reaches them. The install's other 32 supersets are elements of superset's superset, 31 of them of set's as well. The install's prune step is the likely cause. `graph add-to-concept` refuses the superset concept (`made-elsewhere`), so no graph operation puts them back, and installing again changes nothing (Measured).
 4. **Sizes.** These rules' items are concepts, supersets and the nodes that hold elements: thousands, in a graph of millions. ADR 0059 Consequences left R1's case open, where a read of the key's index passes every node for the few it judges.
 5. **The test engine** (`test/helpers/cypherEngine.js`) refuses `UNION`.
 
@@ -100,4 +100,34 @@ All three judge the whole graph only. R3 needs κ; R5 needs κ and σ. For each:
 
 ## Measured
 
-To come: a fresh install and a large graph, on a throwaway Neo4j 5.26.
+On a throwaway `neo4j:5.26` container (2 GB, heap 768 MB, page cache 512 MB), with firmware v1.0.0 installed by `lifecycle seed-firmware`, then `lifecycle migrate tapestry-keys`, the setup's constraints and indexes, and ADR 0059's large graph. Each read was profiled once with the parameters the check gave it.
+
+**A fresh install** (3,245 nodes, 3,714 links). R3, R5 and R6 to their end: one call, 166 items judged, 9 findings, nothing in `notJudged`. R3 and R6 find nothing. R5 finds `superset-not-in-superset-concept` on nine of firmware's own supersets, each with the install's way on:
+
+| Superset | Address slug |
+|---|---|
+| superset for the concept of supersets | `superset-superset` |
+| superset for the concept of words | `word-superset` |
+| superset for the concept of validation tools | `validation-tool-superset` |
+| superset for the concept of validation tool types | `validation-tool-type-superset` |
+| superset for the concept of tapestries | `tapestry-superset` |
+| superset for the concept of webs of trust | `web-of-trust-superset` |
+| superset for the concept of tags | `tag-superset` |
+| superset for the concept of tag pinnings | `tag-pinning-superset` |
+| superset for the concept of taggings with specific tags | `tagging-with-specific-tag-superset` |
+
+Each is an element of set's superset alone. Installing the firmware again (460 unchanged, nothing added or changed) leaves the same nine. R6 reads from the sets there. All nine rules built, before the migration: 1,060 judged, 10 findings (these nine and R0's `no-key-rule`, as the migration hadn't run).
+
+**A large graph** (1,146,020 nodes, 604,298 links: 300,000 elements of one concept with their json tags, 500,000 person nodes, 20,000 placeholders, 20,000 card sets, 2,000 own nodes in no concept, 500 elements of word alone, 200 nodes with no key). R3, R5 and R6 to their end: one call, 171 judged, the same nine findings, 23,671 database hits over every read of the check, 1.5 s with a cold cache and 0.18 s after.
+
+| Read | Hits | ms |
+|---|---|---|
+| R3's items (`IS_THE_CONCEPT_FOR` starts) | 211 | 21 |
+| R5's three kinds (κ's instances, `IS_THE_CONCEPT_FOR` ends, σ's instances) | 238, 211, 237 | 11 to 15 |
+| `no-key` counts, R3 and R5 | 169; 196, 169, 95 | 12 to 19 |
+| Judging read, R3 (42 keys) / R5 (84) / R6 (45) | 2,567 / 11,334 / 1,329 | 20 to 34 |
+| R6's sizes: the two link counts / the sums from the sets | 1 each / 1,655 | 6 to 14 |
+| R6's page, from the sets / its count | 1,796 / 1,751 | 14, 15 |
+| R6's page, from the links, `HAS_ELEMENT` / its count | 4,883,250 / 1,204,245 | 670, 169 |
+
+The read from the links grows with the graph's element links; the read from the sets doesn't (Decision 5). With one node that isn't a set given an element link, R6 read from the links: one call, 46 judged, that node's `not-a-set`, 935 ms, 578 ms of it the page's `HAS_ELEMENT` read and 150 ms its count. That is the bound's cost where R6 has a finding: every element link, once for the page and once for the count. R6's items are few, so a check has one page of them.
