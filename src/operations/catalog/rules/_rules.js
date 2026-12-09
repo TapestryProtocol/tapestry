@@ -7,11 +7,11 @@
  *   scopeOf(read, scope)            the parsed scope, { kind, key?, name? } (Decision 4), or unknown-node
  *   rulesNamed(names)               the rules to run, each with a scan: every such rule when names is left out, else
  *                                   unknown-rule or not-checkable (Decision 5)
- *   walk(read, scope, rules, { limit, from, bounds, now })  the check itself, rule by rule, a read of items at a time,
- *                                   until the page is full, a limit is met or the rules end → { page: [{ rule, finding,
- *                                   subject, id }], judged, found, notJudged, next, stopped }; an entry marked unjudged
- *                                   is counted in notJudged, not found (story graph-operations-first-slice #53, ADR
- *                                   graph-operations-first-slice/0053 Decision 4; ADR 0047 Decision 5)
+ *   walk(read, scope, rules, { limit, from, bounds, now, order })  the check itself, rule by rule, a read of items at a
+ *                                   time, until the page is full, a limit is met or the rules end → { page: [{ rule,
+ *                                   finding, subject, id }], judged, found, notJudged, next, stopped }; an entry marked
+ *                                   unjudged is counted in notJudged, not found (story graph-operations-first-slice
+ *                                   #53, ADR graph-operations-first-slice/0053 Decision 4; ADR 0047 Decision 5)
  *   WALK                            its bounds: 500 items a read, 20,000 items and 20 seconds a call
  *   inOrder(rules)                  the rules by their number in the rulebook, then by name
  *   judgeNodes(read, rules, keys)   each rule over each node's own scope, all judged in one call for a rule →
@@ -145,22 +145,28 @@ function bySubject(rule, items, entries) {
 /**
  * The check, from the start or from where the last call stopped → { page, judged, found, notJudged, next, stopped }.
  *
- * It goes through `rules` in the rulebook's order. For each it takes `bounds.read` items at a time, in the order of
- * their subjects (over the graph, a read of the rule's scan each time; over a concept or a node, one scan a call, cut
- * here), and judges each read with one call of the rule's violations. A rule marked `whole` is read and judged
- * in one go, and its findings are then taken a page at a time. It stops when the next finding doesn't fit the page
- * (`page-full`), when `bounds.items` items have been handed to the rules in this call (`item-limit`), or when `bounds.ms`
- * have passed (`time-limit`); the last two are looked at before each read. A full page doesn't end the call by itself:
- * the walk goes on past items that break nothing.
+ * It goes through `rules` in the rulebook's order, or in the order `order(rules)` answers (rules check-brain keeps its
+ * registry's: story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057 Decision 3). For each it
+ * takes `bounds.read` items at a time, in the order of their subjects (over the graph, a read of the rule's scan each
+ * time; over a concept or a node, one scan a call, cut here), and judges each read with one call of the rule's
+ * violations. A rule marked `whole` is read and judged in one go, and its findings are then taken a page at a time. It
+ * stops when the next finding doesn't fit the page (`page-full`), when `bounds.items` items have been handed to the
+ * rules in this call (`item-limit`), or when `bounds.ms` have passed (`time-limit`); the last two are looked at before
+ * each read. A full page doesn't end the call by itself: the walk goes on past items that break nothing.
+ *
+ * A rule that declares countLeftOut has what its scan leaves out counted when the rule ends: in the call that reads
+ * past its last item, or, for a whole rule, the call that starts it. A call that stops inside the rule adds nothing, so
+ * a check counts them once however many calls it takes (rules check-brain's R1: story graph-operations-first-slice #59,
+ * ADR graph-operations-first-slice/0059 Decision 3). No rule of rules check declares one.
  *
  * `judged`, `found` and `notJudged` count from the check's start to the end of this page. `next` is null at the end,
  * else what the next call takes as `from`: { at: [rule, subject, id], judged, found, notJudged }. In `at`, a null subject
  * is the rule's start; a null id means the subject is finished; an id means the page filled inside the subject, so the
  * next call judges it again, drops its findings up to that id, and doesn't count it twice.
  */
-async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now = Date.now } = {}) {
+async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now = Date.now, order = inOrder } = {}) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`a walk's limit must be a whole number from 1; got ${show(limit)}`);
-  const ordered = inOrder(rules);
+  const ordered = order(rules);
   const started = now();
   let budget = bounds.items;
   let judged = from ? from.judged : 0;
@@ -174,6 +180,17 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
       const key = `${rule.name}|${why}`;
       const t = tally.get(key) || { rule: rule.name, why, count: 0 };
       t.count++;
+      tally.set(key, t);
+    }
+  };
+  /** What the rule's scan left out, counted by the rule when it ends. */
+  const leftOut = async (rule) => {
+    if (typeof rule.countLeftOut !== 'function') return;
+    for (const { why, count } of await rule.countLeftOut(read, scope)) {
+      if (!(Number.isInteger(count) && count > 0)) continue;
+      const key = `${rule.name}|${why}`;
+      const t = tally.get(key) || { rule: rule.name, why: String(why), count: 0 };
+      t.count += count;
       tally.set(key, t);
     }
   };
@@ -205,7 +222,10 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
       budget -= items.length;
       const subjects = bySubject(rule, items, items.length ? await rule.violations(items, read) : []).sort((x, y) => byKey(x.text, y.text));
       // Its items are counted on the call that starts it, and on no later one.
-      if (first) for (const at of subjects) count(rule, at);
+      if (first) {
+        for (const at of subjects) count(rule, at);
+        await leftOut(rule);
+      }
       const left = subjects.flatMap((at) => at.findings.map((f) => ({ text: at.text, f })))
         .filter(({ text, f }) => first || text > after || (text === after && within !== null && f.id > within));
       for (const { text, f } of left) {
@@ -256,6 +276,8 @@ async function walk(read, scope, rules, { limit, from = null, bounds = WALK, now
       }
       if (items.length < size) break;
     }
+    // The rule has ended in this call: what its scan left out is counted now, and on no other call.
+    await leftOut(rule);
   }
   return answer(null, null);
 }

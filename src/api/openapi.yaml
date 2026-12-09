@@ -5328,8 +5328,8 @@ paths:
       summary: Closed. It offloaded one json tag's JSON to the LMDB, and now refuses every caller
       description: >-
         Closed (story tapestry-lmdb-protocol #4). This route moved one `json` tag's inline JSON out of Neo4j into the
-        Tapestry LMDB and left an `lmdb:` pointer in the tag. That can lose the content: the store is on no volume and
-        in no backup, and the node's next derive writes over the entry (BIBLE §29, "Write / derive path"). It refuses
+        Tapestry LMDB and left an `lmdb:` pointer in the tag. That can lose the content: the node's next derive writes
+        over the entry, under the same key (BIBLE §29, "Write / derive path"). It refuses
         the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing. Anyone else
         is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for any other
         signed-in person. What the offload becomes is the owner's to decide.
@@ -5351,8 +5351,8 @@ paths:
       summary: Closed. It offloaded every inline json tag to the LMDB, and now refuses every caller
       description: >-
         Closed (story tapestry-lmdb-protocol #4). This route moved every inline `json` tag on the instance out of Neo4j
-        into the Tapestry LMDB and left an `lmdb:` pointer in each. That can lose the content: the store is on no
-        volume and in no backup, and a node's next derive writes over its entry (BIBLE §29, "Write / derive path"). It
+        into the Tapestry LMDB and left an `lmdb:` pointer in each. That can lose the content: a node's next derive
+        writes over its entry, under the same key (BIBLE §29, "Write / derive path"). It
         refuses the owner, an admin and a direct-local caller alike, whatever the body holds, and changes nothing.
         Anyone else is turned away first, as before (src/middleware/routeAccess.js): 401 when not signed in, 403 for
         any other signed-in person. What the offload becomes is the owner's to decide.

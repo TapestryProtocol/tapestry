@@ -279,8 +279,9 @@ test('DS14 [AC5, Decision 10]: the docs: the catalog\'s §2 rows, "At a glance",
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
   for (const op of H.DECLS) assert(s2.split('\n').some((l) => l.startsWith(`| \`${op}\``)), `the catalog's §2 has a row for ${op}`);
-  // 66 since story dlist-watchlist #3 added list-misfits, a read (ADR dlist-watchlist/0003 Decision 9).
-  assert(/At a glance \(66 operations\)/.test(catalog), `"At a glance" counts 66 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66)`);
+  // 66 since story dlist-watchlist #3 added list-misfits, a read (ADR dlist-watchlist/0003 Decision 9); 67 since story
+  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057).
+  assert(/At a glance \(67 operations\)/.test(catalog), `"At a glance" counts 67 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66; story #57: 67)`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   assert(/Graph writes \(29\)/.test(glance), 'and 29 graph writes (26 → 29)');
   const concepts = glance.split('\n').find((l) => /^\s*- concepts:/.test(l)) || '';

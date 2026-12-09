@@ -39,6 +39,10 @@
  *   - DELETE of a node with relationships leaves them dangling until the commit, which danglingRels finds, as Neo4j's
  *     "Cannot delete node<…>, because it still has relationships";
  *   - a read that doesn't end with RETURN fails; SKIP and LIMIT refuse a JavaScript number (the driver sends a float).
+ *
+ * Story graph-operations-first-slice #58 (ADR graph-operations-first-slice/0058 Decision 2, R2's reads) adds a first
+ * clause `CALL db.relationshipTypes() YIELD relationshipType [AS v] [WHERE …]`, one row for each type a relationship of
+ * the graph has, and a backtick written twice inside a quoted name, which stands for one.
  * Anything else throws "the fake graph can't run this Cypher (…)", naming what it met, so a failure at the fake's
  * limits says so. Nothing here opens Neo4j, a file or the network.
  */
@@ -139,7 +143,19 @@ function tokenize(q) {
       toks.push({ t: 'num', v: Number(q.slice(i, j)), start, end: j }); i = j; continue;
     }
     if (c === '$') { let j = i + 1; while (j < n && /\w/.test(q[j])) j++; toks.push({ t: 'param', v: q.slice(i + 1, j), start, end: j }); i = j; continue; }
-    if (c === '`') { const j = q.indexOf('`', i + 1); if (j < 0) throw cantRun('a quoted name with no end', q); toks.push({ t: 'id', v: q.slice(i + 1, j), quoted: true, start, end: j + 1 }); i = j + 1; continue; }
+    if (c === '`') {
+      // A backtick inside a quoted name is written twice, as Neo4j reads it (story graph-operations-first-slice #58).
+      let j = i + 1, s = '';
+      for (;;) {
+        const k = q.indexOf('`', j);
+        if (k < 0) throw cantRun('a quoted name with no end', q);
+        s += q.slice(j, k);
+        if (q[k + 1] === '`') { s += '`'; j = k + 2; continue; }
+        j = k;
+        break;
+      }
+      toks.push({ t: 'id', v: s, quoted: true, start, end: j + 1 }); i = j + 1; continue;
+    }
     if (/[A-Za-z_]/.test(c)) {
       let j = i;
       while (j < n && /\w/.test(q[j])) j++;
@@ -448,6 +464,21 @@ function parse(q) {
       }
       op(')');
       return { k: 'foreach', v, list, body };
+    }
+    if (!inForeach && isKw('CALL') && p === 0) {
+      // The first clause may call db.relationshipTypes(), the procedure R2's scan reads (story
+      // graph-operations-first-slice #58, ADR graph-operations-first-slice/0058 Decision 2). No other procedure.
+      take();
+      const proc = [name()];
+      while (isOp('.')) { take(); proc.push(name()); }
+      if (proc.join('.') !== 'db.relationshipTypes') throw cantRun(`a CALL of ${proc.join('.')}`, q);
+      op('('); op(')');
+      kw('YIELD');
+      const column = name();
+      if (column !== 'relationshipType') throw cantRun(`db.relationshipTypes() yielding ${column}`, q);
+      const v = isKw('AS') ? (take(), name()) : column;
+      const where = isKw('WHERE') ? (take(), expr()) : null;
+      return { k: 'types', v, where };
     }
     if (isKw('CALL')) throw cantRun('a CALL', q);
     if (isKw('UNION')) throw cantRun('UNION', q);
@@ -1111,6 +1142,18 @@ function execute(state, plan, params, q) {
           const nulls = { ...env };
           for (const v of varsOf(c.paths)) if (!(v in nulls)) nulls[v] = null;
           next.push(nulls);
+        }
+      }
+      rows = next;
+    } else if (c.k === 'types') {
+      // One row for each relationship type some relationship has: Neo4j 5's db.relationshipTypes() lists the types in
+      // use, in no set order.
+      const types = [...new Set((state.rels || []).map((r) => r.type))];
+      const next = [];
+      for (const env of rows) {
+        for (const t of types) {
+          const e = { ...env, [c.v]: t };
+          if (!c.where || evaluate(c.where, e, ctx) === true) next.push(e);
         }
       }
       rows = next;

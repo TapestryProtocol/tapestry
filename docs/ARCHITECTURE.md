@@ -1,5 +1,7 @@
 # Architecture
 
+This file covers the services inside the container. For the layers an agent goes through to read and change the concept graph (firmware, the graph operations' API, the CLI, the skills layer), see [STACK.md](STACK.md).
+
 ## Overview
 
 Tapestry runs as a single Docker container with multiple services managed by **supervisord**. All data stays local — you own it.

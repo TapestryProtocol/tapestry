@@ -12,14 +12,14 @@ module.exports = {
   name: 'restore',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: "Restore a backup: the graph, the assistant's key and the admins, after a safety backup of what is there",
+  summary: "Restore a backup: the graph, the Tapestry LMDB, the assistant's key and the admins, after a safety backup of what is there",
   description: [
-    'Checks the backup first — its files, its dump, its key and its version — and changes nothing if it refuses. Then, in one offline window, it dumps the graph as it is into a **safety backup**, loads the backup, and checks the loaded store is the one that was dumped; if the load fails, it rolls back from the safety backup. It then puts the backup\'s assistant key in place (under this instance\'s own master key) and its admins.',
+    'Checks the backup first — its files, its dump, its key and its version — and changes nothing if it refuses. Then, in one offline window, it dumps the graph as it is into a **safety backup**, loads the backup, and checks the loaded store is the one that was dumped, then puts the backup\'s Tapestry LMDB in place of the live one, every entry or none; if the load or the LMDB fails, it rolls back from the safety backup. A backup taken before backups carried the LMDB leaves it as it is, and the report says so. It then puts the backup\'s assistant key in place (under this instance\'s own master key) and its admins.',
     'The report compares what came back with what the backup recorded: the store\'s transaction, and the numbers of nodes, relationships and tapestryKeys and their exact set. When the assistant changes, the control panel restarts once it has answered, so within a minute the instance answers as the restored one. The owner stays as the instance\'s launch settings name it; the report says when the backup\'s differs.',
   ].join('\n\n'),
   inputs: { backup: C.idInput('The id of the backup to restore, one this instance holds') },
   result: {
-    description: 'The report: { restored, safetyBackup, graph: { transaction, counts }, assistant, ownerAssistant, owner, admins, offlineMs, restarting, warnings }',
+    description: 'The report: { restored, safetyBackup, graph: { transaction, counts }, assistant, ownerAssistant, owner, admins, store, offlineMs, restarting, warnings }',
     schema: {
       type: 'object',
       properties: {
@@ -60,6 +60,11 @@ module.exports = {
           type: 'object',
           description: 'The admins before and after',
           properties: { before: { type: 'array', items: { type: 'string' } }, after: { type: 'array', items: { type: 'string' } } },
+        },
+        store: {
+          type: 'object',
+          description: 'The Tapestry LMDB: restored, with its entries, or left as it was (entries null) when the backup holds none',
+          properties: { restored: { type: 'boolean' }, entries: { type: 'integer', minimum: 0, nullable: true } },
         },
         offlineMs: { type: 'integer', minimum: 0, description: 'How long the graph was offline' },
         restarting: { type: 'array', items: { type: 'string' }, description: 'What restarts to take the restored assistant: the control panel, once the answer is out' },

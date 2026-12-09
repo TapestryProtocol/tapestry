@@ -26,7 +26,8 @@ const HOLDS = {
     assistantPubkey: str("The instance assistant's pubkey"),
     ownerPubkey: str("The owner's pubkey when the backup was taken"),
     admins: { type: 'array', items: { type: 'string' }, description: 'The admins when the backup was taken' },
-    offloadedJsonTags: int('json tags offloaded to the LMDB, whose content a backup does not carry'),
+    offloadedJsonTags: int('json tags offloaded to the LMDB, whose content a backup taken before backups carried the store does not carry'),
+    storeEntries: { type: 'integer', minimum: 0, nullable: true, description: 'Entries of the Tapestry LMDB the backup carries; null for a backup taken before backups carried the store' },
   },
 };
 const GRAPH = {
@@ -117,6 +118,11 @@ async function verifyForRestore(id, system) {
     if (!fs.existsSync(p)) throw damaged(`its ${m} is missing`);
     const h = await store.hashFile(p);
     if (h.size !== manifest.files[m].size || h.sha256 !== manifest.files[m].sha256) throw damaged(`its ${m} is not the file its manifest recorded`);
+  }
+  // A store member that isn't an LMDB is refused here, before the graph goes offline (review round 1 of
+  // tapestry-lmdb-protocol #5, N4), not found by the replace after the load.
+  if (manifest.files[store.STORE_MEMBER] && !require('../../../lib/tapestry-store').looksLikeLmdb(path.join(folder, store.STORE_MEMBER))) {
+    throw damaged(`its ${store.STORE_MEMBER} is not an LMDB environment`);
   }
   const check = await system.neo4jAdmin(['database', 'load', '--info', '--from-stdin', 'neo4j'], { stdin: fs.createReadStream(path.join(folder, 'neo4j.dump')) });
   if (check.code !== 0) throw damaged(`its neo4j.dump is not an archive the graph database can load (${tail(check.stderr || check.stdout)})`);

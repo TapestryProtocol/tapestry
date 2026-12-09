@@ -49,6 +49,8 @@ module.exports = {
     if (live) throw refusal('busy', store.busyMessage(live));
 
     const notABackup = (why) => refusal('not-a-backup', `This isn't a backup as Tapestry writes one: ${why}.`);
+    // The folders a backup's members sit in: identity/, and tapestry-lmdb/ (ADR tapestry-lmdb-protocol/0003 Decision 5).
+    const MEMBER_FOLDERS = new Set([...store.MEMBERS, ...store.OPTIONAL_MEMBERS].filter((m) => m.includes('/')).map((m) => path.dirname(m)));
     const dir = store.ensureDir();
     const incoming = fs.mkdtempSync(path.join(dir, '.incoming-'));
     const open = new Set();
@@ -59,13 +61,13 @@ module.exports = {
           entry: async (meta) => {
             const name = meta.name.replace(/^\.\//, '');
             if (meta.type === '5') {
-              if (name.replace(/\/$/, '') === 'identity' || name === '' || name === '.') return null;
+              if (MEMBER_FOLDERS.has(name.replace(/\/$/, '')) || name === '' || name === '.') return null;
               throw notABackup(`it holds the folder '${meta.name}'`);
             }
             if (meta.type !== '0') throw notABackup(`its member '${meta.name}' isn't a regular file`);
             if (!store.MEMBERS.includes(name) && !store.OPTIONAL_MEMBERS.includes(name)) throw notABackup(`it holds '${meta.name}', which a backup doesn't`);
             if (got.has(name)) throw notABackup(`'${name}' appears in it twice`);
-            fs.mkdirSync(path.join(incoming, 'identity'), { recursive: true, mode: 0o700 });
+            fs.mkdirSync(path.dirname(path.join(incoming, name)), { recursive: true, mode: 0o700 });
             const fd = fs.openSync(path.join(incoming, name), 'wx', 0o600);
             open.add(fd);
             const hash = crypto.createHash('sha256');
@@ -99,6 +101,9 @@ module.exports = {
         const want = manifest.files[m];
         const have = got.get(m);
         if (have.size !== want.size || have.sha256 !== want.sha256) throw notABackup(`its ${m} is not the file its manifest recorded`);
+      }
+      if (got.has(store.STORE_MEMBER) && !require('../../../lib/tapestry-store').looksLikeLmdb(path.join(incoming, store.STORE_MEMBER))) {
+        throw notABackup(`its ${store.STORE_MEMBER} is not an LMDB environment`);
       }
       const check = await system.neo4jAdmin(['database', 'load', '--info', '--from-stdin', 'neo4j'], { stdin: fs.createReadStream(path.join(incoming, 'neo4j.dump')) });
       if (check.code !== 0) throw notABackup("its neo4j.dump is not an archive the graph database can load");
