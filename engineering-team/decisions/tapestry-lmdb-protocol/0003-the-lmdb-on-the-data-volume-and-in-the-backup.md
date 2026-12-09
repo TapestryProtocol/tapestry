@@ -203,7 +203,7 @@ Two changes found while writing the tests. The decision, Option A, stands.
 
 ## Amendment 2 (2026-12-08, at Review) — a member that isn't an LMDB is refused first, and an existing folder keeps its mode
 
-**Status:** proposed, for the owner to ratify at the next gate. The code already does what it says (review round 1, findings N4 and N2; commit `d957d274a`).
+**Status:** accepted; the owner ratified it on 2026-12-08. The code already does what it says (review round 1, findings N4 and N2; commit `d957d274a`).
 
 **1. Decision 4: a store member that isn't an LMDB is refused before anything stops.** Restore's checks (`verifyForRestore`) and upload now read the member's first 28 bytes for LMDB's magic, `0xBEEFC0DE` at byte 24. A member that lacks it is refused, 422 `damaged-backup` for a restore and 422 `not-a-backup` for an upload, before the graph goes offline. Decision 4 had the replace find it after the load, and roll the graph back. The check opens nothing, so it's safe in the control panel.
 
