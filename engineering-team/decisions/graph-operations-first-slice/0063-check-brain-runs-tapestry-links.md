@@ -78,7 +78,7 @@ Each page: the scan (about a page of the index, tags and change entries passed o
 
 ### Decision 9. The rulebook's entry
 
-`docs/GRAPH_RULES.md` says of this rule "Enforced by: nothing yet. `rules check` (A10.31) will." and its status is proposed. Nothing in `src/operations/rules/` holds it, and `src/firmware/graph-rules.js` reads that line beside the rule files. The file is left as it is; its lines for this rule change when the old rulebook is taken out and `rules check-brain` takes its place.
+`docs/GRAPH_RULES.md`'s entry for this rule says nothing enforces it yet and that `rules check` will, and its status is proposed. Nothing in `src/operations/rules/` holds it, and `src/firmware/graph-rules.js` reads that line beside the rule files. The file is left as it is; its lines for this rule change when the old rulebook is taken out and `rules check-brain` takes its place.
 
 ## Consequences
 
