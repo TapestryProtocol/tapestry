@@ -69,4 +69,5 @@ async function countElements(read, T, opts, params) {
   return { seen: rows.length ? asCount(rows[0].seen) : 0, kept: rows.length ? asCount(rows[0].kept) : 0 };
 }
 
-module.exports = { types, walkOf, countOf, pageOf, countElements };
+// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount };

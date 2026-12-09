@@ -54,7 +54,7 @@ const OTHER = 'ee'.repeat(32);
 const ANSWER_KEYS = ['author', 'concept', 'elements', 'fieldsUsed', 'firmware', 'own', 'pov', 'problems', 'properties', 'schema', 'sets', 'superset', 'treeInLine', 'under'];
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const PROPERTY_KEYS = ['description', 'enumerates', 'marked', 'name', 'path', 'property', 'required', 'type'];
-const REPORTS = ['missing-core-node', 'no-primary-property', 'no-schema', 'no-superset', 'not-wrapped', 'properties-cut', 'schema-too-large', 'tangled-tree', 'tree-behind-schema', 'unreadable-elements'];
+const REPORTS = ['missing-core-node', 'no-primary-property', 'no-schema', 'no-superset', 'not-wrapped', 'properties-cut', 'schema-too-large', 'tangled-tree', 'tree-behind-schema', 'unreadable-elements', 'unreadable-schema'];
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/describe-concept.js does not exist yet (ADR graph-operations-first-slice/0065 Decision 1)');
@@ -146,6 +146,11 @@ function mainRun() {
       get('bare', { concept: c.bare }),
       get('twin', { concept: c.twin }),
       get('android', { concept: c.android }),
+      get('agent-name', { concept: 'agent' }),
+      get('person', { concept: c.person }),
+      get('lamp', { concept: made.lamp.conceptHeader }),
+      get('tea-house', { concept: c.teaHouse }),
+      get('cabin', { concept: made.cabin.conceptHeader }),
       elementsOf('le-bot', { concept: c.bot, limit: 10 }),
       elementsOf('le-bot-everyone', { concept: c.bot, limit: 10, pov: 'everyone' }),
       get('admin', { concept: c.bot }, 'admin'),
@@ -161,6 +166,7 @@ function mainRun() {
       get('r-set', { concept: set.crew }),
       get('r-superset', { concept: sup.android }),
       get('r-element', { concept: el.grokOne }),
+      get('r-shelf', { concept: ctx.shelf }),
       get('r-pov', { concept: c.bot, pov: '44'.repeat(32) }),
       get('r-pov-bad', { concept: c.bot, pov: 'someone' }),
       get('r-missing', {}),
@@ -185,6 +191,11 @@ function capsRun() {
     const file = await copyOf('describe-concept-caps-');
     const dir = path.dirname(file);
     const outFile = path.join(dir, 'out.json');
+    // A second graph: beagle's and cat's headers made another author's, which the property writes don't change.
+    const others = path.join(dir, 'others.json');
+    const g = S.readState(file);
+    for (const key of [ctx.k.beagle, ctx.k.cat]) g.nodes.find((n) => n.props.tapestryKey === key).props.pubkey = OTHER;
+    fs.writeFileSync(others, JSON.stringify(g));
     const script = path.join(dir, 'child.js');
     fs.writeFileSync(script, `'use strict';
 const ROOT = ${JSON.stringify(ROOT)};
@@ -207,6 +218,21 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     out.schemaOf = { node: s.node, schema: s.schema, problem: s.problem || null };
     Object.assign(D, { MAX_PROPERTIES: 3, MAX_SCHEMA: 100, MAX_SETS: 1, MAX_UNDER: 1, MAX_FIRST: 2, SAMPLE: 3 });
     out.capped = await settle(() => D.run({ concept: bot }));
+    // The lists finding 2 capped: fields (room for one field the schema doesn't declare), sections, the concepts named
+    // for one node, and the tangled properties named.
+    Object.assign(D, { MAX_PROPERTIES: 1000, MAX_SCHEMA: 1000000, MAX_SETS: 50, MAX_UNDER: 50, MAX_FIRST: 10, SAMPLE: 200 });
+    const declared = out.full.value ? out.full.value.fieldsUsed.fields.filter((f) => f.declared).length : 0;
+    Object.assign(D, { MAX_FIELDS: declared + 1, MAX_SECTIONS: 1, MAX_CONCEPTS: 1, MAX_TANGLED: 0 });
+    out.declared = declared;
+    out.cut = await settle(() => D.run({ concept: bot }));
+    out.cutAndroid = await settle(() => D.run({ concept: ${JSON.stringify(ctx.c.android)} }));
+    out.cutHut = await settle(() => D.run({ concept: ${JSON.stringify(ctx.c.hut)} }));
+    out.cutCrew = await settle(() => D.run({ concept: ${JSON.stringify(ctx.set.crew)} }));
+    Object.assign(D, { MAX_CONCEPTS: 50 });
+    out.android = await settle(() => D.run({ concept: ${JSON.stringify(ctx.c.android)} }));
+    Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(${JSON.stringify(path.join(dir, 'others.json'))}));
+    out.otherBeagle = await settle(() => D.run({ concept: ${JSON.stringify(ctx.k.beagle)} }));
+    out.otherCat = await settle(() => D.run({ concept: ${JSON.stringify(ctx.k.cat)} }));
     out.refOf = {
       exported: typeof RS.refOf,
       nothing: await settle(() => RS.refOf(read, { input: 'node', ref: '00000000-0000-4000-8000-000000000000', tail: ' Nothing was signed or sent.' })),
@@ -243,7 +269,7 @@ test('DC1 [AC1, Decision 3]: every answer holds the fields the ADR names and val
   assert(show(sorted(schema.required || [])) === show(ANSWER_KEYS), `the declared result requires ${ANSWER_KEYS.join(', ')}; got ${show(schema.required)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const valid = new Ajv({ allErrors: true, strict: false }).compile(schema);
-  const ids = ['bot', 'bot-name', 'bot-address', 'bot-everyone', 'other-bot', 'word', 'beagle', 'mouse', 'bird', 'cat', 'kiosk', 'stall', 'hut', 'bare', 'twin', 'android', 'admin'];
+  const ids = ['bot', 'bot-name', 'bot-address', 'bot-everyone', 'other-bot', 'word', 'beagle', 'mouse', 'bird', 'cat', 'kiosk', 'stall', 'hut', 'bare', 'twin', 'android', 'admin', 'person', 'lamp', 'tea-house', 'cabin'];
   for (const id of ids) {
     const d = answer(a.req(id), id);
     assert(show(sorted(Object.keys(d))) === show(ANSWER_KEYS), `${id}: the answer has exactly ${ANSWER_KEYS.join(', ')}; got ${show(Object.keys(d))}`);
@@ -251,7 +277,7 @@ test('DC1 [AC1, Decision 3]: every answer holds the fields the ADR names and val
     for (const p of d.problems) assert(REPORTS.includes(p.code) && typeof p.message === 'string' && p.message.length > 0, `${id}: each problem is { code, message } with a code the ADR names; got ${show(p)}`);
   }
   const { out } = await capsRun();
-  assert(valid(capped(out, 'capped')), `the capped answer validates too; got ${show(valid.errors).slice(0, 600)}`);
+  for (const which of ['capped', 'cut', 'cutAndroid', 'cutHut']) assert(valid(capped(out, which)), `the ${which} answer validates too; got ${show(valid.errors).slice(0, 600)}`);
 });
 
 test('DC2 [AC1, Decision 1]: concept is _concepts.js\'s describeConcept; author, own and firmware say whose it is', async () => {
@@ -270,6 +296,8 @@ test('DC2 [AC1, Decision 1]: concept is _concepts.js\'s describeConcept; author,
 test('DC3 [AC2, Decision 2]: a tapestryKey, a name and an address name the same concept; a key is used as given, whatever the point of view', async () => {
   const { ctx } = await mainRun();
   const bot = await main('bot');
+  const agent = await main('agent-name');
+  assert(agent.concept.conceptHeader === ctx.c.agent, `"agent" names agent's element and the concept agent: a name is narrowed to concepts, so it names the concept; got ${show(agent.concept.conceptHeader)}`);
   for (const id of ['bot-name', 'bot-address', 'bot-owner-named', 'bot-owner-pubkey']) {
     assert(show(await main(id)) === show(bot), `${id} answers what the tapestryKey answers`);
   }
@@ -307,6 +335,10 @@ test('DC5 [AC1, Decision 1]: properties: the tree in path order, each with its t
   assert(byPath.flag.enumerates === null, `flag isn't enumerated: null; got ${show(byPath.flag.enumerates)}`);
   const cat = await main('cat');
   assert(Array.isArray(cat.properties), 'cat\'s properties are listed');
+  // An old-shape tree: each property node's JSON holds its description and type, with no piece of a schema.
+  const beagle = Object.fromEntries((await main('beagle')).properties.map((p) => [p.name, p]));
+  assert(beagle.color && beagle.color.type === 'string' && beagle.color.description === 'The colour of its coat', `beagle's color, from its old-shape node: string, with its description; got ${show(beagle.color)}`);
+  assert(beagle.retired && beagle.retired.type === 'boolean' && beagle.retired.description === 'No longer listed', `beagle's retired: boolean, with its description; got ${show(beagle.retired)}`);
 });
 
 test('DC6 [AC3, Decision 5]: treeInLine: true for a tree set-schema built; false, reported, for one whose schema dropped a field', async () => {
@@ -319,6 +351,9 @@ test('DC6 [AC3, Decision 5]: treeInLine: true for a tree set-schema built; false
   assert(beagle.properties.some((x) => x.name === 'retired'), 'the properties listed are the tree\'s: retired among them');
   const hut = await main('hut');
   assert(hut.treeInLine === null, `a tangled tree can't be compared: null; got ${show(hut.treeInLine)}`);
+  const person = await main('person');
+  const root = problemOf(person, 'tree-behind-schema');
+  assert(person.treeInLine === false && root && /another definition of the section/.test(root.message) && /next property write/.test(root.message), `person's schema describes its section as its tree's root doesn't: not in line, the root named, a property write the way on; got ${show(person.problems)}`);
 });
 
 test('DC7 [AC1, Decision 1]: superset, sets (each with its kind, its concept and its links) and what the superset is under', async () => {
@@ -332,9 +367,11 @@ test('DC7 [AC1, Decision 1]: superset, sets (each with its kind, its concept and
   assert(crew && crew.kind === 'set' && crew.concept === null && crew.links === 1, `crew is a set, of no concept of its own, with one element linked; got ${show(crew)}`);
   const android = bot.sets.listed.find((x) => x.tapestryKey === ctx.sup.android);
   assert(android && android.kind === 'superset' && android.concept && android.concept.tapestryKey === ctx.c.android && android.concept.name === 'android' && android.links === 1, `android's superset is a superset, of android, with one element; got ${show(android)}`);
-  assert(bot.under.count === 1 && bot.under.more === false, `bot's superset is directly under one node; got ${show(bot.under).slice(0, 400)}`);
-  const agent = bot.under.listed[0];
-  assert(agent.tapestryKey === ctx.sup.agent && agent.kind === 'superset' && show(agent.concepts) === show([{ tapestryKey: ctx.c.agent, name: 'agent' }]), `it is agent's superset, agent's class thread reaching it; got ${show(agent)}`);
+  assert(bot.under.count === 2 && bot.under.more === false && bot.under.listed.length === 2, `bot's superset is directly under two nodes; got ${show(bot.under).slice(0, 400)}`);
+  const agent = bot.under.listed.find((x) => x.tapestryKey === ctx.sup.agent);
+  assert(agent && agent.kind === 'superset' && show(agent.concepts) === show([{ tapestryKey: ctx.c.agent, name: 'agent' }]) && agent.conceptsMore === false, `one is agent's superset, agent's class thread reaching it; got ${show(agent)}`);
+  const shelf = bot.under.listed.find((x) => x.tapestryKey === ctx.shelf);
+  assert(shelf && shelf.kind === 'set' && show(shelf.concepts) === show([]), `the other is shelf, a set no concept reaches; got ${show(shelf)}`);
   const bare = await main('bare');
   assert(bare.superset === null && bare.sets.count === 0 && bare.under.count === 0, `a concept with no superset has none of these; got ${show({ superset: bare.superset, sets: bare.sets, under: bare.under })}`);
 });
@@ -360,15 +397,21 @@ test('DC9 [AC1, Decision 6]: fieldsUsed: each field the sampled elements hold ag
   const bot = await main('bot');
   const f = bot.fieldsUsed;
   assert(f.sampled === bot.elements.kept && f.complete === true, `with fewer than 200 elements every one is sampled: complete; got ${show({ sampled: f.sampled, complete: f.complete, kept: bot.elements.kept })}`);
-  assert(f.unreadable === 1 && f.noJson === 0, `Broken Json is the one unreadable; got ${show({ unreadable: f.unreadable, noJson: f.noJson })}`);
+  assert(f.unreadable === 1 && f.noJson === 1 && f.noSection === 2, `Broken Json is the one unreadable, No Json Bot the one with no JSON, Text Bot and R2 hold no bot object; got ${show({ unreadable: f.unreadable, noJson: f.noJson, noSection: f.noSection })}`);
+  assert(f.unreadable + f.noJson + f.noSection + f.withSection === f.sampled, `the four counts add up to sampled; got ${show(f).slice(0, 300)}`);
+  assert(f.fieldsMore === false && f.sectionsMore === false, 'with the caps as they ship, nothing is cut');
   const field = Object.fromEntries(f.fields.map((x) => [x.field, x]));
   assert(show(f.fields.map((x) => x.field)) === show(sorted(f.fields.map((x) => x.field))), 'fields come by name');
   assert(field.undeclared && field.undeclared.count === 1 && field.undeclared.declared === false, `undeclared, a field Odd One holds and the schema lacks, is counted and not declared; got ${show(field.undeclared)}`);
   assert(field.flag && field.flag.count === 0 && field.flag.declared === true && field.flag.marked === `${ctx.made.bot.key}_flag`, `flag is declared, marked and held by none: count 0; got ${show(field.flag)}`);
   assert(field.name && field.name.count === f.withSection && field.name.declared === true, `every element with a bot section holds name; got ${show(field.name)} withSection ${f.withSection}`);
   assert(field.project && field.project.count >= 2, `project is held by several; got ${show(field.project)}`);
+  assert(field.besideField && field.besideField.count === 1 && field.besideField.declared === false, `hi's letter's section kept beside it is laid over: besideField counted; got ${show(field.besideField)}`);
   const section = Object.fromEntries(f.sections.map((x) => [x.section, x.count]));
-  assert(section.word === f.sampled - f.unreadable && section.android === 1 && !('bot' in section), `the other sections: word in each, android in R2's, bot's own not among them; got ${show(f.sections)}`);
+  assert(section.word === f.sampled - f.unreadable - f.noJson && section.android === 1 && !('bot' in section), `the other sections: word in each with JSON, android in R2's, bot's own not among them, even as text; got ${show(f.sections)}`);
+  const word = await main('word');
+  const declared = word.fieldsUsed.fields.filter((x) => x.declared).map((x) => x.field);
+  assert(word.schema.node === null && declared.length > 0 && show(declared) === show(sorted(word.properties.filter((p) => p.path.length === 1).map((p) => p.name))), `word has a tree and no schema: its fields are declared by the tree's top level; got ${show(declared)} against ${show(word.properties.map((p) => p.path))}`);
 });
 
 // ── AC3: a broken concept is answered ──
@@ -392,6 +435,31 @@ test('DC10 [AC3, Decision 5]: a broken concept is answered, each fault in proble
   assert(tangled && /door/.test(tangled.message) && !hut.properties.some((x) => x.name === 'door'), `hut's door hangs under two parents: tangled-tree names it, and it isn't listed; got ${show(hut.problems)}`);
   const bot = await main('bot');
   assert(show(codesOf(bot)) === show(['unreadable-elements']) && /1 of the/.test(bot.problems[0].message), `bot's one fault is Broken Json's JSON; got ${show(bot.problems)}`);
+  const tea = await main('tea-house');
+  assert(codesOf(tea).includes('no-schema') && typeof tea.schema.node === 'string' && tea.schema.document === null && /can't be read/.test(tea.schema.problem), `tea house's one schema node holds JSON that doesn't parse: its node, no document, no-schema; got ${show(tea.schema)}`);
+  assert(/^tea house \(/.test(problemOf(tea, 'no-schema').message), `no-schema names the concept as the other reports do; got ${show(problemOf(tea, 'no-schema'))}`);
+  const cabin = await main('cabin');
+  assert(cabin.properties === null && /2 primary properties/.test((problemOf(cabin, 'no-primary-property') || {}).message), `cabin has two primary properties: properties null, both counted; got ${show(cabin.problems)}`);
+});
+
+test('DC20 [AC3, Decision 5]: a schema the property writes can\'t read is answered, unreadable-schema, with set-schema the way on and its tree not compared', async () => {
+  const cat = await main('cat');
+  const p = problemOf(cat, 'unreadable-schema');
+  assert(p && /favoriteToy/.test(p.message) && /graph set-schema/.test(p.message) && !/add-property/.test(p.message), `cat's favoriteToy has no type: unreadable-schema names it and set-schema, not add-property; got ${show(cat.problems)}`);
+  assert(cat.treeInLine === null && !codesOf(cat).includes('tree-behind-schema'), `its tree isn't compared with a schema the writes can't read: treeInLine null, no tree-behind-schema; got ${show(cat.treeInLine)} ${show(codesOf(cat))}`);
+  assert(cat.schema.document && cat.fieldsUsed.fields.some((x) => x.field === 'favoriteToy' && x.declared), 'the schema is still given, and its fields still declared');
+  const lamp = await main('lamp');
+  const q = problemOf(lamp, 'unreadable-schema');
+  assert(q && /weird/.test(q.message) && lamp.treeInLine === null, `lamp's field defined as null: answered, unreadable-schema naming it; got ${show(lamp.problems)}`);
+  assert(lamp.fieldsUsed.fields.some((x) => x.field === 'weird' && x.declared), `weird is still a declared field; got ${show(lamp.fieldsUsed.fields)}`);
+  // Another author's concept: the property writes don't change it, so neither report sends the agent to them.
+  const { out } = await capsRun();
+  const beagle = capped(out, 'otherBeagle');
+  const behind = problemOf(beagle, 'tree-behind-schema');
+  assert(beagle.own === false && behind && !/next property write/.test(behind.message) && /stays as it is/.test(behind.message), `another author's beagle: tree-behind-schema says the writes don't change it; got ${show(beagle.problems)}`);
+  const otherCat = capped(out, 'otherCat');
+  const unread = problemOf(otherCat, 'unreadable-schema');
+  assert(otherCat.own === false && unread && !/set-schema replaces/.test(unread.message) && /stays as it is/.test(unread.message), `another author's cat: unreadable-schema says the writes don't change it; got ${show(otherCat.problems)}`);
 });
 
 test('DC11 [AC4, Decision 3]: each capped list says so: properties-cut, schema-too-large, sets\' and elements\' more, a sample that isn\'t complete', async () => {
@@ -404,7 +472,29 @@ test('DC11 [AC4, Decision 3]: each capped list says so: properties-cut, schema-t
   assert(d.sets.count === 2 && d.sets.listed.length === 1 && d.sets.more === true && show(d.sets.listed[0]) === show(full.sets.listed[0]), `with MAX_SETS 1, one listed, both counted, more; got ${show(d.sets).slice(0, 300)}`);
   assert(d.elements.first.length === 2 && d.elements.more === true && d.elements.kept === full.elements.kept && show(d.elements.first) === show(full.elements.first.slice(0, 2)), `with MAX_FIRST 2, the first two, every one counted; got ${show(d.elements).slice(0, 300)}`);
   assert(d.fieldsUsed.sampled === 3 && d.fieldsUsed.complete === false, `with SAMPLE 3, three sampled, not complete; got ${show({ sampled: d.fieldsUsed.sampled, complete: d.fieldsUsed.complete })}`);
+  assert(d.under.count === 2 && d.under.listed.length === 1 && d.under.more === true && show(d.under.listed[0]) === show(full.under.listed[0]), `with MAX_UNDER 1, one listed, both counted, more; got ${show(d.under).slice(0, 300)}`);
   assert(show(full) !== show(d) && !codesOf(full).includes('properties-cut') && !codesOf(full).includes('schema-too-large'), 'with the caps as they ship, nothing of bot\'s is cut');
+});
+
+test('DC21 [AC4, Decision 3]: fields, sections, the concepts named for a node and the tangled properties named are capped, each saying so', async () => {
+  const { out, ctx } = await capsRun();
+  const full = capped(out, 'full').fieldsUsed;
+  const cut = capped(out, 'cut').fieldsUsed;
+  const declared = full.fields.filter((x) => x.declared).map((x) => x.field);
+  assert(out.declared === declared.length && declared.length > 0, 'the child counted the declared fields');
+  assert(show(cut.fields.filter((x) => x.declared).map((x) => x.field)) === show(declared), 'every declared field is kept');
+  const undeclared = cut.fields.filter((x) => !x.declared).map((x) => x.field);
+  assert(show(undeclared) === show(['besideField']) && cut.fieldsMore === true, `room for one undeclared field: the most held, then by name, besideField before undeclared; fieldsMore; got ${show(undeclared)} ${show(cut.fieldsMore)}`);
+  assert(show(cut.sections) === show([{ section: 'word', count: full.sections.find((x) => x.section === 'word').count }]) && cut.sectionsMore === true, `with MAX_SECTIONS 1, word, the most carried; sectionsMore; got ${show(cut.sections)} ${show(cut.sectionsMore)}`);
+  const android = capped(out, 'android').under.listed[0];
+  const cutAndroid = capped(out, 'cutAndroid').under.listed[0];
+  assert(android.tapestryKey === ctx.sup.bot && android.concepts.length === 2 && android.conceptsMore === false, `android's superset is under bot's, which bot's and agent's class threads reach; got ${show(android)}`);
+  assert(show(cutAndroid.concepts) === show(android.concepts.slice(0, 1)) && cutAndroid.conceptsMore === true, `with MAX_CONCEPTS 1, the first by key, conceptsMore; got ${show(cutAndroid)}`);
+  const crew = out.cutCrew;
+  assert(crew.threw && crew.code === 'not-a-concept' && crew.extra.concepts.length === 1 && /and 1 more \(graph walk/.test(crew.message), `the refusal for crew names one concept and counts the other, naming the read that finds them; got ${show(crew)}`);
+  const hut = capped(out, 'cutHut');
+  const tangled = hut.problems.filter((x) => x.code === 'tangled-tree');
+  assert(tangled.length === 1 && /1 more tangled propert/.test(tangled[0].message) && !/door/.test(tangled[0].message), `with MAX_TANGLED 0, door isn't named and one report counts it; got ${show(hut.problems)}`);
 });
 
 // ── AC2, AC5: refusals ──
@@ -430,6 +520,8 @@ test('DC13 [AC5, Decision 5]: a key that names no node, a change entry or a tag 
   assert(/is a superset/.test(sup.error) && sup.concepts.includes(ctx.c.android) && sup.error.includes(ctx.c.android), `android's superset: the refusal names android; got ${sup.error}`);
   const element = refused(a.req('r-element'), 'r-element', 409, 'not-a-concept', 'concept');
   assert(/graph list-relationships/.test(element.error) && show(element.concepts) === show([]), `an element: the refusal names the reads for any node; got ${element.error}`);
+  const shelf = refused(a.req('r-shelf'), 'r-shelf', 409, 'not-a-concept', 'concept');
+  assert(/is a set/.test(shelf.error) && /No concept's class thread reaches it/.test(shelf.error) && show(shelf.concepts) === show([]), `a set no concept reaches: refused, saying so, naming none; got ${shelf.error} ${show(shelf.concepts)}`);
 });
 
 test('DC14 [AC5, Decision 7]: a pov, a missing or unknown input; a visitor 401, a stranger 403, an admin reads what the owner reads', async () => {

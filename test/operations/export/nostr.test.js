@@ -35,6 +35,9 @@
  *   EN12 too-many-relays (400): eleven relays
  *   EN13 bad-cursor (400): an after this operation didn't give, text or another read's cursor
  *   EN14 no-assistant-key (409): the child given no assistant key; nothing signed, sent or recorded
+ *   EN16 unknown-ref (404) in its words, whole: a padded key no node has; a tag's key and a change entry's; a name only
+ *        alice's nodes carry, which the owner's point of view doesn't count (added at review: export now refuses a ref
+ *        through resolve.js's refOf)
  *   EN15 (AC7's docs; not in the plan's list, added at Test Design) the catalog's export row, BIBLE §6 and §11 and the
  *        agent skill say what it does; the skill stops saying no operation publishes to nostr or signs a nostr event
  */
@@ -73,6 +76,10 @@ function main() {
     const w = await X.world();
     const k = w.keys;
     const before = X.copy(w.state);
+    // A tag node's key and a change entry's: keys of nodes that are no node of the graph to export.
+    const tagKey = before.nodes.find((n) => n.labels.includes('NostrEventTag') && n.props.tapestryKey).props.tapestryKey;
+    const entry = before.nodes.find((n) => n.labels.includes('GraphChange') && n.props.tapestryKey);
+    assert(entry, 'the world holds change entries');
     const refusals = [
       exp('r-no-scope', 'owner', {}),
       exp('r-relays-only', 'owner', { relays: [X.PEER] }),
@@ -82,6 +89,10 @@ function main() {
       exp('r-ref-control', 'owner', { graph: `pet${String.fromCharCode(7)}s` }),
       exp('r-unknown-key', 'owner', { node: crypto.randomUUID() }),
       exp('r-unknown-name', 'owner', { graph: 'no graph anywhere is called this' }),
+      exp('r-unknown-padded', 'owner', { node: '  00000000-0000-4000-8000-000000000000  ' }),
+      exp('r-tag-key', 'owner', { graph: tagKey }),
+      exp('r-entry-key', 'owner', { node: entry.props.tapestryKey }),
+      exp('r-name-everyone', 'owner', { node: 'cat' }),
       exp('r-ambiguous', 'owner', { node: 'Rex' }),
       exp('r-not-a-graph', 'owner', { graph: k.rex }),
       exp('r-relay-https', 'owner', { node: k.rex, relays: ['https://relay.example.com'] }),
@@ -220,6 +231,18 @@ test('EN7 [AC7, Decision 1]: unknown-ref (404) for a tapestryKey no node has and
   // resolveOne passes a tapestryKey through unread (src/operations/resolve.js), so export nostr's own check answers it.
   assert(names(X.refused(r, 'r-unknown-key', 404, 'unknown-ref'), 'node'), 'a key no node has is unknown-ref, naming node');
   assert(names(X.refused(r, 'r-unknown-name', 404, 'unknown-ref'), 'graph'), 'a name nothing has is unknown-ref, naming graph');
+});
+
+test('EN16 [AC7, Decision 1]: unknown-ref in its words, for a padded key no node has, a tag\'s key and a change entry\'s; a name only another author\'s nodes carry, read from the owner\'s point of view', async () => {
+  const { r } = await main();
+  const b = X.refused(r, 'r-unknown-padded', 404, 'unknown-ref');
+  assert(b.input === 'node' && b.error === 'The node "00000000-0000-4000-8000-000000000000" names no node of this graph: no node has that tapestryKey. Pass a node\'s tapestryKey, or a name, slug or address that names one node; graph resolve lists what a ref names. Nothing was signed or sent.', `the refusal, whole: the ref trimmed and quoted, and nothing signed or sent; got ${show(b)}`);
+  const tag = X.refused(r, 'r-tag-key', 404, 'unknown-ref');
+  assert(tag.input === 'graph' && /names no node of this graph/.test(tag.error), `a tag's key names no node to export; got ${show(tag)}`);
+  const e = X.refused(r, 'r-entry-key', 404, 'unknown-ref');
+  assert(e.input === 'node' && /names no node of this graph/.test(e.error), `a change entry's key names no node to export; got ${show(e)}`);
+  const cat = X.refused(r, 'r-name-everyone', 404, 'unknown-ref');
+  assert(cat.input === 'node', `"cat" is only alice's, whom the owner's point of view doesn't count: unknown-ref; got ${show(cat)}`);
 });
 
 test('EN8 [AC7, Decision 1]: ambiguous-ref (409) for a name two of the instance\'s nodes share, with the candidates', async () => {

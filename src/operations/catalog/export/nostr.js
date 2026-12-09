@@ -20,7 +20,7 @@
  */
 
 const { refusal } = require('../../refusal');
-const { BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF } = require('../../resolve');
+const { BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF, quoted: quote } = require('../../resolve');
 const { CHANGE_ENTRY } = require('../../changes');
 
 const BUDGET_MS = 40000;
@@ -51,7 +51,6 @@ const REPORTS = Object.freeze(['link-dropped', 'value-left-out', 'pointer-unreso
 const SIGNED = Object.freeze(['new', 'changed']);
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const quote = (x) => { const s = JSON.stringify(String(x)); return s.length > 80 ? `${s.slice(0, 77)}…"` : s; };
 const T = () => ({ type: 'array', items: { type: 'array', items: { type: 'string' } } });
 
 const RELAY_ANSWER = {

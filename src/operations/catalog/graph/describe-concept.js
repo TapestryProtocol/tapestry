@@ -4,8 +4,9 @@
  * graph-operations-first-slice #65; ADR graph-operations-first-slice/0065). A read: it opens no write transaction and
  * writes nothing.
  *
- * It takes a ref (resolve.js's refOf, Decision 2) and answers one object, every list in it capped, each capped list
- * saying so and naming the read that pages it (Decision 3). What is wrong with the concept comes back in `problems`;
+ * It takes a ref (resolve.js's refOf, Decision 2) and answers one object, every list in it capped and each capped list
+ * saying when it is cut. Where another read pages what was cut, the list names it; properties, fieldsUsed and problems
+ * have no such read (Decision 3). What is wrong with the concept comes back in `problems`;
  * only a ref that names nothing, or more than one concept, or a node that is no concept header is refused (Decision 5).
  * Each part is read by the module that already reads it for the operations (Decision 1):
  *
@@ -23,7 +24,7 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const RS = require('../../resolve');
 const { refusal } = require('../../refusal');
-const { types, countElements, pageOf } = require('./_walk');
+const { types, countElements, pageOf, asCount } = require('./_walk');
 
 // The caps (Decision 3): the property writes' bound on a tree, and the bound the element writes put on a node's JSON.
 const MAX_PROPERTIES = require('./_properties').MAX_PROPERTIES;
@@ -32,9 +33,13 @@ const MAX_SETS = 50;
 const MAX_UNDER = 50;
 const MAX_FIRST = 10;
 const SAMPLE = 200;
+// fieldsUsed's two lists, each as long as the sample; the concepts named for one node; the tangled properties reported.
+const MAX_FIELDS = 200;
+const MAX_SECTIONS = 200;
+const MAX_CONCEPTS = 50;
+const MAX_TANGLED = 10;
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 const count = (n) => Number(n).toLocaleString('en-US');
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -45,10 +50,11 @@ const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: 
 const PROBLEMS = Object.freeze({
   'no-schema': 'no JSON schema node, more than one, or one whose JSON can\'t be read or isn\'t a schema: schema.problem says which',
   'not-wrapped': "a schema whose top level isn't the concept's key alone, so its fields can't be told from its sections",
+  'unreadable-schema': "a wrapped schema the property writes can't read (a field with no type or one that isn't a definition, a key no field can have, a description they refuse, properties under a field that isn't an object, more than 1,000 properties or 32 levels, or one that doesn't compile): the property writes refuse the concept (unreadable-schema) and graph set-schema replaces the schema; treeInLine is null",
   'no-superset': 'no superset, or more than one: superset, sets and under are read from the first',
   'no-primary-property': 'no primary property, or more than one: properties is null',
-  'tangled-tree': 'a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties',
-  'tree-behind-schema': "the property tree and the schema differ (treeInLine false): the next property write brings the tree in line",
+  'tangled-tree': `a property node under more than one parent, or more than 32 levels down: it and what hangs under it are left out of properties; the first ${MAX_TANGLED} are named, one report each, and one more report counts the rest`,
+  'tree-behind-schema': "the property tree and the schema differ (treeInLine false): for the instance's own concept, not firmware's, the next property write brings the tree in line",
   'missing-core-node': 'one of the eight core nodes is missing: concept.nodes holds null for it',
   'unreadable-elements': "sampled elements whose JSON can't be read: fieldsUsed.unreadable counts them",
   'schema-too-large': `a schema document over ${count(MAX_SCHEMA)} characters: schema.document is null`,
@@ -140,7 +146,7 @@ module.exports = {
           description: 'The supersets and sets its superset is directly under',
           properties: {
             count: { type: 'integer', minimum: 0 },
-            listed: { type: 'array', items: KINDED({ concepts: { type: 'array', items: CONCEPT_REF, description: 'The concepts whose class thread reaches it' } }, ['concepts']), description: `The first ${MAX_UNDER} by tapestryKey` },
+            listed: { type: 'array', items: KINDED({ concepts: { type: 'array', items: CONCEPT_REF, description: `The concepts whose class thread reaches it, by tapestryKey, up to ${MAX_CONCEPTS}` }, conceptsMore: { type: 'boolean', description: 'Whether more concepts reach it than are listed: graph walk from it by IS_A_SUPERSET_OF and IS_THE_CONCEPT_FOR, direction in, reaches them' } }, ['concepts', 'conceptsMore']), description: `The first ${MAX_UNDER} by tapestryKey` },
             more: { type: 'boolean', description: "Whether there are more than are listed: graph list-relationships of the superset, direction in, lists them all" },
           },
         },
@@ -157,17 +163,18 @@ module.exports = {
         },
         fieldsUsed: {
           type: 'object',
-          required: ['sampled', 'complete', 'unreadable', 'noJson', 'withSection', 'fields', 'sections'],
+          required: ['sampled', 'complete', 'unreadable', 'noJson', 'noSection', 'withSection', 'fields', 'fieldsMore', 'sections', 'sectionsMore'],
           description: `What the first ${SAMPLE} elements the point of view keeps, by tapestryKey, hold: each one's JSON as the writes read it, with this instance's sections kept beside another author's letter laid over`,
           properties: {
-            sampled: { type: 'integer', minimum: 0, description: `How many elements were read, at most ${SAMPLE}` },
+            sampled: { type: 'integer', minimum: 0, description: `How many elements were read, at most ${SAMPLE}: unreadable, noJson, noSection and withSection add up to it` },
             complete: { type: 'boolean', description: 'Whether they are every element the point of view keeps' },
             unreadable: { type: 'integer', minimum: 0, description: "How many of them have JSON that can't be read" },
-            noJson: { type: 'integer', minimum: 0, description: 'How many have no json tag and no section kept beside them' },
+            noJson: { type: 'integer', minimum: 0, description: 'How many have no json tag and no section kept beside them, or went before their JSON was read' },
+            noSection: { type: 'integer', minimum: 0, description: "How many have JSON that holds no object under the concept's key (none, or a value of another kind)" },
             withSection: { type: 'integer', minimum: 0, description: "How many hold an object under the concept's key" },
             fields: {
               type: 'array',
-              description: "Each field found under the concept's key, and each the schema declares, by name",
+              description: `Each field the schema declares, and up to ${MAX_FIELDS} in all with those the sampled elements hold under the concept's key and the schema doesn't declare (the most held first, then by name), listed by name. graph list-misfits names each element whose fields the schema refuses`,
               items: {
                 type: 'object',
                 required: ['field', 'count', 'declared', 'marked'],
@@ -179,16 +186,18 @@ module.exports = {
                 },
               },
             },
+            fieldsMore: { type: 'boolean', description: 'Whether the sampled elements hold more undeclared fields than are listed' },
             sections: {
               type: 'array',
-              description: "Each other top-level key the sampled elements carry, such as word, graphContext or another concept's key, by name",
+              description: `Each other top-level key the sampled elements carry, such as word, graphContext or another concept's key: up to ${MAX_SECTIONS}, the most carried first, then by name, listed by name`,
               items: { type: 'object', required: ['section', 'count'], properties: { section: { type: 'string' }, count: { type: 'integer', minimum: 0 } } },
             },
+            sectionsMore: { type: 'boolean', description: 'Whether they carry more sections than are listed' },
           },
         },
         problems: {
           type: 'array',
-          description: "What is wrong with the concept, each with its code and words; empty when nothing is",
+          description: `What is wrong with the concept, each with its code and words; empty when nothing is. Each code is reported once, but tangled-tree, reported for each of the first ${MAX_TANGLED} tangled properties and once more for the rest`,
           items: { type: 'object', required: ['code', 'message'], properties: { code: { type: 'string', enum: Object.keys(PROBLEMS) }, message: { type: 'string' } } },
         },
       },
@@ -202,6 +211,10 @@ module.exports = {
   MAX_FIRST,
   SAMPLE,
   MAX_SCHEMA,
+  MAX_FIELDS,
+  MAX_SECTIONS,
+  MAX_CONCEPTS,
+  MAX_TANGLED,
 
   async run(inputs) {
     const D = module.exports;
@@ -214,15 +227,18 @@ module.exports = {
       pov,
       absent: (k) => refusal(UNKNOWN_CONCEPT.code, `No node of this graph has the tapestryKey ${k}, which concept names (a change entry or an event's tag node is none). Pass a concept header's tapestryKey, or a name, slug or address that names one concept; graph resolve lists what a ref names.`, { input: 'concept' }),
     });
-    await requireHeader(read, key);
+    await requireHeader(read, key, D);
     return describe(read, key, pov, D);
   },
 };
 
 // ── the concept (Decision 5) ──
 
-/** The node keyed `key` is a concept header, else not-a-concept, naming the concepts to ask for when it is a set. */
-async function requireHeader(read, key) {
+/**
+ * The node keyed `key` is a concept header, else not-a-concept, naming the concepts to ask for when it is a set, up to
+ * MAX_CONCEPTS. refOf has read that the node is there; it is refused unknown-concept here only if it went in between.
+ */
+async function requireHeader(read, key, D) {
   const [n] = await read(
     `MATCH (n:TapestryNode {tapestryKey: $key})
      WHERE NOT n:GraphChange
@@ -237,10 +253,15 @@ async function requireHeader(read, key) {
   if (kind === 'superset' || kind === 'set') {
     const EL = require('./_elements');
     const K = require('./_concepts');
-    const reaching = await EL.conceptsReaching(read, key);
-    const headers = await K.headersByKey(read, reaching.map((c) => c.concept));
-    const named = headers.map((h) => `${h.key}${h.names.singular ? ` ("${h.names.singular}")` : ''}`).sort();
-    throw refusal(NOT_A_CONCEPT.code, `${what} is a ${kind}, not a concept header: graph describe-concept describes a concept.${named.length ? ` The concepts whose class thread reaches it: ${named.join(', ')}; pass one as concept.` : ' No concept\'s class thread reaches it.'}`, { input: 'concept', concepts: named.length ? reaching.map((c) => c.concept).sort() : [] });
+    const all = [...new Set((await EL.conceptsReaching(read, key)).map((c) => c.concept))].sort(byKey);
+    const keys = all.slice(0, D.MAX_CONCEPTS);
+    const headers = new Map((await K.headersByKey(read, keys)).map((h) => [h.key, h]));
+    const named = keys.map((k) => `${k}${headers.get(k) && headers.get(k).names.singular ? ` ("${headers.get(k).names.singular}")` : ''}`);
+    const more = all.length - keys.length;
+    const which = named.length
+      ? ` The concepts whose class thread reaches it: ${named.join(', ')}${more ? `, and ${more} more (graph walk from it by IS_A_SUPERSET_OF and IS_THE_CONCEPT_FOR, direction in, reaches them)` : ''}; pass one as concept.`
+      : " No concept's class thread reaches it.";
+    throw refusal(NOT_A_CONCEPT.code, `${what} is a ${kind}, not a concept header: graph describe-concept describes a concept.${which}`, { input: 'concept', concepts: keys });
   }
   throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept. graph list-relationships and graph history read any other node.`, { input: 'concept', concepts: [] });
 }
@@ -271,8 +292,9 @@ async function describe(read, key, pov, D) {
 
   // Its schema, its properties and its fields, with each mark (_fields.js's marksOf) read once.
   const marks = await require('./_fields').marksOf(read, { concept: key });
-  const schema = await schemaPart(read, key, label, h.oKey, report, D);
-  const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D);
+  const writable = author !== null && pov.own.includes(author) && !K.isFirmware(h.uuid);
+  const schema = await schemaPart(read, key, label, h.oKey, report, D, writable);
+  const tree = await propertiesPart(read, key, label, h.oKey, schema, marks, report, D, writable);
 
   // Its superset, its sets and what it is under.
   const T = types();
@@ -283,10 +305,11 @@ async function describe(read, key, pov, D) {
   // Its elements: the count and the page graph list-elements reads (Decision 4).
   const walk = { fromConcept: true, direct: false };
   const params = { key, ...R.trustParams(pov) };
-  const { seen, kept } = await countElements(read, T, walk, params);
+  // With no superset there is no class thread, so nothing to count or sample.
+  const { seen, kept } = supersets.length ? await countElements(read, T, walk, params) : { seen: 0, kept: 0 };
   const sample = supersets.length ? await read(pageOf(T, walk, D.SAMPLE), { ...params, after: null }) : [];
   const first = sample.slice(0, D.MAX_FIRST).map((r) => R.nodeOf(r, pov.own));
-  const fieldsUsed = await fieldsPart(read, h.oKey, sample, kept, schema, tree, marks, report);
+  const fieldsUsed = await fieldsPart(read, h.oKey, sample, kept, schema, tree, marks, report, D);
 
   return {
     concept,
@@ -306,31 +329,44 @@ async function describe(read, key, pov, D) {
   };
 }
 
-/** The schema, as _schemas.js's schemaOf reads it → { node, document, problem, wrappedSection }. */
-async function schemaPart(read, key, label, oKey, report, D) {
+/**
+ * The schema, as _schemas.js's schemaOf reads it → { node, document, problem, section, comparable }: section is the
+ * definition under the concept's key, for fieldsUsed's declared; comparable, whether planFor may read it, which the
+ * property writes let it do only once schemaProblem finds nothing (Decision 5).
+ */
+async function schemaPart(read, key, label, oKey, report, D, writable) {
   const X = require('./_schemas');
   const P = require('./_properties');
   const s = await X.schemaOf(read, key);
   if (!s.schema) {
-    const problem = s.problem || "its JSON schema can't be read";
+    // schemaOf names the concept by its quoted name; the reports name it by label.
+    const said = s.problem || "its JSON schema can't be read";
+    const problem = s.label && said.startsWith(s.label) ? `${label}${said.slice(s.label.length)}` : said;
     report('no-schema', `${problem}.`);
-    return { node: s.nodes && s.nodes.length === 1 ? s.nodes[0].tapestryKey : null, document: null, problem, section: null };
+    return { node: s.nodes && s.nodes.length === 1 ? s.nodes[0].tapestryKey : null, document: null, problem, section: null, comparable: false };
   }
   const size = JSON.stringify(s.schema).length;
-  const wrapped = P.schemaProblem(s.schema, oKey);
+  const unread = P.schemaProblem(s.schema, oKey);
   let section = null;
-  if (wrapped && wrapped.code === 'not-wrapped') report('not-wrapped', `${label}'s JSON schema isn't wrapped: ${wrapped.message}. Its fields can't be told from its sections.`);
-  else if (oKey && isObject(s.schema.properties) && isObject(s.schema.properties[oKey])) section = s.schema.properties[oKey];
+  if (unread && unread.code === 'not-wrapped') report('not-wrapped', `${label}'s JSON schema isn't wrapped: ${unread.message}. Its fields can't be told from its sections.`);
+  else {
+    if (oKey && isObject(s.schema.properties) && isObject(s.schema.properties[oKey])) section = s.schema.properties[oKey];
+    if (unread) report('unreadable-schema', `${label}'s JSON schema can't be read as the property writes read one: ${unread.message}. ${writable ? ' They refuse the concept (unreadable-schema) until graph set-schema replaces the schema with one they can read.' : " The property writes change only the instance's own concepts that aren't firmware's, so it stays as it is here."} Its tree isn't compared with it.`);
+  }
+  const comparable = !unread && section !== null;
   if (size > D.MAX_SCHEMA) {
     const problem = `${label}'s JSON schema is ${count(size)} characters, over the ${count(D.MAX_SCHEMA)} a describe answers`;
     report('schema-too-large', `${problem}.`);
-    return { node: s.node, document: null, problem, section };
+    return { node: s.node, document: null, problem, section, comparable };
   }
-  return { node: s.node, document: s.schema, problem: null, section };
+  return { node: s.node, document: s.schema, problem: null, section, comparable };
 }
 
-/** The property tree, as the property writes read it → { properties, inLine, recs: the tree or null }. */
-async function propertiesPart(read, key, label, oKey, schema, marked, report, D) {
+/**
+ * The property tree, as the property writes read it → { properties, inLine, tree: the tree or null }. `writable`: the
+ * concept is the instance's own and not firmware's, so a property write would take it.
+ */
+async function propertiesPart(read, key, label, oKey, schema, marked, report, D, writable) {
   const K = require('./_concepts');
   const P = require('./_properties');
   const EN = require('./_enumerations');
@@ -341,7 +377,8 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D)
     return { properties: null, inLine: null, tree: null };
   }
   const tree = await P.treeOf(read, { pp: pps[0], oKey: oKey || '' });
-  for (const { rec, why } of tree.tangled) report('tangled-tree', `${label}'s property tree isn't a tree: ${P.labelOfRec(rec)} ${why}. It is left out of properties, with what hangs under it.`);
+  for (const { rec, why } of tree.tangled.slice(0, D.MAX_TANGLED)) report('tangled-tree', `${label}'s property tree isn't a tree: ${P.labelOfRec(rec)}: ${why}. It is left out of properties, with what hangs under it.`);
+  if (tree.tangled.length > D.MAX_TANGLED) report('tangled-tree', `${label}'s property tree has ${count(tree.tangled.length - D.MAX_TANGLED)} more tangled properties than the ${D.MAX_TANGLED} named, each left out of properties with what hangs under it.`);
   const recs = P.below(tree);
   if (recs.length > D.MAX_PROPERTIES) report('properties-cut', `${label} has ${count(recs.length)} properties, more than the ${count(D.MAX_PROPERTIES)} a describe answers: the first ${count(D.MAX_PROPERTIES)}, in path order, are listed.`);
   const marks = new Map(marked.map((m) => [m.node, m.property]));
@@ -370,15 +407,22 @@ async function propertiesPart(read, key, label, oKey, schema, marked, report, D)
     };
   });
   let inLine = null;
-  if (schema.section && !tree.tangled.length) {
+  if (schema.comparable && !tree.tangled.length) {
     const plan = P.planFor(tree, schema.section);
     inLine = !(plan.added.length || plan.changed.length || plan.removed.length || plan.rootChanged);
     if (!inLine) {
       const named = [...plan.added.map((x) => `${x.path.join('.')} has no node`), ...plan.changed.map((x) => `${x.path.join('.')} differs`), ...plan.removed.map((x) => `${x.path.join('.')} isn't in the schema`)];
-      report('tree-behind-schema', `${label}'s property tree doesn't say what its schema says${named.length ? `: ${named.slice(0, 10).join('; ')}${named.length > 10 ? `; and ${named.length - 10} more` : ''}` : ': its primary property holds another definition of the section'}. The next property write (graph add-property, update-property, remove-property or set-schema) brings the tree in line.`);
+      report('tree-behind-schema', `${label}'s property tree doesn't say what its schema says${named.length ? `: ${named.slice(0, 10).join('; ')}${named.length > 10 ? `; and ${named.length - 10} more` : ''}` : ': its primary property holds another definition of the section'}. ${writable ? 'The next property write (graph add-property, update-property, remove-property or set-schema) brings the tree in line.' : "The property writes change only the instance's own concepts that aren't firmware's (not-own-concept, firmware-concept), so the tree stays as it is here."}`);
     }
   }
   return { properties, inLine, tree };
+}
+
+/** Concept headers' names by key: the names tag's singular, as headersByKey reads it, else the node's name. */
+async function conceptNames(read, keys) {
+  const K = require('./_concepts');
+  const list = [...new Set(keys.filter((k) => typeof k === 'string'))];
+  return new Map(list.length ? (await K.headersByKey(read, list)).map((x) => [x.key, x.names.singular || x.name || null]) : []);
 }
 
 /** A node's five facts, by its tapestryKey; null when it went. */
@@ -408,11 +452,13 @@ async function setsPart(read, superset, pov, D) {
     const heads = await read(
       `MATCH (h:TapestryNode)-[:${INIT}]->(s:TapestryNode)
        WHERE s.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader)
-       RETURN s.tapestryKey AS holder, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name
+       RETURN s.tapestryKey AS holder, h.tapestryKey AS concept
        ORDER BY concept`,
       { keys },
     );
-    for (const x of heads) if (typeof x.holder === 'string' && typeof x.concept === 'string' && !conceptOf.has(x.holder)) conceptOf.set(x.holder, { tapestryKey: x.concept, name: typeof x.name === 'string' && x.name ? x.name : null });
+    // Each concept's name as under's are read: its names tag's singular (headersByKey).
+    const names = await conceptNames(read, heads.map((x) => x.concept));
+    for (const x of heads) if (typeof x.holder === 'string' && typeof x.concept === 'string' && !conceptOf.has(x.holder)) conceptOf.set(x.holder, { tapestryKey: x.concept, name: names.get(x.concept) || null });
   }
   return {
     count: n,
@@ -438,32 +484,35 @@ async function underPart(read, superset, pov, D) {
      RETURN ${R.nodeColumns('u')}, u:ConceptHeader OR u:ListHeader AS isHeader, u:Superset AS isSuperset, u:Set AS isSet
      ORDER BY tapestryKey`, { key: superset }) : [];
   const reaching = new Map();
-  for (const r of rows) reaching.set(r.tapestryKey, (await EL.conceptsReaching(read, r.tapestryKey)).map((x) => x.concept));
-  const names = new Map((await K.headersByKey(read, [...new Set([...reaching.values()].flat())])).map((x) => [x.key, x.names.singular || x.name || null]));
+  for (const r of rows) reaching.set(r.tapestryKey, [...new Set((await EL.conceptsReaching(read, r.tapestryKey)).map((x) => x.concept))].sort(byKey));
+  const names = await conceptNames(read, [...new Set([...reaching.values()].flatMap((ks) => ks.slice(0, D.MAX_CONCEPTS)))]);
   return {
     count: n,
     listed: rows.map((r) => ({
       ...R.nodeOf(r, pov.own),
       kind: RS.kindOf(r),
-      concepts: [...new Set(reaching.get(r.tapestryKey))].sort(byKey).map((k) => ({ tapestryKey: k, name: names.get(k) || null })),
+      concepts: reaching.get(r.tapestryKey).slice(0, D.MAX_CONCEPTS).map((k) => ({ tapestryKey: k, name: names.get(k) || null })),
+      conceptsMore: reaching.get(r.tapestryKey).length > D.MAX_CONCEPTS,
     })),
     more: n > rows.length,
   };
 }
 
-/** fieldsUsed, from the sampled elements' JSON, against the schema's top-level fields (the tree's when it has none). */
-async function fieldsPart(read, oKey, sample, kept, schema, tree, marked, report) {
+/** fieldsUsed, from the sampled elements' JSON, against the schema's top-level fields (the tree's when it has none), capped. */
+async function fieldsPart(read, oKey, sample, kept, schema, tree, marked, report, D) {
   const M = require('./_memberships');
   const counts = new Map();
   const sections = new Map();
   let unreadable = 0;
   let noJson = 0;
+  let noSection = 0;
   let withSection = 0;
   const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
   const nodes = sample.length ? await M.nodesWithJson(read, sample.map((r) => r.tapestryKey)) : new Map();
   for (const r of sample) {
     const got = nodes.get(r.tapestryKey);
-    if (!got) continue;
+    // An element that went between the page and this read has no JSON to read.
+    if (!got) { noJson += 1; continue; }
     let json;
     try {
       json = M.jsonFrom(got.facts, got.row, got.tags, M.keptIn(got.facts), { letter: true });
@@ -473,26 +522,33 @@ async function fieldsPart(read, oKey, sample, kept, schema, tree, marked, report
       continue;
     }
     if (!json.jsonTags.length && !Object.keys(json.own).length) { noJson += 1; continue; }
-    for (const [k, v] of Object.entries(json.view)) {
-      if (oKey && k === oKey && isObject(v)) {
-        withSection += 1;
-        for (const f of Object.keys(v)) bump(counts, f);
-      } else if (!(oKey && k === oKey)) bump(sections, k);
-    }
+    if (oKey && isObject(json.view[oKey])) {
+      withSection += 1;
+      for (const f of Object.keys(json.view[oKey])) bump(counts, f);
+    } else noSection += 1;
+    for (const k of Object.keys(json.view)) if (!(oKey && k === oKey)) bump(sections, k);
   }
   if (unreadable) report('unreadable-elements', `${unreadable} of the ${sample.length} elements sampled have JSON that can't be read, so what they hold isn't counted: graph list-misfits names each, with why.`);
-  const declared = schema.section && isObject(schema.section.properties) ? Object.keys(schema.section.properties)
-    : tree && tree.tree ? require('./_properties').childrenOf(tree.tree, tree.tree.root).map((r) => r.field) : [];
+  const declared = new Set(schema.section && isObject(schema.section.properties) ? Object.keys(schema.section.properties)
+    : tree && tree.tree ? require('./_properties').childrenOf(tree.tree, tree.tree.root).map((r) => r.field) : []);
   const marks = new Map(marked.map((m) => [m.field, m.property]));
-  const names = [...new Set([...declared, ...counts.keys()])].sort(byKey);
+  // Every declared field, then the undeclared ones the most held first, then by name, up to MAX_FIELDS in all.
+  const mostFirst = (m) => (a, b) => (m.get(b) - m.get(a)) || byKey(a, b);
+  const undeclared = [...counts.keys()].filter((f) => !declared.has(f)).sort(mostFirst(counts));
+  const room = Math.max(0, D.MAX_FIELDS - declared.size);
+  const names = [...declared, ...undeclared.slice(0, room)].sort(byKey);
+  const kinds = [...sections.keys()].sort(mostFirst(sections));
   return {
     sampled: sample.length,
     complete: sample.length >= kept,
     unreadable,
     noJson,
+    noSection,
     withSection,
-    fields: names.map((f) => ({ field: f, count: counts.get(f) || 0, declared: declared.includes(f), marked: marks.get(f) || null })),
-    sections: [...sections.keys()].sort(byKey).map((s) => ({ section: s, count: sections.get(s) })),
+    fields: names.map((f) => ({ field: f, count: counts.get(f) || 0, declared: declared.has(f), marked: marks.get(f) || null })),
+    fieldsMore: undeclared.length > room,
+    sections: kinds.slice(0, D.MAX_SECTIONS).sort(byKey).map((k) => ({ section: k, count: sections.get(k) })),
+    sectionsMore: kinds.length > D.MAX_SECTIONS,
   };
 }
 

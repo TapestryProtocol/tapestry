@@ -135,8 +135,8 @@ test('CX1 [AC6]: the agent describes bot by name, reads its definition, its mark
   assert(marked.length === 1 && marked[0].name === 'flag' && marked[0].marked === ctx.marked, `one property is marked, flag, as bot_flag; got ${show(marked)}`);
   assert(enumerated && enumerated.enumerates && enumerated.enumerates.concept === ctx.c.project, `project's values come from project; got ${show(enumerated)}`);
   assert(Number.isInteger(d.data.elements.kept) && d.data.elements.kept >= 10 && d.data.elements.first.length === 10, `the element count, and the first ten; got ${show({ kept: d.data.elements.kept, first: d.data.elements.first.length })}`);
-  const undeclared = d.data.fieldsUsed.fields.find((f) => f.declared === false && f.count > 0);
-  assert(undeclared && undeclared.field === 'undeclared', `fieldsUsed shows a field the items use that the schema doesn't declare; got ${show(d.data.fieldsUsed.fields.filter((f) => !f.declared))}`);
+  const undeclared = d.data.fieldsUsed.fields.find((f) => f.declared === false && f.count > 0 && f.field === 'undeclared');
+  assert(undeclared, `fieldsUsed shows a field the items use that the schema doesn't declare; got ${show(d.data.fieldsUsed.fields.filter((f) => !f.declared))}`);
   const sent = sentTo(inst);
   assert(sent.length === 1 && sent[0].method === 'GET', `the CLI sent one GET to the route; got ${show(sent)}`);
   assert(cliSources().every((s) => !s.includes('describe-concept')), 'clients/cli names no describe-concept: the CLI reads the catalog and needed no change');

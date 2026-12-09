@@ -327,4 +327,6 @@ module.exports = {
   BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF,
   READING, CANDIDATE,
   readingsOf, candidatesOf, candidateOf, kindOf, resolveOne, refOf,
+  // export nostr quotes the refs and relays its other refusals name with it.
+  quoted,
 };

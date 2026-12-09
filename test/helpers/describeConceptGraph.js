@@ -23,6 +23,11 @@
  *   agent       a concept whose superset is above bot's superset: bot's superset is under agent's
  *   otherBot    OTHER's concept header named bot, with a superset: "bot" names two concepts from everyone's point of
  *               view, one from the owner's (OTHER isn't scored)
+ *   hiBeside    hi's letter in bot's superset with this instance's bot section kept beside it, holding besideField
+ *   noJsonBot   the assistant's, in bot's superset, with no json tag; textBot, whose bot section is text
+ *   agentNamed  an element of agent's named agent; shelf, a set no concept reaches, above bot's superset
+ *   lamp's schema defines a field as null; tea house's schema node holds JSON that doesn't parse; cabin has a second
+ *   primary property; person's schema gives its section a description its tree's root doesn't hold
  *
  * → prepareLinked's context, with el (its elements and these), c (its headers and android, agent and otherBot), sup
  * (its supersets and theirs), and marked, the node property bot's flag mark carries (bot_flag).
@@ -57,6 +62,17 @@ async function prepareDescribe(label) {
   el.brokenJson = broken.props.tapestryKey;
   el.crewMate = b.element({ holder: node(ctx.set.crew), ...bot, name: 'Crew Mate' }).node.props.tapestryKey;
   el.loBot = b.element({ holder: botSup, ...bot, name: 'Lo Bot', author: PEERS.lo }).node.props.tapestryKey;
+  // hi's letter, with this instance's bot section kept beside it: besideField is held only there.
+  const beside = b.element({ holder: botSup, ...bot, name: 'Hi Beside', author: PEERS.hi }).node;
+  beside.props.tapestryOwnSections = JSON.stringify({ [bot.oKey]: { name: 'Hi Beside', slug: 'hi-beside', besideField: 'kept beside' } });
+  el.hiBeside = beside.props.tapestryKey;
+  // The assistant's, with no json tag; and one whose bot section is text, not an object.
+  const bare = b.add(['ListItem', 'TapestryNode'], { uuid: `39999:${TA}:no-json-bot`, kind: 39999, pubkey: TA, name: 'No Json Bot', tapestryValue: 'No Json Bot', created_at: 1763000000, tapestryKey: b.key() });
+  b.link(botSup, 'HAS_ELEMENT', bare);
+  el.noJsonBot = bare.props.tapestryKey;
+  const text = b.element({ holder: botSup, ...bot, name: 'Text Bot' }).node;
+  b.editJson(text, (j) => { j[bot.oKey] = 'just text'; });
+  el.textBot = text.props.tapestryKey;
 
   const android = b.header('android', 'android', 'androids', 'android');
   const androidSup = b.superset('android-superset', 'androids');
@@ -68,10 +84,24 @@ async function prepareDescribe(label) {
   const agentSup = b.superset('agent-superset', 'agents');
   b.link(agent, 'IS_THE_CONCEPT_FOR', agentSup);
   b.link(agentSup, 'IS_A_SUPERSET_OF', botSup);
+  // An element of agent's named agent, as the concept is: a name narrowed to concepts still names agent alone.
+  el.agentNamed = b.element({ holder: agentSup, oKey: 'agent', conceptUuid: agent.props.uuid, name: 'agent' }).node.props.tapestryKey;
+  // shelf, a set no concept reaches, above bot's superset too.
+  const shelf = b.add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:bot-shelf`, kind: 39999, pubkey: TA, name: 'bot shelf', tapestryValue: 'bot shelf', created_at: 1763000000, tapestryKey: b.key() });
+  b.link(shelf, 'IS_A_SUPERSET_OF', botSup);
 
   const otherBot = b.lettered({ uuid: `39998:${OTHER}:bot`, kind: 39998, labels: ['ListHeader', 'ConceptHeader'], name: 'bot', author: OTHER, tags: [['d', 'bot'], ['names', 'bot', 'bots'], ['slug', 'bot']] });
   const otherBotSup = b.lettered({ uuid: `39999:${OTHER}:bot-superset`, labels: ['ListItem', 'Superset'], name: 'superset for the concept of bots', author: OTHER, tags: [['d', 'bot-superset']] });
   b.link(otherBot, 'IS_THE_CONCEPT_FOR', otherBotSup);
+
+  // Broken by hand: lamp's schema defines a field as null; tea house's schema node holds JSON that doesn't parse; cabin
+  // has two primary properties; person's schema says another description of its section than its tree's root does.
+  const schemaOf = (key) => b.coreOf(node(key), 'IS_THE_JSON_SCHEMA_FOR');
+  b.editJson(schemaOf(ctx.made.lamp.conceptHeader), (j) => { j.jsonSchema.properties[ctx.made.lamp.key].properties.weird = null; });
+  b.tagsOf(schemaOf(ctx.c.teaHouse)).find((t) => t.props.type === 'json').props.value = '{"jsonSchema": ';
+  const second = b.eventless({ uuid: `39999:${TA}:cabin-second-primary-property`, labels: ['ListItem', 'Property'], name: 'cabin', tags: [['d', 'cabin-second-primary-property'], ['name', 'cabin']] });
+  b.link(second, 'IS_THE_PRIMARY_PROPERTY_FOR', node(ctx.made.cabin.conceptHeader));
+  b.editJson(schemaOf(ctx.c.person), (j) => { j.jsonSchema.properties[ctx.made.person.key].description = 'a description only the schema holds'; });
 
   G.writeState(file, s);
   return {
@@ -80,6 +110,7 @@ async function prepareDescribe(label) {
     c: { ...ctx.c, android: android.props.tapestryKey, agent: agent.props.tapestryKey, otherBot: otherBot.props.tapestryKey },
     sup: { ...ctx.sup, android: androidSup.props.tapestryKey, agent: agentSup.props.tapestryKey, otherBot: otherBotSup.props.tapestryKey },
     marked: `${ctx.made.bot.key}_flag`,
+    shelf: shelf.props.tapestryKey,
     TA,
   };
 }
