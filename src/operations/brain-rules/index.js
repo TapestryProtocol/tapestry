@@ -3,7 +3,8 @@
  * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
  * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
- * R8 are built.
+ * R8 are built, and two kept entries, enumerated-value-allowed and word-types-hold-concept-keys (story #60, ADR
+ * graph-operations-first-slice/0060).
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
@@ -15,7 +16,9 @@
  *
  * This folder is not src/operations/rules/. That folder's loader, the firmware's graph-rule items
  * (src/firmware/graph-rules.js) and lifecycle seed-firmware read only it, so nothing here joins the old rulebook, its
- * guards or an install (ADR 0057 Decision 1). Loading opens nothing: a rule requires what it reads when it runs.
+ * guards or an install (ADR 0057 Decision 1). Loading opens nothing: a rule requires what it reads when it runs. One
+ * file here, word-types-hold-concept-keys.js, requires one rule of the old rulebook, that rule, when it runs (ADR 0060
+ * Decision 1); taking the old rulebook out moves that rule's file into this folder.
  */
 
 const { refusal } = require('../refusal');
@@ -24,8 +27,14 @@ const R0 = require('./r0');
 const R1 = require('./r1');
 const R2 = require('./r2');
 const R8 = require('./r8');
+const ENUMERATED_VALUE_ALLOWED = require('./enumerated-value-allowed');
+const WORD_TYPES_HOLD_CONCEPT_KEYS = require('./word-types-hold-concept-keys');
 
-const BUILT = Object.freeze({ R0, R1, R2, R8 });
+const BUILT = Object.freeze({
+  R0, R1, R2, R8,
+  'enumerated-value-allowed': ENUMERATED_VALUE_ALLOWED,
+  'word-types-hold-concept-keys': WORD_TYPES_HOLD_CONCEPT_KEYS,
+});
 
 const FIRMWARE = [
   ['R0', 'Every node has one identifier.'],
@@ -58,7 +67,7 @@ const entry = (id, name, says, rule) => Object.freeze({
 
 const RULES = Object.freeze([
   ...FIRMWARE.map(([id, says]) => entry(id, id.toLowerCase(), says, BUILT[id])),
-  ...KEPT.map(([name, says]) => entry(name, name, says, null)),
+  ...KEPT.map(([name, says]) => entry(name, name, says, BUILT[name])),
 ]);
 
 const UNKNOWN_RULE = Object.freeze({ code: 'unknown-rule', status: 400, when: 'A rule that is none of the 15 rules check-brain knows: r0 to r11, tapestry-link-names-a-node, enumerated-value-allowed and word-types-hold-concept-keys; the refusal names it and them' });
