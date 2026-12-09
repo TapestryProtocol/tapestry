@@ -216,7 +216,7 @@ module.exports = {
 | Part | Answer |
 |---|---|
 | `backup` | `{ known: true, last: null, note }`. The note says no backup of the graph has been recorded. |
-| `firmware` | `{ known: true, version, installed: 'all' \| 'some' \| 'none', conceptsInGraph, concepts, missing }`, from `readInstallState()`, newly exported from `src/api/firmware/index.js`. |
+| `firmware` | `{ known: true, version, installed: 'all' \| 'some' \| 'none', conceptsInGraph, concepts, missing }`, from `readInstallState()`, newly exported from `src/api/firmware/index.js`. *(Amended by ADR graph-operations-first-slice/0069: `installed`, `conceptsInGraph` and `missing` count the node at each header's address from either install, and the part adds `withLetters`, `installedBy` and `installedVersion`; `readInstallState()` still gives the list of concepts and the version carried.)* |
 | `migrations` | `{ known: true, applied: [], note }`. |
 | `cache` | `{ known: true, nodes, withTapestryKey, withoutTapestryKey, cached, cachedEmpty, notCached }`, from a `readTapestryKeyCounts()` extracted from `GET /api/tapestry-key/status`'s handler, which keeps its response byte for byte. `nodes` is that route's scope: nodes with a `uuid` or an `id`. The schema's description says so. |
 
