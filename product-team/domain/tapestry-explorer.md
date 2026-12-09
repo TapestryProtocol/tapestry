@@ -3,7 +3,7 @@
 **Slug:** tapestry-explorer
 **Date:** 2026-12-08
 **Modeler phase:** Domain Modeling (Phase 4)
-**Grounded in:** the discovery brief, the three user profiles and their paths, the scope document, the owner's design brief, and the owner's ten answers of 2026-12-08 for this document. The product team keeps the owner's brief and answers outside the repository.
+**Grounded in:** the discovery brief, the three user profiles and their paths, the scope document, the owner's design brief, the owner's ten answers of 2026-12-08 for this document, and the owner's eight answers of the same day at the start of Experience Design. The product team keeps the owner's brief and answers outside the repository.
 
 > Conceptual model only. It says what the product knows about and leaves out how the product stores it. It keeps what the owner asked the Explorer to show of that. Those are a node's labels and Neo4j properties, tag nodes and change entries (answer 4), and the three places that hold a word's JSON (answer 9).
 
@@ -37,6 +37,17 @@ The owner gave these on 2026-12-08. For each, the product team stated the facts 
 10. **Equivalent.** The owner chose "Strictly equal". Two places are equivalent only when what they hold is identical.
 
 The owner gave answers 6 and 10 for two copies. The product team applies both to the three places of answer 9.
+
+The owner gave eight more answers on 2026-12-08, after approving this document and before the product team drew the screens. The owner typed answers 11 and 14 in full. The document below carries all eighteen.
+
+11. **What a word is.** The owner's answer: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)."
+12. **A link in text.** The owner chose "The link's own words". The text reads as its writer wrote it, and those words are the link.
+13. **Concept headers by other authors.** The owner chose "List them". The Concepts table lists the six that the owner's instance holds, each with counts of 0.
+14. **What one tapestry holds, and one concept.** The owner's answer: "It holds all of the nodes (and relationships) that exist in the `graph.nodes` (and `graph.relationships`) in the tapestry file. In addition, for each concept, look at all of the imported nodes in `coreNodesGraph.constituents`; you should expect to find three graph nodes: propertyTreeGraph, conceptGraph, and coreNodesGraph. Any nodes (and relationships) found in `graph.nodes` (or `graph.relationships`) in any of those three graph nodes should be in the tapestry's nodes table. If `coreNodesGraph.constituents` imports any graph nodes other than those three, then the nodes and relationships from those graph nodes should also be imported in exactly the same fashion. This logic applies to individual concept view as well as tapestry view."
+15. **Sets and elements.** On the owner's instance no graph node lists a set other than a superset, and none lists an element. Told so, the owner chose "Follow the class thread". Besides the lists, the Explorer follows each concept's class thread in the graph, to any depth.
+16. **The record of a relationship.** The owner chose "Link when one exists".
+17. **The picture of a graph.** The owner chose "A line between concepts".
+18. **Plain sentences.** The owner chose "By rule where simple".
 
 ## Entities
 
@@ -77,14 +88,18 @@ The owner gave answers 6 and 10 for two copies. The product team applies both to
   | own | yes or no | worked out | Yes when the node has no author, or when its author is the instance's assistant or its owner. |
   | address | text | no | The address a signed record of the node has, or would have. It is the same on every instance, where the key is local to one. |
 - **Opening a node by its key.** A person who has a node's key can open that node's page, and an address made from the key alone opens it. An agent or a tool hands that address to a person and opens no page itself (the scope document). That address is apart from a link by key, which sits inside a word's JSON (see Link by key).
-- **Kinds.** A node is a word or a node that is not a word. Five kinds of the second were on the owner's instance: a tag node, a change entry, a person node, a placeholder, and a header, set or item that no concept reaches. It held 12 of the last kind: six headers by other authors, four supersets and two other items. The product can make two more kinds, and the owner's instance held neither: an imported reaction, and the score cards the trust pipeline keeps.
+- **Kinds.** A node is a word or a node that is not a word (answer 11). Four kinds of the second were on the owner's instance: a tag node, a change entry, a person node and a placeholder. The product can make two more kinds, and the owner's instance held neither: an imported reaction, and the score cards the trust pipeline keeps. The owner's instance also held 12 headers, sets and items that no concept reaches: six headers by other authors, four supersets and two other items. By the product team's reading of answer 11, each is a word with no validation node (see Word).
 - **Placeholder.** A placeholder stands for a signed record that another record names and the graph does not hold. The three on the owner's instance stand for another author's concept headers.
 - **The owner's instance:** 29,320 nodes. 19,241 were tag nodes, 6,190 were change entries and 855 were person nodes. The other 3,034 were three placeholders and 3,031 others: the parts of concepts, their elements and those 12.
 - **Answer 8:** the author is a detail in Advanced. On the owner's instance 3,018 of those 3,034 carried the instance's assistant, and 16 carried one of four other authors' public keys.
 
 ### Word
-- **Description:** The owner's words in the decision record of 2026-12-04: "A node is a Word, if and only if its validation node is a JSON Schema." The owner's brief defines a word by what it holds: "a node that carries a JSON document describing it".
-- **Which holds.** The Explorer uses the first. This is the product team's call. It rests on the decision record the owner accepted on 2026-12-04, and the owner has not confirmed it for the Explorer. The two agree for nearly every node. They differ in two cases. An element that holds no JSON document is still a word. Its mark is could not be checked. A node that holds JSON and that no concept reaches is a node that is not a word. Open question 7 closes when the owner confirms this call.
+- **Description:** The owner's answer 11: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)." The owner worded it twice before. The decision record of 2026-12-04: "A node is a Word, if and only if its validation node is a JSON Schema." The owner's brief: "a node that carries a JSON document describing it". Answer 11 is the latest, and the Explorer follows it. It closes open question 7.
+- **How the Explorer tells.** Answer 11 speaks of what a node's data is expected to be, and the Explorer has to read that from the graph. The product team reads it as follows, and the owner has not confirmed the reading.
+  - A node that a concept reaches is a word when that concept's validation node is a JSON Schema. Today every concept's is, so every element is a word.
+  - A header, a set or an item that no concept reaches is a word too. Each is a kind of node the product makes to hold JSON. It has no validation node, so it gets no mark.
+  - A tag node, a change entry, a person node and a placeholder are nodes that are not words.
+- **What the answer settles.** An element that holds no JSON document is still a word, and its mark is could not be checked. A node that stands for a file, such as an image, is a node that is not a word.
 - **Concept mapping:** `39998:<SBA>:word`. Being a word and being an element of the concept word are two facts (answer 1). See Element.
 - **Attributes:**
   | Attribute | Type | Required | Notes |
@@ -107,8 +122,9 @@ The owner gave answers 6 and 10 for two copies. The product team applies both to
   | core nodes | refs:Core node | yes | Eight, for a concept whose elements are words. |
   | concepts it sits under | refs:Concept | no | A concept sits under another when its superset sits inside a set of the other. Every element of the first is then an element of the second. |
 - Its sets, properties and elements are in the entries below. Their counts follow decision 7. See Count.
-- **Which headers the list of concepts holds.** Today's list of concepts reads a label that only the instance's own concept headers carry. The owner's instance also held six headers by other authors. They lack that label, and none has a superset. Each is a row of the Nodes table. Whether the Concepts table lists them is a question for the owner (decision 3).
-- **A concept's relationships.** The draft product document draws a concept's Relationships table as the relationships that start or end on one of its eight core nodes (section 5.8). The owner has not reviewed that choice.
+- **Which headers the list of concepts holds.** Today's list of concepts reads a label that only the instance's own concept headers carry. The owner's instance also held six headers by other authors. They lack that label, and none has a superset. Each is a row of the Nodes table. The Concepts table lists them too, each with counts of 0 (answer 13). What the page of one says goes to Experience Design.
+- **What one concept holds** (answers 14 and 15). The nodes and relationships that its graphs list, and its class thread to any depth. Its graphs are the ones its core nodes graph names: the property tree graph, the concept graph and the core nodes graph, and any further graph named there. The product team read the graphs of three concepts on the owner's instance on 2026-12-08. In each, the core nodes graph lists the eight core nodes and seven relationships. The property tree graph lists the JSON Schema, the primary property, the set of properties and each property node, with the relationships between them. The concept graph lists the header and the superset. It also keeps a stored query for the class thread, which stops five levels down. Answer 15 follows the class thread in the graph instead, to any depth. That brings in every set under the superset and every element in them.
+- **A concept's relationships.** The draft product document draws a concept's Relationships table as the relationships that start or end on one of its eight core nodes (section 5.8). Answers 14 and 15 replace that reading. The table draws on the relationships the concept's graphs list and on those along its class thread. Which of them the table shows first goes to Experience Design.
 
 ### Core node
 - **Description:** In the words of the owner's brief, one of "the eight nodes that define the concept itself". Each is a word where a concept reaches it.
@@ -174,7 +190,7 @@ The owner gave answers 6 and 10 for two copies. The product team applies both to
   | to | ref:Node | yes | |
   | values of its own | named values | no | Few relationships carry any. |
   | record | ref:Word | no | See below. |
-- **The product team's proposal** for the draft product document's question 15. A word is the record of a relationship when it names the same type and the same two ends. A relationship's page then links to its record. The owner has not confirmed it.
+- **A relationship and its record** (answer 16). A word is the record of a relationship when it names the same type and the same two ends. A relationship's page links to its record when one exists. This answers the draft product document's question 15.
 
 ### Relationship type
 - **Description:** A kind of relationship, such as HAS_ELEMENT or ENUMERATES.
@@ -211,7 +227,8 @@ The owner gave answers 6 and 10 for two copies. The product team applies both to
   | member concepts | refs:Concept | yes | |
   | integrations | refs:Relationship | no | |
 - **What makes a concept a member.** The tapestry's own JSON lists it, and imports that concept's concept graph. The graph holds no relationship between a tapestry and its member concepts. So a tapestry's list can name a concept that this graph does not hold. That last sentence is the product team's inference. This answers the first part of open question 15.
-- **What a chosen tapestry holds:** its member concepts, their sets and properties, and every element of those concepts (decision 6).
+- **What a chosen tapestry holds** (decision 6, and answers 14 and 15): the nodes and relationships its own JSON lists, and what each member concept holds (see Concept). Decision 6 stays true: member concepts, their sets and properties, and every element of those concepts. The answers add each member concept's other core nodes and the relationships the lists name. No list names a tag node, so a tapestry holds none.
+- **A list and the graph can differ.** A graph node's JSON holds lists that the product wrote at one time, and the graph can change after. On the owner's instance the tapestry bot team lists six concept headers and five supersets. What a reader sees when a list names a node the graph does not hold goes to Experience Design. Which one the Explorer follows when a list and the graph differ on a property waits for the owner.
 - **Integration.** A relationship that a tapestry lists between nodes of its concepts. No concept is named integration. The product's documents name three sorts. A property takes its values from a concept. A set of one concept sits inside a set of another. One concept's header is an element of another. One relationship can be listed by more than one tapestry: two were on the owner's instance. So an integration belongs to the graph, and each tapestry only lists it.
 
 ### Link by key
@@ -227,7 +244,7 @@ The owner gave answers 6 and 10 for two copies. The product team applies both to
   | words | text | in text only | |
 - A key never changes. A link still finds a node after the node moves to another concept.
 - **Answer 7:** the first version follows these links. A link as a value shows the name of the node it points at, and a click opens that node. A link whose target is gone shows as plain text. Making a link is a change, and stays in Phase 2.
-- **A link in text.** The two sources differ on what a reader sees. The decision record of 2026-11-18 shows the link's own words. The option the owner chose shows the target's name. Experience Design proposes which a reader sees, and the owner decides.
+- **A link in text** (answer 12). The text reads as its writer wrote it, and the link's own words are the link. Pointing at the link shows the target's name. This follows the decision record of 2026-11-18. The option the owner chose for answer 7 showed the target's name, and answer 12 replaces it for a link in text.
 
 ### Stored JSON
 - **Description:** The three places that can hold a word's JSON (answer 9).
@@ -313,18 +330,29 @@ The Explorer stores none of these. It works each out from the entities above whe
 - **Description:** The nodes a reader's lists, counts and search draw on, for the graph in view.
 - **Concept mapping:** none.
 - **The whole graph:** every node (answer 4).
-- **One tapestry:** what decision 6 names. Decision 6 does not name a concept's JSON Schema, its set of properties or its three graphs. Whether one tapestry's lists, counts and search hold them is a question for the owner. The product team reads decision 6 as leaving out the tag nodes of the nodes it holds, since it does not name them. The owner has not confirmed that reading.
+- **One tapestry:** what the tapestry holds (see Tapestry; decision 6, and answers 14 and 15). A reader's lists, counts and search draw on those nodes and relationships. No tag node is among them.
 
 ### Search result
 - **Description:** A node that search found, the part of it where the term was found (its name, its description or a field), and the passage. The scope document sets what search matches.
 - **Concept mapping:** none.
+
+### Join between two concepts
+- **Description:** What the picture of a graph draws between two concepts (answer 17). One line joins two concepts when a property of one takes its values from the other, or when a set of one sits inside a set of the other. A click on the line names the property or the set.
+- **Concept mapping:** none. Each join rests on a relationship the graph holds: ENUMERATES for the first sort, IS_A_SUPERSET_OF for the second.
+- The picture keeps to the nodes the owner's brief names: concept headers and their supersets. This answers the draft product document's question 8.
+- The product's documents name a third sort of integration, where one concept's header is an element of another concept. The option the owner chose does not name it. Whether it draws a line goes to Experience Design.
+
+### Plain sentence
+- **Description:** A sentence that says in plain words what a relationship or a JSON Schema means (answer 18). The Explorer builds one from the relationship type or the JSON Schema where a simple rule gives a true sentence. Elsewhere it shows none.
+- **Concept mapping:** none.
+- Which rules the first version carries goes to Experience Design. This answers the draft product document's question 26.
 
 ## A reader's visit
 
 These belong to one reader's visit. Nothing stores them, and none has a concept. Each screen's address carries all but the last (decision 9).
 
 - **Graph in view.** The whole graph or one tapestry.
-- **The concept a word is seen from.** The owner's brief calls this the embedding. It is one of the concepts the word is an element of (answer 1). A word opened with no route is seen from a concept the graph joins it to. A node that no concept reaches is seen from no concept. It opens as a node that is not a word (see Word).
+- **The concept a word is seen from.** The owner's brief calls this the embedding. It is one of the concepts the word is an element of (answer 1). A word opened with no route is seen from a concept the graph joins it to. A node that no concept reaches is seen from no concept. A header, a set or an item among them opens as a word with no validation node. The others open as nodes that are not words (see Word).
 - **Concept, view, node and Advanced.** The concept and the table or page the reader has open, the node on it, and whether Advanced is open.
 - **Route.** The way the reader came, shown as a trail (decision 9).
 - **Point of view.** The product's newer reads answer from a point of view. From the instance owner's, a node counts when it is the instance's own or when that owner's web of trust scores its author above a cutoff. From everyone's, every node counts. Decision 3 shows everything the graph holds, so the Explorer reads from everyone's. That is the product team's reading of decision 3. On the owner's instance the other point of view would leave out the 16 nodes by other authors. The address does not carry the point of view. The Explorer reads from everyone's on every visit.
@@ -346,6 +374,7 @@ Named and directional. The word in capitals is the relationship type the graph s
 - Relationship **is of** Relationship type. Relationship **runs from** Node **to** Node.
 - Graph **lists** Node. Graph **lists** Relationship type. Graph **lists** Relationship. Graph **imports** Graph.
 - Tapestry **is a** Graph. Tapestry **lists** Concept. Tapestry **lists** Relationship, as an integration.
+- Concept **joins** Concept, where the picture of a graph draws a line (answer 17). Worked out.
 - Word **records** Relationship, for a record of a relationship.
 - Word **holds** Link by key. Link by key **names** Node.
 - Change entry **names** the keys it touched. No relationship in the graph joins them.
@@ -377,7 +406,7 @@ The first version changes nothing in the graph, so no state of the graph below c
 - **Beside the graph, with no concept:** the Tapestry JSON.
 - **Outside the graph:** Instance.
 - **Named by the product, with no concept:** element, integration.
-- **Genuinely new:** nothing. The first version of the Explorer adds no concept and writes nothing. Its new things are worked out or belong to a reader's visit: validation result as shown, rendering tier as shown, count, what the graph in view holds, search result, point of view, graph in view, the concept a word is seen from, route.
+- **Genuinely new:** nothing. The first version of the Explorer adds no concept and writes nothing. Its new things are worked out or belong to a reader's visit: validation result as shown, rendering tier as shown, count, what the graph in view holds, search result, join between two concepts, plain sentence, point of view, graph in view, the concept a word is seen from, route.
 - **Named, deferred, not modeled:**
   - every change to the graph, and who may make each (Phase 2);
   - the list of what was added or changed lately (Phase 3);
@@ -393,7 +422,7 @@ The first version changes nothing in the graph, so no state of the graph below c
 
 ## What this changes in the earlier documents
 
-- **The owner's brief.** Three of its sentences give way to answer 1: that every word is an element of the concept word, that the switch offers word for Spot, and that a word opened from the Nodes table starts embedded in word. Others give way elsewhere. Its "marked pass or fail" becomes three marks (answer 3). Its "held in two places" becomes three places, and "whether the two match" becomes strictly equal or different (answers 9 and 10). The brief says all the nodes on the owner's instance are words, "to the best of my understanding". 26,286 of its 29,320 nodes are tag nodes, change entries and person nodes, and none of them is a word. One more sentence gives way, in two cases, to the product team's call under Word: that a word is a node that carries a JSON document.
+- **The owner's brief.** Three of its sentences give way to answer 1: that every word is an element of the concept word, that the switch offers word for Spot, and that a word opened from the Nodes table starts embedded in word. Others give way elsewhere. Its "marked pass or fail" becomes three marks (answer 3). Its "held in two places" becomes three places, and "whether the two match" becomes strictly equal or different (answers 9 and 10). The brief says all the nodes on the owner's instance are words, "to the best of my understanding". 26,286 of its 29,320 nodes are tag nodes, change entries and person nodes, and none of them is a word. One more sentence gives way to answer 11: that a word is a node that carries a JSON document. By answer 11 a word is a node whose data is expected to be JSON, and such a node can hold none.
 - **The scope document, in scope.**
   - The Nodes table lists every node (answer 4). The draft product document's question 12 is closed on that point. What a row opens stays with Experience Design.
   - A word's page marks each validation node pass, fail or could not be checked (answer 3).
@@ -403,7 +432,10 @@ The first version changes nothing in the graph, so no state of the graph below c
 - **The scope document, deferred.** Following the links a word already holds moves into the first version (answer 7). Making a link stays in Phase 2.
 - **The draft product document's question 24.** As drawn, a word reached by search opened as an element of the concept word and failed. Under answer 1 a word such as Rover opens seen from dog. The fail remains for the words that the graph joins to the concept word and that hold JSON. A word joined to it that holds no JSON document shows could not be checked (rule 4). Building a word clears the missing built part (answers 2 and 5). On the owner's instance each word that holds JSON also fails for a second reason: the instance's older JSON Schema for the concept word holds conditions that no word meets. That reason clears when the instance's owner reinstalls firmware. On the owner's instance no element of the Physics tapestry's three concepts is joined to the concept word, by the product team's reading of the saved data. The tapestry's concept headers, sets and properties are joined to it, and each that holds JSON shows a fail against the concept word. This bears on success metric 4 of the scope document.
 - **The profiles and the paths.** Where they say pass or fail, read three marks. Where they say stored copies, read three places. The Builder's path says a difference between the copies "is no sign of a fault". Under answer 10 the Explorer shows every difference and leaves the judgment to the reader.
-- **Open question 7** (what a word is): the product team's call is above, under Word, and waits for the owner.
+- **Open question 7** (what a word is): answer 11 closes it. How the Explorer tells what a node's data is expected to be is the product team's reading under Word, and waits for the owner.
+- **Decision 3** (lists show everything the graph holds): the Concepts table lists the six concept headers by other authors (answer 13).
+- **Decision 6** (what a chosen tapestry holds): answers 14 and 15 give the rule, and the same rule gives what one concept holds. Decision 6 stays true under it.
+- **The draft product document's questions 8, 15 and 26:** answers 17, 16 and 18 close them.
 - **Open question 9** (who wrote a word): its first part is closed by answer 8. Its second part stays in Phase 2.
 - **Open question 12** (the stored copies): answers 6, 9 and 10 answer its reading part for the three places the owner named. The two facts under Stored JSON that the owner has not been asked about stay open. Its editing part stays in Phase 2.
 - **Open question 15:** what makes a concept a member of a tapestry is answered above, under Tapestry.
@@ -429,8 +461,9 @@ The instance's owner closes some of them today, outside the Explorer. A reinstal
 
 ## Where an answer differs from an accepted engineering decision
 
-The owner accepted two decision records on 2026-12-01 and 2026-12-04, on where a node's content lives and on what a word is. Told of them on 2026-12-08, the owner wrote: "I don't know what the team decided on 1 and 4 December." The product team then named the two records for the owner. In those records a word's own JSON is its tapestryValue, and the built copy is its tapestryCache. This document calls the second the Tapestry JSON. Today's answers differ from the records, or go past them, on five points. The product team brings each to engineering, and the owner decides.
+The owner accepted two decision records on 2026-12-01 and 2026-12-04, on where a node's content lives and on what a word is. Told of them on 2026-12-08, the owner wrote: "I don't know what the team decided on 1 and 4 December." The product team then named the two records for the owner. In those records a word's own JSON is its tapestryValue, and the built copy is its tapestryCache. This document calls the second the Tapestry JSON. The owner's answers differ from the records, or go past them, on six points. The product team brings each to engineering, and the owner decides.
 
+- **What a word is.** The record of 2026-12-04 says: "A node is a Word, if and only if its validation node is a JSON Schema." By it a node that no concept reaches is no word. Answer 11 defines a word by what its data is expected to be. The two agree for every node a concept reaches. By the product team's reading of answer 11, a header, a set or an item that no concept reaches is a word. There the two differ.
 - **Strict reading.** The record of 2026-12-01 holds a line that the drafters proposed and the owner accepted. It says a word's own JSON is judged with the parts worked out from the graph set aside. The record of 2026-12-04 says the built copy fits the JSON Schema in full. The product's check on a write sets the missing part aside and answers waiting. Its list of the words that do not fit a concept sets it aside too. Answer 5 follows the records: the Explorer looks for the built part in the Tapestry JSON and judges the rest on the word's JSON in the graph. Two things differ. Answers 2 and 5 mark a word with no Tapestry JSON fail, where the write check answers waiting. In Advanced, under answer 6, each stored place is marked against the same JSON Schemas with nothing set aside. The record of 2026-12-01 quotes the owner: "In principle, the validation node should have full authority over the format not only of tapestryValue but also of tapestryCache." Until the owner decides, the Explorer and the product's tools can give different marks for one word.
 - **Three places.** The records' model names two things, tapestryValue and tapestryCache, and the record of 2026-12-01 quotes the owner: "tapestryValue for what's in neo4j, tapestryCache for what's in LMDB". The same record says almost none of its model is built, and that today "A Word's content is in its `json` tag". Answer 9 shows all three places. The record also puts a large tapestryValue in the Tapestry LMDB, in a part of the store for values kept nowhere else. Engineering has not built that part. Once it exists, the Tapestry LMDB holds more than built copies.
 - **Strictly equal.** The record of 2026-12-01 says a word's own JSON is its built copy without the parts worked out from the graph. It quotes the owner's deck: the two "are not necessarily identical". Answer 10 calls two places equivalent only when they are identical. So once a word is built, Advanced shows a difference that the record expects.
@@ -441,20 +474,15 @@ The owner accepted two decision records on 2026-12-01 and 2026-12-04, on where a
 
 The product team made these calls, or found these points, and the owner has not confirmed them. The text above marks each where it stands.
 
-- What a word is: the definition of the decision record of 2026-12-04, where the brief's differs (open question 7).
+- How the Explorer tells what a node's data is expected to be: the product team's reading of answer 11, under Word.
 - A validation result is worked out when read, and the Explorer keeps none (the draft product document's question 10, its first half).
 - Answers 6 and 10, given for two copies, apply to the three places. A place that holds nothing, or something that is no JSON, gets could not be checked.
 - Which place rule 3 reads once tapestryValue holds JSON, and whether the Explorer lays the instance's own part over the JSON before it judges.
 - The two facts under Stored JSON. For a word with two json tag nodes: whether Advanced shows both, and what the Explorer reads when the two differ. For the instance's own part: whether Advanced shows it as a fourth holder of content.
 - The first version shows no name for a person.
-- A word is the record of a relationship when it names the same type and the same two ends, and a relationship's page links to its record (the draft product document's question 15).
-- A tapestry's Nodes table leaves out the tag nodes of its nodes (the reading of decision 6).
-- Whether one tapestry's lists, counts and search hold a concept's JSON Schema, its set of properties and its three graphs (decision 6).
-- Whether the Concepts table lists the six headers by other authors (decision 3).
 - Each shape of ENUMERATES shows as the graph holds it (the draft product document's question 9).
-- For a link in text, the link's own words or the target's name.
-- Which relationships a concept's Relationships table lists.
-- The five points where an answer differs from an accepted decision record, in the section above. Answer 6 leaves one of them open in the owner's own words. The product team brings each to engineering, and the owner decides.
+- Which one the Explorer follows when a list in a graph node and the graph differ on a property: the list names a property the graph does not join, or the graph joins one the list does not name (answer 14).
+- The six points where an answer differs from an accepted decision record, in the section above. Answer 6 leaves one of them open in the owner's own words. The product team brings each to engineering, and the owner decides.
 
 ## Carried to Experience Design
 
@@ -465,12 +493,16 @@ The product team made these calls, or found these points, and the owner has not 
 - Whether a concept's list of failing words also names the words that could not be checked.
 - Which concept a word opens seen from when several reach it and the reader has no route.
 - How the Nodes table carries 29,320 rows, two in three of them tag nodes. What the filter by label starts on, and what a row shows for a node with no name.
-- What the page for a node that is not a word shows for a tag node, a change entry, a person node, a placeholder, and a header, set or item that no concept reaches. What Advanced shows for each.
-- How a link by key shows. For a link as a value: the name of its target, and a value that names a node outside its source or is no link. For a link in text: Experience Design proposes the link's own words or the target's name, and the owner decides. For both: the plain text of a link whose target is gone.
+- What the page for a node that is not a word shows for a tag node, a change entry, a person node and a placeholder. What Advanced shows for each.
+- What the page of a word with no validation node shows: a header, a set or an item that no concept reaches (answer 11). What the page of a concept header says when this graph holds no superset for it (answer 13).
+- How a link by key shows. For a link as a value: the name of its target, and a value that names a node outside its source or is no link. For a link in text: the link's own words, and the target's name when the reader points at the link (answer 12). For both: the plain text of a link whose target is gone.
 - How a concept's properties show when its JSON Schema names fields that have no property node.
 - How each shape of ENUMERATES shows.
-- What a tapestry shows for a listed concept the graph does not hold.
-- How a relationship's page shows the link to its record, once the owner confirms the proposal under Relationship.
+- What a tapestry shows for a listed concept, or another listed node, that the graph does not hold.
+- How a relationship's page shows the link to its record (answer 16).
+- Which of a concept's relationships its Relationships table shows first (answers 14 and 15).
+- How the picture of a graph draws a join between two concepts, and whether the third sort of integration draws a line (answer 17).
+- Which plain sentences the first version builds by rule (answer 18).
 - How Advanced shows a word with two json tag nodes, or with a part of the instance's own, once the owner has answered.
 - The labels for all of the above (open question 5).
 - The draft product document's questions 8, 14 and 26, and the second half of its question 12, as the scope document assigns them.
