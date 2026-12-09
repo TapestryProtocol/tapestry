@@ -2,13 +2,14 @@
 /**
  * The firmware's rules, R0 to R11, and the three entries of the old rulebook kept beside them on 7 December 2026: the
  * fixed list rules check-brain runs (story graph-operations-first-slice #57, ADR graph-operations-first-slice/0057).
- * R0, R2 (story #58, ADR graph-operations-first-slice/0058) and R8 are built.
+ * R0, R1 (story #59, ADR graph-operations-first-slice/0059), R2 (story #58, ADR graph-operations-first-slice/0058) and
+ * R8 are built.
  *
  * The list is in the order a check goes through it. Each entry is frozen:
  *   id        'graph-rule/R0' … 'graph-rule/R11', then 'graph-rule/<name>' for each kept entry
  *   name      lower case, as a finding's id holds it: 'r0' … 'r11', or the kept entry's name
  *   says      the rule, as the firmware states it
- *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole? }), or null while
+ *   rule      what catalog/rules/_rules.js's walk runs ({ name, scan, violations, subjectOf, whole?, countLeftOut? }), or null while
  *             no scan is built
  *   canRun(read, scope)  null when the rule can run over `scope`, else why not, in words
  *
@@ -20,10 +21,11 @@
 const { refusal } = require('../refusal');
 
 const R0 = require('./r0');
+const R1 = require('./r1');
 const R2 = require('./r2');
 const R8 = require('./r8');
 
-const BUILT = Object.freeze({ R0, R2, R8 });
+const BUILT = Object.freeze({ R0, R1, R2, R8 });
 
 const FIRMWARE = [
   ['R0', 'Every node has one identifier.'],
