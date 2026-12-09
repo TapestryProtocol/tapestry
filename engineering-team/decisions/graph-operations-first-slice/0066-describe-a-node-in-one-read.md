@@ -157,4 +157,28 @@ The design was written before the code was read line by line. Where they differ,
 
 ## Measured
 
-To be measured on a throwaway Neo4j 5.26 with firmware v1.0.0 installed: a node with about 100,000 relationships, and a graph of about 200,000 change entries of which the node has few.
+On a throwaway `neo4j:5.26` container (the plain image; 2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), with the setup's 26 constraints and indexes and firmware v1.0.0 installed by `lifecycle seed-firmware` (460 added, 16.9 s; 3,245 nodes, 3,714 links). The `tapestry-keys` migration's effect was applied by hand, since its backup step needs the instance's own container: no node lacked a key, and `tapestry_key` and `tapestry_node_uuid` were added, with `graph_change_at` and `graph_change_by`, which the control panel makes at start. The container was removed after.
+
+Proof item was made with `graph create-concept`, and proof hub and proof busy in it with `graph create-element`. Then, by Cypher: 60,000 `LINKS` from proof hub and 40,000 `CITES` to it, from and to nodes shaped as elements with a json tag, half of the nodes it links to by a peer no score counts; and 200,000 change entries shaped as `recordChange` writes them, none naming proof hub, the newest 20 naming proof busy, then 3 more naming proof hub. The graph: 403,396 nodes, 203,878 links, 200,008 change entries.
+
+| Call | ms | Reads | Answer |
+|---|---|---|---|
+| proof hub by name, cold | 2,337 | 16 | `LINKS` out 60,000, `CITES` in 40,000; 25 each way, `more` both; 4 entries, no more; `no-letter` |
+| proof hub by name, warm (twice) | 782, 690 | 16 | the same |
+| proof hub by key | 360 | 13 | the same |
+| proof hub by key, `pov=everyone` | 297 | 12 | the same |
+| proof busy by key (twice) | 15, 13 | 13 | 5 entries, `more` |
+
+The reads of proof hub by key, warm:
+
+| Read | ms | Hits | Rows |
+|---|---|---|---|
+| The page out, `pageStatement` | 131 | 450,101 | 26 |
+| The page in, `pageStatement` | 112 | 320,093 | 26 |
+| The change entries, `readHistory` | 92 | 400,037 | 4 |
+| DN1 out | 7 | 120,015 | 2 |
+| DN1 in | 5 | 80,009 | 2 |
+
+Every other read took 2 ms or less. Each page reads every other end, with its labels and the trust test, to sort the first 26; a `list-relationships` page of proof hub costs the same. DN1 reads each relationship record and no node at the other end, two hits a relationship. `readHistory` read all 200,008 entries, two hits each, to find proof hub's 4; for proof busy, whose entries are the newest, it took 1 ms or less. That is the ledger row's case: a node that changed little costs a read of the whole history, on every describe.
+
+By name, two reads of `resolve.js`'s name lookup took 229 ms (1,709,729 hits) and 206 ms (1,211,163 hits): it tests every node's name, as `graph resolve` does for any ref that isn't a key.
