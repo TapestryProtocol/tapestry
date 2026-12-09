@@ -38,7 +38,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'What the ref names: how it was read, the point of view, whether it is ambiguous, how many were kept and left out, a page of the candidates, and the cursor for the next page (null on the last)',
+    description: 'What the ref names: how it was read, the point of view, whether it is ambiguous, how many were kept and left out, a page of the candidates (`candidates`), and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['ref', 'readings', 'kind', 'pov', 'ambiguous', 'kept', 'leftOut', 'candidates', 'cursor'],

@@ -78,7 +78,7 @@ module.exports = {
     after: { schema: { type: 'string', maxLength: 2000 }, description: "With list and until: carry on from a call that stopped partway through until's second, by the next.after it answered (the id of the last item it passed there, 64 lowercase hex); that second's items up to and including it, the lower id first, aren't read again" },
   },
   result: {
-    description: "What each item got, the counts of each kind of result, and where a list call that stopped goes on",
+    description: "What each item got (`items`), the counts of each kind of result, and where a list call that stopped goes on",
     schema: {
       type: 'object',
       required: ['source', 'list', 'dryRun', 'counts', 'items', 'next', 'crowded'],

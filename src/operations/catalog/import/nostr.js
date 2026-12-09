@@ -94,7 +94,7 @@ module.exports = {
     },
   },
   result: {
-    description: 'Where it read, how many events had each outcome, each event with its outcome and its node, the graphs a graph import followed, the seconds a filter found too crowded to read whole, where to go on, and how many change entries the call wrote',
+    description: 'Where it read, how many events had each outcome, each event with its outcome and its node (`events`), the graphs a graph import followed (`graphs`), the seconds a filter found too crowded to read whole (`crowded`), where to go on, and how many change entries the call wrote',
     schema: {
       type: 'object',
       required: ['source', 'relay', 'counts', 'events', 'graphs', 'crowded', 'next', 'changes'],

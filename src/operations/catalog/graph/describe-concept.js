@@ -108,7 +108,7 @@ module.exports = {
     pov: R.POV_INPUT,
   },
   result: {
-    description: 'The concept, its schema, properties, sets, elements and the fields its elements use, with what is wrong with it in problems',
+    description: 'The concept, its schema, properties (`properties`), sets, elements and the fields its elements use, with what is wrong with it in `problems`',
     schema: {
       type: 'object',
       required: ['concept', 'author', 'own', 'firmware', 'pov', 'schema', 'properties', 'treeInLine', 'superset', 'sets', 'under', 'elements', 'fieldsUsed', 'problems'],

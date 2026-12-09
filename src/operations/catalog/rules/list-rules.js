@@ -95,7 +95,7 @@ module.exports = {
   ].join('\n\n'),
   inputs: {},
   result: {
-    description: "Whether any of the rulebook's files could be read, and the rules by number",
+    description: "Whether any of the rulebook's files could be read, and the rules by number (`rules`)",
     schema: {
       type: 'object',
       required: ['bookRead', 'rules'],

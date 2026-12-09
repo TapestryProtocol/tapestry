@@ -64,7 +64,7 @@ module.exports = {
     property: N.keyInput("The tapestryKey of the property to take out: one of a concept's properties, not its primary property"),
   },
   result: {
-    description: 'Whether it was removed or already gone; the properties taken out, as they were, the one named first; for a repeat, the entry that records the removal; what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
+    description: 'Whether it was removed or already gone; the properties taken out (`removed`), as they were, the one named first; for a repeat, the entry that records the removal; what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'removed', 'removal', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

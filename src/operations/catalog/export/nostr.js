@@ -115,7 +115,7 @@ module.exports = {
     after: { schema: { type: 'string', maxLength: 4000 }, description: 'The cursor a previous call of the same scope answered as next.after, to go on from there' },
   },
   result: {
-    description: "The relays sent to, the reports, the letter of each node classed with its outcome and each relay's answer, the counts of each outcome, where the next call goes on, and the change entry (null when no letter was accepted, and none is unread)",
+    description: "The relays sent to, the reports (`reports`), the letter of each node classed with its outcome and each relay's answer (`letters`), the counts of each outcome, where the next call goes on, and the change entry (null when no letter was accepted, and none is unread)",
     schema: {
       type: 'object',
       required: ['dryRun', 'relays', 'reports', 'letters', 'counts', 'next', 'change'],
