@@ -174,7 +174,7 @@ const ELSEWHERE = Object.freeze({
   set: "It is a set, which graph update-node refuses (made-elsewhere), and no graph operation changes a set's text yet.",
   'graph-rule': 'It is a graph rule, which graph update-node refuses (made-elsewhere): its text is the rulebook\'s, and no graph operation changes it.',
 });
-const FIRMWARE = "It is one of firmware's own nodes: no graph operation changes what firmware's file holds, and installing the firmware again (lifecycle seed-firmware) writes it as its file says.";
+const FIRMWARE = "It is one of firmware's own nodes, whose JSON no graph operation changes (graph update-node refuses it, firmware-node): if it was edited since it was installed, lifecycle seed-firmware with --take naming it writes it again as its file says, where a plain run keeps it as it is; a link its file holds waits for a firmware release.";
 const NOT_AN_ELEMENT = "It is this instance's own node, but no concept's class thread reaches it but word's, so graph update-node refuses it (not-an-element): graph add-to-concept makes it an element first.";
 const OWN = "It is this instance's own element: graph update-node --fields changes a field of the section of one of its concepts, with --concept when it has more than one; its word block changes only with its name.";
 const BESIDE = "The links in a section marked kept beside are in this instance's own section for a concept, kept beside the node: graph update-node --fields, with --concept that section's concept, changes it.";

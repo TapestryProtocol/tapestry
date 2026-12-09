@@ -3191,7 +3191,7 @@ test('CB63: tapestry-link-names-a-node\'s finding: one a node, its id, its messa
   assert(/It is a property/.test(way('kettleProperty')) && /graph update-property --description/.test(way('kettleProperty')), `a property: ${way('kettleProperty')}`);
   assert(/JSON schema/.test(way('kettleSchema')) && /graph set-schema/.test(way('kettleSchema')), `a schema: ${way('kettleSchema')}`);
   assert(/It is a set/.test(way('aSet')) && /no graph operation changes a set's text/.test(way('aSet')), `a set: ${way('aSet')}`);
-  assert(/one of firmware's own nodes/.test(way('firmware')) && /lifecycle seed-firmware/.test(way('firmware')), `firmware: ${way('firmware')}`);
+  assert(/one of firmware's own nodes/.test(way('firmware')) && /firmware-node/.test(way('firmware')) && /lifecycle seed-firmware with --take/.test(way('firmware')), `firmware: ${way('firmware')}`);
   assert(/kept beside the node: graph update-node --fields, with --concept/.test(way('theirBeside')) && !/own element|firmware/.test(way('theirBeside')), `kept beside: ${way('theirBeside')}`);
   assert(/graph update-concept/.test(way('theirHeader')) && !/kept beside the node: graph update-node/.test(way('theirHeader')), `another author's header, kept beside: update-node refuses it; got ${way('theirHeader')}`);
   assert(/own element/.test(way('both')) && /kept beside the node/.test(way('both')), `both: ${way('both')}`);
