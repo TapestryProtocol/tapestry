@@ -100,6 +100,14 @@
  *   AD59 Amendment 3.2: after without until is refused bad-cursor (400), nothing read
  *   AD60 Amendment 3.2: after on an item call is refused bad-cursor
  *   AD61 Amendment 3.2: an after that isn't 64 hex is refused bad-cursor
+ *   Review round 2 (ADR dlist-watchlist/0004 Amendment 4, the owner's ruling of 2026-12-09):
+ *   AD62 Amendment 4.1: two versions of one address in one second, a stop due right after the newer: answered once
+ *   AD63 Amendment 4.1: the newer version skipped watched-twice; the older, in the same second, is never adopted
+ *   AD64 Amendment 4.1: the description says newest-only across calls rests on the relay keeping only the newest
+ *   AD65 Amendment 4.2: a crowded second a call stops inside is named by it and by the resuming call, each its read
+ *   AD66 Amendment 4.3: BUDGET_MS spent on a resumed call (until, after): it still answers an item; next ends
+ *   AD67 Amendment 4.4: the catalog's adopt row names after, next.after, crowded and bad-cursor
+ *   AD68 Amendment 4.5: after names the last item passed, never "the last item answered"
  */
 
 const fs = require('fs');
@@ -1182,6 +1190,124 @@ test('AD60 [Amendment 3.2, bad-cursor]: after on an item call (with until) is re
 
 test('AD61 [Amendment 3.2, bad-cursor]: an after that isn\'t 64 hex (words; 63 hex) is refused 400 bad-cursor, not a generic input refusal, with nothing read', async () => {
   await badCursor(['not-hex', 'short-hex']);
+});
+
+// ── Review round 2 (ADR dlist-watchlist/0004 Amendment 4, the owner's ruling of 2026-12-09) ──
+const A4 = 'ADR dlist-watchlist/0004 Amendment 4';
+const R2_AT = AG.T0 + 600;
+/**
+ * Two versions of one address of avi's in one second, the newer first: on a tie the lower id is the newer version
+ * (NIP-01), so descriptions are varied until the newer one's id is the lower. z tags may differ between them.
+ */
+function versionsOf(name, d, { newerZ = [WATCHED], olderZ = [WATCHED], at = R2_AT } = {}) {
+  for (let n = 0; n < 500; n++) {
+    const newer = AG.itemEvent(KEYS.avi, { name, d, description: `${name}, the newer version ${n}`, z: newerZ, at });
+    const older = AG.itemEvent(KEYS.avi, { name, d, description: `${name}, the older version ${n}`, z: olderZ, at });
+    if (newer.id < older.id) return { newer, older };
+  }
+  throw new Error(`versionsOf: no pair for ${name}`);
+}
+/** An item of avi's in `at`'s second whose id is above `id`, so it is answered after it. */
+function itemAfter(name, id, at = R2_AT) {
+  for (let n = 0; n < 500; n++) {
+    const x = AG.itemEvent(KEYS.avi, { name, description: `${name}, a breed ${n}`, at });
+    if (x.id > id) return x;
+  }
+  throw new Error(`itemAfter: none for ${name}`);
+}
+const VERSIONED = versionsOf('Versioned Lop', 'versioned-lop');
+const AFTER_VERSIONS = itemAfter('After Versions', VERSIONED.older.id);
+function versionsRuns() { return once('versions', () => follow('adopt-versions', [VERSIONED.newer, VERSIONED.older, AFTER_VERSIONS], { caps: { MAX_ITEMS: 1 } })); }
+const TWOFOLD = versionsOf('Twofold', 'twofold', { newerZ: [WATCHED, HEADERS.alsoWatched] });
+function twofoldRuns() { return once('twofold', () => follow('adopt-twofold', [TWOFOLD.newer, TWOFOLD.older], { caps: { MAX_ITEMS: 1 } })); }
+const CROWD_RESUME = Object.freeze(['Resume Crowd A', 'Resume Crowd B', 'Resume Crowd C', 'Resume Crowd D'].map((n) => breed(n, { at: R2_AT })));
+function crowdResumeRuns() { return once('crowd-resume', () => follow('adopt-crowd-resume', CROWD_RESUME, { caps: { PAGE: 2, MAX_ITEMS: 1 } })); }
+const BUDGET_RESUME = Object.freeze(['Late Budget A', 'Late Budget B', 'Late Budget C', 'Late Budget D', 'Late Budget E'].map((n) => breed(n, { at: R2_AT })));
+function budgetResumeRuns() { return once('budget-resume', () => follow('adopt-budget-resume', BUDGET_RESUME, { first: { caps: { MAX_ITEMS: 2 } }, caps: { BUDGET_MS: -60000 } })); }
+const callsLine = (pages) => show(pages.map((p) => ({ items: p.items.map((x) => `${x.item.split(':').pop().slice(0, 16)}:${x.outcome}${x.reason ? `:${x.reason}` : ''}`), next: p.next && { until: p.next.until, after: p.next.after && p.next.after.slice(0, 8) }, crowded: p.crowded })));
+const declText = () => { needDecl(); delete require.cache[require.resolve(DECL)]; return require(DECL); };
+
+test('AD62 [Amendment 4.1, R2-1]: two versions of one address in one second, MAX_ITEMS 1 so the stop would fall right after the newer: following next answers the address once, adopted at its newer version, and the older version is never answered or adopted', async () => {
+  const { pages, done, after } = await versionsRuns();
+  assert(done, `following next ends; ${callsLine(pages)}`);
+  const m = outcomesByRef(pages);
+  const ref = refOf(VERSIONED.newer);
+  assert(ref === refOf(VERSIONED.older), 'the two versions share one address (the fixture)');
+  assert(show(m[ref] || []) === show(['adopted']), `the address is answered exactly once, adopted: the older version is passed over before the caps are checked, so the stop never falls between them (${A4}, item 1); got ${show(m[ref] || [])} across ${callsLine(pages)}`);
+  const it = pages.flatMap((p) => p.items).find((x) => x.item === ref);
+  const section = (AG.jsonOfNode(after, it.element) || {}).beagle || {};
+  const newerDesc = JSON.parse(VERSIONED.newer.tags.find((t) => t[0] === 'json')[1]).beagle.description;
+  assert(it && section.description === newerDesc, `its element holds the newer version's description (Decision 4); got ${show(section.description)}`);
+  assert(itemAdopted(after, ref).length === 1, `one graph adopt entry for it; got ${itemAdopted(after, ref).length}`);
+  assert(show(m[refOf(AFTER_VERSIONS)] || []) === show(['adopted']), `the item after both versions is still reached, once; got ${show(m[refOf(AFTER_VERSIONS)] || [])}`);
+});
+
+test('AD63 [Amendment 4.1, R2-1, the Reviewer\'s worst case in one second]: the newer version is skipped watched-twice and the older, watched once, sits in the same second; with MAX_ITEMS 1 the older version is never adopted, and nothing is written for the address', async () => {
+  const { pages, done, before, after, k } = await twofoldRuns();
+  assert(done, `following next ends; ${callsLine(pages)}`);
+  const ref = refOf(TWOFOLD.newer);
+  const m = outcomesByRef(pages);
+  assert(show(m[ref] || []) === show(['skipped:not-watched']), `the address is answered once, skipped not-watched (watched-twice), and its older version is never adopted after it (${A4}, item 1; Amendment 3.3; Decision 4: only the newest version counts); got ${show(m[ref] || [])} across ${callsLine(pages)}`);
+  assert(AG.nodesAt(after, ref).length === 0 && AG.sourcesNaming(after, k, ref).length === 0, 'no node at the address, and no external source names it');
+  assert(itemAdopted(after, ref).length === 0, 'no graph adopt entry names it');
+  assert(AG.wholeGraph(after) === AG.wholeGraph(before), 'nothing is written: the whole graph is as it was');
+});
+
+test('AD64 [Amendment 4.1]: the description says that across calls "only the newest version is adopted" rests on the instance\'s own relay keeping only the newest version of an addressable item', () => {
+  const text = [].concat(declText().description).join(' ');
+  const sentences = text.split(/(?<=[.;:])\s+/);
+  const says = sentences.filter((x) => /newest/i.test(x) && /(strfry|relay)/i.test(x) && /\b(keeps|holds|stores|replaces)\b/i.test(x));
+  assert(says.length > 0, `a sentence of the description says the relay keeps only the newest version, so an older one isn't there to read (${A4}, item 1: "The answer's description says so"); sentences naming newest: ${show(sentences.filter((x) => /newest/i.test(x)))}`);
+});
+
+test('AD65 [Amendment 4.2, R2-2]: a crowded second a call stops inside (PAGE 2, MAX_ITEMS 1, four items of one kind): the stopping call names it in crowded with read = the second\'s items the relay gave it (2), and the resuming call names it again with its own read (2)', async () => {
+  const { pages, done } = await crowdResumeRuns();
+  assert(done, `following next ends; ${callsLine(pages)}`);
+  const entryIn = (p) => (Array.isArray(p.crowded) ? p.crowded : []).find((c) => c && c.second === R2_AT);
+  assert(pages[0].next && pages[0].next.until === R2_AT && typeof pages[0].next.after === 'string', `the first call stops partway through ${R2_AT} (the path under test); got ${show(pages[0].next)}`);
+  const first = entryIn(pages[0]);
+  assert(first && first.read === 2, `the call that stops inside the crowded second names it, read 2: the items of it the relay gave this call, answered or not (${A4}, item 2); got crowded ${show(pages[0].crowded)}`);
+  const resumed = pages[1] && entryIn(pages[1]);
+  assert(resumed && resumed.read === 2, `the resuming call reads the second again and names it again with its own read, 2 (${A4}, item 2); got crowded ${show(pages[1] && pages[1].crowded)}`);
+  const refs = pages.flatMap((p) => p.items.map((x) => x.item));
+  assert(new Set(refs).size === refs.length, `no item is answered twice across the calls; got ${show(refs.map((r) => r.slice(-10)))}`);
+});
+
+test('AD66 [Amendment 4.3, R2-5]: BUDGET_MS already spent on a call resumed with until and after still answers an item, so following next ends with every item answered once; a fresh call with the budget spent answers exactly one', async () => {
+  const { pages, done, after } = await budgetResumeRuns();
+  assert(pages[0].next && typeof pages[0].next.after === 'string', `the first call (MAX_ITEMS 2) stops partway through the second, giving after (the set-up); got ${show(pages[0].next)}`);
+  assert(pages[1] && pages[1].items.length >= 1, `the resumed call, its budget already spent, still answers at least one item, so it makes progress (${A4}, item 3: "a call always answers at least one item before BUDGET_MS can stop it"); got ${pages[1] ? pages[1].items.length : 'no call'} items, next ${show(pages[1] && pages[1].next)}`);
+  for (const [i, p] of pages.entries()) if (i < pages.length - 1) assert(p.items.length >= 1, `call ${i + 1}, which answered a next, answered at least one item; ${callsLine(pages)}`);
+  assert(done, `following next ends (${A4}, item 3); ${pages.length} calls: ${callsLine(pages)}`);
+  const refs = pages.flatMap((p) => p.items.map((x) => x.item));
+  assert(new Set(refs).size === refs.length, 'no item is answered twice');
+  adoptedOnceEach('AD66', pages, BUDGET_RESUME, after);
+  const fresh = (await budgetRuns()).pages[0];
+  assert(fresh.items.length === 1, `a fresh call whose budget is already spent answers exactly one item, the first (${A4}, item 3; AD49's run); got ${fresh.items.length}`);
+});
+
+test('AD67 [Amendment 4.4, R2-3, Decision 10]: the catalog\'s adopt row names after, next.after, crowded and bad-cursor', () => {
+  const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
+  const row = catalog.split('\n').find((l) => l.startsWith('| `adopt` |')) || '';
+  assert(row, 'the catalog has an adopt row');
+  for (const [w, re] of [['after (an input)', /`after\??`/], ['next.after', /next\.after/], ['crowded', /crowded/], ['bad-cursor', /bad-cursor/]]) {
+    assert(re.test(row), `the adopt row names ${w} (${A4}, item 4); got ${show((row.split(' | ').find((c) => /item\?/.test(c)) || row).slice(0, 500))}`);
+  }
+});
+
+test('AD68 [Amendment 4.5, R2-4]: the description, the after input and next.after say after names the last item passed, never the last item answered', () => {
+  const d = declText();
+  const texts = {
+    description: [].concat(d.description).join(' '),
+    'inputs.after': String(((d.inputs || {}).after || {}).description || ''),
+    'next.after': String(((((d.result.schema.properties || {}).next || {}).properties || {}).after || {}).description || ''),
+  };
+  for (const [where, t] of Object.entries(texts)) {
+    assert(!/last item (?:it )?answered/i.test(t), `${where} doesn't say after is the last item answered (${A4}, item 5: "the last item passed", as Amendment 3.2 says); got ${show(t.match(/[^.;]*last item[^.;]*/gi))}`);
+  }
+  for (const where of ['description', 'next.after']) {
+    assert(/last item[^.;]{0,40}passed/i.test(texts[where]), `${where} says after names the last item passed (${A4}, item 5); got ${show(texts[where].match(/[^.;]*last item[^.;]*/gi))}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

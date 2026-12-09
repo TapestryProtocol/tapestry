@@ -7,7 +7,7 @@
 ## Coverage map
 
 The new tests are in two stack-free suites under `test/operations/`, which `test/operations.test.js` finds by itself, so neither needs a line in `test/registry.js`:
-- `test/operations/graph/adopt.test.js` (AD1–AD44; AD45–AD57 added in review round 1);
+- `test/operations/graph/adopt.test.js` (AD1–AD44; AD45–AD61 added in review round 1; AD62–AD68 in review round 2);
 - `test/operations/graph/adopt-agent-through-cli.test.js` (XA1).
 
 Their seed and fixtures are a new helper, `test/helpers/adoptGraph.js`, and the rank reads go through a new fake, `test/helpers/rankFake.js` (see Test infrastructure).
@@ -124,6 +124,18 @@ These rows were added after review round 1. AD42 changed, and CE4 was added to `
 | AD38 (changed) | The listed inputs are exactly item, list, dryRun, until and after. `bad-cursor:400` is among the refusals, and `/docs` mentions `after` and `bad-cursor` (Amendment 3.2) | integration |
 | AD32, AD45–AD49, AD57 (their runs) | Their chained calls follow the whole cursor, `until` and `after` when given, through `cursorOf(next)`. No assertion changed | — |
 | AD57 | `PAGE` 2, four items at four seconds, and the second request goes unanswered (`noEose: [2]`). The first call's log shows the read that went unanswered, and the call stops with `next: { until }`. Each item it read is answered once and adopted. Following `next` with the relay answering adopts every item exactly once (Amendment 3.6) | integration (chained runs) |
+
+### Review round 2 — ADR Amendment 4 (the owner's ruling of 2026-12-09)
+
+| Test | What it pins | Level |
+|---|---|---|
+| AD62 | Two versions of avi's "Versioned Lop" share one second; on the tie the newer has the lower id. A third item comes after both. With `MAX_ITEMS` 1 the stop would fall right after the newer version. Following `next`, the address is answered exactly once, `adopted`, and its element holds the newer version's description. The older version is never answered, there is one `graph adopt` entry, and the third item is still adopted once (Amendment 4.1, R2-1) | integration (chained runs) |
+| AD63 | The Reviewer's worst case, in one second. The newer version of "Twofold" names WATCHED and `alsoWatched`; the older names WATCHED only. `MAX_ITEMS` is 1. The address is answered once, `skipped not-watched` (watched-twice), and the older version is never adopted. There is no node at the address and no external source names it; the whole graph is unchanged (Amendments 4.1 and 3.3; Decision 4) | integration (chained runs) |
+| AD64 | Some sentence of the declaration's description mentions the newest version and says the relay (or strfry) keeps, holds, stores or replaces it. That records that "only the newest version is adopted" across calls rests on the instance's own relay (Amendment 4.1) | unit (declaration) |
+| AD65 | `PAGE` 2, `MAX_ITEMS` 1, four items of one kind in one second. The first call stops inside the second (`next { until, after }`) and names it in `crowded` with `read` 2, the items of it the relay gave that call. The resuming call names it again, `read` 2. No item is answered twice, and following `next` ends (Amendment 4.2, R2-2) | integration (chained runs) |
+| AD66 | Five items in one second. The first call (`MAX_ITEMS` 2) stops with `after`. Every later call has `BUDGET_MS` −60000. The resumed call still answers at least one item, as does every call that answers a `next`. Following `next` ends, with each item answered and adopted exactly once. AD49's fresh call with the budget spent answers exactly one item (Amendment 4.3, R2-5) | integration (chained runs) |
+| AD67 | The catalog's adopt row names `` `after?` ``, `next.after`, `crowded` and `bad-cursor` (Amendment 4.4, R2-3; Decision 10) | doc check |
+| AD68 | None of the description, the `after` input's description and `next.after`'s description says "last item (it) answered". The description and `next.after` say the last item … passed (Amendment 4.5, R2-4) | unit (declaration) |
 
 ## Edge cases
 
@@ -244,6 +256,25 @@ Non-blocking 3 (the wording of Deviation 1) and 7 (W1's edit, for the record) ar
 - **`EXTRA.quotedLop`**, whose d tag is `quoted-"lop"\back`, with an unlinked external source in the seed, `quotedLopSource`. `EXTRA` is kept out of `ITEMS`, `ALL_ITEMS` and `LIST_ITEMS`, so AD27's 15 items are unchanged.
 - **`runAdopt`** takes `ownRelay`, merged into the own relay's fixture entry (`connect`, `noEose`, …), and `timing` (`REQUEST_MS`, `CONNECT_MS`), both relayFake's existing modes. `relayFake.js` and `rankFake.js` are unchanged.
 
+## Review round 2
+
+Review round 2 passed with five non-blocking findings, R2-1 to R2-5. The owner ruled that all five be fixed before the PR. ADR Amendment 4 (`f7ca9be84`) records the fixes, and it also records the owner's ratification of the cursor.
+
+| Amendment 4 | Finding | Tests |
+|---|---|---|
+| 1. Older versions: passed over before the caps within a second; across calls, the relay keeps only the newest | R2-1 | AD62, AD63, AD64 |
+| 2. A crowded second named by every call that finds it crowded, `read` = what the relay gave that call | R2-2 | AD65 |
+| 3. At least one item answered before `BUDGET_MS` can stop a call | R2-5 | AD66 |
+| 4. The catalog row names `after`, `next.after`, `crowded`, `bad-cursor` | R2-3 | AD67 |
+| 5. `after` is the last item *passed* | R2-4 | AD68 |
+
+**Decisions made in writing these tests:**
+- **The worst case is pinned within one second, not across two.** The Reviewer's probe put the two versions in two seconds. Amendment 4.1 fixes only the case within a second: an older version is passed over before the caps. Across seconds, "only the newest version is adopted" rests on the relay, because strfry keeps only the newest version of a 39999 address, and the amendment adds no extra read per item. So AD63 puts the watched-twice newer version and the older version in the same second, where the fix applies, and AD64 pins the description's statement of the rule across seconds. A test with the two versions in two seconds would test a behaviour the owner chose not to build.
+- **Which version is newer, on a tie.** Under NIP-01 the version with the lower id is the newer one, and the relay fake orders it so. The fixtures vary the description until the newer version's id is the lower.
+- **`read` is 2 in both AD65 calls.** The relay can't filter by `after`, so each call's requests give the same two lowest ids of the second: the page, the re-read, and the kind-39999 part. Kind 9999 gives none. Amendment 4.2's `read` counts what the relay gave the call, answered or not, so both calls count 2.
+- **AD49 still holds under 4.3, unchanged.** Its first call with the budget spent answers at most one item, and 4.3 makes that exactly one. Its `next.until` is no older than the second, and following `next` with the budget restored adopts each item once. None of that contradicts 4.3. AD66 adds the stricter check on AD49's own run: that fresh call answers exactly one item.
+- **AD68 pins the meaning, not the wording.** It forbids "last item (it) answered" in all three texts, and asks for "last item … passed" in the description and `next.after`. The input's description isn't required to use "passed", only to avoid "answered".
+
 ## Verification
 
 Run on 2026-12-09 at `d4ed7e85c` (the ADR's commit), with this phase's files uncommitted, each suite through `tmp/dlist-watchlist-4/safe-run.sh`. Every new failure is the feature not existing yet. No `safebin:` line appeared.
@@ -356,6 +387,36 @@ Run at `aaf72a4ce` (Amendment 3.2 amended; the round-1 fixes are `03bb13f9f`), w
         not-hex must be refused 400 bad-cursor (ADR dlist-watchlist/0004); got 400 {… "code":"unknown-input","input":"after"}
 operations: graph adopt: 55 passed, 6 failed, 0 skipped
 ```
+
+### Review round 2 (2026-12-09)
+
+Run at `f7ca9be84` (Amendment 4; the cursor's code is `34c183474`), with this phase's changes uncommitted. Each suite ran on its own through `tmp/dlist-watchlist-4/safe-run.sh`. No `safebin:` line appeared.
+
+| Suite | Result | Why |
+|---|---|---|
+| `test/operations/graph/adopt.test.js` | 61 passed, **7 failed** | AD62–AD68 fail on Amendment 4's missing behaviour and text. AD1–AD61 pass |
+| `test/operations/graph/adopt-agent-through-cli.test.js` | 1 passed, 0 failed | XA1 |
+| `test/operations/change-entry-fields.test.js` | 4 passed, 0 failed | |
+
+```
+  FAIL  AD62 [Amendment 4.1, R2-1]: two versions of one address in one second, MAX_ITEMS 1 so the stop would fall right after the newer: …
+        the address is answered exactly once, adopted: the older version is passed over before the caps are checked, so the stop never falls between them (ADR dlist-watchlist/0004 Amendment 4, item 1); got ["adopted","skipped:already-adopted"] across [{"items":["versioned-lop:adopted"],"next":{"until":1765000600,"after":"b2a6436d"},…},{"items":["versioned-lop:skipped:already-adopted"],…},{"items":["after-versions:adopted"],"next":null,…}]
+  FAIL  AD63 [Amendment 4.1, R2-1, the Reviewer's worst case in one second]: …
+        the address is answered once, skipped not-watched (watched-twice), and its older version is never adopted after it (ADR dlist-watchlist/0004 Amendment 4, item 1; Amendment 3.3; Decision 4: only the newest version counts); got ["skipped:not-watched","adopted"] across [{"items":["twofold:skipped:not-watched"],"next":{"until":1765000600,"after":"1b7986c5"},…},{"items":["twofold:adopted"],"next":null,…}]
+  FAIL  AD64 [Amendment 4.1]: the description says that across calls "only the newest version is adopted" rests on the instance's own relay keeping only the newest version of an addressable item
+        a sentence of the description says the relay keeps only the newest version, so an older one isn't there to read (ADR dlist-watchlist/0004 Amendment 4, item 1: "The answer's description says so"); sentences naming newest: ["… for every item of it on this instance's own relay, each once, newest first."]
+  FAIL  AD65 [Amendment 4.2, R2-2]: a crowded second a call stops inside (PAGE 2, MAX_ITEMS 1, four items of one kind): …
+        the call that stops inside the crowded second names it, read 2: the items of it the relay gave this call, answered or not (ADR dlist-watchlist/0004 Amendment 4, item 2); got crowded []
+  FAIL  AD66 [Amendment 4.3, R2-5]: BUDGET_MS already spent on a call resumed with until and after still answers an item, …
+        the resumed call, its budget already spent, still answers at least one item, so it makes progress (ADR dlist-watchlist/0004 Amendment 4, item 3: "a call always answers at least one item before BUDGET_MS can stop it"); got 0 items, next {"until":1765000600,"after":"52c19e38…cb7f"}
+  FAIL  AD67 [Amendment 4.4, R2-3, Decision 10]: the catalog's adopt row names after, next.after, crowded and bad-cursor
+        the adopt row names after (an input) (ADR dlist-watchlist/0004 Amendment 4, item 4); got "`item?` or `list?`, `dryRun?`, `until?` → each item's outcome (adopted, skipped or failed), reason, path, tolerated, rank, element and external source; the counts; `next.until` for a list call stopped by its cap or its time"
+  FAIL  AD68 [Amendment 4.5, R2-4]: the description, the after input and next.after say after names the last item passed, never the last item answered
+        description doesn't say after is the last item answered (ADR dlist-watchlist/0004 Amendment 4, item 5: "the last item passed", as Amendment 3.2 says); got ["after`, the id of the last item it answered there, to pass as `after`, …"]
+operations: graph adopt: 61 passed, 7 failed, 0 skipped
+```
+
+AD62 and AD63 reproduce the Reviewer's probe: the address is answered twice, and in AD63 the older version is adopted after its newer one was skipped. AD66 reproduces R2-5: the resumed call answers nothing and gives back the cursor it was given.
 
 ## Open questions for the Implementer and Reviewer
 
