@@ -522,4 +522,6 @@ test('DC19 [AC7]: the catalog\'s row and its paragraph on refs say what the read
   assert(/describe-concept/.test(refs) && /refOf/.test(refs) && !/The first operation that takes a ref builds this/.test(refs), `the paragraph on refs names the reads that take one and refOf; got ${show(refs)}`);
 });
 
-run();
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
