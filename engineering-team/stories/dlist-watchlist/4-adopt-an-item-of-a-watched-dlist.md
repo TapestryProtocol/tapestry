@@ -106,6 +106,6 @@ None open. Answered by the owner on 2026-12-09, each as recommended:
 5. An external source that names the item's address but has no `SOURCED_FROM` link doesn't count as adopted; adopting links to it rather than making a second (AC1, AC2).
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/dlist-watchlist/0004-graph-adopt-one-transaction-per-item.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
