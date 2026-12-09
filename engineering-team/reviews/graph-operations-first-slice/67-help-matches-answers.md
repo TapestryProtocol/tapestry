@@ -1,0 +1,192 @@
+# Review: Story 67, each operation's help says what its answer holds, by the answer's own keys
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-09
+**Diff:** `git diff 532082dd7..d9ecb6423` (the story's three commits, on `origin/staging`'s merge of pull request #287).
+
+## Quality gates
+
+- [ ] `npm test`: not run here. The pull request's CI runs it.
+- [x] `test/operations/help-matches-answers.test.js`: 7 passed, 0 failed. `test/operations/graph/create-element.test.js`: 40 passed. `test/operations/rules/check-brain.test.js`: 66 passed. `test/operations/rules/repair.test.js`: 16 passed.
+- [x] `scripts/harness-lint.sh`: clean, 0 violations.
+- [x] `node test/operations.test.js`, the whole of it, once: 2,041 passed, 0 failed, 20 skipped, the builder's count. No suite timed out.
+- [x] `~/.tapestry/lmdb` doesn't exist after any run.
+- [x] The reviewer read the whole diff, the story, its test plan, the new suite, and the code the changed helps describe: `checkElements`, `throwFindings`, `checkRule`, `tolerateFindings`, `findingsOf` and `problemOf` in `_schemas.js`, the rule `element-fits-schema`, `elementJson` and the check of `fields` in `_elements.js`, `conceptNodes` in `_concepts.js`, the handlers of `rules repair` and `lifecycle upload-backup`, and the declared result of every operation whose help changed.
+- [x] `rules check-brain`'s description at `532082dd7` and at `HEAD` were read side by side, each of the old text's 86 sentences found in the new. Every backticked word and every number of the old text is in the new one; the words that left are "finding" and "findings".
+- [x] 90 mutation runs, one at a time, each file restored by `git checkout` after its run. Section Mutations lists them. `git status` afterwards shows this file and nothing else.
+- [x] Five probes outside the suites: every declaration's top-level lists and how its help names each; every brace in every help, read and skipped; each handler's answer literal against its declared result; `graph create-element` on a schema that limits `name`'s length, and with `fields` that give a different name (finding 1), each run inside its suite on a change put back afterwards; and each shape in a help compared by hand with the part of the answer it describes.
+- [ ] Nothing was run against Neo4j or a live instance, and no Docker. Nothing in the story reads or writes the graph differently.
+
+## Spec adherence
+
+- [ ] **AC1, lists by their keys.** The twelve helps now name `copies`, `skipped`, `filledIn`, `partOf`, `letterOutOfDate` and `fixed` in backticks, and each sentence is true of its handler: `copies` and `skipped` are what the element writes answer, `filledIn` is the property writes' list, `fixed` and `left` are `rules repair`'s. `rules check`, `check-brain`, `repair` and `list-rules` say violation in every text the declaration holds, and `_rules.js`'s item schema does too. `graph describe-concept` gives each set's element count "in `links`". No key changed. Two things fall short: `docs/GRAPH_OPERATIONS_CATALOG.md` still says findings in those four operations' rows (finding 2), and HM1 passes 34 of the 100 lists on a plain word (finding 3).
+- [x] **AC2, shapes by their keys.** All 32 shapes HM2 reads name keys their answers have, and by hand each names keys of the part it describes. `lifecycle restore`'s outer shape, which HM2 doesn't read, is true too: its eleven keys are the declared result's eleven. `lifecycle upload-backup` declares `offlineMs`, an integer, and its handler answers it from the backup's manifest. What HM2 can't see is finding 4.
+- [ ] **AC3, `invalid-fields` names its input.** For the six cases whose problems are in the section the refusal has `input: fields`, and for the one in `word.wordTypes` it has none; its words, `rule` and status are as before. `no-schema`, `bad-fields` and `value-not-allowed` are unchanged. One case names the wrong input (finding 1), and "no other refusal changes" has no test for the other writes (finding 5).
+- [x] **AC4, a new concept's schema.** The paragraph is true of `conceptNodes`: the schema requires the concept's key alone, the section requires `name`, `slug` and `description`, each a string, and `x-tapestry.unique` is `name` and `slug`. `elementJson` fills `name` and `slug`, so a call with no `description` in `fields` is refused `invalid-fields` (CE20's beagle-missing). "No write checks the mark" is true: nothing under `catalog/graph` refuses on `x-tapestry.unique`. HM6 reads the schema from `conceptNodes` itself and fails when it changes (F03, F04, F10). It holds the help's words loosely (finding 8).
+- [x] **AC5, `check-brain` in parts.** 27 paragraphs, the longest 169 words; the old text had four, the longest 960. Every fact, code, rule, input, counted thing and caveat of the old text is in the new one. Three sentences read less clearly where they now sit (finding 7). The longest paragraph of any description is `graph adopt`'s, 335 words.
+- [x] **AC6, held by a test.** The suite loads the catalog in a child, as the routes do, and walks all 51 declarations. `git diff --stat 532082dd7..HEAD -- clients test/external-cli.test.js` is empty. Findings 3, 4, 6 and 8 are what the suite lets through.
+- [x] **`inputOf` changes no other refusal.** `checkElements` has four callers: `create-element`, `create-set`, `add-to-concept` and `update-node`. Only `create-element` passes `inputOf`. With none, `throwFindings` builds `{ rule }` and nothing else, the object it built before. `checkRule` and `tolerateFindings` don't take it, so `value-not-allowed` and a refusal tolerate doesn't save are untouched. `no-schema` has no `problems`, so `create-element`'s own function answers null for it.
+- [x] **The section test.** A problem's `path` is ajv's instance path with dots, or "the element's JSON" at the root. A required field left out has the section's own path, the concept's key, which the test takes (H04). A problem at the root, such as the "then" a schema's condition fails, is outside it, so fido's refusal names no input; so would a schema that requires another top-level key. The rule hands over every problem, not only the 20 its words name, so "every" is over all of them. A refusal with problems in both places would name no input, by the code; no test makes one (finding 5).
+- [x] **Hard rules.** `git diff --stat` over `src/operations/rules`, `src/operations/brain-rules`, `src/firmware`, `firmware`, `docs`, `clients`, `test/external-cli.test.js` and `catalog/lifecycle/_seed.js` is empty. No person's name, task id or private path is in the added lines or the three commit messages.
+
+## Findings
+
+### Blocking
+
+1. **A problem at the section's `name` or `slug` is refused with `input: fields`, and `fields` can't mend it.** The story's second choice rests on "`fields` may give them too". It may only repeat them: `_elements.js` refuses `fields` that give a `name` or `slug` other than the one the name gives (`bad-fields`, "Leave name out of fields, or give the same one"). So when a concept's schema asks more of `name` or `slug` than text, the refusal sends the agent to an input that can't fix the call. Seen on the suite's gadget concept with `maxLength: 5` put on `name`, and a call with sound `fields`:
+
+   `gadget.name must NOT have more than 5 characters`, `code: invalid-fields`, `input: fields`.
+
+   The input at fault is `name`. A concept `graph create-concept` makes can't reach this, since its schema asks only that both be text; one whose schema `graph set-schema` wrote can, with a `maxLength` or a `pattern` on either. The story exists so that `input` names the input at fault, and this is the one case where it now names another.
+
+   Fix: in `create-element.js`, a problem whose path is `<key>.name` or `<key>.slug` (or below either) isn't one `fields` mends. Name `name` when every problem is one of those, `fields` when every problem is elsewhere in the section, and no input for a mix or for anything outside the section. Say so in the description and in the story's second choice. Tests: a schema with a limit on `name` answers `input: name`; one that breaks `name` and a field answers no input.
+
+### Non-blocking
+
+2. **`docs/GRAPH_OPERATIONS_CATALOG.md` still calls them findings.** The rows of the four rules operations say "finding" eleven times: `list-rules` once ("fixes some of its findings"), `check` once ("Each finding has a `subject`"), `check-brain` eight times and `repair` once. The story's first choice says the catalog's rows already say violations. The `check` and `repair` rows do in places; the `check-brain` row says violation once. An agent or a person who reads the catalog and then `--help` meets the two words the story set out to make one. Fix: say violation in those four rows, leaving `list-misfits`' `findings`, which is its answer's key.
+
+3. **HM1 takes any whole-word occurrence of the key, so an unrelated word names a list.** 34 of the 100 top-level lists are named in their help only as a plain word, with no backticks and no shape. For most the word does describe the list ("the links taken out", "each relationship removed"). For some it doesn't:
+   - `graph search`'s `words`: the help says "found by the words in their names", and the result's description calls the list "what was searched for".
+   - `graph remove-property`'s `removed`: the description says "the answer is removed all the same" and "a removed field's place", and the result's description calls the list "the properties taken out".
+   - `graph update-node`'s `changed` ("is changed in its JSON") and `import nostr`'s `crowded` ("too crowded to read whole") are close to the same.
+
+   A new list called `left` added to `graph create-element`'s result passes with no help written, because the description says "a field left out" (A12). A list declared `type: ['array', 'null']` isn't walked at all (A11). Fix: have HM1 ask for the key in backticks or in a shape, add the key to the helps that then fail as the twelve were done, and count a schema that can be an array as a list.
+
+4. **HM2 reads less than it seems to.**
+   - A shape inside a shape hides the outer one. The reader's pattern takes the innermost braces only, so of `lifecycle restore`'s `{ restored, safetyBackup, graph: { transaction, counts }, … }` it reads `{ transaction, counts }` and never the other ten keys. A made-up key added to the outer shape passes (B04).
+   - A key is looked for anywhere in the answer, at any depth. `{ id, name, why }` for `notRun` still passes after `notRun`'s `why` is renamed in the schema, because `notJudged` has a `why` (B05b), and `{ rule, why, kind }` for `notJudged` passes because a violation's `subject` has a `kind` (B06). A renamed key is caught only when no other part of the answer has the old name.
+   - An item it can't read is dropped without a word. `{ bogus?, id, … }` passes (B07), and one bracket in a shape, `{ bogus[], id, … }`, skips the shape whole (B11). The five braces skipped today are code (`{source: 'b-tag'}` three times, two JSON Schema examples), so nothing true is skipped now.
+
+   Fix: read braces with their nesting; check a shape in a result's description against the top-level keys, and any other shape against one object of the answer that has all its keys; take a trailing `?` off a key; and fail on a shape that can't be read unless it is on a short list of code examples.
+
+5. **AC3's "no other refusal changes" is held for `create-element` only, and its own test has no mixed case.**
+   - With `checkElements` changed to name `fields` for every caller, the suites of `add-to-concept`, `add-to-concept-tolerate`, `update-node` and `create-set` all pass (H08). The story puts those writes' `input` out of scope, and nothing would say if it crept in.
+   - `every` changed to `some` passes (H01): no case has a problem in the section and one outside it. The suite's dog schema ties `word.wordTypes` to the breed and refuses nothing else, so it can't make one as it stands; a schema with that condition and a required field would.
+   - The prefix test without its dot passes (H05): no case has a top-level key that begins with the concept's key.
+   - CE60 asks the description for `` `invalid-fields` ``, `` `input` `` and `` `fields` `` in that order within a sentence. A sentence that says the opposite passes (H17).
+
+   Fix: one assertion in each of the three other suites that an `invalid-fields` body has no `input`; a mixed case in CE60; and a regex that holds "when every problem is in the concept's section".
+
+6. **Nothing holds the words of `rules repair`'s refusals.** AC1 says the words that name an id say a violation's id. With "a finding's id" put back in `repair.js`'s `bad-target` message, or in `_rules.js`'s `unknown-violation` message, the new suite, `repair` and `check` all pass (D04, D04b). HM4 reads the declared `when` of each refusal, which is a different text. HM4's check of the result's description is `/violations/`, which the sentence "how many violations there are" satisfies with the key's backticks gone (D06); HM1 has the same hole there. Fix: an assertion in `repair.test.js` that neither refusal's words say finding, and the backticked key in HM4's test of the result.
+
+7. **Three sentences of `check-brain`'s description lost their footing in the move.**
+   - "The three kept entries count in `notJudged` `key-shared` the same way". In the old text "the same way" followed the sentence about R3 to R9 that says how: once a check, a node once however many ways it is reached. That sentence is now five paragraphs up, after three paragraphs about other rules. Say the way again, or name the paragraph.
+   - "A fresh install of firmware v1.0.0 breaks none of R4, R7 and R9" is in R4's paragraph alone. A reader who looks up R7 or R9 by its paragraph, which is the point of the third choice, doesn't meet it. Put it in the shared paragraph, or in each.
+   - "R3, R4, R5, R6, R7 and R9 share these." opens a paragraph whose next sentence is about R3, R4, R5 and R7 only. Start with what the four share and then what the six do.
+
+   Nothing is false. `scope`'s own description says a concept header's key runs a concept, and "What it takes" says "`graph` … or a node's tapestryKey", as the old text did; a clause there would help the kept entries' "a concept or a node" make sense.
+
+8. **The suites would let these help texts go.**
+   - `check-brain`: the paragraph on what the three kept entries count in `notJudged` can be deleted whole (G12); so can "A fresh install … breaks none of R4, R7 and R9" (G08) and "`node` is null on the violations of R0, R2 and R8" (G20). The test plan says CB15 and CB66 hold each word and code the description said. They hold many: seven other deletions were caught by them and not by HM7 (G06, G09, G13, G15, G17, G19, G21).
+   - HM7's "a paragraph for each rule" passes for R3 with R3's own paragraph gone, because the shared paragraph begins "R3, R4, …" (G06; CB15 caught it). Its test of the list of 15 is `includes`, so "R1" taken out of the list passes on "R10" (G05).
+   - HM6: "`name`, `slug` and `description` are required" can lose `description`, since the word comes again later in the paragraph (F02); "must give a `description`" can become "may leave `description` out" (F07); and the example key `coffeeHouse` can be wrong (F09), though the test builds that concept and has its key.
+
+   Fix: in HM7, find each rule's paragraph by its opening "R3, " or "R3: " and match the list's ids as whole words; add the three sentences to CB15's list; in HM6, match the required fields in one clause, hold "must give", and compare the example with the key the child printed.
+
+9. **`upload-backup`'s `offlineMs` is declared and nothing checks it is answered.** With `offlineMs` taken out of the handler's answer, the new suite and `upload-backup.test.js` pass (K02). AC2's words are "declares the `offlineMs` it answers", and HM2 holds the first half. Fix: one assertion in `upload-backup.test.js` that the answer has an integer `offlineMs`.
+
+### Left
+
+1. No test holds any operation's answer to its declared result. A key added to `create-element`'s answer and not to its schema passes its suite and the new one (K01), and so does one added to `upload-backup`'s (K03). A static read of every `data: { … }` literal under `catalog/` found no undeclared key today. A walk that validates each suite's answers against the declaration is a story of its own, and this story's Background is a fair argument for it.
+2. The 226 braces in the result schemas' own descriptions aren't read by HM2. `--help` doesn't show them; /docs does. `check-brain`'s `[{ rule, why, count }]` with a made-up key passes (B09).
+3. `lifecycle seed-firmware`'s `rulesCheck` answers `rules check`'s violations under the key `findings`, and its help says findings. That agrees with the story's rule, the key's own word, and renaming a key is out of scope. The same things now have two names across two operations.
+4. `throwFindings` asks `inputOf` about the first finding only, while with `every` the words join them all. No caller passes both today. A line in its comment would stop the next one.
+5. H09 and H10 change nothing an answer shows: a `no-schema` finding has no `problems`, and an `invalid-fields` the rule makes has at least one.
+6. Nothing here ran on Neo4j or through the CLI against a live instance.
+
+## Mutations
+
+Ids: A against HM1, B against HM2, C against HM3, D against HM4, E against HM5, F against HM6, G against HM7, H in `create-element.js` and `_schemas.js`, K in handlers' answers. Each ran against `help-matches-answers`, except: D04 with `repair` too, D04b with `repair` and `check`; G05, G06, G08, G09, G12, G13, G15, G17, G19, G20 and G21 with `check-brain` too; H against `create-element`, but H08 against `add-to-concept`, `add-to-concept-tolerate`, `update-node` and `create-set`, H11 against `create-element`, `add-to-concept` and `update-node`, and H17 with the new suite too; K01 with `create-element`, K02 and K03 with `upload-backup`.
+
+90 runs, 63 killed and 27 survived.
+
+| Id | Mutation | Result |
+|---|---|---|
+| A01 | `repair`: `` `fixed` `` out of the description and the result | killed, HM1 |
+| A02, A03 | `create-element`: `` (`copies`) ``, then `` (`skipped`) ``, out | killed, HM1 |
+| A04, A14 | `enumerate`, `update-property`: `` (`filledIn`) `` out | killed, HM1 |
+| A05 | `describe-node`: `` (`partOf`) `` out | killed, HM1 |
+| A06 | `seed-firmware`: `` (`letterOutOfDate`) `` out | killed, HM1 |
+| A07, A08 | `update-node`, `remove-from-concept`: `` (`copies`) `` out | killed, HM1 |
+| A15 | `add-to-concept`: `` (`skipped`) `` out | killed, HM1 |
+| A09 | `describe-node`: a new list `extras` in the result, no help | killed, HM1 |
+| A10 | `check`: the result's `violations` renamed, the help left | killed, HM1 |
+| A11 | `describe-node`: a new list declared `['array', 'null']` | survived (finding 3) |
+| A12 | `create-element`: a new list `left` in the result, no help | survived (finding 3) |
+| B01, B02 | `upload-backup`: `offlineMs` undeclared; declared a number | killed, HM2 |
+| B03 | `check`: `severity` added to the violation's shape | killed, HM2 |
+| B08 | `list-backups`: a made-up key in `{ backups, next }` | killed, HM2 |
+| B12, B13 | `upload-backup`: `warnings`, then `format`, added to its shape | killed, HM2 |
+| B05 | `check-brain`: `{ id, name, why }` to `{ id, name, reason }` | killed, HM2 |
+| B04 | `restore`: a made-up key in the outer shape | survived (finding 4) |
+| B05b | `check-brain`: `notRun`'s `why` renamed in the schema, the help left | survived (finding 4) |
+| B06 | `check-brain`: `{ rule, why, count }` to `{ rule, why, kind }` | survived (finding 4) |
+| B07 | `check`: `bogus?` added to the violation's shape | survived (finding 4) |
+| B11 | `check`: `bogus[]` added to the violation's shape | survived (finding 4) |
+| B09 | `check-brain`: a made-up key in `notJudged`'s schema description | survived (Left 2) |
+| C01, C02 | `describe-concept`, `check`: a paragraph padded past 400 words | killed, HM3 |
+| D01 | `check`: "Each finding comes as" | killed, HM4 |
+| D02 | `_rules.js`: "The finding's id" in the item schema | killed, HM4 |
+| D03 | `_rules.js`: "a finding's id" in `unknown-violation`'s `when` | killed, HM4 |
+| D05, D10 | `list-rules`: "findings" in the description; in the schema | killed, HM4 |
+| D07 | `check`: `` `violations` `` out of the description | killed, HM4 |
+| D08 | `check`: `found` no longer says violations | killed, HM4 |
+| D09 | `repair`: "A finding's id" in the input `violation` | killed, HM4 |
+| D11 | `check-brain`: "a finding's id" in `notRun`'s schema | killed, HM4 |
+| D04 | `repair.js`: "a finding's id" in `bad-target`'s words | survived (finding 6) |
+| D04b | `_rules.js`: "a finding's id" in `unknown-violation`'s words | survived (finding 6) |
+| D06 | `check`: `` (`violations`) `` out of the result's description | survived (finding 6) |
+| E01 | `describe-concept`: "in `links`" out | killed, HM5 |
+| F01 | `create-concept`: the schema paragraph out | killed, HM6 |
+| F03, F04, F10 | `_concepts.js`: `description` not required; `slug` not unique; `description` an integer | killed, HM6 |
+| F05 | `create-concept`: "each a number" | killed, HM6 |
+| F06 | `create-concept`: `graph set-schema` out | killed, HM6 |
+| F08 | `create-concept`: `x-tapestry.unique` out | killed, HM6 |
+| F11 | `create-concept`: "at the top of its JSON" for "under the concept's key" | killed, HM6 |
+| F02 | `create-concept`: `description` out of the required three | survived (finding 8) |
+| F07 | `create-concept`: "may leave `description` out" | survived (finding 8) |
+| F09 | `create-concept`: the example key made `coffee-house` | survived (finding 8) |
+| G01 | `check-brain`: `notRun`'s and `complete`'s paragraphs joined | killed, HM7 |
+| G02 | `check-brain`: R1's two paragraphs joined, 248 words | killed, HM7 |
+| G18 | `check-brain`: a paragraph padded to 209 words | killed, HM7 |
+| G03, G04 | `check-brain`: `limit` out of "What it takes"; `stopped` out of "What it answers" | killed, HM7 |
+| G06b, G14 | `check-brain`: R6's paragraph out; word-types' paragraph out | killed, HM7 |
+| G07 | `check-brain`: "Paging:" out | killed, HM7 |
+| G10 | `check-brain`: "Each entry in `violations`" | killed, HM7 |
+| G06 | `check-brain`: R3's paragraph out | killed, CB15 only |
+| G09 | `check-brain`: the `no-address` sentence out | killed, CB15 only |
+| G13 | `check-brain`: the `dead-link` paragraph out | killed, CB15 only |
+| G15 | `check-brain`: the shared `cannot-run` paragraph out | killed, CB66 only |
+| G17 | `check-brain`: what `--takeAll` also does, out | killed, CB66 only |
+| G19 | `check-brain`: "R0 doesn't yet list keys two nodes share" out | killed, CB15 only |
+| G21 | `check-brain`: "It reports only" out | killed, CB15 only |
+| G05 | `check-brain`: R1 out of the list of 15 | survived (finding 8) |
+| G08 | `check-brain`: "A fresh install … breaks none of R4, R7 and R9" out | survived (finding 8) |
+| G12 | `check-brain`: the kept entries' `notJudged` paragraph out | survived (finding 8) |
+| G20 | `check-brain`: "`node` is null on the violations of R0, R2 and R8" out | survived (finding 8) |
+| H02, H13 | `create-element`: `fields` for every `invalid-fields` | killed, CE60 |
+| H03 | `create-element`: never an input | killed, CE60 |
+| H04 | `create-element`: a path that is the section's own no longer counts | killed, CE60 |
+| H06 | `_schemas.js`: `inputOf` never asked | killed, CE60 |
+| H07 | `_schemas.js`: `input: fields` on every refusal `throwFindings` makes | killed, CE60 |
+| H11 | `_schemas.js`: `checkRule` names `fields` too | killed, CE60 |
+| H12 | `create-element`: the sentence about `input` out of the description | killed, CE60 |
+| H01 | `create-element`: `every` to `some` | survived (finding 5) |
+| H05 | `create-element`: the prefix test without its dot | survived (finding 5) |
+| H08 | `_schemas.js`: `checkElements` names `fields` for every caller | survived (finding 5) |
+| H17 | `create-element`: the description says `fields` whatever the problem | survived (finding 5) |
+| H09 | `create-element`: the test of the code dropped | survived (Left 5) |
+| H10 | `create-element`: the test for an empty list dropped | survived (Left 5) |
+| K02 | `upload-backup`: `offlineMs` out of the answer | survived (finding 9) |
+| K01 | `create-element`: an undeclared key in the answer | survived (Left 1) |
+| K03 | `upload-backup`: an undeclared key in the answer | survived (Left 1) |
+
+## Verdict
+
+**CHANGES_REQUESTED**
+
+One finding blocks the merge, and its fix is small. Finding 1: the story gives `invalid-fields` an `input` so an agent knows which input to change, and for a problem at the section's `name` or `slug` it names one that can't change it. The fix is a few lines in `create-element.js`, a sentence in its description and two tests. Finding 2 is eleven words in four rows of the catalog. Findings 3, 4, 6 and 8 are about how tightly the new suite holds the helps to the answers: it catches today's twelve gaps and a new list or a stray key in a flat shape, and it lets through a list named by an unrelated word, a nested shape, a key renamed where another part of the answer keeps the name, and three of `check-brain`'s paragraphs. Finding 5 is three assertions and one case, finding 7 three sentences, finding 9 one assertion. The help texts themselves are true to the code everywhere but finding 1's sentence, and `check-brain`'s description lost nothing in the split.
+
+## Next
+
+- [ ] The story's status stays `In review` until finding 1 is fixed and read again. The other findings can be fixed in the same round or filed.
