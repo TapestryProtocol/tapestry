@@ -1,6 +1,6 @@
 # Story 4: Adopt an item of a watched DList — rank, dedupe and the two paths
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 

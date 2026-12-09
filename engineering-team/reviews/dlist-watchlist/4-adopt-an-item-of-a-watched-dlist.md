@@ -236,3 +236,110 @@ The story's `## Deviations` lists **eight**, not seven. Each is audited against 
 **CHANGES_REQUESTED**
 
 One blocking issue: Blocking 1. A `list` call silently drops the items of any second that holds more than `PAGE` of them, and answers `next: null`. The probe showed it, and it contradicts AC4 and Deviation 7. The rest of the diff conforms to the ADR and both amendments. The gate is green (`20261209T194941Z-61591-6b94`, PASS, 2377/0/22, 147/147), and the critical properties are pinned: all or nothing per item, the re-check under the lock, a dry run that rolls back, the owner's rank and Watchlist, owner-and-admins access, and the host guard on outside reads.
+
+## Round 2
+
+**Date:** 2026-12-09
+**Diff:** `git diff 4b798ab50..HEAD` (HEAD `34c183474`): five commits.
+- `f376704bd`: round 1's failing tests (AD45–AD61, CE4), ADR 0004 Amendment 3, and the meta ledger row `ledger/2026-12-09-architect-misses-standing-write-rules.md`;
+- `03bb13f9f`: the fixes;
+- `aaf72a4ce`: Amendment 3.2, changed to a cursor;
+- `adf51d90c`: the cursor's tests;
+- `34c183474`: the cursor.
+
+**Against:** Amendment 3 (the owner's rulings, items 1–6) and the round-1 findings above. The owner ratifies Amendment 3.2's cursor at this gate.
+
+**Safety:** the same as round 1. Everything ran through `tmp/dlist-watchlist-4/safe-run.sh`, and no run printed a `safebin:` line. The probes ran on scratch copies of the seed under the system temp directory. Nothing in the repository was edited except this section.
+
+### Quality gates (run by reviewer)
+
+- [x] **Scoped gate**, label `dlist-watchlist-4-review-r2`, derived from the full story diff `d4ed7e85c..HEAD`. Its `gate:status` line:
+
+  ```
+  20261209T202922Z-14772-5baf [dlist-watchlist-4-review-r2] started 2026-12-09T20:29:22.522Z on 34c18347 — PASS, exit 0, 2518 passed, 0 failed, 22 skipped, 150/150 suites · tmp/gate-runs/20261209T202922Z-14772-5baf.json
+  ```
+
+  **The suites.** There are 14 registered entries:
+  - **Round 1's eleven:**
+    - `operations.test.js` with `expand: 'operations'` (136 files, none listed twice);
+    - `external-cli`, `openapi-coverage`, `admin-action-sweep`, `schema-save-finds-the-right-header` and `gate-result-record`;
+    - `assistant-self-map-check`, `assistant-self-map-publish` and `owner-assistant-score-handover`;
+    - `firmware-nodes-hold-their-concepts-keys` and `suite-env-changes`.
+  - **Plus the three registered suites that read `ledger/` as a whole,** for the new ledger row: `harness-lint` (85), `ledger-row-ids` (6) and `session-start` (32).
+  - **Left out, as before:** `deploy-safety-sees-installs` and the suites that name one other ledger row, `event-tagging-firmware-seed`, `safe-to-merge-check` and `router-stream-limit-on-connect`.
+
+  **The 22 skips** are the same ones as round 1: three scratch-stack live suites (16), `shared-keys` (4) and `schema-save` (2).
+
+  **Key lines:** `operations/graph/adopt: PASS (61 passed)`, `operations/graph/adopt-agent-through-cli: PASS (1 passed)`, `operations/change-entry-fields: PASS (4 passed)`, `operations/write-path: PASS (13 passed)`.
+- [x] **The round-2 probe** (`probe-paging-r2.js`, in the session scratchpad). It follows `next` with `until` and `after` from a fresh seed, and logs every call. Results:
+
+  | Case | Caps | What happened | Holds? |
+  |---|---|---|---|
+  | Round 1's probe: three items in one second | `PAGE` 2 | One call adopted 2; the second is named in `crowded` (`read` 2); `next` null | Yes. Amendment 3.1 names a second still full by kind instead of skipping it in silence |
+  | Round 1's cap probe: three in one second | `MAX_ITEMS` 2 | 2 adopted, then `next { until, after }`; the second call adopts the third | Yes |
+  | A stop at a second's boundary: 2 + 2 items in two seconds | `MAX_ITEMS` 2 | Call 1 answers the newer second's two, with `next { until: older second }` and no `after`; call 2 answers the other two | Yes |
+  | A dry run with a cursor: five in one second | `MAX_ITEMS` 2, `dryRun` | Three calls, each item answered once; the whole graph is unchanged afterwards | Yes |
+  | A crowded second, no stop inside it: four in one second plus one older item | `PAGE` 2 | The second is named crowded (`read` 2), and the call goes on to adopt the older item | Yes |
+  | A crowded second a later call resumes: four in one second | `PAGE` 2, `MAX_ITEMS` 1 | Call 1 answers one item and stops inside the second with `crowded: []`. Call 2 resumes by `after`, answers one, and names the second with `read: 1`. Call 3 is empty | **Partly** (R2-2) |
+  | Two versions of one address, plus another item, in one second | `MAX_ITEMS` 1 | The newer version is adopted. The call stops **before** passing the older version, with `after` = the newer version's id. Call 2 answers the same address again, from its older version (`already-adopted`) | **No** (R2-1) |
+  | Newer version watched by two headers, older by one, in two seconds; one call | none | The newer is skipped `watched-twice`, the older passed over, nothing adopted | Yes |
+  | The same two versions, with the call stopping between them | `MAX_ITEMS` 1 | Call 1 skips the newer as `watched-twice`. **Call 2 adopts the older version** | **No** (R2-1) |
+
+  The bad-`after` cases are refused by `adopt.js:146–150` and pinned by AD59–AD61: no `until`, an item call, and not 64 lowercase hex (words, or 63 hex). An `after` that isn't a string can't reach `run`, since the input schema types it as a string (`adopt.js:78`).
+
+### Round-1 findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **Blocking 1:** a crowded second skipped in silence with `next: null` | **Fixed** | `adopt.js:266–287` reads a full page's oldest second again on its own (`since` = `until` = that second), then by kind (Amendment 3.1). A part still full is named in `crowded` (`:328`), and the call goes on (`:331`). AD45 and AD46 pin it, and the probe's round-1 case now names the second |
+| **Non-blocking 1:** the caps were checked only between seconds | **Fixed** | `spent()` is checked before each item (`:317`) and before a sweep (`:307`), and every answered item counts (`:320, :326`). The cursor (`:263`, `:316–318`) means a second holding `MAX_ITEMS` or more items still finishes, whatever their outcomes (AD48, AD49, AD58, and the probe's cap and dry-run cases) |
+| **Non-blocking 2:** the item and list paths disagreed on two watched headers | **Fixed, with a gap across calls** | `entriesFor` (`:175–179`) no longer takes a list call's shortcut, so both paths answer `watched-twice` and name the headers (AD50, AD51). An older version can still be adopted across a call boundary (R2-1) |
+| **Non-blocking 3:** Deviation 1's rationale was wrong | **Fixed** | The `fields` argument is gone (`_adopt.js:241`), matching Decision 7.4 exactly, and Deviation 1 is deleted from the story. Round 1's mutation showed the two behave the same |
+| **Non-blocking 4:** the `item-adopted` keys weren't declared | **Fixed** | `changes.js:80, 86–91` declare `item`, `author`, `element`, `externalSource`, `reused` and `tolerated`, and describe `concept` for adoptions. Pinned by AD53 and CE4 |
+| **Non-blocking 5:** `CONTAINS` on the raw address | **Fixed** | `_adopt.js:147` narrows on `JSON.stringify(ref).slice(1, -1)`. AD52 pins it with a d tag holding `"` and `\` |
+| **Non-blocking 6:** no test for an unreachable relay | **Fixed** | AD54–AD57 cover a failed connection, an item request not answered, a first list read not answered, and a later list read not answered (which stops with `next`) |
+| **Non-blocking 7:** W1 edited by the Implementer | No change needed | Record only |
+| **Harness friction 1:** the Architect missed a standing rule | **Filed** | `ledger/2026-12-09-architect-misses-standing-write-rules.md`, type `meta`, OPEN, with a fix shape. `harness-lint` and `ledger-row-ids` pass with it |
+
+### New findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking, ranked
+
+1. **R2-1: `adopt.js:316–323`. An older version of an address is answered again after a call boundary, and can be adopted after its newer version was skipped.**
+   - **What `done` covers.** `done` (`:323`) is per call. So an older version is passed over only when the same call answered the newer one first.
+   - **Two ways it escapes.**
+     - In one second: `spent()` (`:317`) is checked before the `done` test, so a call can stop right after answering the newer version and **before** passing over the older one. `after` is then the newer version's id, and the next call, with an empty `done`, judges the older version.
+     - Across two seconds: no cursor covers the older second at all.
+   - **The probe showed both.**
+     - The address was answered twice, the second time `already-adopted`. That breaks Amendment 3.2's "each item is then answered once across the calls" and the description's "no item is answered twice" (`:66`).
+     - With the newer version tagged by two watched headers and the older by one, call 1 skipped the newer as `watched-twice`, and **call 2 adopted the older version**. That goes against Amendment 3.3's ruling and Decision 4's "only the newest version is adopted".
+   - **Why it isn't blocking.** strfry keeps only the newest version of an addressable event, so two versions of a 39999 address seldom coexist on the instance's own relay. The fixtures (AD31) put them there by hand. Kind 9999 items are each their own item.
+   - **Asked change.** Pass over an older version before checking the caps, so a stop never falls between a newer version and the older versions in its second. For versions in different seconds, either check that the version in hand is the newest the relay holds for its address, or narrow the claims in the description and Amendment 3.2 to events rather than items.
+2. **R2-2: `adopt.js:263, 307, 317, 328`. A call that stops inside a crowded second doesn't name it in `crowded`, and the call that finishes the second gives `read` as only its own share.**
+   - **The cause.** `crowded.push` runs only after a second's loop ends (`:328`), and `stopAt` (`:263`) returns the list without the second in hand.
+   - **It happens at the defaults every time.** A crowded second holds at least `PAGE` (500) read items, which is more than `MAX_ITEMS` (200), so the first call always stops inside it.
+   - **The probe.** Call 1 answered `crowded: []`. Call 2 named the second with `read: 1`, while 2 items of it were answered across the calls and 4 were held.
+   - **Why it isn't blocking.** Nothing is lost in silence: `next` is non-null, and the chain names the second once it finishes it.
+   - **Asked change.** Have `stopAt` include the second in hand when it is crowded, with what was read so far. Make `read` mean what the declaration says ("how many of its items were answered"), either per call or as the sweep's count, and say which.
+3. **R2-3: `docs/GRAPH_OPERATIONS_CATALOG.md:117`. The adopt row wasn't updated for Amendment 3.** It still lists only `` `item?` or `list?`, `dryRun?`, `until?` ``, with `next.until`. It doesn't mention `after`, `next.after`, `crowded` or `bad-cursor` (Decision 10: the catalog row). AD40 doesn't pin these. Asked: update the row.
+4. **R2-4: `adopt.js:66` and `:102`. The description and the `next.after` schema call `after` "the id of the last item it answered there".** Amendment 3.2 (as amended in `34c183474`) and the code (`:318`) use the last item *passed*, which includes an older version passed over and an event that doesn't verify. Asked: align the wording with the amendment.
+5. **R2-5: `adopt.js:260, 307, 317`. A call whose `BUDGET_MS` is already spent when it reaches its first item answers nothing and gives back the `next` it was given.**
+   - `deadline` starts at `adoptList`'s start, so this needs the first page read plus a sweep to take more than 40 seconds against the instance's own relay. Then a caller that follows `next` makes no progress.
+   - AD49 restores the budget before following `next`, so it doesn't cover this.
+   - Optional: always answer at least one item per call before the time cap applies.
+
+### Harness friction
+
+None new.
+
+### Round 2 verdict
+
+**PASS**
+
+Every round-1 finding is fixed as Amendment 3 rules. The round-1 blocker no longer reproduces: a crowded second is read again, then by kind, and named when it is still full, never skipped with `next: null`. The cursor holds at a second's boundary, through a resumed crowded second, and in a dry run. The gate is green (`20261209T202922Z-14772-5baf`: PASS, 2518 passed, 0 failed, 22 skipped, 150/150).
+
+None of R2-1 to R2-5 blocks a merge. R2-1 needs two versions of one address on the own relay with a call stopping between them, which strfry's replacement makes rare. R2-2 loses nothing for a caller that follows `next`. R2-1 and R2-2 should still be fixed or written down before story 5 relies on `--list`. The story's status and any book offer are the parent's to do.
