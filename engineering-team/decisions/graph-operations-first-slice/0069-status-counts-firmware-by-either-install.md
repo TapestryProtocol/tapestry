@@ -1,0 +1,85 @@
+# ADR 0069: `lifecycle status` counts firmware concepts by the node at each address, from either install
+
+**Status:** Proposed
+**Date:** 2026-12-09
+**Story:** `engineering-team/stories/graph-operations-first-slice/69-status-says-firmware-installed-by-either-path.md`
+**Amends:** ADR graph-operations-first-slice/0037 Decision 12, its "What stays" (the all, some or none of today's reader)
+**Builds on:** ADR graph-operations-first-slice/0016 (`supersetsOf`, the writes' `not-installed`), 0037 (seed-firmware, the installed-firmware graph, `seeded`), 0043 (firmware ships as pinned releases)
+
+## Context
+
+1. **The bug.** On an instance where seed-firmware installed firmware 1.0.0 from the repo's files, `lifecycle status`'s firmware part answered `installed: 'none'`, `conceptsInGraph: 0` of 41 and every slug `missing`, while `seeded` beside it said 1.0.0, 460 nodes. The writes that refuse `not-installed` worked. An agent reading status would run seed-firmware again.
+2. **Two readers of one question.** Status counts with `readInstallState()` (`src/api/firmware/index.js`), which matches `(h:NostrEvent {uuid})` at `39998:<assistant>:<slug>` for each concept in the active manifest. Seed-firmware writes each header as a `TapestryNode` with no letter, so no `NostrEvent` label (ADR 0037 Decision 10). The writes' guard, `supersetsOf` in `_concepts.js`, matches `(h:NostrEvent|TapestryNode)` at the same address, and finds them.
+3. **Decision 12 kept today's reader on purpose.** Its Consequences say an instance installed by seed-firmware alone isn't ready by today's readers, and the story's "reading the installed firmware from the graph" closes that. SF9 pins `installed === 'none'` for a seeded instance. Status is the one reader an agent is told to read before changing anything (`clients/cli/skill/SKILL.md`), so this story fixes it first.
+4. **`readInstallState` has other readers.** `GET /api/ready` (`src/api/firmware/ready.js`), which the brains launcher polls, and `GET /api/firmware/install-status`, which the Firmware Explorer page reads. Another task moves them onto the installed-firmware graph.
+5. **What each install leaves.** Today's install signs a letter for each header, so each has `NostrEvent` and an `id`, and it records no version in the graph. Seed-firmware writes eventless `TapestryNode`s and the installed-firmware graph at `39999:<assistant>:installed-firmware`, whose `installedFirmware.version` `seeded` reads. Seed-firmware run over today's install adopts its headers and keeps their letters (ADR 0037 Decision 13, L1), so both can be true of one instance.
+
+## Options considered
+
+### Where status gets the count
+
+- **Change `readInstallState` to match `NostrEvent|TapestryNode`.** One fix for status, `/api/ready` and the Firmware Explorer page. But `/api/ready` is what the launcher reads, its meaning there is "the letters are signed", and another task is moving these readers. Rejected here.
+- **Count from the installed-firmware graph's own node list.** It names every node seed-firmware wrote. After an admin removes a header, it would still list it, and status would say installed while `supersetsOf` refuses `not-installed`. It also says nothing for today's install. Rejected.
+- **Count by the node at each address, with the guard's own label match.** Chosen. Status and the guard can't disagree, since they share one constant.
+
+### What version to report for today's install
+
+- **The version the instance carries (its active manifest's).** A guess: the files may have changed since the install ran, and nothing in the graph says which version it installed. Rejected.
+- **null, and the note names the carried version beside it.** Chosen.
+
+## Decision
+
+### Decision 1. What "a firmware concept is in the graph" means
+
+A node labelled `NostrEvent` or `TapestryNode` at its header's address, `firmwareUuid(slug)` (which keeps the address logic), with a letter or without one. `_concepts.js` exports the label match once:
+
+- `FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode'`. `supersetsOf` and `lock` build their queries from it; their answers don't change.
+- `firmwareHeadersIn(read, slugs)` → `{ present, withLetters }`, each a list of slugs in the order given, from one query: `MATCH (h:NostrEvent|TapestryNode) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`. A slug with no address (no assistant, or not a firmware concept) is never present. A header has a letter when it has `NostrEvent`, the label `readInstallState` counts.
+
+### Decision 2. Where the list of concepts and the carried version come from
+
+Unchanged: `readInstallState()`, for its `installed` and `missing` slugs (taken together, installed first, as the list of concepts), `totalCount` and `activeVersion`. Status reads no firmware file of its own. When another task moves that list onto the installed-firmware graph, status takes it from there.
+
+### Decision 3. The firmware part's answer
+
+Every key stays. Three change meaning and three are added.
+
+| Key | Answer |
+|---|---|
+| `installed` | 'all', 'some' or 'none', counting the concepts `firmwareHeadersIn` finds present |
+| `conceptsInGraph` | how many are present |
+| `missing` | the slugs not present |
+| `withLetters` (new) | how many present concepts' headers have a letter: what `GET /api/ready` and `GET /api/firmware/install-status` count |
+| `installedBy` (new) | `'seed-firmware'` when the installed-firmware graph exists (`seeded` isn't null); else `'install'` when any concept's header has a letter (today's install, which signs with the assistant key); else null. Null whenever `installed` is 'none'. When both installs have run, `'seed-firmware'` |
+| `installedVersion` (new) | `seeded.version` when `installedBy` is `'seed-firmware'`; null otherwise, since today's install records no version in the graph |
+| `version`, `concepts`, `seeded` | unchanged |
+
+`installedBy` is null when nothing is present, even if the installed-firmware graph is still there: it names what put the concepts that are in the graph, and `seeded` still reports the last seed-firmware run.
+
+### Decision 4. The note
+
+The first sentence gives the answer:
+
+- "Firmware 1.0.0 is installed: all 41 of its concepts are in the graph, put there by lifecycle seed-firmware at <at>."
+- "Firmware is installed: all 41 of its concepts are in the graph, put there by today's install, which records no version in the graph; this instance carries 1.0.0."
+- "Firmware 1.0.0 is partly installed: 40 of its 41 concepts are in the graph, put there by lifecycle seed-firmware at <at>; missing: dog." The missing slugs are named ten at most, then "and N more".
+- "Firmware is not installed: none of the 41 concepts of the firmware this instance carries (1.0.0) are in the graph; lifecycle seed-firmware installs it."
+
+When concepts are present with no install to name (no letters and no installed-firmware graph), the first sentence says neither install's record is in the graph. When `withLetters` is less than `conceptsInGraph`, the next sentence says how many have no letter, and that `GET /api/ready`, `GET /api/firmware/install-status` and the Firmware Explorer page still count them missing until they are signed. The sentence about `seeded` follows, as before.
+
+### Decision 5. What stays
+
+A part whose read throws answers `{ known: false, problem }`. `readInstallState`, `src/api/firmware/index.js` and `src/api/firmware/ready.js` don't change.
+
+## Consequences
+
+- **Status, the guard and `seeded` agree.** On an instance seed-firmware installed, status says 'all', the writes find their supersets, and `seeded` names the run. After a header is removed, status says 'some' and names it, and the writes that need it refuse `not-installed`.
+- **`/api/ready` and `/api/firmware/install-status` still count letters only.** On an instance seed-firmware alone installed they still say not installed, and so does the Firmware Explorer page. Status says so in its note. The task that reads the installed firmware from the graph closes this, as ADR 0037's Consequences said.
+- **A release install.** Under ADR 0043 Decision 1, seed-firmware installs a pinned release, writes the installed-firmware graph naming it, and export nostr then signs the headers. That instance reads as `installedBy: 'seed-firmware'` through `seeded`, with no change here, and `withLetters` rises to all once the signing step has run. `installedVersion` is whatever `seeded.version` holds.
+- **One query more** per status call: one read over 41 addresses.
+- **Firmware reinstall required?** No. No firmware file changes.
+
+## Open questions
+
+1. **The form of a release's version.** ADR 0043 says the installed-firmware graph names the release by its element's address and id, and that status reports that release as the firmware version. Whether `installedFirmware.version` then holds a version string or the release's address is for the release story; `installedVersion` passes it on either way.
+2. **The name `'install'`.** It names today's install, `POST /api/firmware/install`. Once seed-firmware replaces it (ADR 0043 Decision 8), that route may run seed-firmware, and `'install'` would then name only instances installed before the change. Whether to rename it then, for example to `'signed-install'`, is for the task that makes the change.
