@@ -18,6 +18,7 @@
 const { SecureKeyStorage } = require('./secureKeyStorage');
 const { getConfigFromFile, getAdminPubkeys } = require('./config');
 const { getCustomerRelayKeys } = require('./customerRelayKeys');
+const { dataPath } = require('../lib/instance-paths');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -66,13 +67,14 @@ async function getAuthoringKeys(pubkey, deps = {}) {
 // ── The owner's own Tapestry Assistant (ADR owner-assistant/0003) ──────────────────────────────────────────────────
 
 const OWNER_ASSISTANT_ROLE = 'owner-assistant';
-const SECURE_KEYS_DIR = '/var/lib/brainstorm/secure-keys';
+/** The key store's folder, read each time (ADR graph-operations-first-slice/0068 Decision 3). */
+const secureKeysDir = () => dataPath('secure-keys');
 
 /** The lookups' deps: the owner, the key store, and getAssistantKeys (what everyone but an owner who has asked gets). */
 function ownDeps(deps = {}) {
   return {
     getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
-    openStore: () => new SecureKeyStorage({ storagePath: SECURE_KEYS_DIR }),
+    openStore: () => new SecureKeyStorage({ storagePath: secureKeysDir() }),
     getAssistantKeys,
     ...deps,
   };
@@ -220,7 +222,7 @@ async function askForOwnAssistant(owner, deps = {}) {
  */
 async function getOwnerAssistantKeys() {
   try {
-    const storage = new SecureKeyStorage({ storagePath: '/var/lib/brainstorm/secure-keys' });
+    const storage = new SecureKeyStorage({ storagePath: secureKeysDir() });
     return await storage.getRelayKeys('tapestry-assistant');
   } catch {
     return null;
@@ -255,7 +257,7 @@ function getOwnerAssistantPubkey() {
   try {
     const fs = require('fs');
     const path = require('path');
-    const keysPath = path.join('/var/lib/brainstorm/secure-keys', 'tapestry-assistant.json');
+    const keysPath = path.join(secureKeysDir(), 'tapestry-assistant.json');
     if (fs.existsSync(keysPath)) {
       const keys = JSON.parse(fs.readFileSync(keysPath, 'utf8'));
       if (keys.pubkey) {
@@ -369,7 +371,7 @@ async function listInstanceAssistants({ includeAdmins = false } = {}) {
  */
 async function countInstanceCustomers(deps = {}) {
     const d = {
-        openStore: () => new SecureKeyStorage({ storagePath: '/var/lib/brainstorm/secure-keys' }),
+        openStore: () => new SecureKeyStorage({ storagePath: secureKeysDir() }),
         getOwnerPubkey: () => getConfigFromFile('BRAINSTORM_OWNER_PUBKEY'),
         getAdminPubkeys,
         getTaPubkey: getOwnerAssistantPubkey,

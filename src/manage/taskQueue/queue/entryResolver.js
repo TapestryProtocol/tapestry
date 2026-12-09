@@ -3,7 +3,7 @@
  * (story #24 / ADR 0021).
  *
  * Called by the processor's `if (entryId)` branch on every scheduled fire.
- * Reads /var/lib/brainstorm/scheduled-tasks.json FRESH (no caching — the
+ * Reads <data folder>/scheduled-tasks.json FRESH (no caching — the
  * file is the source of truth and small enough to re-read cheaply),
  * re-validates the entry against the current registry, and resolves the
  * customer triple via CustomerManager. On failure, the entry is
@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const brainstormConfig = require('../../../utils/brainstormConfig');
+const { dataPath, logDir } = require('../../../lib/instance-paths');
 const { migrateConfigIfNeeded } = require('../../../api/scheduled-tasks/migration');
 const { validateEntry } = require('../../../api/scheduled-tasks/validation');
 
@@ -44,8 +45,10 @@ const { validateEntry } = require('../../../api/scheduled-tasks/validation');
 // — by then BullMQ is loaded.
 function getScheduler() { return require('./scheduler'); }
 
-const CONFIG_PATH = '/var/lib/brainstorm/scheduled-tasks.json';
-const EVENTS_PATH = '/var/log/brainstorm/taskQueue/events.jsonl';
+// The scheduled tasks' config and the task queue's events log, each read when it is used (ADR
+// graph-operations-first-slice/0068 Decisions 3 and 4).
+const configPath = () => dataPath('scheduled-tasks.json');
+const eventsPath = () => path.join(logDir(), 'taskQueue', 'events.jsonl');
 
 // ── Internal helpers ──────────────────────────────────────────────────
 
@@ -60,8 +63,9 @@ function loadRegistry() {
 function readConfig() {
   let parsed = null;
   try {
-    if (fs.existsSync(CONFIG_PATH)) {
-      parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+    const file = configPath();
+    if (fs.existsSync(file)) {
+      parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     }
   } catch (e) {
     console.error('[entryResolver] Error reading scheduled-tasks.json:', e.message);
@@ -75,16 +79,18 @@ function readConfig() {
 }
 
 function writeConfig(config) {
-  const dir = path.dirname(CONFIG_PATH);
+  const file = configPath();
+  const dir = path.dirname(file);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2));
+  fs.writeFileSync(file, JSON.stringify(config, null, 2));
 }
 
 function emitAutoDisabledEvent(entryId, taskId, error) {
   // Append a single JSONL record so the panel's history surface (and BullBoard,
   // indirectly) can show the auto-disable cause. Best-effort — never throws.
   try {
-    const dir = path.dirname(EVENTS_PATH);
+    const events = eventsPath();
+    const dir = path.dirname(events);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const record = {
       eventType: 'ENTRY_AUTO_DISABLED',
@@ -93,7 +99,7 @@ function emitAutoDisabledEvent(entryId, taskId, error) {
       timestamp: new Date().toISOString(),
       error,
     };
-    fs.appendFileSync(EVENTS_PATH, JSON.stringify(record) + '\n');
+    fs.appendFileSync(events, JSON.stringify(record) + '\n');
   } catch (e) {
     console.error('[entryResolver] Failed to emit ENTRY_AUTO_DISABLED event:', e.message);
   }
@@ -248,4 +254,5 @@ module.exports = {
   disableEntryWithError,
   // Exported for testability / reuse.
   buildQueryParamsFromArgs,
+  eventsPath,
 };

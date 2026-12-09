@@ -37,10 +37,11 @@ const multer = require('multer');
 const { getConfigFromFile } = require('../../utils/config');
 const { getInstanceWebsite, isPubliclyReachable } = require('./index');
 const { COMPOSITE_AVATAR_FILE_RE } = require('../../lib/assistant-profile-items');
+const { dataPath } = require('../../lib/instance-paths');
 
 // Composites live on the tapestry-data volume (docker-compose.yml), which
 // survives container recreation — a published picture must not die on redeploy.
-const GENERATED_DIR = '/var/lib/brainstorm/generated';
+const generatedDir = () => dataPath('generated');
 const PUBLIC_PREFIX = '/generated';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -82,9 +83,10 @@ function ensureDir(p) {
  */
 function defaultGeneratedDir() {
   try {
-    ensureDir(GENERATED_DIR);
-    fs.accessSync(GENERATED_DIR, fs.constants.W_OK);
-    return GENERATED_DIR;
+    const dir = generatedDir();
+    ensureDir(dir);
+    fs.accessSync(dir, fs.constants.W_OK);
+    return dir;
   } catch (e) {
     const homeBase = path.join(os.homedir(), 'brainstorm-generated');
     ensureDir(homeBase);
@@ -411,7 +413,7 @@ module.exports = {
   handleMyPicture,
   handleUploadAvatar,
   uploadMiddleware,
-  GENERATED_DIR,
+  generatedDir,
   PUBLIC_PREFIX,
   MAX_NEW_AVATARS_PER_DAY,
 };

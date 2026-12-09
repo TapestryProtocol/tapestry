@@ -7,7 +7,7 @@
  * Where it is (ADR tapestry-lmdb-protocol/0003 Decision 1, Amendment 1): TAPESTRY_LMDB_PATH when set, else
  * <BRAINSTORM_BASE_DIR, default /var/lib/brainstorm>/tapestry-lmdb, on the data volume of every instance. The path
  * is read when the store opens, never when this module loads. At its first open with no TAPESTRY_LMDB_PATH, the
- * store takes in the legacy $HOME/.tapestry/lmdb (Decision 2).
+ * store takes in the legacy store, $HOME/.tapestry/lmdb or where TAPESTRY_LMDB_LEGACY_PATH says (Decision 2).
  *
  * Usage:
  *   const store = require('../lib/tapestry-store');
@@ -33,8 +33,8 @@
 const { open } = require('lmdb');
 const fs = require('fs');
 const path = require('path');
+const { dataDir } = require('./instance-paths');
 
-const DEFAULT_BASE_DIR = '/var/lib/brainstorm';
 const STORE_FOLDER = 'tapestry-lmdb';
 /** The store's open options: the store, the legacy store and every copy open with them. */
 const OPTIONS = Object.freeze({
@@ -49,11 +49,16 @@ let _openedAt = null;
 /** Where the store is: TAPESTRY_LMDB_PATH, else <BRAINSTORM_BASE_DIR>/tapestry-lmdb (Decision 1, Amendment 1). */
 function storePath() {
   if (process.env.TAPESTRY_LMDB_PATH) return process.env.TAPESTRY_LMDB_PATH;
-  return path.join(process.env.BRAINSTORM_BASE_DIR || DEFAULT_BASE_DIR, STORE_FOLDER);
+  return path.join(dataDir(), STORE_FOLDER);
 }
 
-/** Where the store was before ADR 0003: $HOME/.tapestry/lmdb, /root when HOME is unset. */
+/**
+ * Where the store was before ADR 0003: TAPESTRY_LMDB_LEGACY_PATH when set (ADR graph-operations-first-slice/0068
+ * Decision 6, so a throwaway instance never takes in or moves a developer's own), else $HOME/.tapestry/lmdb, /root when
+ * HOME is unset.
+ */
 function legacyPath() {
+  if (process.env.TAPESTRY_LMDB_LEGACY_PATH) return process.env.TAPESTRY_LMDB_LEGACY_PATH;
   return path.join(process.env.HOME || '/root', '.tapestry', 'lmdb');
 }
 

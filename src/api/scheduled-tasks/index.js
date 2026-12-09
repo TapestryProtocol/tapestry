@@ -7,7 +7,7 @@
  * 24h), each with independent args and an independent Job Scheduler keyed
  * `sched:${entry.id}`.
  *
- * The persisted config at /var/lib/brainstorm/scheduled-tasks.json is the
+ * The persisted config at <data folder>/scheduled-tasks.json is the
  * SOURCE OF TRUTH; BullMQ Job Schedulers in Redis are the EXECUTION layer.
  * This module owns the operator-facing CRUD + reconcile-on-boot; the
  * scheduler.js module owns the BullMQ Job Scheduler interaction.
@@ -25,13 +25,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const brainstormConfig = require('../../utils/brainstormConfig');
+const { dataPath, logDir } = require('../../lib/instance-paths');
 const { migrateConfigIfNeeded } = require('./migration');
 const { validateEntry } = require('./validation');
 
-// Env-overridable for tests (mirror of settings.js's TAPESTRY_SETTINGS_PATH).
+// Env-overridable for tests (mirror of settings.js's TAPESTRY_SETTINGS_PATH), read when this module loads; its default
+// is under the data folder (ADR graph-operations-first-slice/0068 Decision 3).
 const CONFIG_PATH = process.env.SCHEDULED_TASKS_CONFIG_PATH
-  || '/var/lib/brainstorm/scheduled-tasks.json';
-const EVENTS_PATH = '/var/log/brainstorm/taskQueue/events.jsonl';
+  || dataPath('scheduled-tasks.json');
+// The task queue's events log, read each time it is used (ADR 0068 Decision 4).
+const eventsPath = () => path.join(logDir(), 'taskQueue', 'events.jsonl');
 
 // ADR tag-stack-merge-hardening/0001 (AC-7): a fresh deployment ships these
 // schedule entries, DISABLED. Matches every other scheduled task's default
@@ -231,8 +234,9 @@ function groupEventsIntoSessions(taskName, lines) {
 
 function getRecentRuns(taskName, maxRuns = 5) {
   try {
-    if (!fs.existsSync(EVENTS_PATH)) return [];
-    const lines = fs.readFileSync(EVENTS_PATH, 'utf8').trim().split('\n').filter(Boolean);
+    const events = eventsPath();
+    if (!fs.existsSync(events)) return [];
+    const lines = fs.readFileSync(events, 'utf8').trim().split('\n').filter(Boolean);
     return groupEventsIntoSessions(taskName, lines).slice(0, maxRuns);
   } catch (e) {
     console.error('[scheduled-tasks] Error reading history:', e.message);
@@ -594,4 +598,5 @@ module.exports = {
   getRecentRuns,
   groupEventsIntoSessions,
   filterSchedulableTasks,
+  eventsPath,
 };

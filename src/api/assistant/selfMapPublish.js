@@ -79,12 +79,11 @@ const UNCHANGED = {
 /** A relay the server would not connect to: its row (ADR assistant-outbox-relays/0003 Amendment 1). */
 const NOT_SENT = { status: 'not-sent', reason: 'not a public address' };
 
-// nostr-tools, lazily and resiliently, as the Duty Menu publish loads it.
+// nostr-tools, lazily, by name, as the Duty Menu publish loads it.
 let _nt = null;
 function getNostrTools() {
   if (!_nt) {
-    try { _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools'); }
-    catch { _nt = require('nostr-tools'); }
+    _nt = require('nostr-tools');
   }
   return _nt;
 }

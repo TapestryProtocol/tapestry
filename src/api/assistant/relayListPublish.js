@@ -64,12 +64,11 @@ const WORDS = {
   failed: "Could not publish your Assistant's relay list",
 };
 
-// nostr-tools, lazily and resiliently, as src/api/assistant/identificationTaggings.js loads it.
+// nostr-tools, lazily, by name, as src/api/assistant/identificationTaggings.js loads it.
 let _nt = null;
 function getNostrTools() {
   if (!_nt) {
-    try { _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools'); }
-    catch { _nt = require('nostr-tools'); }
+    _nt = require('nostr-tools');
   }
   return _nt;
 }

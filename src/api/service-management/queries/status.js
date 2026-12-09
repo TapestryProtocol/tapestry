@@ -6,10 +6,11 @@
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { dataPath } = require('../../../lib/instance-paths');
 
 class ServiceStatusChecker {
     constructor() {
-        this.metricsFile = '/var/lib/brainstorm/monitoring/neo4j_metrics.json';
+        this.metricsFile = dataPath('monitoring', 'neo4j_metrics.json');
         this.logDir = process.env.BRAINSTORM_LOG_DIR || '/var/log/brainstorm';
     }
 

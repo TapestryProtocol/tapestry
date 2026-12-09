@@ -7,6 +7,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const { dataPath } = require('../../../../lib/instance-paths');
 const { getConfigFromFile } = require('../../../../utils/config');
 const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../../../publish-policy');
 
@@ -141,7 +142,7 @@ function handlePublishKind10040(req, res) {
         }
         
         // Define data directories
-        const dataDir = '/var/lib/brainstorm/data';
+        const dataDir = dataPath('data');
         const publishedDir = path.join(dataDir, 'published');
         
         // Create directories if they don't exist

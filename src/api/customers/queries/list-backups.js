@@ -8,9 +8,10 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { dataPath } = require('../../../lib/instance-paths');
 
 function defaultBackupBaseDir() {
-  const base = '/var/lib/brainstorm/backups';
+  const base = dataPath('backups');
   try {
     if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true });
     return base;

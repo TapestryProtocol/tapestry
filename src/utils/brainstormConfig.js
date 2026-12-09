@@ -6,22 +6,23 @@
  * Provides cross-platform access to Brainstorm configuration variables
  * for both Node.js and bash environments.
  * 
- * This module reads /etc/brainstorm.conf and provides consistent
+ * This module reads the conf (BRAINSTORM_CONF_PATH, else /etc/brainstorm.conf) and provides consistent
  * environment variable expansion for script paths in taskRegistry.json
  */
 
 const fs = require('fs');
 const path = require('path');
+const { confPath, dataDir, logDir } = require('../lib/instance-paths');
 
 class BrainstormConfig {
     constructor() {
-        this.configPath = '/etc/brainstorm.conf';
+        this.configPath = confPath();
         this.variables = {};
         this.loadConfig();
     }
 
     /**
-     * Load configuration from /etc/brainstorm.conf
+     * Load configuration from the conf
      */
     loadConfig() {
         try {
@@ -87,7 +88,8 @@ class BrainstormConfig {
     }
 
     /**
-     * Load fallback configuration for development/testing
+     * Load fallback configuration for development/testing. The data and log folders are the environment's, else the
+     * container's (ADR graph-operations-first-slice/0068 Decision 4).
      */
     loadFallbackConfig() {
         const baseDir = process.env.BRAINSTORM_MODULE_BASE_DIR || '/usr/local/lib/node_modules/brainstorm/';
@@ -98,8 +100,8 @@ class BrainstormConfig {
             BRAINSTORM_MODULE_ALGOS_DIR: path.join(baseDir, 'src/algos'),
             BRAINSTORM_MODULE_MANAGE_DIR: path.join(baseDir, 'src/manage'),
             BRAINSTORM_MODULE_PIPELINE_DIR: path.join(baseDir, 'src/pipeline'),
-            BRAINSTORM_LOG_DIR: '/var/log/brainstorm',
-            BRAINSTORM_BASE_DIR: '/var/lib/brainstorm'
+            BRAINSTORM_LOG_DIR: logDir(),
+            BRAINSTORM_BASE_DIR: dataDir()
         };
     }
 

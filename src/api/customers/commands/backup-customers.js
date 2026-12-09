@@ -9,13 +9,14 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { dataPath } = require('../../../lib/instance-paths');
 const archiver = require('archiver');
 const CustomerManager = require('../../../utils/customerManager.js');
 const { getCustomerRelayKeys } = require('../../../utils/customerRelayKeys.js');
 
 function defaultBackupBaseDir() {
   // Prefer a system directory owned by the service
-  const base = '/var/lib/brainstorm/backups';
+  const base = dataPath('backups');
   try {
     if (!fs.existsSync(base)) fs.mkdirSync(base, { recursive: true });
     return base;
@@ -96,7 +97,7 @@ async function handleBackupCustomers(req, res) {
       };
 
       if (includeSecureKeys) {
-        const secureKeysPath = '/var/lib/brainstorm/secure-keys';
+        const secureKeysPath = dataPath('secure-keys');
         try {
           if (fs.existsSync(secureKeysPath)) {
             const keyFiles = fs.readdirSync(secureKeysPath);

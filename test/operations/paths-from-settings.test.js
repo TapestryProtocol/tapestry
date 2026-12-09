@@ -368,7 +368,8 @@ const SERVER_FILES = ['src/pipeline/tagging-edges/state.js', 'src/manage/taskQue
 const QUOTED = /(['"`])[^'"`\n]*\/var\/lib\/brainstorm/;
 
 test('PS4: no file in the server\'s folders holds /var/lib/brainstorm between quotes or backticks, but the three left, which hold it as before', () => {
-  const files = [...SERVER_DIRS.flatMap(jsUnder), ...SERVER_FILES];
+  // instance-paths.js holds the default itself (AC2), so it is the one file that may.
+  const files = [...SERVER_DIRS.flatMap(jsUnder), ...SERVER_FILES].filter((f) => f !== 'src/lib/instance-paths.js');
   const holding = files.filter((f) => QUOTED.test(codeLines(read(f)))).sort();
   assert(show(holding) === show(LEFT), `only ${show(LEFT)} hold the data folder in a string (AC3, ADR Decision 3); these do: ${show(holding)}`);
 });
@@ -438,7 +439,8 @@ test('PS7: lib/config.js and brainstormConfig.js read the conf BRAINSTORM_CONF_P
   mustHaveModule();
   const t = tmp('paths-ps7-');
   const conf = path.join(t, 'brainstorm.conf');
-  fs.writeFileSync(conf, ['export NEO4J_USER="ps7-user"', 'export PS7_ONLY_HERE="from-the-conf"', ''].join(NL));
+  // lib/config.js reads `export` lines; brainstormConfig.js reads bare ones (its parser has never taken `export `).
+  fs.writeFileSync(conf, ['export NEO4J_USER="ps7-user"', 'PS7_ONLY_HERE="from-the-conf"', ''].join(NL));
   const READ = [
     evalStep('lib', "const c = ctx.require('lib/config.js'); return { user: c.loadConfig().neo4j.user, viaBash: c.getConfigValue('PS7_ONLY_HERE') };"),
     evalStep('bc', "const b = ctx.require('src/utils/brainstormConfig'); return { key: b.get('PS7_ONLY_HERE') || null, base: b.get('BRAINSTORM_BASE_DIR'), log: b.get('BRAINSTORM_LOG_DIR') };"),
@@ -466,7 +468,9 @@ test('PS8: a router save writes its config where BRAINSTORM_ROUTER_CONFIG_PATH s
   const cfg = path.join(t, 'router.config');
   const data = path.join(t, 'data');
   fs.mkdirSync(data);
-  const c = child(['routerSave'], { env: { BRAINSTORM_ROUTER_CONFIG_PATH: cfg, BRAINSTORM_BASE_DIR: data } });
+  const conf = path.join(t, 'brainstorm.conf');
+  fs.writeFileSync(conf, '');
+  const c = child(['routerSave'], { env: { BRAINSTORM_ROUTER_CONFIG_PATH: cfg, BRAINSTORM_BASE_DIR: data, BRAINSTORM_CONF_PATH: conf } });
   const r = c.ok('routerSave');
   assert(fs.existsSync(cfg) && /test/.test(fs.readFileSync(cfg, 'utf8')), `the router's config is written at ${cfg}; the save answered ${show(r.saved)}`);
   assert(fs.existsSync(path.join(data, 'router-state.json')), `the router's state is written at ${data}/router-state.json`);
@@ -574,12 +578,12 @@ function routeWalkCount() {
 test('PS12: from a checkout, with no mapping of the install path, the four modules load and register(app) registers every route routeWalk.js finds', () => {
   const dir = tmp('paths-ps12-');
   fs.writeFileSync(path.join(dir, 'brainstorm.conf'), '');
-  const c = child(['load', 'walk'], {
+  const FOUR = evalStep('four', `for (const rel of ['src/api/profiles/fetchProfiles.js', 'src/api/reactions/fetchReactions.js', 'src/api/concept/sharingState.js', 'src/api/concept/sharedByMe.js']) ctx.require(rel); return 4;`);
+  const c = child(['walk', FOUR], {
     env: { TAPESTRY_SETTINGS_PATH: path.join(dir, 'settings.json'), BRAINSTORM_BASE_DIR: dir, BRAINSTORM_CONF_PATH: path.join(dir, 'brainstorm.conf') },
     block: false,
   });
-  const load = c.ok('load');
-  assert(load.loaded.length === 4, `the four modules that died at boot load; loaded ${show(load.loaded)}`);
+  assert(c.ok('four') === 4, 'the four modules that died at boot load');
   const walked = c.ok('walk');
   assert(!walked.registerError, `register(app) finished; it threw ${walked.registerError}`);
   const want = routeWalkCount();
@@ -640,12 +644,11 @@ test('PS13: with the six settings in one temp folder, the load, the assistant\'s
   assert(install.length === 0, `no module asks for the install path; asked: ${show([...new Set(install)])}`);
   const outside = [...new Set(c.records.filter((x) => x.write && !under(x.path, t)).map((x) => `${x.op} ${x.path}`))];
   assert(outside.length === 0, `every file written is in ${t}; written elsewhere: ${show(outside)}`);
-  const want = {
-    settingsSave: path.join(data, 'settings.json'), storeOpen: path.join(data, 'tapestry-lmdb'), avatarStore: path.join(data, 'generated'),
-  };
+  const want = { settingsSave: path.join(data, 'settings.json'), storeOpen: path.join(data, 'tapestry-lmdb') };
   assert(c.results.settingsSave === want.settingsSave, `settings are saved at ${want.settingsSave}; got ${show(c.results.settingsSave)}`);
   assert(c.results.storeOpen === want.storeOpen, `the store opens at ${want.storeOpen}; got ${show(c.results.storeOpen)}`);
-  assert(String(c.results.avatarStore).startsWith(`${want.avatarStore}/`), `the avatar is stored under ${want.avatarStore}; got ${show(c.results.avatarStore)}`);
+  const avatar = c.records.filter((x) => x.step === 'avatarStore' && x.op === 'writeFile').map((x) => x.path);
+  assert(avatar.length === 1 && avatar[0].startsWith(`${path.join(data, 'generated')}/`), `the avatar is stored under the data folder's generated/; written: ${show(avatar)}`);
   assert(fs.existsSync(path.join(env.BRAINSTORM_LOG_DIR, 'taskQueue', 'events.jsonl')), 'the structured event is written under BRAINSTORM_LOG_DIR');
   assert(fs.existsSync(path.join(data, 'user-prefs', `${OWNER}.json`)), 'the user preferences are saved under the data folder');
 });

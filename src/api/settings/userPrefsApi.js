@@ -4,19 +4,21 @@
  * GET  /api/user-prefs   — read current user's preferences (requires auth)
  * PUT  /api/user-prefs   — save current user's preferences (requires auth)
  *
- * Stored as JSON files under /var/lib/brainstorm/user-prefs/<pubkey>.json
+ * Stored as JSON files under <data folder>/user-prefs/<pubkey>.json (/var/lib/brainstorm in the container)
  * on the persistent tapestry-data volume.
  */
 
 const fs = require('fs');
 const path = require('path');
+const { dataPath } = require('../../lib/instance-paths');
 
-const PREFS_DIR = '/var/lib/brainstorm/user-prefs';
+const prefsDir = () => dataPath('user-prefs');
 
 // Ensure the directory exists
 function ensureDir() {
-  if (!fs.existsSync(PREFS_DIR)) {
-    fs.mkdirSync(PREFS_DIR, { recursive: true });
+  const dir = prefsDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
 }
 
@@ -24,7 +26,7 @@ function prefsPath(pubkey) {
   // Sanitize: only hex chars allowed
   const clean = pubkey.replace(/[^0-9a-f]/gi, '');
   if (clean.length !== 64) return null;
-  return path.join(PREFS_DIR, `${clean}.json`);
+  return path.join(prefsDir(), `${clean}.json`);
 }
 
 function handleGetUserPrefs(req, res) {

@@ -15,6 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { dataPath } = require('../../../lib/instance-paths');
 
 const KEY_FILE = 'tapestry-assistant.json';
 const MASTER_FILE = '.master-key';
@@ -26,7 +27,7 @@ const ACCOUNT = 'tapestry-assistant';
 const OWNER_KEY_ACCOUNT = 'owner-assistant';
 const OWNER_KEY_MEMBER = `identity/${OWNER_KEY_ACCOUNT}.json`;
 
-function keysDir() { return process.env.TAPESTRY_SECURE_KEYS_DIR || '/var/lib/brainstorm/secure-keys'; }
+function keysDir() { return process.env.TAPESTRY_SECURE_KEYS_DIR || dataPath('secure-keys'); }
 function confPath() { return process.env.BRAINSTORM_CONF_PATH || '/etc/brainstorm.conf'; }
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -268,9 +269,11 @@ async function restoreOwnerAssistant(folder, source, { safetyId } = {}) {
 }
 
 /**
- * Only real pubkeys. The conf reader returns an empty quoted value, BRAINSTORM_ADMIN_PUBKEYS="", as the two characters
- * "" (src/utils/config.js), so a fresh instance's admin list would otherwise be [""] — and a restore would write that
- * into another instance's settings, where it would override that instance's own admins (found by the live check).
+ * Only real pubkeys. The conf reader once returned an empty quoted value, BRAINSTORM_ADMIN_PUBKEYS="", as the two
+ * characters "" (it reads as unset since ADR graph-operations-first-slice/0068 Decision 8), and the admin routes once
+ * saved such entries beside real keys, so a settings.json saved before may still hold one. Without this filter a
+ * restore would write it into another instance's settings, where it would override that instance's own admins (found
+ * by the live check).
  */
 const realPubkeys = (list) => [...new Set((list || []).map((p) => String(p).trim().toLowerCase()).filter((p) => HEX64.test(p)))];
 

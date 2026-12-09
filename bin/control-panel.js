@@ -10,13 +10,11 @@
 // Load secure storage environment variables first
 const fs = require('fs');
 const path = require('path');
+const { dataPath, secureStorageEnvFiles } = require('../src/lib/instance-paths');
 
-// Try multiple possible locations for the secure storage config
-const configPaths = [
-    '/etc/brainstorm/secure-storage.env',
-    path.join(process.env.HOME || '/root', '.brainstorm/secure-storage.env'),
-    path.join(__dirname, '../config/secure-storage.env')
-];
+// The places the secure storage config may be, the first found loaded: the one BRAINSTORM_SECURE_STORAGE_ENV names,
+// else /etc/brainstorm, $HOME/.brainstorm and the checkout's config/ (ADR graph-operations-first-slice/0068 Decision 6).
+const configPaths = secureStorageEnvFiles();
 
 let configLoaded = false;
 for (const configPath of configPaths) {
@@ -156,9 +154,11 @@ app.use('/legacy', express.static(path.join(__dirname, '../public')));
 // This is the only directory that is BOTH persisted (the tapestry-data volume at
 // /var/lib/brainstorm, docker-compose.yml) and web-served — a published kind 0
 // names a URL here, so it must survive redeploys and be fetchable without auth.
+// It is <data folder>/generated, the folder read once here, at start (ADR
+// graph-operations-first-slice/0068 Decision 3).
 // Only the owner-gated upload writes here, under server-generated content-hash
 // filenames, so a caller cannot choose a path. No directory index.
-app.use('/generated', express.static('/var/lib/brainstorm/generated', {
+app.use('/generated', express.static(dataPath('generated'), {
     index: false,
     fallthrough: true,
     maxAge: '7d',
