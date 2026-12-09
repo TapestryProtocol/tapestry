@@ -91,14 +91,22 @@ const E = require('../../helpers/cypherEngine');
 const { ROOT, assert, show, TA, HANDLE } = S;
 const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
 
-/** The test TA goes in TA_PUBKEY only while the suite runs, and back out as the suite found it. */
+/**
+ * The test TA goes in TA_PUBKEY only while the suite runs, and back out as the suite found it. The LMDB store's get
+ * throws while the suite runs, unless a test puts its own over it: this process sets no TAPESTRY_LMDB_PATH, so a read of
+ * the real store would open the home folder's.
+ */
 async function run(...args) {
   const hadTa = Object.prototype.hasOwnProperty.call(process.env, 'TA_PUBKEY');
   const savedTa = process.env.TA_PUBKEY;
+  const store = require(path.join(ROOT, 'src/lib/tapestry-store'));
+  const get = store.get;
   process.env.TA_PUBKEY = TA;
+  store.get = () => { throw new Error('the LMDB store was read: stub the store in this test'); };
   try {
     return await runSuite(...args);
   } finally {
+    store.get = get;
     if (hadTa) process.env.TA_PUBKEY = savedTa;
     else delete process.env.TA_PUBKEY;
   }
