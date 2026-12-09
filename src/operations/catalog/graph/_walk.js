@@ -65,6 +65,7 @@ function pageOf(T, opts, limit) {
        LIMIT ${limit}`;
 }
 
+// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
 /** countOf, run with `params` ($key and trustParams) → { seen, kept }. */
@@ -73,7 +74,6 @@ async function countElements(read, T, opts, params) {
   return { seen: rows.length ? asCount(rows[0].seen) : 0, kept: rows.length ? asCount(rows[0].kept) : 0 };
 }
 
-// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
 /**
  * The concepts whose class threads reach each of `keys`, with each header's name → Map(key → [{ tapestryKey, name }]),
  * each list by name (a header with none last), then by tapestryKey. graph search's S2, moved here unchanged (ADR

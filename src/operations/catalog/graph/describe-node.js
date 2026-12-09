@@ -40,13 +40,17 @@ const MAX_DID = 20;
 const MAX_SENT_TO = 50;
 const MAX_SENT_IDS = 20;
 const MAX_TAG_OF = 10;
+// What one item holds (review finding 2): a tag value or a section's name past MAX_VALUE characters is cut, saying so;
+// a firmware record past MAX_RECORD characters isn't answered, and is reported.
+const MAX_VALUE = 2000;
+const MAX_RECORD = 10000;
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const count = (n) => Number(n).toLocaleString('en-US');
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const text = (x) => (typeof x === 'string' && x ? x : null);
 const num = (x) => (x === null || x === undefined || x === '' || !Number.isFinite(Number(x)) ? null : Number(x));
-const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
+const { asCount } = require('./_walk');
 const sizeOf = (x) => JSON.stringify(x === undefined ? null : x).length;
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node given as a tapestryKey that names no node of this graph, or names a change entry, which graph history reads; the refusal names node' });
@@ -55,22 +59,24 @@ const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A
 function roles() {
   const K = require('./_concepts');
   const { SCHEMA, PRIMARY, PROPERTIES, TREE, CORE, GRAPH } = K.rel();
-  return { [SCHEMA]: 'schema', [PRIMARY]: 'primary-property', [PROPERTIES]: 'properties-set', [TREE]: 'property-tree-graph', [CORE]: 'core-graph', [GRAPH]: 'concept-graph' };
+  // The names of _concepts.js's ROLES, which graph describe-concept answers the same nodes under (review finding 7).
+  return { [SCHEMA]: 'jsonSchema', [PRIMARY]: 'primaryProperty', [PROPERTIES]: 'properties', [TREE]: 'propertyTreeGraph', [CORE]: 'coreNodesGraph', [GRAPH]: 'conceptGraph' };
 }
-const PART_AS = ['header', 'superset', 'set', 'property', 'schema', 'primary-property', 'properties-set', 'property-tree-graph', 'core-graph', 'concept-graph'];
+const PART_AS = ['conceptHeader', 'superset', 'set', 'property', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph'];
 const ORIGINS = ['person', 'placeholder', 'firmware', 'imported', 'tag', 'made-here'];
 
 /** The reports, each { code, message } in the answer's problems: what is wrong with the node, or worth knowing before a write. */
 const PROBLEMS = Object.freeze({
   'unreadable-json': "its JSON can't be read: json tags that differ, one that doesn't parse, an LMDB entry that is missing, JSON that isn't an object, or sections kept beside it (tapestryOwnSections) that aren't JSON of an object; fields.json is null and fields.problem says which",
   'json-too-large': `its JSON is over ${count(MAX_JSON)} characters: fields.json is null, and fields.sections gives each top-level section with its size`,
-  'no-concept': "no concept but word reaches it, and it is no part of a concept's structure: the rule node-has-a-concept would name it",
+  'no-concept': "no concept but word (or graphContext) reaches it: the rule node-has-a-concept names it; a node in a concept's structure is judged the same way",
   'not-counted': "the point of view doesn't count its author; it is described all the same",
-  'person-node': 'a NostrUser: it stands for a person, and no operation changes it',
-  'placeholder-node': "a NostrEvent with no created_at: the import made it for an event this graph doesn't hold",
+  'person-node': "a NostrUser: it stands for a person; its name and its own JSON stay as the import made them, and this instance's sections can be kept beside it",
+  'placeholder-node': "a NostrEvent with no created_at: the import made it for an event this graph doesn't hold; its name and its own JSON stay as the import made them until that event is imported, and this instance's sections can be kept beside it",
   'tag-node': 'a tag (NostrEventTag), part of a letter: the report names the node it is a tag of',
   'tangled-tree': "a property node in more than one concept's property tree, where a property node is one concept's",
   'no-letter': "the instance's own node with no event yet: provenance.letter is null, and export nostr signs its first",
+  'record-too-large': `the firmware record it carries (cameFrom or installed) is over ${count(MAX_RECORD)} characters, or isn't JSON of an object: that part of provenance is null`,
 });
 
 const FACTS = R.NODE;
@@ -131,7 +137,7 @@ module.exports = {
               type: 'array',
               nullable: true,
               description: `For JSON too large to answer, each top-level section with its size in characters, by name, up to ${MAX_SECTIONS}; null otherwise`,
-              items: { type: 'object', required: ['section', 'size'], properties: { section: { type: 'string' }, size: { type: 'integer', minimum: 0 } } },
+              items: { type: 'object', required: ['section', 'size', 'cut'], properties: { section: { type: 'string', description: `Its key, up to ${count(MAX_VALUE)} characters` }, size: { type: 'integer', minimum: 0 }, cut: { type: 'boolean', description: 'Whether its key was cut' } } },
             },
             sectionsMore: { type: 'boolean', description: 'Whether there are more sections than are listed' },
           },
@@ -141,11 +147,12 @@ module.exports = {
           description: `Its tags other than json, by type, then by their values, up to ${MAX_TAGS}`,
           items: {
             type: 'object',
-            required: ['tapestryKey', 'type', 'values'],
+            required: ['tapestryKey', 'type', 'values', 'cut'],
             properties: {
               tapestryKey: { type: 'string', nullable: true, description: "The tag node's tapestryKey" },
-              type: { type: 'string', description: 'Its type: the first entry of the tag' },
-              values: { type: 'array', items: { type: 'string', nullable: true }, description: 'Its values: the rest of the tag, up to four after the first, the trailing ones it lacks left off' },
+              type: { type: 'string', description: `Its type: the first entry of the tag, up to ${count(MAX_VALUE)} characters` },
+              values: { type: 'array', items: { type: 'string', nullable: true }, description: `Its values: the rest of the tag, up to four after the first, the trailing ones it lacks left off; each up to ${count(MAX_VALUE)} characters` },
+              cut: { type: 'boolean', description: 'Whether its type or a value was cut: graph list-relationships of the node, type HAS_TAG, names the tag node, whose values it gives whole' },
             },
           },
         },
@@ -172,7 +179,7 @@ module.exports = {
           properties: {
             byType: {
               type: 'array',
-              description: `Every relationship of the node counted by type and direction, tags and other authors' included, whatever the point of view: the outgoing types first, then the incoming, each by type, up to ${MAX_TYPES} each way`,
+              description: `Every relationship of the node counted by type and direction, tags and other authors' included, whatever the point of view, and those to or from a change entry or a node with no tapestryKey, which graph list-relationships never lists: the outgoing types first, then the incoming, each by type, up to ${MAX_TYPES} each way`,
               items: { type: 'object', required: ['type', 'direction', 'count'], properties: { type: { type: 'string' }, direction: { type: 'string', enum: ['out', 'in'] }, count: { type: 'integer', minimum: 1 } } },
             },
             byTypeMore: { type: 'boolean', description: 'Whether it has more types, either way, than are listed: graph list-relationships with a type lists that type' },
@@ -192,21 +199,21 @@ module.exports = {
           properties: {
             author: { type: 'string', nullable: true, description: "Its author's hex pubkey; null when it records none" },
             own: { type: 'boolean', description: "Whether it is the instance's own" },
-            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word: person (a NostrUser), placeholder, firmware (one of firmware's own nodes), imported (a NostrEvent, which the nostr import brought in), tag (part of a letter), made-here (anything else)" },
+            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word, from its labels and address: person (a NostrUser), placeholder, firmware (one of firmware's own nodes), imported (any other NostrEvent: it holds an event that came in as one, from the nostr import, or by a node made here being adopted when an event at its address came in; the label alone doesn't say which, and own, letter and sent say whose it is and whether this instance signed and sent it), tag (part of a letter), made-here (anything else)" },
             letter: {
               type: 'object',
               nullable: true,
               required: ['id', 'kind', 'created_at', 'address'],
-              description: 'The event it holds; null when it holds none',
+              description: "The event it holds; null when it holds none, or when its id isn't text",
               properties: { id: { type: 'string' }, kind: { type: 'integer', nullable: true }, created_at: { type: 'integer', nullable: true }, address: { type: 'string', nullable: true } },
             },
-            cameFrom: { type: 'object', nullable: true, description: "For a node lifecycle seed-firmware installed, the firmware file it came from; null for others" },
-            installed: { type: 'object', nullable: true, description: 'For a node lifecycle seed-firmware installed, what it installed: its digest and parts; null for others' },
+            cameFrom: { type: 'object', nullable: true, description: `For a node lifecycle seed-firmware installed, the firmware file it came from; null for others, and when it is over ${count(MAX_RECORD)} characters or isn't JSON of an object (record-too-large)` },
+            installed: { type: 'object', nullable: true, description: `For a node lifecycle seed-firmware installed, what it installed: its digest and parts; null for others, and as cameFrom when it can't be answered` },
             sent: {
               type: 'object',
               nullable: true,
               required: ['to', 'toMore', 'ids', 'idsMore'],
-              description: 'Where export nostr sent its letters; null when it never sent one',
+              description: "Where export nostr sent its letters, from the node's sentTo and sentIds; null when it holds neither. A letter no relay took leaves its id with to empty",
               properties: {
                 to: { type: 'array', items: { type: 'string' }, description: `The relays that hold its current letter: own (this instance's relay), then each by URL, up to ${MAX_SENT_TO}` },
                 toMore: { type: 'boolean' },
@@ -266,6 +273,8 @@ module.exports = {
   MAX_SENT_TO,
   MAX_SENT_IDS,
   MAX_TAG_OF,
+  MAX_VALUE,
+  MAX_RECORD,
 
   async run(inputs) {
     const D = module.exports;
@@ -318,7 +327,7 @@ async function describe(read, key, pov, D) {
   const concepts = await conceptsPart(read, key, D);
   const partOf = await partOfPart(read, key, kind, facts, label, report, D);
   const relationships = await relationshipsPart(read, key, pov, D);
-  const provenance = await provenancePart(read, key, row, facts, five, firmware, tag, D);
+  const provenance = await provenancePart(read, key, row, facts, five, firmware, tag, label, report, D);
 
   // The reports of the node itself, after those of its parts.
   if (tag) {
@@ -331,12 +340,12 @@ async function describe(read, key, pov, D) {
     report('tag-node', owners.length
       ? `${label} is a tag (NostrEventTag), part of the letter of ${named.join(', ')}${more}. A tag records no author and is no element of any concept; graph describe-node of that node gives its tags.`
       : `${label} is a tag (NostrEventTag) that no node has (no HAS_TAG runs to it). A tag records no author and is no element of any concept.`);
-  } else if (!concepts.counted && !partOf.list.length) {
-    report('no-concept', `${label} is an element of no concept but word: no other concept's class thread reaches it, and it is no part of a concept's structure. The rule node-has-a-concept would name it; graph add-to-concept gives it one.`);
+  } else if (!concepts.counted) {
+    report('no-concept', `${label} is an element of no concept but word: no other concept's class thread reaches it. The rule node-has-a-concept names it; graph add-to-concept gives it one.`);
   }
   if (!counts) report('not-counted', `${label}'s author, ${facts.author}, isn't counted from the ${pov.name === 'owner' ? "owner's" : pov.name} point of view: the web of trust scores it at or below the cutoff, or not at all. It is described all the same; reads from this point of view leave it out.`);
-  if (facts.person) report('person-node', `${label} is a NostrUser: it stands for a person, as the web of trust reads one, and no operation changes it.`);
-  if (facts.placeholder) report('placeholder-node', `${label} is a placeholder: a NostrEvent with no created_at, which the import made for an event this graph doesn't hold. Importing that event fills it in.`);
+  if (facts.person) report('person-node', `${label} is a NostrUser: it stands for a person, as the web of trust reads one. Its name and its own JSON stay as the import made them; this instance's sections can be kept beside it (graph add-to-concept, graph update-node).`);
+  if (facts.placeholder) report('placeholder-node', `${label} is a placeholder: a NostrEvent with no created_at, which the import made for an event this graph doesn't hold. Its name and its own JSON stay as the import made them until that event is imported, which fills it in; this instance's sections can be kept beside it (graph add-to-concept, graph update-node).`);
   if (facts.own && !facts.hasLetter && !facts.person && !facts.placeholder && !tag) report('no-letter', `${label} is the instance's own and holds no event yet: provenance.letter is null. export nostr signs its first letter.`);
 
   return {
@@ -376,7 +385,12 @@ async function fieldsPart(read, key, facts, label, report, D) {
   const got = M.jsonRead(row, tags, kept, { letter: true });
   const offloaded = got.jsonTags.some((x) => typeof x.value === 'string' && x.value.startsWith('lmdb:'));
   const others = tags.filter((x) => x.type !== 'json')
-    .map((x) => ({ tapestryKey: text(x.key), type: String(x.type), values: (x.values || [x.value]).map((v) => (v === null || v === undefined ? null : String(v))) }))
+    .map((x) => {
+      const type = String(x.type);
+      const values = (x.values || [x.value]).map((v) => (v === null || v === undefined ? null : String(v)));
+      const cut = type.length > D.MAX_VALUE || values.some((v) => v !== null && v.length > D.MAX_VALUE);
+      return { tapestryKey: text(x.key), type: type.slice(0, D.MAX_VALUE), values: values.map((v) => (v === null ? null : v.slice(0, D.MAX_VALUE))), cut };
+    })
     .sort((a, b) => byKey(a.type, b.type) || byKey(JSON.stringify(a.values), JSON.stringify(b.values)) || byKey(a.tapestryKey || '', b.tapestryKey || ''));
   const listed = { list: others.slice(0, D.MAX_TAGS), more: others.length > D.MAX_TAGS };
   const out = { keptIn: kept, json: null, letter: null, ownSections: null, cached: got.cached, offloaded, problem: null, sections: null, sectionsMore: false };
@@ -387,7 +401,7 @@ async function fieldsPart(read, key, facts, label, report, D) {
   }
   const size = Math.max(sizeOf(got.view), kept === 'beside' ? sizeOf(got.base) : 0);
   if (size > D.MAX_JSON) {
-    const sections = Object.keys(got.view).sort(byKey).map((section) => ({ section, size: sizeOf(got.view[section]) }));
+    const sections = Object.keys(got.view).sort(byKey).map((section) => ({ section: section.slice(0, D.MAX_VALUE), size: sizeOf(got.view[section]), cut: section.length > D.MAX_VALUE }));
     out.problem = `${label}'s JSON is ${count(size)} characters, over the ${count(D.MAX_JSON)} a describe answers`;
     out.sections = sections.slice(0, D.MAX_SECTIONS);
     out.sectionsMore = sections.length > D.MAX_SECTIONS;
@@ -428,7 +442,7 @@ async function partOfPart(read, key, kind, facts, label, report, D) {
   const P = require('./_properties');
   const parts = [];
   let more = false;
-  if (kind === 'concept') parts.push({ concept: key, as: 'header' });
+  if (kind === 'concept') parts.push({ concept: key, as: 'conceptHeader' });
   if (kind === 'superset' || kind === 'set') {
     const reaching = [...new Set((await EL.conceptsReaching(read, key)).map((c) => c.concept))].sort(byKey);
     more = more || reaching.length > D.MAX_PART_OF;
@@ -487,18 +501,22 @@ async function relationshipsPart(read, key, pov, D) {
   return { byType, byTypeMore, out: page.out, in: page.in, more };
 }
 
-/** A record property as the node holds it: an object, or JSON text of one; null otherwise. */
-function recordOf(v) {
-  if (isObject(v)) return v;
-  if (typeof v !== 'string' || !v) return null;
-  try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
+/**
+ * A firmware record property as seed-firmware writes it, JSON text of an object (Neo4j holds no maps) → { value, bad }:
+ * the object, or null; bad when it is there but over MAX_RECORD characters or not JSON of an object. lifecycle/_seed.js
+ * reads the two together and drops both when installed is malformed; this answers each as it is.
+ */
+function recordOf(v, D) {
+  if (v === null || v === undefined) return { value: null, bad: false };
+  if (typeof v !== 'string' || v.length > D.MAX_RECORD) return { value: null, bad: true };
+  try { const o = JSON.parse(v); return isObject(o) ? { value: o, bad: false } : { value: null, bad: true }; } catch { return { value: null, bad: true }; }
 }
 
 /**
  * Where the node came from and where it was sent (Decision 7): DN0's columns, and the newest MAX_CHANGES change entries
  * that name it, read by changes.js's readHistory as graph history reads them, each trimmed to what it did to this node.
  */
-async function provenancePart(read, key, row, facts, five, firmware, tag, D) {
+async function provenancePart(read, key, row, facts, five, firmware, tag, label, report, D) {
   const { readHistory, keysOf } = require('../../changes');
   const origin = facts.person ? 'person' : facts.placeholder ? 'placeholder' : firmware ? 'firmware'
     : facts.labels.includes('NostrEvent') ? 'imported' : tag ? 'tag' : 'made-here';
@@ -520,13 +538,17 @@ async function provenancePart(read, key, row, facts, five, firmware, tag, D) {
     const all = [...did.entries()].map(([change, n]) => ({ change, count: n }));
     return { id: e.id, at: e.at, by: e.by, operation: e.operation, did: all.slice(0, D.MAX_DID), didMore: all.length > D.MAX_DID };
   });
+  const cameFrom = recordOf(row.cameFrom, D);
+  const installed = recordOf(row.installed, D);
+  const bad = [cameFrom.bad && 'cameFrom', installed.bad && 'installed'].filter(Boolean);
+  if (bad.length) report('record-too-large', `${label}'s firmware record (${bad.join(' and ')}) is over ${count(D.MAX_RECORD)} characters, or isn't JSON of an object, so provenance.${bad.join(' and provenance.')} ${bad.length > 1 ? 'are' : 'is'} null. A firmware reinstall writes the record again.`);
   return {
     author: five.author,
     own: five.own,
     origin,
     letter,
-    cameFrom: recordOf(row.cameFrom),
-    installed: recordOf(row.installed),
+    cameFrom: cameFrom.value,
+    installed: installed.value,
     sent,
     changes: { entries, more: history.cursor !== null },
   };

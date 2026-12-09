@@ -21,6 +21,21 @@
  *              is missing
  *   word's header carries a firmware install record, cameFrom and installed
  *
+ * and, for the review of story 66:
+ *   longRef    an element of bot whose json tag is an LMDB reference with a key of 5,000 characters, which the store
+ *              can't take (finding 1)
+ *   twoJson, notObject, badBeside  unreadable-json's other causes: two json tags that differ, JSON that isn't an
+ *              object, and OTHER's letter with sections kept beside that aren't an object
+ *   wordOnly   the assistant's element of word alone
+ *   loop       an eventless node with a MENTIONS to itself, a tag whose value is 2,500 characters, a JSON key of 2,500
+ *              characters, and a firmware record too large (cameFrom) and not an object (installed)
+ *   sharedTag  a tag two nodes (link1 and link2) both have
+ *   twoWired   a property in bot's tree, wired to bot's header and to person's as their core nodes graph; wiredOnly,
+ *              no property, wired to both as their concept graph
+ *   theirs     OTHER's node with no event and no NostrEvent label
+ *   bigLetter  OTHER's letter, with a bot section of 400 characters, and a short one kept beside it
+ *   the placeholder carries an id; hub carries tapestryJsonUpdatedAt
+ *
  * → prepareDescribe's context, with nodes: the keys of these and of the nodes the suites describe (the person hi, oddOne's
  * d tag, bot's JSON schema node and primary property), entries (oddOne's six, newest first) and sent ({ to, ids }).
  */
@@ -116,6 +131,53 @@ async function prepareNodes(label) {
   const person = s.nodes.find((n) => n.labels.includes('NostrUser') && n.props.pubkey === PEERS.hi && typeof n.props.tapestryKey === 'string');
   assert(person, 'the seed holds hi, a NostrUser with a tapestryKey');
   nodes.person = person.props.tapestryKey;
+
+  // For the review of story 66.
+  const longRef = b.element({ holder: botSup, ...bot, name: 'Long Ref' }).node;
+  b.tagsOf(longRef).find((t) => t.props.type === 'json').props.value = `lmdb:${'x'.repeat(5000)}`;
+  nodes.longRef = longRef.props.tapestryKey;
+  const twoJson = b.element({ holder: botSup, ...bot, name: 'Two Json' }).node;
+  b.tag(twoJson, ['json', JSON.stringify({ word: { slug: 'two-json', name: 'Two Json' } })], 9);
+  nodes.twoJson = twoJson.props.tapestryKey;
+  const notObject = b.element({ holder: botSup, ...bot, name: 'Not Object' }).node;
+  b.tagsOf(notObject).find((t) => t.props.type === 'json').props.value = '[1, 2]';
+  nodes.notObject = notObject.props.tapestryKey;
+  const badBeside = b.element({ holder: botSup, ...bot, name: 'Bad Beside', author: OTHER }).node;
+  badBeside.props.tapestryOwnSections = '[1]';
+  nodes.badBeside = badBeside.props.tapestryKey;
+  const wordHeader = node(ctx.c.word);
+  const wordSupRel = s.rels.find((r) => r.from === wordHeader.eid && r.type === 'IS_THE_CONCEPT_FOR');
+  assert(wordSupRel, "the seed holds word's superset");
+  const wordSup = s.nodes.find((n) => n.eid === wordSupRel.to);
+  nodes.wordOnly = b.element({ holder: wordSup, oKey: 'word', conceptUuid: wordHeader.props.uuid, name: 'Word Only' }).node.props.tapestryKey;
+  const loop = b.eventless({ uuid: `39999:${TA}:loop-node`, labels: ['ListItem'], name: 'loop node', tags: [['d', 'loop-node'], ['name', 'loop node'], ['note', 'n'.repeat(2500)], ['json', JSON.stringify({ word: { slug: 'loop-node', name: 'loop node' }, ['k'.repeat(2500)]: { a: 1 } })]] });
+  b.link(loop, 'MENTIONS', loop);
+  loop.props.cameFrom = JSON.stringify({ kind: 'file', pad: 'p'.repeat(10001) });
+  loop.props.installed = '[1]';
+  nodes.loop = loop.props.tapestryKey;
+  const shared = b.add(['NostrEventTag', 'TapestryNode'], { type: 'shared', value: 'both', tapestryKey: b.key() });
+  const [l1, l2] = links.slice(0, 2).map(node);
+  b.link(l1, 'HAS_TAG', shared);
+  b.link(l2, 'HAS_TAG', shared);
+  nodes.sharedTag = shared.props.tapestryKey;
+  nodes.sharedBy = links.slice(0, 2).sort();
+  const twoWired = b.eventless({ uuid: `39999:${TA}:two-wired`, labels: ['ListItem', 'Property'], name: 'two wired', tags: [['d', 'two-wired'], ['name', 'two wired']] });
+  b.link(twoWired, 'IS_A_PROPERTY_OF', ppOf(ctx.c.bot));
+  b.link(twoWired, 'IS_THE_CORE_GRAPH_FOR', node(ctx.c.bot));
+  b.link(twoWired, 'IS_THE_CORE_GRAPH_FOR', node(ctx.c.person));
+  nodes.twoWired = twoWired.props.tapestryKey;
+  const wiredOnly = b.eventless({ uuid: `39999:${TA}:wired-only`, labels: ['ListItem'], name: 'wired only', tags: [['d', 'wired-only'], ['name', 'wired only']] });
+  b.link(wiredOnly, 'IS_THE_CONCEPT_GRAPH_FOR', node(ctx.c.bot));
+  b.link(wiredOnly, 'IS_THE_CONCEPT_GRAPH_FOR', node(ctx.c.person));
+  nodes.wiredOnly = wiredOnly.props.tapestryKey;
+  const theirs = b.eventless({ uuid: `39999:${OTHER}:theirs`, labels: ['ListItem'], name: 'theirs', tags: [['d', 'theirs'], ['name', 'theirs']] });
+  theirs.props.pubkey = OTHER;
+  nodes.theirs = theirs.props.tapestryKey;
+  const big = b.element({ holder: botSup, ...bot, name: 'Big Letter', author: OTHER, section: { description: 'b'.repeat(400) } }).node;
+  big.props.tapestryOwnSections = JSON.stringify({ [bot.oKey]: { name: 'Big Letter' } });
+  nodes.bigLetter = big.props.tapestryKey;
+  node(nodes.placeholder).props.id = hex('placeholder id');
+  hub.props.tapestryJsonUpdatedAt = 1763000002;
 
   G.writeState(file, s);
   P.storeEntries(path.dirname(file), [[nodes.offloaded, offEntry]]);

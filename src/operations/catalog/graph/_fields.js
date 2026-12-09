@@ -102,7 +102,9 @@ function readJson(raw) {
   if (raw === null || raw === undefined) return { json: null, problem: 'it has no json tag, so its JSON can\'t be read' };
   let value = raw;
   if (typeof raw === 'string' && raw.startsWith(LMDB_PREFIX)) {
-    const { isLmdbRef, resolveValue } = require('../../../lib/tapestry-resolve');
+    const { isLmdbRef, resolveValue, extractKey, keyFits, MAX_KEY_BYTES } = require('../../../lib/tapestry-resolve');
+    // A key too long for the store names no entry; it is said so, and the reference isn't quoted whole.
+    if (!keyFits(extractKey(raw))) return { json: null, problem: `its json tag is an LMDB reference whose key, ${raw.length - LMDB_PREFIX.length} characters long, is longer than any the store holds (${MAX_KEY_BYTES} bytes), so its JSON can't be read` };
     value = isLmdbRef(raw) ? resolveValue(raw) : raw;
     if (value === null || value === undefined) return { json: null, problem: `its json tag is an LMDB reference (${raw}) whose entry is missing, so its JSON can't be read` };
   }

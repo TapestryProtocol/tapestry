@@ -2,8 +2,8 @@
 /**
  * A node's relationships, one hop, as graph list-relationships reads them (ADR graph-operations-first-slice/0013
  * Decision 2), and graph describe-node reads its first page each way (story graph-operations-first-slice #66, ADR
- * graph-operations-first-slice/0066 Decision 5): moved here from list-relationships.js, unchanged, so the two reads list
- * the same relationships in the same order.
+ * graph-operations-first-slice/0066 Decision 5): moved here from list-relationships.js, the statements' text unchanged,
+ * so the two reads list the same relationships in the same order. pageStatement's check of its limit is new.
  *
  *   patternOf(direction, type)       the opening MATCH for one direction, the type in backticks when one is given
  *   FILTER                           the other end is keyed and no change entry; $loops false leaves out the node's

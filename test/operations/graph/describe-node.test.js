@@ -36,6 +36,8 @@
  *   DN16 one relationships read and one concepts read: _relationships.js's statements, which list-relationships and this
  *        read share; _walk.js's conceptsOf, which search and this read share
  *   DN17 the catalog's row says what the read takes and answers, and where a node's provenance is recorded
+ *   DN18 an LMDB reference too long for the store is unreadable-json, not a failure; on a header, its elements are
+ *        described (review finding 1)
  */
 
 const fs = require('fs');
@@ -52,7 +54,7 @@ const { test, run } = S.makeSuite('operations: graph describe-node');
 const ROUTE = '/api/tapestry/graph/describe-node';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/describe-node.js');
 const ANSWER_KEYS = ['concepts', 'conceptsMore', 'fields', 'node', 'partOf', 'partOfMore', 'pov', 'problems', 'provenance', 'relationships', 'tags', 'tagsMore'];
-const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'tag-node', 'tangled-tree', 'unreadable-json'];
+const REPORTS = ['json-too-large', 'no-concept', 'no-letter', 'not-counted', 'person-node', 'placeholder-node', 'record-too-large', 'tag-node', 'tangled-tree', 'unreadable-json'];
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/describe-node.js does not exist yet (ADR graph-operations-first-slice/0066 Decision 1)');
@@ -120,6 +122,9 @@ function mainRun() {
       ['placeholder', nodes.placeholder], ['person', nodes.person], ['tag', nodes.oddTag], ['tangled', nodes.tangled], ['primary', nodes.botPrimary],
       ['schema', schema.bot], ['bot', c.bot], ['superset', sup.bot], ['crew', set.crew], ['offloaded', nodes.offloaded], ['lost', nodes.lost],
       ['word', c.word], ['project', f.bot.project], ['r2', el.r2], ['other-bot', c.otherBot],
+      ['long-ref', nodes.longRef], ['two-json', nodes.twoJson], ['not-object', nodes.notObject], ['bad-beside', nodes.badBeside],
+      ['word-only', nodes.wordOnly], ['loop', nodes.loop], ['shared-tag', nodes.sharedTag], ['two-wired', nodes.twoWired],
+      ['theirs', nodes.theirs], ['big-letter', nodes.bigLetter],
     ];
     const a = runOn(file, [
       ...named.map(([id, key]) => get(id, { node: key })),
@@ -173,12 +178,25 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
 (async () => {
   try {
     const G = require(ROOT + '/test/helpers/graphFake.js');
+    // A node at an address of firmware's own nodes whose d-tag isn't a firmware concept's (isFirmwareNode, not isFirmware).
+    const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
+    const fwAddress = [...K.firmwareNodeAddresses().addresses].sort().find((a) => !K.isFirmware(a));
+    const fwKey = require('crypto').randomUUID();
+    if (fwAddress) {
+      const st = G.readState(${JSON.stringify(file)});
+      const EG = require(ROOT + '/test/helpers/enumerationGraph.js');
+      const b = EG.builder(st);
+      if (!b.byUuid(fwAddress)) b.add(['ListItem', 'TapestryNode'], { uuid: fwAddress, kind: 39999, pubkey: st.nodes.find((n) => n.props.tapestryKey === ${JSON.stringify(ctx.c.word)}).props.pubkey, name: 'firmware node', tapestryKey: fwKey });
+      G.writeState(${JSON.stringify(file)}, st);
+    }
+    out.fwAddress = fwAddress || null;
     Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(${JSON.stringify(file)}));
     const read = G.readerOver(G.readState(${JSON.stringify(file)}));
     const W = require(ROOT + '/src/operations/catalog/graph/_walk.js');
     const REL = require(ROOT + '/src/operations/catalog/graph/_relationships.js');
     const D = require(${JSON.stringify(DECL)});
-    const k = ${JSON.stringify({ odd: ctx.el.oddOne, hub: ctx.nodes.hub, r2: ctx.el.r2, superset: ctx.sup.bot, tag: ctx.nodes.oddTag, bot: ctx.c.bot })};
+    const k = ${JSON.stringify({ odd: ctx.el.oddOne, hub: ctx.nodes.hub, r2: ctx.el.r2, superset: ctx.sup.bot, tag: ctx.nodes.oddTag, bot: ctx.c.bot, twoWired: ctx.nodes.twoWired, wiredOnly: ctx.nodes.wiredOnly, sharedTag: ctx.nodes.sharedTag, bigLetter: ctx.nodes.bigLetter, loop: ctx.nodes.loop })};
+    out.fw = fwAddress ? await settle(() => D.run({ node: fwKey })) : null;
     out.full = {};
     for (const [id, key] of Object.entries(k)) out.full[id] = await settle(() => D.run({ node: key }));
     const concepts = await W.conceptsOf(read, [k.odd, k.r2]);
@@ -187,8 +205,22 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     Object.assign(D, { MAX_LABELS: 1, MAX_TAGS: 1, MAX_CONCEPTS: 1, MAX_PART_OF: 1, MAX_TYPES: 1, MAX_RELATIONSHIPS: 2, MAX_CHANGES: 2, MAX_DID: 1, MAX_SENT_TO: 1, MAX_SENT_IDS: 1, MAX_TAG_OF: 0 });
     out.cut = {};
     for (const [id, key] of Object.entries(k)) out.cut[id] = await settle(() => D.run({ node: key }));
+    // partOf cut by the wiring read (one), and by the total of its parts (two); a tag of two nodes with one named.
+    Object.assign(D, { MAX_PART_OF: 2, MAX_TAG_OF: 1 });
+    out.partOfTwo = await settle(() => D.run({ node: k.twoWired }));
+    out.sharedOne = await settle(() => D.run({ node: k.sharedTag }));
+    Object.assign(D, { MAX_PART_OF: 50, MAX_TAG_OF: 10 });
+    // A letter over the cap whose view, with the short section kept beside, is under it.
+    const big = await settle(() => D.run({ node: k.bigLetter }));
+    out.bigSizes = big.threw ? null : { view: JSON.stringify(big.value.fields.json).length, letter: JSON.stringify(big.value.fields.letter).length };
+    if (out.bigSizes) {
+      Object.assign(D, { MAX_JSON: out.bigSizes.view });
+      out.bigCut = await settle(() => D.run({ node: k.bigLetter }));
+    }
     Object.assign(D, { MAX_JSON: 100, MAX_SECTIONS: 1 });
     out.large = await settle(() => D.run({ node: k.odd }));
+    Object.assign(D, { MAX_SECTIONS: 100 });
+    out.loopLarge = await settle(() => D.run({ node: k.loop }));
   } catch (e) { out.error = String(e && e.stack || e); }
   require('fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
   process.exit(0);
@@ -267,6 +299,7 @@ test('DN3 [AC1, Decision 2]: fields are the JSON the writes read; a node kept be
   assert(off.offloaded === true && show(off.json) === show(ctx.offEntry) && off.problem === null, `the offloaded element's JSON comes from its store entry; got ${show(off)}`);
   const plain = (await main('plain')).fields;
   assert(show(plain.json) === show({}) && plain.problem === null, `a node with no json tag: {}; got ${show(plain)}`);
+  assert((await main('hub')).fields.cached === true && odd.cached === false, 'cached: Hub, whose JSON the derive step cached, and not Odd One');
 });
 
 test('DN4 [AC1, Decision 2]: tags are the tags other than json, each with its values', async () => {
@@ -294,12 +327,16 @@ test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the n
 test('DN6 [AC1, Decision 6]: partOf names the concept a header heads, the concepts reaching a superset or a set, a property\'s tree and a core node\'s concept', async () => {
   const { ctx } = await mainRun();
   const parts = async (id) => (await main(id)).partOf.map((p) => [p.concept, p.as]);
-  assert(show(await parts('bot')) === show([[ctx.c.bot, 'header']]), `bot heads bot; got ${show(await parts('bot'))}`);
+  assert(show(await parts('bot')) === show([[ctx.c.bot, 'conceptHeader']]), `bot heads bot; got ${show(await parts('bot'))}`);
   assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'superset'])), `bot's superset: bot's and agent's class threads reach it; got ${show(await parts('superset'))}`);
   assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'set'])), `crew: bot and agent; got ${show(await parts('crew'))}`);
   assert(show(await parts('project')) === show([[ctx.c.bot, 'property']]), `project is in bot's tree; got ${show(await parts('project'))}`);
-  assert(show(await parts('primary')) === show([[ctx.c.bot, 'primary-property']]), `bot's primary property; got ${show(await parts('primary'))}`);
-  assert(show(await parts('schema')) === show([[ctx.c.bot, 'schema']]), `bot's JSON schema node; got ${show(await parts('schema'))}`);
+  assert(show(await parts('primary')) === show([[ctx.c.bot, 'primaryProperty']]), `bot's primary property; got ${show(await parts('primary'))}`);
+  assert(show(await parts('schema')) === show([[ctx.c.bot, 'jsonSchema']]), `bot's JSON schema node; got ${show(await parts('schema'))}`);
+  const wired = sorted([ctx.c.bot, ctx.c.person]).map((k) => [k, 'coreNodesGraph']);
+  assert(show(await parts('two-wired')) === show([[ctx.c.bot, 'property'], ...wired]), `two wired: in bot's tree, and wired to bot's header and person's; got ${show(await parts('two-wired'))}`);
+  const K = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
+  for (const as of ['conceptHeader', 'superset', 'jsonSchema', 'primaryProperty', 'coreNodesGraph']) assert(K.ROLES.includes(as), `${as} is one of describe-concept's role names (_concepts.js's ROLES)`);
   assert(show(await parts('tangled')) === show(sorted([ctx.c.bot, ctx.c.person]).map((k) => [k, 'property'])), `tangled is in both trees; got ${show(await parts('tangled'))}`);
   assert((await main('bot')).partOf[0].name === 'bot' && show(await parts('odd')) === show([]), 'each concept named; an element is part of none');
 });
@@ -317,6 +354,8 @@ test('DN7 [AC1, Decision 5]: relationships are every one counted by type each wa
   assert(show(all.out) === show(page('lr-hub-out-everyone').slice(0, 25)) && show(all.byType) === show(hub.byType), "from everyone's point of view: list-relationships' page from it, and the same counts");
   const odd = (await main('odd')).relationships;
   assert(show(odd.out) === show([]) && odd.byType.some((x) => x.type === 'HAS_TAG' && x.direction === 'out'), 'tags are counted and never listed');
+  const loop = (await main('loop')).relationships;
+  assert(show(loop.out.map((r) => [r.type, r.from, r.to])) === show([['MENTIONS', ctx.nodes.loop, ctx.nodes.loop]]) && show(loop.in.map((r) => [r.type, r.from, r.to])) === show([['MENTIONS', ctx.nodes.loop, ctx.nodes.loop]]), `a relationship from the node to itself is listed out and in; got ${show(loop)}`);
 });
 
 test('DN8 [AC1, Decision 7]: provenance gives the origin, the letter, the firmware record, where export sent it and graph history\'s newest entries, trimmed to this node', async () => {
@@ -363,7 +402,45 @@ test('DN9 [AC3, Decision 8]: each report: unreadable-json, no-concept, not-count
   const tangled = await main('tangled');
   const t = problemOf(tangled, 'tangled-tree');
   assert(t && t.message.includes(ctx.c.bot) && t.message.includes(ctx.c.person) && !/Nothing changed/.test(t.message), `tangled: tangled-tree naming bot and person; got ${show(tangled.problems)}`);
-  assert(!codesOf(tangled).includes('no-concept') && !codesOf(await main('crew')).includes('no-concept'), 'a node that is part of a concept\'s structure is no no-concept');
+  assert(codesOf(await main('crew')).includes('no-concept') && codesOf(tangled).includes('no-concept'), 'crew and the tangled property, which no concept reaches, are no-concept, as the rule node-has-a-concept names them, though each is part of a concept\'s structure');
+  assert(!codesOf(await main('superset')).includes('no-concept') && !codesOf(await main('project')).includes('no-concept'), "bot's superset and a property of bot's, each an element of a concept, aren't");
+  // unreadable-json's other three causes.
+  for (const [id, why] of [['two-json', /2 json tags that differ/], ['not-object', /isn't an object/], ['bad-beside', /tapestryOwnSections\) aren't JSON of an object/]]) {
+    const d = await main(id);
+    assert(codesOf(d).includes('unreadable-json') && d.fields.json === null && why.test(d.fields.problem), `${id}: unreadable-json, saying why; got ${show(d.problems)} ${show(d.fields.problem)}`);
+  }
+  const wordOnly = await main('word-only');
+  assert(show(wordOnly.concepts.map((c) => c.tapestryKey)) === show([ctx.c.word]) && codesOf(wordOnly).includes('no-concept'), `an element of word alone is no-concept: word is set aside, as the rule sets it aside; got ${show(wordOnly.concepts)} ${show(wordOnly.problems)}`);
+  const theirs = await main('theirs');
+  assert(theirs.node.own === false && theirs.node.hasLetter === false && !codesOf(theirs).includes('no-letter') && !codesOf(theirs).includes('placeholder-node'), `another author's node with no event: no no-letter, which is the instance's own; got ${show(theirs.problems)}`);
+  const ph2 = await main('placeholder');
+  assert(ph2.provenance.letter === null && ph2.node.hasLetter === false, `a placeholder holding an id: no letter; got ${show(ph2.provenance.letter)}`);
+  assert(/stay as the import made them/.test(problemOf(ph2, 'placeholder-node').message) && /graph add-to-concept/.test(problemOf(ph2, 'placeholder-node').message) && !/no operation changes it/.test(problemOf(person, 'person-node').message), 'the person and placeholder reports say what stays as the import made it, and that sections can be kept beside');
+  const loop = await main('loop');
+  const rec = problemOf(loop, 'record-too-large');
+  assert(rec && /cameFrom and installed/.test(rec.message) && loop.provenance.cameFrom === null && loop.provenance.installed === null, `a firmware record too large, and one not an object: record-too-large, both null; got ${show(loop.problems)}`);
+});
+
+// ── the review's finding 1: an LMDB reference the store can't take ──
+test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is unreadable-json, not a failure; on a header, its elements are described', async () => {
+  const { ctx } = await mainRun();
+  const d = await main('long-ref');
+  assert(show(codesOf(d)) === show(['unreadable-json']) && d.fields.json === null && d.fields.offloaded === true, `Long Ref: described, unreadable-json; got ${show(d.problems)} ${show(d.fields).slice(0, 300)}`);
+  assert(/longer than any the store holds/.test(d.fields.problem) && d.fields.problem.length < 400, `fields.problem says the key is too long, and doesn't quote it whole; got ${show(d.fields.problem).slice(0, 300)}`);
+  assert(d.concepts.length === 2 && d.concepts.some((c) => c.tapestryKey === ctx.c.bot) && d.provenance.letter !== null, `the rest of its answer is there; got ${show(d.concepts)}`);
+  // bot's header with such a reference: the header and Odd One under it are each described.
+  const file = await copyOf('describe-node-longref-');
+  const st = S.readState(file);
+  const header = st.nodes.find((n) => n.props.tapestryKey === ctx.c.bot);
+  const tagEids = new Set(st.rels.filter((r) => r.from === header.eid && r.type === 'HAS_TAG').map((r) => r.to));
+  st.nodes.find((n) => tagEids.has(n.eid) && n.props.type === 'json').props.value = `lmdb:${'y'.repeat(5000)}`;
+  require('../../helpers/graphFake').writeState(file, st);
+  const a = runOn(file, [get('header', { node: ctx.c.bot }), get('element', { node: ctx.el.oddOne })]);
+  const h = answer(a.req('header'), 'the header');
+  assert(codesOf(h).includes('unreadable-json') && h.partOf.some((p) => p.concept === ctx.c.bot && p.as === 'conceptHeader'), `bot's header: described, unreadable-json; got ${show(h.problems)}`);
+  const e = answer(a.req('element'), 'Odd One');
+  assert(e.concepts.some((c) => c.tapestryKey === ctx.c.bot) && show(codesOf(e)) === show([]), `Odd One, under a header whose JSON can't be read: described with its concepts, nothing wrong with it; got ${show(e.concepts)} ${show(e.problems)}`);
+  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s folder');
 });
 
 // ── AC4: caps ──
@@ -388,7 +465,22 @@ test('DN10 [AC4, Decision 8]: every list is capped and says so; JSON too large i
   const jl = large.problems.find((x) => x.code === 'json-too-large');
   assert(jl && large.fields.json === null && large.fields.letter === null && large.fields.ownSections === null, `JSON over the cap: json-too-large, json null; got ${show(large.fields)}`);
   assert(large.fields.sections.length === 1 && large.fields.sections[0].section === 'bot' && large.fields.sections[0].size === JSON.stringify(full('odd').fields.json.bot).length && large.fields.sectionsMore === true, `sections: the first by name with its size, sectionsMore; got ${show(large.fields.sections)}`);
-  for (const id of Object.keys(out.full)) {
+  const two = settled(out.partOfTwo, 'partOfTwo');
+  assert(two.partOf.length === 2 && two.partOfMore === true, `three parts with a cap of two: two listed, partOfMore; got ${show(two.partOf)}`);
+  assert(cut('twoWired').partOf.length === 1 && cut('twoWired').partOfMore === true && full('twoWired').partOfMore === false, 'two wirings with a cap of one: one listed, partOfMore');
+  assert(show(cut('wiredOnly').partOf.map((x) => x.as)) === show(['conceptGraph']) && cut('wiredOnly').partOfMore === true && full('wiredOnly').partOf.length === 2 && full('wiredOnly').partOfMore === false, `two wirings and nothing else with a cap of one: the wiring read says there are more; got ${show(cut('wiredOnly').partOf)}`);
+  const shared = settled(out.sharedOne, 'sharedOne').problems.find((x) => x.code === 'tag-node');
+  assert(shared && shared.message.includes(ctx.nodes.sharedBy[0]) && !shared.message.includes(ctx.nodes.sharedBy[1]) && /, and more \(graph list-relationships/.test(shared.message), `a tag of two nodes with one named: the first by key, and more; got ${show(shared)}`);
+  assert(out.bigSizes && out.bigSizes.letter > out.bigSizes.view, `Big Letter's letter is larger than its view; got ${show(out.bigSizes)}`);
+  const bigCut = settled(out.bigCut, 'bigCut');
+  assert(bigCut.problems.some((x) => x.code === 'json-too-large') && bigCut.fields.json === null, `the letter alone over the cap is json-too-large, though the view isn't; got ${show(bigCut.problems)}`);
+  const loopLarge = settled(out.loopLarge, 'loopLarge');
+  const longKey = (loopLarge.fields.sections || []).find((x) => x.cut);
+  assert(longKey && longKey.section === 'k'.repeat(2000) && (loopLarge.fields.sections || []).filter((x) => !x.cut).every((x) => x.cut === false), `a section's key past 2,000 characters is cut, saying so; got ${show(loopLarge.fields.sections).slice(0, 200)}`);
+  const note = full('loop').tags.find((t) => t.type === 'note');
+  assert(note && note.cut === true && note.values[0].length === 2000 && full('loop').tags.filter((t) => t !== note).every((t) => t.cut === false), `a tag value past 2,000 characters is cut, saying so; got ${show(full('loop').tags).slice(0, 200)}`);
+  assert(out.fwAddress && settled(out.fw, 'fw').node.firmware === true, `a node at an address of firmware's own nodes whose d-tag no firmware concept has is firmware, by isFirmwareNode; got ${show(out.fwAddress)} ${show(out.fw).slice(0, 200)}`);
+  for (const id of ['odd', 'hub', 'r2', 'superset', 'tag', 'bot']) {
     const d = full(id);
     const flags = [d.node.labelsMore, d.tagsMore, d.conceptsMore, d.partOfMore, d.relationships.byTypeMore, d.fields.sectionsMore];
     assert(flags.every((x) => x === false), `as shipped, nothing of ${id}'s is cut but its relationships and changes; got ${show(flags)}`);
