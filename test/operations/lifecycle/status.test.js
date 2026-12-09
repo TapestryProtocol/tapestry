@@ -17,6 +17,8 @@
  *       by the node at each header's address (story graph-operations-first-slice #69, ADR 0069); and what
  *       lifecycle seed-firmware last installed, `seeded` (null before it has installed anything), with a note naming
  *       seed-firmware (story graph-operations-first-slice #37, ADR graph-operations-first-slice/0037 Decision 12)
+ *   P3b a read that throws inside the firmware part answers { known: false, problem } (story graph-operations-first-slice
+ *       #69, review round 1)
  *   P4  cache reports how many nodes have a cached Tapestry JSON, and how many don't
  *   P5  run answers exactly the four parts; a part that fails is { known: false, problem } and the rest stand
  *   P6  every answer, known or not, matches the declaration's own result schema
@@ -246,6 +248,24 @@ test('P3: firmware reports the version the instance carries; whether all, some o
   }
   assert(/not installed/i.test(out.none.note) && /partly installed/i.test(out.some.note) && /\bdog\b/.test(out.some.note), `the notes say not installed, and partly installed naming dog; got ${show([out.none.note, out.some.note])}`);
   assert(out.asked >= 6, 'the part asked the graph seam for the headers and for the installed-firmware graph each time (so none isn\'t a part that never looked)');
+});
+
+test('P3b: a read that throws inside the firmware part (the header read, or readInstallState) makes the part { known: false, problem }, never a count of none (story graph-operations-first-slice #69, review round 1)', () => {
+  status();
+  const out = child(wrap([
+    `let failInstall = false;`,
+    stub('src/api/firmware/index.js', `{ readInstallState: async () => { if (failInstall) throw new Error('install state unreadable (test)'); return { installedCount: 0, totalCount: 2, missing: ['superset', 'dog'], installed: [], activeVersion: '9.9.9' }; } }`),
+    stub('src/operations/graph.js', `{ read: async (cypher) => { if (/IN \\$uuids/.test(cypher)) throw new Error('header read failed (test)'); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
+    `const s = require(${show(STATUS_FILE)});`,
+    `for (const p of ['backup', 'migrations', 'cache']) s.parts[p] = async () => ({ known: true });`,
+    `const r = {};`,
+    `r.header = (await s.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })).firmware;`,
+    `failInstall = true;`,
+    `r.install = (await s.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })).firmware;`,
+    `process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n');`,
+  ].join(NL)));
+  assert(out.header && out.header.known === false && /header read failed/.test(out.header.problem), `a header read that throws: { known: false, problem }; got ${show(out.header)}`);
+  assert(out.install && out.install.known === false && /install state unreadable/.test(out.install.problem), `a readInstallState that throws: { known: false, problem }; got ${show(out.install)}`);
 });
 
 test('P4: cache reports how many nodes have a cached Tapestry JSON, how many have an empty one, and how many have none', () => {
