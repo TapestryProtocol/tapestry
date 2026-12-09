@@ -6,8 +6,9 @@
  * firmware's engine the concept is any node with that first link, whatever its labels, and so is the node it reaches.
  *
  * It judges the whole graph. Its items are { node: <tapestryKey> }, the walk's default subject, read from the key's index
- * a page at a time (Decision 2): each TapestryNode with a key that is text, not '' and not '{}', but tags and change
- * entries, which it neither lists nor counts, and the kinds below, which it counts. For each (Decision 1):
+ * a page at a time (Decision 2): each key that is text, not '' and not '{}', of a TapestryNode but tags and change
+ * entries, which it neither lists nor counts, and the kinds below, which it counts. A key two nodes share is listed
+ * once and left unjudged, key-shared. For each (Decision 1):
  *   holds        some concept other than word reaches it;
  *   only-word    word alone reaches it: the stricter reading, since word's class thread reaches nearly every element
  *                through the other concepts' supersets under its own;
@@ -108,11 +109,11 @@ const self = {
     const after = page && typeof page.after === 'string' ? page.after : null;
     const op = after !== null && page.inclusive === true ? '>=' : '>';
     // Straight from the key's index: the filter comes before the LIMIT, and keys are random, so a read passes about
-    // a page's worth of nodes for each share of them it judges (Decision 2).
+    // a page's worth of nodes for each share of them it judges (Decision 2). DISTINCT: a key two nodes share is one item.
     const rows = await read(
       `MATCH (n:TapestryNode)
        WHERE n.tapestryKey ${op} $after AND n.tapestryKey <> '{}' AND ${NOT_LEFT_OUT}
-       RETURN n.tapestryKey AS key ORDER BY key${limit === null ? '' : ` LIMIT ${limit}`}`,
+       RETURN DISTINCT n.tapestryKey AS key ORDER BY key${limit === null ? '' : ` LIMIT ${limit}`}`,
       { after: after === null ? '' : after },
     );
     return rows.filter((r) => typeof r.key === 'string' && r.key).map((r) => ({ node: r.key }));
@@ -138,12 +139,19 @@ const self = {
     const R = require('../reads');
     const own = R.ownKeys();
     const rows = await read(judgeRead(), { keys, word });
-    const out = [];
-    const seen = new Set();
+    // A key's rows: one node, or more when nodes share it.
+    const held = new Map();
     for (const row of rows) {
-      if (typeof row.key !== 'string' || seen.has(row.key) || !itemOf.has(row.key)) continue;
-      seen.add(row.key);
-      const item = itemOf.get(row.key);
+      if (typeof row.key !== 'string' || !itemOf.has(row.key)) continue;
+      if (!held.has(row.key)) held.set(row.key, []);
+      held.get(row.key).push(row);
+    }
+    const out = [];
+    for (const [key, all] of held) {
+      const item = itemOf.get(key);
+      // Nodes that share a key aren't judged: which one the key names is R0's to say once it lists shared keys.
+      if (all.length > 1) { out.push({ item, unjudged: true, code: 'key-shared' }); continue; }
+      const row = all[0];
       const labels = Array.isArray(row.labels) ? row.labels : [];
       const kind = leftOutOf(labels, row.noLetter === true, row.address);
       if (kind) { out.push({ item, unjudged: true, code: kind }); continue; }

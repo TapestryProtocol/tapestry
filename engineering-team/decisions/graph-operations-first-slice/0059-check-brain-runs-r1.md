@@ -39,9 +39,9 @@ For each node: some concept other than word reaches it, and it holds; only word 
 
 R1 judges the whole graph only. Its items are `{ node: <tapestryKey> }`, its subject the walk's default, `{ kind: node, key }`, whose text is the key. Its scan reads
 
-`MATCH (n:TapestryNode) WHERE n.tapestryKey > $after AND n.tapestryKey <> '{}' AND <not a tag, a change entry or a left-out kind> RETURN n.tapestryKey AS key ORDER BY key LIMIT <page>`
+`MATCH (n:TapestryNode) WHERE n.tapestryKey > $after AND n.tapestryKey <> '{}' AND <not a tag, a change entry or a left-out kind> RETURN DISTINCT n.tapestryKey AS key ORDER BY key LIMIT <page>`
 
-with `>=` on an inclusive page. A key that isn't text compares to nothing and is left out of the read. The walk refuses a scan whose subjects don't rise, so an order of Neo4j's that JavaScript's doesn't share fails the call loudly; random UUIDs are plain ASCII.
+with `>=` on an inclusive page. A key that isn't text compares to nothing and is left out of the read. `DISTINCT` makes a key two nodes share one item, so it can't fall on two reads, where the second would start past it, or twice in one, which the walk refuses. The judging read then finds more than one node for that key, and `violations` leaves the key unjudged, `key-shared`, counted once in `notJudged` whatever kinds the nodes are: which node the key names is R0's question, and R0 doesn't yet list shared keys. A node of a left-out kind on a shared key is also counted under its kind. The walk refuses a scan whose subjects don't rise, so an order of Neo4j's that JavaScript's doesn't share fails the call loudly; random UUIDs are plain ASCII.
 
 ### Decision 3 — What it counts and doesn't judge
 

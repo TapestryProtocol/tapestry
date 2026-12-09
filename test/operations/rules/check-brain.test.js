@@ -63,6 +63,7 @@
  *   CB34 R1's items come in the order of their keys, in one call, page by page and read by read
  *   CB35 R1 can't run with no address for word; notRun says why
  *   CB36 the walk's countLeftOut: a rule without one answers as before, and rules check's rules have none
+ *   CB37 R1 lists a key two nodes share once and leaves it unjudged, key-shared, in one read and in reads of 1
  */
 
 const crypto = require('crypto');
@@ -1155,6 +1156,27 @@ test('CB36: the walk\'s countLeftOut: a rule without one answers as before, and 
   assert(last.next === null && last.found === 2 && show(last.notJudged) === show([{ rule: 'w', why: 'y', count: 2 }]), `a whole rule paged one finding a call: counted once; got ${show([last.found, last.notJudged])}`);
   const { loadRules } = require(path.join(ROOT, 'src/operations/rules'));
   assert(loadRules().rules.every((r) => r.countLeftOut === undefined), 'no rule of the old rulebook counts what it leaves out');
+});
+
+test('CB37: R1 lists a key two nodes share once and leaves it unjudged, key-shared, in one read and in reads of 1', async () => {
+  const t = kernel();
+  const a = loose(t, 'twin a');
+  loose(t, 'twin b', ['ListItem', 'TapestryNode'], { tapestryKey: a.props.tapestryKey });
+  const stray = loose(t, 'stray');
+  const want = [{ rule: 'r1', why: 'key-shared', count: 1 }];
+  const R1 = B().RULES.find((r) => r.name === 'r1').rule;
+  const read = readerOf(t.s);
+  const listed = (await R1.scan(read, { kind: 'graph' })).map((i) => i.node);
+  assert(listed.filter((k) => k === a.props.tapestryKey).length === 1 && listed.length === KERNEL_JUDGED + 2, `the scan lists the shared key once; got ${show(listed.length)}`);
+  const d = ok(await call(t.s, { scope: 'graph', rules: 'r1' }), 'a shared key');
+  assert(show(r1Of(d).map((v) => [v.code, v.subject.key])) === show([['no-concept', stray.props.tapestryKey]]), `the stray alone is a finding; got ${show(r1Of(d).map((v) => [v.code, v.subject.key]))}`);
+  assert(show(d.notJudged) === show(want) && d.judged === KERNEL_JUDGED + 1, `the shared key counted key-shared, once; got ${show([d.notJudged, d.judged])}`);
+  const paged = await pages(t.s, { scope: 'graph', rules: 'r1', limit: '1' });
+  assert(show(paged[paged.length - 1].notJudged) === show(want) && paged[paged.length - 1].judged === d.judged, `pages of 1: the same; got ${show(paged.map((p) => p.notJudged))}`);
+  const one = await X().walk(read, { kind: 'graph' }, [R1], { limit: 200, bounds: { read: 1, items: 1000, ms: 60000 }, order: (rs) => rs });
+  assert(one.next === null && show(one.notJudged) === show(want) && one.judged === d.judged && one.page.length === 1, `reads of 1: the same; got ${show([one.notJudged, one.judged, one.page.length])}`);
+  const out = await R1.violations([{ node: a.props.tapestryKey }], read);
+  assert(show(out.map((x) => [x.unjudged, x.code])) === show([[true, 'key-shared']]), `violations handed the key: key-shared; got ${show(out)}`);
 });
 
 module.exports = { run };
