@@ -98,6 +98,9 @@ test('FS2 [AC3, AC4]: today\'s signed install: all, every header a letter, insta
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && /today's install/.test(first) && /no version/.test(first) && first.includes('1.0.0'),
     `the first sentence says installed, by today's install, which records no version, and names 1.0.0 as carried; got ${show(p.note)}`);
   assert(!/GET \/api\/ready/.test(p.note), `no sentence about missing letters; got ${show(p.note)}`);
+  // Today's install records no version, so the first sentence names none as installed (mutation S37a, rerun after
+  // review round 1): the version carried is named only as carried.
+  assert(/^Firmware is installed: /.test(first), `the first sentence names no version as installed; got ${show(p.note)}`);
 });
 
 test('FS3 [AC2, AC3, AC4]: an empty graph: none, every slug missing, installedBy and installedVersion null; the note says not installed and names lifecycle seed-firmware', async () => {
