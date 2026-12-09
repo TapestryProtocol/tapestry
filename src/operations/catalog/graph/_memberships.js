@@ -19,12 +19,17 @@
  *                                        (Decision 3; ADR 0049 Decision 2)
  *   anchorOf(read, { concept, set })     the same, refusing nothing: null where a check would refuse (the rule's guard)
  *   sectionFields(value, facts)          the section's name, slug and fields (Decision 7)
+ *   readNode(read, key, { values })      a node's row ({ own, cached }) and its tags, each with its tapestryKey; with
+ *                                        values, each tag's values too (graph describe-node; ADR
+ *                                        graph-operations-first-slice/0066 Decision 2)
  *   tagsOf(read, key)                    a node's tags, each with its tapestryKey
  *   jsonOf(read, facts, kept)            the node's JSON as the operations read it: { view, base, own, tags, jsonTags,
  *                                        cached } (Decision 5); refuses unreadable-json
  *   jsonFrom(facts, row, tags, kept, { letter })  jsonOf's pure part, over a node's row ({ own, cached }) and tags
  *                                        already read: the same answer, or the same refusal (ADR dlist-watchlist/0003
  *                                        Decision 8)
+ *   jsonRead(row, tags, kept, { letter })  jsonFrom refusing nothing: its answer, or { why } in words (graph
+ *                                        describe-node, ADR graph-operations-first-slice/0066 Decision 2)
  *   nodesWithJson(read, keys)            many nodes at once, each read whole with its row and its tags, in one read →
  *                                        Map(key → { facts, row, tags }), for jsonFrom; a key that names no node is left
  *                                        out (graph list-misfits' chunks; ADR dlist-watchlist/0003 Decision 8)
@@ -366,15 +371,29 @@ function sectionFields(value, facts) {
 }
 
 // ── the node's JSON (Decision 5) ──
-/** U1: the node, its sections beside and its cache stamp, and every tag it has, each with its tapestryKey. */
+/**
+ * U1: the node, its sections beside and its cache stamp, and every tag it has, each with its tapestryKey and its values
+ * after the first (value1 to value4, as the import writes them; graph describe-node answers them, ADR
+ * graph-operations-first-slice/0066 Decision 2).
+ */
 const U1 = `MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange
   OPTIONAL MATCH (n)-[:HAS_TAG]->(t:NostrEventTag)
-  RETURN n.tapestryOwnSections AS own, n.tapestryJsonUpdatedAt AS cached, t.tapestryKey AS tag, t.type AS type, t.value AS tagValue`;
+  RETURN n.tapestryOwnSections AS own, n.tapestryJsonUpdatedAt AS cached, t.tapestryKey AS tag, t.type AS type, t.value AS tagValue,
+         t.value1 AS value1, t.value2 AS value2, t.value3 AS value3, t.value4 AS value4`;
 
-/** A node's tags, each { key, type, value }, read with U1; and the node's own row. */
-async function readNode(read, key) {
+/**
+ * A node's tags, each { key, type, value }, read with U1; and the node's own row. With `values`, each tag also has
+ * values: its value and value1 to value4, the trailing ones it lacks left off.
+ */
+async function readNode(read, key, { values = false } = {}) {
   const rows = await read(U1, { key });
-  const tags = rows.filter((r) => r.type !== null && r.type !== undefined).map((r) => ({ key: r.tag, type: r.type, value: r.tagValue }));
+  const tags = rows.filter((r) => r.type !== null && r.type !== undefined).map((r) => {
+    const tag = { key: r.tag, type: r.type, value: r.tagValue };
+    if (!values) return tag;
+    const all = [r.tagValue, r.value1, r.value2, r.value3, r.value4].map((v) => (v === undefined ? null : v));
+    while (all.length > 1 && all[all.length - 1] === null) all.pop();
+    return { ...tag, values: all };
+  });
   return { row: rows[0] || {}, tags };
 }
 
@@ -403,21 +422,33 @@ async function jsonOf(read, facts, kept, { letter = true } = {}) {
  * graph list-misfits reads a chunk of nodes at once (nodesWithJson) and reads each one's JSON with it.
  */
 function jsonFrom(facts, row, tags, kept, { letter = true } = {}) {
+  const got = jsonRead(row, tags, kept, { letter });
+  if (got.why) throw refusal(UNREADABLE_JSON.code, say.unreadable(facts, got.why), { input: 'node' });
+  return got;
+}
+
+/**
+ * jsonFrom without the refusal (graph describe-node, which answers what is wrong instead of refusing it; ADR
+ * graph-operations-first-slice/0066 Decision 2) → jsonFrom's answer, or { why, jsonTags, cached }: why in words, as
+ * unreadable-json's refusal gives it after the node's label.
+ */
+function jsonRead(row, tags, kept, { letter = true } = {}) {
   const jsonTags = tags.filter((t) => t.type === 'json');
-  const unreadable = (why) => refusal(UNREADABLE_JSON.code, say.unreadable(facts, why), { input: 'node' });
+  const cached = row.cached !== null && row.cached !== undefined;
+  const unreadable = (why) => ({ why, jsonTags, cached });
   let base = {};
   if (jsonTags.length && (kept !== 'beside' || letter)) {
     const values = [...new Set(jsonTags.map((t) => t.value))];
-    if (values.length > 1) throw unreadable(`it has ${jsonTags.length} json tags that differ, and which one counts isn't guessed`);
+    if (values.length > 1) return unreadable(`it has ${jsonTags.length} json tags that differ, and which one counts isn't guessed`);
     const got = F.readJson(values[0]);
-    if (got.problem) throw unreadable(got.problem);
-    if (!isObject(got.json)) throw unreadable("its JSON isn't an object, so it has no sections");
+    if (got.problem) return unreadable(got.problem);
+    if (!isObject(got.json)) return unreadable("its JSON isn't an object, so it has no sections");
     base = got.json;
   }
   let sections = {};
   if (kept === 'beside') {
     const o = F.ownSectionsOf(row.own);
-    if (o.problem) throw unreadable(o.problem);
+    if (o.problem) return unreadable(o.problem);
     sections = o.sections || {};
   }
   return {
@@ -426,7 +457,7 @@ function jsonFrom(facts, row, tags, kept, { letter = true } = {}) {
     own: sections,
     tags,
     jsonTags,
-    cached: row.cached !== null && row.cached !== undefined,
+    cached,
   };
 }
 
@@ -679,6 +710,6 @@ module.exports = {
   UNKNOWN_NODE, TAG_NODE, MADE_ELSEWHERE_ADD, MADE_ELSEWHERE_REMOVE, MADE_ELSEWHERE_FROM_CONCEPT, UNREADABLE_JSON, NAME_IN_USE, FIRMWARE_MEMBERSHIP, AUTHOR_CLAIM, OTHER_CONCEPT,
   NOT_INSTALLED_ADD, NOT_INSTALLED_REMOVE, NO_SUPERSET_ADD, NO_SUPERSET_REMOVE,
   NODE, CONCEPT_KEYS, LETTERS,
-  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, tagsOf, jsonOf, jsonFrom, nodesWithJson,
+  say, nodeOf, keysOf, keptIn, theNode, isHeaderHit, lockOrder, lookedAfterElsewhere, theConcept, anchorOf, sectionFields, readNode, tagsOf, jsonOf, jsonFrom, jsonRead, nodesWithJson,
   isElementLink, waysIn, reaches, firmwareMemberships, firmwareMembership, authorClaim, relationshipEvents, ownLetters,
 };
