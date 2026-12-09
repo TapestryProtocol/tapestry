@@ -1,6 +1,6 @@
 # Rule 12's judging read starts from every class thread, so a page costs as much as the graph's elements
 
-**Id:** 2026-12-08-word-types-judging-read-walks-every-thread
+**Id:** 2026-12-08-word-types-judging-read-slow
 **Type:** cleanup
 **Opened:** 2026-12-08 (graph-operations-first-slice #60)
 **Status:** OPEN
