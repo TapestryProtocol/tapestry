@@ -74,6 +74,9 @@
  *   CE53 Grok Bots' tangled concept, its link today's route's, is checked all the same
  *   CE54 rule 10 runs right after rule 4: a value that misfits the schema, and isn't a reference either, is refused
  *        invalid-fields by element-fits-schema (review round 1)
+ *   Story graph-operations-first-slice #67 (its test plan):
+ *   CE60 invalid-fields names its input: `fields` when every problem is in the concept's section, none when one is in
+ *        the word block; no-schema, value-not-allowed and bad-fields are as before
  */
 
 const fs = require('fs');
@@ -908,6 +911,30 @@ test('CE54 [story 19 AC3, ADR 0019 Decision 8]: rule 10 runs right after rule 4:
   const x = refusedRun.req('both');
   assert(x.status === 400 && x.body.code === 'invalid-fields' && x.body.rule === RULE && /bot\.project/.test(String(x.body.error)),
     `refused 400 invalid-fields by ${RULE}, naming bot.project, not value-not-allowed by ${RULE10}; got ${x.status} ${show(x.body).slice(0, 500)}`);
+});
+
+test('CE60 [story 67 AC3]: invalid-fields names its input, fields, when every problem is in the concept\'s section, and none when one is in the word block; the other refusals are as before', async () => {
+  for (const id of ['rex', 'gadget-many', 'gadget-missing', 'beagle-missing', 'beagle-type', 'survey']) {
+    const body = await refused(id, 400, 'invalid-fields');
+    assert(body.input === 'fields' && body.rule === RULE, `${id}: every problem is in the concept's section, so input is fields, beside the rule; got ${show(body)}`);
+  }
+  const fido = await refused('fido', 400, 'invalid-fields');
+  assert(!('input' in fido) && fido.rule === RULE && /word\.wordTypes/.test(err(fido)), `fido: a problem in the word block's wordTypes, which fields can't mend: no input; got ${show(fido)}`);
+  for (const id of ['ns-scroll', 'ns-teapot', 'ns-compass']) {
+    const body = await refused(id, 409, 'no-schema');
+    assert(!('input' in body), `${id}: no-schema is as before, with no input; got ${show(body)}`);
+  }
+  for (const id of ['f-text-bad', 'f-name', 'f-long']) {
+    const body = await refused(id, 400, 'bad-fields');
+    assert(body.input === 'fields', `${id}: bad-fields names fields, as before; got ${show(body)}`);
+  }
+  const { refusedRun } = await enumRuns();
+  const v = refusedRun.req('name');
+  assert(v.status === 400 && v.body.code === 'value-not-allowed' && !('input' in v.body), `value-not-allowed is as before, with no input; got ${v.status} ${show(v.body).slice(0, 300)}`);
+  const both = refusedRun.req('both');
+  assert(both.body.code === 'invalid-fields' && both.body.input === 'fields', `rule 4's refusal of bot.project names fields; got ${show(both.body).slice(0, 300)}`);
+  const decl = require(DECL);
+  assert(/`invalid-fields`[^.]*`input`[^.]*`fields`/.test(decl.description), `the description says invalid-fields names fields in input; got ${show(decl.description)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
