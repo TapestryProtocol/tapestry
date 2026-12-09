@@ -33,7 +33,8 @@
  *   DS11 nothing is signed, published or read from a key (the spy), and the calls under test ran
  *   DS12 the locks: the concept-header concept's lock, then a write to lamp's header, before anything is read
  *   DS13 declared once: listed with its kind, access, inputs, repeatKey and refusals; its /docs entry is POST
- *   DS14 the docs: the catalog's §2 rows and "At a glance" (65 operations, 29 graph writes), §9's row for today's three
+ *   DS14 the docs: the catalog's §2 rows and "At a glance" (65 operations, 66 since story dlist-watchlist #3;
+ *        29 graph writes), §9's row for today's three
  *        routes and set-b-tag's own row; BIBLE §25; inherit-from.md's implementation note; the agent skill
  */
 
@@ -278,7 +279,9 @@ test('DS14 [AC5, Decision 10]: the docs: the catalog\'s §2 rows, "At a glance",
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
   for (const op of H.DECLS) assert(s2.split('\n').some((l) => l.startsWith(`| \`${op}\``)), `the catalog's §2 has a row for ${op}`);
-  assert(/At a glance \(65 operations\)/.test(catalog), `"At a glance" counts 65 operations (Decision 10: 62 → 65)`);
+  // 66 since story dlist-watchlist #3 added list-misfits, a read (ADR dlist-watchlist/0003 Decision 9); 67 since story
+  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057).
+  assert(/At a glance \(67 operations\)/.test(catalog), `"At a glance" counts 67 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66; story #57: 67)`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   assert(/Graph writes \(29\)/.test(glance), 'and 29 graph writes (26 → 29)');
   const concepts = glance.split('\n').find((l) => /^\s*- concepts:/.test(l)) || '';

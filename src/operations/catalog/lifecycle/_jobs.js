@@ -176,19 +176,50 @@ function writeIdentityFiles(folder, ident, admins) {
   if (ident.ownerAssistant) fs.writeFileSync(path.join(folder, identity.OWNER_KEY_MEMBER), ident.ownerAssistant.keyFile, { mode: 0o600 });
   fs.writeFileSync(path.join(folder, 'admins.json'), JSON.stringify(admins), { mode: 0o600 });
 }
-async function payloadFiles(folder, dump, ident) {
+async function payloadFiles(folder, dump, ident, copied) {
   const files = { 'neo4j.dump': dump };
   const named = ['admins.json', 'identity/tapestry-assistant.json', 'identity/master-key'];
   if (ident && ident.ownerAssistant) named.push(identity.OWNER_KEY_MEMBER);
+  if (copied) named.push(store.STORE_MEMBER);
   for (const m of named) files[m] = await store.hashFile(path.join(folder, m));
   return files;
 }
+
+/** The Tapestry LMDB, required when a job first needs it: loading this file opens nothing (ADR 0001 Decision 10). */
+function tapestryStore() { return require('../../../lib/tapestry-store'); }
+
+/**
+ * ADR tapestry-lmdb-protocol/0003 Decision 3: a compacted copy of the whole store into the backup's folder, as
+ * tapestry-lmdb/data.mdb alone, taken while the graph is offline. Resolves { entries }.
+ */
+async function copyStoreInto(folder) {
+  return tapestryStore().copyTo(path.dirname(path.join(folder, store.STORE_MEMBER)));
+}
+
+/**
+ * Decision 4: replace the live store's entries with those of backup `folder`'s copy, read from a scratch copy under
+ * the backups folder so the backup's own folder gains nothing. Either every entry is replaced or none is. Resolves
+ * { entries }.
+ */
+function replaceStoreFrom(folder, runId) {
+  const scratch = restoreScratch(runId);
+  fs.rmSync(scratch, { recursive: true, force: true });
+  fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });
+  try {
+    fs.copyFileSync(path.join(folder, store.STORE_MEMBER), path.join(scratch, 'data.mdb'));
+    return tapestryStore().replaceFrom(scratch);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+function restoreScratch(runId) { return path.join(store.ensureDir(), `.restore-${runId}`); }
 function writeManifest(folder, manifest) {
   const problem = store.manifestProblem(manifest, manifest.id);
   if (problem) throw new Error(`the backup's own manifest is invalid (${problem})`);
   store.writeJson(path.join(folder, 'manifest.json'), manifest);
 }
 
+/** Since ADR tapestry-lmdb-protocol/0003 a backup carries the store, so this is said only of one taken before. */
 const OFFLOADED_WARNING = (n) => `${n} json tag${n === 1 ? ' is' : 's are'} offloaded to the cache store (the LMDB), which a backup doesn't carry: their content is not in this backup.`;
 
 /**
@@ -221,6 +252,8 @@ async function takeBackup(runId, note, system) {
     await system.supervisor('stop', ['neo4j']);
     const info = await storeInfo(system);
     const dump = await dumpTo(system, path.join(folder, 'neo4j.dump'));
+    // The store as of the same moment as the graph (ADR tapestry-lmdb-protocol/0003 Decision 3).
+    const copied = await copyStoreInto(folder);
     await system.supervisor('start', ['neo4j']);
     await waitForGraph(system);
     stopped = false;
@@ -234,7 +267,6 @@ async function takeBackup(runId, note, system) {
     const countsExact = sameCounts(before, after);
     const warnings = [];
     if (!countsExact) warnings.push('The graph changed while the backup was being taken, so the counts it records are those from just before; a restore can\'t confirm them exactly.');
-    if (before.offloadedJsonTags > 0) warnings.push(OFFLOADED_WARNING(before.offloadedJsonTags));
     const manifest = {
       format: 'tapestry-backup', version: 1, id, takenAt: new Date(offlineFrom).toISOString(),
       note: note || null, reason: 'requested', restoring: null,
@@ -242,7 +274,8 @@ async function takeBackup(runId, note, system) {
       admins,
       graph: { neo4jVersion, storeFormat: info.storeFormat, lastCommittedTransaction: info.lastCommittedTransaction, ...pick(before), countsExact, offloadedJsonTags: before.offloadedJsonTags },
       offlineMs,
-      files: await payloadFiles(folder, dump, ident),
+      store: { entries: copied.entries },
+      files: await payloadFiles(folder, dump, ident, copied),
     };
     writeManifest(folder, manifest);
     kept = true;
@@ -331,6 +364,7 @@ async function runRestoreJob(request, system) {
     await system.supervisor('stop', ['neo4j']);
     const info = await storeInfo(system);
     const safetyDump = await dumpTo(system, path.join(safetyFolder, 'neo4j.dump'));
+    const safetyStore = await copyStoreInto(safetyFolder);
     writeManifest(safetyFolder, {
       format: 'tapestry-backup', version: 1, id: safetyId, takenAt: new Date(offlineFrom).toISOString(),
       note: `Safety backup taken before restoring ${id}`, reason: 'before-restore', restoring: id,
@@ -338,7 +372,8 @@ async function runRestoreJob(request, system) {
       admins: adminsBefore,
       graph: { neo4jVersion, storeFormat: info.storeFormat, lastCommittedTransaction: info.lastCommittedTransaction, ...pick(before), countsExact: false, offloadedJsonTags: before.offloadedJsonTags },
       offlineMs: Date.now() - offlineFrom,
-      files: await payloadFiles(safetyFolder, safetyDump, ident),
+      store: { entries: safetyStore.entries },
+      files: await payloadFiles(safetyFolder, safetyDump, ident, safetyStore),
     });
     safetyKept = true;
 
@@ -352,6 +387,17 @@ async function runRestoreJob(request, system) {
     } else {
       try { loaded = (await storeInfo(system)).lastCommittedTransaction; } catch (err) { wrong = `the loaded store couldn't be read (${err.message})`; }
       if (!wrong && loaded !== recorded) wrong = `the loaded store is at transaction ${loaded}, not ${recorded} as backup ${id} recorded`;
+    }
+    // Still offline: the backup's Tapestry LMDB in place of the live one, when it holds one (ADR tapestry-lmdb-protocol/
+    // 0003 Decision 4). A replace that fails changes nothing, and rolls the graph back as a failed load does.
+    const holdsStore = !!source.files[store.STORE_MEMBER];
+    let storeAnswer = { restored: false, entries: null };
+    if (!wrong && holdsStore) {
+      try {
+        storeAnswer = { restored: true, entries: replaceStoreFrom(sourceFolder, runId).entries };
+      } catch (err) {
+        wrong = `putting backup ${id}'s Tapestry LMDB in place failed (${err.message}); the store is as it was`;
+      }
     }
     if (wrong) {
       const back = await loadFrom(system, path.join(safetyFolder, 'neo4j.dump'));
@@ -417,8 +463,11 @@ async function runRestoreJob(request, system) {
     warnings.push(...ownerAssistant.warnings);
     if (!source.admins.pubkeys.length) warnings.push('The backup has no admins, so this instance\'s admins are whatever its launch settings name.');
     if (process.env.TA_PUBKEY) warnings.push('TA_PUBKEY is set in this instance\'s environment, and it outranks the restored key until it is removed.');
-    if (restored.offloadedJsonTags > 0) warnings.push(OFFLOADED_WARNING(restored.offloadedJsonTags));
-    warnings.push('The cache (each node\'s Tapestry JSON in the LMDB) was built from the graph before the restore, so it may be out of step until it is rebuilt.');
+    if (!holdsStore) {
+      if (restored.offloadedJsonTags > 0) warnings.push(OFFLOADED_WARNING(restored.offloadedJsonTags));
+      warnings.push('The cache (each node\'s Tapestry JSON in the LMDB) was built from the graph before the restore, so it may be out of step until it is rebuilt.');
+      warnings.push(`Backup ${id} holds no store: it was taken before backups carried one. The store is as it was.`);
+    }
 
     return {
       restored: id,
@@ -431,6 +480,7 @@ async function runRestoreJob(request, system) {
       ownerAssistant: { before: ownerAssistant.before, after: ownerAssistant.after, changed: ownerAssistant.changed, restored: ownerAssistant.restored },
       owner: { backup: source.instance.ownerPubkey, instance: instanceOwner, same: source.instance.ownerPubkey === instanceOwner },
       admins: { before: adminsBefore.pubkeys, after: adminsAfter.pubkeys },
+      store: storeAnswer,
       offlineMs,
       // The control panel restarts after the answer; the writer that reads the assistant came back with the key.
       restarting: assistant.changed ? ['brainstorm', ...resumed.filter((w) => w === 'tagging-edges-realtime')] : [],
