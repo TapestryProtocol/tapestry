@@ -206,3 +206,37 @@ The bug is fixed and the fix is the right size: one constant, one read, and a pa
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once finding 1 is fixed. `scripts/harness-lint.sh` reports L1 against the story from the moment this file is added until then.
+
+## Fixes
+
+| Finding | Commits | What changed |
+|---|---|---|
+| 1, a newer firmware carried | `8ac8121f7` (FS8, red), `b590a8141` | The first sentence names the version installed and the one carried, counts the carried firmware's concepts, and says lifecycle seed-firmware updates it. `installed`'s description, the operation's description and the CLI skill say 'all' with `installedVersion` equal to `version` leaves nothing to do. AC7 and ADR 0069 Decision 4 match. |
+| 2, status and the guard can disagree | `b590a8141` | Recorded, not fixed: ADR 0069's Options and Consequences say where, `installed`'s description says a write also needs each superset, AC5 says "on the graphs either install leaves". |
+| 3, no assistant key | `8ac8121f7` (FS9, red), `b590a8141` | The note says the instance has no assistant key and nothing can be installed until it has one. |
+| 4, surviving mutations | `8ac8121f7`, `d1f3a305e` | FS10 to FS15, P3b, and FS1, FS2, FS4, FS6 and FS7 extended. |
+| 5, wording | `8ac8121f7` (FS1, FS4, FS13, red), `b590a8141` | "of the concepts in the graph"; seed-firmware's time given once; `installedBy`'s description says "whichever install wrote the headers first"; FS7 checks every answered key is declared; ADR graph-operations-foundation/0001's firmware row points at ADR 0069. The "Install it first (POST /api/firmware/install)" refusals stay: the words are in eleven refusals across nine files, several for an instance with no assistant key, where seed-firmware refuses too; the task that makes seed-firmware the install changes them together (ADR 0069 Amendment 1). |
+
+### Mutations rerun
+
+At `b590a8141`, in a detached worktree in a scratch folder, each against `status-firmware` and `status`. The ids are this review's, rewritten for the code as it now stands; S37 is split in two, since the newer-version branch is new.
+
+| Id | Result | Killed by |
+|---|---|---|
+| C07, C11, C13 | killed | FS15 |
+| C16, C17 | killed | FS6 |
+| S07, S14, S54 | killed | FS10 |
+| S08 | killed | FS11 |
+| S13, S26 | killed | FS8 |
+| S16, S43 | killed | FS4 |
+| S19 | killed | FS1, FS13 |
+| S20 | killed | FS13 |
+| S32 | killed | FS1 |
+| S35 | killed | FS14 |
+| S37a (`what` names the carried version as installed) | survived at `b590a8141`; killed by FS2 at `d1f3a305e` | FS2 |
+| S37b (the newer-version branch never taken) | killed | FS8 |
+| S39, S40, S41, S42 | killed | FS12 |
+| S53, S55 | killed | P3b |
+| F3 (the no-assistant branch never taken) | killed | FS9 |
+
+C12 and S56 are left, as Left 2 and 3 say.
