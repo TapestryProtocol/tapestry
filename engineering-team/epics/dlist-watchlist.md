@@ -25,7 +25,8 @@ The owner wants his graph to grow from the DLists he trusts without his doing ea
 2. `stories/dlist-watchlist/2-fill-in-a-tolerated-item-later.md`: `graph update-node` changes the owner's section kept beside a node (another author's item, a person, a placeholder, firmware's element), never the letter; a change that still doesn't fit is refused unless the caller passes `tolerate`.
 3. `stories/dlist-watchlist/3-list-a-concepts-misfits.md`: list one concept's elements that don't fit it now (rules 7 and 10), with their problems, judged at the call from the owner's point of view by default; the whole graph stays with Loom A10.31.
 
-Planned next, each planned when it is taken:
+4. `stories/dlist-watchlist/4-adopt-an-item-of-a-watched-dlist.md`: adopt one item of a watched DList, or every item of one: the author's rank from the owner's Treasure Map, the external-source dedupe, and the two paths (the owner's own element when it fits; the other author's item, tolerated, when it doesn't).
 
-- The adopt tooling: rank, dedupe and the two paths.
-- The trigger that runs it when an item arrives.
+Planned next, when it is taken:
+
+- The trigger that runs story 4 when an item arrives.
