@@ -27,15 +27,18 @@ const SETS = Object.freeze(['Superset', 'Set']);
 const WAY = Object.freeze({
   firmware: "It is one of firmware's own nodes, which its file in the firmware defines. Install the firmware again (lifecycle seed-firmware), which makes it and its links as its file says.",
   theirs: "It is another author's node: graph remove-relationship refuses a class-thread link, and graph delete-node leaves another author's node as its author wrote it.",
-  set: "graph link-set puts it under a superset or set of a concept, which makes it a set. graph delete-set deletes one of this instance's own sets once nothing is in it.",
+  set: "graph link-set puts it under a superset or set of a concept, which makes it a set; for another author's node it adds this instance's link and leaves the node as its author wrote it. graph delete-set deletes one of this instance's own sets once nothing is in it.",
   own: "No graph operation takes its links out: graph remove-relationship refuses a class-thread link, and graph delete-node refuses a node other nodes are elements through (holds-elements).",
 });
 
-/** The way on for a finding's node, by the first that fits: firmware's own, another author's, a set as link-set takes one, its own. */
+/**
+ * The way on for a finding's node, by the first that fits: firmware's own, a set as link-set takes one (whoever wrote
+ * it: link-set adds this instance's link and leaves the node as written), another author's, its own.
+ */
 function wayOf(labels, node) {
   if (concepts().isFirmwareNode(node.address)) return WAY.firmware;
-  if (!node.own) return WAY.theirs;
   if (node.address && labels.some((l) => SETS.includes(l))) return WAY.set;
+  if (!node.own) return WAY.theirs;
   return WAY.own;
 }
 

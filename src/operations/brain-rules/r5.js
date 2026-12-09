@@ -34,30 +34,31 @@ const FIRMWARE = "It is one of firmware's own nodes, which its file in the firmw
 const THEIRS = "It is another author's node: graph remove-relationship refuses a class-thread link, and no graph operation changes another author's concept or superset.";
 const WAY = Object.freeze({
   'no-superset': {
-    own: "A concept with no superset has no class thread to hold an element: graph add-to-concept refuses it (no-superset), and no graph operation gives an existing concept one. graph create-concept makes a concept with its superset, and graph delete-concept deletes one of this instance's own concepts once nothing depends on it.",
+    own: "A concept with no superset has no class thread to hold an element: graph add-to-concept refuses it (no-superset), no graph operation gives an existing concept one, and graph delete-concept refuses it too (no-superset). That refusal names POST /api/normalize/skeleton, which makes a concept its superset. graph create-concept makes a concept with its superset.",
   },
   'many-supersets': {
     own: "graph remove-relationship refuses a class-thread link, so no graph operation takes the second IS_THE_CONCEPT_FOR link out. graph delete-concept deletes one of this instance's own concepts once nothing depends on it, and graph create-concept makes one with a single superset.",
   },
   'superset-not-in-superset-concept': {
-    firmware: "It is one of firmware's own supersets. graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere), and installing the firmware again (lifecycle seed-firmware) doesn't put it there today: a fresh install of firmware v1.0.0 leaves nine of firmware's own supersets out of it, which is for a change to the install.",
+    firmware: "It is one of firmware's own supersets. graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere). Installing the firmware again (lifecycle seed-firmware) makes the memberships the install makes, and a fresh install of firmware v1.0.0 leaves some of firmware's own supersets out of the superset concept (ledger row 2026-12-08-install-leaves-supersets-outside-sigma); for those, the way on is a change to the install.",
     own: "graph add-to-concept refuses to put a superset in the superset concept (made-elsewhere): graph create-concept makes each superset with that place. graph delete-concept deletes one of this instance's own concepts, with its superset, once nothing depends on it.",
   },
   'not-a-set': {
-    set: "graph link-set puts it under a superset or set of a concept, which makes it a set. graph delete-set deletes one of this instance's own sets once nothing is in it.",
-    own: "Take it out of the superset concept (graph remove-from-concept), which refuses to leave a node in no concept but word.",
+    set: "graph link-set puts it under a superset or set of a concept, which makes it a set; for another author's node it adds this instance's link and leaves the node as its author wrote it. graph delete-set deletes one of this instance's own sets once nothing is in it.",
+    own: "No graph operation takes it out of the superset concept or makes it a set: graph remove-from-concept refuses it (made-elsewhere), since the superset concept's class thread reaches it, and graph link-set takes only a set or a superset with an address.",
   },
 });
 
 /**
- * The way on for a finding's node, by the first that fits: firmware's own, another author's, a set or superset as
- * graph link-set takes one (its label and an address), the instance's own.
+ * The way on for a finding's node, by the first that fits: firmware's own, a set or superset as graph link-set takes
+ * one (its label and an address, whoever wrote it: link-set adds this instance's link and leaves the node as written),
+ * another author's, the instance's own.
  */
 function wayOf(code, labels, node) {
   const way = WAY[code];
   if (concepts().isFirmwareNode(node.address)) return way.firmware || FIRMWARE;
-  if (!node.own) return THEIRS;
   if (code === 'not-a-set' && node.address && labels.some((l) => SETS.includes(l))) return way.set;
+  if (!node.own) return THEIRS;
   return way.own;
 }
 

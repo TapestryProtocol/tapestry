@@ -1977,6 +1977,22 @@ test('CB44: R3: a node with an instance and no class thread of κ reaching it is
     const got = r356Of(await ruleCall(deep, ['r3']));
     assert(show(got) === show(want), `an instance ${depth} sets down: ${show(want)}; got ${show(got)}`);
   }
+  // An instance of κ is an element 12 sets below κ's superset at most, as R1 reads a class thread: a header with two
+  // supersets 12 sets down is an instance, R5's many-supersets; 13 down it is none, R3's not-a-concept, and R5 doesn't
+  // list it (the 13th set, no set, is R6's).
+  for (const [depth, want] of [[12, [['r5', 'many-supersets', 'deep header']]], [13, [['r3', 'not-a-concept', 'deep header'], ['r6', 'not-a-set', 'header step 13']]]]) {
+    const deep = kernel16();
+    const header = loose(deep, 'deep header', ['ListHeader', 'ConceptHeader', 'TapestryNode']);
+    deep.link(chain(deep, deep.c.kappa.superset, depth, 'header step'), 'HAS_ELEMENT', header);
+    for (const name of ['deep top', 'deep other top']) {
+      const top = loose(deep, name, ['ListItem', 'Superset', 'TapestryNode']);
+      deep.link(header, 'IS_THE_CONCEPT_FOR', top);
+      deep.link(deep.c.sigma.superset, 'HAS_ELEMENT', top);
+      deep.link(top, 'HAS_ELEMENT', loose(deep, `${name} one`));
+    }
+    const got = r356Of(await ruleCall(deep));
+    assert(show(got) === show(want), `a header ${depth} sets below κ's superset: ${show(want)}; got ${show(got)}`);
+  }
   // A node with no header's label is a concept by its link, as in the engine.
   const unlabelled = kernel16();
   const odd = loose(unlabelled, 'odd concept', ['ListItem', 'TapestryNode']);
@@ -2017,6 +2033,11 @@ test('CB45: R5: no-superset, many-supersets, superset-not-in-superset-concept an
   const orphan = kernel16();
   orphan.link(orphan.c.sigma.superset, 'HAS_ELEMENT', loose(orphan, 'orphan'));
   cases.push(['an instance of σ that is no set', orphan, [['r5', 'not-a-set', 'orphan']]]);
+  // R5 (c) asks for a set, not a superset: a set below a concept's superset, in σ's superset, holds.
+  const inSigma = kernel16();
+  const kin = withConcept(inSigma, 'kettle');
+  inSigma.link(inSigma.c.sigma.superset, 'HAS_ELEMENT', chain(inSigma, kin.superset, 1, 'small kettles'));
+  cases.push(['a set in σ', inSigma, []]);
   // Controls: the 16-node kernel, alone and with a concept.
   cases.push(['the 16-node kernel', kernel16(), []]);
   const kc = kernel16();
@@ -2136,6 +2157,10 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   const bareSetMember = loose(t, 'bare set member', ['ListItem', 'Set', 'TapestryNode']);
   t.link(t.c.sigma.superset, 'HAS_ELEMENT', bareSetMember);
   for (const n of [bareSetHolder, bareSetMember]) delete n.props.uuid;
+  // Another author's set with an address: graph link-set takes it whoever wrote it, so the set's way on comes first.
+  const theirSetHolder = holder('their set holder', ['ListItem', 'Set', 'TapestryNode'], { pubkey: THEIRS });
+  const theirSetMember = loose(t, 'their set member', ['ListItem', 'Set', 'TapestryNode'], { pubkey: THEIRS });
+  t.link(t.c.sigma.superset, 'HAS_ELEMENT', theirSetMember);
 
   const d = await ruleCall(t, R356, { limit: '200' });
   const by = new Map(d.violations.filter((v) => R356.includes(v.rule)).map((v) => [`${v.rule}|${v.code}|${v.subject.key}`, v]));
@@ -2154,20 +2179,21 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   texts.push(check('r3', 'not-a-concept', notHeader, [/isn't a concept header/, /graph remove-relationship refuses a class-thread link/, /made-elsewhere/], [/seed-firmware/]));
   texts.push(check('r3', 'not-a-concept', fwHeader, [/firmware's own/, /lifecycle seed-firmware/], [/made-elsewhere/, /another author's/]));
   assert(/concept with an instance/.test(by.get(`r3|not-a-concept|${ownHeader.props.tapestryKey}`).message) && by.get(`r3|not-a-concept|${ownHeader.props.tapestryKey}`).message.includes(KAPPA), 'R3\'s message names κ\'s address');
-  texts.push(check('r5', 'no-superset', noSup, [/no-superset/, /graph create-concept/], [/seed-firmware/]));
+  texts.push(check('r5', 'no-superset', noSup, [/no-superset/, /graph create-concept/, /graph delete-concept refuses it too \(no-superset\)/, /POST \/api\/normalize\/skeleton/], [/seed-firmware/, /deletes one/]));
   texts.push(check('r5', 'many-supersets', many.header, [/graph remove-relationship refuses a class-thread link/, /graph delete-concept/], [/seed-firmware/]));
   assert(/end at 2 nodes/.test(by.get(`r5|many-supersets|${many.header.props.tapestryKey}`).message), 'many-supersets counts them');
   texts.push(check('r5', 'superset-not-in-superset-concept', outOwn, [/made-elsewhere/, /graph create-concept/], [/seed-firmware/]));
-  texts.push(check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /lifecycle seed-firmware\) doesn't put it there/, /change to the install/]));
+  texts.push(check('r5', 'superset-not-in-superset-concept', fwSuperset, [/firmware's own supersets/, /made-elsewhere/, /makes the memberships the install makes/, /2026-12-08-install-leaves-supersets-outside-sigma/, /change to the install/], [/nine/, /doesn't put it there/]));
   assert(by.get(`r5|superset-not-in-superset-concept|${outOwn.props.tapestryKey}`).message.includes(SIGMA), 'R5\'s message names σ\'s address');
   texts.push(check('r5', 'not-a-set', setLabelled, [/graph link-set/, /graph delete-set/], [/remove-from-concept/]));
-  texts.push(check('r5', 'not-a-set', plainMember, [/graph remove-from-concept/], [/link-set/]));
+  texts.push(check('r5', 'not-a-set', plainMember, [/No graph operation takes it out/, /graph remove-from-concept refuses it \(made-elsewhere\)/], [/graph link-set puts it/, /Take it out/]));
   texts.push(check('r5', 'not-a-set', theirMember, [/another author's/], [/link-set/, /remove-from-concept/]));
   texts.push(check('r6', 'not-a-set', fwHolder, [/firmware's own/, /lifecycle seed-firmware/], [/another author's/]));
   texts.push(check('r6', 'not-a-set', theirHolder, [/another author's/, /graph delete-node leaves/], [/seed-firmware/]));
   texts.push(check('r6', 'not-a-set', setHolder, [/graph link-set/], [/seed-firmware/, /holds-elements/]));
   texts.push(check('r6', 'not-a-set', plainHolder, [/holds-elements/, /graph remove-relationship refuses a class-thread link/], [/seed-firmware/, /link-set/]));
-  for (const [rule, n, want, not] of [['r6', bareSetHolder, /holds-elements/, /link-set/], ['r5', bareSetMember, /remove-from-concept/, /link-set/]]) {
+  for (const [rule, n] of [['r5', theirSetMember], ['r6', theirSetHolder]]) check(rule, 'not-a-set', n, [/graph link-set puts it/, /adds this instance's link and leaves the node as its author wrote it/], [/It is another author's node/]);
+  for (const [rule, n, want, not] of [['r6', bareSetHolder, /holds-elements/, /link-set/], ['r5', bareSetMember, /remove-from-concept refuses/, /graph link-set puts it/]]) {
     const f = by.get(`${rule}|not-a-set|${n.props.tapestryKey}`);
     assert(f && want.test(f.choice.wayOn) && !not.test(f.choice.wayOn) && f.node.address === null, `${n.props.name}: no address, its own way on; got ${show(f && [f.choice.wayOn, f.node])}`);
   }
@@ -2220,6 +2246,7 @@ test('CB48: what R3, R5 and R6 judge and count: tags and change entries neither;
   const numbered = unkeyed('number key', ['ListItem', 'TapestryNode'], 7);
   u.link(numbered, 'HAS_ELEMENT', loose(u, 'n held'));
   u.link(numbered, 'IS_A_SUPERSET_OF', loose(u, 'n below'));
+  u.link(numbered, 'HAS_ELEMENT', loose(u, 'n held again'));
   u.link(unkeyed('no label', ['ListItem'], key()), 'HAS_ELEMENT', loose(u, 'l held'));
   const want = [{ rule: 'r3', why: 'no-key', count: 1 }, { rule: 'r5', why: 'no-key', count: 2 }, { rule: 'r6', why: 'no-key', count: 2 }];
   const once = await ruleCall(u);
@@ -2248,6 +2275,9 @@ test('CB48: what R3, R5 and R6 judge and count: tags and change entries neither;
     p.link(p.c.sigma.superset, 'HAS_ELEMENT', s);
     p.link(s, 'HAS_ELEMENT', loose(p, `${name} one`));
   }
+  // A tag with TapestryNode on a judged node's key is no second node for that key.
+  const onKey = p.s.nodes.find((n) => n.props.name === 'placeholder');
+  p.add(['NostrEventTag', 'TapestryNode'], { tapestryKey: onKey.props.tapestryKey, type: 'json', value: '{}' });
   const pd = await ruleCall(p);
   assert(show(r356Of(pd)) === show(kinds.map(([name]) => ['r3', 'not-a-concept', name]).sort((a, b) => byText(a.join('|'), b.join('|')))) && pd.notJudged.length === 0, `each judged and found; got ${show([r356Of(pd), pd.notJudged])}`);
 
@@ -2402,7 +2432,8 @@ test('CB52: R6 reads down from the sets while every ε and π link starts at one
   const FROM_LINKS = /^MATCH \(a\)-\[:HAS_ELEMENT\]->\(\)/;
   const FROM_SETS = /^MATCH \(\)-\[:IS_THE_CONCEPT_FOR\]->\(\)-\[:IS_A_SUPERSET_OF\*0\.\.12\]->\(a\)/;
   const sentBy = async (t, fn) => { const read = readerOf(t.s); const got = await fn(read); return { got, sent: read.sent.map((q) => q.trim()) }; };
-  const healthy = () => { const t = kernel16(); const k = withConcept(t, 'kettle'); t.link(chain(t, k.superset, 2, 'kettle set'), 'HAS_ELEMENT', loose(t, 'kettle one')); return t; };
+  // A set under two parents, as every set below word's superset and another is on an installed brain: summed once.
+  const healthy = () => { const t = kernel16(); const k = withConcept(t, 'kettle'); const low = chain(t, k.superset, 2, 'kettle set'); t.link(k.superset, 'IS_A_SUPERSET_OF', low); t.link(low, 'HAS_ELEMENT', loose(t, 'kettle one')); return t; };
   // A graph where every link starts at a set: three size reads, then from the sets; never a walk of the element links.
   const h = healthy();
   const scanned = await sentBy(h, (read) => R6.scan(read, { kind: 'graph' }, { after: null, limit: 100 }));
