@@ -72,18 +72,22 @@ function childEnv(dir) {
 }
 
 /**
- * Every LMDB store under a run's folder but the one childEnv gives it, <dir>/lmdb: each folder that holds a data.mdb,
- * relative to dir, at any depth, sorted. A run's home folder is dir too, so the store's old default place,
- * $HOME/.tapestry/lmdb, is one of those looked at. It lists names only, follows no link, and throws for a dir that isn't
- * there (ADR test-suite-hermeticity/0004 Decision 1).
+ * Every LMDB store under a run's folder but the one childEnv gives it, the folder <dir>/lmdb, relative to dir, at any
+ * depth, sorted: each folder that holds a data.mdb ('.' for dir itself), and each <name>.mdb file of a store lmdb keeps
+ * as a file pair, as it does a path with an extension. A run's home folder is dir too, so the store's old default
+ * place, $HOME/.tapestry/lmdb, is one of those looked at. It lists names only, follows no link, and throws for a dir
+ * that isn't there (ADR test-suite-hermeticity/0004 Decision 1, Amendment 1.3 and 1.4).
  */
 function strayStores(dir) {
   const found = [];
   const walk = (folder) => {
     const entries = fs.readdirSync(folder, { withFileTypes: true });
     const rel = path.relative(dir, folder);
-    if (rel !== 'lmdb' && entries.some((e) => e.isFile() && e.name === 'data.mdb')) found.push(rel);
-    for (const e of entries) if (e.isDirectory()) walk(path.join(folder, e.name));
+    if (rel !== 'lmdb' && entries.some((e) => e.isFile() && e.name === 'data.mdb')) found.push(rel || '.');
+    for (const e of entries) {
+      if (e.isFile() && e.name.endsWith('.mdb') && e.name !== 'data.mdb' && e.name !== 'lock.mdb') found.push(path.join(rel, e.name));
+      if (e.isDirectory()) walk(path.join(folder, e.name));
+    }
   };
   walk(dir);
   return found.sort();

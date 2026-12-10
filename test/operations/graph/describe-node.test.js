@@ -106,6 +106,18 @@ async function copyOf(prefix) {
   fs.cpSync(path.dirname(file), dir, { recursive: true });
   return path.join(dir, path.basename(file));
 }
+/**
+ * No run opened a store but the one it was given: first the seed's folder, which copyOf copies into every run's, then
+ * the folder of `file`'s run, named `who` (ADR test-suite-hermeticity/0004 Decision 2, Amendment 1.1).
+ */
+async function assertNoStrayStores(file, who) {
+  const seedDir = path.dirname((await seed()).file);
+  const fromSeed = S.strayStores(seedDir);
+  assert(fromSeed.length === 0, `the seed's runs opened a store other than the one they were given (${path.join(seedDir, 'lmdb')}): ${fromSeed.join(', ')}. Every run's folder starts as a copy of the seed's, so it holds that store too`);
+  const runDir = path.dirname(file);
+  const stray = S.strayStores(runDir);
+  assert(stray.length === 0, `${who} opened a store other than the one it was given (${path.join(runDir, 'lmdb')}): ${stray.join(', ')}`);
+}
 
 // ── MAIN: every answer and refusal, the pages beside them, the command ──
 let MAIN = null;
@@ -440,8 +452,7 @@ test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is 
   assert(codesOf(h).includes('unreadable-json') && h.partOf.some((p) => p.concept === ctx.c.bot && p.as === 'conceptHeader'), `bot's header: described, unreadable-json; got ${show(h.problems)}`);
   const e = answer(a.req('element'), 'Odd One');
   assert(e.concepts.some((c) => c.tapestryKey === ctx.c.bot) && show(codesOf(e)) === show([]), `Odd One, under a header whose JSON can't be read: described with its concepts, nothing wrong with it; got ${show(e.concepts)} ${show(e.problems)}`);
-  const stray = S.strayStores(path.dirname(file));
-  assert(stray.length === 0, `describe-node opened a store other than the one the run was given (${path.join(path.dirname(file), 'lmdb')}): ${stray.join(', ')}`);
+  await assertNoStrayStores(file, 'the long-ref run');
 });
 
 // ── AC4: caps ──
@@ -527,8 +538,7 @@ test('DN13 [AC6, Decision 9]: it changes nothing, records nothing and signs noth
   assert(graphOf(after) === graphOf(before), 'the graph is as it was: every node\'s labels and properties, every link');
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry is recorded; before ${entriesIn(before).length}, after ${entriesIn(after).length}`);
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
-  const stray = S.strayStores(path.dirname(file));
-  assert(stray.length === 0, `describe-node opened a store other than the one the run was given (${path.join(path.dirname(file), 'lmdb')}): ${stray.join(', ')}`);
+  await assertNoStrayStores(file, 'MAIN\'s run');
 });
 
 test('DN14 [AC6, Decision 9]: the command answers what the route answers', async () => {
