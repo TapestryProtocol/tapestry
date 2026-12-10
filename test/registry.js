@@ -298,6 +298,8 @@ const suites = [
   { file: 'admin-action-sweep-named.test.js' },
   // security-auth-exposure #9 — the config reader logs key names, never values (ngit c549202b).
   { file: 'config-secret-logging.test.js' },
+  // security-auth-exposure #18: the two task reads that answer process command lines are the owner's side's.
+  { file: 'task-process-reads-owner.test.js' },
   // security-auth-exposure #10 — sourcing the config file never puts its contents in a log.
   { file: 'config-source-stderr.test.js' },
   // security-auth-exposure #11 — a config file bash can't parse never reaches a log (ADR 0006).
