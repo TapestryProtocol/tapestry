@@ -30,6 +30,17 @@
  *
  * seedWholeMisfits() → misfitsGraph's seed ({ state, keys, uuids, file, … }) with the keys above, and fwAddresses.
  * addBrokenConcepts(state, n) adds n more concepts with schemas that don't compile, each with one element → their keys.
+ * addProbes(state, keys, fwAddresses) adds, for the cases story 78's review asked for, by the state's own builder:
+ *   listOnly     a concept whose header is a ListHeader alone, with a schema; listOnlyOne, its element, lacks size
+ *   waits        a concept whose schema requires only graphContext of the whole JSON, so an empty JSON waits for the
+ *                derive step and fails nothing else; waitsOne, its element, holds a size that isn't an integer
+ *   deepOne      in a set of a set of gadget's superset, two propagations down, lacking size
+ *   strayOne     an element of a concept whose initiation leads to a node that isn't a superset: no thread reaches it
+ *   setLink      a node at the address firmware's install gives a set's relationship letter, in gadget, no json tag
+ *   odd          a gadget element whose tapestryKey is 37 characters, a UUID and one more, lacking size
+ *   headerEntry  a change entry labelled ConceptHeader too
+ *   and a second IS_THE_JSON_SCHEMA_FOR link from gadget's one JSON schema node to its header
+ *   → their keys, with setLinkAddress.
  */
 
 const path = require('path');
@@ -51,7 +62,11 @@ const KEYS = Object.freeze({
 /** A schema ajv refuses to compile: a type that names no type. */
 const BROKEN_SCHEMA = Object.freeze({ type: 'object', properties: { size: { type: 'not-a-type' } } });
 
-/** Firmware's own addresses for this run, in a child with the run's environment → { addresses, setHeader, problems }. */
+/**
+ * Firmware's own addresses for this run, in a child with the run's environment → { addresses, setHeader, problems,
+ * letters }: letters are the addresses lifecycle seed-firmware's target gives its sets' relationship letters, which
+ * K.firmwareNodeAddresses() leaves out (ADR 0078 open question 6).
+ */
 function firmwareAddresses() {
   const dir = S.tmp('whole-misfits-fw-');
   const child = spawnSync(process.execPath, ['-e', `
@@ -60,7 +75,10 @@ function firmwareAddresses() {
     const got = K.firmwareNodeAddresses();
     const addresses = [...got.addresses].filter((a) => !K.isFirmware(a) && !X.firmwareElementOf(a) && a.startsWith('39999:')).sort();
     const setHeader = '39998:${TA}:set';
-    process.stdout.write('RESULT:' + JSON.stringify({ addresses, problems: got.problems, setHeader: K.isFirmware(setHeader) ? setHeader : null }));
+    const F = require(${JSON.stringify(path.join(ROOT, 'src/api/normalize/firmware.js'))});
+    const target = require(${JSON.stringify(path.join(ROOT, 'src/firmware/target.js'))}).buildTarget({ dir: F.firmwareDir(), ta: '${TA}' });
+    const letters = (target.nodes || []).filter((n) => n && n.letter && typeof n.address === 'string').map((n) => n.address).sort();
+    process.stdout.write('RESULT:' + JSON.stringify({ addresses, problems: got.problems, setHeader: K.isFirmware(setHeader) ? setHeader : null, letters }));
   `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), maxBuffer: 64 * 1024 * 1024 });
   const line = (child.stdout || '').split('RESULT:')[1];
   if (!line) throw new Error(`wholeMisfitsGraph: the child gave no firmware addresses: ${(child.stderr || '').slice(-600)}`);
@@ -68,8 +86,8 @@ function firmwareAddresses() {
 }
 
 /** A concept header by hand, with its superset; `schemas` JSON schema nodes, each holding `schema`. → { header, superset } */
-function conceptWith(b, d, schemas, schema) {
-  const header = b.lettered({ uuid: `39998:${TA}:${d}`, kind: 39998, labels: ['ListHeader', 'ConceptHeader'], name: d, tags: [['d', d], ['names', d, `${d}s`], ['slug', d], ['json', JSON.stringify({ conceptHeader: { oNames: { singular: d, plural: `${d}s` }, oSlugs: { singular: d, plural: `${d}s` }, oKeys: { singular: d, plural: `${d}s` } } })]] });
+function conceptWith(b, d, schemas, schema, labels = ['ListHeader', 'ConceptHeader']) {
+  const header = b.lettered({ uuid: `39998:${TA}:${d}`, kind: 39998, labels, name: d, tags: [['d', d], ['names', d, `${d}s`], ['slug', d], ['json', JSON.stringify({ conceptHeader: { oNames: { singular: d, plural: `${d}s` }, oSlugs: { singular: d, plural: `${d}s` }, oKeys: { singular: d, plural: `${d}s` } } })]] });
   const superset = b.lettered({ uuid: `39999:${TA}:${d}-superset`, labels: ['ListItem', 'Superset'], name: `superset for the concept of ${d}s`, tags: [['d', `${d}-superset`], ['name', `superset for the concept of ${d}s`]] });
   b.link(header, 'IS_THE_CONCEPT_FOR', superset);
   for (let i = 0; i < schemas; i++) {
@@ -102,6 +120,52 @@ function addBrokenConcepts(state, n) {
     madeHere(b, { name: `${d} one`, holders: [superset], json: JSON.stringify({ word: wordOf(`${d} one`, [d]), [d]: { name: `${d} one`, slug: P.slugOf(`${d} one`) } }) });
     out.push(header.props.tapestryKey);
   }
+  return out;
+}
+
+/** A schema for the whole JSON that asks for a section `key` holding an integer size. */
+const sectionSchema = (key) => ({ type: 'object', required: [key], properties: { [key]: { type: 'object', required: ['size'], properties: { size: { type: 'integer' } } } } });
+
+function addProbes(state, k, fw) {
+  const b = P.over(state);
+  const gadgetSup = b.byKey(k.gadgetSuperset);
+  const gadget = b.byKey(k.gadget);
+  if (!gadgetSup || !gadget) throw new Error("wholeMisfitsGraph: the seed lacks gadget's header or superset");
+  const out = {};
+
+  const listOnly = conceptWith(b, 'listonly', 1, sectionSchema('listonly'), ['ListHeader']);
+  out.listOnly = listOnly.header.props.tapestryKey;
+  out.listOnlyOne = madeHere(b, { name: 'List Only One', holders: [listOnly.superset], json: JSON.stringify({ word: wordOf('List Only One', ['listonly']), listonly: lacksSize('List Only One') }) }).props.tapestryKey;
+
+  const waits = conceptWith(b, 'waits', 1, { type: 'object', required: ['graphContext'], properties: { waits: { type: 'object', properties: { size: { type: 'integer' } } } } });
+  out.waits = waits.header.props.tapestryKey;
+  out.waitsOne = madeHere(b, { name: 'Waits One', holders: [waits.superset], json: JSON.stringify({ word: wordOf('Waits One', ['waits']), waits: { size: 'big' } }) }).props.tapestryKey;
+
+  const set = (d, parent) => {
+    const n = b.lettered({ uuid: `39999:${TA}:${d}`, labels: ['ListItem', 'Set'], name: d, tags: [['d', d], ['name', d]] });
+    b.link(parent, 'IS_A_SUPERSET_OF', n);
+    return n;
+  };
+  const deep = set('deep-set-2', set('deep-set-1', gadgetSup));
+  out.deepOne = madeHere(b, { name: 'Deep One', holders: [deep], json: JSON.stringify({ word: wordOf('Deep One', ['gadget']), gadget: lacksSize('Deep One') }) }).props.tapestryKey;
+
+  const stray = b.lettered({ uuid: `39998:${TA}:stray`, kind: 39998, labels: ['ListHeader', 'ConceptHeader'], name: 'stray', tags: [['d', 'stray'], ['names', 'stray', 'strays'], ['slug', 'stray']] });
+  const notSuperset = b.lettered({ uuid: `39999:${TA}:stray-start`, labels: ['ListItem'], name: 'not a superset', tags: [['d', 'stray-start'], ['name', 'not a superset']] });
+  b.link(stray, 'IS_THE_CONCEPT_FOR', notSuperset);
+  out.strayOne = madeHere(b, { name: 'Stray One', holders: [notSuperset], json: JSON.stringify({ word: wordOf('Stray One', ['stray']), gadget: lacksSize('Stray One') }) }).props.tapestryKey;
+
+  const letter = (fw.letters || []).find((a) => !b.byUuid(a));
+  if (!letter) throw new Error("wholeMisfitsGraph: firmware's install gives no free relationship letter address");
+  out.setLinkAddress = letter;
+  out.setLink = madeHere(b, { name: 'Set Link', holders: [gadgetSup], uuid: letter, json: null }).props.tapestryKey;
+
+  out.odd = madeHere(b, { name: 'Odd Key', holders: [gadgetSup], key: `${KEYS.both.slice(0, -1)}80`, json: JSON.stringify({ word: wordOf('Odd Key', ['gadget']), gadget: lacksSize('Odd Key') }) }).props.tapestryKey;
+
+  out.headerEntry = b.add(['GraphChange', 'ConceptHeader', 'TapestryNode'], { tapestryKey: b.key(), at: '2026-01-01T00:00:00.000Z', byRole: 'owner', operation: 'graph create-concept', keys: [], changes: '[]' }).props.tapestryKey;
+
+  const schemaLink = state.rels.find((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === gadget.eid);
+  if (!schemaLink) throw new Error("wholeMisfitsGraph: gadget has no JSON schema node");
+  state.rels.push({ eid: state.nextEid++, type: 'IS_THE_JSON_SCHEMA_FOR', from: schemaLink.from, to: gadget.eid, props: {} });
   return out;
 }
 
@@ -162,8 +226,8 @@ async function seedWholeMisfits() {
   for (const n of [entry, keyless, braced]) b.link(scrollSup, 'HAS_ELEMENT', n);
   k.underScrollEntry = entry.props.tapestryKey;
 
-  seed.fwAddresses = { a: aAt, b: bAt, fits: fitsAt, noJson: noJsonAt, header: fw.setHeader };
+  seed.fwAddresses = { a: aAt, b: bAt, fits: fitsAt, noJson: noJsonAt, header: fw.setHeader, letters: fw.letters };
   return seed;
 }
 
-module.exports = { seedWholeMisfits, addBrokenConcepts, firmwareAddresses, KEYS, BROKEN_SCHEMA, ADMIN };
+module.exports = { seedWholeMisfits, addBrokenConcepts, addProbes, firmwareAddresses, KEYS, BROKEN_SCHEMA, ADMIN };

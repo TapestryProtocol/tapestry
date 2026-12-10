@@ -128,8 +128,24 @@ const scopeOf = (parts) => crypto.createHash('sha256').update(JSON.stringify(par
 
 /** The concept headers of a state: ConceptHeader or ListHeader, no change entry. */
 const headersOf = (s) => s.nodes.filter((n) => (n.labels.includes('ConceptHeader') || n.labels.includes('ListHeader')) && !n.labels.includes('GraphChange'));
-/** Those with exactly one JSON schema node. */
-const withSchemaOf = (s) => headersOf(s).filter((h) => s.rels.filter((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === h.eid && s.nodes.find((n) => n.eid === r.from && n.labels.includes('JSONSchema'))).length === 1);
+/** Those with exactly one JSON schema node, however many links it has to the header (review 78, finding 12). */
+const withSchemaOf = (s) => headersOf(s).filter((h) => new Set(s.rels.filter((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === h.eid && s.nodes.find((n) => n.eid === r.from && n.labels.includes('JSONSchema'))).map((r) => r.from)).size === 1);
+/**
+ * How a node's JSON reads, by hand, as the description gives it: 'no-json' with no json tag and no section kept beside
+ * it; 'unreadable' for json tags that differ, JSON that doesn't parse or isn't an object, an LMDB reference (the run's
+ * store holds none), or tapestryOwnSections that isn't JSON of an object; else 'reads'.
+ */
+function jsonOf(s, n) {
+  const values = [...new Set(s.rels.filter((r) => r.from === n.eid && r.type === 'HAS_TAG').map((r) => s.nodes.find((x) => x.eid === r.to)).filter((x) => x && x.props.type === 'json').map((x) => x.props.value))];
+  const own = n.props.tapestryOwnSections;
+  if (!values.length && (own === undefined || own === null)) return 'no-json';
+  const object = (v) => { try { const j = JSON.parse(v); return !!j && typeof j === 'object' && !Array.isArray(j); } catch { return false; } };
+  if (values.length > 1 || (values.length && (String(values[0]).startsWith('lmdb:') || !object(values[0])))) return 'unreadable';
+  if (own !== undefined && own !== null && !object(own)) return 'unreadable';
+  return 'reads';
+}
+/** A cursor's position, as the walk handed it out. */
+const positionOf = (cursor) => JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))[2];
 /**
  * WG0 by hand: each keyed node, no change entry, that some header's class thread reaches (header, initiation, a
  * superset, propagations, termination), once; and of those, the ones the point of view keeps (reads.js's trust).
@@ -137,6 +153,7 @@ const withSchemaOf = (s) => headersOf(s).filter((h) => s.rels.filter((r) => r.ty
 function reachedOf(s, everyone) {
   const out = (n, type) => s.rels.filter((r) => r.from === n.eid && r.type === type).map((r) => s.nodes.find((x) => x.eid === r.to)).filter(Boolean);
   const reached = new Map();
+  const concepts = new Map();
   for (const h of headersOf(s)) {
     const seen = new Set();
     let frontier = out(h, 'IS_THE_CONCEPT_FOR').filter((n) => n.labels.includes('Superset'));
@@ -149,6 +166,8 @@ function reachedOf(s, everyone) {
           const key = e.props.tapestryKey;
           if (key === null || key === undefined || key === '{}' || e.labels.includes('GraphChange')) continue;
           reached.set(key, e);
+          if (!concepts.has(key)) concepts.set(key, new Set());
+          concepts.get(key).add(h.props.tapestryKey);
         }
         next.push(...out(n, 'IS_A_SUPERSET_OF'));
       }
@@ -158,7 +177,7 @@ function reachedOf(s, everyone) {
   const users = new Map(s.nodes.filter((n) => n.labels.includes('NostrUser')).map((n) => [n.props.pubkey, n.props.influence]));
   const counts = (e) => everyone || e.props.pubkey === null || e.props.pubkey === undefined || [TA, OWNER].includes(e.props.pubkey) || (typeof users.get(e.props.pubkey) === 'number' && users.get(e.props.pubkey) > CUTOFF);
   const all = sorted(reached.keys());
-  return { all, kept: all.filter((k) => counts(reached.get(k))) };
+  return { all, kept: all.filter((k) => counts(reached.get(k))), nodes: reached, concepts };
 }
 
 // ── SEED ──
@@ -239,6 +258,12 @@ function cursorsRun() {
       list('x-negative', { cursor: cursorOf('graph list-misfits', scope, { ...good, firmware: { ...fwZero, misfits: -1 } }) }),
       list('x-crafted', { limit: 200, cursor: cursorOf('graph list-misfits', scope, good) }),
       list('x-crafted-concept-scope', { cursor: cursorOf('graph list-misfits', scopeOf(['owner']), good) }),
+      // Review 78, findings 9 and 10: after is any text the walk could hand out, never empty or not text; no key it
+      // didn't give.
+      list('x-after-empty', { cursor: cursorOf('graph list-misfits', scope, { ...good, after: '' }) }),
+      list('x-after-number', { cursor: cursorOf('graph list-misfits', scope, { ...good, after: 7 }) }),
+      list('x-extra-key', { cursor: cursorOf('graph list-misfits', scope, { ...good, extra: 1 }) }),
+      list('x-after-text', { limit: 200, cursor: cursorOf('graph list-misfits', scope, { ...good, after: 'not a uuid' }) }),
     ]);
     return { b, two, one };
   })();
@@ -317,9 +342,10 @@ function brokenRun() {
 }
 
 // ── CHILD: the declaration and walkAll called directly over SEED's graph ──
-function childRun(prefix, body, { env = {} } = {}) {
+function childRun(prefix, body, { env = {}, from = null } = {}) {
   return (async () => {
     const file = await copyOf(prefix);
+    if (from) fs.copyFileSync(from, file);
     const dir = path.dirname(file);
     const outFile = path.join(dir, 'out.json');
     const script = path.join(dir, 'child.js');
@@ -443,6 +469,9 @@ function walkRun() {
     // LW21: a node's concepts cut at the cap, which a child may shrink.
     Object.assign(A, { MAX_CONCEPTS: 1 });
     out.capped = await settle(() => D.run({ limit: 200 }));
+    // Review 78, finding 11: at the cap, a node with exactly that many concepts lists them all and says no more.
+    Object.assign(A, { MAX_CONCEPTS: 2 });
+    out.capped2 = await settle(() => D.run({ limit: 200 }));
     Object.assign(A, { MAX_CONCEPTS: 50 });
 
     // LW12: conceptsNotJudged cut at its cap, which a child may shrink: SEED has exactly two such concepts.
@@ -476,12 +505,137 @@ function fwlessRun() {
   return FWLESS;
 }
 
+// ── PROBE: a copy of SEED with the cases story 78's review asked for (wholeMisfitsGraph's addProbes) ──
+let PROBE = null;
+function probeRun() {
+  if (PROBE) return PROBE;
+  PROBE = (async () => {
+    const { k, fw } = await seedRun();
+    const file = await copyOf('lmw-probe-');
+    const s = S.readState(file);
+    const p = WM.addProbes(s, k, fw);
+    G.writeState(file, s);
+    const a = runOn(file, [list('p-owner', { limit: 200 }), list('p-everyone', { limit: 200, pov: 'everyone' })]);
+    return { a, p, k, file, state: S.readState(file) };
+  })();
+  return PROBE;
+}
+
+/** Review 78, findings 9 and 10: the declaration over PROBE with WALK's bounds shrunk to a node a call, cursors followed. */
+let SHRUNK = null;
+function shrunkRun() {
+  if (SHRUNK) return SHRUNK;
+  SHRUNK = (async () => {
+    const { file } = await probeRun();
+    return childRun('lmw-shrunk-', `
+    const rules = require(ROOT + '/src/operations/catalog/rules/_rules.js');
+    rules.WALK = Object.freeze({ read: 2, items: 1, ms: 1e9 });
+    const D = require(ROOT + '/src/operations/catalog/graph/list-misfits.js');
+    const follow = async (limit) => {
+      const pages = [];
+      let cursor;
+      for (let i = 0; i < 2000; i++) {
+        const r = await settle(() => D.run({ limit, ...(cursor ? { cursor } : {}) }));
+        if (r.threw) { pages.push(r); break; }
+        pages.push(r.value);
+        cursor = r.value.cursor;
+        if (!cursor) break;
+      }
+      return pages;
+    };
+    out.pages = await follow(200);
+    `, { from: file });
+  })();
+  return SHRUNK;
+}
+
+/** Review 78, finding 1: gadget's header by an author who is neither the instance's own nor scored. */
+const UNSCORED = 'ce'.repeat(32);
+let AUTHOR = null;
+function authorRun() {
+  if (AUTHOR) return AUTHOR;
+  AUTHOR = (async () => {
+    const { k } = await seedRun();
+    const file = await copyOf('lmw-author-');
+    const s = S.readState(file);
+    const header = s.nodes.find((n) => n.props.tapestryKey === k.gadget);
+    assert(header && !s.nodes.some((n) => n.labels.includes('NostrUser') && n.props.pubkey === UNSCORED) && ![TA, OWNER].includes(UNSCORED), 'setup: gadget\'s header is there, and its new author is neither own nor scored');
+    header.props.pubkey = UNSCORED;
+    G.writeState(file, s);
+    const a = runOn(file, [list('a-owner', { limit: 200 }), list('a-everyone', { limit: 200, pov: 'everyone' })]);
+    return { a };
+  })();
+  return AUTHOR;
+}
+
+/** Review 78, findings 5 and 8: walkAll over SEED, the graph changed at the walk's first read of the nodes' JSON. */
+let CHANGE = null;
+function changeRun() {
+  if (CHANGE) return CHANGE;
+  CHANGE = (async () => {
+    const { k } = await seedRun();
+    return childRun('lmw-change-', `
+    const A = require(ROOT + '/src/operations/catalog/graph/_allMisfits.js');
+    const GADGET = ${JSON.stringify(k.gadget)};
+    const BOTH = ${JSON.stringify(k.both)};
+    const BROKEN = ${JSON.stringify(WM.BROKEN_SCHEMA)};
+    const isJsonRead = (c) => String(c).startsWith('UNWIND $keys AS key') && String(c).includes('n.tapestryOwnSections AS own');
+    const pass = async (change) => {
+      const st = G.readState(FILE);
+      const raw = G.readerOver(st);
+      let changed = false;
+      const read = (cypher, params) => {
+        if (change && !changed && isJsonRead(cypher)) { changed = true; change(st); }
+        return raw(cypher, params);
+      };
+      const pov = await R.resolvePov(read, 'owner');
+      const r = await settle(() => A.walkAll(read, { pov, limit: 200, from: null }));
+      return { ...r, changed };
+    };
+    const header = (st) => st.nodes.find((n) => n.props.tapestryKey === GADGET);
+    const schemaLinks = (st) => st.rels.filter((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === header(st).eid);
+    out.base = await pass(null);
+    // Gadget's schema swapped for one that doesn't compile, after the sorting.
+    out.broken = await pass((st) => {
+      for (const l of schemaLinks(st)) {
+        const t = st.rels.filter((r) => r.from === l.from && r.type === 'HAS_TAG').map((r) => st.nodes.find((n) => n.eid === r.to)).find((n) => n && n.props.type === 'json');
+        const j = JSON.parse(t.props.value);
+        t.props.value = JSON.stringify(j.jsonSchema ? { ...j, jsonSchema: BROKEN } : BROKEN);
+      }
+    });
+    // Gadget's schema node gone, after the sorting.
+    out.gone = await pass((st) => { const links = new Set(schemaLinks(st)); st.rels = st.rels.filter((r) => !links.has(r)); });
+    // Both deleted between the walk's read and its JSON read.
+    out.deleted = await pass((st) => {
+      const n = st.nodes.find((x) => x.props.tapestryKey === BOTH);
+      st.nodes = st.nodes.filter((x) => x !== n);
+      st.rels = st.rels.filter((r) => r.from !== n.eid && r.to !== n.eid);
+    });
+    `);
+  })();
+  return CHANGE;
+}
+
+/** Review 78, finding 3: an instance with no assistant key. */
+let NOKEY = null;
+function nokeyRun() {
+  if (NOKEY) return NOKEY;
+  NOKEY = childRun('lmw-nokey-', `
+    out.ta = require(ROOT + '/src/utils/assistantKeys.js').getOwnerAssistantPubkey();
+    const D = require(ROOT + '/src/operations/catalog/graph/list-misfits.js');
+    // From everyone's point of view: with no assistant key, the owner's keeps none of the assistant's nodes.
+    out.answer = await settle(() => D.run({ limit: 200, pov: 'everyone' }));
+  `, { env: { TA_PUBKEY: '' } });
+  return NOKEY;
+}
+
 // ── AC1 ──
 test('LW1 [AC1, Decision 5]: with no concept the answer has today\'s ten keys and firmware, concepts, conceptsNotJudged and conceptsNotJudgedMore, and no other; concept is null; pov is the owner\'s', async () => {
   const d = await main('w-owner');
   assert(show(sorted(Object.keys(d))) === show(WHOLE_KEYS), `the answer is { ${WHOLE_KEYS.join(', ')} }; got ${show(sorted(Object.keys(d)))}`);
   assert(d.concept === null, `concept is null; got ${show(d.concept)}`);
   assert(d.pov && d.pov.name === 'owner', `the owner's point of view by default; got ${show(d.pov)}`);
+  assert(show(d.pov) === show((await mainRun()).a.req('n-gadget').body.data.pov), `pov is the object a call with a concept answers; got ${show(d.pov)}`);
   assert(show(sorted(Object.keys(d.firmware))) === show(['elements', 'judged', 'misfits', 'notJudged', 'problem']), `firmware is { judged, misfits, notJudged, elements, problem }; got ${show(Object.keys(d.firmware))}`);
   assert(show(sorted(Object.keys(d.concepts))) === show(['seen', 'withSchema']), `concepts is { seen, withSchema }; got ${show(d.concepts)}`);
   assert(d.elements.length > 0 && d.stopped === null && d.cursor === null, `one page of 200 holds every misfit over SEED; got ${show({ n: d.elements.length, stopped: d.stopped, cursor: d.cursor })}`);
@@ -752,7 +906,9 @@ test('LW16 [AC6, Decision 2]: the walk stops item-limit after its items, time-li
 
 test('LW17 [AC6, Decision 2]: a whole-graph cursor is refused with a concept, a single-concept one without, one from the other point of view, text that doesn\'t parse, and a position lacking firmware or holding a negative count; a well-made one is taken', async () => {
   const { b } = await cursorsRun();
-  for (const id of ['x-whole-with-concept', 'x-single-without', 'x-other-pov', 'x-garbage', 'x-no-firmware', 'x-negative', 'x-crafted-concept-scope']) refused(b.req(id), id, 400, 'invalid-cursor', 'cursor');
+  for (const id of ['x-whole-with-concept', 'x-single-without', 'x-other-pov', 'x-garbage', 'x-no-firmware', 'x-negative', 'x-crafted-concept-scope', 'x-after-empty', 'x-after-number', 'x-extra-key']) refused(b.req(id), id, 400, 'invalid-cursor', 'cursor');
+  const t = whole(b.req('x-after-text'), 'x-after-text');
+  assert(t.judged === 1 && t.misfits === 1 && t.elements.length === 0 && t.cursor === null, `an after that is text but no UUID is taken: WG1 only compares it, and no key sorts after it; got ${show(countsOf(t))}`);
   const d = whole(b.req('x-crafted'), 'x-crafted');
   assert(d.judged >= 1 && d.misfits >= 1, `a position made with the whole-graph scope is taken, its counts carried on; got ${show(countsOf(d))}`);
 });
@@ -796,9 +952,13 @@ test('LW20 [AC9, Decision 6]: concept isn\'t required and says what leaving it o
   assert(/Leave it out to judge every concept/.test(decl.inputs.concept.description), `concept's description says what leaving it out does; got ${show(decl.inputs.concept.description)}`);
   assert(decl.summary === SUMMARY, `the summary is Decision 6's; got ${show(decl.summary)}`);
   const text = [].concat(decl.description).join(' ');
-  for (const part of ['`firmware`', '`concepts`', '`conceptsNotJudged`', 'each of the two lists', 'only in the mode that gave it', 'graph link-set', 'graph add-to-concept', 'rules check has no scan', 'With `concept`, the elements of that concept', 'with the same concept, or none, and the same pov']) {
+  for (const part of ['`firmware`', "each node's `concepts`", '`not-judged`', '`conceptsNotJudged`', 'each of the two lists', 'up to twice `limit`', 'whoever wrote its header', 'links between its sets', 'only in the mode that gave it', 'graph link-set', 'graph add-to-concept', 'rules check has no scan', 'With `concept`, the elements of that concept', 'with the same concept, or none, and the same pov']) {
     assert(text.includes(part), `the description says ${show(part)}; got ${show(text.slice(0, 600))}`);
   }
+  // Review 78, finding 13: stopped's words give WALK's bounds.
+  const { WALK: BOUNDS } = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+  const stopped = decl.result.schema.properties.stopped.description;
+  assert(stopped.includes(`handled ${BOUNDS.items.toLocaleString('en-US')} nodes`) && stopped.includes(`${BOUNDS.ms / 1000} seconds`), `stopped's description gives WALK's bounds; got ${show(stopped)}`);
   const published = [decl.summary, text, show(decl.inputs), show(decl.result)].join(' ');
   for (const re of TASK_ID) assert(!re.test(published), `nothing published names a task id (${re}); got ${show((published.match(new RegExp(`.{0,60}${re.source}.{0,20}`)) || [''])[0])}`);
   assert(!/\brule 10\b/.test(published), 'nothing published says "rule 10"');
@@ -841,6 +1001,8 @@ test('LW21 [AC9, Decision 5]: every answer of both modes validates against the d
   assert(both && both.concepts.length === 1 && both.conceptsMore === true && both.findings.some((f) => f.concept === k.beagle) && both.findings.some((f) => f.concept === k.gadget), `with the cap at 1, both lists one concept, says there are more, and its findings still name both; got ${show(both).slice(0, 500)}`);
   const full = byKey((await main('w-owner')).elements, k.both);
   assert(full.conceptsMore === false, 'under the cap, conceptsMore is false');
+  const two = out.capped2 && !out.capped2.threw ? byKey(out.capped2.value.elements, k.both) : null;
+  assert(two && two.concepts.length === 2 && two.conceptsMore === false, `with the cap at 2, both's two concepts are listed and conceptsMore is false; got ${show(two || out.capped2).slice(0, 400)}`);
 });
 
 test('LW22 [AC9, Decision 6]: the catalog\'s row gives concept?, names ADR 0078 and holds no task id; /docs lists concept as optional', () => {
@@ -885,6 +1047,150 @@ test('LW24 [AC12, Implementation notes]: _allMisfits.js calls judgePairs and jud
   assert(/async function judgePairs\(read, pairs\)/.test(m) && /async function judgeChunk\(read, concept, rows\)/.test(m), '_misfits.js keeps judgePairs and judgeChunk');
   const walk = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_walk.js'), 'utf8');
   assert(/function reachedPageOf\(/.test(walk) && /function reachedCountOf\(/.test(walk), '_walk.js holds WG0 and WG1, beside the other class-thread statements');
+});
+
+// ── Review 78's findings ──
+test('LW25 [AC7, Decision 1; review 78, finding 1]: the point of view picks nodes, never concepts: with gadget\'s header by an author neither own nor scored, gadget still judges the nodes it reaches, and each answer is as before, from both points of view', async () => {
+  const { k } = await seedRun();
+  const { a } = await authorRun();
+  for (const [id, was] of [['a-owner', 'w-owner'], ['a-everyone', 'w-everyone']]) {
+    const d = whole(a.req(id), id);
+    const both = byKey(d.elements, k.both);
+    assert(both && outcomeIn(both, k.gadget) === 'misfit' && both.findings.some((f) => f.concept === k.gadget), `${id}: both is named with gadget a misfit; got ${show(both).slice(0, 400)}`);
+    assert(show(d) === show(await main(was)), `${id}: the answer is the one with gadget's header by the instance's assistant; got ${show(countsOf(d))}, before ${show(countsOf(await main(was)))}`);
+  }
+});
+
+test('LW26 [AC3, Decision 3; review 78, finding 2]: a node at an address firmware\'s install gives a set\'s relationship letter isn\'t marked firmware\'s yet (ADR 0078 open question 6): with no json tag it is named in the top-level list as no-json and counted there', async () => {
+  const { fw } = await seedRun();
+  const { p, a } = await probeRun();
+  assert(fw.letters.length > 0 && fw.letters.includes(p.setLinkAddress), `setup: the address is one firmware's install gives a set's relationship letter; got ${show(p.setLinkAddress)}`);
+  const d = whole(a.req('p-owner'), 'p-owner');
+  const m = await main('w-owner');
+  const e = byKey(d.elements, p.setLink);
+  assert(e && e.outcome === 'no-json' && e.address === p.setLinkAddress, `the set-link node is in the top-level list, no-json; got ${show(e)}`);
+  assert(!byKey(d.firmware.elements, p.setLink), 'it is not under firmware');
+  assert(d.notJudged.noJson === m.notJudged.noJson + 1 && show(d.firmware.notJudged) === show(m.firmware.notJudged), `it is counted in the top-level notJudged; got ${show([d.notJudged, d.firmware.notJudged])}`);
+});
+
+test('LW27 [AC3, Decision 3; review 78, finding 3]: with no assistant key, firmware.problem says so and firmware\'s nodes come in the top-level list, its concepts\' headers too, as the words say (LW10 holds the header under firmware when only the folder fails)', async () => {
+  const { k } = await seedRun();
+  const out = await nokeyRun();
+  assert(out.ta === null, `setup: the child has no assistant key; got ${show(out.ta)}`);
+  assert(out.answer && !out.answer.threw, `the call answers; got ${show(out.answer).slice(0, 500)}`);
+  const d = out.answer.value;
+  assert(d.firmware.problem === 'this instance has no assistant key', `firmware.problem says why; got ${show(d.firmware.problem)}`);
+  assert(byKey(d.elements, k.fwMisfitA) && byKey(d.elements, k.fwMisfitB), `the two firmware nodes are in the top-level list; got ${show(d.elements.map((e) => e.name))}`);
+  assert(byKey(d.elements, k.fwHeader) && d.firmware.elements.length === 0, `the firmware concept's header too, and nothing is under firmware; got ${show(d.firmware.elements.map((e) => e.name))}`);
+  delete require.cache[require.resolve(DECL)];
+  const words = require(DECL).result.schema.properties.firmware.properties.problem.description;
+  assert(/no assistant key, every node is in elements/.test(words) && /all but its concepts' headers/.test(words), `firmware.problem's words say what each cause leaves in elements; got ${show(words)}`);
+});
+
+test('LW28 [AC4, AC5, Decision 5; review 78, finding 4]: judged counts, by hand, the kept nodes a usable concept reaches whose JSON reads, firmware\'s own apart; kept less both lists\' judged and notJudged is the kept nodes no usable concept reaches', async () => {
+  const { k, state } = await seedRun();
+  const out = await walkRun();
+  const fwKeys = new Set(out.firmwareKeys);
+  const usable = new Set(withSchemaOf(state).map((h) => h.props.tapestryKey).filter((h) => h !== k.broken));
+  for (const [everyone, id] of [[false, 'w-owner'], [true, 'w-everyone']]) {
+    const d = await main(id);
+    const r = reachedOf(state, everyone);
+    const zero = () => ({ judged: 0, noJson: 0, unreadable: 0 });
+    const t = { own: zero(), fw: zero(), none: 0 };
+    for (const key of r.kept) {
+      if (![...r.concepts.get(key)].some((c) => usable.has(c))) { t.none++; continue; }
+      const c = fwKeys.has(key) ? t.fw : t.own;
+      const how = jsonOf(state, r.nodes.get(key));
+      if (how === 'no-json') c.noJson++;
+      else if (how === 'unreadable') c.unreadable++;
+      else c.judged++;
+    }
+    assert(d.judged === t.own.judged && d.firmware.judged === t.fw.judged, `${id}: judged ${t.own.judged} and firmware's ${t.fw.judged}, by hand; got ${d.judged} and ${d.firmware.judged}, notJudged ${show([d.notJudged, d.firmware.notJudged])} for ${show(t)}`);
+    assert(show(d.notJudged) === show({ noJson: t.own.noJson, unreadable: t.own.unreadable }) && show(d.firmware.notJudged) === show({ noJson: t.fw.noJson, unreadable: t.fw.unreadable }), `${id}: notJudged by hand; got ${show([d.notJudged, d.firmware.notJudged])} for ${show(t)}`);
+    const rest = d.kept - d.judged - d.notJudged.noJson - d.notJudged.unreadable - d.firmware.judged - d.firmware.notJudged.noJson - d.firmware.notJudged.unreadable;
+    assert(t.none > 0 && rest === t.none, `${id}: kept less both lists' counts is the ${t.none} kept nodes no usable concept reaches; got ${rest}`);
+  }
+});
+
+test('LW29 [AC4, Decision 1; review 78, finding 5]: a schema that changes between the sorting and the judging: one that no longer compiles joins conceptsNotJudged in rule 7\'s words; one whose node is gone doesn\'t; either way both is named for beagle alone, gadget no-schema, and a node gadget alone reaches is passed over', async () => {
+  const { k } = await seedRun();
+  const out = await changeRun();
+  for (const id of ['base', 'broken', 'gone']) assert(out[id] && !out[id].threw && out[id].changed === (id !== 'base'), `${id}: the walk answers, the graph changed in it; got ${show(out[id]).slice(0, 400)}`);
+  const nj = (r) => r.conceptsNotJudged.map((c) => c.tapestryKey);
+  assert(!nj(out.base.value).includes(k.gadget), 'setup: unchanged, gadget is usable');
+  const b = out.broken.value;
+  const g = out.gone.value;
+  const gb = b.conceptsNotJudged.find((c) => c.tapestryKey === k.gadget);
+  assert(gb && /compile/.test(gb.problem), `a schema that no longer compiles: gadget is in conceptsNotJudged, saying so; got ${show(b.conceptsNotJudged)}`);
+  assert(!nj(g).includes(k.gadget), `a schema node gone: gadget isn't in conceptsNotJudged; got ${show(g.conceptsNotJudged)}`);
+  for (const [what, r] of [['broken', b], ['gone', g]]) {
+    const both = byKey(r.page, k.both);
+    assert(both && outcomeIn(both, k.gadget) === 'no-schema' && outcomeIn(both, k.beagle) === 'misfit' && both.findings.length > 0 && both.findings.every((f) => f.concept === k.beagle), `${what}: both is named for beagle alone, gadget no-schema; got ${show(both).slice(0, 500)}`);
+    assert(!byKey(r.firmwarePage, k.fwMisfitA) && !byKey(r.page, k.fwMisfitA), `${what}: Firmware A, which gadget alone reaches, is passed over`);
+    assert(r.counts.judged < out.base.value.counts.judged, `${what}: fewer nodes judged; got ${r.counts.judged} for ${out.base.value.counts.judged}`);
+  }
+});
+
+test('LW30 [AC5, Decision 1; review 78, finding 8]: a node deleted between the walk\'s read and its JSON read is named nowhere and counted nowhere, and the call answers', async () => {
+  const { k } = await seedRun();
+  const out = await changeRun();
+  assert(out.deleted && !out.deleted.threw && out.deleted.changed, `the walk answers; got ${show(out.deleted).slice(0, 400)}`);
+  const d = out.deleted.value;
+  const base = out.base.value;
+  assert(byKey(base.page, k.both), 'setup: unchanged, both is named');
+  assert(!byKey(d.page, k.both) && !byKey(d.firmwarePage, k.both), 'both is named nowhere');
+  assert(d.counts.judged === base.counts.judged - 1 && d.counts.misfits === base.counts.misfits - 1 && show(d.counts.notJudged) === show(base.counts.notJudged) && show(d.firmwareCounts) === show(base.firmwareCounts), `both is counted nowhere; got ${show([d.counts, d.firmwareCounts])} for ${show([base.counts, base.firmwareCounts])}`);
+});
+
+test('LW31 [AC4, Decision 1; review 78, finding 6]: a concept whose schema asks of an empty JSON only graphContext, which the derive step builds, is usable: its element that fails a field is named, and it isn\'t in conceptsNotJudged', async () => {
+  const { p, a } = await probeRun();
+  const d = whole(a.req('p-owner'), 'p-owner');
+  assert(!d.conceptsNotJudged.some((c) => c.tapestryKey === p.waits), `waits isn't in conceptsNotJudged; got ${show(d.conceptsNotJudged)}`);
+  const w = byKey(d.elements, p.waitsOne);
+  assert(w && outcomeIn(w, p.waits) === 'misfit' && w.findings.some((f) => f.concept === p.waits && f.rule === RULE7), `Waits One is named, a misfit of waits; got ${show(w).slice(0, 500)}`);
+});
+
+test('LW32 [AC1, AC2, Decisions 1, 2 and 5; review 78, findings 7 and 12]: the thread\'s shape: a concept that is only a ListHeader, a node two propagations down, and a thread whose first node isn\'t a superset; concepts counts schema nodes, not links, and no change entry', async () => {
+  const { k } = await seedRun();
+  const { p, a, state } = await probeRun();
+  for (const [everyone, id] of [[false, 'p-owner'], [true, 'p-everyone']]) {
+    const d = whole(a.req(id), id);
+    const r = reachedOf(state, everyone);
+    assert(r.all.includes(p.listOnlyOne) && r.all.includes(p.deepOne) && !r.all.includes(p.strayOne), 'setup: by hand, a thread reaches List Only One and Deep One and none Stray One');
+    assert(d.kept === r.kept.length && d.leftOut === r.all.length - r.kept.length, `${id}: kept ${r.kept.length} and leftOut ${r.all.length - r.kept.length}, by hand; got ${show([d.kept, d.leftOut])}`);
+    const lo = byKey(d.elements, p.listOnlyOne);
+    assert(lo && outcomeIn(lo, p.listOnly) === 'misfit', `${id}: List Only One, under a header that is only a ListHeader, is a misfit of it; got ${show(lo).slice(0, 400)}`);
+    const deep = byKey(d.elements, p.deepOne);
+    assert(deep && outcomeIn(deep, k.gadget) === 'misfit', `${id}: Deep One, in a set of a set of gadget's superset, is a misfit of gadget; got ${show(deep).slice(0, 400)}`);
+    assert(!byKey(named(d), p.strayOne), `${id}: Stray One is named nowhere`);
+    const ids = new Set(withSchemaOf(state).map((h) => h.props.tapestryKey));
+    assert(ids.has(k.gadget) && headersOf(state).some((h) => h.props.tapestryKey === p.listOnly) && !headersOf(state).some((h) => h.props.tapestryKey === p.headerEntry), 'setup: gadget, its one schema node linked twice, has one schema node; a ListHeader alone is a header; a change entry labelled ConceptHeader isn\'t');
+    assert(d.concepts.seen === headersOf(state).length && d.concepts.withSchema === withSchemaOf(state).length, `${id}: concepts: ${headersOf(state).length} seen, ${withSchemaOf(state).length} with one schema node; got ${show(d.concepts)}`);
+    const both = byKey(d.elements, k.both);
+    assert(!d.conceptsNotJudged.some((c) => c.tapestryKey === k.gadget) && both && outcomeIn(both, k.gadget) === 'misfit', `${id}: gadget is still judged`);
+  }
+});
+
+test('LW33 [AC6, Decision 2; review 78, findings 9 and 10]: with WALK shrunk to a node a call, the declaration answers a cursor for item-limit as LW14 holds it for page-full, a key that isn\'t a UUID doesn\'t stop the pass, and every cursor carries on from a node a thread reaches', async () => {
+  const out = await shrunkRun();
+  const { p, a, state } = await probeRun();
+  const full = whole(a.req('p-owner'), 'p-owner');
+  const kept = new Set(reachedOf(state, false).kept);
+  assert(kept.has(p.odd), 'setup: the odd key is kept');
+  {
+    const what = 'limit 200';
+    const pages = out.pages;
+    assert(pages.length > 3 && pages.every((x) => !x.threw), `${what}: every call answers; got ${pages.length} ${show(pages.find((x) => x.threw) || '').slice(0, 400)}`);
+    const last = pages[pages.length - 1];
+    assert(last.cursor === null && last.stopped === null, `${what}: the last call ends the pass; got ${show([last.stopped, last.cursor])}`);
+    assert(show(pages.flatMap((x) => keysOf(x.elements))) === show(keysOf(full.elements)) && show(pages.flatMap((x) => keysOf(x.firmware.elements))) === show(keysOf(full.firmware.elements)), `${what}: the calls together name what one call names`);
+    assert(show(countsOf(last)) === show(countsOf(full)) && show(countsOf(last.firmware)) === show(countsOf(full.firmware)), `${what}: the last call gives the totals; got ${show([countsOf(last), countsOf(last.firmware)])}`);
+    const afters = pages.slice(0, -1).map((x) => positionOf(x.cursor).after);
+    assert(afters.every((x) => kept.has(x)), `${what}: every cursor carries on from a kept node a thread reaches; got ${show(afters.filter((x) => !kept.has(x)))}`);
+  }
+  // A node a call: every call but the last stops item-limit, after each node in turn, the odd key's too.
+  assert(out.pages.slice(0, -1).every((x) => x.stopped === 'item-limit'), `each call before the last stopped item-limit; got ${show([...new Set(out.pages.map((x) => x.stopped))])}`);
+  assert(out.pages.some((x) => x.cursor && positionOf(x.cursor).after === p.odd), 'a call stops after the odd key, and the next carries on');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
