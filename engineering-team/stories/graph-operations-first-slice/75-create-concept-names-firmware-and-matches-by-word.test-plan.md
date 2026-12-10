@@ -81,6 +81,7 @@ A child process, as CC17's is, loads `_concepts.js` and calls `nearMatches` over
 
 - Test framework: Node's built-in runner through `test/helpers/graphOpsSuite.js`, as the suite uses today.
 - Fakes: ADR 0075's Decision 8 expects `graphFake.js` and `pathCypherFake.js` to run the second statement as they are. If either refuses part of it, the fake is extended here, in Phase 3, and this section says what was added.
+  They ran it as they are, the header with no name included. No fake was extended.
 - Concept Graph API: none for the suites.
 - Firmware state: the suites read the active firmware's manifest through `K.isFirmware`, for `graph`, `set`, `property` and `word` only.
 - Fixtures: `test/helpers/conceptGraph.js` with `words: true`; `test/helpers/externalCliServer.js` for X4.
@@ -105,8 +106,58 @@ Not covered by the suites: firmware 1.0.0's `dog`, and the cost of the second he
 
 ## Verification
 
-The new tests fail with the current code. Confirmed on <DATE> at commit <hash>:
+The new tests fail with the current code. Confirmed on 2026-12-10 at commit 63e230841, the tests alone over the code of 93dc310ae. CC1 to CC22 and X3 pass. CC26 and CC34 pass before the change as well: they guard against a note on any other concept and against matching part of a word. Each other new test fails for the missing flag, note, match, word read or declaration. Lines are cut at 240 characters.
 
 ```
-<paste the failing test output here>
+  FAIL  CC23 [AC1]: concept.firmware is the address test: false on a concept made, true on firmware's graph and set, false on the instance's own beagle
+        property graph is made, and isn't firmware's; got {"outcome":"created"}
+  FAIL  CC24 [AC1]: every entry says whether it is firmware's, a whole-name match's too
+        sets: every entry has a boolean firmware; got {"concept":"3e2618c0-3a01-4d9b-83f5-8350e7582654","address":"39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:set","names":{"singular":"set","plural":"sets"},"slug"
+  FAIL  CC25 [AC2]: already-exists for a firmware concept has the note, word for word
+        graph: the note is the ADR's sentence, character for character; got undefined
+  PASS  CC26 [AC2]: already-exists for another concept has no note; created keeps today's
+  FAIL  CC27 [AC3]: a concept that is a word of the asked name: property graph lists firmware's property and graph, and not property tree graph
+        pg: firmware's property is listed as shares-word; got []
+  FAIL  CC28 [AC3]: the asked name a word of the concept's: graph lists concept graph, core nodes graph, property tree graph and property graph
+        graph: firmware's concept-graph is listed as shares-word; got []
+  FAIL  CC29 [AC3]: the instance's own: show beagle lists beagle, and beagle then lists show beagle
+        show: beagle is listed as shares-word; got []
+  FAIL  CC30 [AC3]: plurals: beagles club lists beagle, mouse trap lists mouse, and mice catcher lists mouse through mice
+        club: beagle, through its plural is listed as shares-word; got []
+  FAIL  CC31 [AC3]: another author's: relay lists the other author's nostr relay
+        relay: the other author's nostr relay is listed as shares-word; got []
+  FAIL  CC32 [AC3, AC4]: a run of words, asked with capitals and two spaces: Old  COFFEE house lists coffee house
+        old: coffee house is listed as shares-word; got []
+  FAIL  CC33 [AC4]: a hyphen ends a word and case doesn't count: Fast Nostr-Relay lists nostr relay and relay
+        fast: the other author's nostr relay is listed as shares-word; got []
+  PASS  CC34 [AC4]: whole words only: catalog doesn't list cat, and bea lists no beagle
+  FAIL  CC35 [AC4]: stop words: will gets no word matches, last will doesn't list will, and bill of sale lists sale and not of
+        bill: sale is listed as shares-word; got []
+  FAIL  CC36 [AC6]: two statements, then one header read: C8 as it was, and a word read of at most 201 keys, the instance's own first
+        bird: three statements, C8, the word read and one header read; got ["MATCH (h)\n     WHERE (h:ConceptHeader OR h:ListHeader) AND h","MATCH (h:TapestryNode)\n     WHERE h.tapestryKey IN $keys\n   "]
+  FAIL  CC37 [AC5, AC6]: the word read's limit: two candidates keep the instance's own, moreSimilar says some were never read, and a bad limit throws before any read
+        the word read holds LIMIT 3; got undefined
+  FAIL  CC38 [AC5]: each concept once, under the first match: mice lists mouse once, as plural-swap
+        mice: mice catcher is listed as shares-word; got [["mouse","plural-swap",null,true]]
+  FAIL  CC39 [AC5]: the order and the cap: bird lists the same-name bird, then its own bird bath, then eight other authors' bird feeders by address
+        bird: ten entries, moreSimilar; got 1 false
+  FAIL  CC40 [AC7, AC8]: the declaration says it, /docs and the list carry it, every answer fits it, and nothing else changes
+        similar's match enum is the four, in the order they sort; got ["same-slug","same-name","plural-swap"]
+
+operations: graph create-concept: 25 passed, 16 failed, 0 skipped
+
+  PASS  X3: the agent creates lamp, creates it again, renames it light, and reads its history back, each entry its own
+  FAIL  X4: the agent reads the shares-word match, the firmware flag and the note, and the CLI needed no change
+        created; firmware's property listed as shares-word, firmware: true; got []
+operations: an admin agent makes concepts through the external CLI: 1 passed, 1 failed, 0 skipped
 ```
+
+With the code (commit b223a141c), on 2026-12-10:
+
+- `node test/operations/graph/create-concept.test.js`: 41 passed, 0 failed.
+- `node test/operations/graph/concepts-agent-through-cli.test.js`: 2 passed, 0 failed.
+- The suites of AC8's operations, each alone, all passing: update-concept 13, describe-concept 21 (and its CLI suite 2), list-concepts 20 (CLI 1), declare-shared 14, defer-sharing 11, wire-to-shared 20 (shared-concepts CLI 1), delete-concept 57 (CLI 2), delete-node 40 (CLI 1), search 34 (CLI 2).
+- `bash scripts/harness-lint.sh`: clean, 0 violations.
+- `node test/operations.test.js`: 2278 passed, 0 failed, 20 skipped.
+
+The edge cases above not yet held by a test: a plural given that shares no word with its singular, and a call with no assistant key.
