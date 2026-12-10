@@ -7,7 +7,7 @@
 ## Quality gates
 
 - [x] `test/operations/graph/one-judge-a-call.test.js`: 16 passed, 0 failed. `test/operations/graph/list-misfits.test.js`: 25 passed. `test/operations/graph/list-misfits-whole-graph.test.js`: 33 passed. `describe-node-fits.test.js`: 14 passed. `describe-node.test.js`: 18 passed.
-- [ ] `node test/operations.test.js` in full: started on a clone of the branch and still running when this was written. Its first 120 suites, 1,711 tests, passed with no failure. The pull request's CI runs it whole.
+- [x] `node test/operations.test.js` in full, on a clone of the branch: 2,373 passed, 0 failed, 20 skipped.
 - [x] `scripts/harness-lint.sh`: clean, 0 violations.
 - [x] The reviewer read the whole diff, the story, its test plan, ADR 0091, both rules under `src/operations/rules/`, `judgeOver`, `schemaOf`, `findingsOf`, `E.check`, `walkAll` and `fold`, and review 78.
 - [x] 46 mutation runs on six clones of the branch in a scratch folder, each file put back with `git checkout` after its run. Section Mutations lists them. The worktree was never changed.
