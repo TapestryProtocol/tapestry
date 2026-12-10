@@ -1,6 +1,6 @@
 # ADR 0077: `graph describe-node` judges each of a node's concepts as `graph list-misfits` does
 
-**Status:** Proposed
+**Status:** Accepted (owner, Architecture gate, 2026-12-10)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/77-describe-node-says-whether-a-node-fits.md`
 **Builds on:** ADR graph-operations-first-slice/0066 (`describe-node`; its Decision 8, what is wrong is reported, never refused), 0072 (Question 4, a node fits every concept that reaches it, reported), 0021 Decision 17 (the element writes' `concepts` entries), 0042 Decision 3 (graphContext set aside in a write's check); ADR dlist-watchlist/0003 (`list-misfits`, its judge)
