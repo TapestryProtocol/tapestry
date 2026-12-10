@@ -49,7 +49,7 @@ module.exports = {
     source: N.keyInput("The tapestryKey of the source concept's header: the concept whose elements the property's values name"),
   },
   result: {
-    description: "Whether the link was made or was there; the property; the source; the elements a value may name; the report on the property's concept's elements; what catching up changed first; what the write filled in; the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
+    description: "Whether the link was made or was there; the property; the source; the elements a value may name; the report on the property's concept's elements; what catching up changed first; what the write filled in (`filledIn`); the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'property', 'source', 'allowed', 'values', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

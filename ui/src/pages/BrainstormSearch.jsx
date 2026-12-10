@@ -7,7 +7,7 @@ import { useConfig } from '../context/ConfigContext';
 import { useHouseProfile } from '../components/BrainstormUserMenu';
 import AvatarMenuLink from '../components/AvatarMenuLink';
 import SetupAlert from '../components/SetupAlert';
-import { personalLinks, destinationLinks, accountLinks } from '../config/avatarMenuLinks';
+import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
 import TopBar from '../components/TopBar';
 import TopBarAlert from '../components/TopBarAlert';
 import AppearanceControl from '../components/AppearanceControl';
@@ -577,7 +577,7 @@ function UserMenu({ user, login, logout, pov, setPov, filters, setFilters, sortC
           </div>
 
           <div className="bs-usermenu-section bs-usermenu-links">
-            {destinationLinks.map(link => (
+            {destinationLinksFor(user.classification).map(link => (
               <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
             ))}
           </div>

@@ -121,6 +121,8 @@ test('U2: a backup from another instance is kept as it came — its five files b
   const d = S.okData(run, 'good');
   assert(d.alreadyHeld === false && d.backup && d.backup.id === extra.ids.good && d.backup.origin === 'uploaded',
     `the answer is the kept backup's summary, origin 'uploaded', alreadyHeld false; got ${show(d).slice(0, 500)}`);
+  const manifest = JSON.parse(fs.readFileSync(path.join(extra.goodFolder, 'manifest.json'), 'utf8'));
+  assert(Number.isInteger(d.offlineMs) && d.offlineMs === manifest.offlineMs, `the answer holds offlineMs, the backup's own, as its declaration and help say (story graph-operations-first-slice #67, AC2); got ${show(d.offlineMs)}, the manifest ${show(manifest.offlineMs)}`);
   const kept = path.join(inst.backupsDir, extra.ids.good);
   const files = F.folderFiles(kept);
   for (const name of F.MEMBER_ORDER) assert(files[name] && files[name].equals(fs.readFileSync(path.join(extra.goodFolder, name))), `${name} is kept byte for byte`);

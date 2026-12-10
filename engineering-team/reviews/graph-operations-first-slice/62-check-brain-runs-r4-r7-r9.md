@@ -87,3 +87,116 @@ Findings 1 and 2 before the pull request: three texts, one branch of `wayOf` and
 ## On PASS
 
 - [x] Story `**Status:**` flipped to `Done`, the five findings fixed as above. Left 1 to 7 stand as the review wrote them, with one more mutation that changes no answer: the second `WITH` without `n`. The fixes haven't been read by a second reviewer, and the pull request's CI is still to come.
+
+## Round 2 (follow-up: ADR 0062 Amendment 1, R7's `validated-many`)
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-09
+**Diff:** `git diff origin/staging...921d0a4cc` (one commit on `A10.31-r7-one-intension`).
+
+### Claims checked against the code
+
+| Claim | Where it was checked | Holds |
+|---|---|---|
+| AC3 (Amendment 1): an instance of κ that β links from more than one node end at is `validated-many`, each node counted once | `r7.js`: the `sources` column, `[(s)-[β]->(n) \| elementId(s)]`, counted as a `Set`, asked only when `got.kappa`. M2 and M3 below | yes |
+| The other three codes are unchanged | `r7.js`'s diff touches no other condition; CB54's earlier cases still pass with the same codes on the same nodes | yes |
+| A node of two sources that is no intension also gets its own `not-an-intension` | CB54 "two nodes for one concept, one no intension"; probe P2 | yes |
+| The new column is a pattern comprehension, which the test engine runs | `targets` already used the same form; the suite passes | yes |
+| Item 5: `graph delete-node` takes an own plain element with every relationship, its β link too | `delete-node.js`: `D6_NODE` is `DETACH DELETE`; the record counts every relationship read | yes |
+| Item 5: it refuses a `JSONSchema` by label and an element of the JSON schema concept (`made-elsewhere`), firmware's own (`firmware-node`), another author's (`not-own-node`), no concept (`not-an-element`), a class-thread link out (`holds-elements`) | `delete-node.js` steps 3 and 4; `_elements.js`'s `changedElsewhere` reads concepts, then `CHANGED_BY_LABEL` (`JSONSchema` → `json-schema`, no address asked); ν is in neither `CHANGED_ELSEWHERE` nor `MADE_ELSEWHERE`, so a plain element of ν passes | yes. The list leaves out `person-node`, `placeholder-node` and `too-many-relationships` (Left 4) |
+| Item 5: `graph delete-concept` takes every β source as a JSON schema, deletes them all, lists the role in `doubled` | `_removal.js` `conceptParts`: `OPTIONAL MATCH (h)<-[r:β\|…]-(c)`, no label on `c`; `doubled` is each role with more than one | yes |
+| Item 5: `sharedPart` refuses one that isn't a JSON schema by `changedElsewhere`, or has a β link to another concept | `sharedPart`'s first loop (`ROLE_SLUGS.jsonSchema` is `['json-schema']`), then its `wiring` read, which holds β, for a link to a node outside the parts | yes |
+| Item 5: `delete-concept` refuses a firmware concept and a concept with a node not the instance's own | `delete-concept.js`: `refuseUnlessOwn` on each part (line 116), then `firmware-concept` (line 121) | yes |
+| Item 5: `graph set-schema` refuses more than one `JSONSchema` source (`no-schema`); with one and one unlabelled node it works on the first | `_schemas.js` `schemaOf`: `OPTIONAL MATCH (h)<-[β]-(js:JSONSchema)`, `found.length > 1`; `_properties.js` `load` throws `no-schema` unless exactly one | yes |
+| Item 5: `seed-firmware`'s `plan` marks a link the firmware doesn't make and the last install didn't list as `others`, and writes nothing for it, `--takeAll` or not | `_seed.js` line 445; `writes` counts only `added`, `changed`, `removed` | yes |
+| Item 6: the cursor goes to `brain-rules-8`, by ADR 0058's reasoning | ADR 0058 line 63: raised so a cursor can't carry on past a rule's new findings; `check-brain.js`; CB11 refuses 1 to 7. The amendment's account of which cursors go wrong was off (finding 2) | yes, with finding 2 |
+| Item 7: Measured's rows that change | ADR 0062 Measured, "The way on, followed" | partly (finding 3) |
+| Items 1 and 4: the engine's R10 depends on triple order; the firmware-spec engine and kernel spec now agree | outside this repo | not checked (Left 3) |
+| The catalog's row and the description no longer say two intensions pass, and name `validated-many` | `docs/GRAPH_OPERATIONS_CATALOG.md` line 163, `check-brain.js` line 70; CB15 | yes |
+
+### Evidence
+
+Each run in the foreground in `~/Developer/tapestry-r7-one-intension`, `node <file>`, the exit code captured. The full `npm test` was not run.
+
+| Command | Exit | Result |
+|---|---|---|
+| `node test/operations/rules/check-brain.test.js` at `921d0a4cc` | 0 | 66 passed, 0 failed |
+| `node test/firmware-element-sync.test.js` | 0 | 23 passed |
+| `node test/operations/rules/list-rules.test.js` | 0 | 8 passed |
+| `node test/operations/rules/check-not-run.test.js` | 0 | 8 passed |
+| `node test/operations/rules/rules-agent-through-cli.test.js` | 0 | 2 passed |
+| `node test/operations/rules/check.test.js` | 0 | 11 passed |
+| `node test/operations/rules/repair.test.js` | 0 | 16 passed |
+| `bash scripts/harness-lint.sh` | 0 | clean, 0 violations |
+| `node test/operations/rules/check-brain.test.js` with this round's fixes | 0 | 66 passed, 0 failed |
+
+### Mutations
+
+Each in the worktree, restored with `git checkout` after its run. `git status` afterwards showed only this round's own edits.
+
+| Id | Mutation | Result | Killed by |
+|---|---|---|---|
+| M0 | `r7.js`, `check-brain.js` and the catalog as on `origin/staging` | killed | CB11, CB15, CB54, CB58, CB66 |
+| M1 | `r7.js` alone as on `origin/staging` | killed | CB54, CB58, CB66 |
+| M2 | `validatedBy` counts links, not distinct sources | killed | CB54 ("from 2 nodes", and two links from one intension) |
+| M3 | `validatedBy > 0` | killed | CB54, CB58, CB60 |
+| M4 | `validated-many` asked of any item, not only κ's instances | **survived**, then killed by the case finding 1 adds | CB54 |
+| M5 | `CURSOR_VERSION` back to `brain-rules-7` | killed | CB11 |
+
+### Probes
+
+A temporary test added to the suite, run once and taken out. Each answer is R7's findings and its `notJudged`.
+
+| Probe | Answer |
+|---|---|
+| P1 a second source with no key and no `TapestryNode` label | `validated-many` on the concept; the source counted `no-key` |
+| P2 a second source that is another author's intension | `validated-many` |
+| P3 a second source that is a tag | `validated-many`; the tag isn't listed (Left 1) |
+| P4 the concept's header with no key | nothing; `no-key` 1, as for `not-validated` |
+| P5 the header's key shared with another node | nothing; `key-shared` 1 |
+| P6 two intensions ending at a node that is no instance of κ | nothing |
+| P7 another author's concept, both sources another author's | `validated-many` |
+
+So a concept that is `validated-many` is missed only where R7 already leaves it unjudged and counts it: no key, or a shared key. The sources are read by `elementId` from every node, so whose they are, and whether they are keyed or labelled, doesn't matter. Merging the two kinds can't lose it: a concept is a κ item, and the code is asked of that item's own row.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking (fixed in this round)
+
+1. **Low. No case pins that part (a) asks only of κ's instances.** M4, `if (validatedBy > 1)` without `got.kappa`, passed the suite. A β start that isn't a concept and that two nodes link to would be a finding. Fix: a CB54 case, two intensions that end at kettle's intension, expecting nothing (P6). M4 now fails CB54.
+2. **Low. Item 6 says which cursors go wrong the wrong way round.** It says one "stopped before or inside R7" mixes the readings. One stopped before R7 reads R7 the new way throughout. The worst is one stopped after R7: it gives no `validated-many` at all, and its last page can say `complete`. The bump is right by ADR 0058 either way. Fix: the sentence now names the three places.
+3. **Low. Item 7 leaves out a Measured row that no longer holds.** "A plain node given a β link, by Cypher" ends at a concept that already had its JSON schema, so it now also gives `validated-many` on that concept. Its way on, `graph add-to-concept`, clears `not-an-intension` and leaves `validated-many`, so its "After" is no longer nothing. Fix: item 7 says so, and that `graph delete-node` is the step after. It wasn't run.
+4. **Low. The test plan.** The original AC3 row still says "a concept with two intensions: nothing", with no note, where the story and the ADR mark their superseded lines. The follow-up says the five tests failed "before the change to `r7.js`"; with `r7.js` alone reverted, CB11 and CB15 pass (M1), since they read `check-brain.js` and the catalog. Fix: the row is marked, the sentence names the three files, and the follow-up and item 8 list finding 1's case.
+
+#### Left
+
+1. A tag, a change entry or an unkeyed node with a β link counts as a source (P1, P3), as `validated` and `targets` already count any node. It follows the engine, which reads no labels. A tag is never listed itself.
+2. **Low, for the author.** `not-an-intension`'s `own` text sends the owner to `graph add-to-concept`. When the node's link ends at a concept that already has an intension, that makes it a second intension, and `validated-many` stays (finding 3). Both findings show in one check, each with its way on, so the owner isn't stuck. The text could say that `graph delete-node` takes such a node out in one step. CB58 pins the text, so the choice is the author's.
+3. Items 1 and 4 speak of the engine's R10 and of the firmware-spec engine and kernel spec outside this repo. Neither was checked. A fresh install giving no `validated-many` (item 7) wasn't measured, and nothing ran on Neo4j here. The new column has the same form as `targets`, whose read Measured has (1,960 hits for 86 keys); its cost wasn't measured.
+4. `DELETE_NODE` lists five of `graph delete-node`'s refusals. It leaves out `person-node`, `placeholder-node` and `too-many-relationships`. The `own` text's `delete-concept` sentence leaves out `not-own-node` for another author's extra node, though `DELETE_NODE` in the same text names it. Each reads as a list, not all of them.
+5. **Low, for the author.** Round 1 checked that the diff named no person and held nothing from private notes. Amendment items 1 and 4 and the story's follow-up name the person who ruled, and item 4 points at a spec artifact outside the repo. The commit message is clean. "The team ruled" and "the firmware spec's engine" would keep to round 1's check. Left as is, since the ruling's record is the author's call.
+
+### Repo rules
+
+`git diff --stat` shows `r7.js`, `check-brain.js`, the catalog's row, the suite and the story's three files. Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `_seed.js`. No em dash in a new string. No new dependency.
+
+### Verdict
+
+**PASS WITH FIXES**
+
+R7's new code is right, and the tests kill every mutation of it once finding 1's case is in. Each way-on claim holds against the code it cites. Findings 1 to 4 were small and are fixed in this round. Left 2 and 5 are the author's calls.
+
+### Round 2 fixes
+
+| Finding | Where |
+|---|---|
+| 1. CB54's case "two intensions for a node that is no concept" | `test/operations/rules/check-brain.test.js` |
+| 2. Item 6 names inside, after and before R7 | ADR 0062 Amendment 1 |
+| 3. Item 7 names the plain-node row and what follows it | ADR 0062 Amendment 1 |
+| 4. The AC3 row marked; the follow-up's red-test sentence; finding 1's case in the follow-up and item 8 | the test plan; ADR 0062 Amendment 1 |
+
+All in this review's commit. The fixes haven't been read by a second reviewer.

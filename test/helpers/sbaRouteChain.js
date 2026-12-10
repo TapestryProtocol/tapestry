@@ -35,7 +35,12 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const SPEC = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const OUT = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const CONTAINER_PREFIX = '/usr/local/lib/node_modules/brainstorm/';
-const ROUTER_FILES = ['/etc/strfry-router-tapestry.config', '/var/lib/brainstorm/router-state.json'];
+// The router's two files, where instance-paths.js says they are for this run (ADR graph-operations-first-slice/0068
+// Decision 5): the defaults unless the run sets BRAINSTORM_ROUTER_CONFIG_PATH or BRAINSTORM_BASE_DIR.
+const routerFiles = () => {
+  const P = require(path.join(ROOT, 'src/lib/instance-paths'));
+  return [P.routerConfigPath(), P.dataPath('router-state.json')];
+};
 
 const out = { routes: [], results: [], ownerFromConfig: null, registerError: null, sbaExports: null, error: null };
 function finish(code) {
@@ -53,7 +58,7 @@ Module._resolveFilename = function (request, ...rest) {
 for (const fn of ['writeFileSync', 'writeFile', 'appendFileSync']) {
   const real = fs[fn];
   fs[fn] = function (p, ...rest) {
-    if (ROUTER_FILES.includes(String(p))) {
+    if (routerFiles().includes(String(p))) {
       const cb = rest.find((x) => typeof x === 'function');
       if (cb) process.nextTick(cb, null);
       return undefined;

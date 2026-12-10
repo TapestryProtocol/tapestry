@@ -10,13 +10,11 @@
 // Load secure storage environment variables first
 const fs = require('fs');
 const path = require('path');
+const { dataPath, secureStorageEnvFiles } = require('../src/lib/instance-paths');
 
-// Try multiple possible locations for the secure storage config
-const configPaths = [
-    '/etc/brainstorm/secure-storage.env',
-    path.join(process.env.HOME || '/root', '.brainstorm/secure-storage.env'),
-    path.join(__dirname, '../config/secure-storage.env')
-];
+// The places the secure storage config may be, the first found loaded: the one BRAINSTORM_SECURE_STORAGE_ENV names,
+// else /etc/brainstorm, $HOME/.brainstorm and the checkout's config/ (ADR graph-operations-first-slice/0068 Decision 6).
+const configPaths = secureStorageEnvFiles();
 
 let configLoaded = false;
 for (const configPath of configPaths) {
@@ -45,6 +43,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('../src/middleware/auth');
+const { listenArgs, problems, bootLines } = require('../src/lib/instance-access');
 require('websocket-polyfill');
 
 useWebSocketImplementation(WebSocket);
@@ -108,6 +107,14 @@ function getNeo4jConnection() {
   };
 }
 
+// The listen host and local trust (ADR graph-operations-first-slice/0070 Decision 4): a value the server doesn't know
+// stops it here, before anything listens. The line names the setting, never the value.
+const accessProblems = problems();
+if (accessProblems.length) {
+  for (const line of accessProblems) console.error(line);
+  process.exit(1);
+}
+
 // Create Express app
 const app = express();
 const port = process.env.CONTROL_PANEL_PORT || 7778;
@@ -156,9 +163,11 @@ app.use('/legacy', express.static(path.join(__dirname, '../public')));
 // This is the only directory that is BOTH persisted (the tapestry-data volume at
 // /var/lib/brainstorm, docker-compose.yml) and web-served — a published kind 0
 // names a URL here, so it must survive redeploys and be fetchable without auth.
+// It is <data folder>/generated, the folder read once here, at start (ADR
+// graph-operations-first-slice/0068 Decision 3).
 // Only the owner-gated upload writes here, under server-generated content-hash
 // filenames, so a caller cannot choose a path. No directory index.
-app.use('/generated', express.static('/var/lib/brainstorm/generated', {
+app.use('/generated', express.static(dataPath('generated'), {
     index: false,
     fallthrough: true,
     maxAge: '7d',
@@ -433,13 +442,15 @@ app.use(authMiddleware);
     httpsServer.on('error', (err) => {
       console.error('HTTPS server error:', err);
     });
-    httpsServer.listen(port, () => {
+    httpsServer.listen(...listenArgs(port), () => {
       console.log(`Brainstorm Control Panel running on HTTPS port ${port}`);
+      for (const line of bootLines()) console.log(line);
     });
   } else {
     const httpServer = http.createServer(app);
-    httpServer.listen(port, () => {
+    httpServer.listen(...listenArgs(port), () => {
       console.log(`Brainstorm Control Panel running on HTTP port ${port}`);
+      for (const line of bootLines()) console.log(line);
     });
   }
 })().catch(err => {

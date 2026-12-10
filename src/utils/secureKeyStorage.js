@@ -2,6 +2,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 const nostrTools = require('nostr-tools');
+const { dataPath } = require('../lib/instance-paths');
 
 /**
  * Secure Key Storage System for Brainstorm
@@ -23,7 +24,7 @@ class SecureKeyStorage {
     constructor(config = {}) {
         this.storageType = config.storageType || process.env.RELAY_KEY_STORAGE || 'encrypted-file';
         this.masterKey = config.masterKey || process.env.RELAY_KEY_MASTER_KEY;
-        this.storagePath = config.storagePath || '/var/lib/brainstorm/secure-keys';
+        this.storagePath = config.storagePath || dataPath('secure-keys');
         
         // If no master key in environment, try to read from file
         if (!this.masterKey) {

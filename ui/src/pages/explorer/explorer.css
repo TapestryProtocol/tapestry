@@ -1,0 +1,619 @@
+/* The Explorer's own rules (tapestry-explorer-read #1, ADR tapestry-explorer-read/0001 Decision 7). Every rule sits
+   under .explorer and takes its colors and sizes from tokens, except the literals ADR Decision 7 and the logged
+   deviations allow. The tokens are the design system's in explorer-tokens.css and the Explorer's own in
+   explorer-own-tokens.css. The product's styles.css comes later in the bundle, so each rule here
+   outranks the product's global rules by specificity, and each link rule sets its own :hover color. Nothing here
+   moves (design call 35). One section per part, each under its own heading. */
+
+/* The root: the page's defaults, as the design guide sets them on the root. */
+.explorer {
+  min-height: 100vh;
+  background: var(--surface-page);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-body);
+  letter-spacing: var(--tracking-normal);
+  color-scheme: light;
+}
+:root[data-appearance="dark"] .explorer {
+  color-scheme: dark;
+}
+.explorer a {
+  color: var(--text-link);
+}
+.explorer a:hover {
+  color: var(--text-link);
+}
+
+/* Focus: a 2 px outline in the accent, 2 px off the control. The second selector outranks the product's own focus
+   rules for the account menu's controls. */
+.explorer :focus-visible,
+.explorer .bs-usermenu :focus-visible {
+  outline: var(--line-2) solid var(--text-link);
+  outline-offset: var(--line-2);
+}
+
+/* The account menu's skin: the product's own menu, drawn as the design guide's account menu and top bar draw it. */
+.explorer .bs-usermenu-avatar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: var(--line-1) solid var(--text-muted);
+  border-radius: var(--radius-full);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  overflow: hidden;
+  outline: none;
+  transition: none;
+}
+.explorer .bs-usermenu-avatar-btn[aria-expanded="true"] {
+  outline: var(--line-2) solid var(--text-link);
+  outline-offset: var(--line-2);
+}
+.explorer .bs-usermenu-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+}
+.explorer .bs-usermenu-avatar-placeholder {
+  background: none;
+  color: var(--text-body);
+}
+
+.explorer .bs-usermenu-dropdown {
+  top: calc(var(--control-h) + var(--space-2));
+  width: var(--panel-w);
+  max-width: calc(100vw - var(--space-6));
+  max-height: calc(100vh - var(--top-bar-h));
+  overflow-y: auto;
+  border: var(--line-1) solid var(--border-hairline);
+  border-radius: var(--radius-2xl);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-body);
+  letter-spacing: 0;
+  text-align: left;
+  z-index: var(--z-menu);
+}
+:root[data-appearance="dark"] .explorer .bs-usermenu-dropdown {
+  border-color: var(--text-muted);
+}
+.explorer .bs-usermenu-head-note,
+.explorer .bs-usermenu-welcome,
+.explorer .bs-usermenu-section {
+  border-bottom: var(--line-1) solid var(--border-hairline);
+}
+/* The web address, first in the menu in a narrow window. */
+.explorer .bs-usermenu-head-note {
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-body);
+  font: var(--text-mono);
+  overflow-wrap: anywhere;
+}
+.explorer .bs-usermenu-dropdown-pubkey {
+  opacity: 1;
+  font-family: var(--font-mono);
+}
+.explorer .bs-usermenu-role-badge {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-body);
+  font: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The head of a group, and the choices under "Searching as" and "Appearance". */
+.explorer .bs-usermenu-pov-switch,
+.explorer .bs-usermenu-appearance {
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.explorer .bs-usermenu-pov-note {
+  margin-top: var(--space-2);
+  color: var(--text-body);
+  font: var(--text-caption);
+}
+.explorer .bs-usermenu-pov-switch-label {
+  opacity: 1;
+  color: var(--text-body);
+  font: var(--text-body-small);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.explorer .bs-usermenu-pov-switch-btns,
+.explorer .bs-appearance {
+  gap: var(--space-2);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.explorer .bs-usermenu-pov-btn,
+.explorer .bs-appearance-option {
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  font: var(--text-body-small);
+  white-space: nowrap;
+  opacity: 1;
+  transition: none;
+}
+.explorer .bs-usermenu-pov-btn:hover:not(:disabled) {
+  background: none;
+}
+.explorer .bs-usermenu-pov-btn.is-active,
+.explorer .bs-appearance-option.is-active {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: none;
+}
+.explorer .bs-usermenu-pov-btn:disabled {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* The entries: links 44 px high in the accent, and the page in view as plain text in the body color. */
+.explorer .bs-usermenu-links {
+  gap: 0;
+  padding: var(--space-2);
+}
+.explorer .bs-usermenu-link {
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border-radius: 0;
+  color: var(--text-link);
+  font: var(--text-body-small);
+  transition: none;
+}
+.explorer .bs-usermenu-link:hover {
+  background: none;
+  color: var(--text-link);
+}
+.explorer .bs-usermenu-link.is-disabled,
+.explorer .bs-usermenu-link.is-disabled:hover {
+  opacity: 1;
+  color: var(--text-muted);
+}
+.explorer .bs-usermenu [aria-current="page"],
+.explorer .bs-usermenu [aria-current="page"]:hover {
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The last entries: "Your pins", "Settings" and "Sign out", drawn as text controls. */
+.explorer .bs-usermenu-footer {
+  gap: 0;
+  padding: var(--space-2);
+}
+.explorer .bs-usermenu-pins-btn,
+.explorer .bs-usermenu-settings-btn,
+.explorer .bs-usermenu-signout {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-link);
+  font: var(--text-body-small);
+  text-align: left;
+  transition: none;
+}
+.explorer .bs-usermenu-pins-btn:hover,
+.explorer .bs-usermenu-settings-btn:hover,
+.explorer .bs-usermenu-signout:hover {
+  background: none;
+  color: var(--text-link);
+}
+
+/* The top bar: 64 px with its line at the bottom, on the card ground, at the top of the window while the page
+   scrolls. Left to right: the Wordmark, the page's name, the web address, the role line, then the account menu. */
+.explorer .explorer-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-top-bar);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--top-bar-h);
+  padding: 0 var(--space-6);
+  border-bottom: var(--line-1) solid var(--border-hairline);
+  background: var(--surface-card);
+}
+.explorer .explorer-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+/* One Wordmark per look: the black one in Light, the white one in Dark. */
+.explorer .explorer-wordmark-white {
+  display: none;
+}
+:root[data-appearance="dark"] .explorer .explorer-wordmark-black {
+  display: none;
+}
+:root[data-appearance="dark"] .explorer .explorer-wordmark-white {
+  display: block;
+}
+.explorer .explorer-name {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-host {
+  overflow-wrap: anywhere;
+}
+.explorer .explorer-account {
+  margin-left: auto;
+}
+/* Below 1024 px the web address leaves the bar for the open menu's first line, while the menu stands. */
+@media (max-width: 1023px) {
+  .explorer .explorer-host-moves {
+    display: none;
+  }
+}
+
+/* The main area: --container-app wide and no wider, its blocks --space-4 apart. */
+.explorer .explorer-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--container-app);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+/* A status region: it stays in the page while it holds nothing, so a screen reader hears the words it takes later.
+   While it holds nothing it leaves the flow, and the blocks around it keep their spacing. */
+.explorer .explorer-status:empty {
+  position: absolute;
+}
+
+/* The page head: the kind line, with its kind word semibold, then the title. */
+.explorer .explorer-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.explorer .explorer-kind-word {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The table card: the design system's Card, its caption at the head, the filter row, then a box that scrolls the
+   table both ways, then the foot (tapestry-explorer-read #2, ADR tapestry-explorer-read/0002 Decision 6). The box is no
+   higher than the window less the top bar, and the heading row sticks to its top. The box keeps a row's height clear
+   under the heading row, so a control that takes focus is never hidden under it. */
+.explorer .explorer-table-card {
+  overflow: hidden;
+}
+.explorer .explorer-table-head {
+  padding: var(--space-4);
+}
+.explorer .explorer-scroll {
+  overflow: auto;
+  max-height: calc(100vh - var(--top-bar-h));
+  scroll-padding-top: var(--row-h);
+}
+.explorer .explorer-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer .explorer-table th,
+.explorer .explorer-table td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+/* The heading row stacks over the rows that scroll under it. The guide's stacking orders name no layer inside a card,
+   so this one is a literal: a token gap the book's close carries back to the product team. */
+.explorer .explorer-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--surface-card);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+/* Each heading carries its column's share of the table, set by the page. A number stands right-aligned, in tabular
+   figures. A heading cell holds a control, so its term takes a control's side padding, and starts 16 px from the edge
+   of the cell, as body text does (Table card, rule 4). Where any row has a description, the first heading's inset is
+   the triangle's width, so "Name" stands over the names (rule 7). */
+.explorer .explorer-table th.explorer-num {
+  text-align: right;
+}
+.explorer .explorer-term {
+  padding-left: var(--space-2);
+}
+.explorer .explorer-table thead th.explorer-inset {
+  padding-left: var(--control-h);
+}
+.explorer .explorer-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.explorer .explorer-table th.explorer-num .explorer-heading {
+  justify-content: flex-end;
+}
+.explorer .explorer-table tbody tr {
+  height: calc(var(--row-h) + var(--line-1));
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-table .explorer-count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* A wide table keeps the width it has in a full window, the page less its padding and the card's two edges, so each
+   column keeps its share. In a narrower window it scrolls sideways in its box (Table card, rule 2; B23;
+   R3-NarrowConcepts). */
+.explorer .explorer-table-wide {
+  min-width: calc(var(--container-app) - 2 * var(--space-6) - 2 * var(--line-1));
+}
+/* A column whose words stay on one line, so a row keeps its 48 px and a wide table scrolls sideways in its box (Table
+   card, rule 2; R3-NarrowConcepts). */
+.explorer .explorer-table .explorer-one-line {
+  white-space: nowrap;
+}
+
+/* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground and
+   stands on a card only. */
+.explorer .explorer-table-card .explorer-status {
+  padding: 0 var(--space-4);
+}
+.explorer .explorer-skeleton {
+  padding: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-skeleton-rows {
+  margin-top: var(--space-3);
+}
+.explorer .explorer-skeleton-row {
+  display: flex;
+  align-items: center;
+  height: calc(var(--row-h) + var(--line-1));
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-bar {
+  display: block;
+  height: var(--skeleton-h);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+.explorer .explorer-bar-name {
+  width: 160px;
+}
+.explorer .explorer-bar-count {
+  width: 32px;
+  height: var(--skeleton-h-sm);
+  margin-left: auto;
+}
+/* A "Sits under" cell while it reads: a bar of 32 by 12 px at the start of the cell. A choice's count: 24 by 12 px. */
+.explorer .explorer-bar-sits {
+  width: 32px;
+  height: var(--skeleton-h-sm);
+}
+.explorer .explorer-bar-choice {
+  width: 24px;
+  height: var(--skeleton-h-sm);
+}
+
+/* The failure panel: the error ground and edge, a title in the error color, then "Try again". The strip keeps its
+   one sentence and "Try again" on one line. Nothing in it is muted. */
+.explorer .explorer-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: var(--container-prose);
+  padding: var(--space-4);
+  border: var(--line-1) solid var(--tone-red-border);
+  border-radius: var(--radius-lg);
+  background: var(--tone-red-bg);
+  color: var(--text-body);
+}
+.explorer .explorer-table-card .explorer-failure {
+  max-width: none;
+  margin: 0 var(--space-4) var(--space-4);
+}
+.explorer .explorer-failure-title {
+  color: var(--tone-red-text);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-strip {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+/* The filter row: the filter box at the left, then a spacer, then the choice buttons. It wraps, so its height is
+   that of its lines (ADR tapestry-explorer-read/0002, Amendment 1, item 2). */
+.explorer .explorer-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+.explorer .explorer-spacer {
+  flex: 1 1 auto;
+}
+.explorer .explorer-filter,
+.explorer .explorer-go-to {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* An input with its visible label: 44 px high, a 1 px muted edge, the muted ground inside a card, no placeholder. */
+.explorer .explorer-input {
+  box-sizing: border-box;
+  width: var(--input-w);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-muted);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-body);
+}
+
+/* A choice button: 44 px high. Unpressed, a 1 px edge and words in the link color, no ground. Pressed, a muted edge
+   and ground and semibold words in the body color. A choice a reader cannot use now takes the muted color. */
+.explorer .explorer-choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-choice[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-choice:disabled {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+  cursor: default;
+}
+.explorer .explorer-choice-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A text button: 44 px high, no ground and no edge, in the link color; one a reader cannot use now takes the muted
+   color. The sort buttons, "Show all", "Previous" and "Next" are text buttons. */
+.explorer .explorer-text-control {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-text-control:disabled,
+.explorer .explorer-text-control[aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* The name cell. Where any row has a description, it holds a control: the triangle, a 44 px button with a hand-drawn
+   10 px shape that points right when closed and down when open, or a 44 px space in its place. An open description
+   stands under the name, clamped to three lines, then "Show all". */
+.explorer .explorer-table-described tbody th {
+  padding: var(--space-0-5) var(--space-2);
+}
+.explorer .explorer-name-line {
+  display: flex;
+  align-items: center;
+}
+.explorer .explorer-triangle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-triangle-space {
+  flex: none;
+  width: var(--control-h);
+}
+.explorer .explorer-triangle-shape {
+  width: 0;
+  height: 0;
+  border-top: calc(var(--shape-sm) / 2) solid transparent;
+  border-bottom: calc(var(--shape-sm) / 2) solid transparent;
+  border-left: var(--shape-sm) solid currentColor;
+}
+.explorer .explorer-triangle-open {
+  transform: rotate(90deg);
+}
+.explorer .explorer-description-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: var(--control-h);
+}
+.explorer .explorer-description {
+  display: block;
+  color: var(--text-body);
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* The foot, 61 px high with its line: the total line, then "Previous", "Next" and "Go to page". */
+.explorer .explorer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-total {
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Nothing to show: a title, then one sentence, on the card. */
+.explorer .explorer-nothing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+}
+.explorer .explorer-nothing-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The refusal: alone in the main area, no wider than --container-prose, its title then its lines 16 px apart. */
+.explorer .explorer-refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: var(--container-prose);
+}

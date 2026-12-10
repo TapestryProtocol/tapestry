@@ -60,8 +60,8 @@ const D = (code, status, when) => Object.freeze({ code, status, when });
 const UNKNOWN_SCOPE = D('unknown-node', 404, 'A scope that names no node of the graph: a change entry and a tag are not one; the refusal names the scope');
 const UNKNOWN_RULE = D('unknown-rule', 400, 'A rule the rulebook\'s code holds none of; the refusal names it and the rules there are');
 const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run yet: it declares no scan (A10.31 runs the rest)');
-const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t a finding\'s id, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>, as rules check gives one');
-const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the finding's id as it is now, so check again");
+const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t an id as rules check gives one, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>');
+const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the violation's id as it is now, so check again");
 const BAD_TARGET = D('bad-target', 400, 'Neither a violation nor a rule and a scope, or both: a repair takes one violation, or a rule and a scope together');
 const FIRMWARE_CONCEPT = D('firmware-concept', 409, "A violation in a firmware concept, repaired only with firmwareOverride: true; the refusal names the concept");
 
@@ -428,7 +428,7 @@ function parseId(text) {
   if (node) return { rule: node[1], subject: { kind: 'node', key: node[2] }, text: node[2], digest: node[3] };
   const other = ID_OTHER.exec(String(text));
   if (!other || other[2] === 'node') {
-    throw refusal(UNKNOWN_VIOLATION.code, `${show(text)} isn't a finding's id. An id is <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a finding that isn't about one node, as rules check gives one. Nothing changed.`, { input: 'violation' });
+    throw refusal(UNKNOWN_VIOLATION.code, `${show(text)} isn't a violation's id. An id is <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a violation that isn't about one node, as rules check gives one. Nothing changed.`, { input: 'violation' });
   }
   return { rule: other[1], subject: { kind: other[2], key: other[3] }, text: `${other[2]}=${other[3]}`, digest: other[4] };
 }
@@ -458,14 +458,14 @@ const FINDING = Object.freeze({
   type: 'object',
   required: ['id', 'rule', 'code', 'message', 'subject', 'node', 'fix', 'choice'],
   properties: {
-    id: { type: 'string', description: "The finding's id, which rules repair takes as violation: <rule>:<tapestryKey>:<12 hex digits> for a finding about one node, <rule>:<kind>=<part>+<part>:<12 hex digits> for any other" },
+    id: { type: 'string', description: "The violation's id, which rules repair takes as violation: <rule>:<tapestryKey>:<12 hex digits> for a violation about one node, <rule>:<kind>=<part>+<part>:<12 hex digits> for any other" },
     rule: { type: 'string' },
     code: { type: 'string', description: 'What breaks the rule, such as more-than-one-parent' },
     message: { type: 'string' },
     subject: {
       type: 'object',
       required: ['kind', 'key'],
-      description: 'What the finding is about (ADR graph-operations-first-slice/0053 Decision 1)',
+      description: 'What the violation is about (ADR graph-operations-first-slice/0053 Decision 1)',
       properties: {
         kind: { type: 'string', description: 'node for one node; a later rule may name a link, a link type, a concept or a field' },
         key: { type: 'string', description: "The node's tapestryKey; for any other kind, its parts as the id holds them, each URI-encoded and joined by +" },
@@ -475,7 +475,7 @@ const FINDING = Object.freeze({
     primary: { type: 'boolean', description: "Whether the node is a concept's primary property" },
     concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
     parents: { type: 'array', items: PARENT },
-    key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose findings aren't about a key" },
+    key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose violations aren't about a key" },
     fix: { type: 'object', nullable: true, description: "What rules repair would do: for property-has-one-parent, { concept, removes: [{ type, from, to }], firmware }; for word-types-hold-concept-keys, { kind: 'add-word-types', node, key }, the key added to the node's wordTypes; null when it does nothing" },
     choice: { type: 'object', nullable: true, description: 'Why nothing is planned, and how to go on: { why, wayOn }; null when there is a fix' },
   },

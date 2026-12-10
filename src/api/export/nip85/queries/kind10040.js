@@ -5,6 +5,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { dataPath } = require('../../../../lib/instance-paths');
 const { getConfigFromFile } = require('../../../../utils/config');
 
 /**
@@ -20,7 +21,7 @@ function handleGetKind10040Event(req, res) {
 
     try {
         // Define data directories
-        const dataDir = '/var/lib/brainstorm/data';
+        const dataDir = dataPath('data');
         const eventFile = path.join(dataDir, 'kind10040_event.json');
         
         // Check if the event file exists

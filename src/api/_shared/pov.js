@@ -22,14 +22,15 @@
 
 const fs = require('fs');
 const path = require('path');
+const { dataPath } = require('../../lib/instance-paths');
 
-// Hardcoded path matches the previous inline location in the meili proxy.
-// Override-by-env was not introduced — this is a pure code-extraction.
-const USER_PREFS_DIR = '/var/lib/brainstorm/user-prefs';
+// The meili proxy's former inline location, under the data folder, read each time
+// (ADR graph-operations-first-slice/0068 Decision 3).
+const userPrefsDir = () => dataPath('user-prefs');
 
 function readUserPrefs(pubkey) {
   if (!pubkey || pubkey.length !== 64) return {};
-  const filePath = path.join(USER_PREFS_DIR, `${pubkey.replace(/[^0-9a-f]/gi, '')}.json`);
+  const filePath = path.join(userPrefsDir(), `${pubkey.replace(/[^0-9a-f]/gi, '')}.json`);
   try {
     if (fs.existsSync(filePath)) {
       return JSON.parse(fs.readFileSync(filePath, 'utf8'));

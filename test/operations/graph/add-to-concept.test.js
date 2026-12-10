@@ -801,6 +801,7 @@ test('AT57 [AC3, Amendment 3 item 4]: rule 4 judges the section a node already i
     const x = req(id);
     assert(x.status === 400 && x.body.code === 'invalid-fields' && x.body.rule === RULE && /pet\.description/.test(err(x.body)) && /string/.test(err(x.body)),
       `${who}, given a pet section whose description isn't text: pet's schema judges the section the call writes, invalid-fields naming pet.description (Amendment 2, item 1; Amendment 3, item 4); got ${x.status} ${show(x.body).slice(0, 400)}`);
+    assert(!('input' in x.body), `${who}: the refusal names no input; only graph create-element's invalid-fields does (story graph-operations-first-slice #67, AC3); got ${show(x.body).slice(0, 400)}`);
   }
   assert(unchanged(afterBad, afterGr) && entriesIn(afterBad).length === entriesIn(afterGr).length,
     `nothing changes: neither gains a pet section, and no entry; Fetch's pet ${show(C.json(afterBad, k.fetch).pet)}, Snowy's beside ${show((ownSections(afterBad, k.snowy) || {}).pet)}`);

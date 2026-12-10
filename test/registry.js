@@ -302,6 +302,9 @@ const suites = [
   { file: 'config-source-stderr.test.js' },
   // security-auth-exposure #11 — a config file bash can't parse never reaches a log (ADR 0006).
   { file: 'config-parse-leak.test.js' },
+  // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
+  // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
+  { file: 'one-helper-runs-cypher-shell.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
@@ -470,6 +473,27 @@ const suites = [
   // with a small cascade over ui/src/styles.css for the row's hover and focus. Stack-free.
   { file: 'owner-assistant-setup-ask-link.test.js' },
   { file: 'nip85-status-response.test.js' },
+  // tapestry-explorer-read #1 (ADR tapestry-explorer-read/0001): the Explorer's frame, refusal and Concepts table. The
+  // gate, words and table helpers as pure modules; the design system's tokens; the shared account menu's new props; the
+  // page, rendered in Node through test/helpers/jsxRender.js; and its wiring. The operation graph list-concepts has its
+  // own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-gate.test.js' },
+  { file: 'tapestry-explorer-lib.test.js' },
+  { file: 'tapestry-explorer-tokens.test.js' },
+  { file: 'tapestry-explorer-menu.test.js' },
+  { file: 'tapestry-explorer-page.test.js' },
+  { file: 'tapestry-explorer-wiring.test.js' },
+  // tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002): the rules every Explorer table shares, as a pure
+  // module, and the Concepts table in full, rendered in Node through test/helpers/jsxRender.js. The operation's new
+  // input placement has its own suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-table-lib.test.js' },
+  { file: 'tapestry-explorer-table.test.js' },
+  // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
+  // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
+  // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
+  { file: 'auto-adopt-store.test.js' },
+  { file: 'auto-adopt-engine.test.js' },
+  { file: 'auto-adopt-wrapper.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

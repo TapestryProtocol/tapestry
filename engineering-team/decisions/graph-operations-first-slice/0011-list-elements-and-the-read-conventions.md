@@ -387,6 +387,16 @@ Every match whose place doesn't change is answered exactly once.
 - C1's rule holds for every other read. Walk (Amendment 4) and search are its two exceptions, and ADR 0008 (Decision 5) names search's.
 - When search is built, C1's paragraph in `src/operations/reads.js` and the catalog's Paging bullet say so.
 
+## Amendment 6 (2026-12-09, by ADR tapestry-explorer-read/0001): a concept list's order
+
+C1 says items come in an order that never changes for an item. `graph list-concepts` (story tapestry-explorer-read #1) answers concepts by name: from A to Z compared without case, then by the name as written, then by tapestryKey, with a concept that has no name last. The Explorer's Concepts table shows them in that order. A concept's name can change, so a rename between two pages can move it:
+- to a page already read, so it's missed;
+- or to one still to come, so it shows twice.
+
+Adding or removing a concept moves no other row, and every concept whose name doesn't change is answered exactly once.
+- C1's rule holds for every other read. Walk (Amendment 4), search (Amendment 5) and this concept list are its three exceptions, and ADR tapestry-explorer-read/0001 (Decision 1) names the list's.
+- When list-concepts is built, C1's paragraph in `src/operations/reads.js` and the catalog's Paging bullet say so.
+
 ## Out of scope
 
 - Everything the story leaves out: implicit members, other points of view, more about each element, naming by name or slug, an order the owner chooses, counts without a list, visitors' reads, today's subgraph route, and `graph history`.

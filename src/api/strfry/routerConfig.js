@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { isOwner } = require('../../middleware/auth');
 const { getRouterProcessStatus } = require('./routerStatus');
+const { dataPath, routerConfigPath } = require('../../lib/instance-paths');
 
 // The router decides what this instance mirrors to and from other relays, so every
 // router mutation is owner-grade. Require the owner OR a genuinely-local operator
@@ -29,8 +30,10 @@ function requireOwnerOrLocal(req, res) {
   return false;
 }
 
-const ROUTER_CONFIG_PATH = '/etc/strfry-router-tapestry.config';
-const ROUTER_STATE_PATH = '/var/lib/brainstorm/router-state.json';
+// The router's config file and its saved state, each read when it is used (ADR graph-operations-first-slice/0068
+// Decision 5): BRAINSTORM_ROUTER_CONFIG_PATH steers the server only; the container's supervisord and entrypoint name
+// /etc/strfry-router-tapestry.config themselves.
+const routerStatePath = () => dataPath('router-state.json');
 const PRESETS_PATH = path.resolve(__dirname, '../../../setup/router-presets.json');
 // Where strfry-router plugins live (Dockerfile + bin/install.js). Read per call, so
 // BRAINSTORM_ROUTER_PLUGINS_DIR can point a stack-free suite (or a non-standard
@@ -233,8 +236,9 @@ function vetStreamsForConfig(streams, source = 'router-state.json') {
 
 function loadState() {
   try {
-    if (fs.existsSync(ROUTER_STATE_PATH)) {
-      return JSON.parse(fs.readFileSync(ROUTER_STATE_PATH, 'utf8'));
+    const file = routerStatePath();
+    if (fs.existsSync(file)) {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
     }
   } catch (e) {
     console.warn('[router] Failed to load state:', e.message);
@@ -243,7 +247,7 @@ function loadState() {
 }
 
 function saveState(state) {
-  fs.writeFileSync(ROUTER_STATE_PATH, JSON.stringify(state, null, 2), 'utf8');
+  fs.writeFileSync(routerStatePath(), JSON.stringify(state, null, 2), 'utf8');
 }
 
 /**
@@ -511,13 +515,13 @@ async function applyConfig(state, prev) {
   const { configText, skipped, paused } = buildConfigFromState(state);
   const proc = await getRouterProcessStatus();
   if (proc.status !== 'running') {
-    fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
+    fs.writeFileSync(routerConfigPath(), configText, 'utf8');
     await restartRouter();
     return { applied: 'restarted', why: 'not-running', skipped, paused };
   }
 
   const offset = logSize(ROUTER_LOG_PATH);
-  fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8'); // in place: see the comment above
+  fs.writeFileSync(routerConfigPath(), configText, 'utf8'); // in place: see the comment above
   const outcome = await waitForReload(offset);
   if (outcome === 'loaded') return { applied: 'reloaded', skipped, paused };
   if (outcome === 'timeout') {
@@ -527,7 +531,7 @@ async function applyConfig(state, prev) {
 
   saveState(prev);
   const rollbackOffset = logSize(ROUTER_LOG_PATH);
-  fs.writeFileSync(ROUTER_CONFIG_PATH, buildConfigFromState(prev).configText, 'utf8'); // in place
+  fs.writeFileSync(routerConfigPath(), buildConfigFromState(prev).configText, 'utf8'); // in place
   if ((await waitForReload(rollbackOffset)) === 'loaded') throw new RouterRejectedError(outcome.rejected);
   try {
     await restartRouter();
@@ -734,7 +738,7 @@ async function handleRestartRouter(req, res) {
   if (!requireOwnerOrLocal(req, res)) return;
   try {
     const { configText, skipped, paused } = buildConfigFromState(ensureState());
-    fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
+    fs.writeFileSync(routerConfigPath(), configText, 'utf8');
     const result = await new Promise((resolve, reject) => {
       exec('supervisorctl restart strfry-router', { timeout: 10000 }, (err, stdout) => {
         if (err) reject(new Error(stdout || err.message));
@@ -802,7 +806,7 @@ async function initRouter() {
   try {
     const state = ensureState();
     const { configText, skipped, paused } = buildConfigFromState(state);
-    fs.writeFileSync(ROUTER_CONFIG_PATH, configText, 'utf8');
+    fs.writeFileSync(routerConfigPath(), configText, 'utf8');
     const enabledCount = state.streams.filter(s => s.enabled).length;
     console.log(`[router] Initialized: ${state.streams.length} streams (${enabledCount} enabled${skipped.length ? `, ${skipped.length} left out — see warnings above` : ''}${paused.length ? `, ${paused.length} upload-paused: this instance publishes to its own relay only` : ''})`);
   } catch (e) {

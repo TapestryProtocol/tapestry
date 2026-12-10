@@ -36,8 +36,7 @@ const OUTBOX_FETCH_CAP = 5;    // newest kind-10002s to consider for the outbox
 let _verifyEvent;
 function verify(ev) {
   if (_verifyEvent === undefined) {
-    try { _verifyEvent = require(NOSTR_TOOLS_PATH).verifyEvent; }
-    catch { try { _verifyEvent = require('nostr-tools').verifyEvent; } catch { _verifyEvent = null; } }
+    try { _verifyEvent = require(NOSTR_TOOLS_PATH).verifyEvent; } catch { _verifyEvent = null; }
   }
   if (!_verifyEvent) return false;
   try { return _verifyEvent(ev) === true; } catch { return false; }

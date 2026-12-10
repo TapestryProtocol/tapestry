@@ -23,7 +23,9 @@
  *     (test/helpers/assistantKeysFake.js); and (story dlist-watchlist #4, ADR dlist-watchlist/0004) graph adopt's
  *     rank reads over the fixture spec.rankFake names (test/helpers/rankFake.js's install).
  * Every request carries X-Forwarded-For before the central check sees it, as nginx traffic does, so no request is
- * trusted as a direct-local caller: the CLI has to sign in, as it does on a real instance.
+ * trusted as a direct-local caller: the CLI has to sign in, as it does on a real instance. spec.forwarded false (story
+ * graph-operations-first-slice #70, ADR graph-operations-first-slice/0070) adds no such header: a request reaches the
+ * central check with the headers the CLI sent, from a loopback peer. Absent or true, the header is added as before.
  *
  * Every request the instance receives is appended to spec.recordFile as one JSON line:
  *   { method, path, url, headers: { cookie, 'user-agent', 'content-type', accept }, body }
@@ -86,8 +88,9 @@ async function main() {
     const { registerOperationRoutes } = require(path.join(ROOT, 'src/operations/http.js'));
     app.use(express.json({ limit: '1mb', strict: false }));
     app.use((req, res, next) => { record(req); next(); });
-    // Every request arrives as nginx forwards it, so the central check never trusts it as direct-local.
-    app.use((req, res, next) => { req.headers['x-forwarded-for'] = '203.0.113.7'; next(); });
+    // Every request arrives as nginx forwards it, so the central check never trusts it as direct-local; unless
+    // spec.forwarded is false, when it arrives as the CLI sent it (story graph-operations-first-slice #70).
+    if (spec.forwarded !== false) app.use((req, res, next) => { req.headers['x-forwarded-for'] = '203.0.113.7'; next(); });
     // forget-always drops the sessions before each operation call only, so a sign-in itself still completes.
     app.use((req, res, next) => (forgetAlways && req.path.startsWith('/api/tapestry/') ? store.clear(() => next()) : next()));
     app.use(session({ store, secret: 'external-cli-suite', resave: false, saveUninitialized: false, cookie: { secure: false } }));

@@ -22,11 +22,10 @@
  * Pure but for the injected `scanStrfry` seam: `enrichNotes(notes, scanStrfry)`.
  */
 
-// nip19 (for decoding NIP-21 mention references) loaded the lazy, path-tolerant way the
-// rest of the codebase uses: the container's absolute path first, then a bare require
-// (which resolves in test/CI and from brainstorm's node_modules). If neither loads,
-// mention resolution simply no-ops — it never breaks a read path.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
+// nip19 (for decoding NIP-21 mention references), loaded lazily by name (ADR
+// graph-operations-first-slice/0068 Decision 1). If it doesn't load, mention resolution
+// simply no-ops — it never breaks a read path.
+const NOSTR_TOOLS_PATH = 'nostr-tools';
 
 // Upper bound on pubkeys passed to a single local kind-0 scan (authors + mentions,
 // authors first). This bounds the scan *argument* so a note stuffed with thousands of
@@ -40,11 +39,7 @@ const PROFILE_LOOKUP_CAP = 1000;
 let _nip19;
 function loadNip19() {
   if (_nip19 !== undefined) return _nip19;
-  try { _nip19 = require(NOSTR_TOOLS_PATH).nip19; }
-  catch {
-    try { _nip19 = require('nostr-tools').nip19; }
-    catch { _nip19 = null; }
-  }
+  try { _nip19 = require(NOSTR_TOOLS_PATH).nip19; } catch { _nip19 = null; }
   return _nip19;
 }
 

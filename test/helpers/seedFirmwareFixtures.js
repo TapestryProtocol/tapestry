@@ -39,7 +39,9 @@
  *                                system faked (test/helpers/lifecycleFakes.js), TAPESTRY_FIRMWARE_DIR set to
  *                                firmwareDir, and the assistant graphOpsSuite's TA unless noAssistant
  *   statusFirmware(state, opts)  lifecycle status's firmware part, run in a child whose Neo4j driver and graph seam both
- *                                answer from `state` through the engine
+ *                                answer from `state` through the engine; opts.supersets (story graph-operations-first-
+ *                                slice #69) names slugs the same child asks _concepts.supersetsOf about, one at a time:
+ *                                out.supersets[slug] = { superset } | { code }; opts.noAssistant leaves TA_PUBKEY unset
  *
  * Readers: live, nodesAt, byKey, relsOf, tagsOf, tagSet, propJson, entries, installedGraphAddress (the reserved
  * 39999:<ta>:installed-firmware, Amendment 3 item 3) and oldInstalledGraphAddress, installedGraphJson, listedIn, the
@@ -540,7 +542,7 @@ function relIs(entry, type, from, to, keyOf = () => null) {
 }
 
 /** lifecycle status's firmware part over `state`, in a child: its driver and its graph seam answer from the engine. */
-function statusFirmware(state, { firmwareDir = null, lmdb = null } = {}) {
+function statusFirmware(state, { firmwareDir = null, lmdb = null, supersets = null, noAssistant = false } = {}) {
   const dir = S.tmp('seed-firmware-status-');
   const file = path.join(dir, 'graph.json');
   CG.writeState(file, { ...JSON.parse(JSON.stringify(state)), failures: {}, log: [] });
@@ -564,13 +566,23 @@ function statusFirmware(state, { firmwareDir = null, lmdb = null } = {}) {
     "    const status = require(path.join(ROOT, 'src/operations/catalog/lifecycle/status.js'));",
     "    const part = await status.parts.firmware();",
     "    const schema = status.result && status.result.schema && status.result.schema.properties && status.result.schema.properties.firmware;",
-    "    process.stdout.write('RESULT:' + JSON.stringify({ part, schemaFields: schema ? Object.keys(schema.properties || {}) : null }) + '\\n');",
+    `    const slugs = ${show(supersets)};`,
+    '    let supersets = null;',
+    '    if (Array.isArray(slugs)) {',
+    "      const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));",
+    '      supersets = {};',
+    '      for (const slug of slugs) {',
+    '        try { const r = await C.supersetsOf(fake.read, [slug]); supersets[slug] = { superset: r[slug] }; }',
+    "        catch (e) { if (!e || typeof e.code !== 'string') throw e; supersets[slug] = { code: e.code }; }",
+    '      }',
+    '    }',
+    "    process.stdout.write('RESULT:' + JSON.stringify({ part, schemaFields: schema ? Object.keys(schema.properties || {}) : null, supersets }) + '\\n');",
     "  } catch (e) { process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) }) + '\\n'); }",
     '})();',
   ].join(NL);
   const scriptFile = path.join(dir, 'status-child.js');
   fs.writeFileSync(scriptFile, script);
-  const env = envFor(dir, { firmwareDir, lmdb });
+  const env = envFor(dir, { firmwareDir, lmdb, noAssistant });
   const r = spawnSync(process.execPath, [scriptFile], { cwd: ROOT, env, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
   const line = (r.stdout || '').split(NL).find((l) => l.startsWith('RESULT:'));
   assert(line, `the status child printed no result (exit ${r.status}): ${(r.stderr || '').slice(-500)}`);

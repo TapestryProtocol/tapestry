@@ -6,21 +6,19 @@
  * to gate the Install Firmware button — see ui/src/pages/settings/FirmwareExplorer.jsx.
  */
 
-const { exec } = require('child_process');
-const { promisify } = require('util');
 const { getNeo4jConnection } = require('../../../utils/config');
+const { runCypherShell, CypherShellError } = require('../../../lib/cypher-shell');
 const { EXPECTED_CONSTRAINTS, EXPECTED_INDEXES } = require('./expectedNeo4jSchema');
 
-const execAsync = promisify(exec);
+// What a failed query answers: one fixed sentence (story security-auth-exposure #13).
+const QUERY_FAILED = 'Could not read constraints and indexes from Neo4j.';
 
 async function runCypher(query) {
     const { user, password } = getNeo4jConnection();
     if (!password) {
         throw new Error('Neo4j password not configured (NEO4J_PASSWORD)');
     }
-    const command = `cypher-shell -u ${user} -p ${password} "${query}"`;
-    const { stdout } = await execAsync(command);
-    return stdout;
+    return runCypherShell({ label: 'read schema names', query, connection: { user, password } });
 }
 
 // cypher-shell prints YIELD'd string columns as quoted tokens (e.g. `"nostrEvent_id"`).
@@ -64,7 +62,7 @@ async function handleGetNeo4jConstraintsStatus(req, res) {
         console.error('Error getting Neo4j constraints status:', error);
         return res.json({
             success: false,
-            error: error.message,
+            error: error instanceof CypherShellError ? QUERY_FAILED : error.message,
             constraintsTimestamp: 0,
             status: 'not set up',
             setupTime: null,

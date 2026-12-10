@@ -1,0 +1,33 @@
+# Epic: Tapestry Explorer, Panels, terms and the finish
+
+**Created:** 2026-12-09
+**Status:** Open
+**Book:** `engineering-team/audits/tapestry-explorer-first-version/book.md` (PRD-backed)
+**Source PRD:** `product-team/prd/tapestry-explorer.md`
+**Guides:** `product-team/guides/tapestry-explorer-design-guide.md` with its words file `tapestry-explorer-design-words.md`, and `tapestry-explorer-style-guide.md`. Binding at review.
+**Queue:** `product-team/stories-queue.md`, "Stories Queue: Tapestry Explorer", Block 5 (queue stories 25 to 28). The queue order is the pickup order.
+
+## What this is
+
+The fifth block finishes the frame and checks the whole Explorer: the list panel and the preview panel, the terms panel and hints, the page that cannot read the graph with every part's three states, and appearance, a narrow window, the keyboard and assistive technology.
+
+## Stories
+
+`stories/tapestry-explorer-finish/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
+
+1. **The list panel and the preview panel** (queue story 25). Not yet promoted.
+2. **The terms panel and hints** (queue story 26). Not yet promoted.
+3. **The page that cannot read the graph, and every part's three states** (queue story 27). Not yet promoted.
+4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Not yet promoted.
+
+## ADRs
+
+`decisions/tapestry-explorer-finish/`, created per story at Architecture.
+
+## Key facts / guardrails
+
+- **The first version only reads (D3).** No story changes the graph, publishes anything or reads a relay. The Explorer reads the graph in Neo4j, and the Tapestry LMDB beside it for a word's Tapestry JSON.
+- **Strings come verbatim from the words file, by id.** The PRD binds on scope and the design guide on looks and behavior.
+- **Every author's nodes show, with no mark of the author (D2).** Whose point of view applies is PRD open question 6. The instance's assistant key is resolved at runtime and never hardcoded (house rule).
+- **Only an instance's owner and its admins open the Explorer (D1).** Sign-in is the product's existing one.
+- **The design calls the owner has not confirmed** are named in each story's notes; the owner's review of the canvas (PRD open question 56) can overturn any of them.
