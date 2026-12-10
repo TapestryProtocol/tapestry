@@ -315,3 +315,18 @@ FS16 alone kills M9, M10, M11 and M16. Finding 4 covers the three survivors.
 **PASS WITH FIXES**
 
 The reworded note, `withLetters`' description and the first sentence are true against `_record.js`, today's install and the two routes, and the tests hold them. Findings 1 and 2 should be fixed before the merge: Amendment 2 item 4 is the instruction the import's task will follow, and as written it produces `seeded: null` or the wrong install's name. Finding 3 needs a ruling on how the file import stands beside ADR 0043. Findings 4 and 5 are small and can ride with them.
+
+### Round 2 fixes
+
+| Finding | Commit |
+|---|---|
+| 1. Item 4 lists the three things `seeded()` needs: the node at the address, its `installed` mark, and its `json` tag with `installedFirmware` and `graph.nodes` | `2f2b3c86a` |
+| 2. Item 4 says `installedBy` doesn't read `source.kind`, so such an import reads as `'seed-firmware'` until status changes | `2f2b3c86a` |
+| 3. Item 3 says the file import was settled on 2026-12-09, that its book and format are open in a pull request and not on staging, and that how it meets ADR 0043 Decision 8 is that book's decision | `2f2b3c86a` |
+| 4. FS16 pins `installed`'s, `installedBy`'s and the operation's descriptions; FS7 no longer accepts "with a letter or without" | `680c6f1e1` |
+| 5. Test titles and messages (`status-firmware`, P3, SF9) | `680c6f1e1` |
+| 5. The test plan's lines and `BIBLE.md`'s install-status sentence | `2f2b3c86a` |
+| 6. Item 1 records that importing the letter gives the label back; `withLetters`' description, the ADR's table and the catalog row say the label comes from importing an event | `2f2b3c86a` |
+| 7. Amendment 2, the story's follow-up and the test plan's follow-up dated 2026-12-09. The em dash is staging's and stays | `2f2b3c86a` |
+
+M12, M13 and M14, rerun at `2f2b3c86a` in a detached worktree (removed afterwards): each killed by FS16.
