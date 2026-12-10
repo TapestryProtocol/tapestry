@@ -20,8 +20,9 @@
  *                                    which graph describe-node reads too (ADR graph-operations-first-slice/0066
  *                                    Decision 4)
  *   reachedCountOf(T)                WG0: every keyed node some concept header's class thread reaches, each once, how
- *                                    many there are (`seen`) and how many the point of view keeps (`kept`). Its parameters
- *                                    are reads.js's trustParams (ADR graph-operations-first-slice/0078 Decision 2)
+ *                                    many there are (`seen`) and how many the point of view keeps (`kept`), walked down
+ *                                    from the headers. Its parameters are reads.js's trustParams (ADR
+ *                                    graph-operations-first-slice/0078 Decision 2)
  *   reachedPageOf(T, limit)          WG1: those nodes the point of view keeps after $after, in tapestryKey order, `limit`
  *                                    of them, a checked whole number written into the text. Its parameters are
  *                                    reachedCountOf's and $after, '' for the first chunk: graph list-misfits with no
@@ -80,11 +81,16 @@ function reachedBy(T) {
   return `EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }`;
 }
 
-/** WG0: every keyed node, no change entry, that some concept's thread reaches, once; and how many the point of view keeps. */
+/**
+ * WG0: every keyed node, no change entry, that some concept's thread reaches, once; and how many the point of view
+ * keeps. It walks down from the headers, so it reads the threads and not every node: WG1's nodes, counted with about a
+ * third of the hits of WG1's test run over every node (ADR graph-operations-first-slice/0078 Measured).
+ */
 function reachedCountOf(T) {
-  return `MATCH (e:TapestryNode)
-       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND NOT e:GraphChange
-         AND ${reachedBy(T)}
+  return `MATCH (h)-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e:TapestryNode)
+       WHERE (h:ConceptHeader OR h:ListHeader)
+         AND e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND NOT e:GraphChange
+       WITH DISTINCT e
        ${R.trust('e')}
        RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`;
 }
