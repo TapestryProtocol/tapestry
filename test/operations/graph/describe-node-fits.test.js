@@ -410,4 +410,6 @@ test('DF11 [AC6]: the description and the declared result say what fits judges a
   assert(/graph list-misfits/.test(item.properties.problemsMore.description), 'problemsMore\'s description names graph list-misfits for the rest');
 });
 
-run();
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
