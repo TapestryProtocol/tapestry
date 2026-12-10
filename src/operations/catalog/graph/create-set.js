@@ -123,7 +123,7 @@ module.exports = {
     description: { schema: { type: 'string', maxLength: MAX_DESCRIPTION }, description: 'What the set holds, in a sentence or two' },
   },
   result: {
-    description: "The set made, or this instance's own set under the parent that already had the name; the concepts whose class thread reaches it; the concepts it is an element of, and whether its JSON fits each one's schema; what differs on a repeat; the node properties the set concept's marks carry; and the change entry this call recorded (null when it changed nothing)",
+    description: "The set made, or this instance's own set under the parent that already had the name; the concepts whose class thread reaches it; the concepts it is an element of, and whether its JSON fits each one's schema; what differs on a repeat; the node properties the set concept's marks carry (`copies`), and what couldn't be carried, and why (`skipped`); and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'set', 'threads', 'concepts', 'differs', 'copies', 'skipped', 'change'],

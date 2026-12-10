@@ -55,8 +55,8 @@
  *   EN27 firmware's edge to a JSON schema node is never read or changed
  *   EN28 add-relationship's refusal of ENUMERATES names graph enumerate and unenumerate
  *   EN29 the catalog: enumerate takes property and source, no concept; a row for unenumerate; the old routes' map sends
- *        apply-enumerations to rule 10; "At a glance" counts 66 (62 until story #48, 65 until story dlist-watchlist #3) and lists
- *        unenumerate
+ *        apply-enumerations to rule 10; "At a glance" counts unenumerate, its counts matching its rows (test/helpers/
+ *        operationsCatalog.js), and lists it under properties and schema
  *   Review round 1 (ADR 0019 Amendment 2):
  *   EN30 a list is tried with as many references as it must hold: minItems 2, with uniqueItems too, and minItems 10,000
  *        are linked; a minItems above 10,000 is refused refuses-references, in words that say so (item 1)
@@ -71,6 +71,7 @@ const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const EG = require('../../helpers/enumerationGraph');
 const G = require('../../helpers/graphFake');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph enumerate');
@@ -603,7 +604,7 @@ test('EN28 [Implementation notes]: add-relationship\'s refusal of ENUMERATES nam
   assert(body.rule === 'relationship-type-allowed' && /enumerate and unenumerate/.test(err(body)), `ENUMERATES stays reserved, made and taken out by graph enumerate and unenumerate; got ${show(body)}`);
 });
 
-test('EN29 [Implementation notes]: the catalog: enumerate takes property and source; a row for unenumerate; apply-enumerations goes to rule 10; "At a glance" counts 68 and lists unenumerate', () => {
+test('EN29 [Implementation notes]: the catalog: enumerate takes property and source; a row for unenumerate; apply-enumerations goes to rule 10; "At a glance" counts unenumerate and lists it', () => {
   needDecl();
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
@@ -613,10 +614,9 @@ test('EN29 [Implementation notes]: the catalog: enumerate takes property and sou
   assert(row('unenumerate'), 'a row for unenumerate');
   const old = catalog.split('\n').find((l) => l.startsWith('| `normalize/apply-enumerations`')) || '';
   assert(/enumerated-value-allowed|rule 10/.test(old), `the map of old routes sends apply-enumerations to rule 10; got ${show(old)}`);
-  // 65 since story graph-operations-first-slice #48 added declare-shared, wire-to-shared and defer-sharing (ADR
-  // graph-operations-first-slice/0048 Decision 10); 66 since story dlist-watchlist #3 added list-misfits (ADR dlist-watchlist/0003);
-  // 67 since story graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since story firmware-from-file #2 added import file (ADR firmware-from-file/0002 Decision 11).
-  assert(/At a glance \(68 operations\)/.test(catalog), '"At a glance" counts 68 operations');
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5).
+  const counted = OC.countedProblems(catalog, 'Graph writes', ['unenumerate']);
+  assert(counted.length === 0, `"At a glance" counts unenumerate; ${counted.join('; ')}`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const line = glance.split('\n').find((l) => /properties and schema/.test(l)) || '';
   assert(/\benumerate\b/.test(line) && /\bunenumerate\b/.test(line), `"properties and schema" lists enumerate and unenumerate; got ${show(line)}`);

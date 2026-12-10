@@ -2,7 +2,7 @@
  * Two-layer settings system.
  *
  * Layer 1: defaults.json  — shipped with code, git-tracked, read-only at runtime
- * Layer 2: settings.json  — user overrides, lives on persistent volume (/var/lib/brainstorm/settings.json)
+ * Layer 2: settings.json  — user overrides, lives on persistent volume (<data folder>/settings.json)
  *
  * At runtime: deepMerge(defaults, userSettings)
  *
@@ -11,10 +11,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { dataDir } = require('../lib/instance-paths');
 
 const DEFAULTS_PATH = path.join(__dirname, 'defaults.json');
 const SETTINGS_PATH = process.env.TAPESTRY_SETTINGS_PATH
-  || path.join(process.env.BRAINSTORM_BASE_DIR || '/var/lib/brainstorm', 'settings.json');
+  || path.join(dataDir(), 'settings.json');
 
 /**
  * Deep merge: target ← source. Arrays are replaced, not concatenated.

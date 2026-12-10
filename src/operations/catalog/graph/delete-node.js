@@ -128,7 +128,7 @@ module.exports = {
     node: N.keyInput("The tapestryKey of the element to delete: one of this instance's own"),
   },
   result: {
-    description: "The node as it was; outcome deleted or already-gone; the concepts it was an element of; each relationship removed and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node as it was; outcome deleted or already-gone; the concepts it was an element of (`concepts`); each relationship removed (`relationships`) and how many tags went with it; whether its letter and its cached copy remain; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'concepts', 'relationships', 'tags', 'letterRemains', 'cacheRemains', 'deletion', 'change'],

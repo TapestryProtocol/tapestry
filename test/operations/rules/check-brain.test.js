@@ -103,8 +103,8 @@
  *        same keys and count the same
  * Story 62 (ADR 0062), R4, R7 and R9, on the same kernel and the engine's cases:
  *   CB53 R4: a node of two sorts or three is two-sorts, naming them in the engine's order; 12 sets down counts, 13 doesn't
- *   CB54 R7: not-validated, not-an-intension and validates-many, each the engine's case; two intensions for one concept
- *        and two links from one intension to one concept hold
+ *   CB54 R7: not-validated, not-an-intension and validates-many, each the engine's case; two links from one intension
+ *        to one concept hold; two intensions for one concept are validated-many (ADR 0062 Amendment 1)
  *   CB55 R9: with τ above σ's superset, nothing; without, each superset; a set outside τ; a π target that isn't a set
  *        holds; 12 sets down counts as a set, 13 doesn't
  *   CB56 what they judge and count: tags and change entries neither; no-key once; placeholders judged; a shared key once
@@ -130,6 +130,7 @@ const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/graphFake');
 const E = require('../../helpers/cypherEngine');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, assert, show, TA, HANDLE } = S;
 const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
@@ -576,10 +577,10 @@ test('CB11: pages give one call\'s findings and counts; read by read too; anothe
   // The cursor's fingerprint: the version, the scope and the names asked for.
   const decoded = JSON.parse(Buffer.from(first.cursor, 'base64url').toString('utf8'));
   const reads = require(path.join(ROOT, 'src/operations/reads'));
-  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-7', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
+  assert(decoded[0] === 'rules check-brain' && decoded[1] === reads.scopeOf(['brain-rules-8', 'graph', NAMES]), `the fingerprint; got ${show(decoded.slice(0, 2))}`);
   // A cursor made before R1, R2, the kept entries, R3, R5 and R6, R4, R7 and R9, or tapestry-link-names-a-node were built, whose place is past R2's, is refused:
-  // carried on, a rule built since would never run.
-  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4', 'brain-rules-5', 'brain-rules-6']) {
+  // carried on, a rule built since would never run. So is one made before R7's validated-many (ADR 0062 Amendment 1).
+  for (const version of ['brain-rules-1', 'brain-rules-2', 'brain-rules-3', 'brain-rules-4', 'brain-rules-5', 'brain-rules-6', 'brain-rules-7']) {
     const before = Buffer.from(JSON.stringify([decoded[0], reads.scopeOf([version, 'graph', NAMES]), { ...decoded[2], at: ['r2', null, null] }])).toString('base64url');
     const old = await call(t.s, { scope: 'graph', limit: '2', cursor: before }, { constraints });
     assert(old.status === 400 && old.body.code === 'invalid-cursor', `a cursor of ${version} is refused; got ${old.status} ${show(old.body).slice(0, 300)}`);
@@ -726,14 +727,25 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', 'tapestry-link-names-a-node', 'dead-link', 'thirteen']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'validated-many', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', 'tapestry-link-names-a-node', 'dead-link', 'thirteen', '`node` is null on the violations of R0, R2 and R8', 'The three kept entries count in `notJudged` `key-shared` as R3, R4, R5, R6, R7 and R9 do, once a check and a node once however many ways it is reached, judging neither node']) assert(text.includes(w), `the description says ${w}`);
+  // Each rule a fresh install breaks nowhere says so in its own paragraph (story graph-operations-first-slice #67).
+  for (const id of ['R4', 'R7', 'R9']) {
+    const own = text.split('\n\n').find((p) => p.startsWith(`${id}, `)) || '';
+    assert(own.includes('A fresh install of firmware v1.0.0 breaks none of R4, R7 and R9.'), `${id}'s paragraph says a fresh install breaks none of R4, R7 and R9; got ${show(own)}`);
+  }
+  // A concept two intensions validate no longer passes R7 (ADR 0062 Amendment 1).
+  assert(!/two intensions validate passes/.test(text), 'the description no longer says a concept two intensions validate passes');
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
-  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
-  assert(/At a glance \(67 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 67, and 4 rules operations');
+  assert(!/a concept two intensions validate passes/.test(row), 'the catalog\'s row no longer says a concept two intensions validate passes');
+  for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'validated-many', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5): the Rules bullet
+  // lists exactly §4's rows, check-brain among them, and every count "At a glance" states matches the rows.
+  const counted = OC.countedProblems(catalog, 'Rules', ['list-rules', 'check', 'check-brain', 'repair']);
+  assert(counted.length === 0, `"At a glance" counts the four rules operations, check-brain among them; ${counted.join('; ')}`);
 });
 
 test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each judges the whole graph only', async () => {
@@ -2620,7 +2632,7 @@ test('CB53: R4: a node of two sorts or more is two-sorts, naming them in the eng
   assert(show(listed) === show(want), `κ's, ρ's and ν's instances, each once, by key; got ${listed.length} of ${want.length}`);
 });
 
-test('CB54: R7: not-validated, not-an-intension and validates-many, each the engine\'s case; two intensions or two links hold', async () => {
+test('CB54: R7: not-validated, not-an-intension and validates-many, each the engine\'s case; two links hold; two intensions are validated-many', async () => {
   const SCHEMA = 'IS_THE_JSON_SCHEMA_FOR';
   const cases = [];
   cases.push(['the 16-node kernel', kernel16(), []]);
@@ -2632,7 +2644,7 @@ test('CB54: R7: not-validated, not-an-intension and validates-many, each the eng
   cases.push(['a concept no link validates', noB, [['r7', 'not-validated', 'kettle']]]);
   const two = kernel16();
   two.link(withConcept(two, 'kettle').intension, SCHEMA, two.c.kappa.header);
-  cases.push(['an intension that validates κ too', two, [['r7', 'validates-many', 'kettle intension']]]);
+  cases.push(['an intension that validates κ too', two, [['r7', 'validated-many', 'concept header'], ['r7', 'validates-many', 'kettle intension']]]);
   const x = kernel16();
   const kx = withConcept(x, 'kettle', { noB: true });
   const xn = loose(x, 'x');
@@ -2646,14 +2658,33 @@ test('CB54: R7: not-validated, not-an-intension and validates-many, each the eng
   const pair = kernel16();
   const kp = withConcept(pair, 'kettle');
   pair.link(into(pair, loose(pair, 'second intension', ['ListItem', 'JSONSchema', 'TapestryNode']), 'nu'), SCHEMA, kp.header);
-  cases.push(['two intensions for one concept', pair, []]);
+  cases.push(['two intensions for one concept', pair, [['r7', 'validated-many', 'kettle']]]);
+  // Two links from each of two intensions: the sources are counted, each once.
+  const pairTwice = kernel16();
+  const kq = withConcept(pairTwice, 'kettle');
+  const second = into(pairTwice, loose(pairTwice, 'second intension', ['ListItem', 'JSONSchema', 'TapestryNode']), 'nu');
+  pairTwice.link(second, SCHEMA, kq.header);
+  pairTwice.link(second, SCHEMA, kq.header);
+  pairTwice.link(kq.intension, SCHEMA, kq.header);
+  cases.push(['two intensions for one concept, each with two links', pairTwice, [['r7', 'validated-many', 'kettle']]]);
+  // Two nodes validate one concept, and one of them is no intension: both findings, each on its node.
+  const mixed = kernel16();
+  const km = withConcept(mixed, 'kettle');
+  const y = loose(mixed, 'y');
+  mixed.link(y, SCHEMA, km.header);
+  cases.push(['two nodes for one concept, one no intension', mixed, [['r7', 'not-an-intension', 'y'], ['r7', 'validated-many', 'kettle']]]);
+  // Two intensions that end at a node that is no instance of κ, itself an item as a β start: part (a) asks only of κ's.
+  const notK = kernel16();
+  const kk = withConcept(notK, 'kettle');
+  for (const i of [1, 2]) notK.link(into(notK, loose(notK, `pointer ${i}`, ['ListItem', 'JSONSchema', 'TapestryNode']), 'nu'), SCHEMA, kk.intension);
+  cases.push(['two intensions for a node that is no concept', notK, []]);
   const both = kernel16();
   const kb = withConcept(both, 'kettle');
   const mb = withConcept(both, 'mug');
   const xb = loose(both, 'x');
   both.link(xb, SCHEMA, kb.header);
   both.link(xb, SCHEMA, mb.header);
-  cases.push(['a node outside ν that validates two', both, [['r7', 'not-an-intension', 'x'], ['r7', 'validates-many', 'x']]]);
+  cases.push(['a node outside ν that validates two', both, [['r7', 'not-an-intension', 'x'], ['r7', 'validated-many', 'kettle'], ['r7', 'validated-many', 'mug'], ['r7', 'validates-many', 'x']]]);
   for (const [what, t, want] of cases) {
     const d = await ruleCall(t, ['r7']);
     assert(show(d.rules) === show(['r7']) && show(r479Of(d)) === show(want), `${what}: ${show(want)}; got ${show([d.rules, r479Of(d)])}`);
@@ -2662,8 +2693,13 @@ test('CB54: R7: not-validated, not-an-intension and validates-many, each the eng
   assert((await msg(noB, 'not-validated')).includes(KAPPA) && /no IS_THE_JSON_SCHEMA_FOR link ends at it/.test(await msg(noB, 'not-validated')), 'not-validated names κ and the link');
   assert((await msg(x, 'not-an-intension')).includes(NU), 'not-an-intension names ν');
   assert(/links to 2 nodes/.test(await msg(two, 'validates-many')), 'validates-many counts them');
+  const vm = await msg(pairTwice, 'validated-many');
+  assert(vm.includes(KAPPA) && /IS_THE_JSON_SCHEMA_FOR links from 2 nodes end at it/.test(vm) && /2 nodes validate this concept, where one intension validates a concept/.test(vm), `validated-many names κ and counts the nodes, each once; got ${show(vm)}`);
+  const md = await ruleCall(mixed, ['r7']);
+  assert(of(md, 'r7').find((f) => f.code === 'validated-many').subject.key === km.header.props.tapestryKey && of(md, 'r7').find((f) => f.code === 'not-an-intension').subject.key === y.props.tapestryKey, 'validated-many on the concept, not-an-intension on the node');
   const bd = await ruleCall(both, ['r7']);
-  assert(new Set(of(bd, 'r7').map((f) => f.id)).size === 2 && of(bd, 'r7').every((f) => f.subject.key === xb.props.tapestryKey), 'two ids, one subject');
+  const onX = of(bd, 'r7').filter((f) => f.code !== 'validated-many');
+  assert(onX.length === 2 && new Set(onX.map((f) => f.id)).size === 2 && onX.every((f) => f.subject.key === xb.props.tapestryKey), 'two ids, one subject');
   // Its items: κ's instances and the nodes a β link starts at, each once, by key.
   const listed = (await brainRule('r7').scan(readerOf(x.s), { kind: 'graph' })).map((i) => i.node);
   const want = [...Object.values(x.c).flatMap((c) => [c.header, c.intension]), kx.header, xn].map((n) => n.props.tapestryKey).sort();
@@ -2821,6 +2857,12 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
   const fwConcept = into(t, loose(t, 'firmware concept', HEADER_LABELS, { uuid: `39998:${TA}:word` }), 'kappa');
   const theirConcept = into(t, loose(t, 'their concept', HEADER_LABELS, { pubkey: THEIRS }), 'kappa');
   const ownConcept = withConcept(t, 'cup', { noB: true }).header;
+  // validated-many (ADR 0062 Amendment 1): firmware's own concept, another author's, and the instance's own (kettle,
+  // which the validators below and kettle's intension validate).
+  const twoIntensions = (header) => { for (const i of [1, 2]) t.link(into(t, loose(t, `${header.props.name} intension ${i}`), 'nu'), SCHEMA, header); return header; };
+  const fwPair = twoIntensions(into(t, loose(t, 'firmware pair', HEADER_LABELS, { uuid: `39998:${TA}:dog` }), 'kappa'));
+  assert(C.isFirmwareNode(fwPair.props.uuid), 'setup: dog\'s header is firmware\'s');
+  const theirPair = twoIntensions(into(t, loose(t, 'their pair', HEADER_LABELS, { pubkey: THEIRS }), 'kappa'));
   const validator = (name, labels, props) => { const n = loose(t, name, labels, props); t.link(n, SCHEMA, kettle.header); return n; };
   const fwVal = validator('firmware validator', ['ListItem', 'TapestryNode'], { uuid: fwB });
   const theirVal = validator('their validator', ['ListItem', 'TapestryNode'], { pubkey: THEIRS });
@@ -2880,6 +2922,9 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
     seen('r7 validates-many firmware', check('r7', 'validates-many', fwMany, [/firmware's own nodes/, /reserved-type/, /keeps a link added since/], [/another author's/])),
     check('r7', 'validates-many', theirMany, [/another author's node/, /reserved-type/], [/seed-firmware/, /shared-part/]),
     check('r7', 'validates-many', kettle.intension, [/reserved-type/, /shared-part/], [/seed-firmware/, /another author's/]),
+    seen('r7 validated-many firmware', check('r7', 'validated-many', fwPair, [/firmware's own concepts/, /reserved-type/, /firmware-concept/, /keeps a link added since/, /graph delete-node deletes an extra one/, /firmware-node/], [/It is another author's/, /--take/])),
+    check('r7', 'validated-many', theirPair, [/another author's concept/, /reserved-type/, /not-own-node/, /graph delete-node deletes an extra one/], [/seed-firmware/, /shared-part/]),
+    check('r7', 'validated-many', kettle.header, [/reserved-type/, /graph set-schema refuses a concept with more than one JSON schema node \(no-schema\)/, /graph delete-node deletes an extra one/, /made-elsewhere/, /graph delete-concept deletes the concept with every JSON schema that validates it/, /shared-part/], [/seed-firmware/, /It is another author's/]),
   ];
   const r9t = [
     seen('r9 firmware', check('r9', 'not-in-set-concept', jar, [/firmware's own sets/, /made-elsewhere/, /doesn't put back a membership/], [/another author's/])),
@@ -2888,8 +2933,8 @@ test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each findi
     check('r9', 'not-in-set-concept', plainSet, [/class-thread links alone/, /graph remove-relationship refuses/, /graph unlink-set refuses/], [/seed-firmware/, /create-set makes/]),
     check('r9', 'not-in-set-concept', bareSet9, [/class-thread links alone/, /graph unlink-set refuses/], [/create-set makes/]),
   ];
-  assert(new Set(r4t).size === 5 && new Set(r7t).size === 10 && new Set(r9t).size === 4, `each case its own text; got ${show([new Set(r4t).size, new Set(r7t).size, new Set(r9t).size])}`);
-  assert(show(r479Of(d).filter(([r]) => r === 'r7').map(([, c, n]) => `${c} ${n}`)) === show([...['not-an-intension firmware validator', 'not-an-intension loose schema', 'not-an-intension own validator', 'not-an-intension their validator', 'not-validated cup', 'not-validated firmware concept', 'not-validated their concept', 'validates-many firmware many', 'validates-many kettle intension', 'validates-many their many']].sort()), `R7: these and no more; got ${show(r479Of(d).filter(([r]) => r === 'r7'))}`);
+  assert(new Set(r4t).size === 5 && new Set(r7t).size === 13 && new Set(r9t).size === 4, `each case its own text; got ${show([new Set(r4t).size, new Set(r7t).size, new Set(r9t).size])}`);
+  assert(show(r479Of(d).filter(([r]) => r === 'r7').map(([, c, n]) => `${c} ${n}`)) === show([...['not-an-intension firmware validator', 'not-an-intension loose schema', 'not-an-intension own validator', 'not-an-intension their validator', 'not-validated cup', 'not-validated firmware concept', 'not-validated their concept', 'validated-many firmware pair', 'validated-many kettle', 'validated-many mug', 'validated-many their pair', 'validates-many firmware many', 'validates-many kettle intension', 'validates-many their many']].sort()), `R7: these and no more; got ${show(r479Of(d).filter(([r]) => r === 'r7'))}`);
 });
 
 test('CB59: R4 and R7 can\'t run without κ, ρ or ν; R9 has the engine\'s gate, no-set-concept; behind canRun, no-address', async () => {
@@ -3413,6 +3458,7 @@ const SEED_KINDS = Object.freeze({
   'r7 not-validated firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
   'r7 not-an-intension firmware': { want: [PLAIN_LEAVES, TAKE_ALL], not: [/--take naming/] },
   'r7 validates-many firmware': { want: [NONE], not: [/--take/] },
+  'r7 validated-many firmware': { want: [NONE], not: [/--take/] },
   'r8 no-concept': { want: [PLAIN_MAKES], not: [/--take/] },
   'r8 not-an-instance': { want: [PLAIN_MAKES, TAKE, TAKE_ALL], not: [] },
   'r9 cannot-run': { want: [TAKE_ALL], not: [/--take naming/] },

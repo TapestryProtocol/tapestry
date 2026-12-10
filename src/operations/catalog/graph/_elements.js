@@ -253,13 +253,17 @@ function parseFields(value, { name, slug }) {
 }
 
 // ── where the element goes (Decision 3) ──
-/** E2: the concept headers whose class thread reaches the superset or set keyed `key` → [{ concept, uuid }]. */
+/**
+ * E2: the concept headers whose class thread reaches the superset or set keyed `key`, walking up from it → [{ concept,
+ * uuid, name }], `name` the header's as _walk.js's conceptsOf reads it (its tapestryValue, else its name), or null.
+ * graph link-set reads its new concepts with it (story graph-operations-first-slice #76).
+ */
 async function conceptsReaching(read, key) {
   const { INIT, PROP } = S.aliases();
   const rows = await read(
     `MATCH (t:TapestryNode {tapestryKey: $key})<-[:${PROP}*0..]-(s:Superset)<-[:${INIT}]-(h)
      WHERE h:ConceptHeader OR h:ListHeader
-     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS uuid`,
+     RETURN DISTINCT h.tapestryKey AS concept, h.uuid AS uuid, coalesce(h.tapestryValue, h.name) AS name`,
     { key },
   );
   const seen = new Set();
@@ -267,7 +271,7 @@ async function conceptsReaching(read, key) {
   for (const r of rows) {
     if (typeof r.concept !== 'string' || seen.has(r.concept)) continue;
     seen.add(r.concept);
-    out.push({ concept: r.concept, uuid: typeof r.uuid === 'string' ? r.uuid : null });
+    out.push({ concept: r.concept, uuid: typeof r.uuid === 'string' ? r.uuid : null, name: typeof r.name === 'string' && r.name ? r.name : null });
   }
   return out;
 }

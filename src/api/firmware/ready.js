@@ -7,8 +7,9 @@
  * written first, so they are there partway through an install. tools/firmware-on-boot.sh writes the marker when it ends.
  */
 const fs = require('fs');
+const { dataPath } = require('../../lib/instance-paths');
 
-const MARKER = process.env.FIRMWARE_ON_BOOT_MARKER || '/var/lib/brainstorm/firmware-on-boot.installed';
+const MARKER = process.env.FIRMWARE_ON_BOOT_MARKER || dataPath('firmware-on-boot.installed');
 
 function createReadyHandler(readInstallState, {
   onBoot = process.env.TAPESTRY_FIRMWARE_ON_BOOT === 'true',

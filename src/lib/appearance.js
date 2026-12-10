@@ -20,8 +20,9 @@ const CHOICES = ['system', 'light', 'dark'];
 const DEFAULT_CHOICE = 'system';
 
 // The design-shell pages (BrainstormDesignShell). The pre-render script paints their background before React mounts;
-// story 3 retires this list once every Brainstorm family follows the setting (ADR 0001 sub-decision 4).
-const DESIGN_SHELL_PATH_PREFIXES = ['/dictionary', '/treasure-map', '/assistants'];
+// story 3 retires this list once every Brainstorm family follows the setting (ADR 0001 sub-decision 4). The Explorer
+// joins it for its ground before mount (ADR tapestry-explorer-read/0001 Decision 7).
+const DESIGN_SHELL_PATH_PREFIXES = ['/dictionary', '/treasure-map', '/assistants', '/explorer'];
 // The reading pages (story appearance-setting/2, ADR 0002 sub-decision 5): their pre-render hint paints the light canvas
 // in Light. Story 3 adds the working pages' paths. The lists stay: a default for every other path would make a page in
 // no family (NotFound) flash light (ADR 0004, Option B).

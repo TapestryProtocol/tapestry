@@ -71,18 +71,18 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Fix one violation, or every violation of one rule in a scope; the choices it leaves, with the way on',
   description: [
-    'Takes `violation`, a finding\'s id as `rules check` gives it, or `rule` and `scope` together (a scope as `rules check` takes one). It repairs two rules. property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. word-types-hold-concept-keys: it gives each of the instance\'s own nodes the concept keys its `word.wordTypes` lack, added at the end of the list, sorted; a node with no list gets `["word", ...keys]`, and one with no word block gets one made from its name. One violation adds its one key; `rule` with a scope adds every key in it. It leaves firmware\'s own nodes, whose keys a firmware reinstall gives, and another author\'s, each with why and the way on. The findings of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
-    "It judges again in its own transaction, after locking each concept or node it may change, so it writes on the graph as it is: a violation is found by its id among its node's findings; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its finding's id now; one that is gone answers `nothing-to-repair`. For property-has-one-parent it changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. `firmwareOverride` doesn't reach word-types-hold-concept-keys: firmware's own nodes carry no fix. Every finding it doesn't fix is answered in `left`, with why and the way on.",
+    'Takes `violation`, a violation\'s id as `rules check` gives it in `violations`, or `rule` and `scope` together (a scope as `rules check` takes one). It repairs two rules. property-has-one-parent: it takes off a property\'s IS_A_PROPERTY_OF to its own concept\'s JSON schema node when the property also hangs under one parent in that concept\'s tree, keeping that link. word-types-hold-concept-keys: it gives each of the instance\'s own nodes the concept keys its `word.wordTypes` lack, added at the end of the list, sorted; a node with no list gets `["word", ...keys]`, and one with no word block gets one made from its name. One violation adds its one key; `rule` with a scope adds every key in it. It leaves firmware\'s own nodes, whose keys a firmware reinstall gives, and another author\'s, each with why and the way on. The violations of set-has-a-parent carry no fix: it leaves each in `left`, with why and the way on, and changes nothing.',
+    "It judges again in its own transaction, after locking each concept or node it may change, so it writes on the graph as it is: a violation is found by its id among its node's violations; one whose node breaks the rule differently since its check is refused (`changed-since-check`), naming its violation's id now; one that is gone answers `nothing-to-repair`. For property-has-one-parent it changes the instance's own concepts; a firmware concept only with `firmwareOverride: true` (refused `firmware-concept` without it); and never another author's. `firmwareOverride` doesn't reach word-types-hold-concept-keys: firmware's own nodes carry no fix. Each fix it makes is answered in `fixed`, and every violation it doesn't fix in `left`, with why and the way on.",
     'At most 100 fixes a call: `remaining` says how many more there are, and the next call fixes them. The answer names the relationship elements that still record a removed link, which `graph delete-node` deletes, and, for a node given its keys, whether its letter and its cached copy now differ from it. One change entry records every link taken off and every node\'s word types changed; nothing is signed or sent.',
   ].join('\n\n'),
   inputs: {
-    violation: { schema: { type: 'string', minLength: 1, maxLength: 300 }, description: "A finding's id as rules check gives it, <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a finding that isn't about one node; or give rule and scope instead" },
+    violation: { schema: { type: 'string', minLength: 1, maxLength: 300 }, description: "A violation's id as rules check gives it, <rule>:<tapestryKey>:<12 hex digits>, or <rule>:<kind>=<part>+<part>:<12 hex digits> for a violation that isn't about one node; or give rule and scope instead" },
     rule: { schema: { type: 'string', pattern: RULE_NAME }, description: 'The rule whose violations to repair, with scope' },
     scope: { ...X.SCOPE_INPUT, required: false },
     firmwareOverride: { schema: { type: 'boolean', default: false }, description: "True to repair a firmware concept's violations too (--firmwareOverride true on a command line); false by default" },
   },
   result: {
-    description: 'repaired, left or nothing-to-repair; each fix made, with the relationship elements that still record its link; each finding left, with why and the way on; how many fixable findings remain past the cap; and the change entry this call recorded (null when it changed nothing)',
+    description: 'repaired, left or nothing-to-repair; each fix made (`fixed`), with the relationship elements that still record its link; each violation left (`left`), with why and the way on; how many fixable violations remain past the cap (`remaining`); and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'fixed', 'left', 'remaining', 'change'],
@@ -90,7 +90,7 @@ module.exports = {
         outcome: { type: 'string', enum: ['repaired', 'left', 'nothing-to-repair'] },
         fixed: { type: 'array', items: FIXED },
         left: { type: 'array', items: LEFT },
-        remaining: { type: 'integer', minimum: 0, description: `How many fixable findings remain past the cap of ${MAX_FIXES}` },
+        remaining: { type: 'integer', minimum: 0, description: `How many fixable violations remain past the cap of ${MAX_FIXES}` },
         note: { type: 'string', description: "When it gave nodes their word types: that nothing was signed or sent, and which letters now differ" },
         change: CHANGE_ENTRY,
       },
@@ -110,7 +110,7 @@ module.exports = {
     const hasRule = inputs.rule !== undefined;
     const hasScope = inputs.scope !== undefined;
     if (hasViolation ? hasRule || hasScope : !(hasRule && hasScope)) {
-      throw refusal(X.BAD_TARGET.code, 'Give violation (a finding\'s id from rules check), or rule and scope together, and not both. Nothing changed.', { input: hasViolation ? 'violation' : 'rule' });
+      throw refusal(X.BAD_TARGET.code, 'Give violation (a violation\'s id from rules check), or rule and scope together, and not both. Nothing changed.', { input: hasViolation ? 'violation' : 'rule' });
     }
     let rule;
     let scope;
@@ -172,7 +172,7 @@ module.exports = {
       const f = mine.find((x) => idOf(x) === inputs.violation);
       if (!f) {
         const id = idOf(mine[0]);
-        throw refusal(X.CHANGED_SINCE_CHECK.code, `${mine[0].message}. That isn't what the violation ${inputs.violation} found: the node breaks the rule differently now than when it was checked. As it is now, the finding is ${id}. Check again, then repair that. Nothing changed.`, { input: 'violation' });
+        throw refusal(X.CHANGED_SINCE_CHECK.code, `${mine[0].message}. That isn't what the violation ${inputs.violation} found: the node breaks the rule differently now than when it was checked. As it is now, the violation's id is ${id}. Check again, then repair that. Nothing changed.`, { input: 'violation' });
       }
       if (!f.fix || (!isWordTypes(f) && !ownConcept(f))) return { data: { outcome: 'left', fixed: [], left: [leftOf(f)], remaining: 0 }, changes: [] };
       if (f.fix.firmware && !override) {

@@ -31,7 +31,7 @@
  *   SF8  AC2 the installed-firmware graph: at its reserved address, 39999:<ta>:installed-firmware (Amendment 3), with
  *        its mark (its installed record and installedFirmware), labels, tags, HAS_ELEMENT from graph's superset, its JSON
  *   SF9  AC2 status: seeded (version, at, by, source, nodes, relationships, changedSince); none before any run, for an
- *        empty graph and for today's install's graph; readInstallState still counts letters
+ *        empty graph and for today's install's graph; installed all, installedBy seed-firmware (story 69, ADR 0069)
  *   SF10 AC3 again: every node unchanged, nothing written, no entry; with version 1.0.0 and v1.0.0 too
  *   SF11 AC3 two calls at once install once
  *   SF12 AC6 the answer: version, source, nodes, counts, relationships, letterOutOfDate, cacheOutOfDate, rulesCheck,
@@ -375,7 +375,7 @@ test('SF8 [AC2, Decision 9, Amendment 3 item 3]: the installed-firmware graph: a
     `installedFirmware: { version, source: { kind: files, digest, files }, at, by, nodes, relationships }; got ${show(fw).slice(0, 400)}`);
 });
 
-test('SF9 [AC2, Decision 12]: status\'s firmware part: seeded, read from the installed-firmware graph; null, in words, before any run; changedSince counts edited nodes; readInstallState still counts letters', async () => {
+test('SF9 [AC2, Decision 12; story 69]: status\'s firmware part: seeded, read from the installed-firmware graph; null, in words, before any run; changedSince counts edited nodes; every concept in the graph, installed by seed-firmware', async () => {
   const { s } = fresh();
   F.needDecl();
   const after = F.statusFirmware(s, { firmwareDir: firmwareA() });
@@ -383,7 +383,12 @@ test('SF9 [AC2, Decision 12]: status\'s firmware part: seeded, read from the ins
   const sd = after.part.seeded;
   assert(sd && sd.version === '1.0.0' && !Number.isNaN(Date.parse(sd.at)) && sd.by && sd.by.role === 'owner' && sd.source && sd.changedSince === 0 && sd.nodes !== undefined && sd.relationships !== undefined,
     `seeded: { version, at, by, source, nodes, relationships, changedSince: 0 }; got ${show(sd).slice(0, 400)}`);
-  assert(after.part.version === '1.0.0' && after.part.installed === 'none', `beside it, the version carried, and readInstallState's count, which counts letters: none for an instance seed-firmware alone installed (story, out of scope); got ${show({ version: after.part.version, installed: after.part.installed })}`);
+  // Story graph-operations-first-slice #69 (ADR graph-operations-first-slice/0069): status counts each firmware concept
+  // by the node at its header's address, with a letter or without one, so an instance seed-firmware alone installed
+  // reads all. This pinned none, readInstallState's count of letters, before.
+  const p9 = after.part;
+  assert(p9.version === '1.0.0' && p9.installed === 'all' && p9.conceptsInGraph === p9.concepts && p9.missing.length === 0 && p9.withLetters === 0 && p9.installedBy === 'seed-firmware' && p9.installedVersion === '1.0.0',
+    `beside it, the version carried, and every concept in the graph: all, none missing, none labelled NostrEvent, installed by seed-firmware, 1.0.0; got ${show({ version: p9.version, installed: p9.installed, conceptsInGraph: p9.conceptsInGraph, concepts: p9.concepts, missing: p9.missing, withLetters: p9.withLetters, installedBy: p9.installedBy, installedVersion: p9.installedVersion })}`);
   const o = await F.oracle(firmwareA());
   const edited = JSON.parse(JSON.stringify(s));
   const t = F.relsOf(edited, { type: 'HAS_TAG', from: o.headerOf('dog') }).map((r) => r.toNode).find((x) => x.props.type === 'json');
@@ -683,7 +688,11 @@ test('SF29 [AC7]: the internal command, with no sign-in, answers as the route do
 
 test('SF30 [AC7, regression]: what stays as it was: today\'s install module, its route POST /api/firmware/install, and its passes', () => {
   const src = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/index.js'), 'utf8');
-  assert(/app\.post\('\/api\/firmware\/install', handleFirmwareInstall\)/.test(src), 'POST /api/firmware/install is still registered');
+  // Since story graph-operations-first-slice #73 the route is registered through src/api/firmware/installRoute.js,
+  // which hands on to handleFirmwareInstall while local trust is on.
+  assert(/app\.post\('\/api\/firmware\/install', firmwareInstallRoute\)/.test(src), 'POST /api/firmware/install is still registered');
+  const route = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/installRoute.js'), 'utf8');
+  assert(/return handleFirmwareInstall\(req, res\);/.test(route), 'the route still hands on to handleFirmwareInstall');
   const inst = fs.readFileSync(path.join(F.ROOT, 'src/firmware/install.js'), 'utf8');
   assert(/module\.exports = \{ install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall \}/.test(inst), 'install.js still exports today\'s install and its passes');
   assert(/overwrite: true/.test(inst) && /signAndFinalize/.test(inst), 'today\'s install still signs, as it did');

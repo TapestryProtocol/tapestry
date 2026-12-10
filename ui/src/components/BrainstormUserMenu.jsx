@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { usePov } from '../context/PovContext';
-import { personalLinks, destinationLinks, accountLinks } from '../config/avatarMenuLinks';
+import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
 import AvatarMenuLink from './AvatarMenuLink';
 import SetupAlert from './SetupAlert';
 import TopBarAlert from './TopBarAlert';
@@ -12,8 +12,23 @@ import AppearanceControl from './AppearanceControl';
  * PovContext selection (pov-selectable-tag-surfaces Story 4), the shared personal,
  * destination and account link sections (navigation-scaffolding #2), settings link,
  * sign out.
+ *
+ * Six more props fit the menu to a host page. Each defaults to today's menu
+ * (ADR tapestry-explorer-read/0001 Decision 5):
+ *   showAlerts      false drops the Setup Alert and the Assistant Alert beside the button;
+ *   buttonLabel     names the account button and hides its letter from assistive technology;
+ *   searchingAsNote a line under "Searching as";
+ *   currentKey      the key of the entry for the page in view, drawn as plain text;
+ *   headNote        a line at the top of the open menu, in a window under 1024 px only;
+ *   showIcons       false draws every entry and the Appearance choices as words alone.
+ * On every page the button carries aria-expanded, and Esc closes the open menu. Esc puts
+ * focus back on the button when focus was inside the menu or on nothing (ADR
+ * tapestry-explorer-read/0001 Amendment 2).
  */
-export default function BrainstormUserMenu({ user, login, logout }) {
+export default function BrainstormUserMenu({
+  user, login, logout,
+  showAlerts = true, buttonLabel, searchingAsNote, currentKey, headNote, showIcons = true,
+}) {
   const [open, setOpen] = useState(false);
   // The POV selection is the single shared PovContext value — not local state
   // (Story 4: one writer, so changing it here reflects everywhere).
@@ -21,7 +36,9 @@ export default function BrainstormUserMenu({ user, login, logout }) {
   const pov = selectedPov || 'nosfabrica';
   const [hasDelegate, setHasDelegate] = useState(false); // "My WoT" offered only when a delegate is configured
   const [houseProfile, setHouseProfile] = useState(null); // { pubkey, name, picture }
+  const [narrow, setNarrow] = useState(false); // a window under 1024 px, followed live while headNote is given
   const menuRef = useRef(null);
+  const buttonRef = useRef(null);
 
   // Close on click outside
   useEffect(() => {
@@ -31,6 +48,34 @@ export default function BrainstormUserMenu({ user, login, logout }) {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  // Esc closes the open menu (ADR tapestry-explorer-read/0001 Decision 5 and Amendment 2).
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      // Focus moves back to the account button only from inside the menu or from nowhere. A reader who tabbed past the
+      // menu keeps their place, and an Esc meant for another dialog keeps its focus.
+      const el = document.activeElement;
+      const inside = !el || el === document.body || (menuRef.current && menuRef.current.contains(el));
+      setOpen(false);
+      if (inside && buttonRef.current) buttonRef.current.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  // The head line shows in a window under 1024 px only, the product's own cut for a narrow window. Follow the window
+  // live, as AppearanceContext follows its own query, so a resize with the menu open moves the line at once.
+  useEffect(() => {
+    if (!headNote || typeof window.matchMedia !== 'function') return undefined;
+    let mql;
+    try { mql = window.matchMedia('(max-width: 1023px)'); } catch { return undefined; }
+    const onChange = (e) => setNarrow(e.matches);
+    setNarrow(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [headNote]);
 
   // Load POV from user prefs + fetch house POV profile
   useEffect(() => {
@@ -102,6 +147,8 @@ export default function BrainstormUserMenu({ user, login, logout }) {
 
   const houseName = houseProfile?.name || 'House';
 
+  const showHeadNote = Boolean(headNote) && narrow;
+
   // The Main menu points "My Profile" at /user/<pubkey> — the same profile page
   // search results link to (navigation-scaffolding #2). The classification decides
   // whether "My Assistant's Profile" has a page to open (assistant-profile #4).
@@ -115,20 +162,24 @@ export default function BrainstormUserMenu({ user, login, logout }) {
   const menu = (
     <div className="bs-usermenu" ref={menuRef}>
       <button
+        ref={buttonRef}
         className="bs-usermenu-avatar-btn"
         onClick={() => setOpen(!open)}
         title={displayName}
+        aria-label={buttonLabel}
+        aria-expanded={open}
       >
         {picture ? (
           <img src={picture} alt="" className="bs-usermenu-avatar" onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }} />
         ) : null}
-        <div className="bs-usermenu-avatar bs-usermenu-avatar-placeholder" style={picture ? { display: 'none' } : {}}>
+        <div className="bs-usermenu-avatar bs-usermenu-avatar-placeholder" style={picture ? { display: 'none' } : {}} aria-hidden={buttonLabel ? 'true' : undefined}>
           {(displayName || '?')[0].toUpperCase()}
         </div>
       </button>
 
       {open && (
         <div className="bs-usermenu-dropdown">
+          {showHeadNote && <div className="bs-usermenu-head-note">{headNote}</div>}
           <div className="bs-usermenu-welcome">
             {picture && <img src={picture} alt="" className="bs-usermenu-dropdown-pic" onError={e => { e.target.style.display = 'none'; }} />}
             <div>
@@ -173,29 +224,30 @@ export default function BrainstormUserMenu({ user, login, logout }) {
                 </button>
               </div>
             </div>
+            {searchingAsNote && <div className="bs-usermenu-pov-note">{searchingAsNote}</div>}
           </div>
 
           <div className="bs-usermenu-section bs-usermenu-links">
             {myLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
             ))}
           </div>
 
           <div className="bs-usermenu-section bs-usermenu-links">
-            {destinationLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+            {destinationLinksFor(user.classification).map(link => (
+              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
             ))}
           </div>
 
           <div className="bs-usermenu-section bs-usermenu-links">
             {accountLinks.map(link => (
-              <AvatarMenuLink key={link.key} link={link} onNavigate={() => setOpen(false)} />
+              <AvatarMenuLink key={link.key} link={link} showIcon={showIcons} current={link.key === currentKey} onNavigate={() => setOpen(false)} />
             ))}
           </div>
 
           <div className="bs-usermenu-section bs-usermenu-appearance">
             <span className="bs-usermenu-pov-switch-label">Appearance</span>
-            <AppearanceControl variant="menu" />
+            <AppearanceControl variant="menu" showIcons={showIcons} />
           </div>
 
           <div className="bs-usermenu-footer">
@@ -204,14 +256,14 @@ export default function BrainstormUserMenu({ user, login, logout }) {
               className="bs-usermenu-pins-btn"
               onClick={() => setOpen(false)}
             >
-              📌 Your pins
+              {showIcons ? '📌 Your pins' : 'Your pins'}
             </a>
             <a
               href="/settings"
               className="bs-usermenu-settings-btn"
               onClick={() => setOpen(false)}
             >
-              ⚙️ Settings
+              {showIcons ? '⚙️ Settings' : 'Settings'}
             </a>
             <button className="bs-usermenu-signout" onClick={() => { setOpen(false); logout(); }}>
               Sign out
@@ -227,8 +279,8 @@ export default function BrainstormUserMenu({ user, login, logout }) {
   // shared setup answer (ADR assistant-management/0002, Amendment 1).
   return (
     <>
-      <SetupAlert />
-      <TopBarAlert />
+      {showAlerts && <SetupAlert />}
+      {showAlerts && <TopBarAlert />}
       {menu}
     </>
   );

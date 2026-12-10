@@ -1,0 +1,69 @@
+import { useCallback, useMemo } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import BrainstormUserMenu from '../../components/BrainstormUserMenu';
+import { menuUser } from '@tapestry/explorerGate';
+import { WORDS } from '@tapestry/explorerWords';
+import { Wordmark } from './ds/Wordmark';
+import './explorer-tokens.css';
+import './explorer-own-tokens.css';
+import './explorer.css';
+
+/**
+ * The Explorer's frame: the top bar and the one main region (tapestry-explorer-read #1, ADR
+ * tapestry-explorer-read/0001 Decision 4).
+ *
+ * The top bar reads, left to right: the Wordmark (CSS shows the black one in Light and the white one in Dark),
+ * "Explorer", the web address as plain text, the role line while the gate stands on owner or admin, and the product's
+ * own account menu. The menu stands only while the gate holds a pubkey, so no account control shows during the check,
+ * on its failure, or while the reader is signed out. Its user follows the gate's own answer, and changes only when
+ * AuthContext's user or the gate's pubkey or classification does, since the menu reads three addresses for each new
+ * user. Below 1024 px the web address leaves the bar for the open menu's first line, and only while the menu stands.
+ */
+
+const BASE_PATH = '/explorer-ds/';
+const ROLE_LINE = { owner: WORDS.X2, admin: WORDS.X3 };
+
+export default function ExplorerFrame({ gate, onSignedOut, children }) {
+  const { user: authUser, login, logout } = useAuth();
+  const { state, pubkey, classification } = gate;
+  const user = useMemo(() => menuUser({ pubkey, classification }, authUser), [authUser, pubkey, classification]);
+
+  // The menu's "Sign out": the role check starts once logout() settles. logout() never throws.
+  const signOut = useCallback(async () => {
+    await logout();
+    onSignedOut();
+  }, [logout, onSignedOut]);
+
+  const host = window.location.host;
+  const roleLine = ROLE_LINE[state];
+
+  return (
+    <div className="explorer">
+      <header className="explorer-top-bar">
+        <div className="explorer-brand">
+          <Wordmark variant="black" basePath={BASE_PATH} className="explorer-wordmark-black" />
+          <Wordmark variant="white" basePath={BASE_PATH} className="explorer-wordmark-white" />
+          <span className="explorer-name body">{WORDS.X1}</span>
+        </div>
+        <span className={user ? 'explorer-host explorer-host-moves mono' : 'explorer-host mono'}>{host}</span>
+        {roleLine && <span className="explorer-role body-small">{roleLine}</span>}
+        <div className="explorer-account">
+          {user && (
+            <BrainstormUserMenu
+              user={user}
+              login={login}
+              logout={signOut}
+              showAlerts={false}
+              buttonLabel={WORDS.X5}
+              searchingAsNote={WORDS.X6}
+              currentKey="explorer"
+              headNote={host}
+              showIcons={false}
+            />
+          )}
+        </div>
+      </header>
+      <main className="explorer-main">{children}</main>
+    </div>
+  );
+}

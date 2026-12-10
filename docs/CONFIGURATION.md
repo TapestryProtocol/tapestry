@@ -53,6 +53,28 @@ curl -s localhost:7778/api/publish-policy
 
 `source` says what decided it: `owner` (the switch), `configuration` (the variable), `default`, or `unreadable` (a broken `settings.json`, which keeps everything local).
 
+### Where the server keeps its files
+
+The server reads each of these when it uses the path, so a server run from a checkout, outside the container, can keep its files in a folder of its own. The container needs none of them: unset, or set as `config/brainstorm.conf.template` sets them, each gives the path the server has always used. An empty value counts as unset.
+
+| Variable | Default | What it moves |
+|----------|---------|---------------|
+| `BRAINSTORM_BASE_DIR` | `/var/lib/brainstorm` | The data folder: settings, keys, customers, backups, the LMDB store and the rest of the server's state. |
+| `BRAINSTORM_LOG_DIR` | `/var/log/brainstorm` | The log folder, including the task queue's `taskQueue/events.jsonl`. |
+| `BRAINSTORM_CONF_PATH` | `/etc/brainstorm.conf` | The conf file the server reads its keys from. |
+| `BRAINSTORM_ROUTER_CONFIG_PATH` | `/etc/strfry-router-tapestry.config` | The strfry router config the server writes when the owner saves router settings. The container's supervisord and entrypoint still use the default path. |
+| `TAPESTRY_LMDB_LEGACY_PATH` | `$HOME/.tapestry/lmdb` | Where the LMDB store lived before it moved into the data folder. At its first open, the store moves a store found here into the data folder; a test instance points this at an empty folder so it never takes a developer's own store. |
+| `BRAINSTORM_SECURE_STORAGE_ENV` | the first of `/etc/brainstorm/secure-storage.env`, `$HOME/.brainstorm/secure-storage.env` and the checkout's `config/secure-storage.env` that exists | The one secure-storage env file the control panel loads at start. |
+
+### Where the server listens and whom it trusts
+
+The control panel reads these two from its environment when it starts. They are for a server run from a checkout. No container sets them, and neither belongs in `docker-compose.yml`: unset, the server listens and trusts as it always has.
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `CONTROL_PANEL_HOST` | unset (every interface) | The address the control panel listens on, passed to node as given. Unset or empty, it listens on every interface, which the container needs: nginx and the published port reach it there. A run from a checkout sets `127.0.0.1` (`localhost` may resolve to `::1` alone). |
+| `TAPESTRY_LOCAL_TRUST` | unset (on) | `on` or `off`; unset or empty means on. On, a request from loopback with no `X-Forwarded-For` or `X-Real-IP` is a local caller and may call every route, the owner's own included. `off` judges every request by its sign-in. It is for a run from a checkout, where every process on the machine and every page open in its browser reaches loopback. In a container, `off` stops the scheduled jobs and firmware on boot, which call the app over loopback with no sign-in, so no container sets it. With `off`, `POST /api/firmware/install` refuses the owner or an admin with a 409 that names this setting, since the server would refuse every write the install makes to itself: put firmware in from a checkout with `lifecycle seed-firmware`. Any other value stops the server at start. |
+
 ## Two-Layer Settings System
 
 Tapestry uses a two-layer configuration pattern:

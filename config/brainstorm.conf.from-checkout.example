@@ -1,0 +1,103 @@
+# Brainstorm configuration for a run from a checkout
+#
+# scripts/run-from-checkout.js renders this file with tools/render-conf-template.js,
+# the renderer the container uses, into brainstorm.conf in the run folder. It has
+# the shape of config/brainstorm.conf.template, which brains keep running from in
+# their container, with three things changed for a throwaway instance:
+#   - every path is in the checkout or in the run folder;
+#   - every relay is ws://127.0.0.1:9, the discard port, where nothing listens;
+#   - the task queue is off, and every publish stays on the instance.
+# Curly-brace references are the run's own values. The renderer refuses a value
+# that holds a double quote, a dollar sign, a backtick, a backslash or a line
+# break, and names the variable. ADR graph-operations-first-slice/0071 Decision 6.
+#
+# Left out of the template's keys: the node binary's path (read by the
+# container's shell scripts alone, which a run from a checkout does not start),
+# strfry's plugin folders (strfry is not run) and the Neo4j browser's address
+# (Neo4j's browser port is not published).
+
+# File paths: the code is the checkout's, the data and the logs the run folder's
+BRAINSTORM_MODULE_BASE_DIR="${BRAINSTORM_MODULE_BASE_DIR}"
+BRAINSTORM_MODULE_SRC_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/"
+BRAINSTORM_MODULE_ALGOS_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/algos"
+BRAINSTORM_EXPORT_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/export"
+BRAINSTORM_MODULE_MANAGE_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/manage"
+BRAINSTORM_NIP85_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/algos/nip85"
+BRAINSTORM_MODULE_PIPELINE_DIR="${BRAINSTORM_MODULE_BASE_DIR}src/pipeline"
+BRAINSTORM_LOG_DIR="${BRAINSTORM_LOG_DIR}"
+BRAINSTORM_BASE_DIR="${BRAINSTORM_BASE_DIR}"
+
+export BRAINSTORM_MODULE_BASE_DIR
+export BRAINSTORM_MODULE_SRC_DIR
+export BRAINSTORM_MODULE_ALGOS_DIR
+export BRAINSTORM_EXPORT_DIR
+export BRAINSTORM_MODULE_MANAGE_DIR
+export BRAINSTORM_NIP85_DIR
+export BRAINSTORM_LOG_DIR
+export BRAINSTORM_BASE_DIR
+
+# WoT relays: none
+export BRAINSTORM_DEFAULT_WOT_RELAYS='ws://127.0.0.1:9'
+export BRAINSTORM_WOT_RELAYS='ws://127.0.0.1:9'
+
+# NIP-85 relays: none
+export BRAINSTORM_DEFAULT_NIP85_RELAYS='ws://127.0.0.1:9'
+export BRAINSTORM_NIP85_RELAYS='ws://127.0.0.1:9'
+export BRAINSTORM_DEFAULT_NIP85_HOME_RELAY='ws://127.0.0.1:9'
+export BRAINSTORM_NIP85_HOME_RELAY='ws://127.0.0.1:9'
+
+# Popular general purpose relays: none
+export BRAINSTORM_DEFAULT_POPULAR_GENERAL_PURPOSE_RELAYS='ws://127.0.0.1:9'
+export BRAINSTORM_POPULAR_GENERAL_PURPOSE_RELAYS='ws://127.0.0.1:9'
+
+# NIP-85 configuration
+export BRAINSTORM_30382_LIMIT="250000"
+
+# Performance tuning
+export BRAINSTORM_BATCH_SIZE="100"
+export BRAINSTORM_DELAY_BETWEEN_BATCHES="1000"
+export BRAINSTORM_DELAY_BETWEEN_EVENTS="50"
+export BRAINSTORM_MAX_RETRIES="3"
+export BRAINSTORM_MAX_CONCURRENT_CONNECTIONS="5"
+
+# Relay configuration: no relay of the instance's own
+export BRAINSTORM_RELAY_URL="ws://127.0.0.1:9"
+
+# Publish policy: nothing leaves the instance
+export BRAINSTORM_PUBLISH_LOCAL_ONLY=true
+
+# Neo4j configuration: the run's container, on loopback
+export NEO4J_URI="bolt://127.0.0.1:${NEO4J_BOLT_PORT}"
+export NEO4J_USER="neo4j"
+export NEO4J_PASSWORD="${NEO4J_PASSWORD}"
+
+# Redis: the run's container, on loopback (the sign-in sessions)
+export REDIS_HOST="127.0.0.1"
+export REDIS_PORT="${REDIS_PORT}"
+
+# Strfry configuration: the instance's own name
+export STRFRY_DOMAIN="127.0.0.1"
+
+# Owner: unassigned when none is given, as the container's entrypoint writes it
+export BRAINSTORM_OWNER_PUBKEY="${OWNER_PUBKEY}"
+export BRAINSTORM_OWNER_NPUB="${OWNER_NPUB}"
+export BRAINSTORM_MANAGER_PUBKEYS=""
+export BRAINSTORM_ADMIN_PUBKEYS="${ADMIN_PUBKEYS}"
+
+# The assistant's public key (the secret half is in the key store alone)
+export BRAINSTORM_RELAY_PUBKEY="${RELAY_PUBKEY}"
+export BRAINSTORM_RELAY_NPUB="${RELAY_NPUB}"
+
+# Security
+export SESSION_SECRET="${SESSION_SECRET}"
+
+# Process all tasks interval
+export BRAINSTORM_PROCESS_ALL_TASKS_INTERVAL="12hours"
+
+# Actions
+export BRAINSTORM_SEND_EMAIL_UPDATES=0
+export BRAINSTORM_ACCESS=0
+export BRAINSTORM_CREATED_CONSTRAINTS_AND_INDEXES=0
+
+# Task queue: off, so no queue, no workers and no scheduled jobs
+export TASK_QUEUE_ENABLED=false

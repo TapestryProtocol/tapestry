@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const { exec } = require('child_process');
+const { runCypherShell } = require('../../lib/cypher-shell');
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -95,10 +96,9 @@ function getListStatus(req, res) {
         
         // Build and execute Cypher query to get blacklist count
         const query = `MATCH (n:NostrUser) WHERE n.blacklisted = 1 RETURN count(n) as userCount;`;
-        const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-        
-        exec(command, (error, stdout, stderr) => {
-            if (!error && stdout) {
+        // The error logged is the helper's fixed message (story security-auth-exposure #13).
+        runCypherShell({ label: 'count blacklist', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
+            if (stdout) {
                 // Parse the result to get the count
                 const match = stdout.match(/(\d+)/);
                 if (match && match[1]) {
@@ -106,9 +106,11 @@ function getListStatus(req, res) {
                     console.log(`Found ${result.blacklist.count} blacklisted users in Neo4j`);
                 }
             } else {
-                console.error('Error querying Neo4j for blacklist count:', error || stderr);
+                console.error('Error querying Neo4j for blacklist count: no output');
             }
-            
+        }, (error) => {
+            console.error('Error querying Neo4j for blacklist count:', error);
+        }).then(() => {
             // Return the combined result
             res.json(result);
         });

@@ -322,11 +322,12 @@ test('RP12 [Decision 8]: at most 100 fixes a call: remaining says how many are l
 
 test('RP13 [AC5, Decisions 4 and 6, step 1]: the refusals, each changing nothing', async () => {
   const { r, before, after } = await mainRun();
-  refused(r, 'r-neither', 400, 'bad-target');
-  refused(r, 'r-both', 400, 'bad-target');
-  refused(r, 'r-rule-only', 400, 'bad-target');
-  refused(r, 'r-garbage', 400, 'unknown-violation');
-  refused(r, 'r-bad-digest', 400, 'unknown-violation');
+  // Their words say a violation's id, as the input violation and rules check's violations do (story
+  // graph-operations-first-slice #67, AC1).
+  for (const [id, code] of [['r-neither', 'bad-target'], ['r-both', 'bad-target'], ['r-rule-only', 'bad-target'], ['r-garbage', 'unknown-violation'], ['r-bad-digest', 'unknown-violation']]) {
+    const body = refused(r, id, 400, code);
+    assert(/a violation's id/.test(body.error) && !/\bfindings?\b/i.test(body.error), `${id}: ${code}'s words say a violation's id, never finding; got ${show(body.error)}`);
+  }
   refused(r, 'r-violation-rule', 400, 'unknown-rule');
   refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');

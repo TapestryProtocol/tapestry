@@ -1646,7 +1646,12 @@ function middlewareRun() {
     const logDir = path.join(dir, 'logs');
     fs.mkdirSync(stateDir);
     fs.mkdirSync(logDir);
-    fs.writeFileSync(conf, `export BRAINSTORM_OWNER_PUBKEY="${OWNER}"\n`);
+    // brainstormConfig reads this conf too (ADR graph-operations-first-slice/0068 Decision 4), so it names the checkout's
+    // module folders, as the image's conf names its own and as brainstormConfig's fallback built them from
+    // BRAINSTORM_MODULE_BASE_DIR: run-task finds the task registry and the task's script through them.
+    const moduleDirs = [['BASE', ''], ['SRC', 'src/'], ['ALGOS', 'src/algos'], ['MANAGE', 'src/manage'], ['PIPELINE', 'src/pipeline']]
+      .map(([k, rel]) => `BRAINSTORM_MODULE_${k}_DIR=${REPO}/${rel}\n`).join('');
+    fs.writeFileSync(conf, `export BRAINSTORM_OWNER_PUBKEY="${OWNER}"\n${moduleDirs}`);
     fs.writeFileSync(settings, JSON.stringify({ adminPubkeys: [ADMIN] }));
     const spec = {
       repo: REPO,

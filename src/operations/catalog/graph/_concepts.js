@@ -500,7 +500,7 @@ async function headersByKey(read, keys) {
   return groupBy(rows).map(headerOf);
 }
 
-/** C9 (a): a concept's eight nodes by role, through the wiring types; null when the key names no concept header. */
+/** C9 (a): a concept's eight nodes by role, through the wiring types, and its supersets; null when the key names no concept header. */
 async function rolesOf(read, headerKey) {
   const R = rel();
   const byType = { [R.SCHEMA]: 'jsonSchema', [R.PRIMARY]: 'primaryProperty', [R.PROPERTIES]: 'properties', [R.TREE]: 'propertyTreeGraph', [R.CORE]: 'coreNodesGraph', [R.GRAPH]: 'conceptGraph' };
@@ -521,7 +521,8 @@ async function rolesOf(read, headerKey) {
     const role = byType[r.role];
     if (role && typeof r.node === 'string' && (!nodes[role] || r.node < nodes[role])) nodes[role] = r.node;
   }
-  return { uuid: rows[0].uuid, nodes };
+  // Every superset, for a reader that reports more than one (graph describe-concept, ADR 0065): nodes names the first.
+  return { uuid: rows[0].uuid, nodes, supersets };
 }
 
 /** A concept as the operations answer it (Decision 11, Amendment 1.3), from a header's facts and its nodes by role. */
@@ -626,12 +627,46 @@ async function nearMatches(read, { singular, plural, slug, exclude = null }) {
 }
 
 // ── the firmware, addresses and the lock ──
+/**
+ * What a firmware concept's header is labelled: NostrEvent (today's install, which imports each header as a signed
+ * event) or TapestryNode alone (seed-firmware; a letter export nostr signs later adds no label): the one label match of
+ * the guards that ask whether the firmware is installed and of lifecycle status's count (story
+ * graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decision 1).
+ */
+const FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode';
+
+/**
+ * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent
+ * (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters` counts the label,
+ * ADR 0069 Amendment 2), in one read: { present, withLetters }, slugs in the order given.
+ * A slug with no address (no assistant, or not a firmware concept) is never present (ADR 0069 Decision 1).
+ */
+async function firmwareHeadersIn(read, slugs) {
+  const uuids = new Map();
+  for (const s of slugs) { const u = firmwareUuid(s); if (u) uuids.set(s, u); }
+  const rows = uuids.size ? await read(
+    `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,
+    { uuids: [...new Set(uuids.values())] },
+  ) : [];
+  const found = new Map();
+  for (const r of rows) if (r && typeof r.uuid === 'string') found.set(r.uuid, found.get(r.uuid) === true || r.letter === true);
+  const present = [];
+  const withLetters = [];
+  for (const s of new Set(slugs)) {
+    const u = uuids.get(s);
+    if (!u || !found.has(u)) continue;
+    present.push(s);
+    if (found.get(u)) withLetters.push(s);
+  }
+  return { present, withLetters };
+}
+
 /** C3: the superset of each firmware concept named, by slug; refuses not-installed, naming the first missing. */
 async function supersetsOf(read, slugs) {
   const uuids = Object.fromEntries(slugs.map((s) => [s, firmwareUuid(s)]));
   const wanted = Object.values(uuids).filter(Boolean);
   const rows = wanted.length ? await read(
-    `MATCH (h:NostrEvent|TapestryNode)-[:${rel().INIT}]->(s:Superset)
+    `MATCH (h:${FIRMWARE_HEADER_LABELS})-[:${rel().INIT}]->(s:Superset)
      WHERE h.uuid IN $uuids
      RETURN h.uuid AS concept, s.tapestryKey AS superset`,
     { uuids: wanted },
@@ -664,7 +699,7 @@ async function freeD(read, name, ta) {
 async function lock(tx) {
   const uuid = firmwareUuid('concept-header');
   const { rows } = uuid ? await tx.run(
-    'MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock RETURN n.tapestryKey AS key',
+    `MATCH (n:${FIRMWARE_HEADER_LABELS} {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock RETURN n.tapestryKey AS key`,
     { uuid },
   ) : { rows: [] };
   if (!rows.length) throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed${assistant() ? '' : ', and the instance has no assistant key'}. Install it first (POST /api/firmware/install), then try again.`);
@@ -819,4 +854,5 @@ module.exports = {
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
+  FIRMWARE_HEADER_LABELS, firmwareHeadersIn,
 };

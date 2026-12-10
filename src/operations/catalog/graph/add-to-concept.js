@@ -62,7 +62,7 @@ module.exports = {
     fields: { schema: X.FIELDS_INPUT.schema, description: "The fields of the node's section for the concept: an object, or its JSON text, as a command line gives it, such as '{\"description\": \"a dog\"}'. Left out, none. A name or slug given must be the node's name and the slug it gives; a node with no name takes its section's name from here" },
   },
   result: {
-    description: "The node, whether this call added the membership or it was there; where its sections are kept; each concept it now belongs to, and whether its JSON fits that concept's schema; each misfit tolerate let through; what differs on a repeat; the node properties its concepts' marks carry; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node, whether this call added the membership or it was there; where its sections are kept; each concept it now belongs to, and whether its JSON fits that concept's schema; each misfit tolerate let through; what differs on a repeat; the node properties its concepts' marks carry (`copies`), and what couldn't be carried, and why (`skipped`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'concept', 'set', 'kept', 'concepts', 'tolerated', 'differs', 'copies', 'skipped', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

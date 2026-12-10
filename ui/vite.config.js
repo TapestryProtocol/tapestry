@@ -35,6 +35,13 @@ const assistantProfileItemsCore = fileURLToPath(new URL('../src/lib/assistant-pr
 // The Appearance setting (src/lib/appearance.js): the choices, how one resolves, and the design-shell paths, also hand
 // copied into index.html's pre-render script (ADR appearance-setting/0001). Same cross-boundary CJS treatment.
 const appearanceCore = fileURLToPath(new URL('../src/lib/appearance.js', import.meta.url))
+// The Explorer's pure modules (ADR tapestry-explorer-read/0001): its role check, its Concepts table's states and its
+// words. Node suites drive them without rendering. Same cross-boundary CJS treatment.
+const explorerGateCore = fileURLToPath(new URL('../src/lib/explorerGate.js', import.meta.url))
+const explorerConceptsCore = fileURLToPath(new URL('../src/lib/explorerConcepts.js', import.meta.url))
+const explorerWordsCore = fileURLToPath(new URL('../src/lib/explorerWords.js', import.meta.url))
+// The rules every Explorer table shares (ADR tapestry-explorer-read/0002 Decision 4). Same cross-boundary CJS treatment.
+const explorerTableCore = fileURLToPath(new URL('../src/lib/explorerTable.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -49,13 +56,17 @@ export default defineConfig({
       '@tapestry/relay-list': relayListCore,
       '@tapestry/assistant-profile-items': assistantProfileItemsCore,
       '@tapestry/appearance': appearanceCore,
+      '@tapestry/explorerGate': explorerGateCore,
+      '@tapestry/explorerConcepts': explorerConceptsCore,
+      '@tapestry/explorerWords': explorerWordsCore,
+      '@tapestry/explorerTable': explorerTableCore,
     },
   },
   build: {
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /node_modules/],
     },
   },
   server: {

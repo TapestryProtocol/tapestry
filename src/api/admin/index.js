@@ -12,6 +12,15 @@ const { nip19 } = require('nostr-tools');
 const { guardedFetch } = require('../../utils/ssrfGuard');
 
 const NIP05_REGEX = /^(?:([\w.+-]+)@)?([\w_-]+(\.[\w_-]+)+)$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/**
+ * The admin list as it is saved: 64-hex keys only, each trimmed and lower-cased first, once each (ADR
+ * graph-operations-first-slice/0068 Decision 8), as lifecycle's realPubkeys reads a list. A list saved before that held
+ * the two quote characters an empty BRAINSTORM_ADMIN_PUBKEYS="" used to read as; it loses them at the next add or
+ * remove. An upper-case key is kept as its lower-case form, the form a sign-in's key has.
+ */
+const keysOnly = (list) => [...new Set((list || []).map((p) => String(p).trim().toLowerCase()).filter((p) => HEX64.test(p)))];
 
 /**
  * Verify a NIP-05 identifier. Returns hex pubkey or null.
@@ -209,7 +218,7 @@ async function handleAddAdmin(req, res) {
     }
 
     // Add to settings
-    const newAdmins = [...currentAdmins, pubkey];
+    const newAdmins = keysOnly([...currentAdmins, pubkey]);
     updateOverrides({ adminPubkeys: newAdmins });
 
     console.log(`[admin] Added admin: ${pubkey} (by owner ${req.session.pubkey})`);
@@ -230,7 +239,8 @@ async function handleRemoveAdmin(req, res) {
       return res.status(400).json({ success: false, error: 'Valid hex pubkey is required' });
     }
 
-    const currentAdmins = getAdminPubkeys();
+    // The saved list as keysOnly reads it, so a key saved in upper case is found by its lower-case form.
+    const currentAdmins = keysOnly(getAdminPubkeys());
     if (!currentAdmins.includes(pubkey)) {
       return res.status(404).json({ success: false, error: 'This pubkey is not in the administrator list' });
     }

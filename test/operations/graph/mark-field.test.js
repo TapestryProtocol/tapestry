@@ -42,6 +42,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const FG = require('../../helpers/fieldGraph');
 const G = require('../../helpers/graphFake');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph mark-field');
@@ -382,12 +383,10 @@ test('MF15: the catalog lists the three operations, and the design records the a
   needDecl();
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
-  for (const op of ['mark-field', 'unmark-field', 'map-fields']) assert(s2.includes(`\`${op}\``), `the catalog's §2 has a row for ${op} (Decision 15)`);
-  // 62 since story graph-operations-first-slice #19 added unenumerate (ADR graph-operations-first-slice/0019 Implementation notes);
-  // 65 since story graph-operations-first-slice #48 added declare-shared, wire-to-shared and defer-sharing (ADR 0048 Decision 10);
-  // 66 since story dlist-watchlist #3 added list-misfits (ADR dlist-watchlist/0003); 67 since story
-  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since story firmware-from-file #2 added import file (ADR firmware-from-file/0002 Decision 11).
-  assert(/At a glance \(68 operations\)/.test(catalog), 'the catalog\'s "At a glance" counts 68 operations');
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5): §2 has a row for
+  // each of the three (Decision 15), "At a glance" lists them, and every count it states matches the rows.
+  const counted = OC.countedProblems(catalog, 'Graph writes', ['mark-field', 'unmark-field', 'map-fields']);
+  assert(counted.length === 0, `the catalog's §2 has rows for the three and "At a glance" counts them; ${counted.join('; ')}`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const schemaLine = glance.split('\n').find((l) => /properties and schema/.test(l)) || '';
   assert(['mark-field', 'unmark-field', 'map-fields'].every((op) => schemaLine.includes(op)), `"properties and schema" lists the three; got ${show(schemaLine)}`);

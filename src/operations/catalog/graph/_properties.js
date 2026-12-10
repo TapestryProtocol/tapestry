@@ -15,6 +15,7 @@
  *
  *   requireInstalled(read)             step 2: the assistant and the property concept's superset, or not-installed
  *   conceptOfProperty(read, key)       the header of the concept whose tree holds the property keyed `key`, or null
+ *   conceptsOfProperty(read, key)      every concept whose tree holds it, refusing nothing (graph describe-node)
  *   load(read, concept, opts)          steps 4 to 6, after the lock: the concept, its tree, its current schema, and the
  *                                      tree caught up to it (a working state), or a refusal
  *   commit(tx, read, state, change)    steps 7 to 12 for a target section: the plan, the checks (not-own-node, marks,
@@ -611,11 +612,20 @@ async function requireInstalled(read) {
 
 /** The header of the concept whose tree holds the property keyed `key` → its tapestryKey, null for none; tangled-tree for two. */
 async function conceptOfProperty(read, key) {
-  const { MEMBER, PRIMARY } = K.rel();
-  const rows = (await read(CONCEPT_OF(MEMBER, PRIMARY), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
-  const concepts = [...new Set(rows)].sort();
+  const concepts = await conceptsOfProperty(read, key);
   if (concepts.length > 1) throw refusal(TANGLED_TREE.code, `The property ${key} hangs in the property trees of ${concepts.length} concepts (${concepts.join(', ')}), where a property node is one concept's. Nothing changed.`, { input: 'property' });
   return concepts[0] || null;
+}
+
+/**
+ * The headers of every concept whose tree holds the property keyed `key`, by tapestryKey, each once: conceptOfProperty's
+ * read, refusing nothing (graph describe-node reports a property in two trees; ADR graph-operations-first-slice/0066
+ * Decision 6). The primary property itself hangs under no member, so it has none here.
+ */
+async function conceptsOfProperty(read, key) {
+  const { MEMBER, PRIMARY } = K.rel();
+  const rows = (await read(CONCEPT_OF(MEMBER, PRIMARY), { key })).map((r) => r.concept).filter((c) => typeof c === 'string');
+  return [...new Set(rows)].sort();
 }
 
 // ── steps 4 to 6 ──
@@ -1106,5 +1116,7 @@ module.exports = {
   isObject, has, copy, same, typesOf, show, cleanKey, cleanDescription, typeProblem, keyProblem, parseObject, pieceInput,
   pieceOf, viewType, viewOf, documentOf, withFillIns, schemaProblem, placeOf,
   childrenOf, below, pathOf, definitionOf, sectionOf, requiredIn, findRec, defAt, planFor, differences,
-  requireInstalled, conceptOfProperty, load, commit, labelOfRec, conceptLabel,
+  requireInstalled, conceptOfProperty, conceptsOfProperty, load, commit, labelOfRec, conceptLabel,
+  // graph describe-concept reads a concept's tree as the writes do, and writes nothing (ADR graph-operations-first-slice/0065).
+  PRIMARY_PROPERTIES, treeOf, typeOfRec,
 };

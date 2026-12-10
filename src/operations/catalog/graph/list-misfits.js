@@ -15,7 +15,7 @@ const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { WALK } = require('../rules/_rules');
 const { KEY_PATTERN } = require('./_nodes');
-const { types, walkOf } = require('./_walk');
+const { types, countElements } = require('./_walk');
 const W = require('./_misfits');
 
 const READ = 'graph list-misfits';
@@ -23,7 +23,6 @@ const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A
 const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): this lists a concept's misfits; for a set or a superset, the refusal names its concept" });
 const NO_SCHEMA = Object.freeze({ code: 'no-schema', status: 409, when: "The concept's JSON schema is missing, can't be read, or doesn't compile, so no element can be judged against it; the refusal says why" });
 
-const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 const count = (n) => n.toLocaleString('en-US');
 
 module.exports = {
@@ -46,7 +45,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: "A page of the concept's elements that don't fit it now, and of those that can't be judged, the point of view, the counts so far, why the call stopped, and the cursor to carry on with (both null on the last page)",
+    description: "A page of the concept's elements that don't fit it now, and of those that can't be judged (`elements`), the point of view, the counts so far, why the call stopped, and the cursor to carry on with (both null on the last page)",
     schema: {
       type: 'object',
       required: ['concept', 'pov', 'kept', 'leftOut', 'judged', 'misfits', 'notJudged', 'elements', 'stopped', 'cursor'],
@@ -131,16 +130,7 @@ module.exports = {
     const from = inputs.cursor ? R.decodeCursor(READ, scope, inputs.cursor, W.isPosition) : null;
 
     // 4. What the point of view keeps and leaves out, across the whole list, as graph list-elements counts it.
-    const counted = await read(
-      `${walkOf(T, { fromConcept: true, direct: false })}
-       WITH DISTINCT e
-       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}'
-       ${R.trust('e')}
-       RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`,
-      { key, ...R.trustParams(pov) },
-    );
-    const seen = counted.length ? asCount(counted[0].seen) : 0;
-    const kept = counted.length ? asCount(counted[0].kept) : 0;
+    const { seen, kept } = await countElements(read, T, { fromConcept: true, direct: false }, { key, ...R.trustParams(pov) });
 
     // 5. The walk, with WALK's bounds.
     const walked = await W.walk(read, { concept: key, pov, limit, from }, { bounds: WALK });

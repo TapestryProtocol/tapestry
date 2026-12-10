@@ -6,6 +6,7 @@
 **Accepted:** by the owner, as drafted, 2026-11-20, with its three changes to the story: Decision 5's departure from pass 3b, and Decision 8's two rules for relationships (one the firmware no longer makes is taken out; on first contact a missing one is kept). The story's AC1 and AC4 say so.
 **Amended by:** `community-reference` ADR 0035, Amendment 1 (2026-11-21): a community reference whose curator is the instance's own assistant gets no pointer `b` and no claim, so Decision 4's "each of the six headers" is each one the instance doesn't curate itself. `src/firmware/target.js` and its oracle (`test/helpers/todaysFirmwareRoutes.js`) skip it, as today's install does.
 **Amended by:** ADR graph-operations-first-slice/0053 Decision 7 (2026-12-03): the install runs its own list of rules, and answers the ones it left out. This changes Decision 10 as Amendment 4 has it.
+**Amended by:** ADR graph-operations-first-slice/0069 (2026-12-09): `lifecycle status` counts a firmware concept by the node at its header's address, with a letter or without one, and names which install put it there. This changes Decision 12's "What stays".
 
 ADR graph-operations-first-slice/0043 binds this one: firmware ships as pinned Tapestry releases, each installed as nodes of the instance's own. Its Decisions 1, 4, 5 and 8 are cited by number below, as "ADR 0043, Decision n".
 
@@ -263,6 +264,7 @@ A run that changes nothing writes nothing, records no entry, and answers every n
 **12. `lifecycle status`.**
 - **Its firmware part gains `seeded`,** read from the installed-firmware graph: `{ version, at, by, source, nodes, relationships, changedSince }`. `changedSince` is how many of its nodes are edited (Decision 6). With no such graph, `seeded` is null, and the part's words say that nothing has been installed by seed-firmware yet.
 - **What stays.** The version carried, and the all, some or none of today's reader (`readInstallState`).
+  *(Amended by ADR graph-operations-first-slice/0069: the all, some or none now counts the node at each header's address, either install's.)*
 
 **13. The live check, and what it proves.** On scratch stacks, with Neo4j's uniqueness rules and `tapestry-keys` applied first (story, fact 12), an admin agent runs it through the external CLI:
 - **L1, first contact.** On an instance today's install installed, every firmware node answers `unchanged` and every target relationship is there. The exceptions answer `kept`: the schemas pass 3b wrote into (Decision 5; four in v1.0.0), Amendment 1's three concept graphs, and the direct links from a superset that today's prune order decides. This is AC1's equivalence as far as one instance shows it. Decision 7 of ADR 0043, with two instances and one key, is its own story.

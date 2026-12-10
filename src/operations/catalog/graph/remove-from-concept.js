@@ -57,7 +57,7 @@ module.exports = {
     set: { schema: { type: 'string', pattern: N.KEY_PATTERN }, description: "The tapestryKey of a set or superset in the concept's class thread to take the node out of, with the sets below it; left out, the concept's superset, so the whole concept" },
   },
   result: {
-    description: "The node, whether this call took the membership out or the concept didn't reach it; where its sections are kept; the links taken out; the concepts it left and those it is still an element of; the instance's own letters that still state the membership; the node properties taken off; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node, whether this call took the membership out or the concept didn't reach it; where its sections are kept; the links taken out (`links`); the concepts it left (`left`) and those it is still an element of (`concepts`); the instance's own letters that still state the membership; the node properties taken off (`copies`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'concept', 'set', 'kept', 'links', 'left', 'concepts', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'copies', 'change'],

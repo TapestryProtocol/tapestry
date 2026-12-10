@@ -37,7 +37,7 @@ const REL = {
 // ── Lazy-load nostr-tools ─────────────────────────────────────
 let _nt = null;
 function nt() {
-  if (!_nt) _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools');
+  if (!_nt) _nt = require('nostr-tools');
   return _nt;
 }
 
@@ -5732,9 +5732,9 @@ async function registerNormalizeRoutes(app) {
   const { handleNodePrimitivesProbe } = require('./nodePrimitivesProbe');
   app.get('/api/normalize/node-primitives', handleNodePrimitivesProbe);
 
-  // Firmware install
-  const { handleFirmwareInstall } = require('../../firmware/install');
-  app.post('/api/firmware/install', handleFirmwareInstall);
+  // Firmware install: the route refuses while local trust is off (src/api/firmware/installRoute.js)
+  const { firmwareInstallRoute } = require('../firmware/installRoute');
+  app.post('/api/firmware/install', firmwareInstallRoute);
 }
 
 module.exports = { registerNormalizeRoutes };

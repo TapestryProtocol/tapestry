@@ -30,7 +30,7 @@ module.exports = {
   body: { file: { contentTypes: ['application/x-tar', 'application/octet-stream'], maxBytes: MAX_BYTES } },
   result: {
     description: 'The backup kept: { backup, holds, graph, offlineMs, sameInstance, alreadyHeld }',
-    schema: { type: 'object', properties: { backup: C.REF, holds: C.HOLDS, graph: C.GRAPH, sameInstance: { type: 'boolean' }, alreadyHeld: { type: 'boolean' } } },
+    schema: { type: 'object', properties: { backup: C.REF, holds: C.HOLDS, graph: C.GRAPH, offlineMs: { type: 'integer', minimum: 0, description: 'How long the graph was offline while the backup was taken, in milliseconds' }, sameInstance: { type: 'boolean' }, alreadyHeld: { type: 'boolean' } } },
   },
   refusals: [
     { code: 'not-a-backup', status: 422, when: 'The body is not a whole, undamaged backup as Tapestry writes one' },

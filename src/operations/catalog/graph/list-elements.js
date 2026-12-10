@@ -15,8 +15,9 @@ const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN } = require('./_nodes');
-// The walk, shared with graph list-misfits (ADR dlist-watchlist/0003 Decision 2).
-const { types, walkOf } = require('./_walk');
+// The walk and its two statements, shared with graph list-misfits and graph describe-concept (ADR dlist-watchlist/0003
+// Decision 2; ADR graph-operations-first-slice/0065 Decision 4).
+const { types, countElements, pageOf } = require('./_walk');
 
 const READ = 'graph list-elements';
 const KEY = new RegExp(KEY_PATTERN);
@@ -25,8 +26,6 @@ const CONCEPT_OR_SET = Object.freeze({ code: 'concept-or-set', status: 400, when
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept or set that names no node of the graph (a change entry is not one); the refusal names which' });
 const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal says to pass it as set" });
 const NOT_A_SET = Object.freeze({ code: 'not-a-set', status: 409, when: 'A set that is neither a set nor a superset with an address (the trust pipeline\'s card sets have none); for a concept header, the refusal says to pass it as concept, and names its superset' });
-
-const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
 module.exports = {
   group: 'graph',
@@ -48,7 +47,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'A page of the elements, what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
+    description: 'A page of the elements (`elements`), what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['concept', 'set', 'direct', 'pov', 'kept', 'leftOut', 'elements', 'cursor'],
@@ -115,30 +114,10 @@ module.exports = {
       throw refusal(NOT_A_SET.code, `${key} is neither a set nor a superset (a node labelled Set or Superset, with an address; the trust pipeline's card sets have none), so it has no elements to list.`, { input: 'set' });
     }
 
-    const walk = walkOf(T, { fromConcept: !!concept, direct });
+    const walk = { fromConcept: !!concept, direct };
     const params = { key, ...R.trustParams(pov) };
-    const counted = await read(
-      `${walk}
-       WITH DISTINCT e
-       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}'
-       ${R.trust('e')}
-       RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`,
-      params,
-    );
-    const seen = counted.length ? asCount(counted[0].seen) : 0;
-    const kept = counted.length ? asCount(counted[0].kept) : 0;
-    // The limit is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
-    const rows = await read(
-      `${walk}
-       WITH DISTINCT e
-       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
-       ${R.trust('e')}
-       WHERE counts
-       RETURN ${R.nodeColumns('e')}
-       ORDER BY tapestryKey
-       LIMIT ${limit + 1}`,
-      { ...params, after },
-    );
+    const { seen, kept } = await countElements(read, T, walk, params);
+    const rows = await read(pageOf(T, walk, limit + 1), { ...params, after });
     const page = R.pageOf(rows, limit, (last) => R.encodeCursor(READ, scope, last.tapestryKey));
     return {
       concept,

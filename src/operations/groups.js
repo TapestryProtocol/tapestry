@@ -13,7 +13,7 @@ const GROUPS = Object.freeze({
   import: 'Outside data coming in: one importer for each kind of source.',
   export: 'Outside data going out: one exporter for each transport.',
   cache: "What is built from the graph, such as each node's Tapestry JSON in the LMDB: read it, check it and rebuild it.",
-  lifecycle: "The instance's lifecycle: backup, restore, firmware, migrations and status.",
+  lifecycle: "The instance's lifecycle: backup, restore, firmware, migrations, status, and the work it does by itself.",
 });
 
 const REFUSED_GROUPS = Object.freeze({

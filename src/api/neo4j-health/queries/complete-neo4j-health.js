@@ -8,6 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { dataPath } = require('../../../lib/instance-paths');
 
 class Neo4jHealthDataParser {
     constructor() {
@@ -165,7 +166,7 @@ class Neo4jHealthDataParser {
 
     // Get enhanced metrics from neo4j-metrics-collector
     async getEnhancedMetrics() {
-        const metricsFile = '/var/lib/brainstorm/monitoring/neo4j_metrics.json';
+        const metricsFile = dataPath('monitoring', 'neo4j_metrics.json');
         
         try {
             if (!fs.existsSync(metricsFile)) {

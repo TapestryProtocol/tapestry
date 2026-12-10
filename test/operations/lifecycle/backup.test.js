@@ -377,8 +377,18 @@ test('B21: the lock says offline before the server is stopped, so a job killed d
 test('B17: backups live on the data volume — /var/lib/brainstorm/backups unless TAPESTRY_BACKUPS_DIR says otherwise', () => {
   const store = path.join(ROOT, 'src/operations/catalog/lifecycle/_store.js');
   mustExist(store, 'ADR graph-operations-foundation/0002 Decision 2');
-  const src = fs.readFileSync(store, 'utf8');
-  assert(src.includes('/var/lib/brainstorm/backups') && src.includes('TAPESTRY_BACKUPS_DIR'), '_store.js defaults to /var/lib/brainstorm/backups and honours TAPESTRY_BACKUPS_DIR');
+  // Asked of the module with both settings unset, as the container runs (ADR graph-operations-first-slice/0068 Decision 3).
+  const saved = { b: process.env.BRAINSTORM_BASE_DIR, t: process.env.TAPESTRY_BACKUPS_DIR };
+  const restore = () => {
+    for (const [k, v] of [['BRAINSTORM_BASE_DIR', saved.b], ['TAPESTRY_BACKUPS_DIR', saved.t]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  };
+  const { backupsDir } = require(store);
+  try {
+    delete process.env.BRAINSTORM_BASE_DIR; delete process.env.TAPESTRY_BACKUPS_DIR;
+    assert(backupsDir() === '/var/lib/brainstorm/backups', `_store.js defaults to /var/lib/brainstorm/backups; got ${backupsDir()}`);
+    process.env.TAPESTRY_BACKUPS_DIR = '/elsewhere/backups';
+    assert(backupsDir() === '/elsewhere/backups', '_store.js honours TAPESTRY_BACKUPS_DIR');
+  } finally { restore(); }
   const compose = fs.readFileSync(path.join(ROOT, 'docker-compose.yml'), 'utf8');
   assert(/tapestry-data:\/var\/lib\/brainstorm\b/.test(compose), 'docker-compose.yml keeps /var/lib/brainstorm on the tapestry-data volume');
 });

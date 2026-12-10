@@ -9,6 +9,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { dataPath } = require('../../../../lib/instance-paths');
 const { exec } = require('child_process');
 const { getConfigFromFile } = require('../../../../utils/config');
 const { isPublishLocalOnly, LOCAL_ONLY_10040_NOTE } = require('../../../publish-policy');
@@ -86,7 +87,7 @@ async function handlePublishSignedKind10040(req, res) {
         console.log(`Signed by: ${signedEvent.pubkey.substring(0, 8)}...`);
 
         // Save the signed event to a temporary file
-        const dataDir = '/var/lib/brainstorm/data';
+        const dataDir = dataPath('data');
         const tempDir = path.join(dataDir, 'temp');
         
         // Ensure directories exist

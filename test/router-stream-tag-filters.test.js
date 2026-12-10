@@ -395,9 +395,10 @@ test('R1 (re-aimed by relay-stream-gaps #1, ADR relay-stream-gaps/0001): routerC
   assert(apply.length > 0, 'applyConfig must still exist — every router mutation (tag-filtered saves included) rides it.');
   assert(/getRouterProcessStatus\s*\(/.test(apply) && /waitForReload\s*\(/.test(apply),
     'applyConfig must check the router process (getRouterProcessStatus) and confirm the in-place reload from the router log (waitForReload) instead of always restarting — relay-stream-gaps #1 not implemented yet (ADR relay-stream-gaps/0001).');
-  assert(/fs\.writeFileSync\(\s*ROUTER_CONFIG_PATH/.test(src),
-    'the router config must be written in place with fs.writeFileSync(ROUTER_CONFIG_PATH, …) (ADR relay-stream-gaps/0001 in-place invariant).');
-  assert(!/\b(?:renameSync|rename|copyFileSync|copyFile|unlinkSync|unlink|rmSync|rm)\s*\([^)]*ROUTER_CONFIG_PATH/.test(src),
+  // The config's path is routerConfigPath() from instance-paths.js (ADR graph-operations-first-slice/0068 Decision 5).
+  assert(/fs\.writeFileSync\(\s*routerConfigPath\(\)/.test(src),
+    'the router config must be written in place with fs.writeFileSync(routerConfigPath(), …) (ADR relay-stream-gaps/0001 in-place invariant).');
+  assert(!/\b(?:renameSync|rename|copyFileSync|copyFile|unlinkSync|unlink|rmSync|rm)\s*\([^)]*(?:ROUTER_CONFIG_PATH|routerConfigPath)/.test(src),
     'the router config must never be replaced (rename/copy/unlink): a new inode silently ends strfry\'s reloads (ADR relay-stream-gaps/0001 § Consequences).');
   const restart = sliceSection(src, 'async function handleRestartRouter', ['\n/**', '\nmodule.exports', '\n// ──']);
   assert(restart.includes('supervisorctl restart strfry-router'),
