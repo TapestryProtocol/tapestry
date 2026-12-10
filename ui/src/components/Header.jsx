@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
-import { personalLinks, destinationLinks, accountLinks } from '../config/avatarMenuLinks';
+import { personalLinks, destinationLinksFor, accountLinks } from '../config/avatarMenuLinks';
 import SetupAlert from './SetupAlert';
 import TopBarAlert from './TopBarAlert';
 
@@ -25,7 +25,8 @@ function classificationBadge(classification) {
  * One row in the personal / destinations / account sections of the Tapestry avatar menu
  * (navigation-scaffolding #2). A link with no target — "My Assistant's Profile",
  * for a caller with no assistant and no way to create one here — renders disabled
- * rather than vanishing, so the menu reads the same for every signed-in user.
+ * rather than vanishing, so a reader who can act on it still finds it (entries
+ * marked with an audience are the exception, see avatarMenuLinks.js).
  */
 function MenuItem({ link, onGo }) {
   // The tooltip lives on a wrapping span, not on the disabled button: Firefox
@@ -167,7 +168,7 @@ export default function Header({ onToggleSidebar }) {
                   </button>
                 )}
                 <hr className="dropdown-divider" />
-                {destinationLinks.map(link => (
+                {destinationLinksFor(user.classification).map(link => (
                   <MenuItem key={link.key} link={link} onGo={go} />
                 ))}
                 <hr className="dropdown-divider" />

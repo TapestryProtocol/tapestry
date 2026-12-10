@@ -80,8 +80,63 @@ Element is the product's name for a word that belongs to a concept, and it has n
 - **Open question 22, what the Properties count counts.** As drawn, it counts property nodes only (design call 15). Criterion: the Concepts table.
 - **Open question 57, icon kits.** As drawn, words stand where pictograms would stand in the top bar and the account menu (design call 10). Criterion: top bar and account menu.
 
+## Evidence
+
+This section records the browser run that the ADR's Implementation notes ask for. It ran on 2026-12-09. A production build of the UI ran under `vite preview`, with every `/api` route answered by a fake server that holds 62 sample concepts, one of them with no name. The fake server serves names 40 to a page and counts 50 to a page, and one concept holds 202,000 elements. The run never reached an instance. In Dark and in Light, at full width and at 900 px:
+
+- X21 while the check runs, then the table: the skeleton with X85, names in order, the nameless concept last with X84, then the counts, 202,000 written with its separator. Two names pages and two counts pages went out.
+- A names read that fails: X43 with "Try again", and "Try again" reads the names again.
+- A second counts page that fails: the strip with X43 and "the counts" over the table, the 12 rows of that page at X40, and the strip's "Try again" fills them.
+- An empty graph: L16, and no counts read goes out.
+- A guest: the signed-in refusal with X24 naming the reader, no role line, and a menu without the Explorer entry. "Sign out" from that menu: X26 with "Sign in", and no account control in the bar. The run did not reach X29, a sign-out from the table; the frame's suites cover it.
+- A check that fails: X212, and its "Try again" opens the table.
+- The account menu: the owner's badge, X6 under "Searching as", the Explorer entry as plain text, Esc closing it with focus back on "Account menu" and `aria-expanded` false. Below 1024 px the web address leaves the bar and heads the open menu.
+- The black wordmark in Light and the white in Dark, and the page ground on X21.
+- On the Tapestry Dashboard the owner's menu shows the Explorer entry, and its button carries no `aria-expanded` (Amendment 1, item 3).
+- The browser console showed only the fake server's 404s for routes it does not serve, which the account menu and other shared parts of the page call.
+
+`vite dev` cannot serve the CommonJS modules in `src/lib` to the browser, an older limit that `appearance.js` hits too. A production build serves them.
+
+## Deviations
+
+- **The cursor's position is `[name, tapestryKey]`,** and Cypher lowercases the name with `toLower($afterName)`. The statement takes `$afterName` and `$afterKey` as parameters, both null on the first page, so the cursor never enters its text. Only the checked `limit` does, as C1 asks.
+- **An empty name sorts and answers as no name** and comes last, as `R.nodeOf` answers an empty name as null.
+- **`countParts` sends two reads, one per walk,** through a private count statement. `_conceptParts.js` exports only the ADR's three names. `propertiesWalk` names its parameter `rels`, since `R`, the ADR's name for it, already names the reads module in `list-concepts.js`.
+- **The declaration's strings name no relationship type,** since LC19 bars one in code. The properties walk reads "through property membership".
+- **`docs/STACK.md` counts the operations afresh:** 50 built and 68 planned. Its figures were stale before this story.
+- **`onReadStatus` acts only while the state is owner or admin,** so the gate, like the page, drops a late graph answer (Decision 3).
+- **`onSignInStart` acts only with no sign-in under way, and `onSignInEnd` only while one is pending,** so a second press or a stray end starts nothing.
+- **`stood` keeps its value on a signed-out answer, a failed answer and a read's 401.** The ADR clears it only on a move to refused, so X29 stays X29 when a later check answers unauthenticated.
+- **`classify` reads an empty classification or pubkey as missing,** so the answer counts as failed. `fill` treats a null value as missing and throws.
+- **`onTrigger` ignores its reason.** "Try again" and "Sign out" each ask for one check the same way.
+- **A counts read that fails partway,** a case the ADR's states table does not draw: a row that holds its counts shows them, a row without counts shows a bar while the read is pending and X40 after it, and the strip shows when some row reads X40. `explorerConcepts.js` holds these states.
+- **The names "Try again" reads from the first page again,** and rows show once the last names page answers. P17 allows a restart or a resume.
+- **An empty names answer sends no counts read.** The page shows L16.
+- **The counts strip sits inside the table card,** between the caption and the table, as the guide's "Failed, with rows shown" and P18 place it. This build reads design call 90's "over the card" as over the table.
+- **The page's own status region mounts only while the check runs and on X212.** During the names read, test P16 fails any empty element that assistive technology can reach in the main area. The card's caption region mounts empty and takes X85 one render later, so a screen reader announces it on every open.
+- **A skeleton row holds one bar for the name, 160 px wide, and a pending count cell a 32 by 12 px bar,** each hidden from assistive technology. Design call 78 allows the literals.
+- **The frame passes `AuthContext`'s own `login` to the menu.** The menu mounts only while the gate holds a pubkey, so its "Sign in with nostr" never shows.
+- **The web address leaves the bar below 1024 px only while the menu is mounted.** With no menu, the address stays in the bar at every width.
+- **`headNote`'s 1024 px cut is a `matchMedia` check in `BrainstormUserMenu`,** the cut `styles.css` uses. It runs only when a caller passes `headNote`, and it follows the window through the query's change event, so a resize while the menu is open moves the line at once.
+- **With `buttonLabel`, the account button keeps `title={displayName}` as a tooltip,** and only then hides its letter from assistive technology, so other pages keep today's button name.
+- **`AvatarMenuLink` takes `showIcon` and `current`.** The current entry is a `span` with `aria-current="page"` that keeps the `bs-usermenu-link` class.
+- **A document `keydown` listener catches Esc while the menu is open,** as `AppearanceControl`'s popover does.
+- **An entry with an audience the menu does not know shows to nobody,** and `destinationLinksFor`'s comment says so.
+- **The menu's text takes the design system's font shorthand tokens,** since the product's menu markup takes no type class.
+- **The open menu scrolls inside `max-height: calc(100vh - var(--top-bar-h))` and `max-width: calc(100vw - var(--space-6))`,** so "Sign out" stays in reach in a short or narrow window.
+- **"Searching as" and "Appearance" align left,** so their heads line up with the X6 line under them.
+- **The point-of-view choices keep their words on one line** (`white-space: nowrap`). In the browser run "My WoT" wrapped onto two lines.
+- **`.explorer a` and `.explorer a:hover` set `--text-link` at the root,** so the product's global link rules cannot paint an Explorer link.
+- **The focus rule adds `.explorer .bs-usermenu :focus-visible`** to outrank the product's `.bs-appearance-option:focus-visible`, which comes later in the bundle.
+- **The disabled "My WoT" and a disabled entry take `--text-muted` at full opacity,** the guide's rule for a control the reader cannot use now.
+- **The role badge is text in the caption's size and the body color,** as the guide's menu entry asks.
+- **The token script lets a later `:root` value win in Dark over an earlier `.dark` value,** and skips only unprefixed `@keyframes` and `@font-face`. Today's stylesheets hold no such case.
+- **`ds/SOURCE.md` and the ledger row name the published page by version alone,** under the public-repo rule.
+- **`App.jsx` routes through `EXPLORER_PATH` from `avatarMenuLinks.js`,** as its other top-level routes take their paths, so the menu entry and the route share one value (Decision 6).
+- **`/explorer` goes last in `DESIGN_SHELL_PATH_PREFIXES` and in `ui/index.html`'s list,** since appearance-setting P2 compares the two lists in order.
+
 ## Linked artifacts
 
-- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
+- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; its Amendment 1, written at Implementation, waits for the owner's ratification at the gate into Review), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: [1-open-the-explorer-and-see-every-concept.test-plan.md](./1-open-the-explorer-and-see-every-concept.test-plan.md) (approved 2026-12-09)
 - Review: (filled in after Review phase)

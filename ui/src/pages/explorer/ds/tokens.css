@@ -1,0 +1,180 @@
+/* Brainstorm Design System — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --aurora-purple: #7237ff; /* Primary accent, reserved for moments of trust, interaction and focus: primary buttons, the wordmark, links on light grounds. 3.1:1 on Ink, so on Ink it is a fill, not a text color; text links there use link. */
+  --aurora-cyan: #13d2e5; /* Secondary accent: kickers, accent lines, chips, product icons, the focus ring. The Aurora Gradient always runs aurora-purple to aurora-cyan, never reversed. */
+  --ink: #0a0e18; /* Brainstorm Ink. Page background in the Ink theme; primary text on Balanced White. */
+  --balanced-white: #f2f3f0; /* Light page background; primary text on Ink. */
+  --bg: var(--ink); /* Page background. Both themes are first-class. */
+  --text-primary: var(--balanced-white); /* Headings and body text on bg. */
+  --link: #a78bfa; /* Text links. Aurora Purple on light; a lighter Aurora Purple on Ink so links stay legible (Brainstorm-UI). */
+  --brand-deep: #b9a5ff; /* Depth behind the primary: Deep Violet on light; a light Aurora violet for text and borders on Ink (Brainstorm-UI). */
+  --aurora-purple-hover: #612fd9; /* Hover step of aurora-purple. Product code only; not in the guidelines. */
+  --muted-teal: #287e89; /* Supporting surface; the hover step of aurora-cyan in product code. */
+  --deep-violet: #2b174f; /* Supporting surface: the dark tint of Aurora Purple. */
+  --deep-blue: #10213a; /* Supporting surface. */
+  --surface-blue: #151c2a; /* Surface Elevated: modals, active panels on Ink. */
+  --surface-raised: #101522; /* Cards lifted off the Ink background. */
+  --muted-violet: #665487; /* Supporting surface. */
+  --neutral-grey: #8c929e; /* Supporting surface; the middle of the neutral ramp. */
+  --border-subtle: #252c39; /* Low-emphasis dividers on Ink. 1.4:1 against Ink by design. */
+  --border-default: #343c4a; /* Inputs, cards and interactive edges on Ink. */
+  --text-secondary: #b5bac3; /* Supporting copy on Ink (10.9:1). Defined for Ink only; on Balanced White use ink. */
+  --text-tertiary: #7f8794; /* Metadata, captions, timestamps on Ink (5.4:1). Defined for Ink only. */
+  --text-disabled: #555d69; /* Disabled text on Ink, still legible at 3.0:1 by design. Never for body copy. */
+  --neutral-50: #f2f3f0; /* Brainstorm-UI's grey ramp from Balanced White to Ink; the product's slate scale. */
+  --neutral-100: #e8eae7; /* Step of the neutral ramp. */
+  --neutral-200: #d6d9db; /* Step of the neutral ramp. */
+  --neutral-300: #b5bac3; /* Step of the neutral ramp. */
+  --neutral-400: #9aa1ac; /* Step of the neutral ramp. */
+  --neutral-500: #8c929e; /* Step of the neutral ramp. */
+  --neutral-600: #6b7480; /* Step of the neutral ramp. */
+  --neutral-700: #555d69; /* Step of the neutral ramp. */
+  --neutral-800: #2b3442; /* Step of the neutral ramp. */
+  --neutral-900: #151c2a; /* Step of the neutral ramp. */
+  --neutral-950: #0a0e18; /* Step of the neutral ramp. */
+}
+[data-theme="light"] {
+  --bg: var(--balanced-white);
+  --text-primary: var(--ink);
+  --link: var(--aurora-purple);
+  --brand-deep: var(--deep-violet);
+}
+:root {
+  --space-4: 4px; /* Hairline gaps, icon padding. */
+  --space-8: 8px; /* Tight stacks, chip padding. */
+  --space-12: 12px; /* Inside buttons and inputs. */
+  --space-16: 16px; /* Card padding, paragraph spacing. */
+  --space-24: 24px; /* Between groups. */
+  --space-32: 32px; /* Section padding. */
+  --space-48: 48px; /* Between sections. */
+  --space-64: 64px; /* Page margins on wide layouts. */
+  --radius-sm: 8px; /* Chips, small controls. */
+  --radius-md: 10px; /* Buttons, inputs. */
+  --radius-lg: 12px; /* Cards, panels. Brainstorm-UI's base radius (0.75rem). */
+  --radius-pill: 9999px; /* The search field and pills. */
+  --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", "Fira Code", monospace;
+  --text-display: 500 56px/64px var(--font-sans); /* Hero titles. Medium, like every style: hierarchy comes from scale. */
+  --text-h1: 500 40px/48px var(--font-sans);
+  --text-h2: 500 32px/40px var(--font-sans);
+  --text-h3: 500 24px/32px var(--font-sans);
+  --text-h4: 500 20px/28px var(--font-sans);
+  --text-body-large: 500 18px/28px var(--font-sans);
+  --text-body: 500 16px/24px var(--font-sans); /* Default text. */
+  --text-body-emphasis: 700 16px/24px var(--font-sans); /* Bold is for emphasising specific words or phrases only, never for hierarchy. */
+  --text-body-small: 500 14px/20px var(--font-sans);
+  --text-caption: 500 12px/16px var(--font-sans);
+  --text-mono: 500 12px/18px var(--font-mono); /* Technical information, metadata and system labels only. */
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 56px;
+  line-height: 64px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.h1 {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.h2 {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.h3 {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.h4 {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body-large {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body-emphasis {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.body-small {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/Figtree-VariableFont_wght.ttf") format("truetype");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/Figtree-Italic-VariableFont_wght.ttf") format("truetype");
+  font-weight: 300 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/IBMPlexMono-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
