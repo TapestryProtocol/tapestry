@@ -1136,6 +1136,63 @@ test('F8: after-answer work runs even when the client gave up before the answer 
   assert(typeof frun('slow-after:http') === 'number', `the operation's after-answer work still ran once it had answered; runs: ${show(filesRun().data && filesRun().data.runs)}`);
 });
 
+// Story graph-operations-first-slice #93, review round 1, finding 4: a graph operation's load runs before it reads its
+// file body. With the load failing and an operation that stops before it reads, a body past its limit must not stop the
+// process, on the route or the command; one that reads its body still meets the refusal.
+let LOAD_FAIL_RUN = null;
+function loadFailRun() {
+  if (LOAD_FAIL_RUN) return LOAD_FAIL_RUN;
+  operationsIndex();
+  const unread = { ...BASE, group: 'graph', name: 'body-unread', kind: 'write', summary: 'Stop before reading the body',
+    body: { file: { contentTypes: ['application/octet-stream'], maxBytes: 1024 } }, result: { description: 'Nothing', schema: { type: 'object' } } };
+  const dir = writeCatalog(tmp('ops-load-fail-fixture-'), {
+    ...fileFixtureFiles(),
+    'graph/body-unread.js': declSource(unread, { run: 'async run() { throw new Error(\'it stops before it reads its body\'); }' }),
+  });
+  const gdir = tmp('ops-load-fail-graph-');
+  const stateFile = path.join(gdir, 'graph.json');
+  fs.writeFileSync(stateFile, JSON.stringify({ nodes: [], rels: [], failures: { unreachable: { after: 0 } }, log: [], nextEid: 1 }));
+  const b64 = (buf) => buf.toString('base64');
+  const chunked = { 'Transfer-Encoding': 'chunked' };
+  LOAD_FAIL_RUN = runHarness({
+    fixtureDir: dir,
+    firmwareLoad: 'through-graph',
+    scenarios: [{
+      graphFake: { stateFile, engine: 'cypher' },
+      pauseMs: 300,
+      requests: [
+        { id: 'lf-unread', app: 'fixture', method: 'POST', url: '/api/tapestry/graph/body-unread', caller: 'owner', contentType: 'application/octet-stream', rawBase64: b64(fileBytes(8000)), headers: chunked },
+        { id: 'lf-write', app: 'fixture', method: 'POST', url: `${FILE_WRITE}?label=big`, caller: 'owner', contentType: 'application/octet-stream', rawBase64: b64(fileBytes(8000)), headers: chunked },
+        { id: 'lf-read', app: 'fixture', method: 'GET', url: `${FILE_READ}?size=100`, caller: 'owner' },
+      ],
+      cli: [
+        { id: 'lf-c-unread', catalog: 'fixture', argv: ['graph', 'body-unread'], stdinBase64: b64(fileBytes(8000)) },
+        { id: 'lf-c-read', catalog: 'fixture', argv: ['graph', 'file-read', '--size', '100'] },
+      ],
+    }],
+  });
+  return LOAD_FAIL_RUN;
+}
+
+test('F9 [story 93, review round 1, finding 4]: with the load failing, a body past its limit that nobody reads stops nothing, one that is read is still 413, and later calls answer', () => {
+  const m = loadFailRun();
+  assert(m.data && !m.data.error, `the harness ran to the end; got ${show(m.data && m.data.error)} ${(m.child.stderr || '').slice(-600)}`);
+  const s = m.data.scenarios[0];
+  const req = (id) => s.requests.find((x) => x.id === id);
+  const cmd = (id) => s.cli.find((x) => x.id === id);
+  const u = req('lf-unread');
+  assert(u && u.status === 500 && u.body.code === 'failed' && /stops before it reads/.test(u.body.error), `the operation that stops before its body answers its own 500; got ${u && u.status} ${show(u && u.body)}`);
+  const w = req('lf-write');
+  assert(w && w.status === 413 && w.body.code === 'too-large', `the operation that reads its body meets the refusal, 413 too-large; got ${w && w.status} ${show(w && w.body)}`);
+  const r = req('lf-read');
+  assert(r && r.status === 200, `a later call answers; got ${r && r.status} ${show(r && r.body)}`);
+  const cu = cmd('lf-c-unread');
+  assert(cu && cu.code !== 0 && /stops before it reads/.test(cu.stdout + cu.stderr), `the command that stops before its body fails with its own error; got ${show(cu && { code: cu.code, stdout: cu.stdout.slice(0, 200) })}`);
+  const cr = cmd('lf-c-read');
+  assert(cr && cr.code === 0, `a later command answers; got ${show(cr && { code: cr.code, stderr: String(cr.stderr).slice(-300) })}`);
+  assert(m.data.reader && (m.data.reader.problems || []).some((p) => p.code === 'load-failed'), `the reader says its load failed; got ${show(m.data.reader)}`);
+});
+
 test('F5: the command writes a file result to stdout and reads a file body from stdin, and refuses a terminal for either (exit 2)', () => {
   const r = fgot('c-read');
   assert(r.code === 0 && Buffer.from(r.stdoutBase64, 'base64').equals(fileBytes(600)), `exit 0 and the 600 bytes on stdout; got ${show(r.code)} ${Buffer.from(r.stdoutBase64 || '', 'base64').length} bytes`);

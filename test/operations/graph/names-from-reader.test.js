@@ -24,13 +24,22 @@
  *        a run; a walk refused for its inputs runs nothing
  *   GN8  with the harness's own load, the log holds neither, the answer is the same, and a failing graph still fails
  *        the walk's own first read
- *   GN8a with firmwareLoad 'through-graph' and the graph failing, the load fails the walk: 500 failed
+ *   GN8a with firmwareLoad 'through-graph' and the graph failing: the load fails, is recorded, and the walk goes on to
+ *        fail at its own first read, its own 500 (review round 1, findings 2 and 3)
+ *   GN8b the graph failing the load's first statement only: the walk answers as it does with no failure, problems()
+ *        says load-failed, and a log line names the operation (review round 1, finding 2)
+ *   GN7a the refused walks in a run of their own: no load, no statement (review round 1, finding 1)
+ *   GN8c in process: a failed load puts load-failed in problems() and keeps the answers; the next good load clears it
  *   GN9  source checks: no relAlias, conceptUuid( once, manifestUuid private, every slug code names is a kernel slug,
  *        write.js untouched
  *   GN10 the helpers follow the graph: an element with another alias for CORE_NODE_JSON_SCHEMA changes their name
  *   GN11 with the folder empty, every helper of GN1 and GN3 and the brain rules' handles answer, and neither the files
  *        module nor anything under src/firmware/ is loaded
  *   GN12 graph walk, list-elements, list-relationships and search answer with the folder empty as with firmware/active
+ *   GN13 over a dead graph, list-elements and export nostr with no inputs refuse them as before the load: 400
+ *        concept-or-set and no-scope (review round 1, finding 3)
+ *   GN14 the load goes through the graph for a write (create-set, before its transaction opens), a rules read
+ *        (list-rules) and export nostr (review round 1, finding 7)
  */
 
 const fs = require('fs');
@@ -257,10 +266,14 @@ function walkState(extra = {}) {
   return { seed, file, dir };
 }
 const walkParams = (k) => ({ from: k.header, types: THREAD_TYPES, direction: 'out', pov: 'everyone', limit: 200, depth: 1 });
-function walkRun({ firmwareLoad, failing = false } = {}) {
-  const w = walkState(failing ? { failures: { unreachable: { after: 0 } } } : {});
+function walkRun({ firmwareLoad, failing = false, failFirst = false, refusedOnly = false } = {}) {
+  const w = walkState(failing ? { failures: { unreachable: { after: 0 } } } : failFirst ? { failures: { failReads: { times: 1 } } } : {});
   const k = w.seed.keys;
-  const requests = failing
+  const refused = [
+    { id: 'missing', method: 'GET', url: `${WALK}?${qs({ depth: 1 })}`, caller: 'owner' },
+    { id: 'invalid', method: 'GET', url: `${WALK}?${qs({ from: k.header, depth: 'abc' })}`, caller: 'owner' },
+  ];
+  const requests = refusedOnly ? refused : (failing || failFirst)
     ? [{ id: 'walk', method: 'GET', url: `${WALK}?${qs(walkParams(k))}`, caller: 'owner' }]
     : [
       { id: 'missing', method: 'GET', url: `${WALK}?${qs({ depth: 1 })}`, caller: 'owner' },
@@ -270,8 +283,10 @@ function walkRun({ firmwareLoad, failing = false } = {}) {
     ];
   const r = S.runHarness({ ...(firmwareLoad ? { firmwareLoad } : {}), scenarios: [{ graphFake: { stateFile: w.file, engine: 'cypher' }, requests }] }, { dir: w.dir });
   const a = S.answered(r);
-  return { a, log: readState(w.file).log || [], reader: (r.data && r.data.reader) || null };
+  return { a, log: readState(w.file).log || [], reader: (r.data && r.data.reader) || null, stderr: String(r.child.stderr || '') };
 }
+const loadFailed = (reader) => ((reader && reader.problems) || []).filter((p) => p.code === 'load-failed');
+const LOG_LINE = (op) => new RegExp(`\\[installed firmware\\] ${op}: the load failed`);
 const reads = (log) => log.filter((e) => e.call === 'read' || e.call === 'tx.read' || e.call === 'tx.run');
 
 let THROUGH = null;
@@ -292,6 +307,13 @@ test('GN7 [AC4]: with firmwareLoad through-graph, F1 and F2 run through the grap
   assert(loads.length === 2, `the second walk adds neither; got ${loads.length} of them`);
 });
 
+test('GN7a [AC4; review round 1, finding 1]: the two refused walks in a run of their own, with firmwareLoad through-graph: no load and no statement', () => {
+  const f = walkRun({ firmwareLoad: 'through-graph', refusedOnly: true });
+  assert(f.a.req('missing').status === 400 && f.a.req('invalid').status === 400, `both are refused 400; got ${f.a.req('missing').status} and ${f.a.req('invalid').status}`);
+  assert(f.reader && f.reader.ensureCalls === 0, `the reader's ensure was never called: the inputs are checked first; got ${show(f.reader)}`);
+  assert(reads(f.log).length === 0, `no statement ran; got ${show(reads(f.log))}`);
+});
+
 test('GN8 [AC4, AC5]: with the harness\'s own load, the log holds neither F1 nor F2 and the answer is the same; a failing graph still fails the walk\'s own first read', () => {
   const [F1, F2] = readerStatements();
   const q = quiet();
@@ -306,12 +328,53 @@ test('GN8 [AC4, AC5]: with the harness\'s own load, the log holds neither F1 nor
   assert(f.reader && f.reader.quietReads === 2, `the load took no failure: its two reads answered; got ${show(f.reader)}`);
 });
 
-test('GN8a [AC4]: with firmwareLoad through-graph and the graph failing, the load fails the walk: 500 failed, before any statement of the walk', () => {
+test('GN8a [AC4; review round 1, findings 2 and 3]: with firmwareLoad through-graph and the graph failing, the load fails and is recorded, and the walk fails at its own first read', () => {
   const f = walkRun({ firmwareLoad: 'through-graph', failing: true });
   const w = f.a.req('walk');
-  assert(w.status === 500 && w.body.code === 'failed' && /graph walk failed/.test(w.body.error), `the walk answers 500 failed; got ${w.status} ${show(w.body)}`);
+  assert(w.status === 500 && w.body.code === 'failed' && /graph walk failed/.test(w.body.error) && /unreachable/.test(w.body.error), `the walk answers its own 500 failed; got ${w.status} ${show(w.body)}`);
   assert(f.reader && f.reader.ensureCalls === 1 && f.reader.quietReads === 0, `the load went through the graph, once; got ${show(f.reader)}`);
-  assert(reads(f.log).length === 0, `no statement of the walk ran; got ${show(reads(f.log))}`);
+  assert(loadFailed(f.reader).length === 1, `problems() holds one load-failed; got ${show(f.reader && f.reader.problems)}`);
+  assert(LOG_LINE('graph walk').test(f.stderr), `a log line says graph walk's load failed; got ${show(f.stderr.slice(-600))}`);
+});
+
+test('GN8b [AC4; review round 1, finding 2]: the graph fails the load\'s first statement only: the walk answers as with no failure, problems() says load-failed, and a log line names it', () => {
+  const [F1, F2] = readerStatements();
+  const f = walkRun({ firmwareLoad: 'through-graph', failFirst: true });
+  const q = quiet();
+  const w = f.a.req('walk');
+  assert(w.status === 200 && JSON.stringify(w.body) === JSON.stringify(q.a.req('walk').body), `the walk answers 200, as it does with no failure; got ${w.status} ${show(w.body).slice(0, 300)}`);
+  assert(f.reader && f.reader.ensureCalls === 1, `one load was tried; got ${show(f.reader)}`);
+  const all = reads(f.log);
+  assert(all.length > 0 && !all.some((e) => e.query === F1 || e.query === F2), `the log holds the walk's statements and no F2 (the load stopped at F1); got ${show(all.map((e) => e.query.slice(0, 80)))}`);
+  const lf = loadFailed(f.reader);
+  assert(lf.length === 1 && /unreachable|routing/i.test(lf[0].message), `problems() holds one load-failed carrying the read's error; got ${show(f.reader.problems)}`);
+  assert(LOG_LINE('graph walk').test(f.stderr), `a log line says graph walk's load failed; got ${show(f.stderr.slice(-600))}`);
+});
+
+test('GN8c [AC4; review round 1, finding 2]: a failed load puts load-failed in problems() after what the last load found, keeps the answers, and the next good load clears it', () => {
+  const state = emptyState();
+  H.seedFirmware(state, { change: { CORE_NODE_JSON_SCHEMA: { alias: 'HOLDS_THE_SCHEMA_FOR' } } });
+  const a = inChild(new Function('ctx', `
+    const R = ctx.R;
+    const t = 1000000;
+    const codes = () => R.problems().map((p) => p.code);
+    return (async () => {
+      const out = {};
+      await R.ensure(ctx.read, { now: t });
+      out.first = codes();
+      try { await R.ensure(async () => { throw new Error('the graph is gone'); }, { now: t + 60000 }); out.threw = null; } catch (err) { out.threw = err.message; }
+      out.failed = codes();
+      out.message = (R.problems().find((p) => p.code === 'load-failed') || {}).message || null;
+      out.schema = R.rel().SCHEMA;
+      await R.ensure(ctx.read, { now: t + 120000 });
+      out.after = codes();
+      return out;
+    })();`), { state, env: folder('active') });
+  assert(show(a.first) === show(['differs-from-kernel']), `the first load finds the differing alias; got ${show(a.first)}`);
+  assert(a.threw === 'the graph is gone', `ensure still throws the read's error; got ${show(a.threw)}`);
+  assert(show(a.failed) === show(['differs-from-kernel', 'load-failed']) && /the graph is gone/.test(a.message), `after the failure, load-failed follows the last load's problems and carries the error; got ${show(a.failed)} ${show(a.message)}`);
+  assert(a.schema === 'HOLDS_THE_SCHEMA_FOR', `the answers are the last snapshot's; got ${show(a.schema)}`);
+  assert(show(a.after) === show(['differs-from-kernel']), `a good load clears load-failed; got ${show(a.after)}`);
 });
 
 // ── source checks ──
@@ -352,9 +415,9 @@ test('GN9 [AC1, AC2, AC4]: no relAlias in the graph group or the brain rules; co
 
 // ── follows the graph ──
 
-test('GN10 [AC6]: an element with another alias for CORE_NODE_JSON_SCHEMA: after a load, every helper names it, and problems() says so', () => {
+test('GN10 [AC6]: elements with other aliases for CORE_NODE_JSON_SCHEMA and CLASS_THREAD_TERMINATION: after a load, every helper names them, and problems() says so', () => {
   const state = emptyState();
-  H.seedFirmware(state, { change: { CORE_NODE_JSON_SCHEMA: { alias: 'HOLDS_THE_SCHEMA_FOR' } } });
+  H.seedFirmware(state, { change: { CORE_NODE_JSON_SCHEMA: { alias: 'HOLDS_THE_SCHEMA_FOR' }, CLASS_THREAD_TERMINATION: { alias: 'HOLDS' } } });
   const a = inChild(new Function('ctx', `
     const names = ${NAMES};
     const K = ctx.req('src/operations/catalog/graph/_concepts.js');
@@ -365,8 +428,12 @@ test('GN10 [AC6]: an element with another alias for CORE_NODE_JSON_SCHEMA: after
   assert(a.n.fields.includes('HOLDS_THE_SCHEMA_FOR') && !a.n.fields.includes('IS_THE_JSON_SCHEMA_FOR'), `_fields.js's statements name the graph's; got ${show(a.n.fields)}`);
   assert(a.n.schemas.includes('HOLDS_THE_SCHEMA_FOR') && !a.n.schemas.includes('IS_THE_JSON_SCHEMA_FOR'), `_schemas.js's statement names the graph's; got ${show(a.n.schemas)}`);
   assert(a.n.allMisfits.includes('HOLDS_THE_SCHEMA_FOR') && !a.n.allMisfits.includes('IS_THE_JSON_SCHEMA_FOR'), `_allMisfits.js's statement names the graph's and not the kernel's; got ${show(a.n.allMisfits)}`);
+  // Review round 1, finding 5: the class-thread maps follow the graph too.
+  assert(a.n.sets.TERM === 'HOLDS' && a.n.walk.TERM === 'HOLDS', `_sets.js's aliases() and _walk.js's types() name the graph's TERM; got ${show([a.n.sets, a.n.walk])}`);
+  assert(a.n.sets.INIT === 'IS_THE_CONCEPT_FOR' && a.n.walk.PROP === 'IS_A_SUPERSET_OF', `and the kernel's names where the graph agrees; got ${show([a.n.sets, a.n.walk])}`);
   const d = a.problems.filter((p) => p.code === 'differs-from-kernel');
-  assert(d.length === 1 && d[0].message.includes('CORE_NODE_JSON_SCHEMA'), `problems() has one differs-from-kernel naming CORE_NODE_JSON_SCHEMA; got ${show(a.problems)}`);
+  assert(d.length === 2 && d.some((x) => x.message.includes('CORE_NODE_JSON_SCHEMA')) && d.some((x) => x.message.includes('CLASS_THREAD_TERMINATION')),
+    `problems() has a differs-from-kernel for each; got ${show(a.problems)}`);
 });
 
 // ── no firmware folder ──
@@ -436,6 +503,65 @@ test('GN12 [AC7]: graph walk, list-elements, list-relationships and search answe
       assert(JSON.stringify(x.body) === JSON.stringify(y.body), `${c.name} (${id}) answers the same with the folder empty as with firmware/active; got ${show(x.body).slice(0, 300)} and ${show(y.body).slice(0, 300)}`);
     }
   }
+});
+
+
+// ── review round 1: findings 3 and 7 ──
+
+const LIST_ELEMENTS = '/api/tapestry/graph/list-elements';
+const EXPORT_NOSTR = '/api/tapestry/export/nostr';
+const LIST_RULES = '/api/tapestry/rules/list-rules';
+
+test('GN13 [AC4; review round 1, finding 3]: over a dead graph, list-elements and export nostr with no inputs refuse them as they did before the load, and the failed load is recorded', () => {
+  const w = walkState({ failures: { unreachable: { after: 0 } } });
+  const r = S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: w.file, engine: 'cypher' }, requests: [
+    { id: 'le', method: 'GET', url: LIST_ELEMENTS, caller: 'owner' },
+    { id: 'ex', method: 'POST', url: EXPORT_NOSTR, caller: 'owner', body: {} },
+  ] }] }, { dir: w.dir });
+  const a = S.answered(r);
+  const le = a.req('le');
+  const ex = a.req('ex');
+  assert(le.status === 400 && le.body.code === 'concept-or-set', `list-elements with neither concept nor set answers 400 concept-or-set; got ${le.status} ${show(le.body)}`);
+  assert(ex.status === 400 && ex.body.code === 'no-scope', `export nostr with no scope answers 400 no-scope; got ${ex.status} ${show(ex.body)}`);
+  const reader = r.data && r.data.reader;
+  assert(reader && reader.ensureCalls >= 2 && loadFailed(reader).length === 1, `each call tried the load, and problems() says it failed; got ${show(reader)}`);
+  assert(LOG_LINE('graph list-elements').test(String(r.child.stderr || '')), `a log line says list-elements' load failed; got ${show(String(r.child.stderr || '').slice(-600))}`);
+});
+
+test('GN14 [AC4; review round 1, finding 7]: the load goes through the graph for create-set, before its transaction opens, and for rules list-rules and export nostr', async () => {
+  const [F1, F2] = readerStatements();
+  const G = require('../../helpers/createSetGraph');
+  const seed = await G.seedCreateSet();
+  H.seedFirmware(seed.state);
+  const file = seed.file(tmp('names-from-reader-create-set-'));
+  const c = S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: file }, requests: [
+    { id: 'cs', method: 'POST', url: '/api/tapestry/graph/create-set', caller: 'owner', body: { parent: seed.keys.beagleSuperset, name: 'Kennel Club' } },
+  ] }] }, { dir: path.dirname(file) });
+  const cs = S.answered(c).req('cs');
+  assert(cs.status === 200 && cs.body.data && cs.body.data.outcome === 'created', `create-set makes the set; got ${cs.status} ${show(cs.body).slice(0, 300)}`);
+  const log = readState(file).log || [];
+  const begin = log.findIndex((e) => e.call === 'begin');
+  const before = log.slice(0, begin).filter((e) => e.call === 'read').map((e) => e.query);
+  assert(begin > 0 && before.includes(F1) && before.includes(F2), `F1 and F2 ran through the graph before the transaction opened; got ${show(log.slice(0, Math.max(begin, 0) + 1).map((e) => `${e.call} ${String(e.query || '').slice(0, 60)}`))}`);
+  assert(c.data.reader && c.data.reader.ensureCalls === 1 && loadFailed(c.data.reader).length === 0, `one load, and it didn't fail; got ${show(c.data.reader)}`);
+
+  const w = walkState();
+  const r = S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: w.file, engine: 'cypher' }, requests: [
+    { id: 'rules', method: 'GET', url: LIST_RULES, caller: 'owner' },
+  ] }] }, { dir: w.dir });
+  const rl = S.answered(r).req('rules');
+  assert(rl.status === 200, `rules list-rules answers 200; got ${rl.status} ${show(rl.body).slice(0, 300)}`);
+  const rlog = reads(readState(w.file).log || []);
+  assert(rlog.length >= 2 && rlog[0].query === F1 && rlog[1].query === F2, `rules list-rules: the log starts with F1 and F2; got ${show(rlog.slice(0, 2).map((e) => e.query.slice(0, 80)))}`);
+
+  const x = walkState();
+  const e = S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: x.file, engine: 'cypher' }, requests: [
+    { id: 'ex', method: 'POST', url: EXPORT_NOSTR, caller: 'owner', body: {} },
+  ] }] }, { dir: x.dir });
+  const ex = S.answered(e).req('ex');
+  assert(ex.status === 400 && ex.body.code === 'no-scope', `export nostr with no scope answers 400 no-scope; got ${ex.status} ${show(ex.body)}`);
+  const elog = reads(readState(x.file).log || []);
+  assert(elog.length === 2 && elog[0].query === F1 && elog[1].query === F2, `export nostr: the load ran F1 and F2 through the graph, and nothing else ran; got ${show(elog.map((q) => q.query.slice(0, 80)))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
