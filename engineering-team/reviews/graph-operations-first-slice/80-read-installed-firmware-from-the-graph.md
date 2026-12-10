@@ -257,3 +257,82 @@ The developer's answer to each finding, in three commits: the failing tests, the
 | I4 | survived | |
 
 The four survivors are those of "Left" item 2, which change nothing a caller sees.
+
+## Round 2
+
+**Reviewer:** the same Claude agent. It wrote none of the fixes.
+**Diff:** `git diff 9d44a650f..HEAD` at `17fb81ea2`, three commits: the failing tests (`2de0c7fbc`), the fixes (`ed403f2f8`) and the documents (`17fb81ea2`).
+
+### Gates
+
+- [x] `installed-firmware` 26 passed, `installed-firmware-readers` 7, `firmware-files-readers` 3. Import: `nostr-record` 15, `nostr-own` 7, `nostr-graph` 12, `nostr` 15. Export: `nostr-links` 8, `nostr` 16, `nostr-letters` 12, `nostr-send` 24. Each run alone, none failed.
+- [x] `scripts/harness-lint.sh`: clean, 0 violations, before and after this section and the story's change of status.
+- [ ] `npm test` and `node test/operations.test.js`: not run here. The pull request's CI runs them.
+- [x] `~/.tapestry` doesn't exist after any run. `git status` was empty before this section and after each mutation.
+- [x] Two probes rerun from the scratch folder. Round 1's letter from a key below the assistant's, with no list: recorded, `rel().TERM` is `HAS_ELEMENT`, `problems()` is empty. Seed-firmware's own graph with the list's mark taken off: all 14 elements still count under the author rule, each answered with its `word` section, no problem.
+
+### The 14 findings
+
+Each is met as "Review round 1" above says. Read against the diff:
+
+1. F1 returns `e.pubkey AS author`, and with no list `isFirmware` requires the assistant's. IF5e and IR7 hold it (N1, N2, N3, N17, N19). Decision 3, its Options line and AC3 carry the clause.
+2. The six passages say what the code does: Context 4, Decision 9, Consequences, Out of scope, the story's Background and AC6, and the test plan's IR notes.
+3. With no list, an element that agrees with the kernel is used before a lower address, and `duplicate-type` still names both (N5, N7).
+4. Every empty-folder child runs a probe request that must fail on the manifest.
+5. A load after a failed one, a wait across `invalidate()`, a clock set back, `now` as a function and the load at exactly 5,000 ms are each in IF13b (N8, N10, N11, N18).
+6 to 10. The text is in step with the code. `addressOf` is the one place the rule is written (N12, N13), and F1 and F2 take `HAS_TAG` from the table (N15). `PROFILE` on a real Neo4j is still not run, and the ADR says so.
+11 to 14. The new cases are there: IF12a's text entry, IF11's changed alias, IF10a, IF5's `word` fields, IF5f and FL3.
+
+The builder's rerun of the 18 survivors was not repeated here. Its four survivors are the four this review listed as changing nothing a caller sees.
+
+### The builder's two departures
+
+- **`nostrTypes` exported from `export/_letters.js`.** Accepted. IF5f calls it to hold a `nostr` type whose alias differs from its slug. The module's name starts with `_`, so the loader skips it and no caller outside the export folder sees the export. Taking it away fails IF5f (N16).
+- **The bold line under "Review round 1".** Accepted. `scripts/lib/review-verdict.awk` takes the last verdict word on a heading or a bold line, and round 1's "On PASS" heading was that word. The line said what was true at the time. This section's verdict now comes after it.
+
+### Findings
+
+None blocking.
+
+Two small gaps, left for whoever next touches the reader:
+
+- With a list, the lower address wins whether or not the other element agrees with the kernel. Preferring the agreeing one with a list too survives (N4), because IF5c's listed pair has the agreeing element at the lower address. One more listed pair, the differing element lower, would hold Decision 5's "with a list".
+- Agreement tested on the alias alone survives (N6). A no-list pair that differs only in category would hold it.
+
+### Mutations
+
+Ids: N, all new. N1 to N15, N18 and N19 in `src/lib/installedFirmware.js`, N16 in `export/_letters.js`, N17 in the helper. Each ran against the two new suites.
+
+19 runs, 16 killed and 3 survived.
+
+| Id | Change | Result | First test to fail |
+|---|---|---|---|
+| N1 | no-list rule without the author clause | killed | IF5e |
+| N2 | no-list rule takes any author but the assistant | killed | IF5 |
+| N3 | F1 answers the element's name as its author | killed | IF5 |
+| N4 | with a list too, the agreeing element is preferred | survived | |
+| N5 | the agreeing element never preferred | killed | IF5c |
+| N6 | agreement tested on the alias alone | survived | |
+| N7 | `duplicate-type` not reported when one agrees | killed | IF5c |
+| N8 | a clock set back is still fresh | killed | IF13b |
+| N9 | a call in the same millisecond as the load is stale | survived | |
+| N10 | a wait across `invalidate()` doesn't load again | killed | IF13b |
+| N11 | a waiting call returns before the load ends | killed | IF13 |
+| N12 | `addressOf` puts the assistant before the kind | killed | IF2 |
+| N13 | the load reads the concept at slug `relationship` | killed | IF5 |
+| N14 | the snapshot's `Set` of listed nodes always empty | killed | IF10a |
+| N15 | F1 and F2 follow `AUTHORS` for the json tag | killed | IF5 |
+| N16 | `nostrTypes` no longer exported | killed | IF5f |
+| N17 | the helper signs another author's element as the assistant | killed | IF5e |
+| N18 | every waiting call loads again | killed | IF13 |
+| N19 | every element's author read as null | killed | IF5 |
+
+Survived (3): N4 and N6 are the two gaps above. N9 costs one extra load and changes no answer.
+
+### Verdict
+
+**PASS**
+
+Round 1's two blockers are closed. A letter from another author no longer counts as firmware's on an instance with no list, by the code, by two tests and by the probe that found it. The ADR, the story and the test plan now say that `uncarried-relationship` changes and why. The twelve other findings are met, and the new code held against 16 of 19 fresh mutations, with the three survivors small.
+
+- [x] Story `**Status:**` set to `Done` and its eight criteria ticked, by this review. Nothing else was changed and nothing was committed.
