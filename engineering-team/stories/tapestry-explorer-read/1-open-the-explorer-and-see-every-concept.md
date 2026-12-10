@@ -130,7 +130,7 @@ The ADR's Measured section records the counts measurement that its Implementatio
 - **`headNote`'s 1024 px cut is a `matchMedia` check in `BrainstormUserMenu`,** the cut `styles.css` uses. It runs only when a caller passes `headNote`, and it follows the window through the query's change event, so a resize while the menu is open moves the line at once.
 - **With `buttonLabel`, the account button keeps `title={displayName}` as a tooltip,** and only then hides its letter from assistive technology, so other pages keep today's button name.
 - **`AvatarMenuLink` takes `showIcon` and `current`.** The current entry is a `span` with `aria-current="page"` that keeps the `bs-usermenu-link` class.
-- **A document `keydown` listener catches Esc while the menu is open,** as `AppearanceControl`'s popover does. It closes the menu on every Esc. It puts focus back on the account button only when focus sits inside the menu, on the page body or nowhere, so a reader who tabbed past the menu keeps their place. ADR Amendment 2 records the condition, which Decision 5 does not give, and menu test U6 pins it.
+- **A document `keydown` listener catches Esc while the menu is open,** as `AppearanceControl`'s popover does. It closes the menu on every Esc. It puts focus back on the account button only when focus sits inside the menu, on the page body or nowhere, so a reader who tabbed past the menu keeps their place. ADR Amendment 2 records the condition, which Decision 5 does not give, and menu tests U3, U6 and U7 pin its three cases.
 - **An entry with an audience the menu does not know shows to nobody,** and `destinationLinksFor`'s comment says so.
 - **The menu's text takes the design system's font shorthand tokens,** since the product's menu markup takes no type class.
 - **The open menu scrolls inside `max-height: calc(100vh - var(--top-bar-h))` and `max-width: calc(100vw - var(--space-6))`,** so "Sign out" stays in reach in a short or narrow window.
@@ -149,6 +149,6 @@ The ADR's Measured section records the counts measurement that its Implementatio
 
 ## Linked artifacts
 
-- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; its Amendment 1, written at Implementation, waits for the owner's ratification at the gate into Review), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
+- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; its Amendment 1, written at Implementation, and its Amendment 2, written at review round 1, wait for the owner's ratification at the gate after review round 2), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: [1-open-the-explorer-and-see-every-concept.test-plan.md](./1-open-the-explorer-and-see-every-concept.test-plan.md) (approved 2026-12-09)
 - Review: `engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md` (round 1)

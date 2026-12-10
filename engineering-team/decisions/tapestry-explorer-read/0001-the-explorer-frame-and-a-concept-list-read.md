@@ -269,7 +269,9 @@ No failure in this story carries "Show details". PRD §5.19 keeps that button to
 
 ## Amendment 1 (2026-12-09, at Implementation): what the build settled
 
-The build found four places where the built page departs from this ADR's text. The owner ratifies them with Amendment 2 at the gate after review round 2.
+The build found four places where the built page departs from this ADR's text. The owner ratifies them at the gate into Review.
+
+*Note, 2026-12-09, at review round 2:* the gate into Review passed with no ratification of this amendment. The owner ratifies Amendments 1 and 2 together at the gate after review round 2.
 
 1. **The table card is the design system's `Card`.** Decision 7 lists the table card among the hand-built pieces, and its Mounted pieces bullet says the page mounts `Card`. This story has no other card, and the test plan's S6 asks a page file to import `ds/Card`. So the table card's outer element is `Card` from `ds/`, as published, with the class `explorer-table-card`. The page passes it no `interactive`, so the card shows no hover. Its own values (the large radius, the hairline edge, the card ground and the small shadow) are the values the guide gives the table card. Everything inside the card stays hand-built in `explorer.css`: CP1, the status caption, the skeleton, the failure panel, the block for nothing to show, the strip and the table. Decision 7's list of hand-built pieces now opens with "the table card's contents".
 2. **A concept with no name shows X84 in its name cell.** Decision 1 answers such a concept last, with a null name. The words file gives a node with no name a worked-out name (W7) and the caption X84, and W7 holds no worked-out name for a concept header. So the row header shows X84, "no name of its own", alone, in the caption's type. X84 joins Decision 8's list. A worked-out name for a concept header is a gap in the words file, and the book's close carries it back to the product team.
@@ -310,14 +312,18 @@ ADR 0065 counted 1,010,046 database hits for its count over the same 202,000 ele
 
 ## Amendment 2 (2026-12-09, at review round 1): the round's fixes
 
-Review round 1 (`engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`) found that the account menu's Esc departs from Decision 5. The review named two fixes, and the Architect chose one. The owner ratifies this amendment with Amendment 1 at the gate after review round 2.
+Review round 1 (`engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`) found that the account menu's Esc departs from Decision 5. The review named two fixes, and the Architect chose one. The owner ratifies this amendment with Amendment 1 at the gate after review round 2. Review round 1 named "the gate into round 2" for both, a gate that came before this amendment existed.
 
-1. **Esc puts focus back on the account button only from inside the menu or from nowhere.** Decision 5 says Esc closes the open menu and puts focus back on the button, as `AppearanceControl`'s popover does. The built menu closes on every Esc. It moves focus back to the button when focus sits inside the menu, on the page body or nowhere. When focus sits anywhere else, Esc closes the menu and leaves focus where it is. A keyboard reader who tabs past "Sign out" leaves the menu open, since the menu closes only on a press outside it; their Esc then keeps their place on the page. An Esc meant for another floating thing keeps that thing's focus. The other fix, focus back on every Esc, would pull such a reader back to the top bar. Every page that mounts `BrainstormUserMenu` takes this behaviour (Amendment 1 item 3). A menu test pins both cases.
+1. **Esc puts focus back on the account button only from inside the menu, from the page body or from nowhere.** Decision 5 says Esc closes the open menu and puts focus back on the button, as `AppearanceControl`'s popover does. With Amendment 1 item 3, Decision 5's last paragraph now reads: "On every page that mounts `BrainstormUserMenu` the account button also gets `aria-expanded`, and Esc closes the open menu. Esc puts focus back on the button when focus sits inside the menu, on the page body or nowhere, and leaves focus where it is otherwise. Both are safe everywhere, so they take no prop."
+
+   The built menu closes on every Esc. No handler closes the menu when focus leaves it, so a keyboard reader who tabs past "Sign out" leaves the menu open; their Esc then keeps their place on the page. An Esc meant for another floating thing keeps that thing's focus. The page body counts with nowhere, since a press of the account button in WebKit opens the menu and leaves focus on the body. The other fix, focus back on every Esc, would pull a reader who tabbed past the menu back to the top bar. Menu tests pin the three cases: U3 from inside the menu, U6 from a button beside it, and U7 from the page body and from nowhere.
 
 The round's other findings change no decision:
-- Four tests pin behaviour the Deviations record: a concept with no name on the page (X84, Amendment 1 item 2), counts that fail on a later page, a name that is the empty string, and an empty graph that sends no counts read.
+- Four tests pin behavior that Amendment 1 item 2 and the story's Deviations record: a concept with no name on the page (X84, Amendment 1 item 2), counts that fail on a later page, a name that is the empty string, and an empty graph that sends no counts read.
 - The story's Deviations name two departures from the design guide that the review found unrecorded. While a sign-in is pending, the mounted `Button` draws the filled "Sign in" at half opacity, which Decision 7 leaves as the design system publishes it. A failed part shows its title and "Try again" alone, as the B34 rows draw it, where the guide's failure panel asks for two sentences more. Both go to the book's close for the product team.
 - The story's Evidence records the browser run's four missing items in Light and in Dark: the closed account button with no picture, the bars in the count cells, the focus outline and the one filled button.
+
+Review round 2 found three of the round's tests weaker than they claimed, and the fixes change no decision. U6 now focuses a button rendered beside the menu. U7 covers Esc from the page body and from nowhere. P37 holds the first page of the counts read that "Try again" sends, so its check that rows keep their counts runs before any page of that read answers.
 
 ## Out of scope
 
