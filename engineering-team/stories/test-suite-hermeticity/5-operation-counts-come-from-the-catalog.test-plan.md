@@ -25,6 +25,10 @@ Phase 4 edits the six suites and the catalog, and may not touch either file.
 | AC3, AC5 | Phase 4's broken copies of the real suites: each of the six, run alone on a catalog with its operation's row removed, then with its name dropped, fails | the six suites | manual, recorded in the review |
 | AC4 — every registered operation has a row | CC2: every operation the loader registers has a row in a section of its own group | `test/operations/catalog-counts.test.js` | unit (the real loader) |
 | AC4 | CC3: the registry check names an operation with no row, goes by group, and passes one that has its row | same | unit |
+| AC1 (Amendment 1.1) | CC9: the scan catches a number compared with the parser's total, stated count or rows' length, a count in a `new RegExp` string, a case-insensitive regex and a capitalised label; it leaves "51 operations", a page size and another answer's `total` alone | same | unit |
+| AC2 (Amendment 1.2) | CC10: a row counts however its first cell is spaced; an unquoted name is reported with its section and line | same | unit |
+| AC2 (Amendment 1.3) | CC11: a line in "At a glance" that is neither a bullet nor a sub-bullet is reported | same | unit |
+| AC5 (Amendment 1.4) | CC12: `countedProblems` says each fault once, and names the suite's own operation when its row is missing | same | unit |
 | AC4 — planned rows still count | CC1: `orient`, `class-thread-path`, `raw cypher` and `lifecycle wipe` are rows nothing registers, and the stated total equals all the rows | same | unit |
 
 The six suites keep their own tests, DS14, EN29, MF15, LM23, CB15 and AD40, with their literals replaced in Phase 4 (ADR Decision 8). Each then calls `countedProblems`, which CC7 holds to failing on a broken copy.
@@ -44,12 +48,17 @@ The six suites keep their own tests, DS14, EN29, MF15, LM23, CB15 and AD40, with
 ## What CC4 scans, against the ADR
 
 ADR Decision 7 named every `*.test.js` under `test/` and two patterns. Phase 3 changed both, and the gate should ratify the changes:
-- **Files.** It scans every `.js` under `test/`, helpers included, but only those that name `GRAPH_OPERATIONS_CATALOG` or `operationsCatalog`. The guard and the parser are left out. A pin has to read the catalog, and the filter keeps unrelated suites, such as a UI test's "Cache (3)", from ever tripping the guard.
+- **Files.** It scans every `.js` under `test/`, helpers included, but only those that name `GRAPH_OPERATIONS_CATALOG` or `operationsCatalog`. The guard and the parser are left out. A pin has to read the catalog, and the filter keeps the scan to files that can pin it, so a suite with an unrelated number beside one of the catalog's labels can't trip the guard.
 - **A third pattern,** `\b\d+ (operations|graph (reads|writes)|rules operations)\b`. It catches messages such as "and 30 graph writes", which the two patterns missed.
 
 On 2026-12-09 all three patterns matched only the six suites, across every `.js` under `test/`.
 
-The parser also gained one function beyond the ADR's list. `unlistedOperations(text, operations)` is Decision 6's registry check, made pure so CC3 can give it changed lists. CC2 passes it the real loader's operations.
+The parser also differs from the ADR's implementation notes in three ways, all recorded in ADR Amendment 1.5:
+- `unlistedOperations(text, operations)` is Decision 6's registry check, made pure so CC3 can give it changed lists. CC2 passes it the real loader's operations.
+- `catalogRows(text)` returns `{ rows, sections, problems }`, not a bare list of rows.
+- It exports `CATALOG`, the catalog's path.
+
+Review round 1 replaced the third pattern and made all of them case-insensitive (ADR Amendment 1.1): the scan now has five patterns, listed there. CC9 holds them to the ways of stating a count the review found, and to prose they must leave alone.
 
 ## Test infrastructure
 
