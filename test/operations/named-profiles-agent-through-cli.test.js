@@ -256,6 +256,7 @@ function cli(args, { home, env = {}, cwd } = {}) {
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const said = (r) => `exit ${r.code}; stdout ${show(String(r.stdout).slice(-300))}; stderr ${show(String(r.stderr).slice(-400))}`;
 const signInsOf = (rec, pubkey) => rec.filter((r) => r.method === 'POST' && r.path === '/api/auth/verify-user' && (!pubkey || (r.body && r.body.pubkey === pubkey))).length;
+const LOOKS_SECRET = 'a value that looks like a secret key, not a path';
 const NAME_RULE = (r) => /1 to 32 characters/.test(r.stderr) && /lower-case/.test(r.stderr);
 const NO_STACK = (r) => !/\n\s+at /.test(r.stderr) && !/^tapestry: /m.test(r.stderr);
 const leaksSecret = (text) => /nsec1[02-9ac-hj-np-z]{20,}/.test(text) || KNOWN.some((k) => text.includes(k.hex) || text.includes(k.nsec));
@@ -332,6 +333,11 @@ test('NP2 [AC1]: --profile before the command picks a profile in both spellings 
     const r = await cli(args, { home });
     assert(r.code === 2 && r.stderr.includes('--profile') && r.stderr.includes('<name>'), `${show(args)}: exit 2, saying --profile needs a <name>; ${said(r)}`);
   }
+  // Review finding 13: two different values before the command are refused; the same value twice is fine.
+  const twice = await cli(['--profile', 'alpha', '--profile', 'beta', 'key', 'show'], { home });
+  assert(twice.code === 2 && twice.stdout === '' && /--profile is given twice/.test(twice.stderr) && twice.stderr.includes("'alpha'") && twice.stderr.includes("'beta'"), `two different --profile values: exit 2, naming both; ${said(twice)}`);
+  const again = await cli(['--profile', 'alpha', '--profile=alpha', 'key', 'show'], { home });
+  assert(again.code === 0 && json(again.stdout).profile === 'alpha', `the same --profile twice is one profile; ${said(again)}`);
   const none = await cli(['key', 'show'], { home, env: { TAPESTRY_PROFILE: '' } });
   const n = json(none.stdout);
   assert(none.code === 0 && n && n.pubkey === KC.pubkey && n.profile === null, `an empty TAPESTRY_PROFILE picks none: the home's default key, profile null; ${said(none)}`);
@@ -412,7 +418,7 @@ test('NP5 [AC2]: a malformed entry, or a profiles that isn\'t an object, is a Us
   const cases = [
     ['both keyFile and signer', { keyFile: 'keys/k', signer: 'true', pubkey: KA.npub }, /both/i],
     ['neither', { note: 'nothing' }, /neither/i],
-    ['a signer with no pubkey', { signer: 'true' }, /pubkey/],
+    ['a signer with no pubkey', { signer: 'true' }, /has a signer and no pubkey/],
     ['a pubkey that doesn\'t decode', { signer: 'true', pubkey: 'npub1notapubkey' }, /pubkey/],
     ['keyFile 7', { keyFile: 7 }, /keyFile/],
     ['a string', 'keys/k', /object/i],
@@ -430,6 +436,20 @@ test('NP5 [AC2]: a malformed entry, or a profiles that isn\'t an object, is a Us
     assert(r.code === 2 && r.stderr.includes('profiles') && /object/i.test(r.stderr) && NO_STACK(r), `profiles as ${what}: exit 2, naming profiles; ${said(r)}`);
   }
   assertSilent('malformed profiles', m0);
+  // Review finding 4: a keyFile that looks like a secret is never echoed, by key show, whoami or key list.
+  for (const [what, value] of [['an nsec', KB.nsec], ['64 hex characters', KB.hex]]) {
+    const home = homeWith({ config: { profiles: { sec: { keyFile: value }, good: { keyFile: 'keys/k' } } }, files: { 'keys/k': { key: KA } } });
+    for (const args of [['key', 'show'], ['whoami']]) {
+      const r = await cli(args, { home, env: { TAPESTRY_INSTANCE: inst.url, TAPESTRY_PROFILE: 'sec' } });
+      assert(r.code === 2 && r.stderr.includes("'sec'") && r.stderr.includes(LOOKS_SECRET) && NO_STACK(r), `a keyFile that is ${what}, ${show(args)}: exit 2, saying it looks like a secret; ${said(r)}`);
+      assert(!(r.stdout + r.stderr).includes(value), `a keyFile that is ${what} is never printed by ${show(args)}`);
+    }
+    const l = await cli(['key', 'list'], { home });
+    const row = json(l.stdout) && json(l.stdout).profiles.find((x) => x.name === 'sec');
+    assert(l.code === 0 && row && row.source === null && row.npub === null && row.pubkey === null && String(row.problem).includes(LOOKS_SECRET), `key list: the row has no source and says it looks like a secret; ${said(l)}`);
+    assert(!(l.stdout + l.stderr).includes(value), `key list never prints a keyFile that is ${what}`);
+  }
+  assertSilent('a keyFile that looks like a secret', m0);
   const home = homeWith({ config: { profiles: { ok: { keyFile: 'keys/k', note: 'an extra key' } } }, files: { 'keys/k': { key: KA } } });
   const ok = await cli(['key', 'show'], { home, env: { TAPESTRY_PROFILE: 'ok' } });
   assert(ok.code === 0 && json(ok.stdout).pubkey === KA.pubkey, `an extra key is ignored; ${said(ok)}`);
@@ -457,6 +477,14 @@ test('NP6 [AC3]: an unknown profile is exit 2 on every command that needs the ke
   const none = await cli(['whoami'], { home: bare, env });
   assert(none.code === 2 && /no profiles/i.test(none.stderr) && none.stderr.includes('tapestry key new --profile nope'), `with no profiles, the message says so and how to make one; ${said(none)}`);
   assertSilent('an unknown profile', m0);
+  // Review finding 7: with no instance anywhere, the profile is still the error, and help shows no setup page.
+  const noInstance = homeWith({ config: { profiles: { me: { keyFile: 'keys/me' } } }, files: { 'keys/me': { key: KA } } });
+  for (const extra of [{}, { TAPESTRY_KEY_FILE: top }]) {
+    for (const args of [['whoami'], [], ['help']]) {
+      const r = await cli(args, { home: noInstance, env: { TAPESTRY_PROFILE: 'nope', ...extra } });
+      assert(r.code === 2 && r.stdout === '' && r.stderr.includes("'nope'") && !/No instance/.test(r.stderr), `no instance, ${show(args)}${extra.TAPESTRY_KEY_FILE ? ' with TAPESTRY_KEY_FILE' : ''}: exit 2 on the profile, no setup page; ${said(r)}`);
+    }
+  }
   const used = homeWith({});
   const u = await cli(['use', 'http://localhost:7778'], { home: used, env });
   assert(u.code === 0 && u.stdout === FROZEN_USE('http://localhost:7778'), `use still answers; ${said(u)}`);
@@ -572,6 +600,8 @@ test('NP8 [AC5]: with no profile, in a home whose config.json holds profiles, th
   const keyNew = got.find((l) => l.startsWith('tapestry key new'));
   assert(keyNew && keyNew.includes('--file <path>') && keyNew.includes('--profile <name>'), `key new's row names --file and --profile; got ${show(keyNew)}`);
   assert(got.some((l) => l.startsWith('tapestry key list')), 'the page names tapestry key list');
+  // Review finding 11: the setup page's own line about profiles.
+  assert(h.stdout.includes('tapestry key new --profile <name>') && h.stdout.includes('TAPESTRY_PROFILE'), `the setup page says how to make and pick a profile; got ${show(h.stdout)}`);
 });
 
 test('NP9 [AC5]: with no profile, whoami, login, logout and key show print today\'s JSON plus "profile": null and nothing on stderr, and leave the home as today\'s; key new, key new --file and use print today\'s text byte for byte', async () => {
@@ -682,6 +712,29 @@ test('NP11 [AC7]: key new --profile makes <home>/keys/<name> (0600, in a 0700 ke
   }
 });
 
+test('NP11b [AC7, review findings 2 and 3]: key new --profile runs started at once with different names: none crashes, and every run that exits 0 has its profile in config.json, naming its key file', async () => {
+  for (let trial = 0; trial < 5; trial++) {
+    const h = newHome();
+    const names = [0, 1, 2, 3, 4, 5].map((i) => `par${trial}-${i}`);
+    const runs = await Promise.all(names.map((n) => cli(['key', 'new', '--profile', n], { home: h })));
+    const cfgFile = path.join(h, 'config.json');
+    const config = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+    const profiles = config.profiles || {};
+    runs.forEach((r, i) => {
+      const n = names[i];
+      const file = path.join(h, 'keys', n);
+      assert(NO_STACK(r) && (r.code === 0 || r.code === 2 || r.code === 3), `trial ${trial}, ${n}: no crash; ${said(r)}`);
+      if (r.code === 0) {
+        assert(profiles[n] && profiles[n].keyFile === `keys/${n}` && fs.existsSync(file), `trial ${trial}, ${n} exited 0, so its profile is in config.json and names its file; config holds ${show(Object.keys(profiles))}`);
+        assert(knowFile(file) === json(r.stdout).pubkey, `trial ${trial}, ${n}: the key printed is the one in its file`);
+      } else {
+        assert(!fs.existsSync(file) && r.stdout === '', `trial ${trial}, ${n} failed, so it left no key file and printed nothing on stdout; ${said(r)}`);
+      }
+    });
+    assert(runs.some((r) => r.code === 0), `trial ${trial}: at least one run succeeds`);
+  }
+});
+
 test('NP12 [AC7]: key new --profile never overwrites a profile or a file, and refuses --file with a profile, two names, and a name that breaks the rule; a bare key new under an existing profile is refused; TAPESTRY_KEY_FILE doesn\'t stop it', async () => {
   const taken = homeWith({ config: { profiles: { me: { keyFile: 'elsewhere' } } } });
   const takenBefore = snapshot(taken);
@@ -708,6 +761,29 @@ test('NP12 [AC7]: key new --profile never overwrites a profile or a file, and re
     assert(r.code === 2, `${show(args)} ${show(env)}: exit 2; ${said(r)}`);
     assert(!fs.existsSync(target) && (!fs.existsSync(h) || snapshot(h) === '{}'), `${show(args)}: nothing was made`);
   }
+  // Review finding 9: the two messages are their own, not the name rule's.
+  const noValue = await cli(['key', 'new', '--profile'], { home: newHome() });
+  assert(noValue.code === 2 && noValue.stderr.includes('--profile needs a value') && noValue.stderr.includes('<name>'), `key new --profile with no value says it needs a <name>; ${said(noValue)}`);
+  const two = await cli(['key', 'new', '--profile', 'a', '--profile', 'b'], { home: newHome() });
+  assert(two.code === 2 && two.stderr.includes('more than once'), `key new --profile twice says more than once; ${said(two)}`);
+  // Review finding 8: a file where the keys folder goes.
+  const blocked = homeWith({ files: { keys: { text: 'a file, not a folder\n' } } });
+  const blockedBefore = snapshot(blocked);
+  const b = await cli(['key', 'new', '--profile', 'a'], { home: blocked });
+  assert(b.code === 2 && b.stderr.includes(path.join(blocked, 'keys')) && NO_STACK(b), `keys is a file: exit 2, naming it; ${said(b)}`);
+  assert(snapshot(blocked) === blockedBefore, 'the home is as it was');
+  // Review finding 1: config.json can't be written. The key file this run made is removed, and the error is plain.
+  if (!IS_WIN && !(process.getuid && process.getuid() === 0)) {
+    const ro = homeWith({});
+    fs.mkdirSync(path.join(ro, 'keys'), { mode: 0o700 });
+    fs.chmodSync(ro, 0o500);
+    try {
+      const roBefore = snapshot(ro);
+      const r = await cli(['key', 'new', '--profile', 'solo'], { home: ro });
+      assert(r.code === 3 && r.stdout === '' && NO_STACK(r) && r.stderr.includes(path.join(ro, 'config.json')), `config.json can't be written: exit 3, naming it, no stack trace; ${said(r)}`);
+      assert(snapshot(ro) === roBefore && !fs.existsSync(path.join(ro, 'keys', 'solo')), `no key file is left and the home is as it was; found ${snapshot(ro)}`);
+    } finally { fs.chmodSync(ro, 0o700); }
+  }
   const existing = homeWith({ config: { profiles: { me: { keyFile: 'keys/me' } } }, files: { 'keys/me': { key: KA } } });
   const bare = await cli(['key', 'new'], { home: existing, env: { TAPESTRY_PROFILE: 'me' } });
   assert(bare.code === 2 && !fs.existsSync(path.join(existing, 'key')), `a bare key new under an existing profile is refused, and <home>/key isn't made; ${said(bare)}`);
@@ -731,27 +807,30 @@ test('NP13 [AC8]: key list answers { home, profiles } sorted by name: a key file
         loose: { keyFile: 'keys/loose' },
         gone: { keyFile: 'keys/gone' },
         both: { keyFile: 'keys/good', signer: signer.command, pubkey: KS.npub },
+        bogus: { keyFile: 'keys/bogus' },
         'Bad.Name': { keyFile: 'keys/good' },
       },
     },
-    files: { 'keys/good': { key: KA }, 'keys/loose': { key: KB, mode: 0o644 } },
+    files: { 'keys/good': { key: KA }, 'keys/loose': { key: KB, mode: 0o644 }, 'keys/bogus': { text: 'not a key\n' } },
   });
   const r = await cli(['key', 'list'], { home, env: { TAPESTRY_INSTANCE: inst.url } });
   const j = json(r.stdout);
   assert(r.code === 0 && j && j.home === home && Array.isArray(j.profiles), `key list: exit 0, { home, profiles }; ${said(r)}`);
   const names = j.profiles.map((p) => p.name);
-  assert(show(names) === show([...names].sort()) && names.length === 6, `sorted by name, all six; got ${show(names)}`);
+  assert(show(names) === show([...names].sort()) && names.length === 7, `sorted by name, all six; got ${show(names)}`);
   const by = Object.fromEntries(j.profiles.map((p) => [p.name, p]));
   for (const p of j.profiles) assert(show(Object.keys(p)) === show(['name', 'source', 'npub', 'pubkey', 'problem']), `each entry is { name, source, npub, pubkey, problem }; got ${show(p)}`);
   assert(by.good.source.includes(path.join(home, 'keys/good')) && by.good.npub === KA.npub && by.good.pubkey === KA.pubkey && by.good.problem === null, `the good one; got ${show(by.good)}`);
   assert(by.sig.source === 'signer' && by.sig.pubkey === KS.pubkey && by.sig.npub === KS.npub && by.sig.problem === null, `the signer one; got ${show(by.sig)}`);
-  for (const [n, re] of [['loose', /chmod 600/], ['gone', /No key file/], ['both', /both/i], ['Bad.Name', /1 to 32 characters/]]) {
+  for (const [n, re] of [['loose', /chmod 600/], ['gone', /isn't there/], ['both', /both/i], ['bogus', /must hold a secret key/], ['Bad.Name', /1 to 32 characters/]]) {
     if (IS_WIN && n === 'loose') continue;
     assert(by[n].npub === null && by[n].pubkey === null && typeof by[n].problem === 'string' && re.test(by[n].problem), `${n}: no key, and a problem that says why (${re}); got ${show(by[n])}`);
   }
   assert(signer.seen().length === 0, 'no signer ran');
   assertSilent('key list', m0);
   assert(!leaksSecret(r.stdout + r.stderr), 'no secret is printed');
+  const extra = await cli(['key', 'list', 'x'], { home });
+  assert(extra.code === 2 && extra.stdout === '' && extra.stderr.includes("Unexpected 'x'"), `key list takes no words after it; ${said(extra)}`);
   const empty = await cli(['key', 'list'], { home: homeWith({}) });
   assert(empty.code === 0 && show(json(empty.stdout).profiles) === '[]', `a home with no profiles: profiles []; ${said(empty)}`);
   for (const env of [{ TAPESTRY_PROFILE: 'nope' }, { TAPESTRY_SECRET_KEY: KC.nsec }]) {
@@ -781,10 +860,14 @@ test('NP14 [AC2]: a profile\'s key file others can read is refused naming chmod 
   assert(ok.code === 0 && json(ok.stdout).pubkey === KA.pubkey, `at 0600 it signs in; ${said(ok)}`);
   const odd = homeWith({ config: { profiles: { missing: { keyFile: 'keys/missing' }, folder: { keyFile: 'keys/folder' }, text: { keyFile: 'keys/text' } } }, files: { 'keys/text': { text: 'not a key\n' } } });
   fs.mkdirSync(path.join(odd, 'keys/folder'));
-  for (const [n, re] of [['missing', /No key file at/], ['folder', /isn't a file/], ['text', /must hold a secret key/]]) {
+  for (const [n, re] of [['folder', /isn't a file/], ['text', /must hold a secret key/]]) {
     const r = await cli(['key', 'show'], { home: odd, env: { TAPESTRY_PROFILE: n } });
     assert(r.code === 2 && re.test(r.stderr) && r.stderr.includes(path.join(odd, 'keys', n)), `${n}: exit 2, in readKeyFile's words (${re}); ${said(r)}`);
   }
+  // Review finding 6: a missing file gets advice that fits a profile, never TAPESTRY_KEY_FILE.
+  const gone = await cli(['key', 'show'], { home: odd, env: { TAPESTRY_PROFILE: 'missing' } });
+  assert(gone.code === 2 && gone.stderr.includes(path.join(odd, 'keys', 'missing')) && /isn't there/.test(gone.stderr) && gone.stderr.includes('tapestry key new --profile')
+    && gone.stderr.includes(path.join(odd, 'config.json')) && !gone.stderr.includes('TAPESTRY_KEY_FILE'), `a missing file: advice for a profile; ${said(gone)}`);
 });
 
 // ── NP15, NP16: two profiles, one home, one local instance (AC9) ──────────────────────────────────────────────────
@@ -909,7 +992,17 @@ test('NP18 [AC11]: the README and the skill say how to make and pick a profile, 
     assert(ss.some((x) => /profile/i.test(x) && /(--key-file|key source)/.test(x) && /(together|both|refus)/i.test(x)), `${rel} must say a profile and an explicit key source can't be set together`);
     assert(ss.some((x) => /profile/i.test(x) && /same OS user/i.test(x) && /(key|sign-in)/i.test(x)), `${rel} must say a profile doesn't keep its key or sign-ins from another process of the same OS user`);
     assert(/separate OS users/i.test(text), `${rel} must name separate OS users as what does`);
+    assert(text.includes('1 to 32 characters') && /lower-case letters, digits, `_` and `-`/.test(text) && /starting with a letter or a digit/.test(text), `${rel} must state the name rule (review finding 14)`);
   }
+  // Review finding 5: the key sources say what a picked profile changes.
+  const skillText = fs.readFileSync(SKILL, 'utf8');
+  const beforeTable = skillText.slice(0, skillText.indexOf('| Way | When |'));
+  const lastPara = beforeTable.trim().split(/\n\s*\n/).pop();
+  assert(/TAPESTRY_PROFILE/.test(lastPara) && /only/.test(lastPara), `the skill says, just above its key table, that a picked profile is the only source; got ${show(lastPara)}`);
+  const keyNewRow = skillText.split(NL).find((l) => l.startsWith('| `tapestry key new` |'));
+  assert(keyNewRow && keyNewRow.includes('keys/<name>'), `the skill's key new row says what it makes with a profile picked; got ${show(keyNewRow)}`);
+  const readmeKeys = fs.readFileSync(README, 'utf8').split(/\n\s*\n/).find((x) => x.startsWith('The key can also come from'));
+  assert(readmeKeys && /TAPESTRY_PROFILE/.test(readmeKeys) && readmeKeys.includes('keys/<name>'), `the README's key paragraph says what a picked profile changes; got ${show(readmeKeys)}`);
   delete require.cache[require.resolve(COMMANDS_FILE)];
   const t = require(COMMANDS_FILE);
   assert(t.GLOBAL_FLAGS.includes('--profile'), `GLOBAL_FLAGS holds --profile; got ${show(t.GLOBAL_FLAGS)}`);
