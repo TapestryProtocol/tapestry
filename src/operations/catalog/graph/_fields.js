@@ -43,17 +43,10 @@ const isNeoInt = (x) => !!x && typeof x === 'object' && typeof x.toNumber === 'f
 const plainOf = (v) => (isNeoInt(v) ? v.toNumber() : Array.isArray(v) ? v.map(plainOf) : v);
 const count = (n) => n.toLocaleString('en-US');
 
-/** The relationship types the reads walk, as firmware names them (as the relationship-type rule reads them). */
+/** The relationship types the reads walk, as the installed firmware names them (ADR graph-operations-first-slice/0093). */
 function types() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return {
-    INIT: relAlias('CLASS_THREAD_INITIATION'),
-    PROP: relAlias('CLASS_THREAD_PROPAGATION'),
-    TERM: relAlias('CLASS_THREAD_TERMINATION'),
-    SCHEMA: relAlias('CORE_NODE_JSON_SCHEMA'),
-    PRIMARY: relAlias('CORE_NODE_PRIMARY_PROPERTY'),
-    MEMBER: relAlias('PROPERTY_MEMBERSHIP'),
-  };
+  const { INIT, PROP, TERM, SCHEMA, PRIMARY, MEMBER } = require('../../../lib/installedFirmware').rel();
+  return { INIT, PROP, TERM, SCHEMA, PRIMARY, MEMBER };
 }
 
 // ── what the operations refuse with ──

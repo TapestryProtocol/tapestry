@@ -75,8 +75,8 @@ const TOP = "the element's JSON";
 
 /** The type a schema node points to its concept's header with, as firmware names it (as _fields.js reads it). */
 function schemaType() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return relAlias('CORE_NODE_JSON_SCHEMA');
+  const { rel } = require('../../../lib/installedFirmware');
+  return rel().SCHEMA;
 }
 
 /** "<name>" (<address>), or the tapestryKey alone, for messages. */

@@ -58,8 +58,7 @@ function cleanDescription(raw) {
  * header pointing to a superset.
  */
 async function setConceptOf(read) {
-  const { conceptUuid } = require('../../../api/normalize/firmware');
-  const uuid = conceptUuid('set');
+  const uuid = require('../../../lib/installedFirmware').conceptAddress('set');
   if (!uuid) return { uuid: null, concept: null, superset: null };
   const { INIT } = S.aliases();
   const rows = await read(

@@ -653,7 +653,7 @@ function authorClaim({ facts, tags, ways, left }) {
 /**
  * R: the instance's own relationship events naming a pair from one of `from` to `to`, of the relationship type `type`,
  * the class thread's termination type when none is given → [{ address, from }]. They are found as elements of the
- * relationship concept (its header at firmware.conceptUuid('relationship')), through its class thread, by the
+ * relationship concept (its header at the reader's conceptAddress('relationship')), through its class thread, by the
  * instance's own authors, and only then by their nodeFrom, nodeTo and relationshipType tags: no read scans tag nodes by
  * type and value, which no index covers (ADR 0022 Amendment 2, item 4). An event a firmware reinstall's pass 1d hasn't
  * wired into that concept yet is left out. An instance with no relationship concept has none. graph unenumerate looks
@@ -661,8 +661,7 @@ function authorClaim({ facts, tags, ways, left }) {
  * graph-operations-first-slice/0019 Decision 5).
  */
 async function relationshipEvents(read, { from, to, authors, type }) {
-  const firmware = require('../../../api/normalize/firmware');
-  const uuid = firmware.conceptUuid('relationship');
+  const uuid = require('../../../lib/installedFirmware').conceptAddress('relationship');
   if (!uuid || !to || !from.length || !authors.length) return [];
   const [header] = await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid });
   if (!header || typeof header.key !== 'string') return [];

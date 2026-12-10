@@ -118,6 +118,14 @@ function findOperation(group, name, opts) {
 }
 
 /**
+ * The groups whose operations take firmware's relationship names or addresses, so callOperation loads the
+ * installed-firmware reader (src/lib/installedFirmware.js) before one of them runs (story graph-operations-first-slice
+ * #93, ADR graph-operations-first-slice/0093 Decision 1). The lifecycle group is left out: its operations answer when
+ * Neo4j can't be reached.
+ */
+const READS_FIRMWARE = Object.freeze(new Set(['graph', 'rules', 'import', 'export']));
+
+/**
  * Check the inputs, run the operation, and give the answer every surface sends.
  *
  * The operation gets `context.afterAnswer(fn)`: work to do once the answer is out — the route runs it when the
@@ -135,6 +143,13 @@ async function callOperation(op, raw, context, { source = 'query' } = {}) {
   if (!checked.ok) return { status: 400, body: { success: false, ...checked.refusal }, after };
   const ctx = { ...context, afterAnswer: (fn) => { if (typeof fn === 'function') after.push(fn); } };
   try {
+    // The reader's snapshot, loaded through a read of its own outside any transaction, after the inputs are checked
+    // (ADR graph-operations-first-slice/0093 Decision 1). It loads at most once every five seconds; a load that fails
+    // fails the operation, as its own first read would.
+    if (READS_FIRMWARE.has(op.group)) {
+      const graph = require('./graph');
+      await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
+    }
     // A write that applies goes through the write path (ADR graph-operations-foundation/0004 Decisions 1 and 3).
     const data = typeof op.declaration.apply === 'function'
       ? await require('./write').applyWrite(op, checked.inputs, ctx)

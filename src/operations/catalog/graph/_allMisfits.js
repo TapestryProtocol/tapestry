@@ -38,10 +38,10 @@ const COUNTS = Object.freeze(['judged', 'misfits', 'noJson', 'unreadable']);
  * finding 12).
  */
 function conceptsCountOf() {
-  const { relAlias } = require('../../../api/normalize/firmware');
+  const { rel } = require('../../../lib/installedFirmware');
   return `MATCH (h:TapestryNode)
      WHERE (h:ConceptHeader OR h:ListHeader) AND NOT h:GraphChange
-     OPTIONAL MATCH (h)<-[:${relAlias('CORE_NODE_JSON_SCHEMA')}]-(js:JSONSchema)
+     OPTIONAL MATCH (h)<-[:${rel().SCHEMA}]-(js:JSONSchema)
      WITH h, count(DISTINCT js) AS schemas
      RETURN count(h) AS seen, count(CASE WHEN schemas = 1 THEN 1 END) AS withSchema`;
 }
