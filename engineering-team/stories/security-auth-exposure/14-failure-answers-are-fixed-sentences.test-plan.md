@@ -1,0 +1,178 @@
+# Test Plan: Story 14: A failure answer is a fixed sentence
+
+**Story:** `engineering-team/stories/security-auth-exposure/14-failure-answers-are-fixed-sentences.md`
+**ADR:** `engineering-team/decisions/security-auth-exposure/0008-failure-answers-are-fixed-sentences.md`
+**Book:** none yet
+**Date:** 2026-12-10
+**State:** written. The suites and their fixtures are in the tree; the run against the code before the change is
+recorded under Verification.
+
+## Coverage map
+
+Five suites, all stack-free. Shared pieces:
+
+- `test/helpers/failingChildProcess.js` replaces `child_process`. Every call fails as Node fails it (missing program,
+  exit 1, timeout, signal, output over the limit, or arguments Node refuses), and carries a marker with shell
+  characters in its message, `cmd`, `spawnargs`, stdout, stderr and stack. Rules let chosen calls succeed with sample
+  output.
+- `test/helpers/failureWalkChild.js` is the runtime walk's child. It registers the real routes as story 8's walker
+  does, sends requests through a real HTTP server and records each answer, what was logged during it, and which
+  child-process calls it made.
+- `test/helpers/failureAnswers.js` holds the people (a signed-in person and the owner, each with an Assistant), the
+  throwaway instance folder and what counts as a trace of a failure: the marker, `Command failed`, a stack frame.
+- `test/helpers/failureAnswersScan.js` is the scan of Decision 8.
+
+| Criterion | Test name | Level |
+|---|---|---|
+| AC-1 | `AC-1 src/lib/answer-failure.js exports reasonOf, logFailure, answerFailure and answerOutput` | unit |
+| AC-1 | `AC-1 a real child process that fails (<kind>) gets the reason "<reason>"` (7 cases: not installed, exit with stderr, exit through a shell, timed out, output too large, killed by a signal, the sync form) | real process |
+| AC-1 | `AC-1 a CypherShellError gets its own reason` | unit |
+| AC-1 | `AC-1 a Neo4j driver error gets sign-in refused, Neo4j unreachable or database error, by its code` | unit |
+| AC-1 | `AC-1 a missing file gets "file missing", and a refused one "not permitted"` | real file call |
+| AC-1 | `AC-1 a network error gets "unreachable": a real refused connection, and ENOTFOUND, ETIMEDOUT, ECONNRESET` | real socket |
+| AC-1 | `AC-1 anything else gets "unexpected"` | unit |
+| AC-1 | `AC-1 logFailure writes one stderr line with the label and the reason, and returns the reason` | unit |
+| AC-1, AC-7 | `AC-1/AC-7 the line logFailure writes holds none of message, cmd, spawnargs, stdout or stderr (<kind>)` (7 cases) | real process |
+| AC-1 | `AC-1 the line holds the error name and code and at most 8 stack frames, without the message` | unit |
+| AC-1 | `AC-1 a system error adds its syscall and path` | real file call |
+| AC-1 | `AC-1 a label that is not a fixed lower-case string is refused, by logFailure and answerFailure` | unit |
+| AC-1 | `AC-1 answerFailure answers status 500 by default with the body as given, adding nothing` | unit |
+| AC-1 | `AC-1 answerFailure takes a status, including 200, and a body built from the reason` | unit |
+| AC-1 | `AC-1 answerOutput answers stdout with the body and never stderr` | unit |
+| AC-2 | `W1 the walks register every route and send a request to each public and signed-in one` | walk |
+| AC-2 | `AC-2 the control route, which answers err.message of a failed exec, fails the walk` | walk |
+| AC-2 | `AC-2 no public or signed-in answer holds child-process text when every child process fails (<kind>)` (6 cases) | walk |
+| AC-2 | `AC-2 every route in the story's site list reached the failing child in the walk` | walk |
+| AC-7 | `AC-7 nothing written to stdout or stderr during the walk holds the marker` | walk |
+| AC-3 | `AC-3 each failure answer keeps the status code it has today` | handler |
+| AC-3 | `AC-3 each failure answer keeps the body keys it has today (a stack key may go)` | handler |
+| AC-3 | `AC-3 no failure answer holds the marker, "Command failed" or a stack frame, at any status` | handler |
+| AC-3 | `AC-3 each answer's text is the same whatever failed: a fixed sentence, any reason from the closed list` | handler |
+| AC-4 | `AC-4 the sign-in check answers a fixed sentence for a request body of any type` | handler |
+| AC-4 | `AC-4 no scanned file puts .stack or an error object whole into a response` | static |
+| AC-5 | `AC-5 the setup: each stored key fails to decode, quoting itself` | unit |
+| AC-5 | `AC-5 the profile publish answers a fixed sentence, and neither the answer nor any log line quotes the key` | handler |
+| AC-5 | `AC-5 the NIP-85 publish script's key decoder throws a fixed error that does not quote the key` | unit |
+| AC-5 | `AC-5 the customer copy of the NIP-85 publish script no longer hands the stored key to the decoder bare` | static |
+| AC-6 | `AC-6 processLabel gives each process a label from the closed list` | unit |
+| AC-6 | `AC-6 processLabel answers only labels, whatever it is given, and logs nothing` | unit |
+| AC-6 | `AC-6 the orphaned-process read answers labels, not arguments, and logs none` | handler |
+| AC-6 | `AC-6 the orphaned-process read starts its child process without a shell` | handler |
+| AC-6, AC-7 | `AC-6/AC-7 the orphaned-process read, when its child fails, answers and logs no marker` | handler |
+| AC-6 | `AC-6 the dashboard read, given a snapshot the old code wrote, answers no marker and labels each process` | handler |
+| AC-6 | `AC-6 the dashboard read, with the snapshot missing, answers "State file not available" and starts no child process` | handler |
+| AC-6 | `AC-6 the gatherer writes labels, never arguments, and starts its child process without a shell` | unit |
+| AC-6 | `AC-6 the gatherer writes \`unavailable\` where a read failed, and logs no marker` | unit |
+| AC-7 | `AC-7 nothing logged during the failure runs holds the marker` | handler |
+| AC-8 | `AC-8 with every child answering sample output, each answer equals the unchanged code's` | handler |
+| AC-8 | `AC-8 exception: the signed-in kind 10040 publish no longer answers the script's stdout` | handler |
+| AC-8 | `AC-8 exception: the point-of-view sync answers output to the owner's side only` | handler |
+| AC-9 | `AC-9 known.json matches the scan, file by file, in both directions` | static |
+| AC-9 | `AC-9 known.json holds only scanned files, each with a count above zero` | static |
+| AC-9 | `AC-9 adding \`error: err.message\` to a clean handler fails the scan, naming the file` | static |
+| AC-9 | `AC-9 fixing a listed site without lowering its entry fails the scan, naming the file` | static |
+| AC-9 | the controls named `control: …` (14), listed under Edge cases | static |
+| AC-10 | not automated: a check on a throwaway instance, then on staging and production after each deploy | manual |
+| AC-11 | not a test in this suite: the Review gate reads the diff against the five protected paths | review |
+
+Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk's AC-7 in
+`test/failure-answers-walk.test.js`; AC-3, AC-4's sign-in check, AC-5, the handlers' AC-7 and AC-8 in
+`test/failure-answers-handlers.test.js`; AC-4's scan and AC-9 in `test/failure-answers-scan.test.js`; AC-6 in
+`test/host-state-reads.test.js`.
+
+## Edge cases
+
+- [x] Each failure kind Node produces: missing program, non-zero exit, timeout, signal, output over the limit, and
+  arguments refused before anything starts (Node quotes the whole command in that message).
+- [x] stderr present and stderr empty, for every handler case.
+- [x] Failures answered with status 200 are judged like any other.
+- [x] The promise form of `exec` and `execFile`, the sync forms, `spawn` with its `error` and `close` events, and
+  `spawnSync`.
+- [x] A public route is walked twice, with no session and as a signed-in person, since some public routes read the
+  session.
+- [x] Routes with parameters get them filled by name, and the site-list routes get the inputs they need to reach
+  their child process (a signed event, an Assistant's list, a point-of-view sync body).
+- [x] The walk's own control route answers `err.message` and must fail the walk, so a walk that judges nothing can't
+  pass.
+- [x] The sign-in check with a request body field of each type: number, array, object, boolean.
+- [x] A stored key that fails its checksum, and one of the wrong length: the decoder quotes both whole today.
+- [x] The two host-state reads called as the owner, with the child answering, failing, or (for the dashboard) the
+  snapshot missing; a snapshot the old code wrote with markers in its stored processes and stored errors.
+- [x] The scan's binding forms: a `catch` parameter, a `.catch` parameter (arrow and function), the error, stdout and
+  stderr of an error-first callback; a callback whose first parameter is not an error name is not one.
+- [x] The scan's `.stack` and whole-error detection: `err`, `` `${err}` ``, `String(err)`, `err.toString()`; and
+  what is not whole: `err.message`, `err && err.code`, `!err`, `err ? … : …`, a helper given the error.
+- [x] Comments and strings that spell `err.message`, `stderr` or `stdout` are not flagged; an object key spelled like
+  a binding is not; a binding outside its block is not.
+- [x] The body given to `answerFailure` is read; `answerOutput` is not a response call.
+- [x] `res.status(…).set(…).send(…)` and `response.end(…)` are response calls.
+- [x] `src/api/index.js` is read to its last line.
+- [x] The scanned files are the ones Decision 8 names and no others.
+- [x] The machine stays clean: the walk's folders are removed, and `~/.tapestry/lmdb` does not exist after a run.
+
+## Test infrastructure
+
+- **The walk's child.** Installs the failing stand-in before anything else loads, then refuses every network
+  connection but its own server's, makes `fetch` reject and gives the code a WebSocket that fails. The Neo4j driver is
+  a stand-in that answers no rows. HOME, the conf, the settings file and the LMDB paths are in a temp folder. Requests
+  are attributed to their output and their child-process calls with AsyncLocalStorage. The Express error handler
+  answers a bare 500, as production does.
+- **The conf reader's fallback.** When the conf lacks a key, the conf reader sources it through bash. The walk answers
+  that one call with nothing (`CONF_READ`), so reading a missing key does not count as reaching a child process.
+- **Access at run time.** The walk asks `resolveRouteAccess` for each route's access as the run goes; no list of
+  public routes is kept in a fixture.
+- **The handler fixture.** `test/fixtures/failure-answers/answers-before.json` was recorded from the unchanged code
+  with `node test/failure-answers-handlers.test.js --record`. It holds, for every site-list route and each failure
+  variant, the status code and body keys; and for the success run, each answer with the run's own keys, times and
+  sample output replaced by placeholders.
+- **The shrink-only list.** `test/fixtures/failure-answers/known.json` holds each scanned file's count of flagged
+  sites, as the scan finds them today less the sites this story fixes: 298 sites in 142 files. The scan finds 363 in
+  170 files today, so 65 sites must go in Implementation, and 28 files leave the list.
+- **Registration.** The five suites are in `test/registry.js` after story 13's.
+
+## How the written suite differs from the plan
+
+- **The walk judges every public and signed-in route, not only the site list's.** That is what AC-2 asks. Run on the
+  unchanged code, it also flags fifteen routes outside the site list whose answers hold child-process text. Decision 8
+  holds the walk at full compliance, so Implementation fixes those too, or the story's list grows to take them in.
+- **Two reads are left out of the walk's judgement** (`BY_DESIGN` in the walk suite). They answer host state by
+  design, which the story puts out of scope.
+- **The sign-in check is a handler case, not a walk case.** The walk sends a hex key in every body, so it never
+  reaches the failure; the handler suite sends a body field of each type.
+- **Status codes and body keys stay, with one allowance.** A key that held a stack today (the sign-in check) may go.
+- **The customer copy of the NIP-85 publish script is read, not run.** It starts its main work when required, so the
+  test checks that the stored key no longer reaches the decoder directly. The other copy is run.
+- **Story 13's allowance.** Story 13's scan allows two lines of the orphaned-process read by their text. This suite
+  leaves that test passing; the allowance moves with the code in Implementation.
+
+## How to run
+
+```
+node test/answer-failure.test.js
+node test/failure-answers-scan.test.js
+node test/failure-answers-walk.test.js        # about 35 s: six walks, one per failure kind, in parallel
+node test/failure-answers-handlers.test.js    # about 30 s: twelve failure runs and one success run
+node test/host-state-reads.test.js
+```
+
+Re-record the handler fixture only from unchanged code: `node test/failure-answers-handlers.test.js --record`.
+
+## Verification
+
+Run on 2026-12-10 against the code before the change. Every suite fails, each for the reason this story fixes:
+
+- `answer-failure`: 0 passed, 27 failed. `src/lib/answer-failure.js` does not exist yet.
+- `failure-answers-scan`: 18 passed, 2 failed. The scan finds 65 more sites than `known.json` allows, in 36 files;
+  16 of them put `.stack` or a whole error into an answer.
+- `failure-answers-walk`: 4 passed, 7 failed. Every failure kind leaves 59 to 87 answers holding the marker or
+  `Command failed`, and 243 log lines hold the marker. Every site-list route reached the failing child.
+- `failure-answers-handlers`: 5 passed, 9 failed. Status codes, body keys and the success answers match the fixture;
+  the failure answers and logs hold the marker, the sign-in check answers a stack, the two named success answers
+  hold the script's output, and a stored key that fails to decode is quoted.
+- `host-state-reads`: 0 passed, 9 failed. `src/lib/process-label.js` does not exist yet; the reads answer and log
+  the marker, start their child through a shell, and the dashboard read starts the gatherer when the snapshot is
+  missing.
+
+Unchanged and passing: `node test/one-helper-runs-cypher-shell.test.js` (105 passed),
+`node test/admin-action-sweep.test.js` (9 passed), `bash scripts/harness-lint.sh` (clean). `~/.tapestry/lmdb` does
+not exist after the runs.
