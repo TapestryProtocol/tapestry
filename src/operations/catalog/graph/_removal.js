@@ -66,7 +66,7 @@ const INPUTS = Object.freeze({
   dryRun: { schema: { type: 'boolean' }, description: 'true: change, lock and record nothing, and answer what the same call would take (would-delete), or everything in its way (blocked)' },
 });
 
-const notInstalled = (what) => refusal(NOT_INSTALLED.code, `${what}: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again. Nothing changed.`);
+const notInstalled = (what) => refusal(NOT_INSTALLED.code, `${what}: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.`);
 
 /** What both need first (Decision 2, step 1). */
 async function requireInstalled(read) {
