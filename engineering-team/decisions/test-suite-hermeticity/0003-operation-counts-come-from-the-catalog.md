@@ -259,3 +259,21 @@ Review round 2 (the same review file, "Round 2") found six non-blocking things. 
 6. **"Every pattern is case-insensitive" (round 2, finding 6)** was true of patterns 1 to 4 only, and item 2 here says which are which. The test plan's sentence is corrected.
 
 The parser and the guard are Phase 3's files, so this round's failing tests (CC13, CC14, and CC9 rewritten to give each sample a file's context) and its fixes are the Tester's. No suite of the six changes, and neither does the catalog.
+
+The owner ratified Amendment 2 at review round 3's gate (2026-12-09), choosing to fix round 3's finding 1 only.
+
+## Amendment 3 (2026-12-09, at review round 3; the owner chose to fix finding 1 only): a pipe line outside a table is reported, never counted
+
+Review round 3 (the same review file, "Round 3") found three non-blocking things.
+
+1. **A pipe line outside a table is reported, never counted (R3-1).** Amendment 2.4 said such a line is reported, and the parser counted it when it was row-shaped. Now:
+   - Outside a table, a line that starts with `|`, row-shaped or not, is reported as "a line that starts with "|" outside a table, which GFM renders as no row".
+   - A fenced code block's lines are outside any table. A fence is a line of ```` ``` ```` or `~~~` with at most three spaces before it, and the next fence line closes it. A pipe line inside the fence is reported the same way.
+   - A table ends at a blank line, at a fence, or at the start of another block: a heading, a quote or a list item. That is how GFM ends one, and it corrects 2.4's "runs to the next blank line".
+2. **The scan's limits are recorded, not changed (R3-2 and R3-3).** Scanning source text line by line can't follow a count stored under another name, a second declarator, an assignment, a loop variable, a filtered length, or a call split across lines. Nor can it tell a name's scope, so a name bound in one test is bound in all of them. Pattern 6 would also flag a bracketed count in a comment.
+   - None of this happens in `test/` today.
+   - On the reviewer's recommendation, the owner chose to leave CC4 as it is. A pattern changes when it misfires on a real line, or misses one.
+   - CC4 guards how tests are written. CC1, which holds the real catalog's stated counts to its rows, is what catches a wrong merge.
+   - The test plan lists these limits.
+
+This round's failing test (CC15) and its fix are the Tester's, as before. No suite of the six changes, and neither does the catalog.
