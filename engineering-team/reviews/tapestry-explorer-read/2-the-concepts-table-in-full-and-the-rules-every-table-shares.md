@@ -245,3 +245,16 @@
 ### Verdict (round 3)
 
 **PASS.** Both blocking findings of round 2 are fixed, and both state bugs are fixed and tested. The story's eight acceptance criteria hold as round 1 found them, and no change since breaks them. The six findings above change words and a comment. They are recommended before the story ships, as one commit with a check of just it.
+
+### Check of round 3's fixes (2026-12-10)
+
+`ebd6ef6e1` changes words in the ADR and the story, and comments in `ExplorerTable.jsx` and the lib suite's header. It changes no line of code. Each of round 3's six findings is addressed:
+
+1. The Measured section counts 138 sets below the supersets and 158 in all, as `seed.js` makes them.
+2. Amendment 2, item 2 says the table keeps the page it held when React draws a filter and its deletion together, as the reviewer's node run showed.
+3. The lib suite's header names TL12's "default" case and where the test plan records its red and green runs.
+4. The story gives three keystrokes and three keys, all different, and a history entry with no key before typing, as `round3-browser.log` reads.
+5. `ExplorerTable`'s prop list says a table whose view lives in the address passes `address`, and what a table without it keeps.
+6. Items 1 and 2 hold no sentence longer than 22 words.
+
+The table suites pass 37 of 37 (run `20261210T180830Z-74248-6808`), and harness-lint is clean. The verdict stays **PASS**.
