@@ -985,6 +985,7 @@ test('RU2: a failure at each step: exit 1, each container started is removed and
     for (const c of r.w.calls.filter((x) => x[0] === 'rm')) assert(c[1] === '-fv', `${what}: rm -fv; got ${show(c)}`);
     for (const pid of Object.keys(r.w.procs)) assert(!r.w.procs[pid].alive, `${what}: the server is stopped`);
     if (what === 'the server never answering') assert(r.w.kills.some(([, s]) => s === 'SIGTERM'), `${what}: a term signal`);
+    if (what === 'the server exiting before it answers') assert(/exited before it answered/.test(r.w.stderrText) && r.w.t < 60000, `${what}: said at once; got ${show(r.w.stderrText)}`);
     if (what === 'Neo4j never answering') assert(/180 seconds/.test(r.w.stderrText) && r.w.t < 200000, `${what}: gives up after three minutes; got ${r.w.t} ms`);
     assert(fs.existsSync(path.join(r.dir, 'run.json')), `${what}: the folder and run.json stay`);
     assert(r.w.stderrText.includes(r.dir) && /down/.test(r.w.stderrText), `${what}: says where the folder is and that down removes it; got ${show(r.w.stderrText)}`);
@@ -1144,7 +1145,9 @@ test('RX4: a lifecycle lock holder running the checkout\'s _worker.js is stopped
   const lock = path.join(r.dir, 'data', 'backups', '.lock');
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const job = '20261209T000000Z-abcd';
-  fs.writeFileSync(lock, JSON.stringify({ runId: job, op: 'migrate', holders: [{ pid: r.record.server.pid, startTime: null }, { pid: 70001, startTime: 500 }, { pid: 70002 }, { pid: 70003 }, { pid: 70004, startTime: 600 }] }));
+  fs.writeFileSync(lock, JSON.stringify({ runId: job, op: 'migrate', holders: [{ pid: r.record.server.pid, startTime: null }, { pid: 70001, startTime: 500 }, { pid: 70002 }, { pid: 70003 }, { pid: 70004, startTime: 600 }, { pid: 0 }, { pid: -1 }, { pid: '70001' }, null] }));
+  r.w.procs[0] = { alive: true, command: 'the process group' };
+  r.w.procs[-1] = { alive: true, command: 'every process' };
   r.w.procs[70001] = { alive: true, command: `${process.execPath} ${WORKER} ${job}`, procStart: 500 };
   r.w.procs[70002] = { alive: true, command: 'sleep 100' };
   r.w.procs[70003] = { alive: true, command: `${process.execPath} ${WORKER} 20261209T000000Z-ffff` };
@@ -1156,6 +1159,7 @@ test('RX4: a lifecycle lock holder running the checkout\'s _worker.js is stopped
   assert(of(70002) && of(70002).action === 'leave', `the other program is left; got ${show(plan.processes)}`);
   assert(of(70003) && of(70003).action === 'leave', `a worker of another lifecycle run (another run's, from this checkout) is left; got ${show(plan.processes)}`);
   assert(!of(70004), `a holder whose start time differs from the lock's is gone, and its pid another process's; got ${show(plan.processes)}`);
+  assert(!of(0) && !of(-1) && plan.processes.length === 4, `a holder that is no pid above 1 is no holder; got ${show(plan.processes)}`);
   assert(plan.processes.filter((p) => p.pid === r.record.server.pid).length === 1, 'the server is in the plan once');
   await script().main(['down', '--run-dir', r.dir], r.w);
   assert(r.w.kills.some(([p]) => p === 70001) && !r.w.kills.some(([p]) => [70002, 70003, 70004].includes(p)), `signals: ${show(r.w.kills)}`);
@@ -1258,6 +1262,7 @@ test('RX10: a run.json whose fields are not what up writes is refused with exit 
     ['a pid as text', (r) => ({ ...r, server: { pid: '61000', command: [] } })],
     ['a container id that is a name', (r) => ({ ...r, containers: [{ role: 'neo4j', name: 'n', id: 'someone-elses' }] })],
     ['two ports', (r) => ({ ...r, ports: { server: 1, bolt: 2 } })],
+    ['an admin as an npub', (r) => ({ ...r, admins: [ADMIN.npub] })],
     ['an array', () => []],
   ];
   for (const [what, make] of bad) {
@@ -1274,6 +1279,12 @@ test('RX10: a run.json whose fields are not what up writes is refused with exit 
       assert(fs.existsSync(path.join(dir, 'run.json')), `${what}, ${cmd}: the folder stays`);
     }
   }
+  const elsewhere = real(tmp('rfc-bad-'));
+  const linked = real(tmp('rfc-bad-'));
+  fs.writeFileSync(path.join(elsewhere, 'run.json'), JSON.stringify(base(linked)));
+  fs.symlinkSync(path.join(elsewhere, 'run.json'), path.join(linked, 'run.json'));
+  const wl = world();
+  assert(await script().main(['down', '--run-dir', linked], wl) === 1 && wl.calls.length === 0 && /not a plain file/.test(wl.stderrText), `a run.json that is a symlink is refused; got ${show(wl.stderrText)}`);
   const dir = real(tmp('rfc-bad-'));
   fs.writeFileSync(path.join(dir, 'run.json'), '{ not json');
   const w = world();
@@ -1388,7 +1399,7 @@ test('RW3: the world\'s process table reads a whole command line and a start tim
     for (let i = 0; i < 100; i++) { line = processes.commandLine(kid.pid); if (line && line.includes(long)) break; await pause(20); }
     assert(line && line.includes(long) && line.includes(process.execPath), `the whole command line; got ${show(line && line.slice(0, 120))}`);
     const t = processes.startTime(kid.pid);
-    assert(typeof t === 'string' && /\d{4}$/.test(t), `a start time from ps; got ${show(t)}`);
+    assert(typeof t === 'string' && /^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d \d{4}$/.test(t), `a start time from ps, as lstart gives it; got ${show(t)}`);
     assert(processes.alive(kid.pid), 'a child of ours is alive');
   } finally { kid.kill('SIGKILL'); }
   assert(processes.alive(1) === true, 'pid 1, another user\'s, is alive');
