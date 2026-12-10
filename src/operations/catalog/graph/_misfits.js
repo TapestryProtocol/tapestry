@@ -5,8 +5,12 @@
  *
  *   walk(read, { concept, pov, limit, from }, { bounds, now })  → { page, judged, misfits, notJudged: { noJson,
  *                                   unreadable }, stopped, next }
- *   judgePairs(read, pairs)         nodes judged now, each against one concept, by the same reads and rules as the walk:
- *                                   graph describe-node judges a node's concepts with it (ADR
+ *   callJudge(read)                 one call's judge → { judgePairs(pairs) }: every batch it judges shares one read and
+ *                                   compile of each concept's schema and one read of its enumerated fields, for as long
+ *                                   as the judge lives (ADR graph-operations-first-slice/0091 Decision 1). Both walks
+ *                                   make one where their call starts and drop it with their answer
+ *   judgePairs(read, pairs)         nodes judged now, each against one concept, by the same reads and rules as the walk,
+ *                                   with a judge of its own: graph describe-node judges a node's concepts with it (ADR
  *                                   graph-operations-first-slice/0077 Decision 1)
  *   ELEMENT                         the schema of one element of a page
  *   OUTCOMES, KEPT_IN, STOPS        the values an element's outcome and keptIn, and an answer's stopped, take
@@ -62,15 +66,37 @@ function isPosition(p) {
 }
 
 /**
+ * One call's judge (ADR graph-operations-first-slice/0091 Decision 1) → { judgePairs(pairs) }, judgePairs below with
+ * the judge's read. It makes one function with _schemas.js's sharing, kept to itself, and hands it to both rules as
+ * their read: rule 7 then judges by the one schema judge of its store, reading and compiling each concept's schema the
+ * first time a pair names the concept, and rule 10 reads each concept's enumerated fields once. Each batch reads its
+ * nodes' JSON with the plain `read`, and rule 10 reads its values and the owner's point of view each batch, as before.
+ * Nothing it holds outlives it: a call makes its own, never one at module level (Decision 5).
+ */
+function callJudge(read) {
+  const shared = require('./_schemas').sharing(read);
+  return {
+    judgePairs: (pairs) => judgeWith(read, shared, pairs),
+  };
+}
+
+/**
  * Nodes judged now, each against one concept (ADR graph-operations-first-slice/0077 Decision 1): `pairs` is a list of
  * { row, concept }, row a node's row with its tapestryKey, concept a concept header's tapestryKey. → one entry for each
  * pair, in order: { row, concept, keptIn, outcome, findings, problem }, or { row, concept, gone: true } for a node no
  * longer there. outcome is null for one that fits, misfit, no-json, unreadable-json, or no-schema when rule 7 finds the
  * concept's schema missing or broken, which no throw stands for: a pair with no-schema has no findings, rule 10's
  * dropped. Each node's JSON is read once, however many pairs name it; rule 7 and rule 10 each run once over every pair.
- * graph list-misfits judges its chunks with it (judgeChunk) and graph describe-node a node's concepts, so the two agree.
+ * graph describe-node judges a node's concepts with it, and graph list-misfits its chunks with a judge of the same
+ * making (callJudge), so the two agree. Each call has a judge of its own, whatever `read` it is given (ADR 0091
+ * Decision 1).
  */
 async function judgePairs(read, pairs) {
+  return callJudge(read).judgePairs(pairs);
+}
+
+/** judgePairs' work: the nodes' JSON read with `read`, both rules run over `shared`, a judge's function from sharing. */
+async function judgeWith(read, shared, pairs) {
   const M = require('./_memberships');
   const N = require('./_nodes');
   const Sch = require('./_schemas');
@@ -111,8 +137,8 @@ async function judgePairs(read, pairs) {
     items.push(entry);
   }
   if (items.length) {
-    const seven = await Sch.findingsOf(read, RULE7, items.map((e) => e.seven));
-    const ten = await Sch.findingsOf(read, RULE10, items.map((e) => e.ten));
+    const seven = await Sch.findingsOf(shared, RULE7, items.map((e) => e.seven));
+    const ten = await Sch.findingsOf(shared, RULE10, items.map((e) => e.ten));
     const of = new Map();
     for (const e of items) { of.set(e.seven, e); of.set(e.ten, e); }
     // Rule 7's first, then rule 10's, as tolerate runs them.
@@ -130,12 +156,12 @@ async function judgePairs(read, pairs) {
 }
 
 /**
- * A chunk's elements, judged against one concept → one entry for each row, in order: { row, keptIn, outcome, findings,
- * problem }, outcome null for one that fits. judgePairs with the one concept; throws no-schema when rule 7 finds the
- * concept's schema gone or broken.
+ * A chunk's elements, judged against one concept by the call's judge (callJudge) → one entry for each row, in order:
+ * { row, keptIn, outcome, findings, problem }, outcome null for one that fits. The judge's judgePairs with the one
+ * concept; throws no-schema when rule 7 finds the concept's schema gone or broken.
  */
-async function judgeChunk(read, concept, rows) {
-  const out = await judgePairs(read, rows.map((row) => ({ row, concept })));
+async function judgeChunk(judge, concept, rows) {
+  const out = await judge.judgePairs(rows.map((row) => ({ row, concept })));
   const gone = out.find((e) => e.outcome === 'no-schema');
   if (gone) throw refusal('no-schema', gone.problem, { input: 'concept' });
   return out;
@@ -176,6 +202,10 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
 
   const T = types();
   const params = { key: concept, ...R.trustParams(pov) };
+  // One judge for the call: the concept's schema read and compiled once, and its fields read once, however many chunks
+  // the call reads (ADR graph-operations-first-slice/0091 Decision 1). A change made after its first read waits for the
+  // next call (Decision 3).
+  const judge = callJudge(read);
   for (let first = true; ; first = false) {
     if (!first) {
       if (handled >= bounds.items) return answer('item-limit');
@@ -184,7 +214,7 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
     // The read's size is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
     const size = Math.max(1, Math.min(bounds.read, bounds.items - handled));
     const rows = await read(pageOf(T, { fromConcept: true, direct: false }, size), { ...params, after });
-    const judgedRows = rows.length ? await judgeChunk(read, concept, rows) : [];
+    const judgedRows = rows.length ? await judgeChunk(judge, concept, rows) : [];
     for (const x of judgedRows) {
       const named = !x.gone && x.outcome !== null;
       // The page is full: this element is the next call's first, judged again then.
@@ -204,4 +234,4 @@ async function walk(read, { concept, pov, limit, from = null }, { bounds = WALK,
   }
 }
 
-module.exports = { RULE7, RULE10, OUTCOMES, KEPT_IN, STOPS, elementSchema, isPosition, walk, judgePairs };
+module.exports = { RULE7, RULE10, OUTCOMES, KEPT_IN, STOPS, elementSchema, isPosition, walk, callJudge, judgePairs };
