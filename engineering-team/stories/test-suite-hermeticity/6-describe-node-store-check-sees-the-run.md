@@ -71,6 +71,38 @@ None in the concept graph: this is test infrastructure. The operation under test
 - **The real store moved from SC1 to SC2,** at Test Design. The test plan's "Deviations from the ADR" says why.
 - **DN13 and DN18 each call `S.strayStores` in their own bodies,** with the same two lines, rather than through a helper local to the suite. SC3 looks for the call in each body, and a local wrapper named, say, `noStrayStores(` wouldn't match it.
 
+## Evidence
+
+### Implementation (2026-12-09)
+
+The fix is commit `89ce43b90`, on the guard suite's `7a48f8ed3`. Every run below went through a safe wrapper:
+- `curl` and `docker` stubbed first on `PATH`;
+- a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints;
+- `TAPESTRY_CONTAINER` unset.
+
+None ran the full `npm test`.
+
+- **The guard suite:** 3 of 3 (SC1–SC3).
+- **describe-node with the developer's real home folder,** on a machine whose `~/.tapestry/lmdb` has held a store since before the suite existed: 18 of 18. Before the fix, it ran 16 passed with DN13 and DN18 failing.
+  - That store's files were read with `lstat` only, before and after. Their names, sizes and modification times were the same.
+  - They were also the same before and after the scoped gate below.
+- **The end-to-end runs,** each with a fresh temporary home folder:
+
+  | Run | Before the fix (`c16fed873`) | After the fix |
+  |---|---|---|
+  | E1, every run opens a store at its home folder's `.tapestry/lmdb` | 18 of 18: five stores, none seen | 16 passed. DN13 and DN18 fail, each with `describe-node opened a store other than the one the run was given (<run>/lmdb): .tapestry/lmdb`, naming its own run's folder |
+  | E2, the home folder already holds a store | 16 passed, DN13 and DN18 failed; the store unchanged | 18 of 18; the store unchanged |
+  | E3, a clean home folder, as on CI | 18 of 18 | 18 of 18 |
+
+- **The scoped gate,** through the gate engine on the committed, clean tree at `89ce43b90`. It ran every suite under `test/operations/` (150 files, the guard suite among them) and seven registered suites:
+  - the seven: `harness-lint`, `session-start`, `ledger-row-ids`, `rollup-scanners`, `suite-env-changes` and `firmware-nodes-hold-their-concepts-keys`, which load `graphOpsSuite`, and `operations.test.js` itself;
+  - its record, `20261210T044909Z-78750-7f30 [dn6-impl]`: **PASS**, 2,343 passed, 0 failed, 20 skipped, across 157 suites;
+  - the 20 skips are the live suites, which skip when every endpoint is dead: `shared-keys` (4), `seed-firmware-live` (4), `export/nostr-live` (6) and `import/nostr-live` (6);
+  - `describe-node` passed 18 of 18, `describe-node-store-check` 3 of 3.
+- **`bash scripts/harness-lint.sh`** on the committed tree: clean.
+
+The scripts and logs are in the main checkout's `tmp/dn-store-check/` (git ignores it).
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
