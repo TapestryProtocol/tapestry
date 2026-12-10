@@ -1,6 +1,6 @@
 # Story 5: The suites take the number of graph operations from the catalog's rows, so two branches that each add one can't merge into a wrong count
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Refactor
 
@@ -66,6 +66,6 @@ None open.
 ## Linked artifacts
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0003-operation-counts-come-from-the-catalog.md`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/5-operation-counts-come-from-the-catalog.test-plan.md` (written under the ADR template's test-change carve-out, ADR 0003 Context)
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/test-suite-hermeticity/5-operation-counts-come-from-the-catalog.md`
 
 Link by path only. Never record verdicts or round history in this file (bare `KICK_BACK`/`CHANGES_REQUESTED` tokens in gate/round context trip harness-lint L14; backticked mentions are exempt). Outcomes live in the review file and, in Direction mode, the run journal. (ADR harness-gate-integrity/0002.)
