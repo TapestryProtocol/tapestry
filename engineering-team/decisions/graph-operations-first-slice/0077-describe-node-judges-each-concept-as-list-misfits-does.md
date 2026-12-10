@@ -26,7 +26,7 @@
 ### Which judge
 
 - **A. The element writes' report.** `Sch.fits` for each concept. It runs no rule 10, so a value an enumerated field doesn't allow is `fits: true` here and a misfit in `list-misfits`. Its `waiting` makes a node that lacks only graphContext `fits: null`, where `list-misfits` passes it over. Two verdicts for one node.
-- **B. Rule 7's check form.** Reads the derived cache, which lags the graph until the derive step runs again (A10.36). A section given a moment ago would still read as missing.
+- **B. Rule 7's check form.** Reads the derived cache, which lags the graph until the derive step runs again. A section given a moment ago would still read as missing.
 - **C. `list-misfits`' judge (chosen).** The same JSON, the same two rules, the same set-asides. The verdicts agree by construction.
 
 ### How the judge is shared
@@ -61,13 +61,13 @@
 | `fits` | `true` for outcome `null`; `false` for `misfit`; `null` for `no-schema`, `no-json`, `unreadable-json`, or a node gone |
 | `problems` | The first five of the findings' problems, in order, each `{ path, message }`; empty unless `fits` is false |
 | `problemsMore` | How many problems past those five; 0 when none |
-| `problem` | Why `fits` is null, in `judgePairs`' words; null otherwise |
+| `problem` | Why `fits` is null: `judgePairs`' words for `no-schema`, `no-json` and `unreadable-json`, or `describe-node`'s own for a node gone; null otherwise |
 
-Rule 7's problems keep the dotted field path and ajv's words, as the element writes' `concepts` entries give them (`X.PROBLEM`). Rule 10's one problem is its field and its finding's words.
+Rule 7's problems keep the dotted field path and ajv's words, as the element writes' `concepts` entries give them (`X.PROBLEM`). Rule 10's one problem is its field and its finding's words. Each `path` and `message` is cut at `MAX_VALUE` (2,000 characters), as the read cuts a tag's value: an `enum`'s message lists every allowed value, and a key can be any length. `graph list-misfits` gives them whole.
 
 ### Decision 3. Which concepts, which JSON
 
-Only the concepts listed are judged: the first 50 by name, as before. One `judgePairs` call judges them all, after `conceptsOf`. The JSON judged is `judgePairs`' read, so `fields.json` and the JSON judged come from two reads. A write between them can make the two differ, as it can between any two of `describe-node`'s parts.
+Only the concepts listed are judged: the first 50 by name, as before. One `judgePairs` call judges them all, after `conceptsOf`. JSON over the 1,000,000 characters `fields` answers is still judged whole: `fields.json` is then null with `json-too-large`, and the verdicts stand beside it. The JSON judged is `judgePairs`' read, so `fields.json` and the JSON judged come from two reads. A write between them can make the two differ, as it can between any two of `describe-node`'s parts.
 
 ### Decision 4. Refuse nothing new
 
@@ -81,9 +81,12 @@ The judging doesn't turn on `pov`: rule 10 judges from the owner's point of view
 
 - An agent sees a missing section on the node itself, after a link, with the field named.
 - `describe-node` and `list-misfits` can't disagree on a node's fit, short of a change between the two reads.
-- **Cost.** One more read of the node's JSON, and for each concept listed: rule 7's schema read (once per concept, memoised), rule 10's read of its enumerated properties, and one judging read for the values. A node in one to three concepts adds about five reads. A node in 50 adds about 100.
+- **Cost.** One more read of the node's JSON, then for each concept listed rule 7's schema read and rule 10's read of its enumerated properties. When a listed concept has an enumerated field, rule 10 adds one read for all the values, with the owner's point of view and the headers read beside it. A node in one concept adds three reads, in three adds seven, in 50 adds 101.
+- **Compiling.** Each call compiles the schema of every concept listed, with nothing kept between calls. Fifty schemas of about 1,000 characters took about 90 ms on the fake. A schema with a 20,000-value `enum` took one describe from 0.3 s to 2 or 3 s.
+- **A warning per describe.** Ajv warns at each compile of a schema with a format it doesn't know (`unknown format "email" ignored`), as the writes and `list-misfits` already do. A describe of such a concept's element now prints it too. Quieting it is a story of its own.
+- **Where the two reads part.** A node the point of view leaves out is judged here, and `list-misfits` names it only with `pov=everyone`. The description says so.
 - **`waiting` is not given.** A node that lacks only graphContext is `fits: true` here, as `list-misfits` passes it over, where the element writes say `fits: null, waiting: true`.
-- **Debt.** None new. The cache stays unread (A10.36 owns it).
+- **Debt.** None new. The cache stays unread; keeping it fresh is the cache rebuild's work.
 - **Firmware reinstall required?** No. No firmware file changes.
 
 ## Implementation notes

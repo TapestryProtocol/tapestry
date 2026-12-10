@@ -29,6 +29,9 @@
  *   DF9  a concept with no schema: fits null in list-misfits' no-schema words, the rest of the answer given
  *   DF10 concepts are conceptsOf's, in order; with MAX_CONCEPTS 1 only the listed one is judged, in one judgePairs call
  *   DF11 the description and the declared result say what fits judges and name graph list-misfits
+ *   DF12 with MAX_VALUE shrunk, each problem's path and message is cut to it, the rest of the verdict unchanged
+ *   DF13 a node gone while it is read: judgePairs gives it a gone entry, and describe-node's verdict is fits null saying so
+ *   DF14 the walk's own check: a concept with no schema is refused no-schema, in list-misfits' words, on concept
  */
 
 const fs = require('fs');
@@ -186,7 +189,7 @@ let CHILD = null;
 function childRun() {
   if (CHILD) return CHILD;
   CHILD = (async () => {
-    const { linked, rex } = await petRun();
+    const { linked, rex, k } = await petRun();
     const dir = path.dirname(linked);
     const outFile = path.join(dir, 'out.json');
     const script = path.join(dir, 'child.js');
@@ -205,6 +208,7 @@ const out = { calls: [] };
       M.judgePairs = async (r, pairs) => { out.calls.push(pairs.map((p) => p.concept)); return real(r, pairs); };
     }
     const D = require(${JSON.stringify(DECL)});
+    const maxConcepts = D.MAX_CONCEPTS;
     const W = require(ROOT + '/src/operations/catalog/graph/_walk.js');
     out.conceptsOf = (await W.conceptsOf(read, [${JSON.stringify(rex)}])).get(${JSON.stringify(rex)});
     out.full = await D.run({ node: ${JSON.stringify(rex)} });
@@ -212,6 +216,21 @@ const out = { calls: [] };
     D.MAX_CONCEPTS = 1;
     out.cut = await D.run({ node: ${JSON.stringify(rex)} });
     out.cutCalls = out.calls.splice(0);
+    D.MAX_CONCEPTS = maxConcepts;
+    const maxValue = D.MAX_VALUE;
+    D.MAX_VALUE = 5;
+    out.tiny = await D.run({ node: ${JSON.stringify(rex)} });
+    D.MAX_VALUE = maxValue;
+    out.calls.splice(0);
+    const watched = M.judgePairs;
+    out.goneDirect = await watched(read, [{ row: { tapestryKey: 'no-such-node' }, concept: ${JSON.stringify(k.pet)} }]);
+    M.judgePairs = async (r, pairs) => pairs.map((p) => ({ row: p.row, concept: p.concept, gone: true }));
+    out.gone = await D.run({ node: ${JSON.stringify(rex)} });
+    M.judgePairs = watched;
+    const R = require(ROOT + '/src/operations/reads.js');
+    const caught = (e) => ({ code: e.code, message: e.message, extra: e.extra, refusal: e.isRefusal === true });
+    try { await M.walk(read, { concept: ${JSON.stringify(k.scroll)}, pov: await R.resolvePov(read, undefined), limit: 10 }); out.walk = 'answered'; } catch (e) { out.walk = caught(e); }
+    try { await require(${JSON.stringify(LM_DECL)}).run({ concept: ${JSON.stringify(k.scroll)}, limit: 10 }); out.lm = 'answered'; } catch (e) { out.lm = caught(e); }
   } catch (e) { out.error = String(e && e.stack || e); }
   require('fs').writeFileSync(${JSON.stringify(outFile)}, JSON.stringify(out));
   process.exit(0);
@@ -402,12 +421,45 @@ test('DF11 [AC6]: the description and the declared result say what fits judges a
   delete require.cache[require.resolve(DECL)];
   const D = require(DECL);
   const text = D.description;
-  for (const w of ['fits', RULE7, RULE10, 'graph list-misfits', 'derived cache']) assert(text.includes(w), `the description names ${w}`);
+  for (const w of ['fits', RULE7, RULE10, 'graph list-misfits', 'derived cache', 'whatever pov is', 'graphContext', 'refuses nothing', 'graph add-to-concept', 'pov=everyone']) assert(text.includes(w), `the description names ${w}`);
   const item = D.result.schema.properties.concepts.items;
   assert(show([...item.required].sort()) === show(ENTRY_KEYS), `the declared entry requires ${ENTRY_KEYS.join(', ')}; got ${show(item.required)}`);
   assert(show(item.properties.fits.type) === show('boolean') && item.properties.fits.nullable === true, 'fits is a boolean that may be null');
   assert(item.properties.problems.maxItems === SHOWN && item.properties.problemsMore.minimum === 0, `problems holds at most ${SHOWN}; problemsMore counts from 0`);
   assert(/graph list-misfits/.test(item.properties.problemsMore.description), 'problemsMore\'s description names graph list-misfits for the rest');
+  assert(show(item.properties.problems.items) === show(require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).PROBLEM), 'each problem is the element writes\' PROBLEM');
+});
+
+test('DF12 [AC1, Decision 2]: with MAX_VALUE 5, each problem\'s path and message is cut to five characters, the rest of the verdict unchanged', async () => {
+  const out = await childRun();
+  assert(out.tiny.concepts.length === out.full.concepts.length, `the same concepts; got ${show(out.tiny.concepts)}`);
+  let cut = 0;
+  out.full.concepts.forEach((c, i) => {
+    const t = out.tiny.concepts[i];
+    assert(t.fits === c.fits && t.problemsMore === c.problemsMore && t.problem === c.problem && t.problems.length === c.problems.length, `${c.name}: the verdict stands; got ${show(t)} beside ${show(c)}`);
+    c.problems.forEach((p, j) => {
+      const q = t.problems[j];
+      assert(q.path === p.path.slice(0, 5) && q.message === p.message.slice(0, 5), `${c.name}: problem ${j} cut to five; got ${show(q)} beside ${show(p)}`);
+      if (p.path.length > 5 || p.message.length > 5) cut++;
+    });
+  });
+  assert(cut > 0, `at least one problem was longer than five characters; got ${show(out.full.concepts)}`);
+});
+
+test('DF13 [AC1, Decision 2]: a node gone while it is read: a gone entry from judgePairs, and fits null saying so', async () => {
+  const out = await childRun();
+  const { k } = await petRun();
+  assert(show(out.goneDirect) === show([{ row: { tapestryKey: 'no-such-node' }, concept: k.pet, gone: true }]), `judgePairs over a key no node has: one gone entry; got ${show(out.goneDirect)}`);
+  assert(out.gone.concepts.length === out.full.concepts.length, `every listed concept still has its entry; got ${show(out.gone.concepts)}`);
+  for (const c of out.gone.concepts) {
+    assert(c.fits === null && c.problems.length === 0 && c.problemsMore === 0 && /went while it was read/.test(c.problem), `${c.name}: fits null, saying the node went; got ${show(c)}`);
+  }
+});
+
+test('DF14 [AC5, Decision 4]: the walk\'s own check refuses a concept with no schema no-schema, in list-misfits\' words, on concept', async () => {
+  const out = await childRun();
+  assert(out.walk && out.walk.refusal && out.walk.code === 'no-schema' && out.walk.extra.input === 'concept', `the walk refuses no-schema on concept; got ${show(out.walk)}`);
+  assert(out.lm && out.lm.code === 'no-schema' && out.walk.message === out.lm.message, `in list-misfits' words; got ${show(out.walk)} beside ${show(out.lm)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

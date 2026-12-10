@@ -1,6 +1,6 @@
 # Story 77: `graph describe-node` says whether the node fits each of its concepts
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
