@@ -1,6 +1,6 @@
 # Story 78: `graph list-misfits` over the whole graph
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
