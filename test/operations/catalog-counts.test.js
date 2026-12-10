@@ -165,32 +165,63 @@ test('CC3 [AC4]: the registry check names an operation with no row, goes by grou
   assert(named.some((x) => /^lifecycle check\b/.test(x)), `it names lifecycle check, whose name is a row only in rules and cache; got ${show(named)}`);
 });
 
-// The ways a test could state a count (ADR Decision 7, as Amendment 1.1 has it), every one case-insensitive and allowing
-// up to two backslashes before a bracket, as a `new RegExp` string has them: an "At a glance" label and a bracketed
-// number; "At a glance" with a number after it; "counts <n> operations"; "<n> graph reads/writes" or "<n> rules
-// operations". In a file that requires the parser, also a number compared with its total, a stated count or a length.
+// The ways a test could state a count (ADR Decision 7, as Amendments 1.1 and 2 have it). Patterns 1 to 4 and 6 are
+// case-insensitive and allow up to two backslashes before a bracket, as a `new RegExp` string has them: an "At a glance"
+// label and a bracketed number; "At a glance" with a number after it; "counts <n> operations"; "<n> graph reads/writes"
+// or "<n> rules operations"; the heading's own "(<n> operations)".
 const LABELS = 'At a glance|Graph reads|Graph writes|Raw|Rules|Import|Export|Cache|Lifecycle';
 const PINS = [
   new RegExp(String.raw`\b(${LABELS})\s*\\{0,2}\(\s*\d`, 'i'),
   /At a glance"?\s*(counts\s*|\\{0,2}\()\s*\d/i,
   /\bcounts\s+\d+\s+operations\b/i,
   /\b\d+\s+(graph\s+(reads|writes)|rules\s+operations)\b/i,
+  /\\{0,2}\(\s*\d+\s+operations\s*\\{0,2}\)/i,
 ];
-const COUNTED = String.raw`(\.total|\.stated|\brows\.length|\bnames\.length|\bbullets\.length)`;
+// Pattern 5 (Amendment 2.2), in a file that requires the parser: a number compared with a count the parser gives (total
+// or stated, or the length of rows, names or bullets), by an operator or an assert call, either way round, on a line
+// tied to the parser's results. Case-sensitive, as JavaScript names are.
+const COUNT = String.raw`(?:(?<![\w$])(?:total|stated)|\b(?:rows|names|bullets)\.length)\b`;
+const EQUAL = String.raw`\b(?:strictEqual|equal|deepStrictEqual|deepEqual|notStrictEqual|notEqual)\(`;
 const PARSER_PINS = [
-  new RegExp(String.raw`${COUNTED}\s*[!=]==?\s*\d`),
-  new RegExp(String.raw`\b\d+\s*[!=]==?\s*[\w.$()'"]*${COUNTED}\b`),
+  new RegExp(String.raw`${COUNT}\s*[!=]==?\s*\d`),
+  new RegExp(String.raw`\b\d+\s*[!=]==?\s*[\w.$()'"\[\]]*${COUNT}`),
+  new RegExp(String.raw`${EQUAL}\s*[^,]*${COUNT}\s*,\s*\d`),
+  new RegExp(String.raw`${EQUAL}\s*\d+\s*,\s*[^,)]*${COUNT}`),
 ];
+const PARSER_CALL = /\b(?:atAGlance|catalogRows)\(/;
+const nameIn = (name) => new RegExp(String.raw`(?<![\w$.])${name.replace(/\$/g, '\\$')}(?![\w$])`);
 
-/** Whether a line of a test file states a count; `parser` says whether the file requires test/helpers/operationsCatalog. */
-function statesACount(line, { parser = false } = {}) {
-  return PINS.some((p) => p.test(line)) || (parser && PARSER_PINS.some((p) => p.test(line)));
+/**
+ * The names a file binds to the parser's results (Amendment 2.2): declared from atAGlance( or catalogRows(,
+ * destructuring included, or from a name already bound, as far as the file's declarations go.
+ */
+function parserBound(text) {
+  const decls = [...String(text).matchAll(/\b(?:const|let|var)\s+(\{[^}]*\}|\[[^\]]*\]|[\w$]+)\s*=\s*([^;\n]*)/g)].map((m) => [m[1], m[2]]);
+  const namesOf = (lhs) => (/^[{[]/.test(lhs) ? lhs.slice(1, -1).split(',').map((x) => x.split(':').pop().split('=')[0].replace(/^\s*\.\.\./, '').trim()) : [lhs])
+    .filter((n) => /^[\w$]+$/.test(n));
+  const bound = new Set();
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [lhs, rhs] of decls) {
+      if (!PARSER_CALL.test(rhs) && ![...bound].some((n) => nameIn(n).test(rhs))) continue;
+      for (const n of namesOf(lhs)) if (!bound.has(n)) { bound.add(n); grew = true; }
+    }
+  }
+  return bound;
+}
+
+/** Whether a line of a test file states a count; `parser` says whether the file requires the parser, `bound` what it binds. */
+function statesACount(line, { parser = false, bound = new Set() } = {}) {
+  if (PINS.some((p) => p.test(line))) return true;
+  if (!parser || !PARSER_PINS.some((p) => p.test(line))) return false;
+  return PARSER_CALL.test(line) || [...bound].some((n) => nameIn(n).test(line));
 }
 
 /** Each line of a test file's text that states a count, as { n (1-based), text }. */
 function pinsIn(text) {
   const parser = /operationsCatalog/.test(text);
-  return String(text).split('\n').map((l, i) => ({ n: i + 1, text: l })).filter((h) => statesACount(h.text, { parser }));
+  const bound = parser ? parserBound(text) : new Set();
+  return String(text).split('\n').map((l, i) => ({ n: i + 1, text: l })).filter((h) => statesACount(h.text, { parser, bound }));
 }
 
 // A parser-using file's first lines, so a sample is judged in a file's context (ADR Amendment 2.2): G, R, g, b, total
@@ -381,6 +412,14 @@ test('CC14 [AC2, Amendment 2.4; round 2, finding 4]: a table is read as GFM read
     assert(C.countProblems(copy).length === 0, `${what}: nothing to report; got ${show(C.countProblems(copy))}`);
   }
   const lines = TEXT.split('\n');
+  const end = lines.findIndex((l, i) => i > lines.indexOf(walkRow) && !l.trim());
+  for (const [what, copy] of [
+    ['a heading right after the table', lines.map((l, i) => (i === end ? '### More on the reads\n' : l)).join('\n')],
+    ['"---" under a paragraph, a heading and no delimiter', lines.map((l, i) => (i === end ? '\nA paragraph.\n---\n' : l)).join('\n')],
+  ]) {
+    assert(copy !== TEXT, `fixture: the copy with ${what} differs`);
+    assert(C.countProblems(copy).length === 0, `${what}: nothing to report; got ${show(C.countProblems(copy))}`);
+  }
   const s1 = lines.findIndex((l) => /^## 1\. /.test(l));
   const header = lines.findIndex((l, i) => i > s1 && /^\| Operation \|/.test(l));
   const renamed = lines.map((l, i) => (i === header ? l.replace('| Operation |', '| Name |') : l)).join('\n');

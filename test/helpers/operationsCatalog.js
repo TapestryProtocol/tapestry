@@ -11,10 +11,14 @@
  * Pure, apart from readCatalog(): every function takes the catalog's text, so a suite can hand it a changed copy
  * without touching the file or the environment (ADR Decision 1).
  *
- *   catalogRows(text)                    → { rows: [{ section, group, label, name }], problems }   (Decision 2)
+ *   CATALOG                              → the catalog's path
+ *   catalogRows(text)                    → { rows: [{ section, group, label, name }], sections, problems }
+ *                                          (Decision 2; tables as GFM reads them, Amendments 1.2 and 2.4)
  *   atAGlance(text)                      → { total, bullets: [{ label, stated, names }], problems } (Decision 3)
  *   countProblems(text)                  → sentences, [] when the stated counts match the rows      (Decision 4)
- *   countedProblems(text, label, ops)    → countProblems, and each of ops with no row or not listed  (Decision 5)
+ *   countedProblems(text, label, ops)    → countProblems, and each of ops with no row in that section, and whether it is
+ *                                          listed; one with a row that isn't listed is countProblems' to say
+ *                                          (Decision 5, Amendment 1.4)
  *   unlistedOperations(text, operations) → a sentence for each { group, name } with no row in its group (Decision 6)
  */
 
@@ -73,22 +77,35 @@ function groupSections(text) {
   return { sections, problems, lines };
 }
 
+// A table as GFM reads it (ADR Amendment 2.4): its header, the line before a delimiter row, has `Operation` as its first
+// cell; a row, indented up to three spaces and inside a table needing no leading pipe, has a backticked name; the
+// table runs to the next blank line or the start of another block.
+const ROW = /^ {0,3}\|?\s*`([^`]*)`\s*\|/;
+const HEADER = /^ {0,3}\|?\s*Operation\s*\|/;
+const DELIMITER = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const isDelimiter = (l) => l.includes('|') && DELIMITER.test(l);
+const BLOCK = /^ {0,3}(#{1,6}(\s|$)|>|```|~~~|[-*+]\s|\d+[.)]\s)/;
+
 /**
- * Every operation row in sections 1 to 8, known by its section and name: names repeat across groups. A row's first cell
- * is a backticked name, however it is spaced. Any other table line that isn't a header (first cell `Operation`) or a
- * separator is reported, so a row can't go uncounted unseen (ADR Amendment 1.2).
+ * Every operation row in sections 1 to 8, known by its section and name: names repeat across groups. Any line of a
+ * table that isn't its header, its delimiter or a row, and any line outside a table that starts with "|", is reported,
+ * so a row can't go uncounted unseen (ADR Amendments 1.2 and 2.4).
  */
 function catalogRows(text) {
   const { sections, problems, lines } = groupSections(text);
   const rows = [];
   for (const s of sections) {
     const seen = new Set();
+    let inTable = false;
     for (let i = s.from; i < s.to; i++) {
       const line = lines[i];
-      if (!line.startsWith('|')) continue;
-      const m = line.match(/^\|\s*`([^`]*)`\s*\|/);
+      if (!line.trim() || BLOCK.test(line)) { inTable = false; continue; }
+      if (isDelimiter(line)) { inTable = true; continue; }
+      const header = i + 1 < s.to && isDelimiter(lines[i + 1]);
+      if (!inTable && !header && !/^ {0,3}\|/.test(line)) continue;
+      const m = header ? null : line.match(ROW);
       if (!m) {
-        if (!/^\|\s*Operation\s*\|/.test(line) && !/^[|\-:\s]+$/.test(line)) {
+        if (!(header && HEADER.test(line))) {
           problems.push(`§${s.section} ${s.label}, line ${i + 1}: a table line that is not an operation's row, its header or its separator: ${q(line.slice(0, 120))}`);
         }
         continue;
