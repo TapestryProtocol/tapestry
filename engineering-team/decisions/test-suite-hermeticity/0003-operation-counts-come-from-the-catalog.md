@@ -230,3 +230,32 @@ Review round 1 (`engineering-team/reviews/test-suite-hermeticity/5-operation-cou
 7. **Finding 7 is recorded, with no change.** Four of the Implementer's row-removed runs stop at an older assertion. AC3 holds through the name-dropped runs, CC7 and the reviewer's merge runs.
 
 The parser and the guard are Phase 3's files. So this round's failing tests (CC9 to CC12) and the fixes to the parser and to CC4's patterns are the Tester's. No suite of the six changes, and neither does the catalog.
+
+The owner ratified Amendment 1 at review round 2's gate (2026-12-09), choosing to fix round 2's findings before the pull request.
+
+## Amendment 2 (2026-12-09, at review round 2; the owner chose to fix the review's non-blocking findings before the pull request): pins tied to the parser, the heading's own form, and tables as GFM reads them
+
+Review round 2 (the same review file, "Round 2") found six non-blocking things. The Architect chose each fix here, for the owner to ratify at the next gate. This amendment replaces Amendment 1.1's fifth pattern and adds to its list; the rest of Amendment 1 stands.
+
+1. **The heading's own form (round 2, finding 1).** A sixth pattern catches `(<n> operations)` with no label before it, up to two backslashes before each bracket, case-insensitive: `/\(71 operations\)/`, `new RegExp('\\(71 operations\\)')`. It needs the closing bracket, so "(50 operations per page)" stays prose.
+2. **A pin is tied to the parser (round 2, findings 1 and 2).** Pattern 5 judged any `.total` or `rows.length` in a file that requires the parser, so an operation's own answer (`answer.total === 3`) or an emptiness check (`rows.length === 0`) would have failed the guard. Now, in a file that requires the parser:
+   - **What a pin compares.** A pin compares a number with a count: `total` or `stated` (as a property or as a name of its own), or the length of `rows`, `names` or `bullets`. It does so with `===`, `!==`, `==` or `!=`, either way round, or as `assert.equal`, `strictEqual` or a similar call, with the number as either argument.
+   - **The line must be tied to the parser.** The line calls `atAGlance(` or `catalogRows(`, or it names a variable bound to the parser's results. A variable is bound when it is declared from such a call (destructuring included), or from another bound variable, followed as far as the file's declarations go. `const g = G.bullets.find(…)` is bound when `G = OC.atAGlance(c)` is.
+   - **Neither result names a count.** Variables declared from `countedProblems` or `countProblems` are not bound, since those return sentences. `problems.length` is never a count.
+   - **Case.** These patterns are case-sensitive, as JavaScript names are. Patterns 1 to 4 and the sixth stay case-insensitive.
+3. **Each promised feature has a sample only it catches (round 2, finding 3).** CC13 holds each of these to a line that no other pattern catches:
+   - case-insensitivity in patterns 2 and 3;
+   - `!==` and `==`;
+   - `names.length` and `bullets.length`;
+   - the assert-call forms;
+   - a destructured `total`.
+4. **Tables as GFM reads them (round 2, finding 4).** In sections 1 to 8, a table starts at the line before a delimiter row and runs to the next blank line.
+   - A delimiter row holds `-` cells, which may carry a `:`, separated by at least one `|`.
+   - A row may be indented up to three spaces, and inside a table it needs no leading pipe.
+   - The header line before the delimiter must have `Operation` as its first cell.
+   - Inside a table, any line that is not the header, the delimiter or a row with a backticked name is reported. So is any line outside a table that starts with `|`. GFM would render such a line as a row, so it can't go uncounted unseen.
+   - A line indented four spaces or more outside a table is a code block, and is left alone.
+5. **The parser's header comment (round 2, finding 5)** gives `catalogRows`'s `{ rows, sections, problems }` and Amendment 1.4's rule for `countedProblems`.
+6. **"Every pattern is case-insensitive" (round 2, finding 6)** was true of patterns 1 to 4 only, and item 2 here says which are which. The test plan's sentence is corrected.
+
+The parser and the guard are Phase 3's files, so this round's failing tests (CC13, CC14, and CC9 rewritten to give each sample a file's context) and its fixes are the Tester's. No suite of the six changes, and neither does the catalog.
