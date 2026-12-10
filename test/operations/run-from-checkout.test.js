@@ -23,9 +23,10 @@
  *   RC1-RC5  the constraints and indexes                           [AC7]
  *   RN1-RN6  the conf                                              [AC8]
  *   RE1-RE5  the server's environment and its spawn                [AC9]
- *   RU1-RU3  ready, or cleaned up                                  [AC10]
- *   RX1-RX6  down removes what up made, and only that              [AC11]
- *   RT1      status                                                [AC12]
+ *   RU1-RU7  ready, or cleaned up                                  [AC10]
+ *   RX1-RX12 down removes what up made, and only that              [AC11]
+ *   RT1-RT2  status                                                [AC12]
+ *   RW1-RW3  the world: docker, the server's spawn, the process table   [AC3, AC9, AC11]
  *   RDOC1-3  the doc                                               [AC13]
  *   RG1-RG2  the rest is untouched; the script names only its own  [AC15]
  */
@@ -34,7 +35,7 @@ const fs = require('fs');
 const os = require('os');
 const net = require('net');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const S = require('../helpers/graphOpsSuite');
 const { filesUnder } = require('../helpers/discoverSuites');
 
@@ -115,14 +116,19 @@ function freshRunDir(leaf = 'run') { return path.join(real(tmp('rfc-')), leaf); 
  *   existing           container names docker answers as existing
  *   failRun            'neo4j' or 'redis': that `docker run` fails
  *   neo4jNeverAnswers  RETURN 1 always throws
+ *   redisNeverAnswers  Redis never answers PING
  *   failStatement      the schema statement of this name throws
  *   missing            a name SHOW CONSTRAINTS and SHOW INDEXES leave out
  *   failSpawn          the server's spawn throws
  *   serverExits        the server's process is dead once spawned
  *   serverNeverAnswers GET /api/auth/status never answers
+ *   serverNeverLogs    the server's log never gets the lines bin/control-panel.js writes once it listens
  *   ignoresTerm        the server's process outlives a term signal
+ *   uid                the caller's user id the world gives (the suite's own by default)
  *   interruptWhen(w)   true once the command should see an interrupt
- *   random, portFree, env, tmpdir, SecureKeyStorage, docker(args, w)  overrides
+ *   random, portFree, env, tmpdir, SecureKeyStorage, docker(args, w), httpReady(url, w)  overrides
+ * Each container answers `docker logs` with a line of stdout and one of stderr naming it, and `docker info` answers the
+ * daemon id w.daemonId.
  */
 function world(o = {}) {
   const w = {
@@ -138,8 +144,10 @@ function world(o = {}) {
   w.execPath = process.execPath;
   w.env = o.env || { PATH: process.env.PATH || '/usr/bin:/bin', LANG: 'en_US.UTF-8' };
   w.portFree = o.portFree || (async () => true);
-  w.tcpPing = async () => true;
-  w.httpReady = async () => !o.serverNeverAnswers;
+  w.tcpPing = async () => !o.redisNeverAnswers;
+  w.httpReady = o.httpReady ? async (url) => o.httpReady(url, w) : async () => !o.serverNeverAnswers;
+  w.uid = o.uid !== undefined ? o.uid : (typeof process.getuid === 'function' ? process.getuid() : null);
+  w.daemonId = 'stand-in-daemon-1';
   w.interrupted = () => (o.interruptWhen ? !!o.interruptWhen(w) : false);
   w.print = (s) => { w.stdoutText += s; };
   w.say = (s) => { w.stderrText += s; };
@@ -165,12 +173,19 @@ function world(o = {}) {
       w.containers[id] = { name, label: label.slice(label.indexOf('=') + 1), running: true, removed: false };
       return ok(`${id}${NL}`);
     }
+    if (args[0] === 'info') return ok(`${w.daemonId}${NL}`);
     if (args[0] === 'container' && args[1] === 'inspect') {
       const asked = args[args.length - 1];
       const id = full(asked);
       if (!id || w.containers[id].removed) return no(`Error: No such container: ${asked}`);
       const c = w.containers[id];
-      return ok(`${id} ${c.label} ${c.running}${NL}`);
+      const labels = c.label ? { 'com.example.note': 'a label with spaces', [LABEL]: c.label } : null;
+      return ok(`${id} ${c.running} ${JSON.stringify(labels)}${NL}`);
+    }
+    if (args[0] === 'logs') {
+      const id = full(args[args.length - 1]);
+      if (!id || w.containers[id].removed) return no('Error: No such container');
+      return { status: 0, stdout: `out of ${w.containers[id].name}${NL}`, stderr: `err of ${w.containers[id].name}${NL}` };
     }
     if (args[0] === 'ps' && args.includes('-q')) {
       const f = args[args.indexOf('--filter') + 1];
@@ -215,12 +230,19 @@ function world(o = {}) {
     if (o.failSpawn) throw new Error('the stand-in refused the spawn');
     const pid = 61000 + w.spawned.length;
     w.spawned.push(spec);
-    w.procs[pid] = { alive: !o.serverExits, command: [spec.command, ...spec.args].join(' ') };
+    w.procs[pid] = { alive: !o.serverExits, command: [spec.command, ...spec.args].join(' '), startTime: 'Wed Dec  9 10:00:00 2026' };
+    if (!o.serverNeverLogs) {
+      const port = spec.env.CONTROL_PANEL_PORT;
+      fs.appendFileSync(spec.log, `Brainstorm Control Panel running on HTTP port ${port}${NL}Listening on 127.0.0.1 (CONTROL_PANEL_HOST).${NL}`);
+    }
     return { pid };
   };
+  const live = (pid) => !!(w.procs[pid] && w.procs[pid].alive);
   w.processes = {
-    alive: (pid) => !!(w.procs[pid] && w.procs[pid].alive),
-    commandLine: (pid) => (w.procs[pid] && w.procs[pid].alive ? w.procs[pid].command : null),
+    alive: (pid) => live(pid),
+    commandLine: (pid) => (live(pid) ? w.procs[pid].command : null),
+    startTime: (pid) => (live(pid) && w.procs[pid].startTime ? w.procs[pid].startTime : null),
+    procStartTime: (pid) => (live(pid) && Number.isFinite(w.procs[pid].procStart) ? w.procs[pid].procStart : null),
     kill: (pid, signal) => {
       w.kills.push([pid, signal]);
       if (w.procs[pid] && !(o.ignoresTerm && signal === 'SIGTERM')) w.procs[pid].alive = false;
@@ -300,6 +322,11 @@ test('RA2: each usage error exits 2 with one line, no call to docker and no fold
     ['up', '--admin', ADMIN.nsec], ['up', '--admin', ADMIN.hex, '--port', '0'], ['up', '--admin', ADMIN.hex, '--port', '70000'],
     ['up', '--admin', ADMIN.hex, '--port', 'abc'], ['up', '--admin', ADMIN.hex, '--name', 'Abc'], ['up', '--admin', ADMIN.hex, '--name', 'a/b'],
     ['up', '--admin', ADMIN.hex, '--name', 'a'.repeat(25)], ['up', '--admin', ADMIN.hex, '--name', ''],
+    ['up', '--admin', ADMIN.hex, '--name', '-ab'], ['up', '--admin', ADMIN.hex, '--name=-ab'],
+    ['up', '--admin', ADMIN.hex, '--port', '17778', '--bolt-port', '17778'], ['up', '--admin', ADMIN.hex, '--redis-port', '17687'],
+    ['up', '--admin', ADMIN.hex, '--run-dir='], ['down', '--run-dir='], ['status', '--run-dir='],
+    ['up', '--admin', ADMIN.hex, '--name', 'a', '--name', 'b'], ['up', '--admin', ADMIN.hex, '--port', '1234', '--port=1235'],
+    ['down', '--name', 'a', '--name', 'b'], ['up', '--admin', ADMIN.hex, '--owner', OWNER.hex, '--owner', OWNER.hex],
   ];
   for (const argv of bad) {
     const w = world();
@@ -364,6 +391,27 @@ test('RF2: a folder that holds a file, one inside the checkout, a symlink into i
   assert(r.code === 0 && r.record, `an empty existing folder is taken; got ${r.code} ${r.w.stderrText}`);
 });
 
+test('RF5: a run folder whose parent doesn\'t exist, or that another user owns, is refused with nothing made; down and status refuse another user\'s run.json', async () => {
+  const missingParent = path.join(real(tmp('rfc-parent-')), 'not-made', 'run');
+  const w = world();
+  const code = await script().main(['up', '--admin', ADMIN.hex, '--run-dir', missingParent], w);
+  assert(code === 1 && w.stderrText.includes('does not exist') && w.calls.length === 0, `a missing parent: exit 1, said, no call; got ${code} ${show(w.stderrText)}`);
+  assert(!fs.existsSync(path.dirname(missingParent)), 'no parent folder made');
+  const empty = real(tmp('rfc-theirs-'));
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const w2 = world({ uid: uid + 1 });
+  const code2 = await script().main(['up', '--admin', ADMIN.hex, '--run-dir', empty], w2);
+  assert(code2 === 1 && /another user/.test(w2.stderrText) && w2.calls.length === 0 && fs.readdirSync(empty).length === 0, `another user's folder: refused; got ${code2} ${show(w2.stderrText)}`);
+  const r = await upWith();
+  for (const cmd of ['down', 'status']) {
+    const w3 = world({ uid: uid + 1 });
+    const before = filesUnder(r.dir).length;
+    const c = await script().main([cmd, '--run-dir', r.dir], w3);
+    assert(c === 1 && /another user/.test(w3.stderrText) && w3.calls.length === 0 && w3.stdoutText === '', `${cmd}: another user's run.json refused; got ${c} ${show(w3.stderrText)}`);
+    assert(filesUnder(r.dir).length === before, `${cmd}: nothing changed`);
+  }
+});
+
 test('RF3: after the folder step the folder is mode 700 and run.json (600) holds the run id, name, folder, checkout and ports, before any call to docker', async () => {
   let seen = null;
   const dir = freshRunDir();
@@ -394,6 +442,9 @@ test('RF4: run.json after a whole up holds the containers, the pid, the command 
   assert(rec.containers.length === 2 && rec.containers.every((c) => ids.includes(c.id)), `both containers' ids; got ${show(rec.containers)}`);
   assert(rec.containers.map((c) => c.name).sort().join() === ['tapestry-checkout-default-neo4j', 'tapestry-checkout-default-redis'].join(), `both names; got ${show(rec.containers)}`);
   assert(Number.isInteger(rec.server.pid) && Array.isArray(rec.server.command) && rec.server.command.includes(CONTROL_PANEL), `the pid and the command line; got ${show(rec.server)}`);
+  assert(rec.server.startTime === r.w.procs[rec.server.pid].startTime, `the server's start time, as ps gives it; got ${show(rec.server.startTime)}`);
+  assert(rec.dockerId === r.w.daemonId, `the id of the Docker daemon up used; got ${show(rec.dockerId)}`);
+  assert(mode(path.join(r.dir, 'tmp')) === 0o700 && r.w.spawned[0].env.TMPDIR === path.join(r.dir, 'tmp'), 'the server\'s TMPDIR is the run\'s tmp/, mode 700');
   assert(HEX64.test(rec.assistant.pubkey), `the assistant's pubkey; got ${show(rec.assistant)}`);
   assert(show(rec.admins) === show([ADMIN.hex, ADMIN2.hex]) && rec.owner === OWNER.hex, `admins and owner in hex; got ${show([rec.admins, rec.owner])}`);
   const { password, session } = secretsOf(r.conf);
@@ -455,6 +506,28 @@ test('RD3: every call through a whole up and a whole down is docker with an argu
   assert(!/shell\s*:\s*true/.test(src), 'no spawn with shell: true');
   assert(!/\bexecSync\b/.test(src) && !/\{[^}]*\bexec\b[^}]*\}\s*=\s*require\(['"]child_process['"]\)/.test(src) && !/child_process['"]\)\.exec\b/.test(src),
     'no exec or execSync from child_process, which run a shell');
+});
+
+test('RD4: inspect reads the run\'s label by its key from JSON: no label is no run id, a label with spaces shifts nothing, and an answer it can\'t read throws', () => {
+  const { inspect, INSPECT_FORMAT } = part('docker');
+  const id = 'f'.repeat(64);
+  const answer = (stdout) => () => ({ status: 0, stdout, stderr: '' });
+  assert(/json \.Config\.Labels/.test(INSPECT_FORMAT), `the labels are asked for as JSON; got ${show(INSPECT_FORMAT)}`);
+  for (const labels of ['null', '{}', '{"other":"x"}']) {
+    const got = inspect(answer(`${id} true ${labels}${NL}`), 'x');
+    assert(got && got.id === id && got.runId === null && got.running === true, `${labels}: no run id; got ${show(got)}`);
+  }
+  const got = inspect(answer(`${id} false {"a b":"c d e",${show(LABEL)}:${show('1'.repeat(32))}}${NL}`), 'x');
+  assert(got.runId === '1'.repeat(32) && got.running === false, `the label by its key; got ${show(got)}`);
+  for (const bad of [`${id}  true${NL}`, `${id} true {not json}${NL}`, `nothex true {}${NL}`, '']) {
+    let threw = false;
+    try { inspect(answer(bad), 'x'); } catch { threw = true; }
+    assert(threw, `an answer it can't read throws: ${show(bad)}`);
+  }
+  assert(inspect(() => ({ status: 1, stdout: '', stderr: 'Error: No such container: x' }), 'x') === null, 'no such container is gone');
+  let threw = null;
+  try { inspect(() => ({ status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon' }), 'x'); } catch (e) { threw = e; }
+  assert(threw && /Cannot connect/.test(threw.message), `any other failure throws, naming docker's words; got ${threw ? threw.message : 'no throw'}`);
 });
 
 // ── AC4: the ports ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -578,6 +651,17 @@ test('RK3: two runs make two keys, and the key step prints no secret', async () 
   assert(HEX64.test(made[0]) && made[0] !== made[1], `two keys; got ${show(made)}`);
 });
 
+test('RK4: a key that reads back as another key is refused', async () => {
+  const { makeAssistantKey } = part('assistant-key');
+  const { SecureKeyStorage } = require(KEY_STORE);
+  class Swapped extends SecureKeyStorage {
+    async getRelayKeys(slot) { const k = await super.getRelayKeys(slot); const other = keyPair(); return { ...k, pubkey: other.hex, npub: other.npub }; }
+  }
+  let err = null;
+  try { await captured(() => makeAssistantKey({ keysDir: path.join(real(tmp('rfc-keys-')), 'secure-keys'), random: require('crypto').randomBytes, SecureKeyStorage: Swapped })); } catch (e) { err = e; }
+  assert(err && /read back/.test(err.message), `refused; got ${err ? err.message : 'no refusal'}`);
+});
+
 // ── AC7: the constraints and indexes ───────────────────────────────────────────────────────────────────────────────
 
 test('RC1: the setup script\'s statements are 26, 8 constraints and 18 indexes, each CREATE … IF NOT EXISTS', () => {
@@ -696,6 +780,7 @@ test('RN2: getAdminPubkeys() over the rendered conf answers the admins, in hex, 
       bareEnv({ BRAINSTORM_CONF_PATH: conf, BRAINSTORM_BASE_DIR: path.join(dir, 'data') }), dir);
     assert(show(got.admins) === show([ADMIN.hex, ADMIN2.hex]), `the admins; got ${show(got.admins)}`);
     assert(got.owner === (owner || 'unassigned'), `the owner; got ${show(got.owner)}`);
+    assert(confValue(text, 'BRAINSTORM_MANAGER_PUBKEYS') === '', `no admin is also made a manager; got ${show(confValue(text, 'BRAINSTORM_MANAGER_PUBKEYS'))}`);
   }
 });
 
@@ -736,6 +821,27 @@ test('RN5: a run folder whose path holds a $ is refused by the renderer, which n
   assert(r.w.calls.filter((c) => c[0] === 'run').length === 0, 'nothing started');
 });
 
+test('RN7: a run folder or a checkout whose path holds \' is refused, naming the character, before anything is made', async () => {
+  const quoted = path.join(real(tmp("rfc-it's-")), 'run');
+  const r = await upWith({ dir: quoted });
+  assert(r.code === 1 && r.w.stderrText.includes("holds '") && r.w.calls.length === 0 && !fs.existsSync(quoted), `the run folder: refused; got ${r.code} ${show(r.w.stderrText)}`);
+  const w = world();
+  w.checkout = path.join(real(tmp('rfc-co-')), "it's-a-checkout");
+  const dir = freshRunDir();
+  const code = await script().main(['up', '--admin', ADMIN.hex, '--run-dir', dir], w);
+  assert(code === 1 && w.stderrText.includes("holds '") && /checkout/.test(w.stderrText) && w.calls.length === 0 && !fs.existsSync(dir), `the checkout: refused; got ${code} ${show(w.stderrText)}`);
+});
+
+test('RN8: the renderer gets the run\'s values alone, never the caller\'s environment', async () => {
+  const { renderConf } = part('conf');
+  const template = path.join(real(tmp('rfc-tpl-')), 'marker.template');
+  fs.writeFileSync(template, `export X="\${RFC_MARKER}"${NL}`);
+  let err = null;
+  let out = null;
+  await withEnv({ RFC_MARKER: 'marker' }, async () => { try { out = renderConf({}, { template }); } catch (e) { err = e; } });
+  assert(err && !(out || '').includes('marker'), `a variable only the caller has is not the renderer's; got ${show(out)}`);
+});
+
 test('RN6: bash -n passes on the rendered conf', () => {
   const { text } = renderedFor({ owner: OWNER.hex });
   const conf = path.join(real(tmp('rfc-conf-')), 'brainstorm.conf');
@@ -747,7 +853,7 @@ test('RN6: bash -n passes on the rendered conf', () => {
 // ── AC9: the server ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const DECISION_6 = ['BRAINSTORM_CONF_PATH', 'BRAINSTORM_ROUTER_CONFIG_PATH', 'TAPESTRY_LMDB_LEGACY_PATH', 'BRAINSTORM_SECURE_STORAGE_ENV', 'HOME',
-  'CONTROL_PANEL_HOST', 'CONTROL_PANEL_PORT', 'TAPESTRY_LOCAL_TRUST', 'TAPESTRY_API_BASE', 'MEILI_URL'];
+  'CONTROL_PANEL_HOST', 'CONTROL_PANEL_PORT', 'TAPESTRY_LOCAL_TRUST', 'TAPESTRY_API_BASE', 'MEILI_URL', 'TMPDIR'];
 
 /** The environment built for a run of the suite's own, from `callerEnv`. */
 function envFor(callerEnv) {
@@ -757,7 +863,7 @@ function envFor(callerEnv) {
   return { env: serverEnv({ callerEnv, assignments, runDir, port: 17778 }), assignments, runDir, text };
 }
 
-test('RE1: the environment has exactly PATH, LANG, the conf\'s assignments and Decision 6\'s ten', () => {
+test('RE1: the environment has exactly PATH, LANG, the conf\'s assignments and Decision 6\'s eleven', () => {
   const { env, assignments } = envFor({ PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' });
   const want = new Set(['PATH', 'LANG', ...assignments.map(([k]) => k), ...DECISION_6]);
   const got = new Set(Object.keys(env));
@@ -836,7 +942,8 @@ test('RE5: the spawn is node with the checkout\'s bin/control-panel.js and --run
 // ── AC10: ready, or cleaned up ─────────────────────────────────────────────────────────────────────────────────────
 
 test('RU1: up prints one line of JSON on stdout: the name, the folder, the URL, the assistant, the admins and the owner; exit 0', async () => {
-  const r = await upWith({}, ['--owner', OWNER.hex, '--name', 'ru1', '--port', '27779']);
+  const { result: r, text: consoleText } = await captured(() => upWith({}, ['--owner', OWNER.hex, '--name', 'ru1', '--port', '27779']));
+  assert(consoleText === '', `nothing of up reaches the process's console, so stdout holds the JSON alone; got ${show(consoleText)}`);
   assert(r.code === 0, `exit 0; got ${r.code} ${r.w.stderrText}`);
   const lines = r.w.stdoutText.split(NL).filter(Boolean);
   assert(lines.length === 1, `one line on stdout; got ${show(r.w.stdoutText)}`);
@@ -878,6 +985,7 @@ test('RU2: a failure at each step: exit 1, each container started is removed and
     for (const c of r.w.calls.filter((x) => x[0] === 'rm')) assert(c[1] === '-fv', `${what}: rm -fv; got ${show(c)}`);
     for (const pid of Object.keys(r.w.procs)) assert(!r.w.procs[pid].alive, `${what}: the server is stopped`);
     if (what === 'the server never answering') assert(r.w.kills.some(([, s]) => s === 'SIGTERM'), `${what}: a term signal`);
+    if (what === 'Neo4j never answering') assert(/180 seconds/.test(r.w.stderrText) && r.w.t < 200000, `${what}: gives up after three minutes; got ${r.w.t} ms`);
     assert(fs.existsSync(path.join(r.dir, 'run.json')), `${what}: the folder and run.json stay`);
     assert(r.w.stderrText.includes(r.dir) && /down/.test(r.w.stderrText), `${what}: says where the folder is and that down removes it; got ${show(r.w.stderrText)}`);
     assert(r.w.stdoutText === '', `${what}: nothing on stdout`);
@@ -924,6 +1032,53 @@ test('RU4: a failed up cleans up from its own record: another run\'s run.json, c
   assert(own.length === 1 && r.w.containers[own[0]].removed, 'the container this up started is removed');
 });
 
+test('RU5: a port that answers while the server\'s log never says it listens is not ready: up exits 1 and cleans up; the log\'s lines must name the port', async () => {
+  const r = await upWith({ serverNeverLogs: true });
+  assert(r.code === 1 && r.w.stdoutText === '', `exit 1, nothing on stdout; got ${r.code}`);
+  assert(r.w.stderrText.includes(path.join(r.dir, 'logs', 'server.log')) && /another program/.test(r.w.stderrText), `the failure names the log and another program; got ${show(r.w.stderrText)}`);
+  assert(Object.values(r.w.procs).every((p) => !p.alive) && show(leftBy(r).removed) === show(leftBy(r).started), 'the server stopped, both containers removed');
+  const { logSaysReady } = part('server');
+  const lines = `Brainstorm Control Panel running on HTTP port 17778${NL}Listening on 127.0.0.1 (CONTROL_PANEL_HOST).${NL}`;
+  assert(logSaysReady(lines, 17778) && !logSaysReady(lines, 17779), 'the lines name the run\'s port');
+  assert(!logSaysReady(`Brainstorm Control Panel running on HTTP port 17778${NL}`, 17778), 'both lines are needed');
+  assert(!logSaysReady(`Brainstorm Control Panel running on HTTP port 17778${NL}Listening on every interface (CONTROL_PANEL_HOST is not set).${NL}`, 17778), 'a server on every interface is not ready');
+  const dies = await upWith({ httpReady: (url, w) => { const pid = Object.keys(w.procs)[0]; if (pid) w.procs[pid].alive = false; return true; } });
+  assert(dies.code === 1, `a server that dies as its port answers is not ready; got ${dies.code}`);
+});
+
+test('RU6: Neo4j\'s container stopping during the wait fails at once, and each container\'s log is kept in logs/<role>.log (600), which the failure names', async () => {
+  const r = await upWith({
+    neo4jNeverAnswers: true,
+    docker: (args, w) => {
+      if (args[0] === 'container' && args[1] === 'inspect') {
+        const id = Object.keys(w.containers).find((x) => x.startsWith('a'));
+        if (id) w.containers[id].running = false;
+      }
+      return null;
+    },
+  });
+  assert(r.code === 1 && r.w.t < 60000, `fails well before three minutes; got ${r.code} after ${r.w.t} ms`);
+  const neoLog = path.join(r.dir, 'logs', 'neo4j.log');
+  const redisLog = path.join(r.dir, 'logs', 'redis.log');
+  assert(r.w.stderrText.includes(`the Neo4j container stopped; its log is kept in ${neoLog}`) && !r.w.stderrText.includes('docker logs'), `the failure names the file; got ${show(r.w.stderrText)}`);
+  for (const [file, name] of [[neoLog, 'tapestry-checkout-default-neo4j'], [redisLog, 'tapestry-checkout-default-redis']]) {
+    assert(fs.existsSync(file) && mode(file) === 0o600, `${rel(file)} kept, mode 600`);
+    assert(read(file) === `out of ${name}${NL}err of ${name}${NL}`, `${path.basename(file)} holds the container's stdout and stderr; got ${show(read(file))}`);
+  }
+  const logsCall = r.w.calls.findIndex((c) => c[0] === 'logs');
+  const rmCall = r.w.calls.findIndex((c) => c[0] === 'rm');
+  assert(logsCall !== -1 && logsCall < rmCall, 'the logs are read before the containers are removed');
+  const early = await upWith({ failRun: 'neo4j' });
+  assert(early.code === 1 && !fs.existsSync(path.join(early.dir, 'logs', 'neo4j.log')) && !early.w.calls.some((c) => c[0] === 'logs'), 'no container started, no log asked for');
+});
+
+test('RU7: Redis never answering fails the wait, naming Redis, and cleans up', async () => {
+  const r = await upWith({ redisNeverAnswers: true });
+  assert(r.code === 1 && /Redis did not answer/.test(r.w.stderrText), `got ${r.code} ${show(r.w.stderrText)}`);
+  assert(show(leftBy(r).removed) === show(leftBy(r).started) && leftBy(r).started.length === 2, 'both removed');
+  assert(!r.w.cypher.some((c) => c.startsWith('CREATE ')), 'no statement ran before Redis answered');
+});
+
 // ── AC11: down ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('RX1: down after up stops the pid, removes the two ids with rm -fv and deletes the folder; a server that ignores the term is killed after ten seconds', async () => {
@@ -950,6 +1105,9 @@ test('RX2: a pid that is another program, another run\'s or another checkout\'s 
     'vim notes.txt',
     `${process.execPath} ${CONTROL_PANEL} --run-id=${'0'.repeat(32)}`,
     `${process.execPath} /elsewhere/checkout/bin/control-panel.js --run-id=${id}`,
+    `${process.execPath} ${CONTROL_PANEL} --run-id=${id}0`,
+    `${process.execPath} ${CONTROL_PANEL}.old --run-id=${id}`,
+    `${process.execPath} /x${CONTROL_PANEL} --run-id=${id}`,
   ];
   for (const command of others) {
     r.w.procs[pid] = { alive: true, command };
@@ -985,18 +1143,23 @@ test('RX4: a lifecycle lock holder running the checkout\'s _worker.js is stopped
   const r = await upWith();
   const lock = path.join(r.dir, 'data', 'backups', '.lock');
   fs.mkdirSync(path.dirname(lock), { recursive: true });
-  fs.writeFileSync(lock, JSON.stringify({ runId: 'x', op: 'migrate', holders: [{ pid: r.record.server.pid }, { pid: 70001 }, { pid: 70002 }] }));
-  r.w.procs[70001] = { alive: true, command: `${process.execPath} ${WORKER} 20261209T000000Z-abcd` };
+  const job = '20261209T000000Z-abcd';
+  fs.writeFileSync(lock, JSON.stringify({ runId: job, op: 'migrate', holders: [{ pid: r.record.server.pid, startTime: null }, { pid: 70001, startTime: 500 }, { pid: 70002 }, { pid: 70003 }, { pid: 70004, startTime: 600 }] }));
+  r.w.procs[70001] = { alive: true, command: `${process.execPath} ${WORKER} ${job}`, procStart: 500 };
   r.w.procs[70002] = { alive: true, command: 'sleep 100' };
+  r.w.procs[70003] = { alive: true, command: `${process.execPath} ${WORKER} 20261209T000000Z-ffff` };
+  r.w.procs[70004] = { alive: true, command: `${process.execPath} ${WORKER} ${job}`, procStart: 999 };
   const { planDown } = part('down');
   const plan = planDown({ runDir: r.dir, record: r.record, docker: r.w.docker, processes: r.w.processes });
   const of = (pid) => plan.processes.find((p) => p.pid === pid);
   assert(of(70001) && of(70001).action === 'stop', `the worker is stopped; got ${show(plan.processes)}`);
   assert(of(70002) && of(70002).action === 'leave', `the other program is left; got ${show(plan.processes)}`);
+  assert(of(70003) && of(70003).action === 'leave', `a worker of another lifecycle run (another run's, from this checkout) is left; got ${show(plan.processes)}`);
+  assert(!of(70004), `a holder whose start time differs from the lock's is gone, and its pid another process's; got ${show(plan.processes)}`);
   assert(plan.processes.filter((p) => p.pid === r.record.server.pid).length === 1, 'the server is in the plan once');
   await script().main(['down', '--run-dir', r.dir], r.w);
-  assert(r.w.kills.some(([p]) => p === 70001) && !r.w.kills.some(([p]) => p === 70002), `signals: ${show(r.w.kills)}`);
-  assert(r.w.stderrText.includes('70002'), 'the program left is named');
+  assert(r.w.kills.some(([p]) => p === 70001) && !r.w.kills.some(([p]) => [70002, 70003, 70004].includes(p)), `signals: ${show(r.w.kills)}`);
+  assert(r.w.stderrText.includes('70002') && r.w.stderrText.includes('70003'), 'the programs left are named');
 });
 
 test('RX5: a run.json copied into another folder deletes and stops nothing; something left running keeps the folder', async () => {
@@ -1029,9 +1192,131 @@ test('RX6: no run.json: nothing called, nothing deleted, exit 1; a second down a
   assert(await script().main(['down', '--name', 'never-made'], w3) === 1 && w3.calls.length === 0, 'down by a name never run');
 });
 
+test('RX7: a Docker that fails: an inspect error is no "gone" and a failed label search is no "none"; each is named, the folder kept, exit 1', async () => {
+  const cases = [
+    ['inspect', (args) => (args[0] === 'container' ? { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock' } : null)],
+    ['the label search', (args) => (args[0] === 'ps' && args.includes('-q') ? { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock' } : null)],
+  ];
+  for (const [what, fail] of cases) {
+    const r = await upWith();
+    r.w.stderrText = '';
+    const before = r.w.calls.length;
+    const saved = r.w.docker;
+    r.w.docker = (args) => fail(args) || saved(args);
+    const code = await script().main(['down', '--run-dir', r.dir], r.w);
+    assert(code === 1 && fs.existsSync(path.join(r.dir, 'run.json')), `${what}: exit 1, the folder kept; got ${code}`);
+    assert(/Cannot connect/.test(r.w.stderrText), `${what}: Docker's words are named; got ${show(r.w.stderrText)}`);
+    const rms = r.w.calls.slice(before).filter((c) => c[0] === 'rm').map((c) => c[2]);
+    if (what === 'inspect') assert(rms.length === 0, `${what}: nothing removed; got ${show(rms)}`);
+    else assert(show(rms.sort()) === show(r.record.containers.map((c) => c.id).sort()), `${what}: the recorded ones, inspected, are removed; got ${show(rms)}`);
+    const out = JSON.parse(r.w.stdoutText.split(NL).filter(Boolean).pop());
+    assert(out.folderDeleted === false && out.left.length > 0, `${what}: the output says what was left; got ${show(out)}`);
+  }
+});
+
+test('RX8: the server\'s pid with another start time than up recorded is a reused pid: left, named, no signal, exit 1', async () => {
+  const r = await upWith();
+  const pid = r.record.server.pid;
+  r.w.procs[pid].startTime = 'Thu Dec 10 09:00:00 2026';
+  const code = await script().main(['down', '--run-dir', r.dir], r.w);
+  assert(code === 1 && r.w.kills.length === 0 && /reused/.test(r.w.stderrText) && r.w.stderrText.includes(String(pid)), `got ${code} ${show(r.w.kills)} ${show(r.w.stderrText)}`);
+  r.w.stdoutText = '';
+  assert(await script().main(['status', '--run-dir', r.dir], r.w) === 0 && JSON.parse(r.w.stdoutText).server.ours === false, 'status: not ours');
+});
+
+test('RX9: before the kill the pid is checked again: a server that ignores the term and whose pid then runs another program gets no kill', async () => {
+  const r = await upWith({ ignoresTerm: true });
+  const pid = r.record.server.pid;
+  const kill = r.w.processes.kill;
+  r.w.processes.kill = (p, sig) => { kill(p, sig); if (sig === 'SIGTERM') r.w.procs[p] = { alive: true, command: 'vim notes.txt', startTime: 'Thu Dec 10 09:00:00 2026' }; };
+  await script().main(['down', '--run-dir', r.dir], r.w);
+  assert(show(r.w.kills) === show([[pid, 'SIGTERM']]), `the term alone; got ${show(r.w.kills)}`);
+  assert(r.w.procs[pid].alive, 'the other program runs on');
+  const { stopProcess } = part('server');
+  const w = world();
+  w.procs[5] = { alive: true, command: 'x' };
+  let asked = 0;
+  const how = await stopProcess(5, { processes: w.processes, clock: w, stillOurs: () => { asked++; return false; } });
+  assert(how === 'reused' && w.kills.length === 0 && asked === 1, `a pid that fails the check at once gets no signal; got ${how} ${show(w.kills)}`);
+});
+
+test('RX10: a run.json whose fields are not what up writes is refused with exit 1 by down and status, and touches nothing', async () => {
+  const someoneElses = `e${'0'.repeat(63)}`;
+  const base = (dir) => ({
+    runId: '1'.repeat(32), name: 'x', runDir: dir, checkout: ROOT, ports: { server: 17778, bolt: 17687, redis: 16379 },
+    containers: [], server: null, assistant: null, admins: [ADMIN.hex], owner: null,
+  });
+  const bad = [
+    ['a run id of "true"', (r) => ({ ...r, runId: 'true', containers: [{ role: 'neo4j', name: 'someone-elses', id: someoneElses }] })],
+    ['an empty run id', (r) => ({ ...r, runId: '' })],
+    ['no checkout', (r) => { const { checkout, ...rest } = r; return rest; }],
+    ['a relative checkout', (r) => ({ ...r, checkout: 'tapestry' })],
+    ['a relative runDir', (r) => ({ ...r, runDir: 'run' })],
+    ['a pid of 0', (r) => ({ ...r, server: { pid: 0, command: [] } })],
+    ['a pid of -1', (r) => ({ ...r, server: { pid: -1, command: [] } })],
+    ['a pid of 1', (r) => ({ ...r, server: { pid: 1, command: [] } })],
+    ['a pid as text', (r) => ({ ...r, server: { pid: '61000', command: [] } })],
+    ['a container id that is a name', (r) => ({ ...r, containers: [{ role: 'neo4j', name: 'n', id: 'someone-elses' }] })],
+    ['two ports', (r) => ({ ...r, ports: { server: 1, bolt: 2 } })],
+    ['an array', () => []],
+  ];
+  for (const [what, make] of bad) {
+    for (const cmd of ['down', 'status']) {
+      const dir = real(tmp('rfc-bad-'));
+      fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(make(base(dir))));
+      const w = world();
+      w.containers[someoneElses] = { name: 'someone-elses', label: '', running: true, removed: false };
+      w.procs[61000] = { alive: true, command: 'vim' };
+      const code = await script().main([cmd, '--run-dir', dir], w);
+      assert(code === 1, `${what}, ${cmd}: exit 1; got ${code} ${show(w.stderrText)}`);
+      assert(w.calls.length === 0 && w.kills.length === 0 && w.stdoutText === '', `${what}, ${cmd}: no call, no signal, no output; got ${show(w.calls)}`);
+      assert(/not one up wrote|not a JSON object/.test(w.stderrText) && /nothing was changed/.test(w.stderrText), `${what}, ${cmd}: said; got ${show(w.stderrText)}`);
+      assert(fs.existsSync(path.join(dir, 'run.json')), `${what}, ${cmd}: the folder stays`);
+    }
+  }
+  const dir = real(tmp('rfc-bad-'));
+  fs.writeFileSync(path.join(dir, 'run.json'), '{ not json');
+  const w = world();
+  assert(await script().main(['down', '--run-dir', dir], w) === 1 && w.calls.length === 0 && fs.existsSync(path.join(dir, 'run.json')), 'a run.json that is not JSON is refused, and kept');
+});
+
+test('RX11: carryOut deletes the folder only when its run.json names that folder and that run', async () => {
+  const { carryOut } = part('down');
+  const w = world();
+  for (const [what, onDisk] of [['another run', (dir) => ({ runDir: dir, runId: '2'.repeat(32) })], ['another folder', () => ({ runDir: '/elsewhere', runId: '1'.repeat(32) })], ['no run.json', null]]) {
+    const dir = real(tmp('rfc-carry-'));
+    if (onDisk) fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify(onDisk(dir)));
+    else fs.writeFileSync(path.join(dir, 'keep'), 'k');
+    const out = await carryOut({ runDir: dir, runId: '1'.repeat(32), processes: [], containers: [] }, { docker: w.docker, processes: w.processes, clock: w });
+    assert(out.folderDeleted === false && fs.existsSync(dir), `${what}: the folder stays`);
+  }
+  const dir = real(tmp('rfc-carry-'));
+  fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify({ runDir: dir, runId: '1'.repeat(32) }));
+  const out = await carryOut({ runDir: dir, runId: '1'.repeat(32), processes: [], containers: [] }, { docker: w.docker, processes: w.processes, clock: w });
+  assert(out.folderDeleted === true && !fs.existsSync(dir), 'its own run: deleted');
+});
+
+test('RX12: Docker answering from another daemon than up used, or not at all: down and status refuse and touch nothing', async () => {
+  const r = await upWith();
+  r.w.daemonId = 'stand-in-daemon-2';
+  for (const cmd of ['down', 'status']) {
+    const before = r.w.calls.length;
+    r.w.stderrText = '';
+    r.w.stdoutText = '';
+    const code = await script().main([cmd, '--run-dir', r.dir], r.w);
+    const calls = r.w.calls.slice(before);
+    assert(code === 1 && /another daemon/.test(r.w.stderrText) && show(calls) === show([['info', '--format', '{{.ID}}']]) && r.w.kills.length === 0, `${cmd}: refused after info alone; got ${code} ${show(calls)} ${show(r.w.stderrText)}`);
+  }
+  r.w.daemonId = 'stand-in-daemon-1';
+  const saved = r.w.docker;
+  r.w.docker = (args) => (args[0] === 'info' ? { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon' } : saved(args));
+  const code = await script().main(['down', '--run-dir', r.dir], r.w);
+  assert(code === 1 && fs.existsSync(path.join(r.dir, 'run.json')) && r.w.kills.length === 0, `no answer: refused, kept; got ${code}`);
+});
+
 // ── AC12: status ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('RT1: status names the run, the pid alive, both containers running, the keys; no secret; only inspect and ps; nothing changed', async () => {
+test('RT1: status names the run, the pid alive, both containers running, the keys; no secret; only info, inspect and ps; nothing changed', async () => {
   const r = await upWith({}, ['--owner', OWNER.hex]);
   const snap = () => filesUnder(r.dir).map((f) => [path.relative(r.dir, f), fs.statSync(f).mtimeMs, read(f)]);
   const before = snap();
@@ -1047,8 +1332,70 @@ test('RT1: status names the run, the pid alive, both containers running, the key
   const { password, session } = secretsOf(r.conf);
   assert(!r.w.stdoutText.includes(password) && !r.w.stdoutText.includes(session), 'no secret');
   const calls = r.w.calls.slice(nCalls);
-  assert(calls.length > 0 && calls.every((c) => c[0] === 'ps' || (c[0] === 'container' && c[1] === 'inspect')), `only inspect and ps; got ${show(calls)}`);
+  assert(calls.length > 0 && calls.every((c) => c[0] === 'ps' || c[0] === 'info' || (c[0] === 'container' && c[1] === 'inspect')), `only info, inspect and ps; got ${show(calls)}`);
   assert(show(snap()) === show(before), 'no file changed');
+});
+
+test('RT2: status says ours only for the run\'s own: a live pid of another program and a container with another label are not', async () => {
+  const r = await upWith();
+  r.w.procs[r.record.server.pid] = { alive: true, command: 'vim notes.txt', startTime: r.w.procs[r.record.server.pid].startTime };
+  r.w.containers[r.record.containers[0].id].label = 'f'.repeat(32);
+  r.w.containers[r.record.containers[1].id].label = '';
+  r.w.stdoutText = '';
+  assert(await script().main(['status', '--run-dir', r.dir], r.w) === 0, 'exit 0');
+  const o = JSON.parse(r.w.stdoutText);
+  assert(o.server.alive === true && o.server.ours === false, `the pid: alive, not ours; got ${show(o.server)}`);
+  assert(o.containers.length === 2 && o.containers.every((c) => c.running === true && c.ours === false), `the containers: not ours; got ${show(o.containers)}`);
+});
+
+// ── The world: what the script acts through on the machine ───────────────────────────────────────────────────────
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test('RW1: the world runs docker by its argument list, with no shell: each argument arrives whole and none is run', async () => {
+  const { docker } = part('world');
+  const bin = real(tmp('rfc-bin-'));
+  const marker = path.join(bin, 'marker');
+  fs.writeFileSync(path.join(bin, 'docker'), `#!/bin/sh${NL}printf '%s\\n' "$@"${NL}printf 'its stderr${NL}' >&2${NL}exit 3${NL}`, { mode: 0o755 });
+  const args = ['container', 'inspect', 'a b', `$(touch ${marker})`, `; touch ${marker}`, "it's", '*'];
+  const r = await withEnv({ PATH: `${bin}${path.delimiter}${process.env.PATH}` }, async () => docker(args));
+  assert(r.status === 3 && r.stderr.trim() === 'its stderr', `docker's status and stderr; got ${show(r)}`);
+  assert(show(r.stdout.split(NL).slice(0, -1)) === show(args), `each argument whole; got ${show(r.stdout)}`);
+  assert(!fs.existsSync(marker), 'no argument was run by a shell');
+  const none = await withEnv({ PATH: real(tmp('rfc-nobin-')) }, async () => docker(['ps']));
+  assert(none.status !== 0 && /could not be run/.test(none.stderr), `no docker on PATH is a failure, said; got ${show(none)}`);
+});
+
+test('RW2: the world\'s spawn appends the server\'s output to its log at mode 600, a log already there at 644 included', async () => {
+  const { spawnServer, processes } = part('world');
+  for (const already of [false, true]) {
+    const dir = real(tmp('rfc-spawn-'));
+    const log = path.join(dir, 'server.log');
+    if (already) { fs.writeFileSync(log, `before${NL}`); fs.chmodSync(log, 0o644); }
+    const { pid } = spawnServer({ command: process.execPath, args: ['-e', 'console.log("from the child")'], cwd: dir, env: { PATH: process.env.PATH }, detached: true, log });
+    assert(Number.isInteger(pid) && mode(log) === 0o600, `${already ? 'a log already there' : 'a new log'}: mode 600; got ${mode(log).toString(8)}`);
+    for (let i = 0; i < 100 && (processes.alive(pid) || !read(log).includes('from the child')); i++) await pause(50);
+    assert(read(log).endsWith(`from the child${NL}`) && read(log).startsWith(already ? 'before' : 'from'), `the output appended; got ${show(read(log))}`);
+  }
+});
+
+test('RW3: the world\'s process table reads a whole command line and a start time, and counts another user\'s pid as alive, which down leaves', async () => {
+  const { processes } = part('world');
+  const long = `${'x'.repeat(300)} with spaces ${'y'.repeat(300)}`;
+  const kid = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', long], { stdio: 'ignore' });
+  try {
+    let line = null;
+    for (let i = 0; i < 100; i++) { line = processes.commandLine(kid.pid); if (line && line.includes(long)) break; await pause(20); }
+    assert(line && line.includes(long) && line.includes(process.execPath), `the whole command line; got ${show(line && line.slice(0, 120))}`);
+    const t = processes.startTime(kid.pid);
+    assert(typeof t === 'string' && /\d{4}$/.test(t), `a start time from ps; got ${show(t)}`);
+    assert(processes.alive(kid.pid), 'a child of ours is alive');
+  } finally { kid.kill('SIGKILL'); }
+  assert(processes.alive(1) === true, 'pid 1, another user\'s, is alive');
+  assert(processes.commandLine(999999999) === null && processes.startTime(999999999) === null && processes.alive(999999999) === false, 'no such pid: dead, no line, no time');
+  const { planDown } = part('down');
+  const plan = planDown({ runDir: real(tmp('rfc-pid1-')), record: { checkout: ROOT, runId: '1'.repeat(32), server: { pid: 2, command: [] }, containers: [] }, docker: world().docker, processes: { ...processes, alive: (pid) => (pid === 2 ? processes.alive(1) : processes.alive(pid)), commandLine: (pid) => processes.commandLine(pid === 2 ? 1 : pid), startTime: () => null } });
+  assert(plan.processes[0].action === 'leave', `another user's live pid is left, never read as gone; got ${show(plan.processes)}`);
 });
 
 // ── AC13: the doc ──────────────────────────────────────────────────────────────────────────────────────────────────

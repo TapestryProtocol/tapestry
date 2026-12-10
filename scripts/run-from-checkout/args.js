@@ -99,4 +99,4 @@ function parseArgs(argv) {
 /** Which flag names each port, for a refusal. */
 const PORT_FLAGS = Object.freeze({ server: '--port', bolt: '--bolt-port', redis: '--redis-port' });
 
-module.exports = { parseArgs, publicKeyHex, UsageError, USAGE, FLAGS, DEFAULTS, PORT_FLAGS };
+module.exports = { parseArgs, publicKeyHex, UsageError, USAGE, FLAGS, DEFAULTS, PORT_FLAGS, NAME };

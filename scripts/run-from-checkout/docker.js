@@ -5,7 +5,8 @@
  * no shell, and a test's records the list.
  *
  * Every container is named from the fixed prefix and the run's name, and carries the label that holds the run's
- * random id. A container is removed only after an inspect shows that label with this run's id on it.
+ * random id. A container is removed only after an inspect shows that label with this run's id on it. inspect reads the
+ * labels as JSON, by their key, so a container with no label of ours reads as having none.
  */
 
 const PREFIX = 'tapestry-checkout-';
@@ -74,17 +75,37 @@ function runContainer(docker, args) {
   return id;
 }
 
-const INSPECT_FORMAT = `{{.Id}} {{index .Config.Labels "${LABEL}"}} {{.State.Running}}`;
+/** The id, the running state and the labels as JSON, last, so a label's spaces can't shift the other two. */
+const INSPECT_FORMAT = '{{.Id}} {{.State.Running}} {{json .Config.Labels}}';
 
-/** { id, runId, running } for a container, null when it no longer exists. Throws when docker doesn't answer. */
+/** { id, runId, running } for a container, null when it no longer exists; runId is null when it has no label of ours. Throws when docker doesn't answer, or answers what can't be read. */
 function inspect(docker, id) {
   const r = docker(['container', 'inspect', '--format', INSPECT_FORMAT, id]);
   if (r.status !== 0) {
     if (/no such (container|object)/i.test(String(r.stderr))) return null;
     throw failed('inspect', r);
   }
-  const [fullId, runId, running] = String(r.stdout).trim().split(/\s+/);
-  return { id: fullId, runId, running: running === 'true' };
+  const m = /^([0-9a-f]{12,64}) (true|false) (.*)$/s.exec(String(r.stdout).trim());
+  let labels;
+  try { labels = m ? JSON.parse(m[3]) : undefined; } catch { labels = undefined; }
+  if (!m || labels === undefined) throw new Error('docker inspect answered something the run can\'t read');
+  const runId = labels && typeof labels === 'object' && typeof labels[LABEL] === 'string' ? labels[LABEL] : null;
+  return { id: m[1], runId, running: m[2] === 'true' };
+}
+
+/** The id of the daemon docker answers from, or null when it gives none. Throws when docker doesn't answer. */
+function daemonId(docker) {
+  const r = docker(['info', '--format', '{{.ID}}']);
+  if (r.status !== 0) throw failed('info', r);
+  const id = String(r.stdout).trim().split('\n').pop().trim();
+  return /^[A-Za-z0-9:_.-]{1,200}$/.test(id) ? id : null;
+}
+
+/** A container's log: what it wrote to stdout, then to stderr. */
+function containerLogs(docker, id) {
+  const r = docker(['logs', id]);
+  if (r.status !== 0) throw failed('logs', r);
+  return `${r.stdout || ''}${r.stderr || ''}`;
 }
 
 /** The ids of the containers that carry this run's label. */
@@ -102,5 +123,5 @@ function removeContainer(docker, id) {
 
 module.exports = {
   PREFIX, LABEL, NEO4J_IMAGE, REDIS_IMAGE, NEO4J_MEMORY, containerNames, neo4jRunArgs, redisRunArgs,
-  containerExists, runContainer, inspect, idsByLabel, removeContainer,
+  INSPECT_FORMAT, containerExists, runContainer, inspect, daemonId, containerLogs, idsByLabel, removeContainer,
 };

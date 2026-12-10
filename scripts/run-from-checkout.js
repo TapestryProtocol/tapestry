@@ -13,24 +13,27 @@
  *
  * `up` makes the run folder and run.json, the secrets, the assistant's key and the conf, starts Neo4j and Redis in
  * containers of the run's own, sets the constraints and indexes, starts bin/control-panel.js from the checkout on
- * 127.0.0.1 with local trust off, waits for it, and prints one JSON object on stdout. Progress goes to stderr. A failed
- * or interrupted `up` stops what it started and keeps the folder, with its logs, for `down` to remove. `down` removes
- * what `up` made and only that; `status` says what is running and changes nothing.
+ * 127.0.0.1 with local trust off, waits until its port answers and its log says it listens there, and prints one JSON
+ * object on stdout. Progress goes to stderr. A failed or interrupted `up` keeps each container's log in logs/, stops
+ * what it started by the record in its memory, and keeps the folder for `down` to remove. `down` removes what `up` made
+ * and only that; `status` says what is running and changes nothing. Both refuse a run.json that isn't the caller's or
+ * isn't in the shapes `up` writes, and one written against another Docker daemon.
  *
  * This file parses, calls the parts under scripts/run-from-checkout/ and prints. main(argv, world) takes the things
  * the command acts through as `world` (scripts/run-from-checkout/world.js), so a test can hand it stand-ins.
  */
 
 const fs = require('fs');
+const path = require('path');
 const { parseArgs, UsageError, USAGE } = require('./run-from-checkout/args');
 const RF = require('./run-from-checkout/run-folder');
 const D = require('./run-from-checkout/docker');
 const { SETUP_SCRIPT, readStatements, applySchema } = require('./run-from-checkout/schema');
 const { makeAssistantKey } = require('./run-from-checkout/assistant-key');
 const C = require('./run-from-checkout/conf');
-const { serverSpawn, isOurServer, waitReady } = require('./run-from-checkout/server');
+const { serverSpawn, waitReady } = require('./run-from-checkout/server');
 const { portsProblem } = require('./run-from-checkout/ports');
-const { planDown, carryOut } = require('./run-from-checkout/down');
+const { planDown, carryOut, notOurs } = require('./run-from-checkout/down');
 
 const NEO4J_WAIT_MS = 180000;
 const REDIS_WAIT_MS = 60000;
@@ -61,7 +64,7 @@ async function up(opts, w) {
   const say = (s) => w.say(`run-from-checkout: ${s}\n`);
   const checkout = RF.resolvePath(w.checkout);
   const runDir = RF.runDirFor(opts, w.tmpdir);
-  const problem = RF.runDirProblem(runDir, checkout);
+  const problem = RF.runDirProblem(runDir, checkout, { uid: w.uid });
   if (problem) { say(`refused: ${problem}`); return 1; }
   const ports = { server: opts.port, bolt: opts.boltPort, redis: opts.redisPort };
   const portProblem = await portsProblem(ports, w.portFree);
@@ -72,7 +75,7 @@ async function up(opts, w) {
   const url = `http://127.0.0.1:${ports.server}`;
   const record = {
     runId: Buffer.from(w.random(16)).toString('hex'), name: opts.name, runDir, checkout, ports,
-    containers: [], server: null, assistant: null, admins: opts.admins, owner: opts.owner,
+    containers: [], server: null, assistant: null, admins: opts.admins, owner: opts.owner, dockerId: null,
   };
   const save = () => RF.writeRunJson(runDir, record);
   RF.makeRunDir(runDir);
@@ -81,6 +84,10 @@ async function up(opts, w) {
   const step = (what) => { if (w.interrupted()) throw interruptedError(); say(what); };
 
   try {
+    step('asking Docker which daemon answers');
+    record.dockerId = D.daemonId(w.docker);
+    save();
+
     step('checking that no container has the run\'s names');
     for (const n of Object.values(names)) {
       if (D.containerExists(w.docker, n)) {
@@ -90,7 +97,7 @@ async function up(opts, w) {
 
     step('making the secrets and the assistant\'s key');
     const secrets = C.makeSecrets(w.random);
-    for (const d of [L.data, L.logs, L.router, L.home]) RF.makePrivateDir(d);
+    for (const d of [L.data, L.logs, L.router, L.home, L.tmp]) RF.makePrivateDir(d);
     const assistant = await consoleToStderr(w.say, () => makeAssistantKey({
       keysDir: L.keys, random: w.random, ...(w.SecureKeyStorage ? { SecureKeyStorage: w.SecureKeyStorage } : {}),
     }));
@@ -123,7 +130,7 @@ async function up(opts, w) {
         alongside: (i) => {
           if (i % 5 !== 4) return;
           const c = D.inspect(w.docker, neo4jId);
-          if (!c || !c.running) throw new Error(`the Neo4j container stopped; its log: docker logs ${names.neo4j}`);
+          if (!c || !c.running) throw new Error(`the Neo4j container stopped; its log is kept in ${containerLogFile(L, 'neo4j')}`);
         },
       });
       step('waiting for Redis');
@@ -139,17 +146,20 @@ async function up(opts, w) {
     const env = C.serverEnv({ callerEnv: w.env, assignments, runDir, port: ports.server });
     const spec = serverSpawn({ execPath: w.execPath, checkout, runId: record.runId, env, layout: L });
     const { pid } = w.spawnServer(spec);
-    record.server = { pid, command: [spec.command, ...spec.args] };
+    record.server = { pid, command: [spec.command, ...spec.args], startTime: null };
+    save();
+    record.server.startTime = w.processes.startTime(pid);
     save();
 
     step(`waiting for the server at ${url} (up to two minutes; its log is ${L.serverLog})`);
-    await waitReady({ url, pid, processes: w.processes, httpReady: w.httpReady, clock: w, interrupted: w.interrupted });
+    await waitReady({ url, port: ports.server, log: L.serverLog, pid, processes: w.processes, httpReady: w.httpReady, clock: w, interrupted: w.interrupted });
 
     say(`ready at ${url}. Take it down with: node scripts/run-from-checkout.js down${opts.runDir ? ` --run-dir ${runDir}` : opts.name !== 'default' ? ` --name ${opts.name}` : ''}`);
     w.print(`${JSON.stringify({ name: opts.name, runDir, url, assistantPubkey: assistant.pubkey, admins: opts.admins, owner: opts.owner })}\n`);
     return 0;
   } catch (e) {
     say(e.interrupted ? 'interrupted; stopping what was started' : `failed: ${e.message}; stopping what was started`);
+    keepContainerLogs(record, L, w, say);
     try {
       // The record in memory is this run's, and as new as anything this run wrote. The run.json on disk is whatever the
       // folder holds now, which may be another run's.
@@ -164,12 +174,41 @@ async function up(opts, w) {
   }
 }
 
-/** The run.json of the folder `opts` names, checked to name that folder; or a refusal already said. */
+const containerLogFile = (L, role) => path.join(L.logs, `${role}.log`);
+
+/** Save the log of each container this run started into logs/<role>.log (mode 600), before the clean-up removes it. */
+function keepContainerLogs(record, L, w, say) {
+  for (const c of record.containers) {
+    if (!c.id) continue;
+    const file = containerLogFile(L, c.role);
+    try {
+      RF.writePrivate(file, D.containerLogs(w.docker, c.id));
+      say(`kept the ${c.role} container's log in ${file}`);
+    } catch (e) {
+      say(`the ${c.role} container's log was not kept: ${e.message}`);
+    }
+  }
+}
+
+/**
+ * The run.json of the folder `opts` names: the caller's, with the shapes up writes, naming that folder, and written
+ * against the Docker daemon that answers now. Otherwise a refusal is said and the record is null.
+ */
 function recordFor(opts, w, say, nothingMessage) {
   const runDir = RF.runDirFor(opts, w.tmpdir);
-  const record = RF.readRunJson(runDir);
-  if (!record) { say(`${nothingMessage} at ${runDir}: there is no run.json there`); return { runDir, record: null }; }
+  const loaded = RF.loadRunJson(runDir, { uid: w.uid });
+  if (loaded.none) { say(`${nothingMessage} at ${runDir}: there is no run.json there`); return { runDir, record: null }; }
+  if (loaded.problem) { say(`${loaded.problem}; nothing was changed`); return { runDir, record: null }; }
+  const { record } = loaded;
   if (record.runDir !== runDir) { say(`the run.json in ${runDir} names another folder, ${record.runDir}; nothing was changed`); return { runDir, record: null }; }
+  if (record.dockerId) {
+    let now;
+    try { now = D.daemonId(w.docker); } catch (e) { say(`${e.message}; nothing was changed`); return { runDir, record: null }; }
+    if (now !== record.dockerId) {
+      say(`docker now answers from another daemon than the one up used (${now || 'no id'}, not ${record.dockerId}); point docker back at that one (its context or DOCKER_HOST) and run this again. Nothing was changed`);
+      return { runDir, record: null };
+    }
+  }
   return { runDir, record };
 }
 
@@ -191,9 +230,11 @@ async function status(opts, w) {
   const { runDir, record } = recordFor(opts, w, say, 'found no run');
   if (!record) return 1;
   let server = null;
-  if (record.server && Number.isInteger(record.server.pid)) {
-    const alive = w.processes.alive(record.server.pid);
-    server = { pid: record.server.pid, alive, ours: alive && isOurServer(w.processes.commandLine(record.server.pid), { checkout: record.checkout, runId: record.runId }) };
+  if (record.server) {
+    const pid = record.server.pid;
+    const alive = w.processes.alive(pid);
+    const p = { pid, role: 'server', checkout: record.checkout, runId: record.runId, startTime: record.server.startTime === undefined ? null : record.server.startTime };
+    server = { pid, alive, ours: alive && notOurs(p, w.processes) === null };
   }
   const containers = [];
   const ids = (record.containers || []).map((c) => c.id).filter(Boolean);

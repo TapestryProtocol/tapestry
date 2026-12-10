@@ -10,7 +10,11 @@
  *   httpReady(url)        whether a GET of url answers at all
  *   portFree(port)        whether 127.0.0.1:port can be listened on now
  *   spawnServer(spec)     the server started detached, its output appended to spec.log (mode 600): { pid }
- *   processes             alive(pid), commandLine(pid) by `ps`, kill(pid, signal)
+ *   processes             alive(pid), where a pid of another user's (EPERM) is alive; commandLine(pid), the whole
+ *                         command line by `ps -ww -o command=`; startTime(pid) by `ps -o lstart=`; procStartTime(pid),
+ *                         the start time lifecycle's lock records (field 22 of /proc/<pid>/stat, null without /proc);
+ *                         kill(pid, signal)
+ *   uid                   the caller's user id, or null where the platform has none
  *   random, now, sleep, tmpdir, checkout, execPath, env, print (stdout), say (stderr), interrupted
  */
 
@@ -83,6 +87,18 @@ const processes = {
     const r = spawnSync('ps', ['-ww', '-p', String(pid), '-o', 'command='], { encoding: 'utf8', timeout: 10000 });
     return r.status === 0 ? r.stdout.trim() : null;
   },
+  startTime(pid) {
+    const r = spawnSync('ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 10000, env: { ...process.env, LC_ALL: 'C' } });
+    const t = r.status === 0 ? r.stdout.trim() : '';
+    return t === '' ? null : t;
+  },
+  procStartTime(pid) {
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const n = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]);
+      return Number.isFinite(n) ? n : null;
+    } catch { return null; }
+  },
   kill(pid, signal) { process.kill(pid, signal); },
 };
 
@@ -90,6 +106,7 @@ const processes = {
 function realWorld({ interruptedFlag = { set: false } } = {}) {
   return {
     docker, neo4j, tcpPing, httpReady, portFree, spawnServer, processes,
+    uid: typeof process.getuid === 'function' ? process.getuid() : null,
     random: (n) => crypto.randomBytes(n),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -103,4 +120,4 @@ function realWorld({ interruptedFlag = { set: false } } = {}) {
   };
 }
 
-module.exports = { realWorld };
+module.exports = { realWorld, docker, spawnServer, processes };

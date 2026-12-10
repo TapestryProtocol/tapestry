@@ -91,7 +91,7 @@ function parseConf(text) {
 /** The names the server gets beside PATH, LANG and the conf's (ADR 0071 Decision 6). */
 const RUN_SETTINGS = Object.freeze([
   'BRAINSTORM_CONF_PATH', 'BRAINSTORM_ROUTER_CONFIG_PATH', 'TAPESTRY_LMDB_LEGACY_PATH', 'BRAINSTORM_SECURE_STORAGE_ENV', 'HOME',
-  'CONTROL_PANEL_HOST', 'CONTROL_PANEL_PORT', 'TAPESTRY_LOCAL_TRUST', 'TAPESTRY_API_BASE', 'MEILI_URL',
+  'CONTROL_PANEL_HOST', 'CONTROL_PANEL_PORT', 'TAPESTRY_LOCAL_TRUST', 'TAPESTRY_API_BASE', 'MEILI_URL', 'TMPDIR',
 ]);
 
 /**
@@ -114,6 +114,7 @@ function serverEnv({ callerEnv, assignments, runDir, port }) {
     TAPESTRY_LOCAL_TRUST: 'off',
     TAPESTRY_API_BASE: `http://127.0.0.1:${port}`,
     MEILI_URL: `http://${NOWHERE}`,
+    TMPDIR: path.join(runDir, 'tmp'),
   });
   return env;
 }
