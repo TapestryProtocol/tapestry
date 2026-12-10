@@ -172,3 +172,47 @@ Findings 4 to 7 are four tests, one cut and one line. They can follow.
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once findings 1, 2 and 3 are closed as the Verdict lists them.
+
+## Fixes, by the builder
+
+Findings 1 to 7 are fixed, in `489539973` (the new and tightened tests, failing) and `98801b063` (the fixes, and ADR 0079's Measured section and Amendment 4). Finding 3 is answered with a section that says the caps are not measured yet, not with the measurements. Left 1 now has a test. Left 2 to 7 stand as the review wrote them.
+
+1. `onStep` throws the error the step threw, with the step at the front of its message, so a `Neo4jError` keeps its class, `code` and `retriable`. A throw that is no `Error`, or one whose message can't be set, becomes a new `Error` naming the step, with the old one as its `cause` and its `code`. Decision 6's sentence now says the same error is thrown. GB39 holds it on a `Neo4jError` with a deadlock's code and on a client error, both from `neo4j-driver-core`, and on a plain error with `EntityNotFound`'s code. GB40, in a new run (ROUND1), wraps the graph seam's `writeTransaction` to run the work again while the driver's own `isRetriableError` takes the error, as `session.executeWrite` does. A step that deadlocks once runs the whole batch again and it succeeds, each element once. A step that throws a client error answers 500, the step named, and runs once.
+2. GB41: `name: 5` on a `create-element` step and `from: ["<key>"]` on an `add-relationship` step, each second after a sound step, are refused `invalid-input` naming the input, with `step` and the single call's words. They run in CAPS, so GB23 holds that neither opened a statement.
+3. ADR 0079 has a Measured section: the caps are not measured yet, the three runs are named, and the caps are to be confirmed against a hosted instance before they are final. Open question 2 still waits on it.
+4. GB42: in ROUND1, `create-element` answers a key that is no key for a labelled step, and the next step's `from` refers to it. It is refused `invalid-input` naming `from`, with `step` and the single call's words, and nothing is written. GB7's preload wraps `checkInputs` and records whether each `writeStep` call's inputs are an object the checker answered; each is.
+5. `op`, `as`, a stray key and a reference's label are cut to 80 characters and an ellipsis, in the words and in `step`, and a refusal names at most five stray keys. The description says so. GB43 holds each, and an `op` that is no text.
+6. `stepRefusals(kinds)` takes the table, `KINDS` by default. GB44 gives it two made-up kinds with one code at 400 and 409 and it throws, naming the code and both statuses; at one status it merges them. In ROUND1, a labelled `create-element` step that answers no `element` gives 500, step 0 and its label named, nothing written.
+7. `checkSteps` fails a batch when a kind's loaded `access` isn't the batch's, naming the step and both. GB45, in a new run (ACCESS), sets `add-relationship`'s to `owner-only`: a batch with a link step answers 500 and writes nothing, and a batch of one element still runs.
+
+Left 1: GB46, in ROUND1, has `create-element` answer a change named `Bad Name`. The batch answers 500, the step named, with "kebab-case" in the words, and nothing is written. The test is in this story's suite, so `write-path.test.js` stays as it was (GB36).
+
+| Id | Mutation | Result |
+|---|---|---|
+| 8 | `writeStep`'s check of a change's name dropped | killed (GB46) |
+| 36 | pass 2 runs the step on inputs from before the checker | killed (GB7) |
+| 56 | pass 1 checks with the checker for text | killed (GB23) |
+| 57 | pass 2 checks with the checker for text | survived |
+| 64 | pass 2 lets a failed input check through | killed (GB42) |
+| 66 | two statuses for one step code not caught | killed (GB44) |
+| 68 | a labelled step that answers no key is no failure | killed (GB44) |
+| 69 | both passes check with the checker for text | killed (GB23, GB41) |
+| F1 | `onStep` makes a new plain error again | killed (GB39, GB40) |
+| F5 | the caller's text not cut | killed (GB43) |
+| F7 | the access check in `checkSteps` dropped | killed (GB45) |
+
+Mutant 57 can't be killed by a test: pass 2 sees only inputs pass 1 took as a JSON body, with each reference replaced by a key that is text, and the checker for text takes the same values unchanged. Each mutation ran alone against `batch.test.js`, and each file was put back with `git checkout` after its run.
+
+After the fixes, each of these suites ran alone with 0 failed and 0 skipped:
+
+| Suite | Passed |
+|---|---|
+| `graph/batch` | 46 |
+| `graph/batch-agent-through-cli` | 2 |
+| `write-path` | 13 |
+| `graph/create-element` | 41 |
+| `graph/add-relationship` | 13 |
+| `catalog-counts` | 15 |
+| `help-matches-answers` | 7 |
+
+`~/.tapestry/lmdb` doesn't exist after any run. `scripts/harness-lint.sh` finds one violation, L1: this review's verdict is final while the story is In Progress. It came with the review's commit, not with the fixes. Whoever moves the story on sets its status.
