@@ -312,7 +312,7 @@ ADR 0065 counted 1,010,046 database hits for its count over the same 202,000 ele
 
 ## Amendment 2 (2026-12-09, at review round 1): the round's fixes
 
-Review round 1 (`engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`) found that the account menu's Esc departs from Decision 5. The review named two fixes, and the Architect chose one. The owner ratifies this amendment with Amendment 1 at the gate after review round 2. Review round 1 named "the gate into round 2" for both, a gate that came before this amendment existed.
+Review round 1 (`engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`) found that the account menu's Esc departs from Decision 5. The review named two fixes, and the Architect chose one. The owner ratifies this amendment with Amendment 1 at the gate after review round 2. Review round 1 asked for both at the gate into round 2, and round 2 began with no ratification of either. Round 2's verdict waits on the owner's answer at that gate: a PASS stands once the owner ratifies both amendments there.
 
 1. **Esc puts focus back on the account button only from inside the menu, from the page body or from nowhere.** Decision 5 says Esc closes the open menu and puts focus back on the button, as `AppearanceControl`'s popover does. With Amendment 1 item 3, Decision 5's last paragraph now reads: "On every page that mounts `BrainstormUserMenu` the account button also gets `aria-expanded`, and Esc closes the open menu. Esc puts focus back on the button when focus sits inside the menu, on the page body or nowhere, and leaves focus where it is otherwise. Both are safe everywhere, so they take no prop."
 
@@ -323,7 +323,7 @@ The round's other findings change no decision:
 - The story's Deviations name two departures from the design guide that the review found unrecorded. While a sign-in is pending, the mounted `Button` draws the filled "Sign in" at half opacity, which Decision 7 leaves as the design system publishes it. A failed part shows its title and "Try again" alone, as the B34 rows draw it, where the guide's failure panel asks for two sentences more. Both go to the book's close for the product team.
 - The story's Evidence records the browser run's four missing items in Light and in Dark: the closed account button with no picture, the bars in the count cells, the focus outline and the one filled button.
 
-Review round 2 found three of the round's tests weaker than they claimed, and the fixes change no decision. U6 now focuses a button rendered beside the menu. U7 covers Esc from the page body and from nowhere. P37 holds the first page of the counts read that "Try again" sends, so its check that rows keep their counts runs before any page of that read answers.
+Review round 2 found two of the round's tests weaker than they claimed, and one case that no test covered. The fixes change no decision. U6 now focuses a button the test renders beside the menu. A new test, U7, covers Esc from the page body and from nowhere. P37 holds the first page of the counts read that "Try again" sends, so its check that rows keep their counts runs before any page of that read answers.
 
 ## Out of scope
 

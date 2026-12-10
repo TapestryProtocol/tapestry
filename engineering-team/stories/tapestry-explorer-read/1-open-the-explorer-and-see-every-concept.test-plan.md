@@ -398,7 +398,7 @@ Every failing test names the missing file, entry or line in its message. None fa
 
 ### Added at review rounds 1 and 2
 
-Review round 1 found five behaviors the build has and no test pins, and review round 2 found two more checks the round-1 tests left weak. Each new test passes on arrival, so the Tester checked each with a scratch edit that takes out what it guards. The Tester ran each edit on 2026-12-09 through the gate engine with `curl` and `docker` stubbed, against the suites the second column names, then undid it and compared the file byte for byte. Every edit failed its test.
+Review round 1 found five behaviors the build has and no test pins, and review round 2 found that P37 and U6 checked less than they claimed and that no test covered Esc from the page body or from nowhere. Each new test passes on arrival, so the Tester checked each with a scratch edit that takes out what it guards. The Tester ran each edit on 2026-12-09 through the gate engine with `curl` and `docker` stubbed, against the suites the third column names, then undid it and compared the file byte for byte. Every edit failed its test.
 
 ```
 Test  The scratch edit                                          Suites run       Failed

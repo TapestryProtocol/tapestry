@@ -13,7 +13,7 @@
  * react-router-dom, the contexts, SetupAlert and TopBarAlert. The fake window answers width media queries for its
  * width, and a fake DOM over the rendered tree records focus and attaches every ref in the harness's commit (jsxEnv's
  * onCommit: after each tree is built and before that render's effects, where React attaches refs, with React 19's ref
- * cleanups), so Esc and the focus return pass by any mechanism a browser would honour, an effect's use of a ref made in
+ * cleanups), so Esc and the focus return pass by any mechanism a browser would honor, an effect's use of a ref made in
  * the same render included. A fake node keeps its element when an element of another type is drawn or dropped before
  * it, or one of the same type before an element that carries an object ref, as React's slots do. Every expected
  * string is read from the words file
@@ -42,7 +42,8 @@
  *
  * ADDED AT REVIEW ROUNDS 1 AND 2 (ADR Amendment 2): U6 and U7 pin behavior the build already has, so they PASS on
  * arrival. U6 fails when the menu's Esc handler moves focus back from outside the menu, and U7 fails when it leaves
- * focus on the page body or on nothing, as a scratch edit that takes out each branch of the condition shows.
+ * focus on the page body or on nothing, as two scratch edits show: one drops the condition, and one takes out its
+ * page-body and nowhere branches.
  */
 
 const fs = require('fs');
