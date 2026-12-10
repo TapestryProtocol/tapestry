@@ -414,3 +414,18 @@ Writing the tests found these points this ADR left open. Each is settled here as
     - `running` is false when there is no `status.json`.
     - `not-running` is the problem only while the switch is on.
     - The record stays readable while off.
+
+## Amendment 2 (Review round 1, 2026-12-09; the owner's ruling): the seven round-1 findings
+
+Review round 1 (`engineering-team/reviews/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.md`) found two blocking and five non-blocking problems. The owner ruled on 2026-12-09 that all seven be fixed before the PR, with the recommended fix wherever there were two. The Lead recorded the fixes below; the owner ratifies them at the round-2 Review gate.
+
+1. **B1: the wrapper never starts node again at once after a clean exit.** After exit 0, `run.sh` naps one poll (`AUTO_ADOPT_POLL_SECONDS`) before it reads the switch again. A switch the wrapper reads as on and the engine reads as off, for example `sweepMinutes` 0, then starts node at most once a poll, not hundreds of times a second. An off and then an on still starts again within a poll or two. This replaces Decision 1's "one difference" sentence; OPERATIONS.md § 12.10 says the same. The engine's exit codes keep their meaning.
+2. **B2: a subscription closed before its EOSE is a problem, and sweeps don't wait for EOSE.**
+   - A close that comes before that subscription's EOSE, for any of `subscription.js`'s reasons (`connection refused`, `connection dropped`, `filter refused (CLOSED)`, `filter refused (NOTICE)`, `no pong`), sets `relay-unreachable`. Its words name the own relay and the reason. It clears at the next EOSE (Amendment 1.5).
+   - When such a close comes and no sweep is running or scheduled, a sweep is scheduled `min(RETRY_MINUTES, sweepMinutes)` later. `graph adopt`'s list reads use their own connection; if they fail too, that sweep records the 500 as Decision 9 says. So AC2's sweeps go on while the live subscription is refused.
+   - This amends Amendment 1.5 and Decision 4's "When one runs".
+3. **N1: an item refused on arrival doesn't mark the trigger as failing.** A 4xx answer to an arrival, other than `not-set-up`, goes into the record's `problems` only, as `crowded` does, and leaves `status.problem` alone. `not-set-up` and 500s are as before. Deviation 6's text is corrected to match.
+4. **N2: an adopted item keeps one line.** In `addResult`, an answer `skipped` `already-adopted` for an item whose newest line is `adopted` is a repeat of that line: its `lastTriedAt` and `tries` are updated, and no line is added. So a sweep never adds a line for an item already adopted and recorded. Decision 8's cap rationale is corrected: the record holds about one line per item the trigger acted on in the last 30 days, plus one per distinct repeated skip, so the 20,000-line cap is reached only when 20,000 or more items were acted on within 30 days.
+5. **N3: a sweep that makes no progress ends.** When a `list` answer's `next` equals the inputs just sent (the same `until` and `after`) and it answered no item, that header's part of the sweep ends with the problem `adopt-failed`, in words naming the header and the second. The sweep is then not covered, so the next is due `min(RETRY_MINUTES, sweepMinutes)` later (Amendment 1.8).
+6. **N4: Deviations 3, 4, 5, 6 and 8 are pinned by tests**, with the round-2 tests: the out-of-range `sweepMinutes` read as unreadable; the re-timed sweep after a new `sweepMinutes`; the thrown sweep and the failed Watchlist read ending as `adopt-failed`; the refused arrival (as 3 above); and the coalesced status write.
+7. **N5: OPERATIONS.md § 12.10 points to § 12.9's "Installing it locally" steps,** which install `auto-adopt` without a rebuild unchanged.
