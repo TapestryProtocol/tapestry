@@ -11,12 +11,14 @@
  * Stack-free. ui/src/pages/explorer/ConceptsTable.jsx is mounted alone, through test/helpers/jsxRender.js, with the
  * props story 1 gives it ({ onReadStatus }). The test stands in for:
  *   - react-router-dom's useSearchParams: the address's search, which a write changes and every write records with its
- *     options (plan, "The page suite's stand-ins");
+ *     options (plan, "The page suite's stand-ins"). With `nav.lag` set, a write waits until the test calls
+ *     `nav.flush(n)`, as the router applies each write in a transition and the page reads the address late (CT19);
  *   - the design system's Card and Button (ds/), as story 1's page suite stubs them;
  *   - fetch, which answers graph list-concepts by its query: placement=true, counts=true, or else the names read;
  *   - layout: after each render, each element that takes a ref gets a stand-in node whose scrollHeight is 20 px a line
  *     of 60 characters of its text, and whose clientHeight stops at three lines, so a description over 180 characters
- *     overflows its clamp (ADR Decision 6: the measure defaults to scrollHeight against clientHeight).
+ *     overflows its clamp (ADR Decision 6: the measure defaults to scrollHeight against clientHeight). Each node logs
+ *     where its scroll position is set and when it takes focus (LOG), for CT6, CT15 and CT19.
  * Every expected string comes from product-team/guides/tapestry-explorer-design-words.md, read at run time.
  *
  * What the plan fixes for this suite to read the page (plan, "Names this plan fixes"):
@@ -58,6 +60,16 @@
  *   CT16 a table with no rows: L16 and no total line; a click on a row does nothing
  *   CT17 the shape in CSS: the heading row sticky at the top of a box that scrolls both ways
  *   CT18 the wiring: ExplorerTable.jsx exists and ConceptsTable.jsx renders it and reads useSearchParams
+ *   CT19 the filter box keeps what is typed while the address follows late, and takes the address only when it changes
+ *        from outside
+ *
+ * Review round 1 added: CT4's "Show all" with aria-expanded, the 44 px space and the inset; CT6's scroll box back at
+ * its top after a page turns, and "Next" on the last page still focusable; CT9's other parts of the address kept;
+ * CT14 from page 2, with "Previous" checked; CT15's focus on the filter box after "Clear the filter"; and CT19. Before
+ * the fix round, CT4, CT6, CT9, CT14, CT15 and CT19 FAIL on those checks.
+ *
+ * Corrected at Implementation: CT8 filtered by "concept 00", which every one of the 40 rows holds; it filters by
+ * "concept 000", which nine hold.
  *
  * EXPECTED NOW (pre-implementation): every test but CT16 FAILS. Story 1's ConceptsTable.jsx shows four columns, reads
  * names and counts alone, and holds no choice, sort, filter, pager, triangle or address; ExplorerTable.jsx does not
@@ -236,8 +248,7 @@ function makeFetch(o) {
 function makeNav(search) {
   const nav = { params: new URLSearchParams(search), writes: [], version: 0, listeners: new Set() };
   nav.subscribe = (fn) => { nav.listeners.add(fn); return () => nav.listeners.delete(fn); };
-  nav.set = (next, options) => {
-    const v = typeof next === 'function' ? next(new URLSearchParams(nav.params)) : next;
+  const apply = (v, options) => {
     const p = new URLSearchParams(v);
     const before = nav.params.toString();
     if (p.toString() === before) return;
@@ -245,6 +256,17 @@ function makeNav(search) {
     nav.params = p;
     nav.version += 1;
     for (const fn of nav.listeners) fn();
+  };
+  // With lag set, a write waits in the queue; flush(n) applies the first n, or all, in order (CT19).
+  nav.lag = false;
+  nav.queue = [];
+  nav.set = (next, options) => {
+    const v = typeof next === 'function' ? next(new URLSearchParams(nav.params)) : next;
+    if (nav.lag) { nav.queue.push([new URLSearchParams(v).toString(), options]); return; }
+    apply(v, options);
+  };
+  nav.flush = (n = Infinity) => {
+    for (let i = 0; i < n && nav.queue.length; i++) apply(...nav.queue.shift());
   };
   return nav;
 }
@@ -274,16 +296,23 @@ function stubMap(h, ref, nav) {
     'pages/explorer/ds/Card': { __esModule: true, default: Card, Card },
   };
 }
+/** Where a stand-in node's scroll position was set, and which took focus: { el, top } and { el }. */
+const LOG = { scroll: [], focus: [] };
 /** After each render, a stand-in node for each element that takes a ref (see the header). */
 function attachRefs(tree) {
   for (const el of all(tree, (x) => x.props && x.props.ref)) {
     const t = text(el);
     const lines = Math.max(1, Math.ceil(t.length / 60));
+    let top = 0;
     const node = {
       scrollHeight: 20 * lines, clientHeight: 20 * Math.min(lines, 3), offsetHeight: 20 * Math.min(lines, 3), scrollWidth: 300, clientWidth: 300,
-      scrollTop: 0, scrollLeft: 0, value: el.props.value === undefined ? '' : String(el.props.value), style: {}, dataset: {},
+      get scrollTop() { return top; },
+      set scrollTop(v) { top = v; LOG.scroll.push({ el, top: v }); },
+      scrollLeft: 0, value: el.props.value === undefined ? '' : String(el.props.value), style: {}, dataset: {},
       classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-      focus() {}, blur() {}, select() {}, scrollIntoView() {}, scrollTo() {}, addEventListener() {}, removeEventListener() {},
+      focus() { LOG.focus.push({ el }); }, blur() {}, select() {}, scrollIntoView() {},
+      scrollTo(x, y) { const v = x && typeof x === 'object' ? x.top : y; top = v; LOG.scroll.push({ el, top: v }); },
+      addEventListener() {}, removeEventListener() {},
       contains: () => false, getAttribute: () => null, setAttribute() {}, removeAttribute() {},
       getBoundingClientRect: () => ({ top: 0, left: 0, right: 300, bottom: 20 * Math.min(lines, 3), width: 300, height: 20 * Math.min(lines, 3) }),
     };
@@ -601,13 +630,30 @@ test('CT4: a row with a description has a triangle named AN2 with aria-expanded;
     const dogCell = () => bodyRows(p.env.tree).find((x) => x.name === 'dog').cells[0];
     const showAll = buttonsIn(dogCell()).find((b) => accessibleName(b) === w.X70[0]);
     assert(showAll, `a description over three lines shows "${w.X70[0]}" (X70), measured by scrollHeight against clientHeight; dog's cell buttons ${show(buttonsIn(dogCell()).map(accessibleName))}`);
+    assert(showAll.props['aria-expanded'] === false || showAll.props['aria-expanded'] === 'false', `"${w.X70[0]}" says it is not expanded (aria-expanded false; review round 1, Non-blocking 8); got ${show(showAll.props['aria-expanded'])}`);
     await press(p, showAll, `"${w.X70[0]}"`);
-    assert(buttonsIn(dogCell()).some((b) => accessibleName(b) === w.X70[1]), `"${w.X70[0]}" then reads "${w.X70[1]}"; dog's cell buttons ${show(buttonsIn(dogCell()).map(accessibleName))}`);
+    const showLess = buttonsIn(dogCell()).find((b) => accessibleName(b) === w.X70[1]);
+    assert(showLess, `"${w.X70[0]}" then reads "${w.X70[1]}"; dog's cell buttons ${show(buttonsIn(dogCell()).map(accessibleName))}`);
+    assert(expanded(showLess), `"${w.X70[1]}" says it is expanded (aria-expanded true); got ${show(showLess.props['aria-expanded'])}`);
+    // Rule 7 of the Table card: a row with no description keeps a 44 px space in the triangle's place, and the first
+    // heading takes an inset, so the names and "Name" line up (review round 1, Non-blocking 5).
+    const emu = bodyRows(p.env.tree).find((x) => x.name === 'emu');
+    const spaces = all(emu.cells[0], (x) => isHidden(x) && String(x.props.className || '').split(' ').includes('explorer-triangle-space'));
+    assert(spaces.length === 1, `emu, with no description, keeps one hidden explorer-triangle-space in the triangle's place; got ${spaces.length}`);
+    const first = visibleAll(p.env.tree, isHeadCell)[0];
+    assert(String(first.props.className || '').split(' ').includes('explorer-inset'), `the first heading takes the class explorer-inset; got ${show(first.props.className)}`);
   });
   await withTable({ rows: [R('cat'), R('dog')] }, async (p) => {
     const cells = bodyRows(p.env.tree).map((r) => r.cells[0]);
     assert(cells.every((c) => buttonsIn(c).length === 0), 'a table where no row has a description has no triangle');
+    assert(cells.every((c) => all(c, (x) => String((x.props && x.props.className) || '').split(' ').includes('explorer-triangle-space')).length === 0), 'and no empty space in its place');
+    const first = visibleAll(p.env.tree, isHeadCell)[0];
+    assert(!String(first.props.className || '').split(' ').includes('explorer-inset'), `and no inset on the first heading; got ${show(first.props.className)}`);
   });
+  const css = fs.readFileSync(CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const ruleOf = (cls) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => new RegExp(`\\.${cls}(?![\\w-])`).test(m[1])).map((m) => m[2]).join(';');
+  assert(/(^|[;\s])width\s*:\s*var\(--control-h\)/.test(ruleOf('explorer-triangle-space')), `explorer.css gives .explorer-triangle-space the width var(--control-h), 44 px; got ${show(ruleOf('explorer-triangle-space'))}`);
+  assert(/padding-left\s*:/.test(ruleOf('explorer-inset')), `explorer.css gives .explorer-inset a left padding; got ${show(ruleOf('explorer-inset'))}`);
 });
 
 test('CT5: each heading holds its term then a sort button reading X78, named AN3; Name A to Z at open with aria-sort; the first press sorts A to Z or Low to high and the next reverses; ties keep name order; a nameless row and an unread value come last either way; Sits under sorts by its words', async () => {
@@ -661,14 +707,21 @@ test('CT6: the total line reads L20 for 25 rows or fewer, X72 for more, X75 on a
     assert(total(tree) === fill(w.X72, { a: 1, b: 25, n: 98 }) && names(tree).length === 25, `98 rows: 25 on a page and "1 to 25 of 98" (X72); got ${show(totalLines(tree))} over ${names(tree).length} rows`);
     const { prev, next } = pager(tree);
     assert(prev && next, `"${w.X71[0]}" and "${w.X71[1]}" stand under a table of more than 25 rows (X71)`);
+    LOG.scroll.length = 0;
     tree = await press(p, next, `"${w.X71[1]}"`);
     assert(total(tree) === fill(w.X72, { a: 26, b: 50, n: 98 }) && show(names(tree)) === show(rows98.slice(25, 50).map((r) => r.name)), `"${w.X71[1]}" shows rows 26 to 50; got ${show(totalLines(tree))}`);
+    const boxTop = LOG.scroll.filter((x) => all(x.el, (y) => y.type === 'table').length > 0);
+    assert(boxTop.length > 0 && boxTop[boxTop.length - 1].top === 0, `turning the page puts the box that holds the table back at its top (review round 1, Non-blocking 6); got ${show(LOG.scroll.map((x) => [x.el.type, x.el.props.className, x.top]))}`);
     tree = await press(p, pager(tree).prev, `"${w.X71[0]}"`);
     assert(total(tree) === fill(w.X72, { a: 1, b: 25, n: 98 }), `"${w.X71[0]}" goes back; got ${show(totalLines(tree))}`);
   });
   await withTable({ rows: many(26) }, async (p) => {
-    const tree = await press(p, pager(p.env.tree).next, `"${w.X71[1]}"`);
+    let tree = await press(p, pager(p.env.tree).next, `"${w.X71[1]}"`);
     assert(total(tree) === fill(w.X75, { n: 26 }), `the last page of one row reads "${fill(w.X75, { n: 26 })}" (X75); got ${show(totalLines(tree))}`);
+    const { next } = pager(tree);
+    assert(isDisabled(next) && next.props.disabled !== true && next.props.disabled !== '' && next.props.disabled !== 'true', `on the last page "${w.X71[1]}" is disabled with aria-disabled and stays focusable, so the press that reached the last page keeps its focus (review round 1, Non-blocking 11); got disabled ${show(next.props.disabled)}, aria-disabled ${show(next.props['aria-disabled'])}`);
+    if (typeof next.props.onClick === 'function') tree = await press(p, next, `"${w.X71[1]}" on the last page`);
+    assert(total(tree) === fill(w.X75, { n: 26 }), `a press on it opens no page; got ${show(totalLines(tree))}`);
   });
   await withTable({ rows: many(1001) }, async (p) => {
     const tree = p.env.tree;
@@ -772,6 +825,14 @@ test('CT9: the address carries filter, choice, sort, dir and page, written with 
     assert(pressed(choices(p.env.tree)[0]) && names(p.env.tree).length === 25, `a choice whose count is 0 opens All; got ${show(choices(p.env.tree).map((b) => b.props['aria-pressed']))}`);
     const last = p.nav.writes[p.nav.writes.length - 1];
     assert(last && last.search === '', `and writes the address back without it; got ${show(p.nav.writes)}`);
+  });
+  // A part of the address outside the table's view stays (review round 1, Non-blocking 11).
+  await withTable({ rows, search: 'tab=x&page=9' }, async (p) => {
+    let last = p.nav.writes[p.nav.writes.length - 1];
+    assert(last && last.search === 'tab=x&page=4', `a page past the end is written back with the other part kept; got ${show(p.nav.writes)}`);
+    const tree = await press(p, choices(p.env.tree)[2], 'the choice "Outside"');
+    last = p.nav.writes[p.nav.writes.length - 1];
+    assert(last && last.search === 'tab=x&choice=outside' && total(tree) === fill(w.X74, { a: 1, b: 25, m: 30, n: 90 }), `a choice keeps it too; got ${show(last && last.search)}`);
   });
 });
 
@@ -890,6 +951,30 @@ test('CT14: a sort pressed while its column\'s read runs keeps the rows shown un
     const bySets = rows.map((r, i) => [r.name, r.counts.sets, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
     assert(show(names(tree)) === show(bySets.slice(0, 25)) && total(tree) === fill(w.X72, { a: 1, b: 25, n: 30 }), `then the table sorts by Sets; got ${show(totalLines(tree))} and ${show(names(tree).slice(0, 5))}`);
   });
+  // From page 2 (review round 1, Blocking 2): the rows of page 2 stay, the total line names the rows the sort will
+  // show, and "Previous" and "Next" both stand disabled. Then the table opens page 1 of the new order.
+  const held2 = hold();
+  await withTable({ rows, counts: [held2] }, async (p) => {
+    let tree = await press(p, pager(p.env.tree).next, `"${w.X71[1]}"`);
+    const before = names(tree);
+    assert(show(before) === show(rows.slice(25).map((r) => r.name)), `page 2 shows rows 26 to 30; got ${show(before)}`);
+    tree = await press(p, heading(tree, w.X86[1]).button, 'the sort button of Sets, on page 2');
+    assert(show(names(tree)) === show(before), `the rows of page 2 stay while the sort waits (${ADR} Decision 4, "keeps the rows already shown"); got ${show(names(tree))}`);
+    assert(total(tree) === fill(w.X77, { a: 1, b: 25 }), `the total line reads "${fill(w.X77, { a: 1, b: 25 })}", the rows the sort will show; got ${show(totalLines(tree))}`);
+    const { prev, next } = pager(tree);
+    assert(prev && next && isDisabled(prev) && isDisabled(next), `"${w.X71[0]}" and "${w.X71[1]}" both stand disabled; got ${show([prev && [prev.props.disabled, prev.props['aria-disabled']], next && [next.props.disabled, next.props['aria-disabled']]])}`);
+    for (const [b, label] of [[prev, w.X71[0]], [next, w.X71[1]]]) {
+      if (typeof b.props.onClick === 'function') tree = await press(p, b, `"${label}" while the sort waits`);
+      assert(show(names(tree)) === show(before), `"${label}" does not respond while the sort waits; got ${show(names(tree))}`);
+    }
+    const page = p.nav.params.get('page');
+    assert(page === null, `the address names page 1 of the new order, and nothing writes page 2 back while the sort waits; got page=${show(page)} after ${show(p.nav.writes.map((x) => x.search))}`);
+    held2.release(answer(rows, 'counts'));
+    await calm(p);
+    tree = p.env.tree;
+    const bySets = rows.map((r, i) => [r.name, r.counts.sets, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
+    assert(show(names(tree)) === show(bySets.slice(0, 25)) && total(tree) === fill(w.X72, { a: 1, b: 25, n: 30 }), `then the table shows page 1 sorted by Sets; got ${show(totalLines(tree))} and ${show(names(tree).slice(0, 5))}`);
+  });
 });
 
 test('CT15: a filter that matches nothing reads X80 with "Clear the filter", which empties the box and keeps the choice; the filter row stays, and the foot is absent', async () => {
@@ -903,10 +988,58 @@ test('CT15: a filter that matches nothing reads X80 with "Clear the filter", whi
     assert(names(tree).length === 0 && totalLines(tree).length === 0 && !pager(tree).next, `no row, no total line and no pager: the foot is absent; got ${show(totalLines(tree))}`);
     assert(filterBox(tree) && choices(tree).length === 4, 'the filter row stays: the box and the choices');
     const clear = buttonsIn(tree).find((b) => accessibleName(b) === w.CLEAR);
+    LOG.focus.length = 0;
     tree = await press(p, clear, `"${w.CLEAR}"`);
     const box = filterBox(tree);
     assert(box && (box.props.value === '' || box.props.value === undefined), `"${w.CLEAR}" empties the box; got ${show(box && box.props.value)}`);
+    assert(LOG.focus.some((x) => x.el.type === 'input' && x.el.props.id === box.props.id), `"${w.CLEAR}" leaves the page, and focus goes to the filter box (review round 1, Non-blocking 11); focus went to ${show(LOG.focus.map((x) => [x.el.type, x.el.props.id]))}`);
     assert(pressed(choices(tree)[2]) && names(tree).length === rows.filter((r) => r.placement.reading === 'outside').length, `and keeps the choice Outside; got ${show(names(tree))}`);
+  });
+});
+
+test('CT19: the filter box keeps what is typed while the address follows late; a choice pressed meanwhile keeps the typed text; a text typed and deleted leaves no filter in the address; "Clear the filter" empties the box at once; an address changed from outside fills the box', async () => {
+  const w = W();
+  const rows = many(40);
+  const value = (p) => { const b = filterBox(p.env.tree); return b ? b.props.value : undefined; };
+  const filterIn = (p) => p.nav.params.get('filter') || '';
+  const flush = async (p, n) => { p.nav.flush(n); await calm(p); };
+  await withTable({ rows }, async (p) => {
+    p.nav.lag = true;
+    await type(p, filterBox(p.env.tree), 'c');
+    await type(p, filterBox(p.env.tree), 'co');
+    assert(value(p) === 'co' && filterIn(p) === '', `typed c, then co, before the address follows: the box reads "co"; got the box ${show(value(p))} over the address's filter ${show(filterIn(p))} (review round 1, Blocking 1)`);
+    await flush(p, 1);
+    assert(value(p) === 'co', `the address catches up to "c": the box still reads "co"; got ${show(value(p))}`);
+    await flush(p);
+    assert(value(p) === 'co' && filterIn(p) === 'co', `every write in: the box and the address read "co"; got ${show([value(p), filterIn(p)])}`);
+  });
+  await withTable({ rows }, async (p) => {
+    p.nav.lag = true;
+    await type(p, filterBox(p.env.tree), 'c');
+    await type(p, filterBox(p.env.tree), '');
+    await flush(p);
+    assert(value(p) === '' && filterIn(p) === '' && total(p.env.tree) === fill(w.X72, { a: 1, b: 25, n: 40 }), `typed c, then deleted it, before the address followed: no filter in the box, in the address or on the rows; got ${show([value(p), filterIn(p), totalLines(p.env.tree)])} after ${show(p.nav.writes.map((x) => x.search))}`);
+  });
+  await withTable({ rows }, async (p) => {
+    p.nav.lag = true;
+    await type(p, filterBox(p.env.tree), 'concept 001');
+    await press(p, choices(p.env.tree)[2], 'the choice "Outside", before the address follows');
+    await flush(p);
+    assert(filterIn(p) === 'concept 001' && p.nav.params.get('choice') === 'outside' && value(p) === 'concept 001', `a choice pressed while the address follows keeps the typed text: filter=concept 001 with choice=outside; got ${show(p.nav.params.toString())}, the box ${show(value(p))}`);
+  });
+  await withTable({ rows }, async (p) => {
+    await type(p, filterBox(p.env.tree), 'zzz');
+    p.nav.lag = true;
+    const clear = buttonsIn(p.env.tree).find((b) => accessibleName(b) === w.CLEAR);
+    await press(p, clear, `"${w.CLEAR}", before the address follows`);
+    assert(value(p) === '', `"${w.CLEAR}" empties the box at once; got ${show(value(p))}`);
+    await flush(p);
+    assert(value(p) === '' && filterIn(p) === '' && names(p.env.tree).length === 25, `then the address and the rows follow; got ${show([value(p), filterIn(p), names(p.env.tree).length])}`);
+    p.nav.lag = false;
+    p.nav.set(new URLSearchParams('filter=concept 002'), { replace: true });
+    await calm(p);
+    assert(value(p) === 'concept 002', `an address changed from outside (Back, or one opened by hand) fills the box; got ${show(value(p))}`);
+    assert(total(p.env.tree) === fill(w.X73, { m: 10, n: 40, things: 'concepts' }), `and filters the rows; got ${show(totalLines(p.env.tree))}`);
   });
 });
 

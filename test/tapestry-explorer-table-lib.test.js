@@ -18,14 +18,24 @@
  *   TL6      arrange: the sort, both directions, ties in the order given, rows with no value last either way
  *   TL7      totalLine: L20, X72, X73, X74, X75 and X77, and none for no rows or no match
  *   TL8      goToPage: a whole number from 1, the last page past the end, null for any other entry
+ *   TL9      openBox, typeInBox and boxFollows: the filter box's own text while the address follows it late, and a
+ *            change from outside (review round 1, Blocking 1)
+ *   TL10     heldView: the order and page a table keeps while its sorted column reads (review round 1, Blocking 2)
+ *   TL11     withView: the address with a view written in, every other part of it kept (review round 1, Non-blocking
+ *            11)
  *   TC1      explorerConcepts.js: mergePlacement, as mergeCounts merges counts
  *   TC2      choiceOf and choiceCounts: the four choices of X87 over the five readings
- *   TC3      sitsUnderParts and sitsUnderText: X88 to X92, a chain of one, two and three steps, bold names
+ *   TC3      sitsUnderParts and sitsUnderText: X88 to X92, a chain of one, two and three steps, bold names, a step
+ *            with no name in plain X84 (review round 1, Non-blocking 1)
  *   TW1      WORDS gains this story's ids, each as the words file holds it
  *   TW2      FILLS gains thing and things
  *   TW3      parts(template, values): the slots filled and the bold marks taken out as bold parts
  *
  * The suite reads every expected string from the words file and retypes none.
+ *
+ * Review round 1 added TL9 to TL11 and TC3's steps with no name. Before the fix round, TL9 to TL11 FAIL, because
+ * explorerTable.js exports none of the five functions. TC3 PASSES: the Implementer built a step with no name, and the
+ * case guards it.
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. TL1 to TL8 because src/lib/explorerTable.js does not exist;
  * TC1 to TC3 because explorerConcepts.js exports none of the five functions; TW1 to TW3 because explorerWords.js holds
@@ -364,6 +374,79 @@ test('TL8: goToPage takes a whole number from 1, gives the last page for a numbe
   assert(wrong.length === 0, `TL8: ${wrong.join('; ')} (${ADR} Decision 4, "Paging"; story: design call 88)`);
 });
 
+test('TL9: the filter box keeps its own text: typing adds to what it sent; the address catching up to any text it sent keeps the box as it is; the address naming a text it never sent replaces the box (review round 1, Blocking 1)', () => {
+  const { openBox, typeInBox, boxFollows } = tableModule('TL9', 'openBox', 'typeInBox', 'boxFollows');
+  const text = (b) => (b && typeof b === 'object' ? b.text : b);
+  const wrong = [];
+  const check = (what, box, want) => { if (text(box) !== want) wrong.push(`${what}: the box should read ${show(want)}, got ${show(text(box))}`); };
+  let b = openBox('abc');
+  check('opened on an address with filter=abc', b, 'abc');
+  b = boxFollows(b, 'abc');
+  check('the address still says abc', b, 'abc');
+  // Typing faster than the address follows: each write lands late, and the router may skip one in between.
+  b = typeInBox(openBox(''), 'c');
+  b = typeInBox(b, 'co');
+  b = typeInBox(b, 'con');
+  check('typed c, co, con, the address still empty', b, 'con');
+  b = boxFollows(b, 'c');
+  check('the address catches up to c', b, 'con');
+  b = boxFollows(b, 'con');
+  check('the address skips co and lands on con', b, 'con');
+  b = boxFollows(b, 'zeta');
+  check('then the address names zeta, which the box never sent (Back, or an address opened by hand)', b, 'zeta');
+  // A text typed and deleted: the box sent c, then the empty text.
+  b = typeInBox(openBox(''), 'c');
+  b = typeInBox(b, '');
+  b = boxFollows(b, 'c');
+  check('typed c then deleted it; the address catches up to c', b, '');
+  b = boxFollows(b, '');
+  check('and then to the empty text', b, '');
+  b = boxFollows(b, 'q');
+  check('every write in, the address names q', b, 'q');
+  // Once every write is in, a text the box sent earlier is a change from outside.
+  b = typeInBox(openBox(''), 'a');
+  b = typeInBox(b, 'ab');
+  b = boxFollows(b, 'ab');
+  b = boxFollows(b, 'a');
+  check('every write in at ab, the address names a again', b, 'a');
+  assert(wrong.length === 0, `TL9: ${wrong.join('; ')} (review round 1, Blocking 1: the box keeps the filter text in its own state and takes the address's only when it changes from outside)`);
+});
+
+test('TL10: heldView, while the sorted column reads, keeps the order and the page the table last showed; a filter or a choice changed since applies at once, on the page the view names', () => {
+  const { heldView } = tableModule('TL10', 'heldView');
+  const last = { filter: '', choice: 'all', sort: 'name', dir: 'asc', page: 3 };
+  const wrong = [];
+  const cases = [
+    ['a press on Sets from page 3', { ...last, sort: 'sets', dir: 'asc', page: 1 }, last],
+    ['a second press on the same column', { ...last, sort: 'sets', dir: 'desc', page: 1 }, last],
+    ['a filter typed while it waits', { ...last, filter: 'co', sort: 'sets', page: 1 }, { ...last, filter: 'co', page: 1 }],
+    ['a choice pressed while it waits', { ...last, choice: 'word', sort: 'sets', page: 1 }, { ...last, choice: 'word', page: 1 }],
+  ];
+  for (const [what, view, want] of cases) {
+    let got;
+    try { got = heldView(view, last); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `TL10: ${wrong.join('; ')} (${ADR} Decision 4: a press while the column reads "keeps the rows already shown"; review round 1, Blocking 2)`);
+});
+
+test('TL11: withView writes a view into an address and keeps every other part of it: the view\'s parts in the order filter, choice, sort, dir, page, after the others', () => {
+  const { withView } = tableModule('TL11', 'withView');
+  const wrong = [];
+  const cases = [
+    ['no other part', '', { ...VIEW, filter: 'co', page: 2 }, 'filter=co&page=2'],
+    ['another part kept', 'tab=elements', { ...VIEW, sort: 'sets', dir: 'desc' }, 'tab=elements&sort=sets&dir=desc'],
+    ['the old view replaced', 'filter=old&tab=x&page=4', { ...VIEW, choice: 'word' }, 'tab=x&choice=word'],
+    ['the default view', 'tab=x&sort=sets', VIEW, 'tab=x'],
+  ];
+  for (const [what, search, view, want] of cases) {
+    let got;
+    try { got = String(withView(new URLSearchParams(search), view, SPEC)); } catch (err) { wrong.push(`${what}: threw "${err.message}"`); continue; }
+    if (got !== want) wrong.push(`${what}: ${show(search)} with ${show(view)} should read ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `TL11: ${wrong.join('; ')} (review round 1, Non-blocking 11: the address write drops nothing outside the table's view)`);
+});
+
 // ── TC: explorerConcepts.js ───────────────────────────────────────────────────────────────────────────────────────
 
 const pl = (reading, ...names) => ({ reading, chain: names.map((name, i) => ({ tapestryKey: `step-${i}-${name}`, name })) });
@@ -408,7 +491,10 @@ test('TC3: sitsUnderParts gives a cell\'s words as parts, each concept\'s name b
   const head = x89.slice(0, x89.indexOf(', then '));
   const more = x89.slice(x89.indexOf(', then '));
   const outsideTail = x90.slice(x90.indexOf('**{concept}**') + '**{concept}**'.length);
-  const chainOf = (names) => names.map((n, i) => (i === 0 ? head : more).split('{concept}').join(n)).join('');
+  const chainOf = (names) => names.map((n, i) => {
+    const piece = i === 0 ? head : more;
+    return n === null ? piece.split('**{concept}**').join(WORDS.X84) : piece.split('{concept}').join(n);
+  }).join('');
   const cases = [
     ['the concept word', pl('is-word'), words('X88')[0]],
     ['one step to the word', pl('reaches-word', 'word'), chainOf(['word'])],
@@ -418,6 +504,9 @@ test('TC3: sitsUnderParts gives a cell\'s words as parts, each concept\'s name b
     ['two steps, outside', pl('outside', 'custom nip', 'written content'), chainOf(['custom nip', 'written content']) + outsideTail],
     ['no concept above', pl('under-none'), words('X91')[0]],
     ['no superset', pl('no-superset'), words('X92')[0]],
+    // A step with no name reads X84 in plain text where its name would stand (review round 1, Non-blocking 1).
+    ['a step with no name, reaching the word', pl('reaches-word', null, 'word'), chainOf([null, 'word'])],
+    ['a step with no name, outside', pl('outside', 'custom nip', null), chainOf(['custom nip', null]) + outsideTail],
   ];
   const example89 = quoted(cell('X89', 'Fill slots'))[0];
   const example90 = quoted(cell('X90', 'Fill slots'))[2];

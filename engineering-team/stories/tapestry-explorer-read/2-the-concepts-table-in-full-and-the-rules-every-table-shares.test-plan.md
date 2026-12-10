@@ -244,3 +244,54 @@ Overall: 134 passed, 73 failed across 14 suites
 ```
 
 Every failing test names the missing part in its message. No output line came from a stub.
+
+## Review round 1 additions
+
+Review round 1 found two bugs that every suite passed, and asked for tests of each, with a few smaller ones. The node suites do not run React: `test/helpers/jsxRender.js` applies an address write at once and runs no transition. So each bug gets a node test of the rule behind it, and a browser check of what a reader sees.
+
+**Names this round fixes.**
+
+- `src/lib/explorerTable.js` gains five functions:
+  - `openBox(filter)`, `typeInBox(box, text)` and `boxFollows(box, filter)` keep the filter box's own text. A box is `{ text, … }`. `boxFollows` takes the address's filter each time it changes. A filter the box sent and the address has not yet shown keeps the box as it is. A filter it never sent replaces the box's text.
+  - `heldView(view, last)` gives the view a table shows while its sorted column reads: the sort, the direction and the page of `last`, the view it last showed. A filter or a choice changed since applies at once, on the page `view` names.
+  - `withView(params, view, spec)` gives a `URLSearchParams`: every part of `params` outside the view, then the parts `viewParams` writes.
+- While the sort waits, X77's `{a}` and `{b}` name the rows the sort will show: page 1 of the new order.
+- On the last page, "Next" carries `aria-disabled` and no `disabled`, so it keeps the focus of the press that reached it. "Previous" on page 1 does the same.
+- In a table where any row has a description, a row with none holds a hidden `explorer-triangle-space`, and the first heading carries the class `explorer-inset`.
+- The page suite's stand-ins gain `nav.lag` and `nav.flush(n)`, a write that waits as a transition does, and `LOG`, which records where a node's scroll position is set and which node takes focus.
+
+| Finding | Tests | File | Level |
+|---|---|---|---|
+| Blocking 1: the filter box drops keystrokes and moves the caret | TL9; CT19 | as named | unit; page |
+| Blocking 2: a sort pressed while its column reads replaces the rows shown | TL10; CT14 from page 2, with "Previous" | as named | unit; page |
+| Blocking 3: the placement statements never ran on Neo4j | the throwaway Neo4j run below | ADR 0002, Measured | by hand |
+| Non-blocking 1: a chain step with no name | TC3's two new cases | `test/tapestry-explorer-table-lib.test.js` | unit |
+| Non-blocking 5: the 44 px space and the inset | CT4 | `test/tapestry-explorer-table.test.js` | page |
+| Non-blocking 6: the scroll position across pages | CT6 | as above | page |
+| Non-blocking 8: "Show all" with `aria-expanded` | CT4 | as above | page |
+| Non-blocking 11: the address keeps other parts | TL11; CT9 | as named | unit; page |
+| Non-blocking 11: focus after "Clear the filter" and after the last page's "Next" | CT15; CT6 | `test/tapestry-explorer-table.test.js` | page |
+
+Non-blocking 2, 3, 4, 7, 9, 10 and 12 change words, CSS or a comment, and need no test of their own. Non-blocking 11's other points, refs written during render and the clamp measured after paint, change no behavior a suite can see: the browser run checks them.
+
+**Browser checks this round adds** to the Manual checks above:
+
+- typing "concept 01" with no delay between keys, then reading the box and the address;
+- typing at 40 ms a key, then moving the caret after the first letter and typing two more;
+- a sort pressed on page 3 while the counts read is held, then the read released;
+- the scroll box at its top after "Next" from the bottom of a page;
+- focus after "Clear the filter", and after the "Next" that reaches the last page;
+- the heading terms against the body text, with descriptions and without.
+
+**The throwaway Neo4j run** takes the place of Blocking 3's missing proof. A Neo4j Community server of the version the stack runs, with its own data folder, on ports away from 7474, 7687 and 7688, holds a graph of the owner's instance's shape: 98 keyed concept headers, six of them with no superset, and the class-thread links between them. It runs both placement statements, and `graph list-concepts` with `placement` and `pov=everyone`, cold and warm, and checks the readings against `placementOf` over the same graph. The run removes the server and its data after it.
+
+**Verification, before the fix round.** On branch `claude/tapestry-explorer-read-2-d4c2b5` at `63dbb4702` with these tests on top, through the gate engine with `curl` and `docker` stubbed and every endpoint pointed at a dead port:
+
+```
+tapestry-explorer-table-lib 14 passed, 3 failed  TL9, TL10, TL11: explorerTable.js exports no openBox, heldView or
+                                                 withView. TC3's new cases pass: a guard
+tapestry-explorer-table    13 passed, 6 failed   CT4: "Show all" has no aria-expanded; CT6: the box keeps its
+                                                 scroll position; CT9: the write drops tab=x; CT14: page 2's rows
+                                                 give way to page 1's; CT15: focus goes nowhere; CT19: the box
+                                                 reads "" after typing "co"
+```
