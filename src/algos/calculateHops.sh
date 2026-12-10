@@ -6,6 +6,9 @@ set -o pipefail # Fail if any pipeline command fails
 # The resuls are stored in neo4j using the property: hops
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utility
 source /usr/local/lib/node_modules/brainstorm/src/utils/structuredLogging.sh
@@ -44,7 +47,7 @@ progressMetadata=$(jq -n \
         description: $description
     }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1"
+cypher-shell -a "$NEO4J_URI" "$CYPHER1"
 
 progressMetadata=$(jq -n \
     --arg phase "initialization" \
@@ -58,7 +61,7 @@ progressMetadata=$(jq -n \
         owner_pubkey: $owner_pubkey
     }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2"
+cypher-shell -a "$NEO4J_URI" "$CYPHER2"
 
 # Phase 2: Iterative hop calculation
 progressMetadata=$(jq -n \
@@ -71,7 +74,7 @@ progressMetadata=$(jq -n \
         description: $description
     }')
 emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3")
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER3")
 numUpdates="${cypherResults:11}"
 
 progressMetadata=$(jq -n \
@@ -92,7 +95,7 @@ emit_task_event "PROGRESS" "calculateOwnerHops" "system" "$progressMetadata"
 while [[ "$numUpdates" -gt 0 ]] && [[ "$numHops" -lt 12 ]];
 do
     ((numHops++))
-    cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3")
+    cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER3")
     numUpdates="${cypherResults:11}"
 
     echo "$(date): calculateHops iteration $numHops"

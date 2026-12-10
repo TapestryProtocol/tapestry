@@ -1,6 +1,9 @@
 #!/bin/bash
 
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 touch ${BRAINSTORM_LOG_DIR}/updateReportTypes.log
 chown brainstorm:brainstorm ${BRAINSTORM_LOG_DIR}/updateReportTypes.log
@@ -17,7 +20,7 @@ WITH DISTINCT r.report_type AS reportType_e34fT4hG
 RETURN reportType_e34fT4hG
 "
 
-cypherResults1=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+cypherResults1=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
 
 echo "$(date): Continuing updateReportTypes; cypherResults1: $cypherResults1"
 echo "$(date): Continuing updateReportTypes; cypherResults1: $cypherResults1" >> ${BRAINSTORM_LOG_DIR}/updateReportTypes.log

@@ -6,6 +6,9 @@
 CUSTOMER_NAME=${1:-"laeserin"}
 CONFIG_FILE="/etc/brainstorm.conf"
 source "$CONFIG_FILE"
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 echo "=== APOC STALL RECOVERY SCRIPT ==="
 echo "Customer: $CUSTOMER_NAME"
@@ -18,7 +21,7 @@ run_neo4j_query() {
     local description="$2"
     
     echo "--- $description ---"
-    timeout 30s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$query" 2>&1 || echo "Query timed out or failed"
+    timeout 30s cypher-shell -a "$NEO4J_URI" "$query" 2>&1 || echo "Query timed out or failed"
     echo ""
 }
 
@@ -27,7 +30,7 @@ echo "=== STEP 1: IDENTIFY AND KILL STALLED TRANSACTIONS ==="
 
 # Get list of long-running APOC transactions
 echo "Finding long-running APOC transactions..."
-STALLED_TXS=$(timeout 30s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "CALL dbms.listTransactions() YIELD transactionId, currentQuery, elapsedTimeMillis WHERE currentQuery CONTAINS 'apoc.periodic.iterate' AND elapsedTimeMillis > 300000 RETURN transactionId" --format plain 2>/dev/null | grep -v "transactionId" | grep -v "^$" || echo "")
+STALLED_TXS=$(timeout 30s cypher-shell -a "$NEO4J_URI" "CALL dbms.listTransactions() YIELD transactionId, currentQuery, elapsedTimeMillis WHERE currentQuery CONTAINS 'apoc.periodic.iterate' AND elapsedTimeMillis > 300000 RETURN transactionId" --format plain 2>/dev/null | grep -v "transactionId" | grep -v "^$" || echo "")
 
 if [ -n "$STALLED_TXS" ]; then
     echo "Found stalled APOC transactions:"
@@ -38,7 +41,7 @@ if [ -n "$STALLED_TXS" ]; then
     while IFS= read -r tx_id; do
         if [ -n "$tx_id" ] && [ "$tx_id" != "transactionId" ]; then
             echo "Killing transaction: $tx_id"
-            timeout 30s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "CALL dbms.killTransaction('$tx_id')" 2>&1 || echo "Failed to kill transaction $tx_id"
+            timeout 30s cypher-shell -a "$NEO4J_URI" "CALL dbms.killTransaction('$tx_id')" 2>&1 || echo "Failed to kill transaction $tx_id"
         fi
     done <<< "$STALLED_TXS"
 else
@@ -104,11 +107,11 @@ echo "=== STEP 6: INDEX OPTIMIZATION ==="
 echo "Checking/creating optimal indexes..."
 
 # Check if composite index exists
-INDEX_EXISTS=$(timeout 30s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "SHOW INDEXES YIELD name, labelsOrTypes, properties WHERE 'NostrUserWotMetricsCard' IN labelsOrTypes AND 'customer_id' IN properties AND 'observee_pubkey' IN properties RETURN count(*) as indexCount" --format plain 2>/dev/null | grep -v "indexCount" | grep -v "^$" | head -1 || echo "0")
+INDEX_EXISTS=$(timeout 30s cypher-shell -a "$NEO4J_URI" "SHOW INDEXES YIELD name, labelsOrTypes, properties WHERE 'NostrUserWotMetricsCard' IN labelsOrTypes AND 'customer_id' IN properties AND 'observee_pubkey' IN properties RETURN count(*) as indexCount" --format plain 2>/dev/null | grep -v "indexCount" | grep -v "^$" | head -1 || echo "0")
 
 if [ "$INDEX_EXISTS" = "0" ]; then
     echo "Creating composite index for better performance..."
-    timeout 60s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "CREATE INDEX NostrUserWotMetricsCard_customer_observee IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id, n.observee_pubkey)" 2>&1 || echo "Failed to create index"
+    timeout 60s cypher-shell -a "$NEO4J_URI" "CREATE INDEX NostrUserWotMetricsCard_customer_observee IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id, n.observee_pubkey)" 2>&1 || echo "Failed to create index"
 else
     echo "Composite index already exists"
 fi

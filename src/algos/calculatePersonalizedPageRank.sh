@@ -6,6 +6,9 @@ set -o pipefail # Fail if any pipeline command fails
 # Results are written to neo4j database and stored in each NostrUser node using the personalizedPageRank property
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY, BRAINSTORM_LOG_DIR, BRAINSTORM_MODULE_ALGOS_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -68,7 +71,7 @@ emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '
     "database": "neo4j"
 }'
 
-if cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1"; then
+if cypher-shell -a "$NEO4J_URI" "$CYPHER1"; then
     # Emit structured event for graph projection success
     emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '{
         "message": "Graph projection completed successfully",
@@ -113,7 +116,7 @@ emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '
     "database": "neo4j"
 }'
 
-if cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2"; then
+if cypher-shell -a "$NEO4J_URI" "$CYPHER2"; then
     # Emit structured event for PageRank calculation success
     emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '{
         "message": "Personalized PageRank calculation completed successfully",
@@ -153,7 +156,7 @@ emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '
     "database": "neo4j"
 }'
 
-if cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3"; then
+if cypher-shell -a "$NEO4J_URI" "$CYPHER3"; then
     # Emit structured event for graph cleanup success
     emit_task_event "PROGRESS" "calculateOwnerPageRank" "$BRAINSTORM_OWNER_PUBKEY" '{
         "message": "Graph cleanup completed successfully",

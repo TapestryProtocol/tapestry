@@ -27,6 +27,8 @@ else
   NEO4J_PASSWORD="neo4j"
   echo "Warning: /etc/brainstorm.conf not found, using default Neo4j password"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME NEO4J_PASSWORD
 
 # Load blacklist configuration
 if [ -f "$BLACKLIST_CONF" ]; then
@@ -107,38 +109,38 @@ echo "$(date): Continuing exportBlacklist ... finished defining cypher queries; 
 # Run the calculation queries
 echo "Calculating input values and blacklist status..."
 # Run each query in sequence
-CALCULATE_INPUTS_QUERY1_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY1" | tail -n 1)
+CALCULATE_INPUTS_QUERY1_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY1" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY1_OUTPUT: $CALCULATE_INPUTS_QUERY1_OUTPUT."
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY1_OUTPUT"
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY1_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  
 
-CALCULATE_INPUTS_QUERY2_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY2" | tail -n 1)
+CALCULATE_INPUTS_QUERY2_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY2" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY2_OUTPUT: $CALCULATE_INPUTS_QUERY2_OUTPUT."
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY2_OUTPUT"
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY2_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  
 
-CALCULATE_INPUTS_QUERY3_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY3" | tail -n 1)
+CALCULATE_INPUTS_QUERY3_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY3" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY3_OUTPUT: $CALCULATE_INPUTS_QUERY3_OUTPUT."
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY3_OUTPUT"
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY3_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  
 
-CALCULATE_INPUTS_QUERY4_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY4" | tail -n 1)
+CALCULATE_INPUTS_QUERY4_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY4" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY4_OUTPUT: $CALCULATE_INPUTS_QUERY4_OUTPUT."
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY4_OUTPUT"
 echo "$(date): Continuing exportBlacklist ... finished CALCULATE_INPUTS_QUERY4_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  
 
-BLACKLISTED_COUNT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY5" | tail -n 1)
+BLACKLISTED_COUNT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY5" | tail -n 1)
 
 echo "$(date): Continuing exportBlacklist ... Blacklisted $BLACKLISTED_COUNT users; about to get blacklisted pubkeys"
 echo "$(date): Continuing exportBlacklist ... Blacklisted $BLACKLISTED_COUNT users; about to get blacklisted pubkeys" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  
 
 # Get the blacklisted pubkeys
 echo "Retrieving blacklisted pubkeys..."
-BLACKLISTED_PUBKEYS=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$GET_BLACKLISTED_QUERY" | grep -v "pubkey" | grep -v "^$")
+BLACKLISTED_PUBKEYS=$(cypher-shell --format plain "$GET_BLACKLISTED_QUERY" | grep -v "pubkey" | grep -v "^$")
 
 echo "$(date): Continuing exportBlacklist ... finished getting blacklisted pubkeys; about to create blacklist.json"
 echo "$(date): Continuing exportBlacklist ... finished getting blacklisted pubkeys; about to create blacklist.json" >> ${BRAINSTORM_LOG_DIR}/exportBlacklist.log  

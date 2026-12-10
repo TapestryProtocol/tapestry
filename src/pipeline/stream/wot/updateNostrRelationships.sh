@@ -8,6 +8,9 @@
 # TODO: consider creating tmp csv file and process using APOC command rather than cypher commands temp file
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 path_to_queue="/var/lib/brainstorm/pipeline/stream/queue/"
 tmp_dir="/var/lib/brainstorm/pipeline/stream/queue_tmp"
@@ -51,7 +54,7 @@ for queue_file in "$@"; do
     MATCH (u:NostrUser {pubkey:'$pk_author'})-[r:$relationship_type]->(target:NostrUser)
     RETURN u.pubkey AS pk_author, target.pubkey AS pk_target
     "
-    cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER_GET_CURRENT" --format plain > "$current_relationships_file"
+    cypher-shell -a "$NEO4J_URI" "$CYPHER_GET_CURRENT" --format plain > "$current_relationships_file"
 
     # Process the output to create a clean JSON array
     if [ -s "$current_relationships_file" ]; then
@@ -146,7 +149,7 @@ done
 # Run the batch Cypher script in a single transaction
 if [ -s "$cypher_script" ]; then
     echo "Running batch Cypher script: $cypher_script"
-    cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" < "$cypher_script"
+    cypher-shell -a "$NEO4J_URI" < "$cypher_script"
     status=$?
     echo "Cypher transaction completed with status $status"
     if [ $status -eq 0 ]; then

@@ -12,6 +12,9 @@ CONFIG_FILE="/etc/brainstorm.conf"
 if [[ -f "$CONFIG_FILE" ]]; then
     source "$CONFIG_FILE"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME=neo4j
+export NEO4J_PASSWORD
 
 # Find project root and source structured logging utilities
 if [[ -z "$BRAINSTORM_MODULE_BASE_DIR" ]]; then
@@ -636,7 +639,7 @@ check_apoc_stalling_patterns() {
     fi
     
     # Check for long-running transactions that might indicate stalling
-    local long_transactions=$(cypher-shell -u neo4j -p "$NEO4J_PASSWORD" "CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis WHERE elapsedTimeMillis > 300000 RETURN count(*) as longRunning" 2>/dev/null | tail -1 | tr -d '\n' || echo "0")
+    local long_transactions=$(cypher-shell "CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis WHERE elapsedTimeMillis > 300000 RETURN count(*) as longRunning" 2>/dev/null | tail -1 | tr -d '\n' || echo "0")
     
     if [[ "$long_transactions" -gt 0 ]]; then
         emit_crash_alert "LONG_RUNNING_TRANSACTIONS" "warning" \

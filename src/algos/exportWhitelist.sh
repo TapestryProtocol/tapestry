@@ -3,6 +3,9 @@ set -e          # Exit immediately on command failure
 set -o pipefail # Fail if any pipeline command fails
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, STRFRY_PLUGINS_DATA
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 source /etc/whitelist.conf
 
 # Source structured logging utilities
@@ -82,7 +85,7 @@ emit_task_event "PROGRESS" "exportWhitelist" "$BRAINSTORM_OWNER_PUBKEY" '{
 
 echo "$CYPHER2" >> ${BRAINSTORM_LOG_DIR}/exportWhitelist.log
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2" | tail -n +2 > ${WHITELIST_OUTPUT_DIR}/whitelistQueryOutput.txt
+cypher-shell -a "$NEO4J_URI" "$CYPHER2" | tail -n +2 > ${WHITELIST_OUTPUT_DIR}/whitelistQueryOutput.txt
 
 # Emit structured event for Phase 2 completion and Phase 3 start
 emit_task_event "PROGRESS" "exportWhitelist" "$BRAINSTORM_OWNER_PUBKEY" '{
