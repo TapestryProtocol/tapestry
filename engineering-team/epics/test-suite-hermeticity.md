@@ -56,6 +56,11 @@ trustworthy, and it is the one that had degraded furthest.
    operation merge cleanly into a wrong total that every suite still passes. They take the counts
    from the catalog's own rows instead, and a check holds the stated counts to the rows and every
    registered operation to a row. A Refactor. Also numbered past #2.
+6. **describe-node-store-check-sees-the-run** — describe-node's DN13 and DN18 check for a store in the
+   home folder of the process running the suite, which isn't the home folder describe-node runs with.
+   So they fail on a machine that already holds `~/.tapestry/lmdb`, and on CI they can't see a store
+   the run makes. Ledger row `2026-12-09-describe-node-home-lmdb-absence-check`. A Bug. Also numbered
+   past #2.
 
 ## Out of scope (whole epic, unless a later story says otherwise)
 
