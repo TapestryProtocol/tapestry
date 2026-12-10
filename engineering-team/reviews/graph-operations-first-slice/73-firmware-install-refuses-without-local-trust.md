@@ -98,3 +98,16 @@ Nothing blocks the merge. With `TAPESTRY_LOCAL_TRUST=off` the owner and an admin
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done` and its criteria ticked. Left to the developer with the fixes; this review changed no file but itself.
+
+## Fixes
+
+1. **Finding 1, an install that fails.** FR6 has two more cases per registration with the setting unset. In one the stand-in `handleFirmwareInstall` throws a marked error, and the route throws that same error there and then. In the other it returns a promise that rejects with a marked error, and the route returns that same promise, which rejects with it. In both the response stand-in records no write and `console`'s `log`, `warn`, `error` and `info` are not called. Every hand-on case now takes the route's return value without `await` and counts console calls, in this process and in the child (`test/helpers/firmwareInstallRouteChild.js`). Commit `37bd23021`. Kills A32, A38, A39 and A40.
+2. **Finding 2, a registration outside `src/api`.** FR5 lists the files under `src/` and `bin/` whose code names `handleFirmwareInstall` and expects `src/firmware/install.js` and `src/api/firmware/installRoute.js` and no other. Commit `37bd23021`. Kills B09.
+3. **Finding 3, the description and the docs.** FR14 asks the 409's description for `local-trust-off`, `TAPESTRY_LOCAL_TRUST=off`, `lifecycle seed-firmware` and its sentence on who gets it ("Given to the owner or an admin, for every body, a dry run included."), the 409's schema for `success`, `code` and `error` with the examples `false` and `local-trust-off`, and the operation's description for the 409 given to the owner and an admin with `TAPESTRY_LOCAL_TRUST=off`, nothing installed and `lifecycle seed-firmware`. FR15 asks the CONFIGURATION row for "refuses the owner or an admin with a 409" and the DEVELOPMENT line for "refuses with a 409 and installs nothing", and each for no 4xx or 5xx status but 409. Commit `37bd23021`. Kills C05, C06, C08, D05, D06 and D09.
+4. **Finding 4, small things.** The story's criteria are ticked and its status is Done. Its new Follow-up section names the refusals under `src/operations/catalog/graph/` and the one in `src/api/concept/pullClassThread.js` that say "Install it first (POST /api/firmware/install)", which with local trust off now lead to the 409; they are left for a story of their own. Commit `ba1774437`. A41 is left as it was: `status(409)` called twice changes nothing a caller sees.
+
+The test plan's rows for FR5, FR6, FR14 and FR15 say what the suite now checks (commit `37bd23021`).
+
+**Mutations, rerun.** The review's 81 mutations, unchanged, on a fresh `git archive` of `37bd23021` in a scratch folder: 80 killed, 1 survived. The survivor is A41, for the reason above.
+
+**Gates.** The new suite 16 passed; `test/operations/lifecycle/seed-firmware.test.js` 40; story 70's suites `listen-host-and-local-trust` 23, `local-trust-agent-through-cli` 4, `close-unauth-write-surface` 14 and `external-cli` 53, each run alone with `TAPESTRY_LOCAL_TRUST` unset. `scripts/harness-lint.sh` clean, 0 violations. `node test/operations.test.js`, the whole of it, once: 2260 passed, 0 failed, 20 skipped. `~/.tapestry` doesn't exist after any run.
