@@ -1,6 +1,6 @@
 # ADR 0069: `lifecycle status` counts firmware concepts by the node at each address, from either install
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-10; open question 1 stays with the release story)
 **Date:** 2026-12-09
 **Reviewed:** 2026-12-09, review round 1 (PASS WITH FIXES), with its findings 1 to 3 folded into Decisions 3 and 4, Consequences and Amendment 1.
 **Amended:** 2026-12-09, Amendment 2: `withLetters` and the note count the `NostrEvent` label, which a letter export nostr signs doesn't add; open question 2 answered.
