@@ -149,6 +149,6 @@ The ADR's Measured section records the counts measurement that its Implementatio
 
 ## Linked artifacts
 
-- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; its Amendments 1, from Implementation, and 2, from review round 1, wait for the owner's ratification at the gate after review round 2), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
+- ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; Amendment 1 came at Implementation and Amendment 2 at review round 1, and both wait for the owner's ratification at the gate after review round 2), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: [1-open-the-explorer-and-see-every-concept.test-plan.md](./1-open-the-explorer-and-see-every-concept.test-plan.md) (approved 2026-12-09)
 - Review: `engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md` (round 1)
