@@ -15,6 +15,11 @@
  *   CE4 CHANGE declares graph adopt's item-adopted fields: item, author, concept, element, externalSource (strings), path
  *       (own-element or item), tolerated (a list) and reused (a boolean), so /docs describes them (story dlist-watchlist
  *       #4, review round 1; ADR dlist-watchlist/0004 Amendment 3, item 5)
+ *   CE5 ENTRY declares batch, { id, index }, optional, described; CHANGE_ENTRY with it (story
+ *       graph-operations-first-slice #79; ADR graph-operations-first-slice/0079 Decision 8, the owner's ruling 1)
+ *   CE6 entryOf answers batch only for a row that holds batchId, and no batch key otherwise
+ *   CE7 recordChange with no batch sends the statement and parameters it sent before; with one, batchId as text and
+ *       batchIndex as an integer, and answers batch; a batch of any other shape is thrown
  */
 
 const path = require('path');
@@ -70,6 +75,56 @@ test('CE4: CHANGE declares graph adopt\'s item-adopted fields: item, author, con
     assert(typeof p[f].description === 'string' && p[f].description.length > 0, `\`${f}\` has a description, which /docs shows (${why}); got ${show(p[f].description)}`);
   }
   assert(show(CHANGE.required) === show(['change']), `only change is required, as before; got ${show(CHANGE.required)}`);
+});
+
+test('CE5: ENTRY declares batch, { id, index }, optional and described; CHANGE_ENTRY carries it', () => {
+  const { ENTRY, CHANGE_ENTRY } = changes();
+  const b = (ENTRY.properties || {}).batch;
+  const why = 'ADR graph-operations-first-slice/0079 Decision 8, the owner\'s ruling 1';
+  assert(b && b.type === 'object', `ENTRY has no batch object yet (${why}); its fields: ${show(Object.keys(ENTRY.properties || {}))}`);
+  assert(show([...(b.required || [])].sort()) === show(['id', 'index']), `batch requires id and index; got ${show(b.required)}`);
+  assert(b.properties && b.properties.id && b.properties.id.type === 'string', `batch.id is text; got ${show(b.properties && b.properties.id)}`);
+  assert(b.properties.index && b.properties.index.type === 'integer' && b.properties.index.minimum === 0, `batch.index is a whole number from 0; got ${show(b.properties.index)}`);
+  for (const d of [b, b.properties.id, b.properties.index]) assert(typeof d.description === 'string' && d.description.length > 0, `described, for /docs; got ${show(d)}`);
+  assert(!ENTRY.required.includes('batch'), `batch is optional: an entry a single call records has none; required ${show(ENTRY.required)}`);
+  assert(show(ENTRY.required) === show(['id', 'at', 'by', 'operation', 'changes']), `the required fields are as they were; got ${show(ENTRY.required)}`);
+  assert(CHANGE_ENTRY.properties.batch === b, 'CHANGE_ENTRY carries the same batch');
+});
+
+test('CE6: entryOf answers batch only for a row that holds batchId', () => {
+  const { entryOf } = changes();
+  const row = { id: K(1), at: '2026-12-10T12:00:00.000Z', byRole: 'owner', byPubkey: 'a'.repeat(64), operation: 'graph create-element', changes: '[]' };
+  const plain = entryOf(row);
+  assert(!('batch' in plain), `a row with no batchId answers no batch key; got ${show(Object.keys(plain))}`);
+  assert(!('batch' in entryOf({ ...row, batchId: null, batchIndex: null })), 'nulls, as a read of a missing property gives, answer no batch key');
+  const one = entryOf({ ...row, batchId: K(9), batchIndex: 3 });
+  assert(show(one.batch) === show({ id: K(9), index: 3 }), `a row with batchId answers { id, index }; got ${show(one.batch)}`);
+});
+
+test('CE7: recordChange with no batch sends what it sent before; with one, batchId and an integer batchIndex, and answers batch', async () => {
+  const { recordChange } = changes();
+  const sent = [];
+  const tx = { run: async (cypher, params) => { sent.push({ cypher, params }); return { rows: [{ id: K(7) }] }; } };
+  const caller = { role: 'owner', pubkey: 'a'.repeat(64) };
+  const changesMade = [{ change: 'relationship-added', type: 'OWNS', from: K(1), to: K(2) }];
+  const at = '2026-12-10T12:00:00.000Z';
+  const single = await recordChange(tx, { at, caller, operation: 'graph add-relationship', changes: changesMade });
+  assert(!('batch' in single), `no batch key with none given; got ${show(Object.keys(single))}`);
+  assert(show(Object.keys(sent[0].params).sort()) === show(['at', 'changes', 'keys', 'operation', 'pubkey', 'role']), `the parameters are as before; got ${show(Object.keys(sent[0].params))}`);
+  assert(!/batch/i.test(sent[0].cypher), `the statement names no batch; got ${show(sent[0].cypher)}`);
+  const inBatch = await recordChange(tx, { at, caller, operation: 'graph add-relationship', changes: changesMade, batch: { id: K(9), index: 2 } });
+  assert(show(inBatch.batch) === show({ id: K(9), index: 2 }), `answers batch; got ${show(inBatch.batch)}`);
+  const p = sent[1].params;
+  assert(p.batchId === K(9), `batchId as text; got ${show(p.batchId)}`);
+  const neo4j = require(require.resolve('neo4j-driver', { paths: [ROOT] }));
+  assert(neo4j.isInt(p.batchIndex) && p.batchIndex.toNumber() === 2, `batchIndex goes as an integer: a JavaScript number would go as a float; got ${show(p.batchIndex)}`);
+  assert(/c\.batchId\s*=\s*\$batchId/.test(sent[1].cypher) && /c\.batchIndex\s*=\s*\$batchIndex/.test(sent[1].cypher), `the statement sets both; got ${show(sent[1].cypher)}`);
+  assert(sent[1].cypher.replace(/,\s*c\.batchId\s*=\s*\$batchId\s*,\s*c\.batchIndex\s*=\s*\$batchIndex/, '') === sent[0].cypher, 'otherwise the same statement');
+  for (const bad of [{ id: 5, index: 0 }, { id: K(9), index: -1 }, { id: K(9), index: 1.5 }, { id: '', index: 0 }, { id: K(9) }]) {
+    let threw = null;
+    try { await recordChange(tx, { at, caller, operation: 'graph add-relationship', changes: changesMade, batch: bad }); } catch (e) { threw = e; }
+    assert(threw, `a batch of ${show(bad)} is thrown`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

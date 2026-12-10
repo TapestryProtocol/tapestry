@@ -38,7 +38,8 @@
  *   GB15 a refused step's answer, held whole; GB16 every refusal a step can meet is the single call's, plus step
  *   GB17 the checker's refusals for a step; GB18 the batch lists every step code at the step's status
  *   GB19 steps-too-large; GB20 too-many-steps; GB21 bad-steps; GB22 the order; GB23 no statement before them
- *   GB24 each step's change entry is the single call's; GB25 by; GB26 at rises a millisecond a step; GB27 no new field
+ *   GB24 each step's change entry is the single call's; GB25 by; GB26 at rises a millisecond a step; GB27 batch is
+ *   the only new field
  *   GB28 the answer validates against the declared result
  *   GB29 repeated, nothing changes; GB30 one element named twice; GB31 a repeat with a field changed
  *   GB32 EntityNotFound once: one clean run; GB33 twice: failed; GB34 any other throw isn't tried again; GB35 the entry
@@ -49,6 +50,12 @@
  *   again; GB41 a step is checked as a JSON body; GB42 pass 2's check; GB43 the caller's text cut in a refusal;
  *   GB44 stepRefusals' two statuses and a labelled step that answers no key; GB45 a kind's access at run time;
  *   GB46 a step's change name is checked
+ * The owner's rulings (2026-12-10; ADR 0079, Decision 8 and the Owner's rulings section):
+ *   GB47 each entry a batch records holds batch: { id, index }, one id for the batch, the step's index, history alike
+ *   GB48 a step that recorded nothing leaves no entry, and the others' indexes are still their steps'
+ *   GB49 an entry a single call records holds no batch key, in the write's answer and in history
+ *   GB50 the stored entry holds batchId (text) and batchIndex (an integer), no nested map; a single's holds neither
+ *   GB51 a batch run again, after EntityNotFound or a transient error, makes a new id; only the last run's survives
  */
 
 const fs = require('fs');
@@ -59,6 +66,7 @@ const C = require('../../helpers/conceptGraph');
 const E = require('../../helpers/createElementGraph');
 const EG = require('../../helpers/enumerationGraph');
 const { writeState } = require('../../helpers/graphFake');
+const { isStoredInt } = require('../../helpers/pathCypherFake');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph batch');
@@ -216,6 +224,8 @@ function main() {
       batch('gb8-alone', [ar({ from: k.rover, to: k.lucky, type: 'ADMIRES' })]),
       batch('gb8', [ce({ concept: k.relationshipType, name: 'Admires', fields: { alias: 'ADMIRES' } }), ar({ from: k.rover, to: k.lucky, type: 'ADMIRES' })]),
       batch('gb25-admin', [ce({ concept: k.beagle, name: 'Admin Pup', fields: { description: 'the admin\'s' } }, 'pup'), ce({ concept: k.pet, name: 'Admin Ann', fields: { description: 'the admin\'s' } }, 'aa'), ar({ from: ref('aa'), to: ref('pup'), type: 'OWNS' })], 'admin'),
+      // GB48: a repeat of gb30's element first, so the step that records an entry is step 1.
+      batch('gb48', [ce({ concept: k.beagle, name: 'Twice', fields: { description: 'named twice' } }), ce({ concept: k.beagle, name: 'Index Pup', fields: { description: 'made second' } })]),
     ], {
       spy: true,
       cli: [
@@ -264,7 +274,11 @@ function singles() {
     const keyOf = (id) => { const x = a.req(id); assert(x.status === 200, `SINGLE's ${id} must succeed; got ${x.status} ${show(x.body).slice(0, 300)}`); return x.body.data.element.tapestryKey; };
     const pippin = keyOf('s-pippin');
     const ann = keyOf('s-ann');
-    const a2 = runOn(file, [single('s-owns', 'add-relationship', { from: ann, to: pippin, type: 'OWNS' })]);
+    const a2 = runOn(file, [
+      single('s-owns', 'add-relationship', { from: ann, to: pippin, type: 'OWNS' }),
+      // GB49: the single calls' entries as history answers them.
+      { id: 's-history', method: 'GET', url: '/api/tapestry/graph/history?limit=200', caller: 'owner' },
+    ]);
     return { a, a2, file, pippin, ann };
   })();
   return SINGLE;
@@ -442,9 +456,11 @@ globalThis.__opsRuns.writeSteps = calls;
 const ids = new WeakMap();
 let next = 1;
 const step = W.writeStep;
-W.writeStep = async function wrapped(tx, op, inputs, context, at) {
+W.writeStep = async function wrapped(tx, op, inputs, context, at, ...rest) {
   if (!ids.has(tx)) ids.set(tx, next++);
-  calls.push({ tx: ids.get(tx), group: op.group, name: op.name, loaded: findOperation(op.group, op.name) === op, checked: answered.has(inputs), inputs: JSON.parse(JSON.stringify(inputs)), at });
+  // GB51: the batch each call was given, if any; rest is passed on as it came.
+  const given = rest[0] && typeof rest[0] === 'object' ? JSON.parse(JSON.stringify(rest[0])) : null;
+  calls.push({ tx: ids.get(tx), group: op.group, name: op.name, loaded: findOperation(op.group, op.name) === op, checked: answered.has(inputs), inputs: JSON.parse(JSON.stringify(inputs)), at, batch: given });
   let t = tx;
   if (inputs && inputs.name === 'Entry Fails') {
     t = {
@@ -452,7 +468,7 @@ W.writeStep = async function wrapped(tx, op, inputs, context, at) {
       run: (c, p) => { if (/CREATE\\s*\\(\\w+:GraphChange/.test(String(c))) throw new Error('the change entry could not be written (the suite\\'s preload)'); return tx.run(c, p); },
     };
   }
-  return step.call(this, t, op, inputs, context, at);
+  return step.call(this, t, op, inputs, context, at, ...rest);
 };
 const CE = require(path.join(ROOT, 'src/operations/catalog/graph/create-element.js'));
 const ceApply = CE.apply;
@@ -510,6 +526,15 @@ async function retrying(work) {
   }
 }
 Object.defineProperty(seam, 'writeTransaction', { configurable: true, enumerable: true, get: () => retrying, set: (fn) => { inner = fn; } });
+// GB51: the batch each writeStep call was given, by the step's name.
+const W = require(path.join(ROOT, 'src/operations/write.js'));
+const writeStep = W.writeStep;
+const given = [];
+globalThis.__opsRuns.batchesGiven = given;
+W.writeStep = async function wrapped(tx, op, inputs, context, at, ...rest) {
+  given.push({ name: inputs && inputs.name, batch: rest[0] && typeof rest[0] === 'object' ? JSON.parse(JSON.stringify(rest[0])) : null });
+  return writeStep.call(this, tx, op, inputs, context, at, ...rest);
+};
 const CE = require(path.join(ROOT, 'src/operations/catalog/graph/create-element.js'));
 const ceApply = CE.apply;
 let deadlocked = false;
@@ -652,13 +677,15 @@ test('GB5: a step answers and writes what the single call does, but for keys, ad
   const alone = sa.req('s-solo').body.data;
   const bk = one.element.tapestryKey;
   const sk = alone.element.tapestryKey;
-  assert(same(scrubbed(one, { [bk]: 'new' }), scrubbed(alone, { [sk]: 'new' })), `create-element's data alike; batch ${show(one).slice(0, 500)} single ${show(alone).slice(0, 500)}`);
+  // The step's entry holds batch, which the single's lacks (GB27, GB47); the rest is alike.
+  const noBatch = (d) => (d && d.change ? { ...d, change: Object.fromEntries(Object.entries(d.change).filter(([f]) => f !== 'batch')) } : d);
+  assert(same(scrubbed(noBatch(one), { [bk]: 'new' }), scrubbed(alone, { [sk]: 'new' })), `create-element's data alike; batch ${show(one).slice(0, 500)} single ${show(alone).slice(0, 500)}`);
   const fb = footprint(S.readState(file), bk, new Set([bk]));
   const fs1 = footprint(S.readState(sfile), sk, new Set([sk]));
   assert(fb && same(fb, fs1), `the same node, tags and links; batch ${show(fb).slice(0, 600)} single ${show(fs1).slice(0, 600)}`);
   const l1 = link.steps[0].data;
   const l2 = sa.req('s-link').body.data;
-  assert(same(scrubbed(l1, {}), scrubbed(l2, {})), `add-relationship's data alike; batch ${show(l1)} single ${show(l2)}`);
+  assert(same(scrubbed(noBatch(l1), {}), scrubbed(l2, {})), `add-relationship's data alike; batch ${show(l1)} single ${show(l2)}`);
   const owns = (s) => S.relsOf(s, 'OWNS').filter((r) => r.from === l1.relationship.from && r.to === l1.relationship.to).length;
   assert(owns(S.readState(file)) === 1 && owns(S.readState(sfile)) === 1, 'one OWNS link from lucky to rover on each copy');
 });
@@ -950,18 +977,21 @@ test('GB26: with the clock held still, the entries\' at rise by one millisecond 
   assert(show(listed) === show([...ids].reverse()), `history lists them newest first: the last step's first; got ${show(listed)}, ids ${show(ids)}`);
 });
 
-test('GB27: no entry a step records holds a field the single call\'s entry lacks', async () => {
+test('GB27: an entry a step records holds the single call\'s fields and batch, and no other; stored, batchId and batchIndex', async () => {
   const d = await mainOk('gb9');
   const { a: sa, a2 } = await singles();
   const singlesOf = [sa.req('s-pippin'), sa.req('s-ann'), a2.req('s-owns')].map((x) => x.body.data.change);
   d.steps.forEach((s, i) => {
     const extra = Object.keys(s.data.change).filter((f) => !(f in singlesOf[i]));
-    assert(!extra.length, `step ${i}'s entry has no field of its own; got ${show(extra)}`);
+    assert(show(extra) === show(['batch']), `step ${i}'s entry has batch and no other field of its own (the owner's ruling 1); got ${show(extra)}`);
+    const missing = Object.keys(singlesOf[i]).filter((f) => !(f in s.data.change));
+    assert(!missing.length, `step ${i}'s entry lacks none of the single's fields; got ${show(missing)}`);
   });
   const { file } = await main();
   const { file: sfile } = await singles();
   const propsOf = (f, id) => Object.keys((S.readState(f).nodes.find((n) => n.props.tapestryKey === id) || { props: {} }).props).sort();
-  d.steps.forEach((s, i) => assert(show(propsOf(file, s.data.change.id)) === show(propsOf(sfile, singlesOf[i].id)), `the stored entry ${i} has the single's properties`));
+  d.steps.forEach((s, i) => assert(show(propsOf(file, s.data.change.id)) === show([...propsOf(sfile, singlesOf[i].id), 'batchId', 'batchIndex'].sort()),
+    `the stored entry ${i} has the single's properties, batchId and batchIndex; got ${show(propsOf(file, s.data.change.id))}`));
 });
 
 test('GB28: the answer validates against the declared result, and its parts add up', async () => {
@@ -1205,6 +1235,91 @@ test('GB46: a step whose apply answers a change name that isn\'t kebab-case fail
   assert(x.status === 500 && x.body.code === 'failed' && /step 1 \(create-element\)/.test(x.body.error) && /kebab-case/.test(x.body.error), `500 failed, the step named; got ${x.status} ${show(x.body)}`);
   const s = S.readState(file);
   assert(!named(s, 'Change A').length && !named(s, 'Bad Change').length, 'nothing written');
+});
+
+// ── the owner's rulings (2026-12-10) ──
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+test('GB47: each entry a batch records holds batch: { id, index }, one id for the whole batch and the step\'s index; history answers it alike', async () => {
+  const d = await mainOk('gb9');
+  const admin = await mainOk('gb25-admin');
+  const b = d.steps.map((s) => s.data.change.batch);
+  assert(b.every((x) => x && typeof x.id === 'string' && UUID.test(x.id)), `each step's entry holds batch with a UUID id; got ${show(b)}`);
+  assert(new Set(b.map((x) => x.id)).size === 1, `one id across the batch's entries; got ${show(b.map((x) => x.id))}`);
+  assert(show(b.map((x) => x.index)) === show([0, 1, 2]), `each index is its step's; got ${show(b.map((x) => x.index))}`);
+  assert(b.every((x) => same(Object.keys(x).sort(), ['id', 'index'])), `batch holds id and index and nothing else; got ${show(b)}`);
+  const other = admin.steps.map((s) => s.data.change.batch);
+  assert(other.every((x) => x && x.id === other[0].id) && other[0].id !== b[0].id, `another batch has an id of its own; got ${show(other)} beside ${show(b[0])}`);
+  const { after } = await main();
+  const entries = after.req('history').body.data.entries;
+  for (const s of [...d.steps, ...admin.steps]) {
+    const e = entries.find((x) => x.id === s.data.change.id);
+    assert(e && same(e.batch, s.data.change.batch), `history answers batch as the write did; history ${show(e && e.batch)}, step ${show(s.data.change.batch)}`);
+  }
+});
+
+test('GB48: a step that recorded nothing leaves no entry, and the steps that did keep their own index', async () => {
+  const d = await mainOk('gb48');
+  assert(d.steps[0].data.outcome === 'already-exists' && d.steps[0].data.change === null, `step 0 is a repeat and records nothing; got ${show(d.steps[0].data).slice(0, 300)}`);
+  const c = d.steps[1].data.change;
+  assert(d.steps[1].data.outcome === 'created' && c && c.batch && c.batch.index === 1 && UUID.test(c.batch.id), `step 1's entry says index 1; got ${show(c && c.batch)}`);
+  const twice = await mainOk('gb30');
+  assert(twice.steps[0].data.change.batch.index === 0 && twice.steps[1].data.change === null, `gb30: index 0, then no entry; got ${show(twice.steps.map((s) => s.data.change && s.data.change.batch))}`);
+});
+
+test('GB49: an entry a single call records holds no batch key, in the write\'s answer and in graph history', async () => {
+  const { a: sa, a2 } = await singles();
+  const singlesOf = [sa.req('s-pippin'), sa.req('s-ann'), sa.req('s-solo'), sa.req('s-link'), a2.req('s-owns')].map((x) => x.body.data.change);
+  assert(singlesOf.every((c) => c && !('batch' in c)), `no single's entry has a batch key; got ${show(singlesOf.map((c) => c && Object.keys(c)))}`);
+  const h = a2.req('s-history');
+  assert(h.status === 200, `history answers; got ${h.status} ${show(h.body).slice(0, 300)}`);
+  const listed = h.body.data.entries.filter((e) => singlesOf.some((c) => c.id === e.id));
+  assert(listed.length === singlesOf.length && listed.every((e) => !('batch' in e)), `history lists them with no batch key; got ${show(listed.map((e) => Object.keys(e)))}`);
+});
+
+test('GB50: the stored entry holds batchId as text and batchIndex as an integer, no nested map; a single\'s holds neither', async () => {
+  const d = await mainOk('gb9');
+  const { file } = await main();
+  const s = S.readState(file);
+  const plain = (v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || isStoredInt(v)
+    || (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean' || isStoredInt(x)));
+  d.steps.forEach((st, i) => {
+    const n = s.nodes.find((x) => x.props.tapestryKey === st.data.change.id);
+    assert(n, `entry ${i} is stored`);
+    assert(n.props.batchId === st.data.change.batch.id, `batchId is the batch's id; got ${show(n.props.batchId)}`);
+    assert(isStoredInt(n.props.batchIndex) && n.props.batchIndex.$int === String(i), `batchIndex is the integer ${i}, not a float; got ${show(n.props.batchIndex)}`);
+    assert(!('batch' in n.props), 'no batch property: Neo4j holds no nested map');
+    const bad = Object.entries(n.props).filter(([, v]) => !plain(v)).map(([k]) => k);
+    assert(!bad.length, `every property is a value Neo4j holds; got ${show(bad)}`);
+  });
+  const { a: sa, file: sfile } = await singles();
+  const one = S.readState(sfile).nodes.find((x) => x.props.tapestryKey === sa.req('s-pippin').body.data.change.id);
+  assert(one && !('batchId' in one.props) && !('batchIndex' in one.props), `a single's stored entry has neither; got ${show(one && Object.keys(one.props))}`);
+});
+
+test('GB51: a batch run again, after EntityNotFound or a transient error, makes a new id; only the last run\'s entries survive', async () => {
+  needBatch();
+  const check = (label, given, names, answer, file) => {
+    const first = given.filter((g) => g.name === names[0]);
+    assert(first.length === 2 && first.every((g) => g.batch && UUID.test(g.batch.id)), `${label}: ${names[0]} ran twice, each with a batch; got ${show(first)}`);
+    assert(first[0].batch.id !== first[1].batch.id, `${label}: the run again made a new id; got ${show(first.map((g) => g.batch.id))}`);
+    const runs = [first[0].batch.id, first[1].batch.id];
+    const all = given.filter((g) => names.includes(g.name));
+    assert(all.every((g) => runs.includes(g.batch.id)), `${label}: each call is one of the two runs'; got ${show(all)}`);
+    const ids = answer.steps.map((st) => st.data.change.batch.id);
+    assert(ids.every((id) => id === runs[1]), `${label}: the answer's entries hold the last run's id; got ${show(ids)}, runs ${show(runs)}`);
+    const stored = entryNodes(S.readState(file)).map((n) => n.props.batchId);
+    assert(!stored.includes(runs[0]) && stored.filter((id) => id === runs[1]).length === names.length, `${label}: only the last run's entries are stored; got ${show(stored.filter((id) => runs.includes(id)))}`);
+  };
+  const p = await patchRun();
+  const x = p.a.req('p32');
+  assert(x.status === 200, `p32 answers 200; got ${x.status}`);
+  check('EntityNotFound', (p.a.runs.writeSteps || []).map((c) => ({ name: c.inputs && c.inputs.name, batch: c.batch })), ['Once A', 'Once B', 'Vanish Once'], x.body.data, p.file);
+  const r = await round1Run();
+  const y = r.a.req('dl');
+  assert(y.status === 200, `dl answers 200; got ${y.status}`);
+  check('a deadlock', r.a.runs.batchesGiven || [], ['Deadlock A', 'Deadlock Once'], y.body.data, r.file);
 });
 
 // ── NI and ENUM ──
