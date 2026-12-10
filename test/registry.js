@@ -470,6 +470,16 @@ const suites = [
   // with a small cascade over ui/src/styles.css for the row's hover and focus. Stack-free.
   { file: 'owner-assistant-setup-ask-link.test.js' },
   { file: 'nip85-status-response.test.js' },
+  // tapestry-explorer-read #1 (ADR tapestry-explorer-read/0001): the Explorer's frame, refusal and Concepts table. The
+  // gate, words and table helpers as pure modules; the design system's tokens; the shared account menu's new props; the
+  // page, rendered in Node through test/helpers/jsxRender.js; and its wiring. The operation graph list-concepts has its
+  // own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-gate.test.js' },
+  { file: 'tapestry-explorer-lib.test.js' },
+  { file: 'tapestry-explorer-tokens.test.js' },
+  { file: 'tapestry-explorer-menu.test.js' },
+  { file: 'tapestry-explorer-page.test.js' },
+  { file: 'tapestry-explorer-wiring.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

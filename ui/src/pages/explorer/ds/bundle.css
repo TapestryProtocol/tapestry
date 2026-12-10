@@ -1,0 +1,392 @@
+/* Product stylesheet for the components: the sheets under tokens/ in styles.css order.
+   Left out: the Google Fonts import (tokens.css declares the font files) and the
+   --font-sans and --font-mono stacks (tokens.css declares the same stacks). */
+/* Colour system — brand guidelines v1 p5.
+   "Neutral tones create clarity; purple and cyan are reserved for moments of
+   trust, interaction and focus." The only brand gradient is Aurora Purple →
+   Aurora Cyan, never reversed. */
+:root {
+  /* ---- Canonical brand palette (p5) ---- */
+  --brand-primary: 114 55 255; /* @kind color */        /* Aurora Purple #7237FF */
+  --brand-primary-hover: 97 47 217; /* @kind color */   /* #612FD9 — supporting hover step */
+  --brand-accent: 19 210 229; /* @kind color */         /* Aurora Cyan #13D2E5 */
+  --brand-accent-hover: 40 126 137; /* @kind color */   /* #287E89 — supporting hover step */
+  --brand-deep: 43 23 79; /* @kind color */             /* #2B174F — dark tint of Aurora Purple */
+  --brand-link: 114 55 255; /* @kind color */           /* links = Aurora Purple */
+
+  --color-aurora-purple: #7237ff; /* @kind color */
+  --color-aurora-cyan: #13d2e5; /* @kind color */
+  --color-brainstorm-ink: #0a0e18; /* @kind color */
+  --color-balanced-white: #f2f3f0; /* @kind color */
+  --color-surface-blue: #151c2a; /* @kind color */
+  --color-deep-blue: #10213a; /* @kind color */
+  --gradient-aurora: linear-gradient(135deg, #7237ff 0%, #13d2e5 100%); /* @kind other */
+
+  /* ---- Brand neutral ramp (overrides Tailwind slate upstream) ---- */
+  --slate-50: #f2f3f0; /* @kind color */
+  --slate-100: #e8eae7; /* @kind color */
+  --slate-200: #d6d9db; /* @kind color */
+  --slate-300: #b5bac3; /* @kind color */
+  --slate-400: #9aa1ac; /* @kind color */
+  --slate-500: #8c929e; /* @kind color */
+  --slate-600: #6b7480; /* @kind color */
+  --slate-700: #555d69; /* @kind color */
+  --slate-800: #2b3442; /* @kind color */
+  --slate-900: #151c2a; /* @kind color */
+  --slate-950: #0a0e18; /* @kind color */
+
+  /* ---- Semantic surface / text tokens (HSL channels, light theme) ---- */
+  --background: 80 8% 95%; /* @kind color */
+  --foreground: 223 41% 7%; /* @kind color */
+  --border: 204 7% 85%; /* @kind color */
+  --input: 204 7% 85%; /* @kind color */
+  --ring: 258 100% 61%; /* @kind color */
+  --card: 0 0% 100%; /* @kind color */
+  --card-foreground: 223 41% 7%; /* @kind color */
+  --card-border: 204 7% 85%; /* @kind color */
+  --popover: 0 0% 100%; /* @kind color */
+  --popover-foreground: 223 41% 7%; /* @kind color */
+  --popover-border: 204 7% 85%; /* @kind color */
+  --primary: 258 100% 61%; /* @kind color */
+  --primary-foreground: 0 0% 100%; /* @kind color */
+  --secondary: 80 6% 94%; /* @kind color */
+  --secondary-foreground: 223 41% 7%; /* @kind color */
+  --muted: 80 6% 94%; /* @kind color */
+  --muted-foreground: 216 11% 45%; /* @kind color */
+  --accent: 258 100% 61%; /* @kind color */
+  --accent-foreground: 0 0% 100%; /* @kind color */
+  --destructive: 0 84% 60%; /* @kind color */
+  --destructive-foreground: 0 0% 100%; /* @kind color */
+  --sidebar: 0 0% 98%; /* @kind color */
+  --sidebar-foreground: 223 41% 7%; /* @kind color */
+  --sidebar-border: 204 7% 85%; /* @kind color */
+
+  /* ---- Ready-to-use aliases (colour(), not channels) ---- */
+  --surface-page: hsl(var(--background)); /* @kind color */
+  --surface-card: hsl(var(--card)); /* @kind color */
+  --surface-muted: hsl(var(--muted)); /* @kind color */
+  --text-body: hsl(var(--foreground)); /* @kind color */
+  --text-muted: hsl(var(--muted-foreground)); /* @kind color */
+  --text-link: rgb(var(--brand-link)); /* @kind color */
+  --border-hairline: hsl(var(--border)); /* @kind color */
+
+  /* ---- Chart ramp ---- */
+  --chart-1: 258 100% 61%; /* @kind color */
+  --chart-2: 160 84% 39%; /* @kind color */
+  --chart-3: 30 96% 55%; /* @kind color */
+  --chart-4: 280 87% 65%; /* @kind color */
+  --chart-5: 340 82% 52%; /* @kind color */
+
+  /* ---- Status dots ---- */
+  --status-online: rgb(34 197 94); /* @kind color */
+  --status-away: rgb(245 158 11); /* @kind color */
+  --status-busy: rgb(239 68 68); /* @kind color */
+  --status-offline: rgb(156 163 175); /* @kind color */
+
+  /* ---- Interaction wash (hover/active elevate) ---- */
+  --elevate-1: rgba(0,0,0,.03); /* @kind color */
+  --elevate-2: rgba(0,0,0,.08); /* @kind color */
+  --button-outline: rgba(0,0,0,.10); /* @kind color */
+  --badge-outline: rgba(0,0,0,.05); /* @kind color */
+}
+
+.dark {
+  /* Bright Aurora fills already pop on Ink — only the dark-toned accents
+     lighten for legibility (docs/design-system.md). */
+  --brand-deep: 185 165 255; /* @kind color */
+  --brand-link: 167 139 250; /* @kind color */
+
+  --background: 223 41% 7%; /* @kind color */
+  --foreground: 80 8% 95%; /* @kind color */
+  --border: 214 22% 21%; /* @kind color */
+  --input: 214 22% 21%; /* @kind color */
+  --card: 219 33% 12%; /* @kind color */
+  --card-foreground: 80 8% 95%; /* @kind color */
+  --card-border: 214 22% 21%; /* @kind color */
+  --popover: 223 41% 7%; /* @kind color */
+  --popover-foreground: 0 0% 98%; /* @kind color */
+  --popover-border: 214 22% 21%; /* @kind color */
+  --primary: 258 100% 61%; /* @kind color */
+  --primary-foreground: 0 0% 100%; /* @kind color */
+  --secondary: 214 22% 21%; /* @kind color */
+  --secondary-foreground: 0 0% 98%; /* @kind color */
+  --muted: 214 22% 21%; /* @kind color */
+  --muted-foreground: 240 5% 64.9%; /* @kind color */
+  --accent: 258 100% 61%; /* @kind color */
+  --accent-foreground: 0 0% 100%; /* @kind color */
+  --destructive: 0 62.8% 30.6%; /* @kind color */
+  --destructive-foreground: 0 0% 98%; /* @kind color */
+  --sidebar: 240 6% 10%; /* @kind color */
+  --sidebar-foreground: 240 5% 96%; /* @kind color */
+  --sidebar-border: 214 22% 21%; /* @kind color */
+
+  --elevate-1: rgba(255,255,255,.04); /* @kind color */
+  --elevate-2: rgba(255,255,255,.09); /* @kind color */
+  --button-outline: rgba(255,255,255,.10); /* @kind color */
+  --badge-outline: rgba(255,255,255,.05); /* @kind color */
+}
+
+/* Type — Figtree (interface + display) + IBM Plex Mono (technical/metadata).
+   Medium (500) is the DEFAULT body weight; hierarchy comes from scale,
+   emphasis from weight. Headings are tracking-tight. */
+:root {
+  --font-display: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; /* @kind font */
+  --font-brand: 'Figtree', -apple-system, BlinkMacSystemFont, sans-serif; /* @kind font */
+
+  --font-weight-body: 500; /* @kind font */
+  --font-weight-semibold: 600; /* @kind font */
+  --font-weight-bold: 700; /* @kind font */
+
+  --tracking-normal: -0.011em; /* @kind other */
+  --tracking-tight: -0.02em; /* @kind other */
+  --tracking-kicker: 0.2em; /* @kind other */
+  --tracking-kicker-wide: 0.25em; /* @kind other */
+
+  /* App heading scale (index.css @layer base; sm: values in parentheses) */
+  --text-h1: 1.5rem; /* @kind font */      /* 1.875rem ≥640px */
+  --text-h1-lh: 1.15; /* @kind other */
+  --text-h2: 1.25rem; /* @kind font */     /* 1.5rem */
+  --text-h2-lh: 1.2; /* @kind other */
+  --text-h3: 1.125rem; /* @kind font */    /* 1.25rem */
+  --text-h3-lh: 1.25; /* @kind other */
+  --text-h4: 1rem; /* @kind font */        /* 1.125rem */
+  --text-h4-lh: 1.35; /* @kind other */
+  --text-h5: 0.95rem; /* @kind font */
+  --text-h6: 0.875rem; /* @kind font */
+
+  /* Marketing/editorial display sizes actually used on hero pages */
+  --text-hero: 3.75rem; /* @kind font */   /* 60px — lg:text-6xl */
+  --text-hero-sm: 3rem; /* @kind font */   /* 48px — sm:text-5xl */
+  --text-hero-xs: 2.25rem; /* @kind font *//* 36px — text-4xl */
+  --text-hero-lh: 1.05; /* @kind other */
+
+  /* Body / UI sizes */
+  --text-lg: 1.125rem; /* @kind font */
+  --text-base: 1rem; /* @kind font */
+  --text-editorial: 0.9375rem; /* @kind font */ /* the 15px editorial body used on info pages */
+  --text-sm: 0.875rem; /* @kind font */
+  --text-13: 0.8125rem; /* @kind font */
+  --text-xs: 0.75rem; /* @kind font */
+  --text-11: 0.6875rem; /* @kind font */        /* kicker + metadata size */
+  --text-10: 0.625rem; /* @kind font */
+
+  /* Figtree character variants used app-wide */
+  --font-feature-settings: "cv02","cv03","cv04","cv11"; /* @kind font */
+}
+
+/* Spacing — 4px base unit (Tailwind scale as used upstream). */
+:root {
+  --spacing: 0.25rem; /* @kind spacing */
+  --space-0-5: 0.125rem; /* @kind spacing */
+  --space-1: 0.25rem; /* @kind spacing */
+  --space-1-5: 0.375rem; /* @kind spacing */
+  --space-2: 0.5rem; /* @kind spacing */
+  --space-2-5: 0.625rem; /* @kind spacing */
+  --space-3: 0.75rem; /* @kind spacing */
+  --space-4: 1rem; /* @kind spacing */
+  --space-5: 1.25rem; /* @kind spacing */
+  --space-6: 1.5rem; /* @kind spacing */
+  --space-8: 2rem; /* @kind spacing */
+  --space-10: 2.5rem; /* @kind spacing */
+  --space-12: 3rem; /* @kind spacing */
+  --space-16: 4rem; /* @kind spacing */
+
+  /* Container widths used by real screens */
+  --container-app: 80rem; /* @kind spacing */      /* max-w-7xl — app header / marketing sections */
+  --container-editorial: 64rem; /* @kind spacing *//* max-w-5xl — info page bands */
+  --container-prose: 48rem; /* @kind spacing */    /* max-w-3xl */
+  --container-form: 36rem; /* @kind spacing */     /* max-w-xl — onboarding column */
+
+  /* Card padding steps seen across the app */
+  --pad-card-sm: 1rem; /* @kind spacing */         /* p-4 dashboard modules */
+  --pad-card: 1.5rem; /* @kind spacing */          /* p-6 canonical Card */
+  --pad-card-lg: 2.5rem; /* @kind spacing */       /* p-10 editorial bands */
+}
+
+/* Corner radii. The app's odd primitives radii are deliberate (9/6/3px). */
+:root {
+  --radius: 0.75rem; /* @kind radius */        /* 12px — the base --radius token */
+  --radius-lg: 0.5625rem; /* @kind radius */   /* 9px  — Tailwind rounded-lg override (buttons) */
+  --radius-md: 0.375rem; /* @kind radius */    /* 6px  — inputs, selects */
+  --radius-sm: 0.1875rem; /* @kind radius */   /* 3px  — checkbox */
+  --radius-xl: 0.75rem; /* @kind radius */     /* 12px — dashboard module cards */
+  --radius-2xl: 1rem; /* @kind radius */       /* 16px — canonical Card, StatTile */
+  --radius-3xl: 1.5rem; /* @kind radius */     /* 24px — hero media frames */
+  --radius-full: 9999px; /* @kind radius */    /* pills: tabs, chips, badges, CTA buttons */
+}
+
+/* Shadows. Light mode carries elevation; dark mode mostly drops it
+   (`shadow-sm dark:shadow-none` on Card) and leans on borders instead. */
+:root {
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.03); /* @kind shadow */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05); /* @kind shadow */
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.08); /* @kind shadow */
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.08); /* @kind shadow */
+  --shadow-md: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.08); /* @kind shadow */
+  --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.08); /* @kind shadow */
+  --shadow-xl: 0 25px 50px -12px rgb(0 0 0 / 0.15); /* @kind shadow */
+  --shadow-2xl: 0 35px 60px -15px rgb(0 0 0 / 0.2); /* @kind shadow */
+
+  /* Brand-tinted elevation */
+  --shadow-cta: 0 4px 14px rgb(var(--brand-primary) / 0.25); /* @kind shadow */
+  --shadow-primary-lg: 0 10px 15px -3px rgb(var(--brand-primary) / 0.25); /* @kind shadow */
+  --shadow-accent-glow: 0 0 15px rgb(var(--brand-accent) / 0.07); /* @kind shadow */
+  --shadow-hero: 0 24px 70px -20px rgb(var(--brand-deep) / 0.45); /* @kind shadow */
+  --focus-ring-brand: 0 0 0 2px rgb(var(--brand-accent) / 0.55); /* @kind shadow */
+}
+
+.dark {
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.2); /* @kind shadow */
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3); /* @kind shadow */
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4); /* @kind shadow */
+  --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4); /* @kind shadow */
+  --shadow-md: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.4); /* @kind shadow */
+  --shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4); /* @kind shadow */
+  --shadow-xl: 0 25px 50px -12px rgb(0 0 0 / 0.5); /* @kind shadow */
+  --shadow-2xl: 0 35px 60px -15px rgb(0 0 0 / 0.6); /* @kind shadow */
+  --shadow-accent-glow: 0 0 15px rgb(var(--brand-accent) / 0.10); /* @kind shadow */
+}
+
+/* Motion. Short, eased, never bouncy. Everything below is honoured by
+   prefers-reduced-motion upstream — hover lifts and ambient loops stop. */
+:root {
+  --duration-fast: 150ms; /* @kind other */   /* dialog exit, colour swaps */
+  --duration-base: 180ms; /* @kind other */   /* interactive-lift */
+  --duration-enter: 200ms; /* @kind other */  /* dialog/overlay enter, accordion */
+  --duration-slow: 300ms; /* @kind other */   /* animate-in, indicator morph */
+  --duration-fade-up: 500ms; /* @kind other *//* section entrance */
+  --duration-crossfade: 700ms; /* @kind other */ /* hero video crossfade */
+  --ease-out: cubic-bezier(0, 0, 0.2, 1); /* @kind other */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* @kind other */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* @kind other */
+
+  --lift-hover: translateY(-2px); /* @kind other */
+  --lift-cta-hover: translateY(-2px); /* @kind other */
+  --press-scale: 0.98; /* @kind other */
+
+  /* Ambient loops (marketing surfaces only) */
+  --loop-aurora: 7s; /* @kind other */
+  --loop-float: 6s; /* @kind other */
+  --loop-soft-pulse: 3.5s; /* @kind other */
+  --loop-sheen: 4.5s; /* @kind other */
+}
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes aurora-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes soft-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes eq-bar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@keyframes attention-ring {
+  0% { box-shadow: 0 0 0 0 rgba(124,134,255,0); }
+  15% { box-shadow: 0 0 0 4px rgba(124,134,255,0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(124,134,255,0.12); }
+  100% { box-shadow: 0 0 0 0 rgba(124,134,255,0); }
+}
+
+/* Tone system — the one source of truth for tinted chip / badge / tile
+   surfaces ("Use colour to communicate, not decorate", p17). Each tone has a
+   tint, a readable label colour, a border, an icon colour and a solid dot, in
+   light and dark. Mirrors client/src/lib/tones.ts.
+   Semantic aliases: success→emerald, warning→amber, danger→red, info→sky,
+   neutral→slate. brand = Aurora Purple, accent = Aurora Cyan. */
+:root {
+  --tone-emerald-bg: #ecfdf5; /* @kind color */ --tone-emerald-text: #047857; /* @kind color */ --tone-emerald-border: #a7f3d0; /* @kind color */ --tone-emerald-icon: #059669; /* @kind color */ --tone-emerald-dot: #10b981; /* @kind color */
+  --tone-amber-bg: #fffbeb; /* @kind color */ --tone-amber-text: #b45309; /* @kind color */ --tone-amber-border: #fde68a; /* @kind color */ --tone-amber-icon: #d97706; /* @kind color */ --tone-amber-dot: #f59e0b; /* @kind color */
+  --tone-orange-bg: #fff7ed; /* @kind color */ --tone-orange-text: #c2410c; /* @kind color */ --tone-orange-border: #fed7aa; /* @kind color */ --tone-orange-icon: #ea580c; /* @kind color */ --tone-orange-dot: #f97316; /* @kind color */
+  --tone-red-bg: #fef2f2; /* @kind color */ --tone-red-text: #b91c1c; /* @kind color */ --tone-red-border: #fecaca; /* @kind color */ --tone-red-icon: #dc2626; /* @kind color */ --tone-red-dot: #ef4444; /* @kind color */
+  --tone-rose-bg: #fff1f2; /* @kind color */ --tone-rose-text: #be123c; /* @kind color */ --tone-rose-border: #fecdd3; /* @kind color */ --tone-rose-icon: #e11d48; /* @kind color */ --tone-rose-dot: #f43f5e; /* @kind color */
+  --tone-sky-bg: #f0f9ff; /* @kind color */ --tone-sky-text: #0369a1; /* @kind color */ --tone-sky-border: #bae6fd; /* @kind color */ --tone-sky-icon: #0284c7; /* @kind color */ --tone-sky-dot: #0ea5e9; /* @kind color */
+  --tone-blue-bg: #eff6ff; /* @kind color */ --tone-blue-text: #1d4ed8; /* @kind color */ --tone-blue-border: #bfdbfe; /* @kind color */ --tone-blue-icon: #2563eb; /* @kind color */ --tone-blue-dot: #3b82f6; /* @kind color */
+  --tone-indigo-bg: #eef2ff; /* @kind color */ --tone-indigo-text: #4338ca; /* @kind color */ --tone-indigo-border: #c7d2fe; /* @kind color */ --tone-indigo-icon: #4f46e5; /* @kind color */ --tone-indigo-dot: #6366f1; /* @kind color */
+  --tone-violet-bg: #f5f3ff; /* @kind color */ --tone-violet-text: #6d28d9; /* @kind color */ --tone-violet-border: #ddd6fe; /* @kind color */ --tone-violet-icon: #7c3aed; /* @kind color */ --tone-violet-dot: #8b5cf6; /* @kind color */
+  --tone-fuchsia-bg: #fdf4ff; /* @kind color */ --tone-fuchsia-text: #a21caf; /* @kind color */ --tone-fuchsia-border: #f5d0fe; /* @kind color */ --tone-fuchsia-icon: #c026d3; /* @kind color */ --tone-fuchsia-dot: #d946ef; /* @kind color */
+  --tone-teal-bg: #f0fdfa; /* @kind color */ --tone-teal-text: #0f766e; /* @kind color */ --tone-teal-border: #99f6e4; /* @kind color */ --tone-teal-icon: #0d9488; /* @kind color */ --tone-teal-dot: #14b8a6; /* @kind color */
+  --tone-slate-bg: #e8eae7; /* @kind color */ --tone-slate-text: #6b7480; /* @kind color */ --tone-slate-border: #d6d9db; /* @kind color */ --tone-slate-icon: #8c929e; /* @kind color */ --tone-slate-dot: #9aa1ac; /* @kind color */
+  --tone-brand-bg: #eef2ff; /* @kind color */ --tone-brand-text: #2b174f; /* @kind color */ --tone-brand-border: #c7d2fe; /* @kind color */ --tone-brand-icon: #7237ff; /* @kind color */ --tone-brand-dot: #7237ff; /* @kind color */
+  --tone-accent-bg: rgb(19 210 229 / 0.08); /* @kind color */ --tone-accent-text: #2b174f; /* @kind color */ --tone-accent-border: rgb(19 210 229 / 0.25); /* @kind color */ --tone-accent-icon: #13d2e5; /* @kind color */ --tone-accent-dot: #13d2e5; /* @kind color */
+}
+
+.dark {
+  --tone-emerald-bg: rgb(16 185 129 / 0.10); /* @kind color */ --tone-emerald-text: #6ee7b7; /* @kind color */ --tone-emerald-border: rgb(16 185 129 / 0.25); /* @kind color */ --tone-emerald-icon: #34d399; /* @kind color */
+  --tone-amber-bg: rgb(245 158 11 / 0.10); /* @kind color */ --tone-amber-text: #fcd34d; /* @kind color */ --tone-amber-border: rgb(245 158 11 / 0.25); /* @kind color */ --tone-amber-icon: #fbbf24; /* @kind color */
+  --tone-orange-bg: rgb(249 115 22 / 0.10); /* @kind color */ --tone-orange-text: #fdba74; /* @kind color */ --tone-orange-border: rgb(249 115 22 / 0.25); /* @kind color */ --tone-orange-icon: #fb923c; /* @kind color */
+  --tone-red-bg: rgb(239 68 68 / 0.10); /* @kind color */ --tone-red-text: #fca5a5; /* @kind color */ --tone-red-border: rgb(239 68 68 / 0.25); /* @kind color */ --tone-red-icon: #f87171; /* @kind color */
+  --tone-rose-bg: rgb(244 63 94 / 0.10); /* @kind color */ --tone-rose-text: #fda4af; /* @kind color */ --tone-rose-border: rgb(244 63 94 / 0.25); /* @kind color */ --tone-rose-icon: #fb7185; /* @kind color */
+  --tone-sky-bg: rgb(14 165 233 / 0.10); /* @kind color */ --tone-sky-text: #7dd3fc; /* @kind color */ --tone-sky-border: rgb(14 165 233 / 0.25); /* @kind color */ --tone-sky-icon: #38bdf8; /* @kind color */
+  --tone-blue-bg: rgb(59 130 246 / 0.10); /* @kind color */ --tone-blue-text: #93c5fd; /* @kind color */ --tone-blue-border: rgb(59 130 246 / 0.25); /* @kind color */ --tone-blue-icon: #60a5fa; /* @kind color */
+  --tone-indigo-bg: rgb(99 102 241 / 0.10); /* @kind color */ --tone-indigo-text: #a5b4fc; /* @kind color */ --tone-indigo-border: rgb(99 102 241 / 0.25); /* @kind color */ --tone-indigo-icon: #818cf8; /* @kind color */
+  --tone-violet-bg: rgb(139 92 246 / 0.10); /* @kind color */ --tone-violet-text: #c4b5fd; /* @kind color */ --tone-violet-border: rgb(139 92 246 / 0.25); /* @kind color */ --tone-violet-icon: #a78bfa; /* @kind color */
+  --tone-fuchsia-bg: rgb(217 70 239 / 0.10); /* @kind color */ --tone-fuchsia-text: #f0abfc; /* @kind color */ --tone-fuchsia-border: rgb(217 70 239 / 0.25); /* @kind color */ --tone-fuchsia-icon: #e879f9; /* @kind color */
+  --tone-teal-bg: rgb(20 184 166 / 0.10); /* @kind color */ --tone-teal-text: #5eead4; /* @kind color */ --tone-teal-border: rgb(20 184 166 / 0.25); /* @kind color */ --tone-teal-icon: #2dd4bf; /* @kind color */
+  --tone-slate-bg: #2b3442; /* @kind color */ --tone-slate-text: #b5bac3; /* @kind color */ --tone-slate-border: #555d69; /* @kind color */ --tone-slate-icon: #9aa1ac; /* @kind color */
+  --tone-brand-bg: rgb(99 102 241 / 0.10); /* @kind color */ --tone-brand-text: #a78bfa; /* @kind color */ --tone-brand-border: rgb(99 102 241 / 0.25); /* @kind color */ --tone-brand-icon: #a78bfa; /* @kind color */
+  --tone-accent-bg: rgb(19 210 229 / 0.14); /* @kind color */ --tone-accent-text: #a78bfa; /* @kind color */ --tone-accent-border: rgb(19 210 229 / 0.30); /* @kind color */
+}
+
+/* Trust tiers — the product's core data colour ramp
+   (client/src/services/trustThreshold.ts). The two highest tiers ARE the brand
+   accents; low/flagged keep their semantic hues; unverified is brand grey.
+   Every trust surface (coin, rings, chips, pips, composition bars) reads these. */
+:root {
+  --trust-highly-verified: #7237ff; /* @kind color */ /* Aurora Purple */
+  --trust-verified: #13d2e5; /* @kind color */        /* Aurora Cyan */
+  --trust-neutral: #665487; /* @kind color */         /* Muted Violet */
+  --trust-limited: #f59e0b; /* @kind color */         /* amber — semantic caution */
+  --trust-unverified: #8c929e; /* @kind color */      /* Neutral Grey */
+  --trust-flagged: #ef4444; /* @kind color */         /* red — semantic danger */
+
+  /* Tier band lower bounds (influence 0..1) and the default verified line. */
+  --trust-line-verified: 0.02; /* @kind other */
+  --trust-band-high: 0.50; /* @kind other */
+  --trust-band-medium-high: 0.20; /* @kind other */
+  --trust-band-medium: 0.07; /* @kind other */
+}
+
+/* Minimal element defaults so a bare consumer page inherits the brand.
+   Nothing component-specific lives here. */
+:root { color-scheme: light dark; }
+
+/* Border-box everywhere. Upstream gets this from Tailwind's preflight, so any
+   page built on this system needs it to match the source layout. */
+*, ::before, ::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--surface-page);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-body);
+  font-feature-settings: var(--font-feature-settings);
+  letter-spacing: var(--tracking-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-wrap: pretty;
+}
+
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); letter-spacing: var(--tracking-tight); margin: 0; }
+h1 { font-size: var(--text-h1); line-height: var(--text-h1-lh); }
+h2 { font-size: var(--text-h2); line-height: var(--text-h2-lh); }
+h3 { font-size: var(--text-h3); line-height: var(--text-h3-lh); }
+h4 { font-size: var(--text-h4); line-height: var(--text-h4-lh); }
+h5 { font-size: var(--text-h5); }
+h6 { font-size: var(--text-h6); }
+
+code, kbd, pre, samp { font-family: var(--font-mono); }
+
+a { color: var(--text-link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+::selection { background: rgb(var(--brand-primary) / 0.3); }
+
+/* Canonical brand focus ring — one Aurora Cyan ring everywhere. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-brand);
+}
+
+/* The one sanctioned gradient treatment: Aurora Purple → Aurora Cyan text. */
+.gradient-text {
+  background: var(--gradient-aurora);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

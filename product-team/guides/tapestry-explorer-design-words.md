@@ -1,0 +1,1176 @@
+# Design Guide: Tapestry Explorer · the words
+
+**Slug:** tapestry-explorer
+**Date:** 2026-12-09
+
+> Every word the Explorer says. This is the words file of the Tapestry Explorer design guide, and it binds during engineering review with that guide. It honors the product team's language guardrails.
+> Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3)
+
+Contents: 1 What this file is · 2 The language rules · 3 The terms · 4 Fixed sentences, by family · 5 The strings table · 6 Words outside the string families · 7 Samples and inferred values · 8 Wording the owner has not confirmed.
+
+## 1. What this file is
+
+The Tapestry Explorer is a page that only reads. An instance's owner and its admins browse the knowledge graph in the instance's Neo4j database with it. No screen creates, edits or deletes anything.
+
+This file holds every word the Explorer says: each label, sentence, caption, button and accessible name. A builder takes each word from this file and invents none. Some strings serve a state that no screen draws, such as L16 and L17 for an empty Concepts table and an empty Nodes table. A builder who needs a word that this file lacks gets it from the product team.
+
+The design guide says how each screen looks and behaves. This file says what each screen says. The two files share their ids. The design guide defines the page types P1 to P15, the behaviors B1 to B35 and the visual decisions V1 to V25. This file defines every string id. Eleven string ids hold words that have no row in a table of strings: W1, W2, W3, W5, W6 and W7, and B1, B13, B24, B27 and B34. A B id has the number of the behavior of the design guide that holds its words. Section 1.1 lists all eleven, each with the section where its words stand.
+
+The product team writes a style guide for the Explorer in its next phase, beside the requirements document. That style guide takes the Explorer's voice from section 2 of this file. Where the two differ, the style guide says so.
+
+### 1.1 How the ids work
+
+Every string has an id. A builder cites a string by its id. A story and a review can name the same id.
+
+| Family | What it holds | Ids | Section |
+|---|---|---|---|
+| T | a term, with its sentence and its example | T1 to T53, T2a to T2d, T-none | 3 |
+| K | a kind line, with the title and the sentence that follow it | K1 to K26 | 4.1 |
+| RS | a reason sentence for a mark | RS1 to RS11 | 4.2 |
+| RL | a line under a reason | RL1 to RL6 | 4.2 |
+| RA | the wording in Advanced | RA1 to RA15 | 4.3 |
+| TL | a tier line | TL1 to TL9 | 4.4 |
+| RT | a sentence the Explorer builds by rule for a relationship type | RT1 to RT13 | 4.5 |
+| NW | a sentence for a node that is not a word | NW1 to NW7 | 4.6 |
+| CP | the caption of a table | CP1 to CP9 | 4.7 |
+| AN | an accessible name | AN1 to AN11 | 4.8 |
+| X | every other string | X1 to X241 | 5 |
+| L | twenty-five more strings, numbered on their own: eleven accessible names; eight titles, labels and captions; three for a table with no row, two of them each a title and a body; the row of a word's concept with no sets; the counts of one page with their nouns; and the label button with no count. Each stands in the table of its kind | L1 to L25 | 4.8 and 5 |
+| W | words that stand in the text of a section, with no row in a table of strings | W1, W2, W3, W5, W6, W7 | 2.8, 3.3, 3.4, 4.1, 4.2, 4.6 |
+| B | words that a behavior of the design guide holds, with no row in a table of strings. A B id has the number of that behavior | B1, B13, B24, B27, B34 | 6.1, 6.2, 6.3, 6.5, 6.6 |
+
+- A row can hold a small group of labels that sit together. A builder then cites the id and the label, as in X16 "Hide list".
+- An id that stands alone in a cell means the string of that id. For example, the row K5 holds T2 alone in its last cell, so the sentence under the title of K5 is the string T2.
+- A table's last column says what fills each slot of a string, and it can add a real example.
+
+The W and B ids, one by one:
+
+| Id | Words | Where they stand | Section |
+|---|---|---|---|
+| W1 | "How the Explorer tells a word" | the title of the block under T2 in the terms panel | 3.3 |
+| W2 | "Seen from" | the term button of the switch on a word's page | 3.4 |
+| W3 | "Passes" · "Fails" · "Could not be checked" | the word inside each of the three marks | 4.2 |
+| W5 | "the whole graph" · "the tapestry {tapestry}" | the two values of {graph} in K25, X53, X57 and X58. The first also fills {name} in X189 | 4.1 |
+| W6 | "1 set" · "1 property" · "1 element" | a count of one with its noun, the singular forms of X94 | 2.8 |
+| W7 | the five worked-out names: "json tag node of {name}" · "{type} tag node of {name}" · "{operation} · {date}" · "person {8 characters}…" · "placeholder for {name}" | the name of a node with no name of its own, with the caption X84 | 4.6 |
+| B1 | the entries of the account menu, top to bottom | the menu under the account button | 6.3 |
+| B13 | "Search “{words}”" | the last step of the trail of the results page | 6.2 |
+| B24 | the eight forms of address, each with its one mono line and what it opens | the sheet R3-Addresses | 6.6 |
+| B27 | the twelve plain meanings of the stored labels | the label buttons of the Nodes table, as the value of {meaning} in X170 | 6.1 |
+| B34 | "Clear the filter" · "the counts" | the button under a filter that matches nothing; the value of {name} in X43 on the strip over the Concepts table | 6.5 and X43 |
+
+The canvas's own table of strings names X213 to X240 a second time, as Y1 to Y28, in the same order: Y1 is X213 and Y28 is X240. Each Y id holds the same words as its X id. No screen cites a Y id, and a builder cites the X id.
+
+This file keeps two retired ids, AN12 and AN13, out of its tables. L24 and L25 hold their two accessible names, because new strings take L ids. No string holds AN12 or AN13, and a builder cites neither.
+
+### 1.2 How to read a string
+
+- In a table, a string stands in straight double quotes. The screen shows what stands between the quotes.
+- A fill slot stands in braces, as in {concept}. The Explorer fills the slot when it shows the string.
+- A concept's name in bold stands in semibold on the screen. In the source of this file two stars mark the name on each side. The screen shows no star.
+- Inside a string, “ and ” are quotation marks that the screen shows, and … is one character.
+- A middle dot between two quoted strings separates them: "Show list" · "Hide list" is two strings. A middle dot inside the quotes belongs to the string.
+- The Explorer sets five kinds of text in mono, a typewriter face in which every character has the same width: a key, a stored label, a relationship type as stored, a field path and stored JSON. The strings do not mark this. The design guide says which face and size.
+
+### 1.3 Real values, samples and the public canvas
+
+The examples come from the owner's instance. A saved read is one answer that the product team fetched from the owner's instance and kept. "Real" marks a value that a saved read of that instance gives. "(sample)" marks a value that no saved read gives. "(inferred)" marks a value that the product team worked out from saved reads. Section 7 lists every sample and every inferred value in this file.
+
+The design canvas is public, so its screens keep four privacy rules.
+
+- The instance's web address on every screen is the sample home.tapestry.example.
+- A screen cuts a key to 8 characters and "…". One declared sample tapestryKey shows whole, on four screens: [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-AdvancedNeo4j), [R3-NotFound](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NotFound), [R3-SearchKey](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchKey) and the first line of [R3-Addresses](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Addresses). That one key stands for different nodes on different screens.
+- No screen shows a person's name. Where stored text held the owner's first name, the canvas shows "[the owner]".
+- No screen shows the key of the instance's assistant. Where a document needs that key inside an address, it writes `<SBA>`.
+
+This file holds no real key, cut or whole. Where an example needs a key, it shows the first 8 characters of the declared sample key and "…".
+
+## 2. The language rules
+
+These rules bind the Explorer's own voice: every string in this file and every string a later change adds.
+
+### 2.1 The brief's terms, exact
+
+Labels use the terms of the owner's brief exactly: Node, Relationship, Word, Concept, element, set, superset, property, core nodes, concept header, JSON Schema, Validation node, Graph, tapestry, brain, and Tier 1, Tier 2 and Tier 3 with "generic", "schema-driven" and "custom".
+
+A person who has never met these terms must get through each step. Section 3 says how the Explorer explains each term.
+
+The style guide of the Second Brain product bars some of these terms. That ban stays with that product. The Explorer uses the terms.
+
+### 2.2 The owner's storage terms, exact
+
+Labels and sentences use the owner's storage terms exactly: tapestryValue, Tapestry LMDB, tapestryKey, json tag node, Tapestry JSON.
+
+Advanced shows three places that can hold a word's JSON: the json tag node, tapestryValue, and the Tapestry JSON, which sits in the Tapestry LMDB under the node's tapestryKey.
+
+- "json tag node" always carries the word "node". No string writes "json tag" alone.
+- No string calls any of the three places a "copy", a "built copy", a "cache" or a "blob".
+- "Copy" is a button only: "Copy key" and "Copy link". No string uses "copy" as a noun.
+
+### 2.3 Plain language everywhere else
+
+- Active voice with a named actor. The Explorer is the actor of its own work: "The Explorer could not read the graph."
+- The three marks and "Not set" are fixed terms, so the rule on voice leaves them alone. A state label with no verb may stand: "Built", "Never built", "Copied".
+- Short sentences. One fact to a sentence where the fact is new to the reader.
+- No sentence has the shape "X, not Y" or "not X but Y".
+- No exclamation mark. No em dash and no en dash. A range takes "to".
+- No stacked hedges, no superlatives and no gendered pronoun.
+- A string that holds "is", "are" or "was" followed by "by" needs a second reading. That shape is a sign of the passive voice.
+- The kind lines K21 to K24 keep the clause "which is not a word".
+
+### 2.4 Key, field, property, section
+
+- "Key" always says whose key it is. "tapestryKey" is a node's key. "Public key" names an author or a signed-in reader. "Concept key" is the name of a concept's section in a word's JSON.
+- "Field" is a name in a word's JSON. "Property" is the property node. "Section" is a named block at the top of a word's JSON.
+- No string uses "part" for anything inside a word's JSON. The block title X146 uses "part" for a node's place in a concept, which is another sense.
+
+### 2.5 A concept's name against a term
+
+Set, superset, property, relationship, graph, concept header, json schema and tapestry are terms. Each is also the name of a concept on the owner's instance. These rules keep the two apart.
+
+- A concept's name is semibold and follows "the concept" in a sentence: "the concept **set**". A term is plain: "a set".
+- No sentence makes a possessive from a concept's name. It reads "the JSON Schema of the concept **dog**".
+- Kind lines, column headings and the head of the list panel keep the short form "of **dog**".
+- A name from the graph is the link where the reader can open it.
+- A page names a JSON Schema node by its real name where it shows the node. A sentence the Explorer builds names it "the JSON Schema of the concept **{concept}**".
+
+### 2.6 Two names for one node
+
+The Core nodes table labels a concept's validation node "JSON Schema". A word's page lists its checks under "Validation nodes". The first names the node's role in the concept. The second names its job for a word. In the Main picture the node's caption reads "JSON Schema · validation node". The Core nodes table uses the eight role names of T10 as written.
+
+### 2.7 Capitals
+
+- Sentence case everywhere in the Explorer's own words. A term is lower case inside a sentence.
+- JSON Schema, Tier 1, Tier 2, Tier 3, Neo4j, Tapestry JSON and Tapestry LMDB keep their capitals. tapestryKey and tapestryValue keep their spelling.
+- The account menu's own entries keep the product's spelling (section 6.3).
+
+### 2.8 Counts, totals, dates and numbers
+
+- A count carries its noun: "98 concepts", "1 element", "1 set", "1 property". The counts of one are the string W6. On a concept's overview each count is a link to its table.
+- A table of one page shows its count with its noun on the total line. X94 gives "11 elements", and L20 gives the other nouns, as in "3 concepts", "8 nodes", "8 relationships" or "3 fields".
+- A page of a total reads X72. A filtered total reads X73, as in "12 of 98 concepts". A filtered total over 25 reads X74.
+- Thousands take a comma: "29,320". No string uses a slash form. No dash stands between numbers.
+- A concept's names read as one row: the label "Names" and the value "dog (singular) · dogs (plural)". The same row serves the overview, the preview and Tier 1 of a concept header. Tier 1 of any other word shows "Name" and "Description".
+- A date reads "8 Dec 2026, 20:14 UTC". Inside a sentence the day alone reads "16 Nov 2026". All times are UTC.
+- A raw timestamp in Advanced shows the stored number and the readable date beside it.
+- Where a read gives a number as a pair of two numbers, Advanced shows the one number the pair stands for.
+- No string gives a character count. No string speaks of versions of the Explorer.
+
+### 2.9 Nothing there
+
+- A field with no value shows "Not set" (X83).
+- A list with no rows shows its own nothing-to-show words. Section 5 holds each.
+- A node with no name shows a worked-out name with the caption "no name of its own" (X84). Section 4.6 holds the names.
+- "You are here" (X20) marks the current row of the list panel only.
+
+### 2.10 Failures
+
+- A failure has a title, one sentence on what happened and one on what to do.
+- A failure of one part sits in that part. The rest of the page stays readable.
+- A failure panel offers "Try again" (X33).
+- A mark that has not arrived never reads "Could not be checked".
+- Dark shows the same states with the same words.
+
+### 2.11 Text read from the graph
+
+The rules above bind the Explorer's own words only. The Explorer shows text read from the graph as stored. A stored label, a relationship type and a word type show as stored too.
+
+## 3. The terms
+
+### 3.1 How the Explorer explains a term
+
+The brief's terms stand in labels, exactly. The Explorer explains each term in the panel, and on the pages in up to two more ways.
+
+1. **The kind line and the sentence under the title** say on every page what the thing is (section 4.1).
+2. **A hint.** A term with a hint is a button that shows the term with a dotted underline. Pressing it or pointing at it opens the hint. Esc closes it. The hint holds the term's sentence from the table below, then "Example: " (X19) and the example where the row has one. In a column heading the term and the sort are two buttons: the term first, then the sort button. The screen [R3-Hint](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Hint) shows one hint open.
+3. **The panel.** The top bar link X4 opens the panel "What the terms mean". The panel lists every row of the table below, in the table's order. Its first line is X7. The screen [R3-Terms](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Terms) shows the panel open.
+
+Hints stand on these labels:
+
+- every column heading that is a term;
+- "Seen from";
+- "Validation nodes";
+- the tier name in a tier line;
+- the three marks in the filter of the Elements table;
+- "Word types, from this word's own JSON";
+- "tapestryKey";
+- the names of the three places in Advanced;
+- "Author on record";
+- "In by".
+
+A label outside this list carries no hint. The panel still explains its term. The name of a kind at the head of the graph picker's right pane is a plain heading with no hint (B3).
+
+### 3.2 The terms table
+
+Each sentence agrees with the domain document and the owner's answers. The panel shows the rows in this order: T1 to T32, then T52 and T53, then T33 to T51.
+
+| Id | Term | Sentence | Example from the owner's instance |
+|---|---|---|---|
+| T1 | Node | "One thing the graph stores, with one or more labels and a set of properties. Every word is a node, and some nodes are not words." | "Rover is a node. So is each of its tag nodes." |
+| T2 | Word | "A node whose data is expected to be JSON." | "Rover" |
+| T3 | Concept | "A category of words." | "dog" |
+| T4 | Element | "A word that belongs to a concept." | "Rover is an element of the concept **dog**." |
+| T5 | Set | "A named group of a concept's elements. A set can sit inside another set." | "established physics glossary entries" |
+| T6 | Superset | "The set that holds every element of a concept." | "superset for the concept of dogs" |
+| T7 | Property | "A node that stands for one field of a concept's elements." | "reportsTo, a property of the concept **grok bot**" |
+| T8 | Primary property | "The root of a concept's properties." | "primary property for the concept of dogs" |
+| T9 | Concept header | "The node a concept starts from. It carries the concept's names and its description." | "The concept header of the concept **dog**." |
+| T10 | Core nodes | "The eight nodes that define a concept itself: its concept header, superset, JSON Schema, primary property, set of properties, property tree graph, concept graph and core nodes graph." | "The eight core nodes of the concept **dog**." |
+| T11 | JSON Schema | "The rules a concept sets for its elements: which fields each must have, and in what form." | "JSON schema for the concept of dogs requires a slug and a name." |
+| T12 | Validation node | "Something the Explorer checks a word against. Today every validation node is a JSON Schema." | "The Explorer checks Rover against JSON schema for the concept of dogs." |
+| T13 | Passes | "The word holds everything the JSON Schema requires, in the form the JSON Schema asks." | "Rover passes JSON schema for the concept of dogs." |
+| T14 | Fails | "The word lacks something the JSON Schema requires, or holds it in another form. A reason says which." | "concept graph for the concept of dogs fails the JSON Schema of the concept **graph**." |
+| T15 | Could not be checked | "The Explorer could not check the word. Either the word holds no JSON document, or the Explorer cannot read its JSON, or the Explorer cannot use the JSON Schema." | "The 22 elements of the concept **relationship** hold no JSON document." |
+| T16 | Sits under | "A concept sits under another when its superset sits inside a set of the other. Every element of the first is then an element of the second. Another way to say it: the first is a subset of the second." | "The concept **tapestry** sits under the concept **graph**, and that one sits under the concept **word**." |
+| T17 | Outside the concept word | "A concept that does not sit under the concept **word**, directly or through other concepts." | "dog" |
+| T18 | Directly in | "A word is directly in a set when a HAS_ELEMENT relationship runs from the set to the word." | "Rover is directly in superset for the concept of dogs." |
+| T19 | Seen from | "A word can be an element of several concepts. Each concept can have its own section in the word's JSON. “Seen from” says which concept's section, JSON Schema and mark the page shows." | "Decentralized Lists, seen from the concept **custom nip**." |
+| T20 | Word types | "The concepts a word's own JSON says it belongs to. The graph decides what a word belongs to, and the two can differ." | "Rover's own JSON lists the word types word, dog and goldenRetriever. The graph joins Rover to the concept **dog** only." |
+| T21 | Section | "A named block at the top of a word's JSON. One section is about the word itself. Each concept the word belongs to can have one more, named by its concept key." | "Rover's JSON holds the sections word and dog." |
+| T22 | Field | "A name inside a section, with its value." | "breed, in the section dog of Rover." |
+| T23 | Concept key | "The name of a concept's section in a word's JSON." | "dog" |
+| T24 | Takes its values from | "A property takes its values from a concept when an ENUMERATES relationship runs from that concept's superset to the property. Each value should then be a link to one element of that concept." | "reportsTo takes its values from the concept **grok bot**." |
+| T25 | Link by key | "A pointer from a word to another node of this graph, written with that node's tapestryKey." | "Each value of relatedTerms in a physics glossary entry." |
+| T26 | Tier 1, generic | "A page that shows a word's name and description. It works for every word." | "The concept header of the concept **physics glossary entry**, seen from the concept **word**." |
+| T27 | Tier 2, schema-driven | "A page that shows the fields a JSON Schema names. A word gets it when it passes that JSON Schema." | "Rover, seen from the concept **dog**." |
+| T28 | Tier 3, custom | "A page made for one concept." | T-none |
+| T29 | Graph | "A named part of the whole graph. A graph is a word whose JSON lists nodes and relationships." | "concept graph for the concept of dogs" |
+| T30 | Whole graph | "Everything this instance's graph holds." | no example |
+| T31 | Tapestry | "A group of concepts woven together." | "physics" |
+| T32 | Brain | "Like a tapestry, with stricter rules." | T-none |
+| T52 | One concept's own graph | "A graph that belongs to one concept: its concept graph, its core nodes graph or its property tree graph." | "concept graph for the concept of dogs" |
+| T53 | Other | "A graph that is not a tapestry, a brain or one concept's own graph." | T-none |
+| T33 | Relationship | "A typed link from one node to another." | "superset for the concept of dogs HAS_ELEMENT Rover" |
+| T34 | Relationship type | "A kind of relationship, written as the graph stores it." | "HAS_ELEMENT" |
+| T35 | Class thread | "The path from a concept header to its superset, down through its sets, to its elements." | "dog, then superset for the concept of dogs, then Rover." |
+| T36 | Label | "A type the graph stores on a node. A label says where the node came from or which role it has in a concept." | "ListItem" |
+| T37 | Tag node | "One piece of a node's record, kept as a small node of its own: a type and a value. A tag node is not a word." | "json tag node of Rover" |
+| T38 | Change entry | "The record of one change that a graph operation made. A change entry is not a word." | "graph update-node · 8 Dec 2026, 20:14 UTC" (sample) |
+| T39 | Person node | "A node that stands for one public key. A person node is not a word." | "person {8 characters}…" (sample key) |
+| T40 | Placeholder | "A node that stands for a node this graph does not hold. A placeholder is not a word." | "placeholder for rabbit breed" |
+| T41 | tapestryKey | "The key every node carries. It never changes, and it names the node on this instance only." | "The tapestryKey of Rover starts 0a1b2c3d…" (sample key) |
+| T42 | Public key | "The key that names an author or a signed-in reader. The Explorer shows its first 8 characters." | no example |
+| T43 | json tag node | "A tag node of type json, joined to a word. It holds the word's JSON as text." | "json tag node of Rover" |
+| T44 | tapestryValue | "A Neo4j property on a node. It can hold the node's own content. Today it holds the node's name where it holds anything." | "The tapestryValue of Decentralized Lists holds its name." |
+| T45 | Tapestry JSON | "The JSON that building writes for a word. It sits in the Tapestry LMDB under the word's tapestryKey." | T-none |
+| T46 | Tapestry LMDB | "A store beside the graph. Building writes a word's Tapestry JSON there." | "The Tapestry LMDB of this instance holds no Tapestry JSON today." |
+| T47 | Building | "Building a word writes its Tapestry JSON. Building adds what the product works out from the graph, such as graphContext." | "JSON schema for the concept of dogs carries the build date 16 Nov 2026." |
+| T48 | Advanced | "A node as the graph stores it: its Neo4j properties and, for a word, the three places that can hold its JSON." | no example |
+| T49 | Neo4j properties | "The raw values the graph stores on a node." | no example |
+| T50 | Instance | "One installation of the product, with its own graph and its own web address." | "home.tapestry.example" (sample) |
+| T51 | Owner and admin | "The people who may open the Explorer on an instance. An instance has one owner, and the owner names its admins." | no example |
+
+T-none: "None in this graph yet."
+
+How to read the last column:
+
+- A row with "no example" shows no "Example:" line.
+- A row with T-none has no example on the owner's instance today. The panel shows the string T-none in the example's place. The same holds for any term that the graph in view gives no example for.
+- The panel's examples are plain text.
+
+Notes on single rows:
+
+- T16 uses "subset of" as the owner's own word. The table cells of the Concepts table use "Under" and "Outside" (X88 to X92).
+- T32 leaves out "planned". The graph picker reads X61.
+- T47 names no person and no tool as the builder. A node's build date is all the Explorer reads.
+- T52 and T53 stand after T32, with the other kinds of graph. They stand in the terms panel. The graph picker's right pane shows the kind's name as a plain heading with no hint.
+- T38, T39, T41 and T50 hold samples. The example of T41 shows the first 8 characters of the declared sample key, because this file holds no real key. R3-Terms shows the same 8 characters, as every other screen that shows Rover's key does.
+
+### 3.3 What a word is
+
+**The owner's rule.** The owner's answer, as the domain document records it: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)." The design works from its short form: a node is a word if and only if its data is expected to be JSON. T2 says the same in the panel.
+
+**The Explorer's reading.** The rule speaks of what a node's data is expected to be. The Explorer has to read that from the graph. The product team reads the rule as the four lines below. The owner has not confirmed this reading. It is an assumption, and the owner can overturn it.
+
+- An element of a concept is a word when the concept's validation node is a JSON Schema. Today that holds for every concept.
+- An element of a concept whose elements are files is not a word. The owner's instance holds none.
+- A header, a set or an item that no concept reaches is a word with no validation node.
+- A tag node, a change entry, a person node and a placeholder are not words.
+
+Under T2 the panel holds a short block with the title "How the Explorer tells a word" (W1). The block states the reading in plain words, as the Explorer's own.
+
+| Id | Words |
+|---|---|
+| T2a | "An element of a concept is a word when that concept checks its elements with a JSON Schema. Today every concept does." |
+| T2b | "A concept header, a set or an item that is an element of no concept is a word too. Nothing checks it." |
+| T2c | "A tag node, a change entry, a person node and a placeholder are not words." |
+| T2d | "A node that stands for a file, such as an image, is not a word. This graph holds none yet." |
+
+Section 8 lists this reading among the calls the owner has not confirmed.
+
+### 3.4 "Seen from"
+
+The owner's brief says "embedded in" and "switch the embedding". This design says "Seen from" in the brief's place. The brief's own list of terms does not hold "embedded", and a newcomer does not know the word. The owner has not confirmed the change (section 8).
+
+No screen shows two labels. With one concept the page reads X125. With several, the switch is a menu button with the label X124. The term button "Seen from" in the switch is the string W2.
+
+## 4. Fixed sentences, by family
+
+### 4.1 Kind lines (K)
+
+Every page opens with a kind line, the title, and one sentence under the title. The kind line names the term and says what the thing is or where it belongs. The sentence explains the term in plain words, and it comes from the terms table. The kind line does not change with the switch. Search results use the same kind lines.
+
+A concept's name in a kind line is semibold and keeps the short form "of **dog**".
+
+| Id | Page or node | Kind line | Title | Sentence under the title |
+|---|---|---|---|---|
+| K1 | the whole graph: Concepts, Nodes, Picture | "Graph · everything this instance holds" | "Whole graph" | none. The table's caption follows (CP1 or CP2) |
+| K2 | a tapestry as the graph in view | "Graph · a tapestry, a group of concepts woven together" | the tapestry's name | its description (B32) |
+| K3 | a concept | "Concept · a category of words" | the concept's name | "Its elements are the words that belong to it. Its sets are named groups of those elements. Its properties are the fields those elements have." |
+| K4 | a concept header with no superset in this graph | "Concept · a concept header with no superset in this graph" | the header's name | X100 |
+| K5 | a word that is an element of one concept | "Word · an element of **{concept}**" | the word's name | T2 |
+| K6 | a word that is an element of several concepts | "Word · an element of {n} concepts" | the word's name | T2 |
+| K7 | a word that is an element of no concept | "Word · an element of no concept" | the word's name | X132 |
+| K8 | a concept header, opened as a word | "Word · concept header of **{concept}** · the node the concept starts from" | the header's name | T9 |
+| K9 | a superset | "Word · superset of **{concept}** · the set that holds every element of the concept" | the superset's name | T6 |
+| K10 | a set | "Word · set of **{concept}** · a named group of its elements" | the set's name | T5 |
+| K11 | a JSON Schema node | "Word · JSON Schema of **{concept}** · the rules its elements must meet" | the node's name | T11 |
+| K12 | a primary property | "Word · primary property of **{concept}** · the root of its properties" | the node's name | T8 |
+| K13 | a property | "Word · property of **{concept}** · a field its elements can have" | the field name | T7 |
+| K14 | a set of properties | "Word · set of properties of **{concept}**" | the node's name | "A node named for the properties of a concept." |
+| K15 | a property tree graph | "Word · property tree graph of **{concept}**" | the node's name | "The graph of a concept's properties." |
+| K16 | a concept graph | "Word · concept graph of **{concept}**" | the node's name | "The graph of a concept's class thread." |
+| K17 | a core nodes graph | "Word · core nodes graph of **{concept}**" | the node's name | "The graph of a concept's eight core nodes and what joins them." |
+| K18 | a tapestry, opened as a word | "Word · a tapestry" | the tapestry's name | T31 |
+| K19 | the record of a relationship | "Word · record of a relationship" | the record's name | "A word that names a relationship type and the two nodes the relationship joins." |
+| K20 | a relationship | "Relationship · a typed link from one node to another" | the type as stored | the RT sentence where a rule gives one (section 4.5) |
+| K21 | a tag node | "Node · a tag node, which is not a word" | the worked-out name (section 4.6) | NW1, and NW2 for a json tag node |
+| K22 | a change entry | "Node · a change entry, which is not a word" | the worked-out name | NW3 |
+| K23 | a person node | "Node · a person node, which is not a word" | the worked-out name | NW4 |
+| K24 | a placeholder | "Node · a placeholder, which is not a word" | the worked-out name | NW5 |
+| K25 | the results page | "Search · {graph}" | X52 | none |
+| K26 | Advanced | the node's own kind line | the node's name | X196 |
+
+- {graph} in K25 reads "the whole graph" or "the tapestry {tapestry}" (W5).
+- A refusal, the not-found state and a failure of the whole page have no kind line. Section 5 holds their words.
+- K8 to K13 carry a plain clause after the role. K14 to K17 carry the role alone, and the sentence under the title explains it.
+- K8 to K17 name the concept the node is a part of. The switch on those pages names the concept the word is seen from (B25). The two differ.
+- The sentences in the last column of K3, K14 to K17 and K19 have no id of their own. A builder cites each by its K id.
+
+### 4.2 The three marks (RS, RL)
+
+**Names.** The marks read "Passes", "Fails" and "Could not be checked" (W3). The owner chose three marks: pass, fail and could not be checked. The forms "Passes" and "Fails" are this design's. Each mark is a pill with a shape and its word. Nothing else on a screen is a pill. The sheet [R3-Marks](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Marks) shows all three.
+
+**The rule that turns a finding into a reason sentence.** The check returns findings. The Explorer shows one sentence for each finding, in the order the check returns them, the graphContext reason first. The findings on the word types that go with a "must contain" finding fold into one sentence, wherever they stand in that order.
+
+| The finding says | The Explorer shows |
+|---|---|
+| "is required", for graphContext | RS4 or RS5, chosen by the node's build date |
+| "is required", for another name at the top of the word's JSON | RS3 |
+| "is required", for a name inside a section | RS2 |
+| "must be equal to constant" or "must be one of", apart from the findings that the next row folds in | RS6 |
+| "must contain at least 1 valid item" on the word types, with the findings on single items before or after it | one sentence, RS7 |
+| only that the JSON must match a "then" branch | nothing: the Explorer never shows it alone |
+| anything else | RS8, with the product's own words in mono under "Show details" |
+
+**Every reason sentence.** RS6 and RS7 have two forms each. The row gives both, and it says when the second form serves.
+
+| Id | Mark | Sentence | Fill slots and source |
+|---|---|---|---|
+| RS1 | Passes | "It holds everything this JSON Schema requires, in the form the JSON Schema asks." | none |
+| RS2 | Fails | "The field {path} is missing." | {path}: the field path in mono. Real: "The field graph.graphType is missing." for concept graph for the concept of dogs against the JSON Schema of the concept **graph**. |
+| RS3 | Fails | "The section {name} is missing." | {name}: the section's name in mono |
+| RS4 | Fails | "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. No build has run on this word." | shown when the node carries no build date |
+| RS5 | Fails | "graphContext is missing. Building a word writes its Tapestry JSON and adds graphContext. A build ran on this word on {date}, and the Tapestry LMDB holds no Tapestry JSON for it now." | {date}: the build date, as "16 Nov 2026" |
+| RS6 | Fails | "{path} must be {value}. It holds {what it holds}." · for a field that holds a list: "{path} must be the one value {value}. It holds a list: {items}." | The second form serves a JSON Schema that asks for one value where the word holds a list. Real, both of the second form: "word.wordTypes must be the one value “conceptHeader”. It holds a list: “word” and “conceptHeader”." for the concept header of **physics glossary entry**, against the JSON Schema of the concept **word**. "word.wordTypes must be the one value “word”. It holds a list: “word”." for tapestry protocol, against the same JSON Schema |
+| RS7 | Fails | "Its word types do not say it is a {kind}." · when the word passes the JSON Schema of the concept that the constant names: "The JSON Schema of the concept **{concept}** asks for “{constant}” among this word's word types. They hold {what they hold}." | {kind}: the constant in plain lower-case words. {concept}: the concept of the check. Real, first form: JSON schema for the concept of dogs against the JSON Schema of the concept **validation tool**: "Its word types do not say it is a validation tool." Real, second form: tapestry protocol passes the JSON Schema of the concept **tapestry**. Against the JSON Schema of the concept **graph** it reads "The JSON Schema of the concept **graph** asks for “tapestry” among this word's word types. They hold “word”." Each sentence is an inference (sample). |
+| RS8 | Fails | "The JSON Schema reports a finding that the Explorer has no sentence for." | followed by the button "Show details" |
+| RS9 | Could not be checked | "This word holds no JSON document." | none |
+| RS10 | Could not be checked | "The Explorer cannot read its JSON." | none |
+| RS11 | Could not be checked | "The Explorer cannot use this JSON Schema." | none |
+
+**The lines under a mark.** One line sits under a reason where the reader may ask what to do.
+
+| Id | Under | Line |
+|---|---|---|
+| RL1 | RS4 and RS5 | "The Explorer only reads. An instance's owner builds words from the Dashboard." |
+| RL2 | RS6 on the word types, wherever the check is against the concept **word**: under the title, and in the row of the concept **word** in the card "Validation nodes" | "Every word seen from the concept **word** fails this way on this instance. Nothing on this word needs changing." |
+| RL3 | RS9 | "This is not a fault in the word. The Explorer had nothing it could check." |
+| RL4 | RS10 | "The Explorer could not check this word. Advanced shows its JSON as stored." |
+| RL5 | RS11 | "The fault is in the JSON Schema. The Explorer can check no word against it." |
+| RL6 | RS2, RS3, RS7 and RS8, and RS6 where RL2 does not serve | "The Explorer only reads. It changes no word." |
+
+- No line reads "Nothing is lost." Each reason has a line of its own, RL1 to RL6, so no single line stands under every fail. At its step "Meeting a failing mark", the approved journey "The Owner Who Is Not a Developer" expects a plain statement of whether anything is lost. So section 8 lists this call.
+- No screen names a remedy or a cause under RL2.
+- RL3 is true for a word with no JSON document only. So RS10 and RS11 have lines of their own, RL4 and RL5.
+- RL6 serves every reason of a fail that has no other line. It tells a reader that the Explorer asks nothing of the reader.
+- A line that serves several reasons of one row shows once, under the last of them.
+
+**Where reasons and lines stand.**
+
+- In the Elements table a Fails shows its first reason under the mark, then X106 when there are more. A Fails cell carries no line. A Could not be checked shows its reason and its line under the mark. A Passes shows no reason until the reader opens the row. Opening a row shows every reason, and RS1 for a pass.
+- On the word's page the card "Validation nodes" shows every reason and its line for each row.
+- When a word fails the concept it is seen from, that mark, its first reason and the reason's line also sit under the title (B10).
+
+### 4.3 The wording in Advanced (RA)
+
+Advanced judges each place alone. So a reason there names the place, and it never names the word's building.
+
+| Id | Where | Words |
+|---|---|---|
+| RA1 | above the cards | "The Explorer checks each place on its own. The word's page shows one mark for the word." |
+| RA2 | what a place holds, label then value | "Holds · JSON" · "Holds · text that is not JSON" · "Holds · nothing" |
+| RA3 | under tapestryValue when it equals the node's name | "Today it holds this node's name." |
+| RA4 | a json tag node that lacks graphContext, mark Fails | "graphContext is missing." |
+| RA5 | a place that holds text that is not JSON, once, in place of the marks | "Could not be checked. This place holds text that is not JSON." |
+| RA6 | a place that holds nothing, once, in place of the marks | "Could not be checked. This place holds nothing." |
+| RA7 | the json tag node, where it is | "In Neo4j: a tag node of type json, joined to this node." |
+| RA8 | tapestryValue, where it is | "In Neo4j: this node's tapestryValue property, as stringified JSON." |
+| RA9 | the Tapestry JSON, where it is | "In the Tapestry LMDB, under this node's tapestryKey." |
+| RA10 | the Tapestry JSON, build line, it holds JSON | "Built {date}." |
+| RA11 | the Tapestry JSON, build line, a build date and nothing held | "Built {date}. The Tapestry LMDB holds no Tapestry JSON for this node now." |
+| RA12 | the Tapestry JSON, build line, no build date | "Never built." |
+| RA13 | the card "Compared", one line for each pair | "Compared · strictly equal" · "Compared · different, 1 difference" · "Compared · different, {n} differences" |
+| RA14 | the card "Compared", fewer than two places hold JSON | "Compared · nothing to compare" then "Only one place holds JSON." or "No place holds JSON." |
+| RA15 | the card "Compared", when the Tapestry JSON is in a pair that differs | "The Tapestry JSON holds what building adds, such as graphContext. The json tag node does not." under the pair with the json tag node · "The Tapestry JSON holds what building adds, such as graphContext. The {place} does not." under any other pair, with {place} the other place of the pair |
+
+- No line reads "Not valid JSON". Nothing is red but a Fails mark and a failure panel.
+- A place that holds JSON gets RS2, RS3, RS6, RS7 and RS8 as on the word's page. For graphContext it gets RA4, with no line about building.
+- RA10 and RA11 write {date} in full, as "16 Nov 2026, 07:23 UTC".
+- No sentence judges a difference.
+
+### 4.4 Tier lines (TL)
+
+The tier line is a quiet row of its own over the fields card. It names the tier and the reason. The tier name carries a hint (T26 to T28).
+
+| Id | When | Line |
+|---|---|---|
+| TL1 | the word passes the JSON Schema of the concept it is seen from | "Tier 2, schema-driven · the fields that the JSON Schema of the concept **{concept}** names" |
+| TL2 | the word fails it | "Tier 1, generic · name and description, because this word fails the JSON Schema of the concept **{concept}**" |
+| TL3 | the mark is Could not be checked | "Tier 1, generic · name and description, because the Explorer could not check this word" |
+| TL4 | the concept has no JSON Schema (sample, B33) | "Tier 1, generic · name and description, because the concept **{concept}** has no JSON Schema" |
+| TL5 | the word is an element of no concept | "Tier 1, generic · name and description, because this word is an element of no concept" |
+| TL6 | the mark has not arrived | "Working out which view to show…" |
+| TL7 | the check did not run | "Tier 1, generic · the check did not run" |
+| TL8 | a Tier 3 view exists and shows | "Tier 3, custom · a page made for the concept **{concept}**" with the button "Show Tier 2" |
+| TL9 | a Tier 3 view exists and the reader chose Tier 2 | TL1 with the button "Show Tier 3" |
+
+- In TL2 "this word" may name the role where the word is a part of a concept, as in "because this concept header fails the JSON Schema of the concept **word**".
+- Under a Tier 1 fields card the link X128 points to Advanced.
+- No Tier 3 view exists. The sheet R3-Marks shows TL1, TL2 and TL8 once, and TL8 there is a specimen. No screen shows a Tier 3 page.
+- Tier 3 views belong to a later phase of the roadmap. So no page of the first version shows TL8, TL9 or the buttons "Show Tier 2" and "Show Tier 3". The first version uses TL1 to TL7.
+- A relationship's page has no tier line (B18).
+
+### 4.5 Sentences built by rule for a relationship type (RT)
+
+A relationship type shows as the graph stores it, in mono capitals. A plain sentence built by rule stands beside or under it where a rule exists. Each rule is true by construction. Any other type shows no sentence. A tapestry's own list can store a type under another name. Tables and sentences show the graph's type.
+
+| Id | Relationship type, and its direction | Sentence |
+|---|---|---|
+| RT1 | ENUMERATES, from a superset to a property | "{property} is set to take its values from the concept **{concept}**." |
+| RT2 | ENUMERATES, from a superset to a JSON Schema node | "An ENUMERATES relationship runs from the superset of the concept **{B}** to the JSON Schema of the concept **{A}**." |
+| RT3 | IS_A_SUPERSET_OF, from set A to set B | "{set B} sits inside {set A}." |
+| RT4 | HAS_ELEMENT, from a set to a node | "{node} is directly in {set}." |
+| RT5 | IS_THE_CONCEPT_FOR, from a concept header to its superset | "{superset} is the superset of the concept **{concept}**." |
+| RT6 | IS_THE_JSON_SCHEMA_FOR, from a node to a concept header | "{node} is the JSON Schema of the concept **{concept}**." |
+| RT7 | IS_THE_PRIMARY_PROPERTY_FOR, from a node to a concept header | "{node} is the primary property of the concept **{concept}**." |
+| RT8 | IS_THE_PROPERTIES_SET_FOR, from a node to a concept header | "{node} is the set of properties of the concept **{concept}**." |
+| RT9 | IS_THE_PROPERTY_TREE_GRAPH_FOR, from a node to a concept header | "{node} is the property tree graph of the concept **{concept}**." |
+| RT10 | IS_THE_CONCEPT_GRAPH_FOR, from a node to a concept header | "{node} is the concept graph of the concept **{concept}**." |
+| RT11 | IS_THE_CORE_GRAPH_FOR, from a node to a concept header | "{node} is the core nodes graph of the concept **{concept}**." |
+| RT12 | IS_A_PROPERTY_OF, from a property to its parent | "{property} sits under {parent} in the property tree." |
+| RT13 | a JSON Schema's summary, on the JSON Schema node's page | "In the section {concept key}, it requires {n} fields: {names}. It names {m} more: {names}." |
+
+- RT1 stays true when a value is no link. Real: "reportsTo is set to take its values from the concept **grok bot**."
+- RT2 says only what the graph holds. No sentence says that the JSON Schema takes its values from the concept. In both real cases the JSON Schema holds a fixed list of its own (B17).
+- RT13, real: "In the section dog, it requires 2 fields: slug and name. It names 1 more: breed."
+- No sentence exists for HAS_TAG, FOLLOWS, AUTHORS, CORRESPONDS_TO, REFERENCES or SOURCED_FROM.
+
+### 4.6 Nodes that are not words (NW), and nodes with no name
+
+A node with no name of its own shows a worked-out name, with the caption X84. The five worked-out names below are the string W7.
+
+| Node | Worked-out name |
+|---|---|
+| a json tag node | "json tag node of {name}", as in "json tag node of Rover" |
+| any other tag node | "{type} tag node of {name}", as in "name tag node of Rover" |
+| a change entry | "{operation} · {date}", as in "graph update-node · 8 Dec 2026, 20:14 UTC" (sample) |
+| a person node | "person {8 characters}…" (sample key) |
+| a placeholder | "placeholder for {name}", as in "placeholder for rabbit breed" |
+
+Each page of a node that is not a word opens with one block sentence under the title.
+
+| Id | Node | Sentence |
+|---|---|---|
+| NW1 | a tag node | "This node is not a word. It is one tag of {name}: a type and a value. Nothing checks it." |
+| NW2 | a json tag node, added after NW1 | "Its value is the JSON of {name}, kept as text." |
+| NW3 | a change entry | "This node is not a word. It records one change made through a graph operation. Nothing checks it." |
+| NW4 | a person node | "This node is not a word. It stands for one public key. Nothing checks it." |
+| NW5 | a placeholder | "This node is not a word. It stands for a node this graph does not hold. Nothing checks it." |
+| NW6 | a placeholder, the value of "Why it is here" | "This instance's concept header {name} points at a concept header that this graph does not hold." |
+| NW7 | a person node, under "Public key" | "The Explorer does not show people's names yet." |
+
+- No block sentence says that the node holds no JSON document. The json tag node of Rover holds Rover's JSON as text.
+- NW6 names no author. An author shows in Advanced only.
+
+### 4.7 One caption for each table (CP)
+
+Each table carries one caption sentence under its title, in the brief's own words.
+
+| Id | Table | Caption |
+|---|---|---|
+| CP1 | Concepts | "A concept is a category of words. Its elements are the words that belong to it." |
+| CP2 | Nodes | "Every node this graph holds. Most are tag nodes, and each tag node holds one piece of another node's record." |
+| CP3 | a concept's Elements | "The words that belong to the concept **{concept}**, each with the result of its check." |
+| CP4 | a concept's Sets | "Named groups of the elements of the concept **{concept}**. The superset holds them all." |
+| CP5 | a concept's Properties | "The fields an element of the concept **{concept}** can have, each as a property node." |
+| CP6 | a concept's Core nodes | "The eight nodes that define the concept itself." |
+| CP7 | a concept's Relationships | "The relationships that the graphs of the concept **{concept}** list, and those along its class thread." |
+| CP8 | a word's Relationships | "The relationships that start or end at this word." |
+| CP9 | a tapestry's Nodes | "What this tapestry holds, and what brings each node in." |
+
+### 4.8 Accessible names (AN, L)
+
+A control whose visible word repeats on a page has an accessible name with its object. A landmark, a panel, a box that scrolls and a line in a picture carry a name too. Two landmarks of one kind never share a name.
+
+| Id | Control or part of the page | Accessible name |
+|---|---|---|
+| AN1 | "Preview" on a row | "Preview {name}" |
+| AN2 | the disclosure triangle of a row | "Show the description of {name}" · "Hide the description of {name}" |
+| AN3 | the sort button of a heading | "Sort by {column}" · on the sorted column "Sort by {column}, {state}", where {state} is the button's visible words, as in "Sort by Name, A to Z" |
+| AN4 | "Open" in the preview panel | "Open {name}" |
+| AN5 | "Close" in the preview panel | "Close the preview" |
+| AN6 | the close control of the list panel | "Close the list" |
+| AN7 | "Copy key", "Copy link" | the visible words |
+| AN8 | "View" and "Hide" on a stored place | "View the {place} of {name}" · "Hide the {place} of {name}" |
+| AN9 | a link in text that is a link by key | "{words}: {name}", the link's own words and then the target's name, as in "World: The Loop Count" |
+| AN10 | "Show details" in a failure | "Show details of this failure" |
+| AN11 | the account button | X5 |
+| L4 | the row of tabs, a landmark | "Tabs of {name}", where {name} is the page's title, as in "Tabs of dog" |
+| L5 | "Close" in the terms panel | "Close what the terms mean" |
+| L6 | the search panel | "Search results for “{words}”", where {words} is what the reader typed |
+| L7 | the box of a stored text in Advanced | "The {place} of {name}", where {place} is json tag node, tapestryValue or Tapestry JSON, and {name} is the node's name |
+| L8 | the box of a picture, which scrolls | "Picture of {name}", where {name} is as in X189: "the whole graph", a tapestry or a concept |
+| L10 | a dashed line between two concepts in a picture | "{a} and {b} are joined through a property or a set.", where {a} and {b} are the names of the two concepts |
+| L11 | the plot of a picture at "Fit all" | "All {n} concepts of {name}, drawn small", where {name} is as in X189 |
+| L13 | the list panel, a region | "List of the {table} of {concept}", as in "List of the Elements of custom nip" |
+| L14 | the graph picker | "Choose a graph" |
+| L24 | the text button X184 under a header in a picture | "{words}, {concept}", the button's words and then the header's concept, as in "Takes values from itself · 1 property, grok bot" |
+| L25 | a link to a tag node in the row "Tag nodes" of Advanced | "{name} · {value}", the link's words and then the tag's value as the row draws it, cut, as in "d tag node of JSON schema for the concept of written content · written-content-schema" |
+
+- A row with no description has no triangle.
+- AN9 has one exception. Where the link's own words equal the target's name, capitals aside, the accessible name is the link's words alone. A link "the canonical-measure principle" that opens "The canonical-measure principle" reads its words once.
+- The accessible name of the switch is the whole of X124, as in "Seen from: custom nip".
+- The accessible name of the trail is X12.
+- A solid line in a picture has no L id. Its accessible name is the RT sentence of its type (section 4.5), with the names filled in and no bold. No picture of the first version draws a solid line whose type has no RT sentence.
+- The visible word "Close" has one row, X194, for the preview panel. The same word stands on the close control of the list panel (AN6) and of the terms panel (L5).
+
+## 5. The strings table (X, L)
+
+One row for each string, or for each small group of labels that sit together. "Where it stands" says where the string shows. A string with no fill slot has "none".
+
+The rows keep the order of the screens, in twenty groups. Three X ids stand out of number order: X212 is in 5.2, X213 in 5.5 and X241 in 5.13. Fourteen L ids stand beside the rows they belong with: L12 in 5.6, L20 in 5.8, L16 and L17 in 5.10, L1, L19 and L21 in 5.12, L22 in 5.16, L9 in 5.17, L23, L18 and L15 in 5.19, and L2 and L3 in 5.20. The other eleven L ids are accessible names, in section 4.8.
+
+| Group | Ids |
+|---|---|
+| 5.1 Frame | X1 to X20 |
+| 5.2 Role check and refusal | X21 to X29, X212 |
+| 5.3 Failures | X30 to X48 |
+| 5.4 Not found | X49 to X51 |
+| 5.5 Search | X52 to X59, X213 |
+| 5.6 Graph picker | L12, X60 to X66 |
+| 5.7 Leaving a tapestry | X67, X68 |
+| 5.8 Tables, shared | X69 to X75, L20, X76 to X85 |
+| 5.9 Concepts table and a concept's overview | X86 to X101 |
+| 5.10 Elements table, and a Concepts or Nodes table with no row | X102 to X108, L16, L17, X109 to X111 |
+| 5.11 A concept's other tables | X112 to X123 |
+| 5.12 A word's page | X124 to X126, L1, X127 to X135, L19, X136 to X141, L21 |
+| 5.13 Field values and links by key | X142 to X145, X241 |
+| 5.14 Set, property, JSON Schema and graph nodes | X146 to X158 |
+| 5.15 A relationship's page, and nodes that are not words | X159 to X167 |
+| 5.16 Nodes table and a tapestry's page | X168 to X170, L22, X171 to X176 |
+| 5.17 A concept's tabs and the pictures | X177 to X186, L9, X187 to X190 |
+| 5.18 Panels | X191 to X195 |
+| 5.19 Advanced | X196 to X203, L23, X204 to X207, L18, X208 to X210, L15, X211 |
+| 5.20 The sheets and the trail screen | X214, X215, L2, L3, X216 to X240 |
+
+### 5.1 Frame
+
+See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TopBarMenu) and [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X1 | top bar, the page's name | "Explorer" | none |
+| X2 | top bar, role line, for an instance's owner | "Your instance" | none |
+| X3 | top bar, role line, for an admin | "You are an admin here" | none |
+| X4 | top bar link, and the title of the terms panel | "What the terms mean" | none |
+| X5 | the account button's accessible name | "Account menu" | none |
+| X6 | account menu, under "Searching as" | "The Explorer shows everything this graph holds, whichever you choose." | none |
+| X7 | first line of the terms panel | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
+| X8 | picker button; first step of the trail; the link beside the picker inside a tapestry | "Whole graph" | none |
+| X9 | picker button inside a tapestry | "Tapestry: {tapestry}" | {tapestry}: its name |
+| X10 | label of the search box | "Search the whole graph" | none |
+| X11 | label of the search box inside a tapestry | "Search the tapestry {tapestry}" | {tapestry} |
+| X12 | accessible name of the trail | "Where you are" | none |
+| X13 | beside the trail, and in Advanced | "Copy link" | none |
+| X14 | on "Copy key" or "Copy link" for two seconds after the reader presses it | "Copied" | none |
+| X15 | beside that button when the browser refuses | "Could not copy. Select the text and copy it yourself." | none |
+| X16 | the list toggle in the context row | "Show list" · "Hide list" | none |
+| X17 | trail, a button in place of hidden middle steps | "… {n} more" | {n}: hidden steps |
+| X18 | trail, in place of steps the address did not keep | "… earlier steps not kept" | none |
+| X19 | a hint, before the example | "Example: " | none |
+| X20 | list panel, the row of the page in view | "You are here" | none |
+
+### 5.2 Role check and refusal
+
+See [R3-Refused](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Refused) and [R3-RefusedSignedOut](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-RefusedSignedOut).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X21 | whole page, while the Explorer reads the reader's role | "Checking who is signed in…" | none |
+| X22 | refusal, signed in, title | "Only the owner or an admin can open the Explorer on {host}." | {host}: the instance's web address. On the canvas: home.tapestry.example |
+| X23 | refusal, signed in, second line, on the canvas | "You are signed in with a public key that starts {8 characters}." | {8 characters}: a declared sample key |
+| X24 | refusal, signed in, second line, in the product | "You are signed in as {account name}." | {account name}: the name of the reader's account. The canvas never shows one |
+| X25 | refusal, signed in, what to do | "Sign in as the owner or an admin, or ask the instance's owner to add you as an admin. This address opens the same page afterwards." | none |
+| X26 | refusal, signed out, title | "Sign in as the owner or an admin to open the Explorer on {host}." | {host} |
+| X27 | refusal, signed out, second line | "This address opens the same page after you sign in." | none |
+| X28 | refusal, signed out, and X29: button | "Sign in" | none |
+| X29 | panel in the page, when the reader is signed out during a visit | "You are signed out. Sign in again and you will come back to this page." | none |
+| X212 | whole page, the role check failed, with the button "Try again" | "The Explorer could not check who is signed in." | none |
+
+### 5.3 Failures
+
+A failure has a title, one sentence on what happened and one on what to do. A failure of one part sits in that part. See [R3-FailureGraph](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-FailureGraph) and [R3-FailurePart](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-FailurePart).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X30 | whole page, the Explorer cannot read the graph, title | "The Explorer could not read the graph." | none |
+| X31 | the same, what happened | "Neo4j did not answer." | none |
+| X32 | the same, what to do | "Try again. If it keeps failing, the instance's owner can check Neo4j from the Dashboard." | none |
+| X33 | buttons of a failure panel | "Try again" · "Show details" | none |
+| X34 | whole page or part, the read ran out of time | "The graph took too long to answer. Try again." | none |
+| X35 | strip over a table that keeps its rows after a failed read | "The Explorer could not read the next rows. The rows below are the last ones it read." | none |
+| X36 | Elements table and the card "Validation nodes", the marks failed, title | "The Explorer could not work out the marks." | none |
+| X37 | the same, second line | "The rows are complete. Only the marks are missing." | none |
+| X38 | the same, when some marks arrived | "The checks did not finish. {m} of {n} elements have no mark." | {m}, {n} |
+| X39 | a cell whose mark did not arrive after a failure | "No mark" | none |
+| X40 | a count cell, and a "Sits under" cell, that the Explorer could not read; "Not read" also serves the cell of a relationship's record | "Not counted" · "Not read" | none |
+| X41 | a link by key whose target's name the Explorer could not read | "name not read" | none |
+| X42 | search panel and results page, the search failed | "The Explorer could not run the search. The graph did not answer." | none |
+| X43 | list panel or preview panel, its read failed | "The Explorer could not read {name}." | {name}: the row or the table, in running words with "the", as in "the tapestries that list this concept". On the strip over the Concepts table, when the Explorer could not read its counts or its "Sits under" cells, {name} reads "the counts" (B34) |
+| X44 | picker, right pane, its read failed | "The Explorer could not read the list of graphs. The graph in view stays as it was." | none |
+| X45 | a picture's box, the picture failed | "The Explorer could not draw this picture. {table} holds the same content." with the link "Open {table}" | {table}: the table's name |
+| X46 | the card of the Tapestry JSON, its read failed | "The Tapestry LMDB did not answer, so the Explorer cannot say what this place holds." | none |
+| X47 | the card of the json tag node or of tapestryValue, its read failed | "Neo4j did not answer, so the Explorer cannot say what this place holds." | none |
+| X48 | the card "Compared", the Explorer could not read one place | "The Explorer did not compare the places, because it could not read one of them." | none |
+
+### 5.4 Not found
+
+See [R3-NotFound](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NotFound).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X49 | whole page, title | "No node in this graph has this tapestryKey." | none |
+| X50 | the same, second line | "The key {tapestryKey} names nothing here. A tapestryKey names a node on one instance only." | {tapestryKey}: the key the address names. On the canvas: the declared sample key |
+| X51 | the same, what to do, with two links | "Check the key, or search by name." · "Search the whole graph" · "Go to Concepts" | none |
+
+### 5.5 Search
+
+See [R3-SearchOpen](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchOpen), [R3-SearchResults](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchResults) and [R3-SearchNothing](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SearchNothing).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X52 | results page, title | "Results for “{words}”" | {words}: what the reader typed |
+| X53 | results page, total | "{n} results in {graph}" | {graph}: "the whole graph" or "the tapestry {tapestry}" (W5) |
+| X54 | each result | "Found in: {places}" | {places}: "Name", "Description" or a field name, several with commas |
+| X55 | first result for a pasted tapestryKey | "Open the node with this tapestryKey" | none |
+| X56 | search panel, fewer than two characters | "Type two or more characters." | none |
+| X57 | search panel and results page, while reading | "Searching {graph}…" | {graph} as X53 |
+| X58 | search panel and results page, nothing found | "Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values." | {graph}, {term} |
+| X59 | under X58 inside a tapestry, a link | "Search the whole graph" | none |
+| X213 | search panel, the last line, a link under the results | "Open the results page" | none |
+
+### 5.6 Graph picker
+
+See [R3-PickerOpen](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PickerOpen), [R3-PickerBrain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PickerBrain) and [R3-PickerOther](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PickerOther). Section 6.4 gives the counts.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| L12 | left pane, its title | "Kinds of graph" | none |
+| X60 | left pane, the kinds, each with its count; the head of the right pane, the kind's name alone | "Whole graph" · "Tapestry" · "Brain" · "One concept's own graph" · "Other" | none |
+| X61 | right pane for Brain | "No brains yet." | none |
+| X62 | right pane for a kind the reader cannot choose | "You cannot choose these yet." | none |
+| X63 | under X62, for One concept's own graph, and for Other while its count is above 0 | "A concept's page shows its own graphs under Core nodes and Pictures." | none |
+| X64 | right pane for Other when its count is 0 | "No other graphs in this instance." | none |
+| X65 | right pane for Tapestry when the graph holds none | "This graph holds no tapestry yet." | none |
+| X66 | beside the graph in view | "In view" | none |
+
+### 5.7 Leaving a tapestry
+
+See [R3-PhysicsOutside](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PhysicsOutside).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X67 | one line under the trail; "Back to {tapestry}" is a link | "{name} is not in {tapestry}. You are reading the whole graph now. Back to {tapestry}." | {name}: the node opened; {tapestry} |
+| X68 | in the switch, beside a concept the tapestry does not hold | "outside {tapestry}" | {tapestry} |
+
+### 5.8 Tables, shared
+
+See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts) and [R3-FilterNothing](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-FilterNothing).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X69 | end of every row | "Preview" | accessible name: AN1 |
+| X70 | under a clamped text | "Show all" · "Show less" | none |
+| X71 | pager | "Previous" · "Next" | none |
+| X72 | total line of a paged table | "{a} to {b} of {n}" | as in "1 to 25 of 29,320" |
+| X73 | total line of a filtered table | "{m} of {n} {things}" | as in "12 of 98 concepts" |
+| X74 | total line of a filtered table of more than 25 matches | "{a} to {b} of {m} that match, of {n}" | as in "1 to 25 of 40 that match, of 19,241" |
+| X75 | total line of a last page that holds one row | "Row {n} of {n}" | as in "Row 26 of 26" |
+| L20 | total line of a table of one page: the count with its noun, more nouns beside W6 and X94 | "{n} concepts" · "1 concept" · "{n} nodes" · "1 node" · "{n} relationships" · "1 relationship" · "{n} fields" · "1 field" | real: "3 concepts" on the Concepts table of the tapestry physics, "8 nodes" on Core nodes of dog |
+| X76 | pager of a table of more than 40 pages, a labeled box | "Go to page" | none |
+| X77 | total line while the Explorer reads the next rows | "Reading rows {a} to {b}…" | none |
+| X78 | the sort button of a heading | "Sort" · "A to Z" · "Z to A" · "Low to high" · "High to low" | accessible name: AN3 |
+| X79 | label of a table's filter box | "Filter these concepts by name" · "Filter these nodes by name" · "Filter these elements by name" · "Filter these sets by name" · "Filter these properties by field name" · "Filter these relationships by the name at either end" | none |
+| X80 | a filter that matches nothing, with the button "Clear the filter" | "No {thing} here has “{text}” in its name." | {thing}: concept, node, element, set or property |
+| X81 | the same on a Relationships table | "No relationship here has “{text}” in the name at either end." | {text} |
+| X82 | after the first names in a cell or a list | "and {n} more" | none |
+| X83 | a field with no value | "Not set" | none |
+| X84 | caption of a worked-out name | "no name of its own" | none |
+| X85 | caption of a table's first read | "Reading the concepts of this graph…" · "Reading the nodes of this graph…" · "Reading the elements of the concept **{concept}**…" · "Reading {name}…" | {name}: as X43 |
+
+### 5.9 Concepts table and a concept's overview
+
+See [R3-Concepts](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Concepts), [R3-Dog](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Dog) and [R3-HeaderNoSuperset](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-HeaderNoSuperset).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X86 | column headings | "Name" · "Sets" · "Properties" · "Elements" · "Sits under" | none |
+| X87 | filter choices above the table | "All {n}" · "The concept **word** and what sits under it {n}" · "Outside the concept **word** {n}" · "No superset in this graph {n}" | whole graph: 98, 27 (inferred), 65 (inferred), 6 |
+| X88 | "Sits under", the row of the concept **word** | "This is the concept **word**" | none |
+| X89 | "Sits under", a chain that reaches the concept **word** | "Under **{concept}**, then **{concept}**" | as in "Under **graph**, then **word**", the row of the concept **tapestry**. A chain of one step reads "Under **word**". Each further step adds ", then **{concept}**" |
+| X90 | "Sits under", a chain that stops short of it | "Under **{concept}**. Outside the concept **word**" | as in "Under **written content**. Outside the concept **word**". Each further step adds ", then **{concept}**", as in "Under **custom nip**, then **written content**. Outside the concept **word**", the row of draft nip |
+| X91 | "Sits under", no concept above | "Under no other concept. Outside the concept **word**" | none |
+| X92 | "Sits under", a concept header with no superset; the preview of a lone header in a picture | "No superset in this graph" | none |
+| X93 | overview, first rows | "Names" with "{singular} (singular) · {plural} (plural)" · "Description" | as in "dog (singular) · dogs (plural)" |
+| X94 | overview, the three counts, each a link | "{n} sets" · "{n} properties" · "{n} elements" | singular: "1 set", "1 property", "1 element" (W6) |
+| X95 | overview, card title | "Under which concepts" | none |
+| X96 | that card, one line for each step of a chain | "The concept **{A}** sits under the concept **{B}**: {superset of A} sits inside {set of B}." | names of the two sets, each a link |
+| X97 | that card, a concept outside the concept **word** | "The concept **{concept}** is outside the concept **word**. The JSON Schema of the concept **word** does not check its elements. The Explorer cannot change this." | real: dog |
+| X98 | overview, card title, and its line when empty | "Tapestries that list this concept" · "No tapestry lists this concept." | none |
+| X99 | overview, a quiet link | "Open the concept header as a word" | none |
+| X100 | the page of a concept header with no superset | "This concept header has no superset in this graph, so it has no sets, properties or elements here." | none |
+| X101 | the same page, under X100 | "This graph holds 1 of its 8 core nodes." | none |
+
+### 5.10 Elements table, and a Concepts or Nodes table with no row
+
+See [R3-DogElements](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogElements), [R3-ElementsChecking](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ElementsChecking) and [R3-EmptyConcept](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-EmptyConcept). No screen draws the states of L16 and L17.
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X102 | column headings | "Name" · "Directly in these sets" · "Checked against the JSON Schema of **{concept}**" | {concept}: the table's concept |
+| X103 | filter choices | "All {n}" · "Passes {n}" · "Fails {n}" · "Could not be checked {n}" | none |
+| X104 | a cell whose mark has not arrived; the filter meanwhile | "Checking…" · "Checked {m} of {n}" | as in "Checked 12 of 55" |
+| X105 | hint on a mark choice the reader cannot use yet | "You can use this when the Explorer has checked every element." | none |
+| X106 | under the first reason of a Fails | "and 1 more reason" · "and {n} more reasons" | none |
+| X107 | a concept with no elements, title | "No elements yet." | none |
+| X108 | the same, body | "The words that belong to the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." | real: image |
+| L16 | the Concepts table when the graph in view holds no concept: the title, then the body | "No concepts yet." · "The concepts of {graph} will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." | {graph}: "this graph" or "the tapestry {tapestry}" |
+| L17 | the Nodes table when the graph in view holds no node: the title, then the body | "No nodes yet." · "The nodes of {graph} will show here. You add nodes on the Dashboard, outside the Explorer, or an agent adds them." | {graph} as L16 |
+| X109 | a set with no elements | "No element is directly in this set yet." | none |
+| X110 | a concept with no JSON Schema (sample), in place of the marks column | "The concept **{concept}** has no JSON Schema, so nothing checks its elements from here." | none |
+| X111 | caption while the Explorer works out the marks of one page | "Checking {n} words…" | none |
+
+- L16 serves a graph in view that holds no concept: a tapestry that lists none, or the whole graph of a new instance before Tapestry's own concepts are installed. The picture of such a tapestry reads X190.
+- L17 serves a graph in view that holds no node, as with a tapestry that lists none.
+- No screen draws either state. Each follows the form of X107 and X108: the title says that nothing is there yet, and the body says what will show and where a person adds it.
+
+### 5.11 A concept's other tables
+
+See [R3-DogRelationships](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogRelationships), [R3-DogProperties](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogProperties), [R3-DogSets](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogSets) and [R3-DogCoreNodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogCoreNodes).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X112 | Relationships, column headings | "From" · "Relationship type" · "To" · "Listed by" | none |
+| X113 | Relationships, values of "Listed by" | "the concept graph" · "the core nodes graph" · "the property tree graph" · "the class thread" | none |
+| X114 | Relationships, line beside the type filter | "The Elements tab lists the HAS_ELEMENT relationships, one for each element in a set." | none |
+| X115 | Relationships, the chosen types match no row | "No relationship of the chosen types." | none |
+| X116 | Properties, column headings | "Field name" · "JSON type" · "Required" · "Parent property" · "Takes its values from" | none |
+| X117 | Properties, values of "JSON type": the plain word, then the stored word in mono | "text (string)" · "number (number)" · "whole number (integer)" · "yes or no (boolean)" · "list (array)" · "group (object)" · "null (null)" | none |
+| X118 | Properties, values of "Required"; an empty "Takes its values from" | "Yes" · "No" · "No concept" | none |
+| X119 | Properties, note under the table | "The JSON Schema of the concept **{concept}** also names {n} fields that have no property node: {names}." | {names}: in the order of the stored JSON Schema. Real: dog, 3, "slug, breed, name" |
+| X120 | Properties and the Property tree, a concept with only its primary property | "The concept **{concept}** has one property node, its primary property. No property sits under it." | real: dog |
+| X121 | Sets, column headings | "Name" · "Sits inside" · "Elements directly in it" | none |
+| X122 | Core nodes, column headings | "Role" · "Name" · "Labels" | none |
+| X123 | Core nodes, the JSON Schema row of a concept that has none (sample) | "JSON Schema · Not set" | none |
+
+### 5.12 A word's page
+
+See [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rover), [R3-DecentralizedLists](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DecentralizedLists) and [R3-RoverRelationships](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-RoverRelationships).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X124 | the switch, a menu button | "Seen from: {concept}" | {concept}: its name, semibold |
+| X125 | in place of the switch, a word with one concept | "Seen from the concept **{concept}**. The graph joins this word to no other concept." | real: Rover, dog |
+| X126 | tabs, and the quiet link at the end of the row | "Overview" · "Relationships" · "Advanced" | none |
+| L1 | the fields card, title | "Fields" | none |
+| X127 | Tier 1 fields | "Name" · "Description" | a concept header shows "Names" as X93 |
+| X128 | under a Tier 1 fields card, a link to Advanced | "Everything else this word holds is in Advanced." | none |
+| X129 | fields card, the word lacks the section of the concept it is seen from | "This word's JSON holds no section named {concept key}, so no field of the concept **{concept}** shows here." | {concept key} in mono |
+| X130 | card title and its caption | "Validation nodes" · "What the Explorer checks this word against." | none |
+| X131 | that card, tag on the row of the concept seen from | "seen from here" | none |
+| X132 | that card and the sentence under the title, a word that is an element of no concept | "This word is an element of no concept. So it has no validation node, and nothing checks it." | none |
+| X133 | that card, an element of a concept with no JSON Schema and no other concept (sample) | "Nothing checks this word." | none |
+| X134 | card title | "Which concepts it belongs to" | none |
+| X135 | that card, one row for each concept | "An element of the concept **{concept}**. Directly in: {sets}." | {sets}: every set of that concept, each a link. A concept's row names only its own sets |
+| L19 | that card, the row of a concept whose sets no read gives: X135 with no "Directly in" | "An element of the concept **{concept}**." | {concept}: its name, semibold. No screen draws it: every concept row on the screens has a set |
+| X136 | that card, label of the word types | "Word types, from this word's own JSON" | values in mono, as stored |
+| X137 | that card, note when the word types name more than the graph does | "Its word types also name {names}. The graph joins this word to none of them." · "Its word types also name {name}. The graph does not join this word to it." | inferred: Rover: word and goldenRetriever |
+| X138 | Relationships tab, the two tables and their column headings | "From this word" · "To this word" · "Relationship type" · "The other node" · "Its kind" | none |
+| X139 | Relationships tab, line under the tables | "This word has {n} tag nodes. Advanced lists them." · "This word has 1 tag node. Advanced lists it." | real: Rover, 4 |
+| X140 | the same line, when the graph holds an AUTHORS relationship to the word | "Advanced also shows its author on record." | none |
+| X141 | Relationships tab, no row in either table | "Apart from its tag nodes, no relationship starts or ends at this word." | none |
+| L21 | Relationships tab, one of the two tables holds no row: in the card of that table | "No relationship starts at this word." · "No relationship ends at this word." | none. The first serves "From this word", the second "To this word" |
+
+### 5.13 Field values and links by key
+
+See [R3-WordLinkValues](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordLinkValues) and [R3-WordLinksText](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordLinksText).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X142 | caption of a value that is no link, in a field that takes its values from a concept | "Plain text. It links to no element of the concept **{concept}**." | none |
+| X143 | caption of a link that names a node outside the source concept. No screen draws it | "This node is not an element of the concept **{concept}**." | none |
+| X144 | caption of a link whose target the graph does not hold | "Names a node this graph does not hold." | none |
+| X145 | a link whose target's name has not arrived | "{8 characters}… reading the name…" | the target's key, cut |
+| X241 | caption of a link by key whose target sits outside the tapestry in view | "outside {tapestry}" | {tapestry}: its name |
+
+- No screen draws X143. A read of the instance shows that the one link that was to carry it, glossaryTerms on R3-WordLinkValues, names Observer, an element of the concept physics glossary entry. A read beats a declared state, so that screen shows the target's name. The Explorer still needs X143 for a link whose target sits outside the source concept. Section 8 lists it.
+- A link in text carries AN9 as its accessible name.
+
+### 5.14 Set, property, JSON Schema and graph nodes
+
+See [R3-Superset](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Superset), [R3-PropertyReportsTo](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PropertyReportsTo) and [R3-SchemaEnumerated](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-SchemaEnumerated).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X146 | title of the block above the fields | "Part of the concept **{concept}**" | none |
+| X147 | set block, labels | "Sits inside" · "Sets inside it" · "Elements directly in it" | none |
+| X148 | set block and a concept's Sets table: the cell "Sits inside" of a set that sits inside no set, and the cell "Sets inside it" of a set that holds no set | "No set" | none |
+| X149 | set block, under the table of elements | "{n} more elements sit in the sets inside it." | none |
+| X150 | property block, labels | "Field name" · "JSON type" · "Required" · "Title" · "Description" · "Parent property" · "Takes its values from" | none |
+| X151 | property block, a link under the values | "Open its elements" | none |
+| X152 | property block, no ENUMERATES relationship | "No ENUMERATES relationship ends at this property, so it takes any value of its type." | none |
+| X153 | JSON Schema block, labels | "JSON Schema of" · "Words it checks · {n}" · "Fields it names" | none |
+| X154 | JSON Schema block, the table of fields, headings | "Field name" · "JSON type" · "Required" · "Has a property node" | none |
+| X155 | JSON Schema block, the two lists of the second ENUMERATES shape | "Fixed list in this JSON Schema · {n} values" · "Elements of the concept **{B}** · {m}" | real: 2 beside 1; 14 beside 19 |
+| X156 | graph node block | "It lists {n} nodes and {m} relationships." | real: core nodes graph of dog: 8 and 7 |
+| X157 | a tapestry opened as a word, a link | "Read this tapestry as the graph in view" | none |
+| X158 | a concept header opened as a word, a link | "Open the concept **{concept}**" | none |
+
+### 5.15 A relationship's page, and nodes that are not words
+
+See [R3-RelationshipRecorded](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-RelationshipRecorded), [R3-TagNode](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TagNode), [R3-ChangeEntry](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ChangeEntry), [R3-PersonNode](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PersonNode) and [R3-Placeholder](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Placeholder).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X159 | relationship, card title and rows | "Relationship" · "Relationship type" · "From" · "To" | none |
+| X160 | relationship, second card title | "Values of its own" | none |
+| X161 | relationship, label of the link to its record | "The word that records it" | none |
+| X162 | tag node, labels | "Type" · "Value" · "Belongs to" | none |
+| X163 | change entry, labels | "When" · "Who" · "Operation" · "Nodes it touched" · "What changed" | none |
+| X164 | change entry, values of "Who" | "the instance's owner" · "an admin" · "a caller on this machine" | none |
+| X165 | change entry, a node it names that the graph no longer holds, after the key cut | "no longer in this graph" | none |
+| X166 | person node, label | "Public key" | none |
+| X167 | placeholder, labels | "Stands for" · "Why it is here" | none |
+
+### 5.16 Nodes table and a tapestry's page
+
+See [R3-Nodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Nodes), [R3-NodesLabels](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-NodesLabels), [R3-PhysicsNodes](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PhysicsNodes) and [R3-TapestryMissing](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TapestryMissing).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X168 | Nodes, column headings | "Name" · "Kind" · "Labels" · "Concepts" | none |
+| X169 | Nodes, values of "Kind" | "word" · "tag node" · "change entry" · "person node" · "placeholder" | none |
+| X170 | Nodes, a label button: the stored label in mono, its plain meaning, its count | "{label} · {meaning} · {count}" | {meaning}: one of the twelve plain meanings (B27). Section 6.1 lists the twelve |
+| L22 | a tapestry's Nodes table, a label button with no count | "{label} · {meaning}" | {label} in mono; {meaning} as X170. The first version shows no count. The screens could not draw one, because no saved read gives the count for each label inside a tapestry |
+| X171 | Nodes, total line with labels pressed | "{a} to {b} of {n} · nodes with {label} or {label}" | as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" |
+| X172 | tabs of the whole graph and of a tapestry | "Concepts" · "Nodes" · "Picture" | none |
+| X173 | a tapestry's Nodes table, one more heading and its values | "In by" · "the tapestry's list" · "a concept's graph" · "a class thread" | none |
+| X174 | hint on "In by" | "A tapestry holds the nodes its own list names, the nodes each concept's graphs list, and each concept's class thread to any depth." | none |
+| X175 | a row the tapestry lists and the graph does not hold | "Not in this graph · {slug}" | {slug}: as the list stores it |
+| X176 | total line of a list with such rows | "{n} listed, {m} in this graph" | as in "8 listed, 7 in this graph" (sample) |
+
+### 5.17 A concept's tabs and the pictures
+
+See [R3-DogPictureMain](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DogPictureMain), [R3-GraphPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-GraphPicture) and [R3-BotTeamPicture](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-BotTeamPicture).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X177 | tabs of a concept | "Overview" · "Elements" · "Sets" · "Properties" · "Core nodes" · "Relationships" · "Pictures" | none |
+| X178 | tabs of a concept header with no superset | "Overview" · "Relationships" | none |
+| X179 | the three pictures of a concept | "Main" · "Property tree" · "Set tree" | none |
+| X180 | text buttons in a picture's foot | "Zoom in" · "Zoom out" · "Fit all" · "Reading size" | none |
+| X181 | sentence in a picture's foot | "Drag to move. Scroll or use the buttons to zoom. Select a node or a line to read about it. Tab moves between nodes." | none |
+| X182 | legend in a picture's foot | "Solid line: a relationship the graph holds. Dashed line: two concepts joined through a property or a set." | none |
+| X183 | caption under a node's name | "concept header" · "superset" · "JSON Schema" · "property" · "set" · "JSON Schema · validation node" | the last one in the Main picture |
+| X184 | text button under a header whose concept takes values from itself. Its accessible name is L24 | "Takes values from itself · {n} properties" · "Takes values from itself · 1 property" | real: grok bot, 1, the property reportsTo. In the picture of the tapestry bot team three concepts carry the button: grok bot, memory fact and ruling (inferred for the concept ruling) |
+| X185 | line over the picture of the whole graph | "Select a concept to see its lines to other concepts." | none |
+| X186 | relationship types as choice buttons in the foot of a graph's picture | "IS_THE_CONCEPT_FOR" · "IS_A_SUPERSET_OF" · "HAS_ELEMENT" | none |
+| L9 | heading over the relationship types X186 in the foot of a graph's picture | "Relationship types" | none |
+| X187 | preview of a join inside a tapestry, one line for each property | "The tapestry's own list names this relationship." · "The tapestry's own list does not name this relationship." | none |
+| X188 | under a picture, with the link "Open {table}" | "{table} holds the same content as a table." | {table}: Concepts, Sets, Properties or Core nodes |
+| X189 | a picture's box while the Explorer reads the picture | "Drawing the picture of {name}…" | {name}: "the whole graph", a tapestry or a concept |
+| X190 | the picture of a tapestry that lists no concept | "Nothing to draw. This tapestry lists no concept." | none |
+
+### 5.18 Panels
+
+See [R3-DecentralizedLists](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-DecentralizedLists) and [R3-ConceptsPreview](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-ConceptsPreview).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X191 | head of the list panel | "{concept} · {table} · {choice}" | as in "dog · Elements · Fails"; {choice} only when a filter choice is on |
+| X192 | pager of the list panel | "Previous 25" · "Next 25" | none |
+| X193 | list panel, its filter matches nothing, with "Clear the filter" | "No row matches “{text}”." | none |
+| X194 | the preview panel: the link "Open" and the button "Close" | "Open" · "Close" | accessible names: AN4 and AN5 |
+| X195 | a panel while the Explorer reads its content | "Reading {name}…" · "Reading the rows of {table}…" | {name}: as X43. In the graph picker the caption reads "Reading the list of graphs…" |
+
+### 5.19 Advanced
+
+See [R3-AdvancedNeo4j](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-AdvancedNeo4j), [R3-StoredToday](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-StoredToday) and [R3-StoredTwoTags](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-StoredTwoTags).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X196 | under the title | "Advanced. This is the node as the graph stores it. The Explorer only reads." | none |
+| X197 | link beside the title | "Back to {name}" | {name}: the node |
+| X198 | tabs | "Neo4j properties" · "Stored JSON" | none |
+| X199 | Neo4j properties, labels of the first rows | "tapestryKey" · "Copy key" · "Address of this node" · "Labels" · "Author on record" · "Tag nodes · {n}" | none |
+| X200 | under "Copy link" | "Only the owner and the admins of this instance can open this link." | none |
+| X201 | values of "Author on record", each followed by the public key cut | "this instance's assistant" · "the instance's owner" · "another author" · "No author recorded" | the canvas shows a declared sample key |
+| X202 | caption of "Author on record", under every value of the row, "No author recorded" included | "A node that a graph operation makes carries this instance's assistant as its author, whoever made it. A change entry says who made a change." | none |
+| X203 | headings of the table of raw properties | "Property" · "Value" | none |
+| L23 | the label of the last row of raw properties | "Neo4j id" | none |
+| X204 | the caption of that last row, under Neo4j's own id | "Neo4j's own id. It can change. Use the tapestryKey." | none |
+| X205 | Stored JSON, names of the cards | "json tag node" · "tapestryValue" · "Tapestry JSON" · "Compared" | none |
+| X206 | Stored JSON, a word with two json tag nodes | "json tag node 1 of 2" · "json tag node 2 of 2" | none |
+| X207 | a card's viewer button. A place that holds nothing has no button | "View" · "Hide" | accessible names: AN8 |
+| L18 | on the canvas only, the caption under a stored text that a screen cuts at 40 lines | "The canvas shows the first {n} of {m} lines." | {n}: 40. The product shows every line and has no such caption |
+| X208 | Compared, the name of a pair | "json tag node and tapestryValue" · "json tag node and Tapestry JSON" · "tapestryValue and Tapestry JSON" · "json tag node 1 and json tag node 2" | none |
+| X209 | Compared, headings of the table of differences, and the button past 20 rows | "Where" · "{place} holds" · "{place} holds" · "Show all {n}" | {place}: the card's name |
+| X210 | Compared, while the Explorer reads the places | "Comparing…" · "Waiting for {place}" | none |
+| L15 | a card of a stored place while the Explorer reads it, the caption over its skeleton | "Reading the {place}…" | {place}: the card's name, as X205: json tag node, tapestryValue or Tapestry JSON |
+| X211 | a card whose place the Explorer could not read, in place of RA2 | "Holds · not read" | followed by X46 or X47 and "Try again" |
+
+### 5.20 The sheets and the trail screen
+
+These strings stand on the canvas only: on the three sheets and on the trail screen. The product shows none of them. See [R3-TrailRules](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-TrailRules), [R3-Marks](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Marks), [R3-States](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-States) and [R3-Addresses](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Addresses).
+
+| Id | Where it stands | Exact text | Fill slots |
+|---|---|---|---|
+| X214 | `R3-TrailRules`, title | "The trail" | none |
+| X215 | `R3-TrailRules`, sentence | "Nine actions. Each strip shows the trail before the action and the trail after it." | none |
+| L2 | `R3-TrailRules`, each strip, the label beside the first trail | "Before" | none |
+| L3 | `R3-TrailRules`, each strip, the label beside the second trail | "After" | none |
+| X216 | `R3-TrailRules`, name of strip (a) | "Choose “dog” in the trail" | none |
+| X217 | `R3-TrailRules`, name of strip (b) | "Open “Rover” from the Elements table" | none |
+| X218 | `R3-TrailRules`, name of strip (c) | "Choose another row in the list panel" | none |
+| X219 | `R3-TrailRules`, name of strip (d) | "Change “Seen from”" | none |
+| X220 | `R3-TrailRules`, name of strip (e) | "Open one more node from a trail of six steps" | none |
+| X221 | `R3-TrailRules`, name of strip (f) | "Open a node by its tapestryKey" | none |
+| X222 | `R3-TrailRules`, name of strip (g) | "Choose the tab “Elements”" | none |
+| X223 | `R3-TrailRules`, name of strip (h) | "Open “Advanced”" | none |
+| X224 | `R3-TrailRules`, name of strip (i) | "Open Rover's validation node" | none |
+| X225 | `R3-Marks`, title | "Marks" | none |
+| X226 | `R3-Marks`, sentence | "The three marks, each with a reason. Then the label tag and three tier lines." | none |
+| X227 | `R3-Marks`, section heads | "The three marks" · "The label tag" · "Tier lines" · "In Dark" | none |
+| X228 | `R3-Marks`, what the row Passes compares | "Rover against the JSON Schema of the concept **dog**." | none |
+| X229 | `R3-Marks`, what the row Fails compares | "The concept header physics glossary entry against the JSON Schema of the concept **word**." | none |
+| X230 | `R3-Marks`, what the row Could not be checked compares | "The record of a relationship. It holds no JSON document." | none |
+| X231 | `R3-Marks`, name of the label tag row | "A stored label" | none |
+| X232 | `R3-Marks`, name of the third tier row | "A Tier 3 line, as a specimen" | none |
+| X233 | `R3-States`, title | "States" | none |
+| X234 | `R3-States`, sentence | "A control at rest, pointed at and focused. Then a table, a card and a panel while the Explorer reads them, after a failed read, and with nothing to show." | none |
+| X235 | `R3-States`, section heads | "A control" · "A table" · "A card" · "A panel" | none |
+| X236 | `R3-States`, names of the looks | "At rest" · "Pointed at" · "Focused" · "Reading" · "Failed" · "Nothing to show" | none |
+| X237 | `R3-States`, caption under "A control" | "The second and third looks are stills. A reader sees them by pointing at a control or by moving focus to it." | none |
+| X238 | `R3-Addresses`, title | "Addresses" | none |
+| X239 | `R3-Addresses`, sentence | "Each form of address as one line, with the state it opens. The host and the key are samples." | none |
+| X240 | `R3-Addresses`, headings | "Form" · "Address" · "It opens" | none |
+
+The sheets write no rule. A row names its specimen. A row of R3-Marks also names what its mark compares.
+
+## 6. Words outside the string families
+
+These words fill a slot of a string, come from the product, or stand with another row. Some of them have a W or B id of their own, and a builder cites them by that id: W1 in 6.5, and B1, B13, B24, B27 and B34 (section 1.1). The rest have no id of their own.
+
+### 6.1 The twelve stored labels
+
+Each label of the Nodes table is a button: the stored label in mono, its plain meaning and its count (X170). The plain meanings are the Explorer's own words. Together they are the string B27, in the order of the table.
+
+| Stored label | Plain meaning | Count on the owner's instance |
+|---|---|---|
+| TapestryNode | every node | 29,320 |
+| NostrEventTag | tag nodes | 19,241 |
+| GraphChange | change entries | 6,190 |
+| ListItem | items and elements | 2,933 |
+| NostrUser | person nodes | 855 |
+| NostrEvent | nodes made from a signed record | 618 |
+| Property | property nodes | 470 |
+| Set | sets | 181 |
+| ListHeader | headers | 98 |
+| Superset | supersets | 96 |
+| ConceptHeader | this instance's concept headers | 92 |
+| JSONSchema | JSON Schema nodes | 92 |
+
+### 6.2 The steps of the trail
+
+A step of the trail reads one of four things: the graph in view, a table's name, a node's name, or the words of a search. The sign › stands between two steps. With no route the Explorer builds the trail from where the thing sits, as the table says (B13).
+
+| The thing, opened with no route | Its trail |
+|---|---|
+| a concept | graph › Concepts › {concept} |
+| an element | graph › Concepts › {the concept B11 picks} › Elements › {word} |
+| a superset or a set | graph › Concepts › {the concept it is a set of} › Sets › {set} |
+| a property | graph › Concepts › {the concept it is a property of} › Properties › {property} |
+| a JSON Schema node, a primary property, a concept header as a word, or another core node | graph › Concepts › {its concept} › Core nodes › {node} |
+| a relationship | the trail of the node it runs from, then › Relationships › {type} |
+| a word that is an element of no concept, a tag node, a change entry, a person node, a placeholder | graph › Nodes › {the thing} |
+| the results page | graph › Search “{words}” |
+
+- "graph" is X8 or the tapestry's name.
+- The last step of the trail of the results page, "Search “{words}”", is the string B13.
+- The trail cuts a step's name longer than 32 characters in the middle and keeps whole words: at most 14 characters from the start of the name, then " … ", then at most 16 characters from its end. "superset for the concept of physics manuscripts" reads "superset for … manuscripts".
+- A cut step that is a link carries the whole name as its accessible name. The last step is the page in view and no link. The page's main heading holds its whole name.
+- A concept header opened as a word reads its name twice in its trail, as in "tag › Core nodes › tag" on R3-StoredTwoTags: the first step is the concept, and the last is its header node.
+- Until a step's name arrives, the step shows its key cut to 8.
+- X17 and X18 stand where the trail hides steps or the address did not keep them.
+
+### 6.3 The account menu
+
+The account menu is the product's own menu. The Explorer adds one entry and one caption. Every other entry keeps the product's spelling. The entries are the string B1. The caption X6 has its own row. The entries, as read from the product, top to bottom:
+
+1. The identity header. On the canvas it shows the role, as text, "Owner" or "Admin", and nothing else: no name, no picture, no key.
+2. "Searching as", with two choices: "House" and "My WoT". Under it, on the Explorer only, the caption X6. "House" on the canvas stands for the name of the house point of view.
+3. Seven personal links: "My Profile", "My Assistant's Profile", "My Treasure Map", "My Assistants", "My Trusted Agents", "Dictionaries", "Dictionary".
+4. The destination links: "Brainstorm Landing Page", "Tapestry Dashboard", "Explorer", "Legacy Dashboard", "Reading Views (experimental)". "Explorer" is the one new entry. It sits after "Tapestry Dashboard", and only an instance's owner or an admin sees it.
+5. Two account links: "Account Setup", "Assistant Management".
+6. "Appearance", with three choices: "System", "Light", "Dark".
+7. "Your pins", "Settings", "Sign out".
+
+On the canvas, words stand where the menu's own pictograms are.
+
+### 6.4 The kinds of the graph picker
+
+The left pane lists the five kinds of X60 under its title L12, each with its count. The product team inferred the counts 92 and 184 (section 7).
+
+| Kind | Count on the owner's instance | Right pane |
+|---|---|---|
+| Whole graph | none | choosing it opens the whole graph |
+| Tapestry | 7 | seven names in name order, each a link: bot team, firmware, infinite harness, physics, tapestry protocol, test ontology, validation |
+| Brain | 0 | X61 |
+| One concept's own graph | 92 | X62 and X63. No names |
+| Other | 184 | X62 and X63. No names. X64 stands here when the count is 0 |
+
+The right pane opens with the kind's name as a plain heading with no hint. The terms panel explains each kind (T31, T32, T52, T53). Under its head the pane lists names only. While the pane reads, its caption is "Reading the list of graphs…", the first form of X195.
+
+### 6.5 Buttons and links that stand with another row
+
+The words of two rows have an id of their own: "Clear the filter" is B34, and the title "How the Explorer tells a word" is W1. A builder cites the words of each other row by the id of the row they stand with.
+
+| Words | Where it stands | Cite as |
+|---|---|---|
+| "Try again" | the button of a failure panel, and of the failed role check X212 | X33 |
+| "Show details" | a failure panel; under RS8 | X33; accessible name AN10 |
+| "Clear the filter" | the button under a filter that matches nothing | B34, beside X80, X81 or X193 |
+| "Open {table}" | the link with X45 and with X188; as "Open Properties" with X120 on the Property tree | X45, X188 or X120 |
+| "Show Tier 2" · "Show Tier 3" | the button in a tier line where a Tier 3 view exists | TL8, TL9 |
+| "Back to {tapestry}" | the link inside X67 | X67 |
+| "Advanced" | the quiet link at the end of a word's tab row | X126 |
+| "Sign in" | the button of a refusal for a signed-out reader, and of the panel X29 | X28 |
+| "How the Explorer tells a word" | the title of the block under T2 in the terms panel | W1, the title of the block T2a to T2d |
+| "superset" | the caption under the superset's name in a concept's Sets table | the same word as in X183 |
+
+### 6.6 The address lines on the sheet
+
+The sheet R3-Addresses shows each form of an address as one mono line, with the state it opens. A screen shows an address with no scheme. The spelling is a design proposal, and engineering sets the final spelling. What each form carries binds, and the design guide lists it (B24). The sheet cuts every key to 8, except on one line that shows the declared sample key whole. The three cells of each row below are the string B24, row by row.
+
+| Form | One mono line | It opens |
+|---|---|---|
+| short | "home.tapestry.example/explorer/node/{tapestryKey}" | the node's page, with no route |
+| a table | "home.tapestry.example/explorer/concepts?graph=whole&choice=outside&filter=phys&page=2" | the Concepts table of the whole graph, filtered, on page 2 |
+| a concept's tab | "home.tapestry.example/explorer/concept/{tapestryKey}?graph=whole&tab=elements&choice=fails&route=concepts,{tapestryKey}" | a concept's Elements, with the choice “Fails” |
+| a word with its route | "home.tapestry.example/explorer/node/{tapestryKey}?graph=whole&from={tapestryKey}&route=concepts,{tapestryKey},elements,{tapestryKey}" | a word, seen from a named concept, with the trail the reader took |
+| a picture | "home.tapestry.example/explorer/concept/{tapestryKey}?tab=pictures&picture=set-tree" | a concept's Set tree |
+| Advanced | "home.tapestry.example/explorer/node/{tapestryKey}?advanced=stored" | a word's Stored JSON |
+| a relationship | "home.tapestry.example/explorer/relationship/{TYPE}/{tapestryKey}/{tapestryKey}" | a relationship's page |
+| the results page in a tapestry | "home.tapestry.example/explorer/search?graph={tapestryKey}&q=random+walk" | results for “random walk” inside a tapestry |
+
+## 7. Samples and inferred values in this file
+
+No saved read gives these values as they stand. "Inferred" marks a value that the product team worked out from saved reads.
+
+| Value | Where | Why it is a sample |
+|---|---|---|
+| home.tapestry.example | X22, X26, T50, section 6.6 | No screen shows the real web address of the owner's instance. |
+| the cut key in X23 | the refusal | A declared sample key. No screen shows the reader's real key. |
+| the public key of a person node | T39, section 4.6 | A declared sample key. No screen shows the key of the instance's assistant. |
+| the one tapestryKey that shows whole | X50, section 6.6 | A declared sample key. No screen shows a real key whole. |
+| the key in the example of T41 | section 3.2 | The first 8 characters of the declared sample key. This file holds no real key, cut or whole. |
+| "graph update-node · 8 Dec 2026, 20:14 UTC" | T38, section 4.6 | The values of the change entry are samples. |
+| RS7 in both forms, with "validation tool" and with "tapestry" | section 4.2 | Inferred from the findings on two words, against the JSON Schemas of the concepts **validation tool** and **graph**. |
+| the values in RS6 | section 4.2 | Inferred from the saved reads of two words and of the JSON Schema of the concept **word**. |
+| 27 and 65 | X87 | Inferred. One read for each concept settles them. |
+| 92 and 184 | section 6.4 | Inferred: one concept graph for each of 92 concepts, and the two other graphs of each concept, as the domain document files them under decision 8 of the discovery brief. |
+| "8 listed, 7 in this graph" | X176 | No real tapestry lists a node the graph lacks. |
+| "25,431" | X171 | The sum of two label counts, taken as holding no node twice. |
+| "40 that match, of 19,241" | X74 | The 40 is a sample. |
+| "Checked 12 of 55" | X104 | 55 is real. The state and the 12 are samples, as the screen R3-ElementsChecking draws them. |
+| "word and goldenRetriever" | X137 | Inferred: Rover's word types, less the concepts whose class thread reaches Rover. |
+| the concept ruling, as one of the three concepts that carry the button X184 | X184 | Inferred: the product team reads the concept that owns the property supersedes off the end of the property's address. |
+| every string of a concept with no JSON Schema | TL4, X110, X123, X133 | No real concept lacks a JSON Schema. |
+| the address spelling and its example values | section 6.6 | A design proposal. Engineering sets the final spelling. |
+| "phys" and "random walk" as typed words | section 6.6 | Sample input. |
+| every failure, every reading state and every refusal | sections 5.2 to 5.4, and each reading and failure string | States, shown with sample content where a read is missing. |
+| "House" | section 6.3 | It stands for the name of the house point of view. |
+| the state "outside physics" of a link by key | X241 | No saved read holds the target of the link. |
+
+## 8. Wording the owner has not confirmed
+
+The owner has not seen the calls below. Each is an assumption that the screens show, and the owner can overturn any of them. A call that changes takes its strings with it.
+
+This section lists the calls that are about words. A call on looks or behavior can change a string too, and the design guide lists those calls.
+
+| The call | Where the screens say it | What the owner could choose in its place |
+|---|---|---|
+| "Seen from" stands where the brief says "Embedded in". | X124, X125, T19 and every string that says "seen from" | "Embedded in". "Seen as" is a third candidate. |
+| The Concepts table says "Under" and "Outside the concept **word**". | X88 to X92. "subset of" stands in the hint T16, as the owner's own word. | "Subset of" in the table. |
+| How the Explorer tells a word. | T2a to T2d, stated as the Explorer's own reading (section 3.3) | Another rule for what a word is. |
+| The marks read "Passes", "Fails" and "Could not be checked". | Every mark. The brief says "marked pass or fail". The owner chose three marks. The forms "Passes" and "Fails" are this design's. | None named. |
+| Every reason is a sentence the Explorer builds by rule. | RS1 to RS11. A finding with no rule shows RS8 and the product's own words under "Show details". | None named. |
+| Two reason sentences have a second form. | RS6 and RS7 | None named. |
+| The line under the graphContext reason. | RL1 | None named. |
+| The line under the word types reason, seen from the concept **word**. | RL2, with no remedy and no cause | Name the cause and the remedy. The words are the owner's to give. |
+| Two lines under "Could not be checked" are this design's own. | RL4 and RL5. RL3 is true for a word with no JSON document only. | None named. |
+| Every reason of a fail carries a line. | RL6 under a missing field, a missing section, the word types reason and a finding with no sentence | None named. |
+| No line under a mark says whether anything is lost. | RL1 to RL6. The approved journey "The Owner Who Is Not a Developer" expects a plain statement of whether anything is lost. | Add "Nothing is lost." under each reason where it holds. |
+| What a stored place holds reads as plain text. | RA2: "Holds · JSON", "Holds · text that is not JSON", "Holds · nothing" | None named. |
+| Advanced judges each place alone, and a place that holds nothing reads "Could not be checked" there. | RA1, RA5, RA6. The owner gave the rules for two places, and this design applies them to three. | Judge the places together, or set one place aside. |
+| The author shows as "Author on record". | X199, X201, X202 | None named. |
+| A person node shows no name. | NW7, and the worked-out name "person {8 characters}…" | Show a name the graph holds for that public key. |
+| A node that is not a word has a kind line of the form "Node · a tag node, which is not a word". | K21 to K24 | None named. |
+| A page opens with a kind line, a title and one sentence. | K1 to K26. The product's sibling pages open with a kicker, a bold title and a lede. | None named. |
+| The sentence on a concept outside the concept **word** states a consequence and that the Explorer cannot change it. | X97. It leaves the judgment to the reader. The owner's test is that a reader spots this as a problem. | None named. |
+| A word that fails, or that the Explorer could not check, points to Advanced for the rest. | X128. It also sends a reader who does not read JSON to stored JSON. | None named. |
+| A word's Relationships tab leaves out its HAS_TAG rows and its AUTHORS rows. | X139, X140 | List the HAS_TAG rows as a last group that opens closed. |
+| A concept's Properties table lists property nodes, and a note names the other fields. | X119 | List and count every field the JSON Schema names. |
+| The Elements table has a column of marks with its own heading. | X102, third heading; X103 | None named. |
+| A concept's Relationships table gains the column "Listed by". | X112, X113 | None named. |
+| A tapestry's Nodes table gains the column "In by". | X173, X174 | None named. |
+| A node that a tapestry lists and the graph does not hold stays a row. | X175, X176 | None named. |
+| A link that leaves the tapestry widens the graph in view to the whole graph, and one line says so. | X67, X68, X241 | Stay inside the tapestry and show the node with a notice and a link to the whole graph. Or show the link as plain text. |
+| Inside a tapestry the preview of a join says whether the tapestry's own list names each relationship. | X187 | Follow the tapestry's own list only. |
+| The picker lists no names for the kinds a reader cannot choose. | X62, X63 | List the names as plain text. |
+| The top bar gains the page's name, the instance's web address, a role line and the link to the terms panel. | X1 to X4 | The brief asks for the wordmark at the left and the account menu at the right. |
+| The account menu gains the entry "Explorer", and "Searching as" changes nothing in the Explorer. | Section 6.3, X6 | None named. |
+| The refusal on the canvas names the reader by a cut sample key. The product shows the account's name. | X23 on the canvas, X24 in the product | None named. |
+| Words stand where pictograms would stand. | X69, X78, X180, X194, X207 and the account menu on the canvas | Three rules clash: the brief says to use the design system, the design system's pictograms come from an icon kit, and the product team's guardrail bars icon kits. The owner decides which rule gives way. |
+| Dates are in UTC. | Section 2.8 | None named. |
+| The terms that the Second Brain style guide bars stay in use here. | Section 2.1 | None named. |
+| The sheets and the trail screen carry words of their own. | X214 to X240, L2 and L3, and the link X213 | None named. |
+| Eleven accessible names are this design's own. Five name the row of tabs, the search panel, the list panel, the graph picker and the close control of the terms panel. Six name the box of a stored text, a picture's box, plot and dashed line, the button X184 in a picture, and a link to a tag node in Advanced. | L4 to L8, L10, L11, L13, L14, L24 and L25 | None named. |
+| An empty Concepts table and an empty Nodes table say what will show and where a person adds it, in the form of X107 and X108. No screen draws either state. | L16, L17 | Other words for either. |
+| Six more strings are this design's own. Three name the canvas's caption under a cut stored text, the row of a concept whose sets no read gives and the counts of a table of one page. Three name an empty table on a word's Relationships tab, a label button with no count and the label of Neo4j's own id. | L18 to L23 | Other words for any of them. A tapestry's label button could show X170 with its count. |
+| The trail cuts a long step's name in the middle and keeps whole words from its start and its end. A cut link carries the whole name as its accessible name. | Section 6.2, every trail with a step over 32 characters | Cut at the end of the name. Or cut in the middle only where two steps of one trail would read alike. |
+| A concept header opened as a word reads its concept's name twice in the trail, as in "tag › Core nodes › tag". | Section 6.2, the trail of R3-StoredTwoTags | Another last step for the header node, such as its role. |
+| A link in text names its own words and then its target's name, and keeps its words alone where the two are equal, capitals aside. | AN9 | The target's name alone. |
+| The Explorer keeps a caption for a link whose target sits outside the source concept, and no screen draws it. | X143 | A screen that draws it, or no such caption. |
+| The caption on the author stands under every value of "Author on record", "No author recorded" included. | X202 | The caption only where an author is on record. |

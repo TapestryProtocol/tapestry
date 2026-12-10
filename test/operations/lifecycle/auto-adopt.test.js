@@ -28,13 +28,14 @@
  *   AA11  neither operation signs, reads a key, or loads store.js when the catalog loads (L4, Standing rules)
  *   AA12  its description says what the trigger does, when, that it uses the owner's Watchlist and rank, that the
  *         program sees a change within about 2 s and that turning it on starts the first sweep at once (AC6)
- *   AA13  written down: the catalog's § 8 rows, "At a glance (70 operations)", "Lifecycle (8)", the lifecycle group's
- *         line, and OPERATIONS.md's section for the program (AC6, Decision 11)
+ *   AA13  written down: the catalog's § 8 rows, "At a glance" counting and listing both among the lifecycle operations,
+ *         the lifecycle group's line, and OPERATIONS.md's section for the program (AC6, Decision 11)
  */
 
 const fs = require('fs');
 const path = require('path');
 const F = require('../../helpers/lifecycleFakes');
+const OC = require('../../helpers/operationsCatalog');
 
 const { suite, assert, show, OWNER, ADMIN } = F;
 const S = suite('lifecycle auto-adopt');
@@ -268,19 +269,16 @@ test('AA12 [AC6 "their words say what the trigger does, when it acts and that it
   assert(missing.length === 0, `its words must say: ${missing.join('; ')}\n        got: ${show(words).slice(0, 600)}`);
 });
 
-test('AA13 [AC6, Decision 11]: written down — § 8 rows for both naming ADR dlist-watchlist/0005, "At a glance (70 operations)", "Lifecycle (8)", the lifecycle group\'s line, and OPERATIONS.md\'s section for the program', () => {
+test('AA13 [AC6, Decision 11]: written down — § 8 rows for both naming ADR dlist-watchlist/0005, "At a glance" counting and listing both among the lifecycle operations, the lifecycle group\'s line, and OPERATIONS.md\'s section for the program', () => {
   const catalog = fs.readFileSync(path.join(F.ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s8 = catalog.slice(catalog.indexOf('## 8.'), catalog.indexOf('## 9.'));
   for (const op of ['auto-adopt', 'auto-adopt-results']) {
     const row = s8.split('\n').find((l) => l.startsWith(`| \`${op}\` |`)) || '';
     assert(row && /dlist-watchlist\/0005/.test(row), `§ 8 has a row for ${op} naming ADR dlist-watchlist/0005; got ${show(row.slice(0, 300))}`);
   }
-  // 68 since story dlist-watchlist #4 added graph adopt; 70 since story dlist-watchlist #5 added lifecycle auto-adopt and
-  // auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
-  assert(/At a glance \(70 operations\)/.test(catalog), `"At a glance" counts 70 operations (68 until this story); got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}`);
-  const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
-  const life = glance.split('\n').find((l) => /\*\*Lifecycle \(/.test(l)) || '';
-  assert(/\*\*Lifecycle \(8\):\*\*/.test(life) && /\bauto-adopt\b/.test(life) && /\bauto-adopt-results\b/.test(life), `"Lifecycle (8)", listing auto-adopt and auto-adopt-results; got ${show(life)}`);
+  // The counts come from the catalog's own rows (story test-suite-hermeticity #5, ADR test-suite-hermeticity/0003).
+  const counted = OC.countedProblems(catalog, 'Lifecycle', ['auto-adopt', 'auto-adopt-results']);
+  assert(counted.length === 0, `"At a glance" counts and lists auto-adopt and auto-adopt-results among the lifecycle operations, and its counts agree with the rows; ${counted.join('; ')}`);
   delete require.cache[require.resolve(path.join(F.ROOT, 'src/operations/groups.js'))];
   const { GROUPS } = require(path.join(F.ROOT, 'src/operations/groups.js'));
   assert(GROUPS.lifecycle === "The instance's lifecycle: backup, restore, firmware, migrations, status, and the work it does by itself.", `the lifecycle group's line (Decision 11); got ${show(GROUPS.lifecycle)}`);

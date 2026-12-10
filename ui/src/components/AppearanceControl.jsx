@@ -11,6 +11,9 @@ import { useAppearance } from '../context/AppearanceContext';
  *   'card'    — labelled segments on /settings, with a line saying the choice stays in this browser.
  *
  * Keyboard: one tab stop per group (the checked option); the arrow keys move the choice, as a radio group does.
+ *
+ * `showIcons` false draws the 'menu' and 'card' forms as words alone. The 'compact' form keeps its glyphs
+ * (ADR tapestry-explorer-read/0001 Decision 5).
  */
 
 const OPTIONS = [
@@ -19,7 +22,7 @@ const OPTIONS = [
   { value: 'dark', label: 'Dark', icon: '☾' },
 ];
 
-function RadioGroup({ variant, choice, setChoice, onPick = setChoice, iconsOnly, autoFocus = false }) {
+function RadioGroup({ variant, choice, setChoice, onPick = setChoice, iconsOnly, autoFocus = false, showIcons = true }) {
   const refs = useRef([]);
   const index = Math.max(0, OPTIONS.findIndex((o) => o.value === choice));
 
@@ -53,7 +56,7 @@ function RadioGroup({ variant, choice, setChoice, onPick = setChoice, iconsOnly,
             className={`bs-appearance-option${checked ? ' is-active' : ''}`}
             onClick={() => onPick(value)}
           >
-            <span className="bs-appearance-icon" aria-hidden="true">{icon}</span>
+            {showIcons && <span className="bs-appearance-icon" aria-hidden="true">{icon}</span>}
             {!iconsOnly && <span>{label}</span>}
           </button>
         );
@@ -62,7 +65,7 @@ function RadioGroup({ variant, choice, setChoice, onPick = setChoice, iconsOnly,
   );
 }
 
-export default function AppearanceControl({ variant = 'menu' }) {
+export default function AppearanceControl({ variant = 'menu', showIcons = true }) {
   const { choice, setChoice } = useAppearance();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -78,7 +81,7 @@ export default function AppearanceControl({ variant = 'menu' }) {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
-  if (variant !== 'compact') return <RadioGroup variant={variant} choice={choice} setChoice={setChoice} />;
+  if (variant !== 'compact') return <RadioGroup variant={variant} choice={choice} setChoice={setChoice} showIcons={showIcons} />;
 
   const current = OPTIONS.find((o) => o.value === choice) || OPTIONS[0];
   // A choice pressed in the phone popover closes it, and focus goes back to its button; the arrow keys only move it.

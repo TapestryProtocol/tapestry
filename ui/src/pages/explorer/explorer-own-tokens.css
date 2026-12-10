@@ -1,0 +1,54 @@
+/* The Explorer's own tokens (tapestry-explorer-read #1, ADR tapestry-explorer-read/0001 Decision 7). The design system
+   names no token for these sizes, so the Explorer adds them, as the design guide's second block under "Design tokens"
+   lists them. Each holds one value in Light and in Dark. When the design system adds a token for one of these sizes,
+   the Explorer takes the design system's token in its place. */
+.explorer {
+  /* controls, rows and marks */
+  --control-h: 44px;             /* the height of every control, at least */
+  --row-h: 48px;                 /* a body row of a table, before its 1 px line */
+  --top-bar-h: 64px;             /* the top bar, with its 1 px line */
+  --mark-h: 24px;                /* a mark pill */
+  --tag-h: 20px;                 /* a square tag */
+
+  /* lines */
+  --line-1: 1px;                 /* an edge, a hairline, the line between rows */
+  --line-2: 2px;                 /* a line of a picture, an outline, the offset of an outline, the edge of a secondary button */
+  --line-3: 3px;                 /* a selected line of a picture */
+
+  /* hand-drawn shapes */
+  --shape-sm: 10px;              /* the disclosure triangle, the shape in a mark */
+  --shape-md: 16px;              /* the graph mark */
+
+  /* skeleton bars */
+  --skeleton-h: 16px;            /* a bar for a line of body or body-small */
+  --skeleton-h-sm: 12px;         /* a bar for a line of caption, or for a count */
+
+  /* widths */
+  --panel-list-w: 256px;         /* the list panel */
+  --panel-w: 320px;              /* the preview panel, the account menu, a hint */
+  --panel-wide-w: 560px;         /* the graph picker, the search panel */
+  --terms-w: 720px;              /* the terms panel */
+  --input-w: 240px;              /* an input beside its label, such as the search box */
+  --input-wide-w: 280px;         /* a wider input */
+  --menu-min-w: 280px;           /* the open menu of the switch, at least */
+
+  /* flexible bases */
+  --basis-work: 560px;           /* the work column */
+  --basis-trail: 320px;          /* the trail */
+  --basis-pane: 240px;           /* a pane of the graph picker */
+  --basis-place: 360px;          /* a card of a stored place */
+
+  /* heights */
+  --picture-max-h: 640px;        /* the scroll box of the whole graph's picture at reading size */
+
+  /* the label of a line in a picture */
+  --line-label-size: 13px;
+  --line-label-leading: 16px;
+
+  /* stacking order */
+  --z-panel: 10;                 /* the list panel and the preview panel, where they float */
+  --z-float: 30;                 /* the graph picker, the search panel, the terms panel, the open menu of the switch */
+  --z-top-bar: 40;               /* the top bar */
+  --z-menu: 50;                  /* the account menu */
+  --z-hint: 60;                  /* a hint */
+}

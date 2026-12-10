@@ -130,6 +130,7 @@ const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/graphFake');
 const E = require('../../helpers/cypherEngine');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, assert, show, TA, HANDLE } = S;
 const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
@@ -741,9 +742,10 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
   assert(!/a concept two intensions validate passes/.test(row), 'the catalog\'s row no longer says a concept two intensions validate passes');
   for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'validated-many', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
-  // 68 since story dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10); 70 since story
-  // dlist-watchlist #5 added lifecycle auto-adopt and auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
-  assert(/At a glance \(70 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 70, and 4 rules operations');
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5): the Rules bullet
+  // lists exactly §4's rows, check-brain among them, and every count "At a glance" states matches the rows.
+  const counted = OC.countedProblems(catalog, 'Rules', ['list-rules', 'check', 'check-brain', 'repair']);
+  assert(counted.length === 0, `"At a glance" counts the four rules operations, check-brain among them; ${counted.join('; ')}`);
 });
 
 test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each judges the whole graph only', async () => {
