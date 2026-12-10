@@ -155,6 +155,15 @@ Blocking 3 ran on a throwaway Neo4j 2026.01.4, the version ADR 0001 measured on.
 
 On the owner's yes, a read-only SSH session ran `graph list-concepts` with `placement` on staging's Neo4j 5.26.10: 57 concepts, every reading and chain consistent (ADR 0002, Measured, "On staging"). No one has opened the table there as the owner or an admin yet.
 
+**On production (2026-12-10).** The promotion, TapestryProtocol/tapestry#314, carried #309 and #310 with story 1's #298 and 19 more PRs. It was cut at `02d5821c8`, the staging commit smoke-tested after #310, and merged at 19:25:47 UTC as `acac0c9bd` after a safe verdict on the first check. Deploy run 48628039814 succeeded in 1 min 44 s. The smoke test was clean on all five tiers, signed out:
+
+- production served the bundle staging had served, with X87's choices, X77 and the filter box's key;
+- the served API docs list `placement` and its readings;
+- the list answered 401 to a signed-out caller;
+- `/explorer/concepts` showed the sign-in prompt with no console error.
+
+No one has opened the table on production as the owner or an admin, and no placement read ran there.
+
 ## Deviations
 
 These are the build's own small calls. ADR 0002's Amendments 1 and 2 hold the places where the build departs from its Decisions. The spec's place, below, departs from its Implementation notes.
