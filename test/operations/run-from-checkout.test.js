@@ -28,7 +28,7 @@
  *   RT1-RT2  status                                                [AC12]
  *   RW1-RW3  the world: docker, the server's spawn, the process table   [AC3, AC9, AC11]
  *   RDOC1-3  the doc                                               [AC13]
- *   RG1-RG2  the rest is untouched; the script names only its own  [AC15]
+ *   RG2      the script names only its own (RG1 retired 2026-12-10)  [AC15]
  */
 
 const fs = require('fs');
@@ -1467,16 +1467,11 @@ test('RDOC4: the section\'s example values are the parser\'s: an npub for --admi
 
 // ── AC15: the rest is untouched ────────────────────────────────────────────────────────────────────────────────────
 
-const UNTOUCHED_DIRS = ['src', 'bin', 'lib', 'docker', 'setup', 'firmware', 'clients'];
-const UNTOUCHED_FILES = ['Dockerfile', 'docker-compose.yml', 'docker-compose.dev.yml', 'docker-compose.override-example.yml', 'config/brainstorm.conf.template',
-  'tools/render-conf-template.js', 'docs/GRAPH_RULES.md'];
-
-test('RG1: the branch changes nothing under src/, bin/, lib/, docker/, setup/, firmware/ or clients/, nor the container\'s files', () => {
-  const changed = changedOnBranch();
-  if (!changed) { console.log('        (no origin/staging or origin/main to diff against)'); return 'skip'; }
-  const touched = changed.filter((f) => UNTOUCHED_FILES.includes(f) || UNTOUCHED_DIRS.some((d) => f.startsWith(`${d}/`)));
-  assert(touched.length === 0, `changed: ${show(touched)}`);
-});
+// RG1 (the branch changes nothing under src/, bin/, lib/, docker/, setup/, firmware/ or clients/, nor the container's
+// files, by a diff against the branch's base) is retired, 2026-12-10: once this story merged, it judged every later
+// branch, and failed the next one that touches src/ for its own reasons (graph-operations-first-slice #73's install
+// route). It was a review-time check of this story's own scope. See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch. RG2 stays.
 
 test('RG2: the script names no container but its own, no image but the two, and none of the container\'s paths', () => {
   const files = [SCRIPT, ...filesUnder(PARTS)];
