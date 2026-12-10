@@ -28,10 +28,11 @@ const CARD_SETS = 370377;
 function cypherShell(statement, params = {}, input) {
   const c = assertScratch();
   const password = sh("sed -n 's/^export NEO4J_PASSWORD=//p' /etc/brainstorm.conf | tr -d '\"'").trim();
-  const args = ['exec', '-i', c, 'cypher-shell', '-a', 'bolt://localhost:7687', '-u', 'neo4j', '-p', password, '--format', 'plain'];
+  // The password goes in the docker command's environment and through -e by name, so it is on no command line.
+  const args = ['exec', '-i', '-e', 'NEO4J_USERNAME=neo4j', '-e', 'NEO4J_PASSWORD', c, 'cypher-shell', '-a', 'bolt://localhost:7687', '--format', 'plain'];
   for (const [k, v] of Object.entries(params)) args.push('--param', `${k} => ${JSON.stringify(v)}`);
   if (statement) args.push(statement);
-  return execFileSync('docker', args, { input: input || '', encoding: 'utf8', maxBuffer: 64 << 20, timeout: 600000 });
+  return execFileSync('docker', args, { input: input || '', encoding: 'utf8', maxBuffer: 64 << 20, timeout: 600000, env: { ...process.env, NEO4J_PASSWORD: password } });
 }
 
 function seed() {

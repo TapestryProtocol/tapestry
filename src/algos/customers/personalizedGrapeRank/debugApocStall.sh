@@ -6,6 +6,9 @@
 CUSTOMER_NAME=${1:-"laeserin"}
 CONFIG_FILE="/etc/brainstorm.conf"
 source "$CONFIG_FILE"
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 echo "=== APOC STALL DEBUGGING SCRIPT ==="
 echo "Customer: $CUSTOMER_NAME"
@@ -18,7 +21,7 @@ run_neo4j_query() {
     local description="$2"
     
     echo "--- $description ---"
-    timeout 30s cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$query" 2>&1 || echo "Query timed out or failed"
+    timeout 30s cypher-shell -a "$NEO4J_URI" "$query" 2>&1 || echo "Query timed out or failed"
     echo ""
 }
 

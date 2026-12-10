@@ -1,6 +1,9 @@
 #!/bin/bash
 
 source /etc/brainstorm.conf # BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 touch ${BRAINSTORM_LOG_DIR}/updateReportTypes.log
 chown brainstorm:brainstorm ${BRAINSTORM_LOG_DIR}/updateReportTypes.log
@@ -17,7 +20,7 @@ WITH DISTINCT r.report_type AS reportType_e34fT4hG
 RETURN reportType_e34fT4hG
 "
 
-cypherResults1=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1")
+cypherResults1=$(cypher-shell -a "$NEO4J_URI" "$CYPHER1")
 
 echo "$(date): Continuing updateReportTypes; cypherResults1: $cypherResults1"
 echo "$(date): Continuing updateReportTypes; cypherResults1: $cypherResults1" >> ${BRAINSTORM_LOG_DIR}/updateReportTypes.log
@@ -53,9 +56,9 @@ for reportType in $cypherResults1; do
         cypherCommand2="CREATE INDEX nostrUser_nip56_${reportType}_reportCount IF NOT EXISTS FOR (n:NostrUser) ON (n.nip56_${reportType}_reportCount)"
         cypherCommand3="CREATE INDEX nostrUser_nip56_${reportType}_grapeRankScore IF NOT EXISTS FOR (n:NostrUser) ON (n.nip56_${reportType}_grapeRankScore)"
         # omitting this for now; too many indexes causes problems for neo4j
-        # cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$cypherCommand1"
-        # cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$cypherCommand2"
-        # cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$cypherCommand3"
+        # cypher-shell -a "$NEO4J_URI" "$cypherCommand1"
+        # cypher-shell -a "$NEO4J_URI" "$cypherCommand2"
+        # cypher-shell -a "$NEO4J_URI" "$cypherCommand3"
         
         echo "$(date): Continuing updateReportTypes; added cypher index for reportType: $reportType"
         echo "$(date): Continuing updateReportTypes; added cypher index for reportType: $reportType" >> ${BRAINSTORM_LOG_DIR}/updateReportTypes.log

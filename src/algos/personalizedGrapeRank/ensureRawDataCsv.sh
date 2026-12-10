@@ -38,6 +38,9 @@ __BRAINSTORM_ENSURE_RAW_DATA_CSV_SOURCED=1
 
 # Source configuration. Both files set required env vars used below.
 source /etc/brainstorm.conf   # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_MODULE_BASE_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 source /etc/graperank.conf    # RAW_CSV_STALENESS_SECONDS
 
 # Source structured logging utilities (provides emit_task_event).
@@ -93,7 +96,7 @@ _ensure_csv_run_init() {
         target="${ENSURE_CSV_TMP_DIR}/${name}.csv"
         # Stream into the .partial path; if cypher-shell fails, leave the
         # previous (or empty) target untouched.
-        if ! cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$query" > "${target}.partial"; then
+        if ! cypher-shell -a "$NEO4J_URI" "$query" > "${target}.partial"; then
             rm -f "${target}.partial"
             return 1
         fi

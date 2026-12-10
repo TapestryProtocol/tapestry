@@ -20,6 +20,8 @@ else
   NEO4J_PASSWORD="neo4j"
   echo "Warning: /etc/brainstorm.conf not found, using default Neo4j password"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME NEO4J_PASSWORD
 
 # Cypher query to calculate followerInput, muterInput, and reporterInput for all NostrUsers
 CALCULATE_INPUTS_QUERY1=$(cat <<EOF
@@ -63,25 +65,25 @@ echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished defi
 echo "Calculating input values ..."
 
 # Run each query in sequence
-CALCULATE_INPUTS_QUERY1_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY1" | tail -n 1)
+CALCULATE_INPUTS_QUERY1_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY1" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY1_OUTPUT: $CALCULATE_INPUTS_QUERY1_OUTPUT."
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY1_OUTPUT"
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY1_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/calculateFollowerMuterReporterInputs.log  
 
-CALCULATE_INPUTS_QUERY2_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY2" | tail -n 1)
+CALCULATE_INPUTS_QUERY2_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY2" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY2_OUTPUT: $CALCULATE_INPUTS_QUERY2_OUTPUT."
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY2_OUTPUT"
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY2_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/calculateFollowerMuterReporterInputs.log  
 
-CALCULATE_INPUTS_QUERY3_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY3" | tail -n 1)
+CALCULATE_INPUTS_QUERY3_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY3" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY3_OUTPUT: $CALCULATE_INPUTS_QUERY3_OUTPUT."
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY3_OUTPUT"
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY3_OUTPUT" >> ${BRAINSTORM_LOG_DIR}/calculateFollowerMuterReporterInputs.log  
 
-CALCULATE_INPUTS_QUERY4_OUTPUT=$(cypher-shell -u "$NEO4J_USERNAME" -p "$NEO4J_PASSWORD" --format plain "$CALCULATE_INPUTS_QUERY4" | tail -n 1)
+CALCULATE_INPUTS_QUERY4_OUTPUT=$(cypher-shell --format plain "$CALCULATE_INPUTS_QUERY4" | tail -n 1)
 
 echo "CALCULATE_INPUTS_QUERY4_OUTPUT: $CALCULATE_INPUTS_QUERY4_OUTPUT."
 echo "$(date): Continuing calculateFollowerMuterReporterInputs ... finished CALCULATE_INPUTS_QUERY4_OUTPUT"
