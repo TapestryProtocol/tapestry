@@ -44,6 +44,8 @@
 
 What A changes for firmware's install is Decision 5. It needs the person's yes, since it changes what an install writes from unchanged firmware files.
 
+**The person chose A on 2026-12-10,** with the slug alone: `name` and `title` stay out of the section (Decision 3).
+
 ### Decision 2. The value
 
 `coreNodesGraph.slug` is `slugOf.coreNodesGraph`: `core-nodes-graph-for-the-concept-of-<plural slug>`, the node's own `word.slug` (`_concepts.js:221`).
@@ -124,6 +126,19 @@ Today's one top-level misfit is `core nodes graph for the concept of widget make
 **With `handleCreateConcept` changed too.** All eight pass as written: `create-concept.test.js` 46 of 46, `seed-firmware-oracles` 8 of 8, `seed-firmware-target` 34 of 34, `seed-firmware-plan` 9 of 9, `seed-firmware` 40 of 40. `list-misfits-whole-graph.test.js` passes 33 of 33 either way. The whole of `test/operations.test.js` with both changes: 2,357 passed, 0 failed, 20 skipped.
 
 **A second run on an instance installed before the change.** Installed without the slug (460 `added`, then 460 `unchanged`), then run with it: 41 `changed`, all with role `coreNodesGraph`, 419 `unchanged`, a change entry, rules check 0 findings over 438 nodes judged. Run again: 460 `unchanged`. With `dog`'s core nodes graph description edited by hand before the run: 40 `changed`, 1 `kept` with `parts: ["json"]` and `fromSource: ["json"]`.
+
+**On the build, 2026-12-10.** The same read was run again with the story's commits, and once with `_concepts.js` and `src/api/normalize/index.js` checked out from the commit before them, in the same harness:
+
+| | Before the story | With the story |
+|---|---|---|
+| `list-misfits` with `core nodes graph` as `concept`: `judged` / `misfits` | 42 / 42 | 42 / 0 |
+| top level: `judged` / `misfits` | 9 / 1 | 9 / 0 |
+| `firmware.judged` / `firmware.misfits` | 416 / 51 | 416 / 10 |
+| firmware's misfits under `core nodes graph` | 41 | 0 |
+| under `graph type`, `node type`, `json schema`, `validation tool type` | 4, 2, 2, 2 | 4, 2, 2, 2 |
+| first contact with the old install's graph, unedited: `unchanged` / `kept` | 453 / 7 | 412 / 48 |
+
+The first contact row is `todaysGraph` with no hand edits, so it keeps 7 of its own where SF22's fixture keeps 9; the story adds the same 41 to either. The suite `test/operations/graph/core-nodes-graph-slug.test.js` holds the rest: on an instance that installed v1.0.0 before the story, the next `seed-firmware` run answers 41 `changed` and 419 `unchanged`, with one change entry and no rules check finding, and the run after that answers all 460 `unchanged` (CS8). With dog's core nodes graph edited by hand, that run answers 40 `changed` and 1 `kept` until `take` names it (CS9). `status` counts 0 changed since the install before either run (CS10).
 
 **Not measured:** a live instance; `export nostr` after the 41 are written; `handleNormalizeSkeleton` and `handleNormalizeJson` run for real.
 
