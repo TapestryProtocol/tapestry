@@ -17,8 +17,8 @@
  *   EC5 BRAINSTORM_PUBLISH_LOCAL_ONLY="" in the conf counts as absent; "true" still counts
  *   EC6 no JavaScript reads BRAINSTORM_MANAGER_PUBKEYS
  *   EC7 the first admin added to a list read from BRAINSTORM_ADMIN_PUBKEYS="" is the list's only entry
- *   EC8 add and remove save only 64-hex keys, so a "" entry already saved goes at the next one
- *   EC9 lifecycle's readAdmins answers only hex keys, as before
+ *   EC8 add and remove save only 64-hex keys, lower-case, once each, so a "" entry already saved goes at the next one
+ *   EC9 lifecycle's readAdmins answers only hex keys, as before, and reads a saved list as EC8's routes save it
  */
 
 const fs = require('fs');
@@ -35,6 +35,9 @@ const OWNER = 'aa'.repeat(32);
 const K1 = '11'.repeat(32);
 const K2 = '22'.repeat(32);
 const K3 = '33'.repeat(32);
+const KU = 'cd'.repeat(32);
+const HEX65 = `${'ab'.repeat(32)}c`;
+const NPUB = require(path.join(ROOT, 'node_modules/nostr-tools')).nip19.npubEncode('ef'.repeat(32));
 
 /**
  * Run `code` (the body of an async function given ctx) in a child whose conf holds `conf` lines and whose settings
@@ -60,12 +63,14 @@ function inChild(code, { conf = [], settings = null } = {}) {
   return { result: data.results.ec, settingsFile, settings: () => (fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : null) };
 }
 
-/** getConfigFromFile for each [key, default], with execSync counted: { answers, bash }. */
+/** getConfigFromFile for each [key, default], with every execSync and execFileSync call counted: { answers, bash }. */
 const READ_KEYS = (pairs) => `
   const cp = ctx.requireModule('child_process');
-  const real = cp.execSync;
   const bash = [];
-  cp.execSync = (cmd, ...rest) => { bash.push(String(cmd)); return real.call(cp, cmd, ...rest); };
+  for (const name of ['execSync', 'execFileSync']) {
+    const real = cp[name];
+    cp[name] = (...args) => { bash.push(name); return real.apply(cp, args); };
+  }
   const { getConfigFromFile } = ctx.require('src/utils/config');
   const answers = {};
   for (const [key, def] of ${show(pairs)}) {
@@ -82,7 +87,7 @@ test('EC1: KEY="" and KEY=\'\', bare or after `export `, answer the default give
     const { result } = inChild(READ_KEYS(keys.map((k) => [k, def])), { conf: EMPTY_LINES });
     for (const k of keys) {
       assert(result[k].value === def, `${k} written empty answers the default ${show(def)} (AC9, ADR Decision 8); got ${show(result[k].value)}`);
-      assert(result[k].bash === false, `${k} written empty is answered without bash; execSync was called`);
+      assert(result[k].bash === false, `${k} written empty is answered without bash; bash was called`);
     }
   }
 });
@@ -161,22 +166,34 @@ test('EC7: with BRAINSTORM_ADMIN_PUBKEYS="" and no settings.json, the first admi
   assert(show(c.result.listed) === show([K1]), `/api/admin/list lists it alone; got ${show(c.result.listed)}`);
 });
 
-test('EC8: from a saved list holding "", an empty entry and K1, adding K2 saves [K1, K2], and removing K1 saves []', () => {
-  const start = { adminPubkeys: ['""', '', K1] };
-  const added = inChild(ADD(K2), { conf: CONF, settings: start });
+/**
+ * A saved list with every shape the admin routes clean (ADR Decision 8, as lifecycle's realPubkeys reads a list): the
+ * two quote characters, an empty entry, K1, KU in upper case and again in lower case, K3 with a space after it, an npub
+ * and a 65-character hex string. Sign-in keys are lower-case hex (nostr-tools won't hash an event whose pubkey isn't),
+ * so KU and K3 are kept in that form, once each; the npub, the 65-character string and the empty ones go.
+ */
+const START = { adminPubkeys: ['""', '', K1, KU.toUpperCase(), KU, `${K3} `, NPUB, HEX65] };
+
+test('EC8: from a saved list of "", an empty entry, keys in odd forms, an npub and a 65-hex string, add and remove save each key once, lower-case, and nothing else', () => {
+  const added = inChild(ADD(K2), { conf: CONF, settings: START });
   assert(added.result.body && added.result.body.success === true, `the add succeeds; got ${show(added.result)}`);
-  assert(show(added.settings().adminPubkeys) === show([K1, K2]), `add saves only 64-hex keys (AC10); got ${show(added.settings().adminPubkeys)}`);
-  const removed = inChild(REMOVE(K1), { conf: CONF, settings: start });
+  assert(show(added.settings().adminPubkeys) === show([K1, KU, K3, K2]), `add saves only 64-hex keys, lower-case, once each (AC10); got ${show(added.settings().adminPubkeys)}`);
+  const removed = inChild(REMOVE(K1), { conf: CONF, settings: START });
   assert(removed.result.body && removed.result.body.success === true, `the remove succeeds; got ${show(removed.result)}`);
-  assert(show(removed.settings().adminPubkeys) === '[]', `remove saves only 64-hex keys, so the "" entries go too; got ${show(removed.settings().adminPubkeys)}`);
+  assert(show(removed.settings().adminPubkeys) === show([KU, K3]), `remove saves only 64-hex keys, so the "" entries, the npub and the 65-hex string go too; got ${show(removed.settings().adminPubkeys)}`);
+  const upper = inChild(REMOVE(KU), { conf: CONF, settings: START });
+  assert(upper.result.body && upper.result.body.success === true, `removing KU finds it though it was saved in upper case; got ${show(upper.result)}`);
+  assert(show(upper.settings().adminPubkeys) === show([K1, K3]), `and saves the list without it in either form; got ${show(upper.settings().adminPubkeys)}`);
+  const onlyBad = inChild(ADD(K2), { conf: CONF, settings: { adminPubkeys: [NPUB, HEX65, KU.toUpperCase()] } });
+  assert(show(onlyBad.settings().adminPubkeys) === show([KU, K2]), `an add over a list of an npub, a 65-hex string and an upper-case key saves [KU, K2]; got ${show(onlyBad.settings().adminPubkeys)}`);
 });
 
 test('EC9: lifecycle\'s readAdmins answers only hex keys, as before', () => {
   const READ = "return ctx.require('src/operations/catalog/lifecycle/_identity').readAdmins();";
   const fromConf = inChild(READ, { conf: CONF }).result;
   assert(show(fromConf.pubkeys) === '[]' && fromConf.from === 'launch-settings', `an empty conf list reads as none; got ${show(fromConf)}`);
-  const fromSettings = inChild(READ, { conf: CONF, settings: { adminPubkeys: ['""', '', K1] } }).result;
-  assert(show(fromSettings.pubkeys) === show([K1]) && fromSettings.from === 'settings', `a saved list's "" entries are dropped; got ${show(fromSettings)}`);
+  const fromSettings = inChild(READ, { conf: CONF, settings: START }).result;
+  assert(show(fromSettings.pubkeys) === show([K1, KU, K3]) && fromSettings.from === 'settings', `a saved list reads as the admin routes save it (EC8): its "" entries, the npub and the 65-hex string dropped, the rest lower-case once each; got ${show(fromSettings)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

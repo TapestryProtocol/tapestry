@@ -11,7 +11,7 @@
  * The tables below were taken from the source before the change.
  *
  *   PS1  no file under src/ names the install path's node_modules; the 22 modules load nostr-tools and ws by name, as
- *        the table says, never inside a catch; relaySource.js exports the two names                        [AC1]
+ *        the table says; no file under src/ loads either inside a catch; relaySource.js exports the two names  [AC1]
  *   PS2  auth.js loads when nostr-tools can't be found from it                                                [AC1]
  *   PS3  instance-paths.js: each answer unset, set and empty; read per call; relative values as given; only `path`
  *                                                                                                             [AC2]
@@ -29,6 +29,8 @@
  *   PS15 a module loaded by name from the image's layout resolves under its node_modules                       [AC8]
  *   PS16 the branch changes no container file and none of the rules' or firmware's                           [AC8, AC11]
  *   PS17 docs/CONFIGURATION.md names the three new settings; the ADR names the three files left              [AC11]
+ *   PS18 in one process, a change of the settings after load moves every site that became a function        [AC3, AC5]
+ *   PS19 a conf whose path holds a space is read by both bash reads                                           [AC5]
  */
 
 const fs = require('fs');
@@ -139,7 +141,10 @@ const LOADS = {
   'src/middleware/auth.js': ['nostr-tools'],
 };
 
-/** For each file that held the data folder in a string, its places under it ('' is the folder itself). */
+/**
+ * For each file that held the data folder in a string, its places under it ('' is the folder itself, '*' a part that
+ * is not a literal, such as generateForApi's pubkey).
+ */
 const TAILS = {
   'bin/control-panel.js': ['generated'],
   'src/api/_shared/pov.js': ['user-prefs'],
@@ -148,7 +153,7 @@ const TAILS = {
   'src/api/algos/config/commands/resetToDefault.js': ['customers'],
   'src/api/algos/config/queries/graperank.js': ['customers'],
   'src/api/algos/config/queries/index.js': ['customers'],
-  'src/api/algos/pagerank/commands/generateForApi.js': ['api/personalizedPageRankForApi'],
+  'src/api/algos/pagerank/commands/generateForApi.js': ['api/personalizedPageRankForApi/*/scores.json'],
   'src/api/assistant/avatar.js': ['generated'],
   'src/api/assistant/selfMapChoice.js': ['assistant-self-map.json'],
   'src/api/customer-schedule/index.js': ['customers'],
@@ -270,10 +275,13 @@ function tailsOf(src) {
   return [...tails].sort();
 }
 
-/** What a file loads of nostr-tools and ws: by name, or by a constant whose value is the name. */
+/**
+ * What a file loads of nostr-tools and ws: by name, or by a constant whose value is the name. NOSTR_TOOLS_PATH and
+ * WS_PATH imported from relaySource.js (as src/api/event/eventReadPath.js does) count as the names they hold there.
+ */
 function loadsOf(src) {
   const code = codeLines(src);
-  const consts = constants(code);
+  const consts = { NOSTR_TOOLS_PATH: 'nostr-tools', WS_PATH: 'ws', ...constants(code) };
   const names = new Set();
   const viaCatch = [];
   const loadsIn = (text) => {
@@ -294,7 +302,7 @@ function loadsOf(src) {
 
 // ── PS1, PS2: modules by name ─────────────────────────────────────────────────────────────────────────────────────
 
-test('PS1: no file under src/ names the install path\'s node_modules; the 22 modules load nostr-tools and ws by name, as the table says, never inside a catch; relaySource.js exports the two names', () => {
+test('PS1: no file under src/ names the install path\'s node_modules; the 22 modules load nostr-tools and ws by name, as the table says; no file under src/ loads either inside a catch; relaySource.js exports the two names', () => {
   const naming = jsUnder('src').filter((f) => read(f).includes(INSTALL_MODULES));
   assert(naming.length === 0, `no .js file under src/ holds ${INSTALL_MODULES} (AC1); these do: ${show(naming)}`);
   const wrong = [];
@@ -304,6 +312,10 @@ test('PS1: no file under src/ names the install path\'s node_modules; the 22 mod
     if (viaCatch.length) wrong.push(`${file} loads ${show(viaCatch)} inside a catch (a second try)`);
   }
   assert(wrong.length === 0, `each module loads by name, once (ADR Decision 1):${NL}        ${wrong.join(`${NL}        `)}`);
+  // Not only the 22: no file under src/ tries nostr-tools or ws again inside a catch. auth.js's guarded load (AC1) is a
+  // try with no second load in its catch, so it needs no exception here.
+  const secondTries = jsUnder('src').filter((f) => loadsOf(read(f)).viaCatch.length > 0);
+  assert(secondTries.length === 0, `no file under src/ loads nostr-tools or ws inside a catch (AC1: once, with no second try); these do: ${show(secondTries)}`);
   const update = read('src/api/dlist-curation/update.js');
   assert(!/CONTAINER_MODULES/.test(update), 'CONTAINER_MODULES in src/api/dlist-curation/update.js goes (ADR Decision 1)');
   const c = child([evalStep('relaySource', "const m = ctx.require('src/api/_shared/relaySource.js'); return { n: m.NOSTR_TOOLS_PATH, w: m.WS_PATH };")]);
@@ -357,6 +369,15 @@ test('PS3: instance-paths.js answers each place from its setting when called, an
   withEnv({ BRAINSTORM_BASE_DIR: undefined }, (m) => {
     assert(m.dataPath('user-prefs') === '/var/lib/brainstorm/user-prefs', `dataPath() unset joins under /var/lib/brainstorm; got ${show(m.dataPath('user-prefs'))}`);
   });
+  withEnv({ BRAINSTORM_BASE_DIR: 'relative/data' }, (m) => {
+    assert(m.dataPath('a', 'b') === path.join('relative', 'data', 'a', 'b'), `dataPath() under a relative data folder joins as given, not resolved against the working folder; got ${show(m.dataPath('a', 'b'))}`);
+  });
+  for (const home of [undefined, '']) {
+    withEnv({ HOME: home, BRAINSTORM_SECURE_STORAGE_ENV: undefined }, (m) => {
+      const second = m.secureStorageEnvFiles()[1];
+      assert(second === '/root/.brainstorm/secure-storage.env', `with HOME ${home === '' ? 'empty' : 'unset'}, the second secure-storage.env is under /root, as before; got ${show(second)}`);
+    });
+  }
   const reqs = [...codeLines(read('src/lib/instance-paths.js')).matchAll(/require\s*\(\s*([^)]*)\)/g)].map((m) => m[1].trim());
   assert(show(reqs) === show(["'path'"]), `instance-paths.js requires path and nothing else (ADR Decision 2); it requires ${show(reqs)}`);
 });
@@ -450,6 +471,8 @@ test('PS7: lib/config.js and brainstormConfig.js read the conf BRAINSTORM_CONF_P
   assert(set.ok('bc').key === 'from-the-conf', `brainstormConfig.js reads ${conf}; got ${show(set.results.bc)}`);
   const etc = set.paths().filter((p) => under(p, '/etc'));
   assert(etc.length === 0, `with BRAINSTORM_CONF_PATH set, neither opens anything under /etc; they opened ${show(etc)}`);
+  const identity = child([evalStep('same', "return ctx.require('src/operations/catalog/lifecycle/_identity').confPath === ctx.require('src/lib/instance-paths').confPath;")]);
+  assert(identity.ok('same') === true, 'lifecycle\'s _identity.js answers confPath with instance-paths.js\'s own function, not a copy of it');
 
   const unset = child(READ);
   for (const step of ['lib', 'bc']) {
@@ -554,8 +577,13 @@ test('PS11: secureStorageEnvFiles() answers the one file BRAINSTORM_SECURE_STORA
       assert(show(m.secureStorageEnvFiles()) === show(want), `${unset === '' ? 'empty' : 'unset'}, today's three in today's order; got ${show(m.secureStorageEnvFiles())}`);
     });
   }
+  // bin/control-panel.js can't be loaded without starting the server, so its source is held: the list is
+  // secureStorageEnvFiles()'s answer as it stands, and the loop that loads the first file found walks that list and
+  // nothing else. (The loop stays in control-panel.js: it needs fs and dotenv, and instance-paths.js loads only path.)
   const src = codeLines(read('bin/control-panel.js'));
-  assert(/secureStorageEnvFiles\s*\(\s*\)/.test(src), 'bin/control-panel.js takes its list from secureStorageEnvFiles()');
+  assert(/^const configPaths = secureStorageEnvFiles\(\);$/m.test(src), 'bin/control-panel.js holds the statement `const configPaths = secureStorageEnvFiles();`, its list as the function answers it');
+  const uses = src.match(/\bconfigPaths\b/g) || [];
+  assert(uses.length === 2 && /^for \(const configPath of configPaths\) \{$/m.test(src), `configPaths is declared and walked once, by \`for (const configPath of configPaths) {\`, and touched nowhere else; it is named ${uses.length} times`);
   assert(!/secure-storage\.env/.test(src), 'bin/control-panel.js names no secure-storage.env path itself');
 });
 
@@ -632,9 +660,12 @@ const KEY_STORE = (dir) => evalStep('keyStore', `
 test('PS13: with the six settings in one temp folder, the load, the assistant\'s key and a read or write at each site on the boot path open nothing under the five roots, and write only in that folder', () => {
   mustHaveModule();
   const { t, data, env } = runFolder();
-  const c = child([KEY_STORE(path.join(data, 'secure-keys')), ...CALLS], { env });
+  const COUNT = evalStep('countCustomers', "return await ctx.require('src/utils/assistantKeys').countInstanceCustomers();");
+  const c = child([KEY_STORE(path.join(data, 'secure-keys')), ...CALLS, COUNT], { env });
   const ta = c.ok('keyStore');
   for (const step of CALLS) c.ok(step);
+  assert(c.ok('countCustomers') === 0, `countInstanceCustomers opens the run's key store and counts no customer in it; got ${show(c.results.countCustomers)}`);
+  assert(c.paths('countCustomers').some((p) => under(p, path.join(data, 'secure-keys'))), `countInstanceCustomers opens its store under the data folder; it opened ${show(c.paths('countCustomers'))}`);
   assert(!c.results.load.registerError, `register(app) finished; it threw ${c.results.load.registerError}`);
   assert(c.results.assistantKey.own === ta && c.results.assistantKey.viaOwner === ta, `the assistant's key is read from the run's key store; got ${show(c.results.assistantKey)}`);
   const roots = [...ROOTS, c.home];
@@ -721,6 +752,106 @@ test('PS17: docs/CONFIGURATION.md names the three new settings, each with its de
   const adr = read('engineering-team/decisions/graph-operations-first-slice/0068-paths-from-settings.md');
   const d3 = adr.slice(adr.indexOf('### Decision 3'), adr.indexOf('### Decision 4'));
   for (const f of LEFT) assert(d3.includes(f), `the ADR's Decision 3 names ${f}`);
+});
+
+// ── PS18, PS19: read each time, and a conf path with a space ─────────────────────────────────────────────────────
+
+/** The places PS18 moves between: two run folders, each with its data folder, log folder, conf and router config. */
+function placesAt(t, label) {
+  const at = path.join(t, label);
+  fs.mkdirSync(path.join(at, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(at, 'brainstorm.conf'), `export PS18_WHICH="${label}"${NL}`);
+  return {
+    BRAINSTORM_BASE_DIR: path.join(at, 'data'), BRAINSTORM_LOG_DIR: path.join(at, 'log'),
+    BRAINSTORM_CONF_PATH: path.join(at, 'brainstorm.conf'), BRAINSTORM_ROUTER_CONFIG_PATH: path.join(at, 'router.config'),
+  };
+}
+
+test('PS18: in one process, after the modules load, a change of the settings moves every site that became a function: the router\'s state and config, the entry resolver\'s file, the key folder, the avatar folder, the user-prefs folder, the customers\' folder and the conf', () => {
+  mustHaveModule();
+  const t = tmp('paths-ps18-');
+  const A = placesAt(t, 'a');
+  const B = placesAt(t, 'b');
+  const LOAD = evalStep('loadAll', `
+    // No supervisor here: routerStatus takes exec when it loads, so it is replaced first (as routerSave does).
+    const cp = ctx.requireModule('child_process');
+    cp.exec = (cmd, opts, cb) => { const f = typeof opts === 'function' ? opts : cb; process.nextTick(f, new Error('no supervisor in the test'), '', ''); return { on() {} }; };
+    const CustomerManager = ctx.require('src/utils/customerManager');
+    CustomerManager.prototype.initialize = async function () {};
+    CustomerManager.prototype.getCustomer = async function () { return { directory: 'ps18-customer' }; };
+    for (const rel of ['src/api/strfry/routerStatus', 'src/api/strfry/routerConfig', 'src/manage/taskQueue/queue/entryResolver',
+      'src/utils/assistantKeys', 'src/api/assistant/avatar', 'src/api/settings/userPrefsApi', 'src/api/_shared/pov',
+      'src/api/customer-schedule', 'src/utils/config']) ctx.require(rel);
+    return true;`);
+  const SWITCH = evalStep('switch', `Object.assign(process.env, ${show(B)}); return true;`);
+  const SITES = [
+    evalStep('routerStatus', `
+      const res = ctx.response();
+      await ctx.require('src/api/strfry/routerStatus').handleRouterStatus({}, res);
+      const r = (res.body && res.body.router) || {};
+      return { configPath: r.configPath, statePath: r.statePath };`),
+    evalStep('routerConfig', `
+      const res = ctx.response();
+      await ctx.require('src/api/strfry/routerConfig').handleUpdateRouterConfig({ localTrusted: true, body: { streams: [{ name: 'test', dir: 'down', urls: ['wss://relay.example'] }] } }, res);
+      return res.body;`),
+    evalStep('resolver', "return await ctx.require('src/manage/taskQueue/queue/entryResolver').resolveScheduledEntry('ps18-no-such-entry', {});"),
+    evalStep('keys', "return await ctx.require('src/utils/assistantKeys').getOwnerAssistantKeys();"),
+    evalStep('avatar', "return ctx.require('src/api/assistant/avatar').generatedDir();"),
+    evalStep('userPrefs', `
+      const res = ctx.response();
+      ctx.require('src/api/settings/userPrefsApi').handleUpdateUserPrefs({ session: { pubkey: ctx.OWNER }, body: { theme: 'ps18' } }, res);
+      return res.body;`),
+    evalStep('pov', "return ctx.require('src/api/_shared/pov').readUserPrefs(ctx.OWNER);"),
+    evalStep('customers', `
+      const res = ctx.response();
+      await ctx.require('src/api/customer-schedule').handleStatus({ query: { pubkey: ctx.OWNER } }, res);
+      return res.body;`),
+    evalStep('conf', "return ctx.require('src/utils/config').getConfigFromFile('PS18_WHICH', 'none');"),
+  ];
+  const c = child([LOAD, SWITCH, ...SITES], { env: A });
+  c.ok('loadAll');
+  c.ok('switch');
+  const data = B.BRAINSTORM_BASE_DIR;
+  const status = c.ok('routerStatus');
+  assert(status.statePath === path.join(data, 'router-state.json') && status.configPath === B.BRAINSTORM_ROUTER_CONFIG_PATH, `routerStatus reports the router's files where the settings say now; got ${show(status)}`);
+  c.ok('routerConfig');
+  assert(fs.existsSync(path.join(data, 'router-state.json')) && fs.existsSync(B.BRAINSTORM_ROUTER_CONFIG_PATH), `routerConfig saves its state and config where the settings say now (${data}/router-state.json, ${B.BRAINSTORM_ROUTER_CONFIG_PATH})`);
+  c.ok('resolver');
+  assert(c.paths('resolver').includes(path.join(data, 'scheduled-tasks.json')), `the entry resolver reads ${data}/scheduled-tasks.json; it asked for ${show(c.paths('resolver'))}`);
+  c.ok('keys');
+  assert(c.paths('keys').some((p) => under(p, path.join(data, 'secure-keys'))), `the owner's Assistant key is looked for under ${data}/secure-keys; it asked for ${show(c.paths('keys'))}`);
+  assert(c.ok('avatar') === path.join(data, 'generated'), `the avatar folder is ${data}/generated; got ${show(c.results.avatar)}`);
+  c.ok('userPrefs');
+  assert(fs.existsSync(path.join(data, 'user-prefs', `${OWNER}.json`)), `the user preferences are saved under ${data}/user-prefs`);
+  assert(c.ok('pov') && c.results.pov.theme === 'ps18', `the point of view reads them from there; got ${show(c.results.pov)}`);
+  c.ok('customers');
+  assert(c.paths('customers').includes(path.join(data, 'customers', 'ps18-customer', 'schedule.json')), `customer-schedule reads the schedule under ${data}/customers; it asked for ${show(c.paths('customers'))}`);
+  assert(c.ok('conf') === 'b', `getConfigFromFile reads the conf BRAINSTORM_CONF_PATH names now; got ${show(c.results.conf)}`);
+  // settings.js reads its path when it loads, as it did before (AC3, ADR Decision 3), so the settings file stays where
+  // the data folder was then; nothing else may.
+  const at = path.join(t, 'a');
+  const atLoad = path.join(A.BRAINSTORM_BASE_DIR, 'settings.json');
+  const sites = new Set(SITES.map((x) => x.name));
+  const stale = [...new Set(c.records.filter((x) => sites.has(x.step) && under(x.path, at) && x.path !== atLoad).map((x) => `${x.step} ${x.path}`))];
+  assert(stale.length === 0, `after the change no site opens anything where the settings pointed when the modules loaded; opened:${NL}        ${stale.join(`${NL}        `)}`);
+});
+
+test('PS19: a conf whose path holds a space is read by both bash reads, lib/config.js\'s getConfigValue and getConfigFromFile\'s last resort', () => {
+  mustHaveModule();
+  const t = tmp('paths-ps19-');
+  const dir = path.join(t, "sp ace's $HOME");
+  fs.mkdirSync(dir);
+  const conf = path.join(dir, 'brainstorm.conf');
+  // `+=` is read by bash and by neither of getConfigFromFile's patterns, so only its bash read can answer it.
+  fs.writeFileSync(conf, ['export PS19_VALUE="from-the-conf"', 'PS19_BASH_ONLY+=from-bash', ''].join(NL));
+  const c = child([evalStep('read', `
+    return {
+      viaLib: ctx.require('lib/config.js').getConfigValue('PS19_VALUE'),
+      viaLast: ctx.require('src/utils/config').getConfigFromFile('PS19_BASH_ONLY', 'the default'),
+    };`)], { env: { BRAINSTORM_CONF_PATH: conf } });
+  const r = c.ok('read');
+  assert(r.viaLib === 'from-the-conf', `lib/config.js's getConfigValue reads ${show(conf)}; got ${show(r.viaLib)}`);
+  assert(r.viaLast === 'from-bash', `getConfigFromFile's bash read reads ${show(conf)}; got ${show(r.viaLast)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

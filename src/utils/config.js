@@ -4,7 +4,7 @@
  */
 
 const fs = require('fs');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const { config } = require('../../lib/config');
 const { confPath } = require('../lib/instance-paths');
 
@@ -54,11 +54,10 @@ function getConfigFromFile(varName, defaultValue = null) {
             // If not found with regex, try the source command as fallback
             try {
                 console.log(`Trying source command for ${varName}`);
-                const result = execSync(`source ${confFile} && echo $${varName}`, {
-                    // `source` is a bash builtin; execSync defaults to /bin/sh,
-                    // which is dash on Debian/Ubuntu and fails with
-                    // "source: not found". Match the other call sites and use bash.
-                    shell: '/bin/bash',
+                // `source` is a bash builtin, so bash runs it (/bin/sh is dash on Debian/Ubuntu,
+                // which has no `source`). The conf's path goes to bash as an argument, $1, and is
+                // quoted there, so a path holding a space or a shell character reads as one file.
+                const result = execFileSync('/bin/bash', ['-c', `source "$1" && echo $${varName}`, 'bash', confFile], {
                     // Keep bash's stderr out of the log: on a line it can't parse, bash prints
                     // that line, value and all (security-auth-exposure #10).
                     stdio: ['ignore', 'pipe', 'ignore']

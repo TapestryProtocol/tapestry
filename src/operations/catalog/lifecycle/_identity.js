@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dataPath } = require('../../../lib/instance-paths');
+const { dataPath, confPath } = require('../../../lib/instance-paths');
 
 const KEY_FILE = 'tapestry-assistant.json';
 const MASTER_FILE = '.master-key';
@@ -28,7 +28,6 @@ const OWNER_KEY_ACCOUNT = 'owner-assistant';
 const OWNER_KEY_MEMBER = `identity/${OWNER_KEY_ACCOUNT}.json`;
 
 function keysDir() { return process.env.TAPESTRY_SECURE_KEYS_DIR || dataPath('secure-keys'); }
-function confPath() { return process.env.BRAINSTORM_CONF_PATH || '/etc/brainstorm.conf'; }
 const HEX64 = /^[0-9a-f]{64}$/;
 
 function storageAt(dir, masterKey) {

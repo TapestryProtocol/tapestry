@@ -15,11 +15,12 @@ const NIP05_REGEX = /^(?:([\w.+-]+)@)?([\w_-]+(\.[\w_-]+)+)$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 /**
- * The admin list as it is saved: 64-hex keys only (ADR graph-operations-first-slice/0068 Decision 8). A list saved
- * before that held the two quote characters an empty BRAINSTORM_ADMIN_PUBKEYS="" used to read as; it loses them at
- * the next add or remove.
+ * The admin list as it is saved: 64-hex keys only, each trimmed and lower-cased first, once each (ADR
+ * graph-operations-first-slice/0068 Decision 8), as lifecycle's realPubkeys reads a list. A list saved before that held
+ * the two quote characters an empty BRAINSTORM_ADMIN_PUBKEYS="" used to read as; it loses them at the next add or
+ * remove. An upper-case key is kept as its lower-case form, the form a sign-in's key has.
  */
-const keysOnly = (list) => list.filter((p) => typeof p === 'string' && HEX64.test(p));
+const keysOnly = (list) => [...new Set((list || []).map((p) => String(p).trim().toLowerCase()).filter((p) => HEX64.test(p)))];
 
 /**
  * Verify a NIP-05 identifier. Returns hex pubkey or null.
@@ -238,13 +239,14 @@ async function handleRemoveAdmin(req, res) {
       return res.status(400).json({ success: false, error: 'Valid hex pubkey is required' });
     }
 
-    const currentAdmins = getAdminPubkeys();
+    // The saved list as keysOnly reads it, so a key saved in upper case is found by its lower-case form.
+    const currentAdmins = keysOnly(getAdminPubkeys());
     if (!currentAdmins.includes(pubkey)) {
       return res.status(404).json({ success: false, error: 'This pubkey is not in the administrator list' });
     }
 
     // Remove from settings
-    const newAdmins = keysOnly(currentAdmins.filter(p => p !== pubkey));
+    const newAdmins = currentAdmins.filter(p => p !== pubkey);
     updateOverrides({ adminPubkeys: newAdmins });
 
     console.log(`[admin] Removed admin: ${pubkey} (by owner ${req.session.pubkey})`);

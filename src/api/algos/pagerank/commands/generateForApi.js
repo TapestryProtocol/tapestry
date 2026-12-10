@@ -51,7 +51,7 @@ function handleGenerateForApiPageRank(req, res) {
     limitArg = String(parseInt(limit, 10));
   }
 
-  const filePath = dataPath('api', 'personalizedPageRankForApi') + '/' + pubkey + '/scores.json';
+  const filePath = dataPath('api', 'personalizedPageRankForApi', pubkey, 'scores.json');
 
   try {
     // Invoke the script via execFile with an argument vector (no shell), so shell
