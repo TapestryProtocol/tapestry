@@ -101,19 +101,26 @@ function isFirmware(uuid) {
   return !!d && firmwareUuid(d) === uuid;
 }
 
-// ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5) ──
+// ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5;
+// story #90, ADR graph-operations-first-slice/0090 Decisions 1 and 3) ──
+//   firmwareNodeAddresses()                          the addresses of the nodes the install target lists, and the files of
+//                                                    its set links
+//   isFirmwareNode(address)                          an address of that list
+//   isFirmwareSetLink({ author, cameFrom, installed })  a node for one of firmware's set links, by the install's record
+//   isFirmwareOwn({ address, author, cameFrom, installed })  firmware's own node, by any of the three marks
 const firmwareNodesCache = new Map();
 /**
  * The address of every node today's install leaves for the active firmware, under this instance's assistant: its
  * headers, core nodes, elements and sets, as lifecycle seed-firmware's target lists them (src/firmware/target.js), a set's
- * relationship letter aside, whose address there is a stand-in. → { addresses: Set, problems: [string] }. Worked out
- * once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a firmware
- * folder that can't be installed, the set is empty and problems say why, so no node is taken for the instance's own
- * that may be firmware's; that answer isn't kept, so a folder mended since is read on the next call.
+ * relationship letter aside, whose address there is a stand-in; and letterFiles, the file of each of those letters, the
+ * set files whose links the install gives a random address. → { addresses: Set, letterFiles: Set, problems: [string] }.
+ * Worked out once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a
+ * firmware folder that can't be installed, both sets are empty and problems say why, so no node is taken for the
+ * instance's own that may be firmware's; that answer isn't kept, so a folder mended since is read on the next call.
  */
 function firmwareNodeAddresses() {
   const ta = assistant();
-  if (!ta) return { addresses: new Set(), problems: ['this instance has no assistant key'] };
+  if (!ta) return { addresses: new Set(), letterFiles: new Set(), problems: ['this instance has no assistant key'] };
   if (firmwareNodesCache.has(ta)) return firmwareNodesCache.get(ta);
   let out;
   try {
@@ -121,11 +128,16 @@ function firmwareNodeAddresses() {
     const firmware = require('../../../api/normalize/firmware');
     const target = buildTarget({ dir: firmware.firmwareDir(), ta });
     const problems = (target.problems || []).map((p) => (typeof p === 'string' ? p : JSON.stringify(p)));
+    const nodes = (target.nodes || []).filter(Boolean);
     out = problems.length
-      ? { addresses: new Set(), problems }
-      : { addresses: new Set((target.nodes || []).filter((n) => n && !n.letter && typeof n.address === 'string' && n.address).map((n) => n.address)), problems: [] };
+      ? { addresses: new Set(), letterFiles: new Set(), problems }
+      : {
+        addresses: new Set(nodes.filter((n) => !n.letter && typeof n.address === 'string' && n.address).map((n) => n.address)),
+        letterFiles: new Set(nodes.filter((n) => n.letter && typeof n.file === 'string').map((n) => n.file)),
+        problems: [],
+      };
   } catch (e) {
-    out = { addresses: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
+    out = { addresses: new Set(), letterFiles: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
   }
   if (!out.problems.length) firmwareNodesCache.set(ta, out);
   return out;
@@ -133,6 +145,33 @@ function firmwareNodeAddresses() {
 /** Is this address one of firmware's own nodes' (firmwareNodeAddresses)? */
 function isFirmwareNode(address) {
   return typeof address === 'string' && !!address && firmwareNodeAddresses().addresses.has(address);
+}
+/** A record property, as the node's text or as an object, → the object, or null when it isn't JSON of an object. */
+function recordPart(v) {
+  if (isObject(v)) return v;
+  if (typeof v !== 'string' || !v) return null;
+  try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
+}
+/**
+ * Is this the node firmware installed for one of its set links (ADR 0090 Decision 1)? Its author is the instance's
+ * assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads one; and its
+ * cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). cameFrom and installed
+ * are the node's properties, as text or as objects. Never throws: anything else answers false.
+ */
+function isFirmwareSetLink(node) {
+  const { author, cameFrom, installed } = isObject(node) ? node : {};
+  const ta = assistant();
+  if (!ta || author !== ta) return false;
+  const record = recordPart(installed);
+  if (!record || typeof record.digest !== 'string' || !isObject(record.parts)) return false;
+  const from = recordPart(cameFrom);
+  if (!from || from.kind !== 'file' || typeof from.address !== 'string') return false;
+  return firmwareNodeAddresses().letterFiles.has(from.address);
+}
+/** Is this node firmware's own: a firmware concept's header, an address the target lists, or a set link's node? */
+function isFirmwareOwn(node) {
+  const { address, author, cameFrom, installed } = isObject(node) ? node : {};
+  return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed });
 }
 
 // ── the refusals ──
@@ -913,7 +952,7 @@ module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, cleanInputs, anyBadInput, createItems,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, firmwareHeadersIn,

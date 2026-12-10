@@ -100,7 +100,8 @@ function reachedCountOf(T) {
  * and each is kept when a thread reaches it, so Neo4j can read the tapestry_key index in order and stop at the limit
  * (ADR graph-operations-first-slice/0078 Decision 2, shape B). $after is '' for the first chunk, never null: no key is
  * '' and every text key sorts after it. With `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR
- * 0078 Measured).
+ * 0078 Measured). Each row carries the node's install record, cameFrom and installed, by which a node firmware installed
+ * for one of its set links is firmware's own (ADR graph-operations-first-slice/0090 Decision 5).
  */
 function reachedPageOf(T, limit) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js reachedPageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
@@ -110,7 +111,7 @@ function reachedPageOf(T, limit) {
          AND ${reachedBy(T)}
        ${R.trust('e')}
        WHERE counts
-       RETURN ${R.nodeColumns('e')}
+       RETURN ${R.nodeColumns('e')}, e.cameFrom AS cameFrom, e.installed AS installed
        ORDER BY tapestryKey
        LIMIT ${limit}`;
 }

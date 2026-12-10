@@ -434,7 +434,7 @@ test('FL8 [AC4] (guard): graph describe-node of each look-alike answers node.fir
 });
 
 // ── AC3 ──
-test('FL9 [AC3; Decision 4]: graph describe-node of one of the 22 answers node.firmware true and origin firmware, with the record it was given; the rest is alike\'s, but the node\'s key and address', async () => {
+test('FL9 [AC3; Decision 4]: graph describe-node of one of the 22 answers node.firmware true and origin firmware, with the record it was given; the rest is alike\'s, but the node\'s key, address and tag nodes\' keys', async () => {
   const { L } = await linksRun();
   const { out, keys } = await mainRun();
   const d = described(out.describe.first, 'the first of the 22');
@@ -444,14 +444,20 @@ test('FL9 [AC3; Decision 4]: graph describe-node of one of the 22 answers node.f
   const n = st.nodes.find((x) => x.props.tapestryKey === L.links[0].key);
   assert(show(d.provenance.cameFrom) === show(JSON.parse(n.props.cameFrom)) && show(d.provenance.installed) === show(JSON.parse(n.props.installed)), `provenance holds the record it was given; got ${show([d.provenance.cameFrom, d.provenance.installed])}`);
   const a = st.nodes.find((x) => x.props.tapestryKey === keys.alike);
+  // The node's own key, address and d-tag, and its tag nodes' keys, are its own; the rest must be alike's.
   const rest = (x, node) => {
     const dTag = node.props.uuid.split(':').slice(2).join(':');
-    const t = show(x).split(node.props.tapestryKey).join('<key>').split(node.props.uuid).join('<address>').split(dTag).join('<d>');
+    const tagKeys = st.rels.filter((r) => r.from === node.eid && r.type === 'HAS_TAG').map((r) => st.nodes.find((t) => t.eid === r.to).props.tapestryKey);
+    let t = show(x).split(node.props.tapestryKey).join('<key>').split(node.props.uuid).join('<address>').split(dTag).join('<d>');
+    tagKeys.forEach((k, i) => { t = t.split(k).join(`<tag ${i}>`); });
     const o = JSON.parse(t);
     delete o.node.firmware; delete o.provenance.origin; delete o.provenance.cameFrom; delete o.provenance.installed;
     return show(o);
   };
-  assert(rest(d, n) === rest(alike, a), `the rest is alike's; got ${rest(d, n).slice(0, 400)} for ${rest(alike, a).slice(0, 400)}`);
+  const [x, y] = [rest(d, n), rest(alike, a)];
+  let i = 0;
+  while (i < x.length && x[i] === y[i]) i++;
+  assert(x === y, `the rest is alike's; they part at ${show(x.slice(Math.max(0, i - 200), i + 200))} for ${show(y.slice(Math.max(0, i - 200), i + 200))}`);
 });
 
 // ── AC5 ──

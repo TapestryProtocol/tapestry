@@ -131,7 +131,7 @@ module.exports = {
             hasLetter: { type: 'boolean', description: 'Whether it holds a signed event: an id, and it is no placeholder' },
             person: { type: 'boolean', description: 'Whether it is a NostrUser, which stands for a person' },
             placeholder: { type: 'boolean', description: "Whether it is a NostrEvent with no created_at, made for an event this graph doesn't hold" },
-            firmware: { type: 'boolean', description: "Whether it is one of firmware's own nodes, which a firmware reinstall rebuilds from its definition" },
+            firmware: { type: 'boolean', description: "Whether it is one of firmware's own nodes, which a firmware reinstall rebuilds from its definition: a firmware concept's header, a node at an address firmware's install definition lists, or a node firmware installed for a link between its sets, known by its install record (provenance.cameFrom and provenance.installed)" },
             counts: { type: 'boolean', description: 'Whether the point of view counts it: its author is none, the instance\'s own, or scored above the cutoff' },
           },
         },
@@ -214,7 +214,7 @@ module.exports = {
           properties: {
             author: { type: 'string', nullable: true, description: "Its author's hex pubkey; null when it records none" },
             own: { type: 'boolean', description: "Whether it is the instance's own" },
-            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word, from its labels and address: person (a NostrUser), placeholder, firmware (one of firmware's own nodes), imported (any other NostrEvent: it holds an event that came in as one, from the nostr import, or by a node made here being adopted when an event at its address came in; the label alone doesn't say which, and own, letter and sent say whose it is and whether this instance signed and sent it), tag (part of a letter), made-here (anything else)" },
+            origin: { type: 'string', enum: ORIGINS, description: "Where it came from, in one word, from its labels, its address and its install record: person (a NostrUser), placeholder, firmware (one of firmware's own nodes, by its address, or for the node of a link between firmware's sets by its install record), imported (any other NostrEvent: it holds an event that came in as one, from the nostr import, or by a node made here being adopted when an event at its address came in; the label alone doesn't say which, and own, letter and sent say whose it is and whether this instance signed and sent it), tag (part of a letter), made-here (anything else)" },
             letter: {
               type: 'object',
               nullable: true,
@@ -336,7 +336,7 @@ async function describe(read, key, pov, D) {
      ${R.trust('n')}
      RETURN counts`, { key, ...R.trustParams(pov) });
   const counts = !!(t && t.counts === true);
-  const firmware = K.isFirmware(facts.uuid) || K.isFirmwareNode(facts.uuid);
+  const firmware = K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed });
   const labels = [...facts.labels].sort(byKey);
 
   const { fields, tags } = await fieldsPart(read, key, facts, label, report, D);
