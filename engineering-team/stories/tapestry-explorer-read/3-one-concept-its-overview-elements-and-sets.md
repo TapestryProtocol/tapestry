@@ -116,5 +116,5 @@ On 2026-12-10 the Product Owner read the owner's instance with read-only calls, 
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.test-plan.md`
 - Review: (filled in after Review phase)

@@ -14,6 +14,10 @@
  * LC9 removes a concept by removing its header, since cutting its superset no longer takes it out of the list
  * (corrected at Implementation, story #2's Deviations).
  * test/operations/graph/list-concepts-placement.test.js tests the rest of story #2's read.
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 1; its test plan, "Story 1's and story 2's
+ * suites") adds the input concept and, on every row, names and hasSuperset. LC1 (the sixth input), LC4 and LC13 (the
+ * row's keys) follow it and fail until the read changes; LC1's unknown input is `set`, since concept is now an input.
+ * test/operations/graph/list-concepts-one.test.js tests the rest of story #3's read.
  *
  * Stack-free. Every request goes through test/helpers/operationsHarness.js, with the real central check and the real
  * catalog, over the graph test/helpers/conceptListGraph.js seeds for test/helpers/graphFake.js; that file's header
@@ -86,11 +90,13 @@ const READS = path.join(ROOT, 'src/operations/reads.js');
 const CATALOG = path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md');
 const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 // Story #2: every row carries its description beside the node's five facts (ADR tapestry-explorer-read/0002 Decision 1).
-const ROW_KEYS = [...NODE_KEYS, 'description'].sort();
+// Story #3: every row carries names and hasSuperset too (ADR tapestry-explorer-read/0003 Decision 1).
+const ROW_KEYS = [...NODE_KEYS, 'description', 'hasSuperset', 'names'].sort();
 const ADR2 = 'ADR tapestry-explorer-read/0002';
 const COUNT_KEYS = ['elements', 'leftOut', 'properties', 'sets'];
 const ANSWER_KEYS = ['concepts', 'counted', 'cursor', 'kept', 'leftOut', 'pov'];
-const INPUTS = ['counts', 'cursor', 'limit', 'placement', 'pov'];
+// Story #3 adds concept (ADR tapestry-explorer-read/0003 Decision 1).
+const INPUTS = ['concept', 'counts', 'cursor', 'limit', 'placement', 'pov'];
 const TYPES = ['IS_THE_CONCEPT_FOR', 'IS_A_SUPERSET_OF', 'HAS_ELEMENT', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_A_PROPERTY_OF'];
 const EVERYONE_POV = { name: 'everyone', observer: null, cutoff: null, scored: null };
 const OWNER_POV = { name: 'owner', observer: OWNER, cutoff: 0.05, scored: true };
@@ -205,7 +211,7 @@ function main() {
     get('limit-head', 'owner', { pov: 'everyone', limit: n - 3 }),
     get('limit-0', 'owner', { limit: 0 }),
     get('limit-201', 'owner', { limit: 201 }),
-    get('unknown-input', 'owner', { concept: seed.keys.dog }),
+    get('unknown-input', 'owner', { set: seed.keys.dog }),
     get('pov-stranger', 'owner', { pov: STRANGER }),
     get('pov-admin', 'owner', { pov: ADMIN }),
     get('pov-house', 'owner', { pov: 'house' }),
@@ -311,18 +317,18 @@ function relayIn(spec, file) {
   return null;
 }
 
-test('LC1: it is listed for an admin as a GET read for the owner and admins, with inputs counts, cursor, limit, placement and pov and its refusals; /docs lists it; its limit, cursor and pov and its answer\'s pov are reads.js\'s', () => {
+test('LC1: it is listed for an admin as a GET read for the owner and admins, with inputs concept (story 3), counts, cursor, limit, placement and pov and its refusals; /docs lists it; its limit, cursor and pov and its answer\'s pov are reads.js\'s', () => {
   const { a } = main();
   const list = a.req('list');
   const e = ((list.body && list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'list-concepts');
   assert(e, `graph list-concepts is listed for an admin (${ADR} Decision 1); problems: ${show(list.body && list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph list-concepts', `a GET read for the owner and admins, at ${ROUTE}, as tapestry graph list-concepts (${ADR} Decision 1); got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
-  assert(same(Object.keys(e.inputs).sort(), INPUTS), `its inputs are exactly counts, cursor, limit, placement and pov (${ADR} Decision 1; ${ADR2} Decision 2 adds placement); got ${show(Object.keys(e.inputs))}`);
+  assert(same(Object.keys(e.inputs).sort(), INPUTS), `its inputs are exactly concept, counts, cursor, limit, placement and pov (${ADR} Decision 1; ${ADR2} Decision 2 adds placement; ADR tapestry-explorer-read/0003 Decision 1 adds concept); got ${show(Object.keys(e.inputs))}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   for (const c of ['unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c} (plan LC1); got ${show(codes)}`);
   }
-  refused(a, 'unknown-input', 400, 'unknown-input', 'concept');
+  refused(a, 'unknown-input', 400, 'unknown-input', 'set');
   const child = spawnSync(process.execPath, ['-e', `
     const { withOperationDocs } = require(${JSON.stringify(path.join(ROOT, 'src/operations/openapi.js'))});
     const p = withOperationDocs({}).paths[${JSON.stringify(ROUTE)}];
@@ -332,7 +338,7 @@ test('LC1: it is listed for an admin as a GET read for the owner and admins, wit
   const line = (child.stdout || '').split('RESULT:')[1];
   const docs = line ? JSON.parse(line) : null;
   assert(docs && same(docs.methods, ['get']), `/docs has GET ${ROUTE}; got ${line} ${(child.stderr || '').slice(-300)}`);
-  assert(same(docs.names, INPUTS), `/docs gives its five query parameters, counts, cursor, limit, placement and pov; got ${show(docs.names)}`);
+  assert(same(docs.names, INPUTS), `/docs gives its six query parameters, concept, counts, cursor, limit, placement and pov; got ${show(docs.names)}`);
   const x = declared();
   for (const input of ['limit', 'cursor', 'pov']) {
     assert(x.inputs[input] && x.R[input] && same(x.inputs[input].schema, x.R[input].schema), `its ${input} input is reads.js's ${input.toUpperCase()}_INPUT (${ADR} Decision 1, Inputs); got ${show(x.inputs[input])}`);
@@ -401,7 +407,7 @@ test('LC3: the rows are exactly the seeded concept headers: ListHeader-only, two
   }
 });
 
-test('LC4: a row is a node as the read conventions answer one: tapestryKey, name (tapestryValue before name), address, author and own, and its description', () => {
+test('LC4: a row is a node as the read conventions answer one: tapestryKey, name (tapestryValue before name), address, author and own, its description, and story 3\'s names and hasSuperset', () => {
   const { a, seed } = main();
   const d = ok(a, 'names-everyone');
   for (const c of d.concepts) {
@@ -624,7 +630,7 @@ test('LC12: everyone keeps every row; the owner\'s point of view, the default, l
   refused(a, 'pov-house', 400, 'invalid-input', 'pov');
 });
 
-test('LC13: without counts, counted is false and no row carries counts; with counts=true, counted is true and every row\'s counts hold exactly sets, properties, elements and leftOut, each a whole number', () => {
+test('LC13: without counts, counted is false and no row carries counts (each row the node\'s facts, its description, names and hasSuperset); with counts=true, counted is true and every row\'s counts hold exactly sets, properties, elements and leftOut, each a whole number', () => {
   const { a } = main();
   for (const id of ['names-everyone', 'names-owner']) {
     const d = ok(a, id);

@@ -62,6 +62,11 @@
  *   CT18 the wiring: ExplorerTable.jsx exists and ConceptsTable.jsx renders it and reads useSearchParams
  *   CT19 the filter box keeps what is typed while the address follows late, and takes the address only when it changes
  *        from outside
+ *   CT20 (story 3) a Name cell is a link to the concept's Overview when its row has a superset, plain text otherwise
+ *
+ * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 9; its test plan, "Story 1's and story 2's
+ * suites") gives every row names and hasSuperset and the placement answer word, turns CT1's "no link" into a link for
+ * each bold concept name, and adds CT20. CT1 and CT20 fail until ConceptsTable.jsx draws the links.
  *
  * Review round 1 added: CT4's "Show all" with aria-expanded, the 44 px space and the inset; CT6's scroll box back at
  * its top after a page turns, and "Next" on the last page still focusable; CT9's other parts of the address kept;
@@ -191,12 +196,29 @@ function many(count, o = {}) {
 }
 
 const POV = { name: 'everyone', observer: null, cutoff: null, scored: null };
-const nodeOf = (r) => ({ tapestryKey: r.key, name: r.name, address: `39998:${AUTHOR}:${r.key}`, author: AUTHOR, own: false, description: r.description });
+// Story tapestry-explorer-read #3: every row carries names and hasSuperset, and the placement answer carries the concept
+// word's key (ADR tapestry-explorer-read/0003 Decision 1).
+const WORD_KEY = 'tk-the-word';
+const hasSuperset = (r) => !(r.placement && r.placement.reading === 'no-superset');
+const nodeOf = (r) => ({ tapestryKey: r.key, name: r.name, address: `39998:${AUTHOR}:${r.key}`, author: AUTHOR, own: false, description: r.description, names: { singular: r.name, plural: null }, hasSuperset: hasSuperset(r) });
+/** The address of a concept's Overview (ADR tapestry-explorer-read/0003 Decision 5). */
+const overviewOf = (key) => `/explorer/concept/${key}`;
+/** The links a "Sits under" cell holds, as [text, href]: each step's name, and the bold "word" (Decision 9). */
+function sitsLinks(placement) {
+  const { reading, chain } = placement;
+  const steps = (chain || []).filter((s) => s.name).map((s) => [s.name, overviewOf(s.tapestryKey)]);
+  if (reading === 'is-word' || reading === 'under-none') return [['word', overviewOf(WORD_KEY)]];
+  if (reading === 'reaches-word') return steps;
+  if (reading === 'outside') return [...steps, ['word', overviewOf(WORD_KEY)]];
+  return [];
+}
 function answer(rows, kind, cursor = null) {
   const concepts = kind === 'names' ? rows.map(nodeOf)
     : kind === 'counts' ? rows.filter((r) => r.counts).map((r) => ({ ...nodeOf(r), counts: { ...r.counts, leftOut: 0 } }))
       : rows.filter((r) => r.placement).map((r) => ({ ...nodeOf(r), placement: r.placement }));
-  return { success: true, data: { pov: { ...POV }, kept: rows.length, leftOut: 0, counted: kind === 'counts', concepts, cursor } };
+  const data = { pov: { ...POV }, kept: rows.length, leftOut: 0, counted: kind === 'counts', concepts, cursor };
+  if (kind === 'placement') data.word = WORD_KEY;
+  return { success: true, data };
 }
 const R500 = { __status: 500, body: { success: false, error: 'graph list-concepts failed', code: 'failed' } };
 
@@ -542,7 +564,7 @@ const FIVE = () => [
   R('word', { placement: pl('is-word') }),
 ];
 
-test('CT1: the fifth heading reads "Sits under", and each row\'s cell reads one of X88 to X92, a chain step by step, each concept\'s name bold, with no link', async () => {
+test('CT1: the fifth heading reads "Sits under", and each row\'s cell reads one of X88 to X92, a chain step by step, each concept\'s name bold and a link to its Overview, the bold "word" a link to the word\'s (story 3)', async () => {
   const rows = FIVE();
   await withTable({ rows }, async (p) => {
     const w = W();
@@ -558,9 +580,12 @@ test('CT1: the fifth heading reads "Sits under", and each row\'s cell reads one 
       if (row.sits !== plain(want)) wrong.push(`${r.name}: want ${show(plain(want))}, got ${show(row.sits)}`);
       const b = bolds(row.cells[4]);
       if (show(b) !== show(boldParts(want))) wrong.push(`${r.name}: bold ${show(boldParts(want))} as strong or b, got ${show(b)}`);
-      if (links(row.cells[4]).length || buttonsIn(row.cells[4]).length) wrong.push(`${r.name}: the cell holds no link and no button (the story's Q2: plain text)`);
+      // Story 3 (ADR tapestry-explorer-read/0003 Decision 9): each bold concept name is a link to that concept's Overview.
+      const got3 = links(row.cells[4]).map((a) => [vtext(a).replace(/\s+/g, ' ').trim(), a.props.href]);
+      if (show(got3) !== show(sitsLinks(r.placement))) wrong.push(`${r.name}: links ${show(sitsLinks(r.placement))}, got ${show(got3)}`);
+      if (buttonsIn(row.cells[4]).length) wrong.push(`${r.name}: the cell holds no button`);
     }
-    assert(wrong.length === 0, `"Sits under" (${ADR} Decisions 6 and 7; story, "Sits under", check figures tapestry and draft nip): ${wrong.join('; ')}`);
+    assert(wrong.length === 0, `"Sits under" (${ADR} Decisions 6 and 7; ADR tapestry-explorer-read/0003 Decision 9; story, "Sits under", check figures tapestry and draft nip): ${wrong.join('; ')}`);
   });
 });
 
@@ -1081,6 +1106,22 @@ test('CT19: the filter box keeps what is typed while the address follows late; a
 });
 
 // ── CT16 to CT18: no rows, the shape, the wiring ──────────────────────────────────────────────────────────────────
+
+test('CT20: a Name cell is a link to the concept\'s Overview when its row has a superset, and plain text when it has none (story 3, ADR tapestry-explorer-read/0003 Decision 9)', async () => {
+  const rows = FIVE();
+  await withTable({ rows }, async (p) => {
+    const got = bodyRows(p.env.tree);
+    const wrong = [];
+    for (const r of rows) {
+      const row = got.find((x) => x.name === r.name);
+      if (!row) { wrong.push(`${r.name}: no row`); continue; }
+      const a = links(row.cells[0]).map((x) => [vtext(x).replace(/\s+/g, ' ').trim(), x.props.href]);
+      const want = hasSuperset(r) ? [[r.name, overviewOf(r.key)]] : [];
+      if (show(a) !== show(want)) wrong.push(`${r.name}: want ${show(want)}, got ${show(a)}`);
+    }
+    assert(wrong.length === 0, `Name cells (story 3, "Opening a concept": a row whose header has no superset keeps its name as plain text): ${wrong.join('; ')}`);
+  });
+});
 
 test('CT16: a table with no rows shows L16 and no total line; a row and its cells take no click outside their controls', async () => {
   await withTable({ rows: [] }, async (p) => {
