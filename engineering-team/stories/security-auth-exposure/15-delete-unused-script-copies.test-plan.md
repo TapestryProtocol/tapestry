@@ -25,21 +25,21 @@ tree with `git ls-files` and `fs`. It runs no script.
 
 ## Edge cases
 
-- [ ] **Names shared with live files.** `calculateVerifiedFollowerCounts.sh`, `calculateVerifiedMuterCounts.sh` and
+- [x] **Names shared with live files.** `calculateVerifiedFollowerCounts.sh`, `calculateVerifiedMuterCounts.sh` and
       `calculateVerifiedReporterCounts.sh` each exist in two live directories. AC-2 checks these three by path only:
       the text `algos/customers/calculateVerified` must not appear, and `algos/customers/follows-mutes-reports/`
       must not count as a match.
-- [ ] **A path built from a variable.** Callers write `$BRAINSTORM_MODULE_ALGOS_DIR/customers/…` and
+- [x] **A path built from a variable.** Callers write `$BRAINSTORM_MODULE_ALGOS_DIR/customers/…` and
       `$BRAINSTORM_MODULE_SRC_DIR/algos/customers/…`. The search is for the tail of the path from `customers/`,
       `reports/`, `cns/`, `healthMonitor/`, `stream/wot/` or `setup/` on, so a prefix held in a variable does not hide
       a caller.
-- [ ] **The suite itself.** It holds the 13 paths. AC-2 leaves the suite's own file out of the search and says so in
+- [x] **The suite itself.** It holds the 13 paths. AC-2 leaves the suite's own file out of the search and says so in
       the test's name or message.
-- [ ] **The control.** The search function is run over a made-up file list in which one file holds a deleted path,
+- [x] **The control.** The search function is run over a made-up file list in which one file holds a deleted path,
       and must report it. A search that finds nothing because it reads nothing can't pass.
-- [ ] **Binary and vendored files.** The search reads tracked text files and skips `node_modules`, `public/kg/assets`
+- [x] **Binary and vendored files.** The search reads tracked text files and skips `node_modules`, `public/kg/assets`
       and files git marks as binary.
-- [ ] **The live counterparts.** `src/algos/customers/follows-mutes-reports/calculateVerified{Follower,Muter,Reporter}Counts.sh`,
+- [x] **The live counterparts.** `src/algos/customers/follows-mutes-reports/calculateVerified{Follower,Muter,Reporter}Counts.sh`,
       `src/algos/personalizedGrapeRank/ensureRawDataCsv.sh`, `setup/neo4jConstraintsAndIndexes.sh`,
       `src/algos/reports/calculateReportScores.sh`, `src/algos/reports/updateReportTypes.sh`,
       `src/cns/addMetricsCards.sh`, `src/manage/healthMonitor/neo4jCrashPatternDetector.sh`,
@@ -74,4 +74,4 @@ node test/unused-script-copies-deleted.test.js
   `docs/PREFERENCES_AUDIT.md`, which holds `customers/calculateVerifiedFollowerCounts`,
   `calculateReportScores-deprecated` and `calculateVerifiedReportCounts-deprecated`; AC-4 fails on the first of those.
   AC-3 and the control pass.
-- **After:** filled in with the implementation.
+- **After the deletion** (2026-12-10): 7 passed, 0 failed.

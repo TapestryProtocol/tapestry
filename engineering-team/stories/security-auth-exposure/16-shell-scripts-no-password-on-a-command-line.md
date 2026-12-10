@@ -151,28 +151,28 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
 
 ## Acceptance criteria
 
-- [ ] **AC-1 No `cypher-shell` line holds a user or a password.** In every git-tracked `.sh` file, no line of code
+- [x] **AC-1 No `cypher-shell` line holds a user or a password.** In every git-tracked `.sh` file, no line of code
       that names `cypher-shell` holds `-u`, `--username`, `-p` or `--password`, joined to a value or not, with the
       value quoted, escaped or bare.
-- [ ] **AC-2 Each script exports both names before it uses them.** Each of the 54 scripts has an `export` that
+- [x] **AC-2 Each script exports both names before it uses them.** Each of the 54 scripts has an `export` that
       names `NEO4J_USERNAME` and one that names `NEO4J_PASSWORD` (one statement may name both) before its first
       `cypher-shell` line by position, and no later line assigns either name except as an assignment in front of a
       command.
-- [ ] **AC-3 Each script gives `cypher-shell` the credentials it gave before.** With a stand-in `cypher-shell`
+- [x] **AC-3 Each script gives `cypher-shell` the credentials it gave before.** With a stand-in `cypher-shell`
       first on `PATH` that records its arguments and the `NEO4J_USERNAME`, `NEO4J_PASSWORD` and `NEO4J_URI` of its
       environment, the suite runs the credential section and the `cypher-shell` lines of each of the 54 scripts.
       For each recorded call: the environment's user equals the value `-u` carried before the change, the
       environment's password equals the value `-p` carried, the arguments hold neither value nor either flag, and
       the remaining arguments equal the arguments before the change with `-u`, `-p` and their values taken out.
       The password in these runs is a marker made for the run, so it can't be mistaken for the user `neo4j`.
-- [ ] **AC-4 The setup script.** No line of `setup/neo4jConstraintsAndIndexes.sh` runs `cypher-shell` through
+- [x] **AC-4 The setup script.** No line of `setup/neo4jConstraintsAndIndexes.sh` runs `cypher-shell` through
       `sudo`. Its three fallback lines give the stand-in `NEO4J_PASSWORD=neo4j` in its environment and nothing of
       it in its arguments, while the three first-attempt lines give the stored password. The `CYPHER_COMMAND="…"`
       block is the same text as on the base.
-- [ ] **AC-5 The reconcile scripts.** No line of the five scripts holds `--neo4jPassword`. Each of the four Node
+- [x] **AC-5 The reconcile scripts.** No line of the five scripts holds `--neo4jPassword`. Each of the four Node
       programs, started with `NEO4J_PASSWORD` set and no `--neo4jPassword`, signs in with that value; started with
       the flag, it signs in with the flag's value; and `--help` prints neither.
-- [ ] **AC-6 The pattern can't come back.** The sweep reads every git-tracked `.sh` file, joins lines that end in
+- [x] **AC-6 The pattern can't come back.** The sweep reads every git-tracked `.sh` file, joins lines that end in
       `\`, leaves out comments, and fails on each of these:
       1. a `cypher-shell` line with `-u`, `--username`, `-p` or `--password` (AC-1);
       2. for any program, a password-type flag (`-p`, or a flag whose name holds `pass`, `secret`, `sec`, `nsec` or
@@ -187,7 +187,7 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
          and `-e NEO4J_PASSWORD`.
       The lines under Out of scope are allowed by their text, each with its reason beside it in the suite. Control
       cases show each rule catching the spelling the old code used and passing a comment.
-- [ ] **AC-7 Every script still parses.** `bash -n` exits 0 for every git-tracked `.sh` file. On the base one file
+- [x] **AC-7 Every script still parses.** `bash -n` exits 0 for every git-tracked `.sh` file. On the base one file
       fails, `src/manage/healthMonitor/neo4jCrashPatternDetector_broken.sh`, which story 15 deletes.
 - [ ] **AC-8 The suites that read these scripts still pass.** `test/operations/lifecycle/tapestry-key-paths.test.js`,
       `test/reconciliation-rearchitecture.test.js`, `test/reconciliation-incremental-mode.test.js`,
@@ -207,13 +207,28 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
          cypher-shell --format plain "RETURN 1"` prints `1`, and the host's process list during it holds no
          password. This is the form `integration.sh` now uses.
       No image is built for this check. The evidence goes in the review.
-- [ ] **AC-10 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-10 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
-- [ ] **AC-11 The two JavaScript test helpers.** In `test/helpers/seedStagingShape.js` and
+- [x] **AC-11 The two JavaScript test helpers.** In `test/helpers/seedStagingShape.js` and
       `test/operations/lifecycle/shared-keys.test.js`, the `docker exec … cypher-shell` argument list holds neither
       `-u`, `-p` nor the password's variable, holds `-e NEO4J_USERNAME=neo4j` and `-e NEO4J_PASSWORD` before the
       container, and the `execFileSync` call passes the password in its `env` option. Both files pass `node --check`.
       Their suites need a Docker stack and are not run here.
+
+## Test evidence
+
+- `node test/no-password-on-a-shell-command-line.test.js`: 12 passed, 74 failed before the change (story 15 not yet
+  in); 86 passed, 0 failed after (2026-12-10). The plan's "How the written suite differs" says how AC-3 reaches each
+  script's lines: every one of the 165 is run.
+- AC-8: the eight named suites pass after the change: `tapestry-key-paths` 20, `reconciliation-rearchitecture` 15,
+  `reconciliation-incremental-mode` 16, `graperank-shared-csv-race` 13, `tagging-edges-wiring` 87,
+  `run-from-checkout` 67, `verified-muters-read-api` 18, `verified-reporters-membership-data` 12, all with 0
+  failed; so do story 13's suite (105) and `task-queue-neo4j-resource-class` (15). The registry run, read with
+  `npm run gate:status`, is still to come, so AC-8 stays open.
+- AC-9 is run by the coordinator in a container.
+- AC-10: `git diff --name-only` against the base names nothing under the protected paths.
+- AC-11: the two helpers pass `node --check` and the suite's scan. Their suites need a running Docker stack and were
+  not run.
 
 ## Where the code stands, and what does not change
 

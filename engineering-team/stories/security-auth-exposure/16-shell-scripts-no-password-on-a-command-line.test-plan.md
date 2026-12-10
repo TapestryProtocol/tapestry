@@ -74,35 +74,36 @@ values of its `-u` and `-p`.
 
 ## Edge cases
 
-- [ ] **A marker password with shell characters** (a space, `$`, a quote, `;`), random per run. It must reach the
+- [x] **A marker password with shell characters** (a space, `$`, a quote, `;`), random per run. It must reach the
       stand-in whole in `NEO4J_PASSWORD` and appear in no argument of any recorded program, `timeout` and `bash`
       among them.
-- [ ] **A conf that does not export.** One run of a script that gives itself defaults uses a temp conf with plain
+- [x] **A conf that does not export.** One run of a script that gives itself defaults uses a temp conf with plain
       `NEO4J_PASSWORD=…` (no `export`). The stand-in must still get the password. This is the case the story's
       `export NEO4J_PASSWORD` line exists for.
-- [ ] **No conf.** The eight scripts that default the password to `neo4j` are run with the conf missing; the
+- [x] **No conf.** The eight scripts that default the password to `neo4j` are run with the conf missing; the
       stand-in gets `neo4j` as the password.
-- [ ] **The three scripts that assign `NEO4J_USERNAME="neo4j"` and used `-u "$NEO4J_USER"`.** The temp conf sets
+- [x] **The three scripts that assign `NEO4J_USERNAME="neo4j"` and used `-u "$NEO4J_USER"`.** The temp conf sets
       `NEO4J_USER` to a value other than `neo4j`; the stand-in must get that value.
-- [ ] **The three monitors' literal user.** With `NEO4J_USER` set to another value in the conf, the stand-in still
+- [x] **The three monitors' literal user.** With `NEO4J_USER` set to another value in the conf, the stand-in still
       gets `neo4j`, as `-u neo4j` gave it.
-- [ ] **`sudo` in the setup script.** The stand-in `sudo` drops the `NEO4J_` names. If a `cypher-shell` line still
+- [x] **`sudo` in the setup script.** The stand-in `sudo` drops the `NEO4J_` names. If a `cypher-shell` line still
       went through it, the stand-in would record no password and the AC-4 case would fail.
-- [ ] **The fallback's assignment lasts one command.** After a fallback line, the next first-attempt line gets
+- [x] **The fallback's assignment lasts one command.** After a fallback line, the next first-attempt line gets
       the stored password again.
-- [ ] **The four Node programs.** Each is started with `node -r <preload>`, where the preload replaces
+- [x] **The four Node programs.** Each is started with `node -r <preload>`, where the preload replaces
       `neo4j-driver` with a recorder that writes the URI, user and password it was given to a file and ends the
       process. No Neo4j is contacted.
-- [ ] **The sweep's tokenizer.** A `#` inside quotes, inside `${VAR#prefix}` and inside `$#` is not a comment. A
+- [x] **The sweep's tokenizer.** A `#` inside quotes, inside `${VAR#prefix}` and inside `$#` is not a comment. A
       line ending in `\` inside a comment joins nothing.
-- [ ] **A `-p` that is no password.** `mkdir -p`, `cp -p` and `grep -p` lines pass rule 2, because the word after
+- [x] **A `-p` that is no password.** `mkdir -p`, `cp -p` and `grep -p` lines pass rule 2, because the word after
       the flag is no secret-named expansion.
-- [ ] **Allowances rot.** An allowed line that is no longer in its file fails the suite, so an allowance goes when
+- [x] **Allowances rot.** An allowed line that is no longer in its file fails the suite, so an allowance goes when
       its line goes.
-- [ ] **The file list.** The sweep takes its files from `git ls-files '*.sh'` and fails if the list is empty or
+- [x] **The file list.** The sweep takes its files from `git ls-files '*.sh'` and fails if the list is empty or
       holds fewer than 150 names.
 - [ ] **`bash -n` and bash versions.** The check runs with the `bash` on `PATH`. All tracked scripts but the one
-      story 15 deletes pass under bash 3.2 and under the image's bash.
+      story 15 deletes pass under bash 3.2 and under the image's bash. Checked under bash 3.2 (the only bash on the builder's host,
+      213 files, 0 failures); the image's bash waits on the container check.
 
 ## Test infrastructure
 
@@ -158,5 +159,5 @@ node test/no-password-on-a-shell-command-line.test.js
   fail on the two helpers' `-u`/`-p`. AC-7 and the 54-scripts case fail on story 15's 13 copies, which are still in
   the tree. Passing: the CYPHER_COMMAND block, `--help` for the four programs (their default is `''`), rules 3 and
   5, the allowances, both control cases and `node --check` for the two helpers.
-- **After:** filled in with the implementation.
+- **After the change** (2026-12-10, story 15 in): 86 passed, 0 failed.
 - **The container check of AC-9** is run by the coordinator.
