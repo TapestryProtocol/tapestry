@@ -84,6 +84,14 @@
  *   AE41  [A2.6, N4: Deviation 5] a Watchlist read that throws, at start and in a sweep, and an arrival whose adopt
  *         throws, end as adopt-failed in the error's words; the sweep's retry comes 5 minutes later
  *   AE42  [A2.6, N4: Deviation 8] a burst of arrivals writes status.json once, not once per event
+ *
+ * Review round 2 (ADR Amendment 3; review § Round 2, Findings (round 2) Non-blocking 1, "R2-1"):
+ *   AE43  [A3.1, R2-1] a start that reads the switch as off and exits at once (sweepMinutes 0, a switch that can't be
+ *         parsed, or plainly off) leaves an existing results.json unwritten, and still writes status.json at exit
+ *   AE44  [A3.1, R2-1] a run in which a line was added, a problem was added, or a line was updated since the record
+ *         was last written still writes results.json at exit, holding the change
+ *   AE45  [A3.1, R2-1] a run with nothing added or updated since the record was last written doesn't write it at
+ *         exit, and still writes status.json at exit
  */
 
 const fs = require('fs');
@@ -1113,6 +1121,119 @@ test('AE42 [Amendment 2.6, review N4: Deviation 8]: a burst of 200 arrivals writ
   assert((sc.status() || {}).queued === 200, `and it counts them all: queued ${show((sc.status() || {}).queued)}`);
   g.release(itemCall(itemAnswer(`39999:${AVI}:first`)));
   await sc.stop();
+});
+
+// ─── review round 2: the record at exit (Amendment 3.1) ─────────────────────────────────────────────────────────
+const DAY = 24 * 60 * MIN;
+/** An existing results.json: a line from yesterday, a line 31 days old (prune would drop it), and a problem. */
+function seedRecord(st) {
+  const r = { version: 1, items: [], problems: [], dropped: 0 };
+  st.addResult(r, itemAnswer(`39999:${AVI}:kept`), { via: 'sweep', list: H_RABBIT, at: iso(T0 - DAY) });
+  st.addResult(r, skipRank(`39999:${AVI}:aged-out`), { via: 'sweep', list: H_RABBIT, at: iso(T0 - 31 * DAY) });
+  st.addProblem(r, { code: 'crowded', words: `second 1765281600 (500 read): ${NOTE}` }, { at: iso(T0 - DAY) });
+  st.writeRecord(r);
+  return fs.readFileSync(path.join(process.env.AUTO_ADOPT_STATE_DIR, 'results.json'), 'utf8');
+}
+/** wrapStore: logs each writeRecord and writeStatus, in order (a status write with its seenAt), optionally seeding. */
+function spyStore(writes, seed) {
+  return (st) => {
+    if (seed) seed.text = seedRecord(st);
+    return {
+      ...st,
+      writeRecord: (r) => { writes.push({ what: 'record' }); return st.writeRecord(r); },
+      writeStatus: (s) => { writes.push({ what: 'status', seenAt: s && s.seenAt }); return st.writeStatus(s); },
+    };
+  };
+}
+/** Status written at exit: the last write the engine made is status.json, seen when done settled. */
+function statusAtExit(sc, writes, label) {
+  const last = writes[writes.length - 1];
+  if (!last || last.what !== 'status') return [`${label}: the last write at exit is status.json; writes ${show(writes.slice(-3))}`];
+  if (Date.parse(last.seenAt) !== sc.ended.at) return [`${label}: status.json's seenAt is the exit's time, ${iso(sc.ended.at)}; got ${show(last.seenAt)}`];
+  const st = sc.status();
+  if (!st || st.seenAt !== iso(sc.ended.at)) return [`${label}: status.json on disk was written at exit; got ${show(st && st.seenAt)}`];
+  return [];
+}
+
+test('AE43 [Amendment 3.1, review round 2 R2-1]: a start that reads the switch as off and exits at once — an "on" switch whose sweepMinutes is 0, one that can\'t be parsed, or one plainly off — doesn\'t write results.json, whatever it holds, and still writes status.json at exit', async () => {
+  const cases = [
+    ['an "on" switch whose sweepMinutes is 0', { switchRaw: JSON.stringify({ version: 1, on: true, sweepMinutes: 0, onSince: iso(T0 - MIN), changedAt: iso(T0 - MIN), by: { role: 'local', pubkey: null } }) }],
+    ['a switch whose text holds "on":true but can\'t be parsed', { switchRaw: '{"version":1,"on":true,"sweepMinutes":' }],
+    ['a switch that is off', { on: false }],
+  ];
+  const bad = [];
+  for (const [label, o] of cases) {
+    const writes = [];
+    const seed = {};
+    const sc = await engine({ ...o, wrapStore: spyStore(writes, seed) });
+    const t = await until(sc, () => sc.ended.settled, 2500, 100);
+    if (!(t !== null && sc.ended.value === 0 && sc.ended.error === null)) { bad.push(`${label}: done settles with 0 within 2 s; got ${show(sc.ended)}`); continue; }
+    if (sc.calls.length || sc.subs.length) bad.push(`${label}: nothing is subscribed or adopted; ${sc.subs.length} subscriptions, ${sc.calls.length} calls`);
+    const records = writes.filter((x) => x.what === 'record').length;
+    if (records !== 0) bad.push(`${label}: results.json isn't written; writeRecord was called ${records} time(s)`);
+    const text = fs.readFileSync(path.join(sc.dir, 'results.json'), 'utf8');
+    if (text !== seed.text) bad.push(`${label}: results.json is as it was (${seed.text.length} bytes, 2 lines); now ${text.length} bytes, ${(((readJson(path.join(sc.dir, 'results.json')) || {}).items) || []).length} lines`);
+    bad.push(...statusAtExit(sc, writes, label));
+  }
+  assert(bad.length === 0, bad.join('\n        '));
+});
+
+test('AE44 [Amendment 3.1, review round 2 R2-1]: a run in which a line was added, a problem was added, or a line was updated since the record was last written still writes results.json at exit, holding the change', async () => {
+  const E1 = ev39999('arrives-before-off');
+  const E2 = ev39999('refused-before-off');
+  const E3 = ev39999('skipped-twice');
+  const WORDS = 'The inputs are not valid: item must be an event id or an address. Nothing changed.';
+  const cases = [
+    ['an arrival adopted (a line added)', async () => {}, E1, (i) => defaultHandler(i),
+      (rec) => { const l = (rec.items || []).find((x) => x.item === addrOf(E1)); return l && l.outcome === 'adopted' && l.via === 'arrival' ? null : `its adopted arrival line; got ${show(l)}`; }],
+    ['an arrival refused 400 invalid-input (a problem added, no line)', async () => {}, E2, (i) => (i.item === addrOf(E2) ? refused(400, 'invalid-input', WORDS) : defaultHandler(i)),
+      (rec) => ((rec.problems || []).some((p) => p.words === WORDS) ? null : `the refusal in its problems; got ${show(rec.problems)}`)],
+    ['an arrival skipped for rank again (a line updated)',
+      async (sc) => { await sc.event(E3); await until(sc, () => sc.items().length === 1 && sc.items()[0].done, 5 * SEC, 100); }, E3,
+      (i) => (i.item === addrOf(E3) ? itemCall(skipRank(i.item)) : defaultHandler(i)),
+      (rec) => { const l = (rec.items || []).find((x) => x.item === addrOf(E3)); return l && l.tries === 2 ? null : `its rank-skip line with tries 2; got ${show(l)}`; }],
+  ];
+  const bad = [];
+  for (const [label, before, ev, handler, check] of cases) {
+    const writes = [];
+    const sc = await connected({ wrapStore: spyStore(writes), handler });
+    await before(sc);
+    // Past the record's timed writes (every 10 s from the start), then just past one of them, so the next is about
+    // 9.5 s away and the off, read at the next 2 s poll, comes first.
+    await sc.clock.advance(30 * SEC);
+    const into = (sc.clock.now() - T0) % (10 * SEC);
+    await sc.clock.advance(((10 * SEC - into) % (10 * SEC)) + 500);
+    const n = sc.items().length;
+    await sc.event(ev);
+    await until(sc, () => sc.items().length === n + 1 && sc.items()[n].done, 5 * SEC, 100);
+    if (check(sc.record() || {}) === null) { bad.push(`${label}: (the test's own premise) the change isn't on disk before the off; it already is`); await sc.stop(); continue; }
+    const k = writes.length;
+    sc.setSwitch(false);
+    const t = await until(sc, () => sc.ended.settled, 2500, 100);
+    if (!(t !== null && sc.ended.value === 0)) { bad.push(`${label}: done settles with 0 within 2 s of the off; got ${show(sc.ended)}`); continue; }
+    if (!writes.slice(k).some((x) => x.what === 'record')) bad.push(`${label}: results.json is written at exit; writes after the off ${show(writes.slice(k))}`);
+    const miss = check(sc.record() || {});
+    if (miss) bad.push(`${label}: results.json at exit holds ${miss}`);
+    bad.push(...statusAtExit(sc, writes, label));
+  }
+  assert(bad.length === 0, bad.join('\n        '));
+});
+
+test('AE45 [Amendment 3.1, review round 2 R2-1]: a run with nothing added or updated since the record was last written doesn\'t write results.json at exit, and still writes status.json at exit', async () => {
+  const writes = [];
+  const sc = await connected({ wrapStore: spyStore(writes, {}) });
+  await sc.clock.advance(30 * SEC);
+  assert(writes.some((x) => x.what === 'record'), `(the test's own premise) the record was written since the start (the first sweep, or the timed write); writes ${show(writes)}`);
+  const k = writes.length;
+  const text = fs.readFileSync(path.join(sc.dir, 'results.json'), 'utf8');
+  sc.setSwitch(false);
+  const t = await until(sc, () => sc.ended.settled, 2500, 100);
+  assert(t !== null && sc.ended.value === 0, `done settles with 0 within 2 s of the off; got ${show(sc.ended)}`);
+  const after = writes.slice(k).filter((x) => x.what === 'record').length;
+  assert(after === 0, `nothing was added or updated since the record was last written, so results.json isn't written at exit; writeRecord was called ${after} time(s) after the off`);
+  assert(fs.readFileSync(path.join(sc.dir, 'results.json'), 'utf8') === text, 'results.json is as it was');
+  const bad = statusAtExit(sc, writes, 'at exit');
+  assert(bad.length === 0, bad.join('\n        '));
 });
 
 // ─── run ─────────────────────────────────────────────────────────────────────────────────────────────────────────

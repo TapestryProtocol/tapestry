@@ -364,3 +364,62 @@ Representative lines (long values cut):
 Two mutants of that reference were each caught:
 - A pre-EOSE close that schedules the sweep afresh even when one is already scheduled was caught by AE34 and AE35.
 - A no-progress check that ignores whether an item was answered was caught by AE38 (b).
+
+## Review round 2
+
+**Inputs:** the review's § "Round 2", Findings (round 2), Non-blocking 1 ("R2-1": every start on a switch the engine refuses reads, prunes and rewrites the whole record), and ADR 0005's **Amendment 3.1**, the chosen fix: `finish()` writes `results.json` only when a line or a problem was added or updated since it was last written, and the status is still written at exit. Amendment 3.2 (R2-2, the cap's rationale) is ADR text only and has no test. The owner ruled on 2026-12-09 that both be fixed before the PR, and ratifies Amendment 3 at the next Review gate.
+
+**Date:** 2026-12-09, at `849f3c11c`.
+
+### New tests
+
+| Test | Suite | Finding → Amendment 3 | What it pins | Now |
+|---|---|---|---|---|
+| AE43 | engine | R2-1 → A3.1 | Three starts that read the switch as off and end at once: an `"on"` switch whose `sweepMinutes` is 0 (the wrapper and the engine disagreeing, A2.1), a switch whose text holds `"on":true` but can't be parsed, and a switch plainly off. Each starts over an existing `results.json` holding a line from yesterday, a line 31 days old (which the read's prune drops) and a problem. In each, `done` settles 0 within 2 s with nothing subscribed or adopted, `store.writeRecord` is never called, and `results.json`'s text is unchanged. The last write is `status.json`, whose `seenAt` is the exit's time, on disk. | fails: `writeRecord` called once in each, and the file rewritten (1,378 → 850 bytes, the aged line pruned) |
+| AE44 | engine | R2-1 → A3.1 (its "only when … added or updated", from the other side) | Three runs that change the record just after one of its timed writes (every 10 s), so the off, read at the next 2 s poll, comes first: an arrival adopted (a line added), an arrival refused 400 `invalid-input` (a problem added, no line, A2.3), and a rank-skipped item arriving again (a line updated, `tries` 2). The test first checks the change isn't on disk yet. After the off, `writeRecord` is called, `results.json` holds the change, and the last write is `status.json`, at the exit's time. | **passes now** (a guard: it catches a fix that stops writing the record at exit altogether) |
+| AE45 | engine | R2-1 → A3.1 | A connected engine whose first sweep wrote the record, then 30 s with nothing added or updated, then off: no `writeRecord` after the off, `results.json`'s text unchanged, and `status.json` written last, at the exit's time. | fails: `writeRecord` called once after the off |
+
+That makes 3 new tests. Two fail now; AE44 passes now by design. Each test pairs its "not written" with proof the exit path ran: `done` settled 0, and `status.json` was written at the exit's time.
+
+### Harness changes inside the suite
+
+- `test/auto-adopt-engine.test.js` gains three helpers next to the new tests, used only by them:
+  - `seedRecord(store)`, which writes the existing `results.json` before the engine starts;
+  - `spyStore(writes, seed)`, a `wrapStore` that logs each `writeRecord` and `writeStatus` in order (with the status's `seenAt`) and optionally seeds;
+  - `statusAtExit(sc, writes, label)`, the shared "status written at exit" check.
+- `engine()` is unchanged; the tests use its existing `switchRaw`, `on`, `handler` and `wrapStore` options.
+
+### Existing tests
+
+**None is changed.** AE25 (off writes the record and the status) still holds under A3.1: its arrival's line is added after the last timed write, so the record is changed at exit. AE28's arrival reaches `results.json` by the timed write, which A3.1 doesn't touch.
+
+### Left open (not pinned)
+
+- **The sweep's own record write.** A sweep writes the record when it ends whether or not it changed anything. A3.1 names only `finish()`, so these tests don't say whether a sweep that changed nothing writes.
+- **Prune's drops on read.** Lines a start's prune drops are persisted at the next write that a change brings (review R2-1 (a)); AE43 pins only that an off start doesn't write them.
+
+### Verification
+
+The suite ran through `tmp/dlist-watchlist-4/safe-run.sh` in its own process, with this phase's files uncommitted. No run printed a `safebin:` line.
+
+| Suite | Result | New failures |
+|---|---|---|
+| `test/auto-adopt-engine.test.js` | 43 passed, **2 failed** | AE43, AE45 |
+
+```
+  FAIL  AE43 [Amendment 3.1, review round 2 R2-1]: a start that reads the switch as off and exits at once — …
+        an "on" switch whose sweepMinutes is 0: results.json isn't written; writeRecord was called 1 time(s)
+        an "on" switch whose sweepMinutes is 0: results.json is as it was (1378 bytes, 2 lines); now 850 bytes, 1 lines
+        a switch whose text holds "on":true but can't be parsed: results.json isn't written; writeRecord was called 1 time(s)
+        a switch whose text holds "on":true but can't be parsed: results.json is as it was (1378 bytes, 2 lines); now 850 bytes, 1 lines
+        a switch that is off: results.json isn't written; writeRecord was called 1 time(s)
+        a switch that is off: results.json is as it was (1378 bytes, 2 lines); now 850 bytes, 1 lines
+  FAIL  AE45 [Amendment 3.1, review round 2 R2-1]: a run with nothing added or updated since the record was last written …
+        nothing was added or updated since the record was last written, so results.json isn't written at exit; writeRecord was called 1 time(s) after the off
+
+auto-adopt-engine: 43 passed, 2 failed, 0 skipped
+```
+
+**Checked against a reference first.** A throwaway copy of the engine in the session scratchpad, never under `src/`, with `finish()`'s `flushRecord()` made `if (recordDirty) flushRecord();` (the review's fix (a)), passed all 45. Two mutants of it were each caught:
+- `finish()` never writing the record: AE44 (all three runs) and AE25.
+- `finish()` writing whenever the record isn't empty or its prune dropped a line: AE43 (all three starts) and AE45.
