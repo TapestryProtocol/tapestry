@@ -216,3 +216,27 @@ Page:
 - The page of a concept header with no superset (P6) and the not-found page in full: queue stories 16 and 8.
 - The address grammar, the trail and "Copy link": queue story 7.
 - Server paging for a concept's tables: a later ADR, if Decision 11's measure or the Nodes table asks for it.
+
+## Measured (2026-12-10, Implementation)
+
+The runs took place on 2026-12-10 on the implementer's machine, on the owner's yes, with the setup of ADR 0002's Measured section. The server was Neo4j 2026.01.4 Community with its own data folder, and it listened for bolt on 127.0.0.1 away from the stack's ports. HTTP, auth and the usage report were off. Its heap was 768 MB and its page cache 384 MB. It carried the setup's constraints and indexes and the tapestry-keys migration's rule and index. The stack installs 5.26.10, so the staging deploy gives these reads their first run on 5.26. After the runs, the implementer removed the server's data and its settings file.
+
+A script wrote the graph. Story 2's Planning reads gave its concepts: 92 keyed concept headers with their supersets, 6 keyed headers with none, and the 39 links between supersets, every other one through a set. Story 3's Planning reads gave the word concept's figures:
+
+- The sets walk from word reaches 49 sets, its superset among them.
+- The walk to elements reaches 1,408 elements. 1,128 sit directly in one set, 224 in two and 56 in three: 1,744 direct memberships.
+- The concept tapestry holds 7 tapestries. Their JSON lists 2, 3, 23, 4, 41, 8 and 24 nodes, as the owner's do. Two of them list the concept word.
+- Elements outside word fill the graph to 29,320 TapestryNodes, the size of the owner's Nodes table. Each element has a json tag.
+
+A second script called each read through `callOperation` in its node process, with no HTTP: the input check, then the operation's `run`. Each read went as the page sends it, with `pov=everyone` and a limit of 200, page after page until no cursor came back. The script timed each request, and each statement through `graph.read`. Cold is the first call after a restart of the server, which empties its page cache, its query plans and its JIT. Warm is the three calls after it. A restart came before each read.
+
+| The whole read, in ms | Requests | Cold | Warm, three runs |
+|---|---|---|---|
+| `list-elements` with `sets`, the word concept | 8 | 1,335 | 175 · 135 · 125 |
+| `list-sets`, the word concept | 1 | 782 | 45 · 35 · 33 |
+| `list-tapestries` with `lists`, the word concept | 1 | 744 | 24 · 19 · 19 |
+
+- The cold Elements read spent 918 ms on its first request and 179 ms or less on each of the other seven. Each request sends four statements: the concept's lookup, the count, the page and the page's direct sets. The count runs on every page.
+- Each answer matched the graph the script wrote. Elements answered 1,408 rows, each once, with 1,744 direct sets, the figure a plain statement counts. Sets answered 49 rows, one of them the superset. Tapestries answered the two that list word, with 7 kept and 0 unread.
+
+**Against Decision 11's bound.** The cold Elements read took 1.34 s in all, under the 2 s bound. So Implementation goes on, and the concept's tables keep every row in the page. The graph holds one size, the owner's. Each walk starts at the concept's header and never reaches the elements outside word.
