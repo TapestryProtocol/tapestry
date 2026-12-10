@@ -8,6 +8,7 @@ const fs = require('fs');
 const { getConfigFromFile, getAdminPubkeys } = require('../utils/config');
 const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
+const { localTrustOn } = require('../lib/instance-access');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
 // Loaded by name (ADR graph-operations-first-slice/0068 Decision 1), and resilient: with nostr-tools missing this module
@@ -359,12 +360,14 @@ async function authMiddleware(req, res, next) {
     // so a proxied/external request always has one — a spoofed `X-Forwarded-For: 127.0.0.1` is still a *present*
     // header and is therefore treated as remote. `trust proxy` stays OFF so req.ip is the real socket peer. The signal
     // is externally unspoofable (a direct hit to the app port has a non-loopback peer), so this never trusts remote
-    // traffic. (ADR security-auth-exposure/0001, broadened to all /api paths by ADR 0002.)
+    // traffic. (ADR security-auth-exposure/0001, broadened to all /api paths by ADR 0002.) The rule can be turned off,
+    // for a run from a checkout where every process on the machine reaches loopback (ADR
+    // graph-operations-first-slice/0070 Decision 3); off, every request is judged by its sign-in below.
     let remoteAddr = '';
     try { remoteAddr = req.ip || req.connection?.remoteAddress || ''; } catch { }
     const isLoopbackPeer = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddr);
     const viaProxy = !!(req.headers && (req.headers['x-forwarded-for'] || req.headers['x-real-ip']));
-    const isDirectLocal = isLoopbackPeer && !viaProxy;
+    const isDirectLocal = isLoopbackPeer && !viaProxy && localTrustOn();
     if (isDirectLocal) {
         req.localTrusted = true;
         return next();
