@@ -29,6 +29,8 @@ Phase 4 edits the six suites and the catalog, and may not touch either file.
 | AC2 (Amendment 1.2) | CC10: a row counts however its first cell is spaced; an unquoted name is reported with its section and line | same | unit |
 | AC2 (Amendment 1.3) | CC11: a line in "At a glance" that is neither a bullet nor a sub-bullet is reported | same | unit |
 | AC5 (Amendment 1.4) | CC12: `countedProblems` says each fault once, and names the suite's own operation when its row is missing | same | unit |
+| AC1 (Amendment 2.1–2.3) | CC13: the scan catches the heading's `(<n> operations)`, `assert.equal`/`strictEqual` with a count, a destructured `total`, `!==` and `==`, the bullets' and names' lengths, and patterns 2 and 3 in any case; in a file that uses the parser it leaves an operation's own answer, an emptiness check and the parser's problems alone | same | unit |
+| AC2 (Amendment 2.4) | CC14: a row with no leading pipe, or indented up to three spaces, counts; an unquoted name, a prose line inside a table and a header whose first cell isn't `Operation` are reported | same | unit |
 | AC4 — planned rows still count | CC1: `orient`, `class-thread-path`, `raw cypher` and `lifecycle wipe` are rows nothing registers, and the stated total equals all the rows | same | unit |
 
 The six suites keep their own tests, DS14, EN29, MF15, LM23, CB15 and AD40, with their literals replaced in Phase 4 (ADR Decision 8). Each then calls `countedProblems`, which CC7 holds to failing on a broken copy.
@@ -58,7 +60,7 @@ The parser also differs from the ADR's implementation notes in three ways, all r
 - `catalogRows(text)` returns `{ rows, sections, problems }`, not a bare list of rows.
 - It exports `CATALOG`, the catalog's path.
 
-Review round 1 replaced the third pattern and made all of them case-insensitive (ADR Amendment 1.1): the scan now has five patterns, listed there. CC9 holds them to the ways of stating a count the review found, and to prose they must leave alone.
+Review round 1 replaced the third pattern and made patterns 1 to 4 case-insensitive (ADR Amendment 1.1). Review round 2 added a sixth pattern, the heading's own `(<n> operations)`, and tied the parser pins to the parser's results; those pins are case-sensitive, as JavaScript names are (ADR Amendment 2.1–2.2). CC9 and CC13 judge each sample in a file's context: a parser-using file's first lines (`PREAMBLE`) come before it, and `pinsIn(text)` scans the whole text, as CC4 does each file.
 
 ## Test infrastructure
 

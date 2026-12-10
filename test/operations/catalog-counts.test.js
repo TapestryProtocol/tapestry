@@ -21,6 +21,8 @@
  *   CC10 a row counts however it is spaced; any other table line is reported               [AC2, Amendment 1.2]
  *   CC11 a line in "At a glance" that is no bullet is reported                             [AC2, Amendment 1.3]
  *   CC12 countedProblems says each fault once                                              [AC5, Amendment 1.4]
+ *   CC13 the heading's form, assert calls, a destructured total; pins tied to the parser   [AC1, Amendment 2.1-2.3]
+ *   CC14 tables as GFM reads them                                                          [AC2, Amendment 2.4]
  */
 
 const fs = require('fs');
@@ -185,9 +187,30 @@ function statesACount(line, { parser = false } = {}) {
   return PINS.some((p) => p.test(line)) || (parser && PARSER_PINS.some((p) => p.test(line)));
 }
 
+/** Each line of a test file's text that states a count, as { n (1-based), text }. */
+function pinsIn(text) {
+  const parser = /operationsCatalog/.test(text);
+  return String(text).split('\n').map((l, i) => ({ n: i + 1, text: l })).filter((h) => statesACount(h.text, { parser }));
+}
+
+// A parser-using file's first lines, so a sample is judged in a file's context (ADR Amendment 2.2): G, R, g, b, total
+// and bullets come from the parser's results; counted comes from countedProblems, whose sentences are no count.
+const PREAMBLE = [
+  "const OC = require('../../helpers/operationsCatalog');",
+  'const c = OC.readCatalog();',
+  'const G = OC.atAGlance(c);',
+  'const R = OC.catalogRows(c);',
+  "const g = G.bullets.find((x) => x.label === 'Graph writes');",
+  'const b = G.bullets[0];',
+  'const { total, bullets } = OC.atAGlance(c);',
+  "const counted = OC.countedProblems(c, 'Rules', ['check']);",
+].join('\n');
+const inFile = (line, parser) => (parser ? `${PREAMBLE}\n${line}` : line);
+const caught = (line, parser) => pinsIn(inFile(line, parser)).some((h) => h.text === line);
+
 test('CC4 [AC1]: no file under test/ that reads the catalog states its total or a group\'s count as a number', () => {
   for (const sample of [String.raw`/At a glance \(68 operations\)/`, String.raw`/\*\*Rules \(4\):\*\*/`, String.raw`/Graph reads \(11\)/`, '"At a glance" counts 68', 'and 30 graph writes']) {
-    assert(statesACount(sample), `the scan catches ${show(sample)}`);
+    assert(caught(sample, false), `the scan catches ${show(sample)}`);
   }
   const files = filesUnder(path.join(ROOT, 'test'))
     .filter((f) => f.endsWith('.js') && f !== __filename && f !== HELPER)
@@ -195,11 +218,7 @@ test('CC4 [AC1]: no file under test/ that reads the catalog states its total or 
   assert(files.some((f) => f.endsWith(path.join('graph', 'adopt.test.js'))) && files.length >= 6, `the scan reads the suites that read the catalog, adopt.test.js among them; read ${files.length}`);
   const hits = [];
   for (const f of files) {
-    const text = fs.readFileSync(f, 'utf8');
-    const parser = /operationsCatalog/.test(text);
-    text.split('\n').forEach((l, i) => {
-      if (statesACount(l, { parser })) hits.push(`${path.relative(ROOT, f)}:${i + 1}: ${l.trim().slice(0, 110)}`);
-    });
+    for (const h of pinsIn(fs.readFileSync(f, 'utf8'))) hits.push(`${path.relative(ROOT, f)}:${h.n}: ${h.text.trim().slice(0, 110)}`);
   }
   assert(hits.length === 0, `no test states a count; take it from test/helpers/operationsCatalog.js instead. ${hits.length} lines do:\n        ${hits.join('\n        ')}`);
 });
@@ -278,14 +297,17 @@ test('CC9 [AC1, Amendment 1.1; review findings 1 and 2]: the scan catches a coun
     ['"counts" and a number of operations', 'its heading counts 71 operations', false],
     ['"At a glance" with a number after it', '"At a glance" counts 71', false],
   ];
-  for (const [what, line, parser] of pins) assert(statesACount(line, { parser }), `the scan catches ${what}: ${show(line)}`);
+  for (const [what, line, parser] of pins) assert(caught(line, parser), `the scan catches ${what}: ${show(line)}`);
   const prose = [
     ['a count of something else', 'the loader registers 51 operations', true],
     ['a page size', 'reads 50 operations per page', false],
     ['an answer\'s total, in a file that doesn\'t require the parser', 'assert(answer.total === 3);', false],
     ['rule numbers', 'the rulebook\'s rules 7 and 10', false],
   ];
-  for (const [what, line, parser] of prose) assert(!statesACount(line, { parser }), `the scan leaves ${what} alone: ${show(line)}`);
+  for (const [what, line, parser] of prose) {
+    const hits = pinsIn(inFile(line, parser));
+    assert(hits.length === 0, `the scan leaves ${what} alone: ${show(line)}; it caught ${show(hits.map((h) => h.text))}`);
+  }
 });
 
 test('CC10 [AC2, Amendment 1.2; review finding 3]: a row counts however its first cell is spaced, and a table line that is no row, header or separator is reported', () => {
@@ -316,6 +338,62 @@ test('CC12 [AC5, Amendment 1.4; review finding 8]: countedProblems says each fau
   const neither = C.countedProblems(dropName(removeRow(TEXT, 'Graph writes', 'adopt'), 'Graph writes', 'adopt'), 'Graph writes', ['adopt']);
   assert(once(neither, /has no row for adopt\b/) === 1 && once(neither, /doesn't list adopt\b/) === 1, `both gone: one sentence for each; got ${show(neither)}`);
   assert(new Set(noName).size === noName.length && new Set(noRow).size === noRow.length && new Set(neither).size === neither.length, 'no sentence is given twice');
+});
+
+// ── review round 2's findings (ADR Amendment 2) ───────────────────────────────────────────────────────────────────
+
+test('CC13 [AC1, Amendment 2.1-2.3; round 2, findings 1 to 3]: the scan catches the heading\'s form, the assert calls and a destructured total, ties a pin to the parser\'s results, and has a sample only each feature catches', () => {
+  const pins = [
+    ['the heading\'s form in a regex', String.raw`assert(/\(71 operations\)/.test(c));`, false],
+    ['the heading\'s form in a RegExp string', String.raw`assert(new RegExp('\\(71 operations\\)').test(c));`, false],
+    ['assert.strictEqual with the total', 'assert.strictEqual(G.total, 71);', true],
+    ['assert.equal, the number first', 'assert.equal(71, G.total);', true],
+    ['a destructured total', 'assert(total === 71);', true],
+    ['the bullets\' length', 'assert(G.bullets.length === 8);', true],
+    ['a bullet\'s names\' length', 'assert(g.names.length === 30);', true],
+    ['!==', "if (G.total !== 71) throw new Error('the total');", true],
+    ['==', 'assert(G.total == 71);', true],
+    ['"at a glance" in lower case, then a number', '"at a glance" counts 71', false],
+    ['"Counts" and "Operations" in capitals', 'its heading Counts 71 Operations', false],
+  ];
+  for (const [what, line, parser] of pins) assert(caught(line, parser), `the scan catches ${what}: ${show(line)}`);
+  const prose = [
+    ['an operation\'s own answer', 'assert(answer.total === 3);', true],
+    ['an answer\'s total in an assert call', 'assert.strictEqual(res.body.total, 3);', true],
+    ['an emptiness check', 'assert(rows.length === 0);', true],
+    ['the parser\'s problems', "assert(R.problems.length === 0, R.problems.join('; '));", true],
+    ['countedProblems\' sentences', "assert(counted.length === 0, counted.join('; '));", true],
+    ['a page size in brackets', 'reads a page (50 operations per page)', false],
+  ];
+  for (const [what, line, parser] of prose) {
+    const hits = pinsIn(inFile(line, parser));
+    assert(hits.length === 0, `the scan leaves ${what} alone: ${show(line)}; it caught ${show(hits.map((h) => h.text))}`);
+  }
+});
+
+test('CC14 [AC2, Amendment 2.4; round 2, finding 4]: a table is read as GFM reads it: a row needs no leading pipe and may be indented up to three spaces, and any other line in it is reported', () => {
+  const walkRow = TEXT.split('\n').find((l) => /^\| `walk` \|/.test(l));
+  assert(walkRow, 'fixture: §1 has walk\'s row');
+  for (const [what, line] of [['no leading pipe', walkRow.replace(/^\| /, '')], ['indented one space', ` ${walkRow}`], ['indented three spaces', `   ${walkRow}`]]) {
+    const copy = TEXT.replace(walkRow, line);
+    assert(copy !== TEXT, `fixture: the copy with ${what} differs`);
+    assert(C.catalogRows(copy).rows.some((r) => r.section === 1 && r.name === 'walk'), `${what}: walk's row still counts`);
+    assert(C.countProblems(copy).length === 0, `${what}: nothing to report; got ${show(C.countProblems(copy))}`);
+  }
+  const lines = TEXT.split('\n');
+  const s1 = lines.findIndex((l) => /^## 1\. /.test(l));
+  const header = lines.findIndex((l, i) => i > s1 && /^\| Operation \|/.test(l));
+  const renamed = lines.map((l, i) => (i === header ? l.replace('| Operation |', '| Name |') : l)).join('\n');
+  for (const [what, copy, quoted] of [
+    ['an unquoted name with no leading pipe', TEXT.replace(walkRow, walkRow.replace(/^\| `walk` /, 'walk ')), '"walk |'],
+    ['a prose line inside a table', TEXT.replace(walkRow, `${walkRow}\nSee the reads above.`), '"See the reads above."'],
+    ['a header whose first cell is not Operation', renamed, '"| Name |'],
+  ]) {
+    assert(copy !== TEXT, `fixture: the copy with ${what} differs`);
+    const p = C.countProblems(copy);
+    const re = new RegExp(`^§1 Graph reads, line \\d+: a table line that is not an operation's row, its header or its separator: ${quoted.replace(/[|.]/g, '\\$&')}`);
+    assert(p.some((x) => re.test(x)), `${what} is reported with its section and line; got ${show(p)}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
