@@ -14,6 +14,9 @@
  *   L2  a declaration that opens an operation to visitors or ordinary signed-in people is refused   [AC2]
  *   L3  the other declaration rules, and helper files beside a declaration are ignored              [Decisions 1, 2, 9]
  *   L4  loading the catalog (and the route table) loads no Neo4j driver, LMDB or Redis module       [Decision 10]
+ *   L6  (story graph-operations-first-slice #93, ADR 0093 Decision 1) callOperation loads the installed-firmware reader
+ *       for the graph, rules, import and export groups only: lifecycle status over the dead Neo4j answers 200 and loads
+ *       nothing                                                                                        [story 93 AC4]
  *   R1  the route table has exact entries for lifecycle status and the list, resolving to owner     [AC2, AC6]
  *   R2  generated entries follow each declaration; none for an invalid one                          [AC2, Decision 3]
  *   W1  register(app) registers the status route and the list route                                 [AC1, AC7]
@@ -425,6 +428,26 @@ test('L4: loading the catalog, and the route table that spreads its entries, loa
   assert(line, `the loader child printed no result (exit ${r.status}): ${(r.stderr || '').slice(-400)}`);
   const heavy = JSON.parse(line.slice(7));
   assert(heavy.length === 0, `loading must open nothing (ADR Decision 10); these were required: ${show(heavy.map((k) => path.relative(ROOT, k)))}`);
+});
+
+test('L6 [story 93 AC4; ADR 0093 Decision 1]: callOperation loads the reader for graph, rules, import and export only; lifecycle status over the dead Neo4j answers 200 and loads nothing', () => {
+  const src = fs.readFileSync(path.join(OPS, 'index.js'), 'utf8');
+  const m = src.match(/const READS_FIRMWARE = Object\.freeze\(new Set\(\[([^\]]*)\]\)\)/);
+  assert(m, 'src/operations/index.js declares READS_FIRMWARE, a frozen set');
+  const groups = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
+  assert(same(groups, ['export', 'graph', 'import', 'rules']), `READS_FIRMWARE holds exactly graph, rules, import and export; got ${show(groups)}`);
+  const body = src.slice(src.indexOf('async function callOperation('), src.indexOf('async function runAfterAnswer('));
+  assert(/READS_FIRMWARE\.has\(op\.group\)/.test(body) && /installedFirmware/.test(body), 'callOperation loads the reader when READS_FIRMWARE has the operation\'s group');
+  const { data } = runHarness({
+    scenarios: [{
+      statusStubs: { firmware: { value: FIRMWARE_STUB }, cache: { value: CACHE_STUB }, migrations: { value: MIGRATIONS_STUB } },
+      requests: [{ id: 'l6-status', app: 'real', method: 'GET', url: STATUS, caller: 'owner' }],
+    }],
+  });
+  assert(data && !data.error, `the harness ran; got ${show(data && data.error)}`);
+  const r = data.scenarios[0].requests[0];
+  assert(r.status === 200 && r.body && r.body.success === true, `lifecycle status answers 200; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  assert(data.reader && data.reader.ensureCalls === 0 && Array.isArray(data.reader.problems) && data.reader.problems.length === 0, `lifecycle status loaded nothing, and the reader has no problems; got ${show(data.reader)}`);
 });
 
 // ── R: the route table ────────────────────────────────────────────────────────────────────────────────────────────

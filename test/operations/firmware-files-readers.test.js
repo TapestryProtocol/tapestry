@@ -15,6 +15,11 @@
  *        that requires the module fails, naming it
  *   FL3  (review round 1, finding 14) a file that reads the firmware's folder itself, through TAPESTRY_FIRMWARE_DIR or a
  *        path to firmware/active or firmware/versions, is the files module or on the list; a new one fails, naming it
+ *
+ * Story graph-operations-first-slice #93 (ADR graph-operations-first-slice/0093 Decision 4) takes five graph files off
+ * the list, which then holds 19, and keeps four for what firmware made:
+ *   FL1  as above, at 19
+ *   FL4  in the four graph files that stay, the files module is named only inside the functions Decision 4 lists
  */
 
 const fs = require('fs');
@@ -37,15 +42,10 @@ const LISTED = Object.freeze([
   'src/firmware/element-sync.js',
   'src/firmware/graph-rules.js',
   'src/firmware/install.js',
-  `${G}/_allMisfits.js`,
   `${G}/_concepts.js`,
   `${G}/_elements.js`,
-  `${G}/_fields.js`,
   `${G}/_memberships.js`,
-  `${G}/_schemas.js`,
   `${G}/_sets.js`,
-  `${G}/_walk.js`,
-  `${G}/create-set.js`,
   'src/operations/catalog/lifecycle/seed-firmware.js',
   'src/operations/catalog/rules/_rules.js',
   'src/operations/catalog/rules/list-rules.js',
@@ -95,8 +95,8 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10]: the files under src/ that require the files module are exactly the 24 listed', () => {
-  assert(LISTED.length === 24, `the list holds 24 files; got ${LISTED.length}`);
+test('FL1 [AC7; Decision 10; story 93 AC8]: the files under src/ that require the files module are exactly the 19 listed', () => {
+  assert(LISTED.length === 19, `the list holds 19 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });
@@ -134,6 +134,23 @@ test('FL3 [AC7; Decision 10; review round 1, finding 14]: a file that reads the 
   write('src/operations/catalog/graph/reads-active.js', "'use strict';\nmodule.exports = require('path').resolve(__dirname, '../../../../firmware/active');\n");
   const p = compareFolderReaders(root);
   assert(p.length === 2 && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-the-folder.js')) && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-active.js')), `a new reader of the folder fails, naming it; got ${show(p)}`);
+});
+
+/** Story 93's four graph files that stay on the list, and the functions each names the files module in (ADR 0093 Decision 4). */
+const STAYING = Object.freeze({
+  [`${G}/_concepts.js`]: ['manifestUuid', 'firmwareNodeAddresses', 'conceptNodes'],
+  [`${G}/_elements.js`]: ['firmwareElements'],
+  [`${G}/_memberships.js`]: ['firmwareMemberships'],
+  [`${G}/_sets.js`]: ['firmwareLinks'],
+});
+
+test('FL4 [story 93 AC8; ADR 0093 Decision 4]: in the four graph files that stay, the files module is named only inside the functions for what firmware made', () => {
+  for (const [rel, want] of Object.entries(STAYING)) {
+    assert(LISTED.includes(rel), `${rel} stays on the list`);
+    const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+    const got = S.functionsHolding(text, /normalize\/firmware/);
+    assert(JSON.stringify(got.slice().sort()) === JSON.stringify(want.slice().sort()), `${rel} names the files module only inside ${want.join(', ')}, once each; got ${show(got)}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
