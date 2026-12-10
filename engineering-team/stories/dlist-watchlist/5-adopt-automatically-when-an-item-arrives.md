@@ -99,6 +99,7 @@ The Product Owner filled in these details, for the owner to change or confirm at
 - **OPERATIONS.md's section is § 12.10,** beside the tagging-edges real-time path's § 12.9.
 - **A refused arrival's entry in the record's `problems` carries the code `adopt-failed`** (round 1, Amendment 2.3 leaves the code open). It is the code `problemOf` gives any refusal that isn't `not-set-up`; only the status's `problem` is left alone.
 - **A header's part that makes no progress ends the whole sweep** (round 1, Amendment 2.5 leaves the other headers open). Like any problem that ends a header's part, it stops the sweep there; the retry, `min(RETRY_MINUTES, sweepMinutes)` later, starts again from the first header.
+- **`auto-adopt-results`' description names `watching`, `problems` and `items` in backticks.** Staging's story 67 (test HM1 in `test/operations/help-matches-answers.test.js`) requires every operation's help to name each list of its answer by its key. That rule reached this branch with the merge of staging before the PR, after review round 3, and CI's HM1 failed on it. The words were added; nothing else changed.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0005-auto-adopt-program-calls-graph-adopt.md`

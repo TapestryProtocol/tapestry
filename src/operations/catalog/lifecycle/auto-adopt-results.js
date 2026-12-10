@@ -59,8 +59,8 @@ module.exports = {
   summary: 'What the automatic adopt did, newest first, and whether it is on and running',
   description: [
     "The automatic adopt runs graph adopt by itself, with the owner's Watchlist and rank: on each item of a watched DList as it arrives on this instance's relay, and in a sweep of every watched DList on a schedule.",
-    'This shows whether it is on and running, when it last acted on an arrival, when the last sweep ran and finished and when the next is due, what it watches, and any problem that stops it, in words.',
-    'Then each item it acted on, newest first, with its outcome, reason and detail as graph adopt gave them, and whether an arrival or a sweep acted on it.',
+    'This shows whether it is on and running, when it last acted on an arrival, when the last sweep ran and finished and when the next is due, what it watches (`watching`, the headers), and any problem that stops it, in words. `problems` lists the problems of the last 30 days, the latest first.',
+    'Then `items`: each item it acted on, newest first, with its outcome, reason and detail as graph adopt gave them, and whether an arrival or a sweep acted on it.',
     'An item skipped again for the same reason shows once, on one line, with when it was last tried and how often.',
     'At least the last 30 days are kept. It reads only the program\'s own files, never the graph or a relay.',
     'Turn the automatic adopt on and off with lifecycle auto-adopt.',
