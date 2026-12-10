@@ -329,9 +329,17 @@ function walk(root = ROOT) {
 }
 const walkHas = (w, method, p) => !!(w.data && w.data.routes || []).some((r) => r.method === method && r.path === p);
 
-function runBin(args, root = ROOT) {
+function runBin(args, root = ROOT, { noFirmwareLoad = false } = {}) {
   const dir = tmp('ops-bin-');
-  return spawnSync(process.execPath, [path.join(root, 'bin/tapestry.js'), ...args], { ...SPAWN, cwd: root, env: childEnv(dir), timeout: 60000 });
+  const env = childEnv(dir);
+  if (noFirmwareLoad) {
+    // A graph operation loads the installed-firmware reader through Neo4j before it runs (story graph-operations-first-
+    // slice #93, ADR 0093 Decision 1); a preload makes that load a no-op for a fixture operation that reads nothing.
+    const pre = path.join(dir, 'no-firmware-load.js');
+    fs.writeFileSync(pre, `require(${JSON.stringify(path.join(root, 'src/lib/installedFirmware.js'))}).ensure = async () => {};\n`);
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ''}--require ${pre}`;
+  }
+  return spawnSync(process.execPath, [path.join(root, 'bin/tapestry.js'), ...args], { ...SPAWN, cwd: root, env, timeout: 60000 });
 }
 
 // ── L: the catalog and the declaration rules ──────────────────────────────────────────────────────────────────────
@@ -437,7 +445,9 @@ test('L6 [story 93 AC4; ADR 0093 Decision 1]: callOperation loads the reader for
   const groups = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
   assert(same(groups, ['export', 'graph', 'import', 'rules']), `READS_FIRMWARE holds exactly graph, rules, import and export; got ${show(groups)}`);
   const body = src.slice(src.indexOf('async function callOperation('), src.indexOf('async function runAfterAnswer('));
-  assert(/READS_FIRMWARE\.has\(op\.group\)/.test(body) && /installedFirmware/.test(body), 'callOperation loads the reader when READS_FIRMWARE has the operation\'s group');
+  const loader = src.slice(src.indexOf('async function loadReader('), src.indexOf('async function callOperation('));
+  assert(/READS_FIRMWARE\.has\(op\.group\)\)\s*await loadReader\(/.test(body) && /installedFirmware'\)\.ensure\(/.test(loader),
+    'callOperation loads the reader, through loadReader, when READS_FIRMWARE has the operation\'s group');
   const { data } = runHarness({
     scenarios: [{
       statusStubs: { firmware: { value: FIRMWARE_STUB }, cache: { value: CACHE_STUB }, migrations: { value: MIGRATIONS_STUB } },
@@ -984,7 +994,7 @@ test('X2: in the same copy, the router answers the new operations for the owner,
   assert(wa.status === 403 && /owner/i.test(String(wa.body && wa.body.error)), `owner-only demo-write must refuse an admin 403; got ${wa.status} ${show(wa.body)}`);
   const names = ((by.get('x-list').body.data || {}).operations || []).map((o) => `${o.group} ${o.name}`);
   assert(names.includes('graph demo-echo') && names.includes('graph demo-write'), `the copy's list must include the new operations; got ${show(names)}`);
-  const cli = runBin(['graph', 'demo-echo', '--text', 'hi'], dir);
+  const cli = runBin(['graph', 'demo-echo', '--text', 'hi'], dir, { noFirmwareLoad: true });
   let j = null;
   try { j = JSON.parse(cli.stdout); } catch { /* reported below */ }
   assert(cli.status === 0 && j && j.success === true && j.data && j.data.text === 'hi',
