@@ -13,7 +13,7 @@
 3. **How a name is read.** `headerOf` takes a concept's singular from its `names` tag, then its JSON's `oNames`, then the node's `name`. It takes the plural from the `names` tag's second value, then the JSON. C8 tests the node's `name` and the `names` tag. A header whose names are only in its JSON is not found by C8 today.
 4. **The firmware test.** `K.isFirmware(uuid)` is true when the address is the assistant's for a slug of the active firmware. Every write that refuses `firmware-concept` uses it. It reads no node.
 5. **`K.CONCEPT` is shared.** The answers of update-concept, declare-shared, defer-sharing, wire-to-shared, describe-concept, list-concepts, delete-concept and delete-node use the same schema, and most build the object with `answerOf`. `graph describe-concept` already answers `firmware` in a field of its own.
-6. **`graph search`'s words.** `_search.js` exports `segments(text)`, which gives a text's words as Unicode's word segments, lowercased, and `STOP_WORDS`, Lucene's English list of 33 words. A hyphen, a space and most punctuation end a word, so `nostr-relay` is the words `nostr` and `relay`. An underscore doesn't: `pet_dog` is one word.
+6. **`graph search`'s words.** `_search.js` exports `segments(text)`, which gives a text's words as Unicode's word segments, lowercased, and `STOP_WORDS`, Lucene's English list of 33 words. A space, a hyphen, a slash, a comma and most other punctuation end a word, so `nostr-relay` is the words `nostr` and `relay`, and `cat/dog` is `cat` and `dog`. An apostrophe, a full stop or a colon between two letters doesn't, nor a full stop or a comma between two digits, nor an underscore: `dog's bed` is the words `dog's` and `bed`, and `dog.house`, `pet_dog` and `1.5` are each one word.
 7. **What the test fakes run.** C8 is a read with an `OPTIONAL MATCH`, which `graphFake.js` hands to `pathCypherFake.js`. That fake reads `CONTAINS`, `toLower`, `coalesce`, `size`, a list comprehension with a `WHERE`, and an `ORDER BY` over a returned column. It has no `split`, no `any()` and no regular expression.
 8. **`note` today.** create-concept's result documents `note` as "On created: where the concept is kept". An `already-exists` answer has none.
 
@@ -66,7 +66,7 @@ A concept is `shares-word` when no earlier match names it, neither name is made 
 
 - **A run, for a concept of more than one word.** ADR 0072's words are "a concept whose singular or plural is one of the asked name's words". Read to the letter, `old coffee house` would not list `coffee house`. A run of words covers that case and every case the accepted text names, and it is the same test in both directions. See open question 2.
 - **The asked plural counts.** Its words are matched as the singular's are. The concept's plural counts too, which is how `pet dogs` finds `dog` with no stemming. `_search.js`'s `formsOf` is not used: each side already has its two forms, and a guessed plural would add matches neither side wrote.
-- **Case and punctuation.** `segments` lowercases and splits by Unicode's word rules, the rules `graph search` and its index use. `Coffee-House`, `coffee house` and `COFFEE  HOUSE` have the same words.
+- **Case and punctuation.** `segments` lowercases and splits by Unicode's word rules, the rules `graph search` and its index use. `Coffee-House`, `coffee house` and `COFFEE  HOUSE` have the same words. Not every mark ends a word: an apostrophe, a full stop or a colon between two letters, and an underscore, keep the word whole (Context 6). So `dog's bed` doesn't list `dog`, and `cat/dog` lists both.
 - **Names only.** The slug is not matched by word. It is the name's letters with hyphens, and a slug changed by hand (cat's `feline`) says nothing about the name's words.
 - **A form equal to an asked form** is held in it. The whole-name matches come first, so this names only a concept whose plural equals the asked plural while its singular differs.
 - **Each concept once.** The match is the first that applies: `same-slug`, `same-name`, `plural-swap`, then `shares-word`.
@@ -103,12 +103,12 @@ OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
 WHERE t.type = 'names'
 WITH h, t
 WHERE size([w IN $words WHERE toLower(h.name) CONTAINS w OR toLower(t.value) CONTAINS w OR toLower(t.value1) CONTAINS w]) > 0
-RETURN DISTINCT h.tapestryKey AS key, coalesce(h.pubkey = $ta, false) AS own
-ORDER BY own DESC, key
+RETURN DISTINCT h.tapestryKey AS key, coalesce(h.pubkey = $ta, false) AS own, size(coalesce(h.name, '')) AS length
+ORDER BY own DESC, length, key
 LIMIT 201
 ```
 
-`$words` is every distinct word of the two asked forms that is no stop word. `$ta` is the assistant's key, or null. The limit is `WORD_CANDIDATES` plus one, written into the text.
+`$words` is every distinct word of the two asked forms that is no stop word. `$ta` is the assistant's key, or null. The limit is `WORD_CANDIDATES` plus one, written into the text; `nearMatches` takes a limit from 1 to 1000 and throws on any other before it reads, and no caller passes one from input.
 
 **Why the narrowing loses nothing.** A form held in another has a word that is no stop word, and that word is in both forms, so it is a word of an asked form. It is one of `$words`, and the concept's name holds its letters. So every concept Decision 3 would name is a candidate, when its names are on the node or in its `names` tag. A header whose names are only in its JSON is not offered, which is C8's limit today (Context 3).
 
@@ -118,13 +118,17 @@ LIMIT 201
 
 **Why the instance's own come first.** The narrowing is wide. Asked `art list`, it offers every header with `art` or `list` in its name: `party`, `article`, each imported list. With key order alone, a graph with 300 such headers could cut firmware's `list` at the limit. C8w orders the instance's own first, and firmware's concepts are the instance's own, so the limit cuts other authors' headers first.
 
-**`moreSimilar`.** It is true when more than ten concepts matched, as today, or when C8w returned more than `WORD_CANDIDATES` rows. In the second case some candidates were never read, so there may be word matches the list doesn't hold. Its description says so and names `graph search` with `kind: concept` as the read that finds the rest.
+**Why the shorter name comes next.** The instance's own can crowd each other out too. With more than 200 of its own headers that hold an asked word's letters, such as `carpet 0` to `carpet 200` for `pet`, key order could cut the instance's `pet` itself. Short words make that likelier: `set` is in `asset`, `dataset` and `settings`. A name that is the word itself, or close to it, is the shortest name that can hold its letters, so C8w orders by the length of the header's `name` after `own` and before the key. A header with no `name` counts as length 0 and comes first; its names are in its `names` tag alone, and such headers are few. The length is the node's `name`, not the tag's, because `DISTINCT` keeps one row for each returned row, and a header with two `names` tags would give two lengths.
+
+**`moreSimilar`.** It is true when more than ten concepts matched, as today, or when C8w returned more than `WORD_CANDIDATES` rows. In the second case some candidates were never read, so there may be word matches the list doesn't hold, and `moreSimilar` is true even when fewer than ten entries are listed: the live check saw it true with two. Its description says so and names `graph search` with `kind: concept` as the read that finds the rest.
 
 ### Decision 6. The order, and the cap
 
 `similar` is sorted by match (`same-slug`, `same-name`, `plural-swap`, `shares-word`), then by address, as today. Among `shares-word` entries the instance's own come before other authors', then by address. The list is cut to `MAX_SIMILAR`, which stays ten. So the cap drops other authors' word matches first, then the instance's own word matches, and a whole-name match only when ten whole-name matches are ahead of it, as today.
 
 The order of the three whole-name matches among themselves doesn't change.
+
+This is the list's order. The order C8w returns its candidates in, the instance's own first and then the shorter name, decides only which candidates are read (Decision 5); among the word matches read, the list sorts by own and then by address.
 
 ### Decision 7. What the declaration says
 
@@ -144,7 +148,9 @@ C8w has C8's shape: one node, an `OPTIONAL MATCH` of its tags, a `WITH` and a `W
 - An agent that switches on `match` meets a fourth value. An agent that compares a whole entry meets a new key.
 - A common word brings entries that don't matter. `list` is a word of many names. They sort last, and the instance's own sort first among them.
 - create-concept reads the headers twice. The live check measures it on a graph with many headers. If it costs too much, the two statements can become one that returns a column saying which test passed; that is left until a measurement asks for it.
-- A header whose names are only in its JSON is still not matched, by whole name or by word.
+- A header whose names are only in its JSON is still not matched, by whole name or by word. Nor is a header whose `names` tag holds its singular alone, through its plural: the plural is in its JSON only, and neither statement reads that.
+- The asked plural is a guess when none is given, the name with an s, and the guess is matched by word as a given plural is. So `new` lists an own `news feed` through `news`. It is noise at the end of the list, the reason Decision 3 gives for not using `formsOf`, come in by another door; giving the plural removes it.
+- **Measured.** The review's live check, on Neo4j 5.26 with 20,000 list headers added, 303 of them other authors' with `dog` in their names: `create-concept --name "pet dog"` answered in 0.82 s cold and 0.25 to 0.35 s after, 0.16 s of it the CLI's start. PROFILE: C8, unchanged, made 81,527 database accesses in about 260 ms; C8w made 122,041 in about 125 ms. Firmware's `dog` was still listed. Two changes are left for a measurement that asks for them: a header read without the `json` tag for the word candidates, which need only the names and the slug, and lowercasing each name once in C8w's `WITH` rather than once for each word. That run was before C8w ordered by the name's length.
 - Neo4j's `toLower` and JavaScript's `toLowerCase` differ on a few letters, such as the dotted capital I. A name holding one may not be offered. C8 has the same limit today.
 - `K.CONCEPT` and every other operation's answer are unchanged.
 - **Firmware reinstall required?** No. No firmware file changes.
@@ -153,7 +159,7 @@ C8w has C8's shape: one node, an `OPTIONAL MATCH` of its tags, a `WITH` and a `W
 
 - File: `src/operations/catalog/graph/_concepts.js`.
   - `WORD_CANDIDATES = 200`, exported.
-  - `nearMatches(read, { singular, plural, slug, exclude, wordCandidates = WORD_CANDIDATES })`. After C8: build the asked forms' words with `segments`, required from `./_search` when first called, as the file's other late requires are. Build `$words`. When the asked name is made only of stop words, skip C8w. Otherwise send C8w with `LIMIT ${wordCandidates + 1}`, the number checked as an integer of 1 or more before it goes into the text. Keep the first `wordCandidates` keys. Call `headersByKey` once with C8's keys and C8w's, the excluded key left out.
+  - `nearMatches(read, { singular, plural, slug, exclude, wordCandidates = WORD_CANDIDATES })`. After C8: build the asked forms' words with `segments`, required from `./_search` when first called, as the file's other late requires are. Build `$words`. When the asked name is made only of stop words, skip C8w. Otherwise send C8w with `LIMIT ${wordCandidates + 1}`, the number checked as an integer from 1 to `MAX_WORD_CANDIDATES`, 1000, before it goes into the text. Keep the first `wordCandidates` keys. Call `headersByKey` once with C8's keys and C8w's, the excluded key left out.
   - In the loop, after the three tests: `else if (sharesWord(...)) match = 'shares-word'`. `sharesWord` is a pure function of the two pairs of forms: Decision 3's test, both ways.
   - Each entry gains `firmware: isFirmware(h.uuid)`.
   - The sort: `ORDER` gains `'shares-word': 3`; for two `shares-word` entries, own first, then address.

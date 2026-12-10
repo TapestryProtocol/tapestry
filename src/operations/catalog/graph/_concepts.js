@@ -60,8 +60,9 @@ const MEMBERSHIPS = Object.freeze({
 });
 const MAX_NONCE = 99;
 const MAX_SIMILAR = 10;
-/** How many headers the word read offers at most (ADR graph-operations-first-slice/0075 Decision 5). */
+/** How many headers the word read offers at most, and the most a caller may ask for (ADR graph-operations-first-slice/0075 Decision 5). */
 const WORD_CANDIDATES = 200;
+const MAX_WORD_CANDIDATES = 1000;
 const LMDB_PREFIX = 'lmdb:';
 
 /** The relationship types, as firmware names them (src/api/normalize/firmware.js), required when first called. */
@@ -620,11 +621,11 @@ function sharesWord(concept, asked) {
  * author's with the asked slug (same-slug), any with the asked singular and another slug (same-name), any whose
  * singular is the asked plural, or whose plural is the asked singular (plural-swap), and any that shares a word with
  * the asked name (shares-word, ADR 0075). C8 reads the whole-name matches, as it always has; C8w offers the word
- * candidates, at most `wordCandidates`, the instance's own first, and code confirms each by its words. Each entry says
- * whether it is firmware's. → { similar, moreSimilar }
+ * candidates, at most `wordCandidates` (1 to MAX_WORD_CANDIDATES), the instance's own first, then the shorter name, and
+ * code confirms each by its words. Each entry says whether it is firmware's. → { similar, moreSimilar }
  */
 async function nearMatches(read, { singular, plural, slug, exclude = null, wordCandidates = WORD_CANDIDATES }) {
-  if (!Number.isInteger(wordCandidates) || wordCandidates < 1) throw new Error(`wordCandidates must be an integer of 1 or more; got ${JSON.stringify(wordCandidates)}`);
+  if (!Number.isInteger(wordCandidates) || wordCandidates < 1 || wordCandidates > MAX_WORD_CANDIDATES) throw new Error(`wordCandidates must be an integer from 1 to ${MAX_WORD_CANDIDATES}; got ${JSON.stringify(wordCandidates)}`);
   const ta = assistant();
   const names = [...new Set([singular, plural].map((x) => String(x).toLowerCase()))];
   const slugs = [...new Set([singular, plural].map((x) => CN.toSlugName(String(x))))];
@@ -647,7 +648,9 @@ async function nearMatches(read, { singular, plural, slug, exclude = null, wordC
   if (!onlyStopWords(asked.singular)) {
     const { STOP_WORDS } = require('./_search');
     const words = [...new Set([...asked.singular, ...asked.plural])].filter((w) => !STOP_WORDS.has(w));
-    // C8w (ADR 0075 Decision 5): it narrows by letters, and code confirms by words. The limit is checked above.
+    // C8w (ADR 0075 Decision 5): it narrows by letters, and code confirms by words. The limit is checked above. Among
+    // the instance's own the shorter name comes first, so a name that is the word itself isn't cut for longer names
+    // that only hold its letters.
     wordRows = await read(
       `MATCH (h)
      WHERE (h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL
@@ -655,8 +658,8 @@ async function nearMatches(read, { singular, plural, slug, exclude = null, wordC
      WHERE t.type = 'names'
      WITH h, t
      WHERE size([w IN $words WHERE toLower(h.name) CONTAINS w OR toLower(t.value) CONTAINS w OR toLower(t.value1) CONTAINS w]) > 0
-     RETURN DISTINCT h.tapestryKey AS key, coalesce(h.pubkey = $ta, false) AS own
-     ORDER BY own DESC, key
+     RETURN DISTINCT h.tapestryKey AS key, coalesce(h.pubkey = $ta, false) AS own, size(coalesce(h.name, '')) AS length
+     ORDER BY own DESC, length, key
      LIMIT ${wordCandidates + 1}`,
       { words, ta },
     );
@@ -889,7 +892,7 @@ const CONCEPT = Object.freeze({
 });
 const SIMILAR = Object.freeze({
   type: 'array',
-  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: another author's with the slug (same-slug, such as a shared concept), any with the name and another slug (same-name), any whose singular is the plural asked for or whose plural is the singular (plural-swap), and any that shares a word with the name asked for (shares-word: its singular or plural is a run of the asked name's words, or the asked name is a run of its words, a name made only of stop words aside). Each is listed once, under the first match that applies, sorted in that order and then by address, the instance's own first among the word matches. None stops the create`,
+  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: another author's with the slug (same-slug, such as a shared concept), any with the name and another slug (same-name), any whose singular is the plural asked for or whose plural is the singular (plural-swap), and any that shares a word with the name asked for (shares-word: its singular or plural is a run of the asked name's words, or the asked name is a run of its words, a name made only of stop words aside; words as graph search reads them, in any case, ended by a space, a hyphen, a slash or most other punctuation, though not by an apostrophe, a full stop or a colon between two letters, nor by an underscore). Each is listed once, under the first match that applies, sorted in that order and then by address, the instance's own first among the word matches. None stops the create`,
   items: {
     type: 'object',
     required: ['concept', 'address', 'names', 'slug', 'author', 'own', 'firmware', 'match'],
@@ -907,7 +910,7 @@ const SIMILAR = Object.freeze({
 });
 
 module.exports = {
-  ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES,
+  ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, cleanInputs, anyBadInput, createItems,
