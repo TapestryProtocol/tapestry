@@ -20,7 +20,7 @@
  *   LB1-LB2  a value the server doesn't know stops the start                      [AC5]
  *   LB3-LB4  both logged at start                                                 [AC6]
  *   LD1-LD3  what leaned on the rule is listed                                    [AC8]
- *   LC1-LC2  the container is unchanged                                           [AC9]
+ *   LC1-LC2  no container file names either setting; nothing turns trust proxy on [AC9] (LC1's diff half retired 2026-12-09)
  */
 
 const fs = require('fs');
@@ -748,27 +748,12 @@ const CONTAINER_FILES = ['Dockerfile', 'docker-compose.yml', 'config/brainstorm.
 // Every file a container or a deployed host reads its environment from: none may name either setting.
 const NAMING_DIRS = [...CONTAINER_DIRS, 'systemd', 'deploy'];
 const NAMING_FILES = [...CONTAINER_FILES, 'docker-compose.dev.yml', 'docker-compose.override-example.yml'];
-const UNTOUCHED_DIRS = [...CONTAINER_DIRS, 'src/operations/rules', 'src/firmware', 'firmware'];
-const UNTOUCHED_FILES = [...CONTAINER_FILES, 'docs/GRAPH_RULES.md', 'src/operations/catalog/lifecycle/_seed.js'];
+// LC1's first half (nothing changed under the container's files, the rules, firmware or lifecycle's _seed.js, by a diff
+// against the branch's base) is retired, 2026-12-09: once this story merged, it judged every later branch, and failed
+// any that touches docker/ for its own reasons (dlist-watchlist #5's supervisord program). See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch. The naming check stays.
 
-function git(args) {
-  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-
-test('LC1: nothing changed under the container\'s files, the rules, firmware or lifecycle\'s _seed.js; no container file names either setting', () => {
-  let base = null;
-  for (const ref of ['origin/staging', 'origin/main']) { base = git(['merge-base', 'HEAD', ref]); if (base) break; }
-  if (base) {
-    const changed = [
-      ...(git(['diff', '--name-only', base]) || '').split(NL),
-      ...(git(['ls-files', '--others', '--exclude-standard']) || '').split(NL),
-    ].filter(Boolean);
-    const touched = changed.filter((f) => UNTOUCHED_FILES.includes(f) || UNTOUCHED_DIRS.some((d) => f.startsWith(`${d}/`)));
-    assert(touched.length === 0, `changed since ${base.slice(0, 9)}: ${show(touched)}`);
-  } else {
-    console.log('        (no origin/staging or origin/main to diff against: only the names are checked)');
-  }
+test('LC1: no container file names either setting', () => {
   for (const d of NAMING_DIRS) assert(filesUnder(path.join(ROOT, d)).length > 0, `${d}/ is there to read`);
   for (const f of NAMING_FILES) assert(fs.existsSync(path.join(ROOT, f)), `${f} is there to read`);
   const files = [

@@ -40,3 +40,7 @@ The whole gate runs before the pull request (`npm test`). What keeps each kind o
 Any other pin the gate finds is read before it is changed, and listed in the pull request.
 
 Not covered here: `bin/control-panel.js` started as a process. It can't boot without Neo4j, Redis and the assistant's key, so its part is held by LH3, LB2 and LB4 as text and by LH2 through the same `listenArgs` it calls. Story 71's command boots it with both settings; its done-when repeats AC1 and AC7 against the real server, and adds `lifecycle seed-firmware` by a signed-in admin. A container is not rebuilt for this story: no file of the image's start changes, and LT4 holds the rule for every value a container can have.
+
+## Retired, 2026-12-09
+
+LC1's diff half is retired. It diffed the branch against its base, so once this story merged it judged every later branch, and it failed `dlist-watchlist` #5's PR (TapestryProtocol/tapestry#295), which adds a program to `docker/supervisord.conf`. The owner chose to retire it there. See `ledger/2026-12-09-branch-scope-guards-outlive-their-branch.md`.
