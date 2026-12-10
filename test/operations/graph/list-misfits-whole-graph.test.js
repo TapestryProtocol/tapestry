@@ -1032,7 +1032,9 @@ test('LW23 [AC10, Decision 5]: a read: the graph unchanged, no change entry, not
   assert(c.code === 0, `tapestry graph list-misfits exits 0; got ${c.code} ${String(c.stderr).slice(-300)}`);
   assert(show(JSON.parse(c.stdout).data) === show(await main('w-owner')), 'the command answers the route\'s answer');
   const cliDir = path.join(ROOT, 'clients/cli');
-  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f)) : [];
+  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f) && !f.startsWith(path.join(cliDir, 'skill') + path.sep)) : [];
+  // The skill is no code of the CLI's, and since ADR graph-operations-first-slice/0092 it names operations, each held to
+  // the catalog by help-matches-answers' HM19 and HM20.
   const lines = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => /list-misfits/.test(l)).map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`));
   assert(lines.length === 0, `the external CLI needs no change: nothing in clients/cli names list-misfits; got ${show(lines.slice(0, 3))}`);
 });
