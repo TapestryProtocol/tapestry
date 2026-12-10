@@ -19,7 +19,8 @@
  *   CS3  its JSON is firmware's set-file shape, keys in order, and fits the set concept's schema; word, which reaches
  *        the set concept's superset, is reported as waiting for the derive step, which builds the graphContext its
  *        schema requires, and doesn't stop it (story graph-operations-first-slice #42, AC4; ADR 0042 Decisions 3 and
- *        4); every entry says whether it waits, as the declared answer says it does
+ *        4); every entry says whether it waits, as the declared answer says it does; word's problem says no graph
+ *        operation runs that step yet and there is nothing to do (story 88, AC5)
  *   CS4  its two links: one from its parent by IS_A_SUPERSET_OF, one from the set concept's superset by HAS_ELEMENT;
  *        nothing else is wired
  *   CS5  graph history finds its entry by the set and by the parent; list-elements of the set concept lists it;
@@ -213,7 +214,14 @@ test('CS2: Kennel Club is the letter today\'s create-set would sign, plus json: 
   assert(C.tags(g, d.set.tapestryKey).every((t) => typeof t.key === 'string'), 'each tag node is keyed');
 });
 
-test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting for the derive step, and doesn\'t stop it', async () => {
+/**
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
+
+test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting, with nothing to do, and doesn\'t stop it', async () => {
   const d = await ok('kennel');
   const { k } = await main();
   const json = C.json(await graph(), d.set.tapestryKey);
@@ -223,6 +231,7 @@ test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s sc
   assert(cs[0].key === 'set' && cs[0].fits === true && show(cs[0].problems) === show([]) && cs[0].problem === null && cs[0].waiting === false, `it fits the set concept's schema (rule 4), and waits for nothing; got ${show(cs[0])}`);
   assert(cs[1].key === 'word' && cs[1].fits === null && cs[1].waiting === true && show(cs[1].problems) === show([]) && /derive step/.test(String(cs[1].problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing, and not refused (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(cs[1])}`);
+  assert(saysNothingToDo(cs[1].problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(cs[1].problem)}`);
   const entry = require(path.join(ROOT, 'src/operations/catalog/graph/create-set.js')).result.schema.properties.concepts.items;
   assert(entry.required.includes('waiting') && entry.properties.waiting && entry.properties.waiting.type === 'boolean',
     `the declared answer's concepts entry has a required boolean, waiting (ADR 0042 Decision 4); got ${show(entry)}`);

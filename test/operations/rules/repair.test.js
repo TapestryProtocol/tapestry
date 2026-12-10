@@ -331,7 +331,9 @@ test('RP13 [AC5, Decisions 4 and 6, step 1]: the refusals, each changing nothing
   refused(r, 'r-violation-rule', 400, 'unknown-rule');
   refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');
-  assert(/A10\.31/.test(n.error), `not-checkable names A10.31; got ${show(n.error)}`);
+  // Story 88, AC4: it names the rule, the rules a check runs and rules check-brain, and no board id.
+  assert(/rules check-brain/.test(n.error) && ['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys'].every((x) => n.error.includes(x)) && !/\bA\d+\.\d+/.test(n.error),
+    `not-checkable names the rules a check runs and rules check-brain, and no board id; got ${show(n.error)}`);
   refused(r, 'r-nobody', 404, 'unknown-node');
   const repairs = (s) => entries(s).filter((e) => e.props.operation === 'rules repair').length;
   // The main run's writes: fix-grok, fw-yes and the command's (RP15); the refusals add none.
