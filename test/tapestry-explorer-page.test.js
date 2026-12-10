@@ -56,9 +56,10 @@
  * CHANGED BY STORY tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002; its test plan, "Story 1's suites"): the
  * table gains a fifth column, "Sits under", and a third read, the placement read (placement=true), beside the counts.
  * So W().X86 holds all five headings; the fake answers the placement read with every row the names read gave, each
- * placed under no other concept, so each row's fifth cell reads X91; SHOWN and the rows P15, P18, P19 and P37 expect
- * carry that cell; namesReads leaves the placement read out; the column headers and P12's order read each heading's
- * term outside its sort button. test/tapestry-explorer-table.test.js tests the rest of story #2's table.
+ * placed under no other concept, so each row's fifth cell reads X91; SHOWN and the rows P14, P15, P18, P19, P36 and P37
+ * expect carry that cell (P14's and P36's own rows gained it at Implementation); namesReads leaves the placement read
+ * out; the column headers and P12's order read each heading's term outside its sort button.
+ * test/tapestry-explorer-table.test.js tests the rest of story #2's table.
  * Until story #2's table is built, P12, P13, P15, P17, P18, P19, P32, P34, P35, P36 and P37 fail, each on the missing
  * fifth column. Every other test passes as before.
  */
@@ -1406,7 +1407,7 @@ test('P14: counts that arrive over two pages in an order other than the names\' 
   });
   try {
     const w = W();
-    const want = [['apple', '1,234', '0', '7'], ['dog', '3', '29,320', '0'], ['mammal', '5', '1', '1,234,567'], ['zebra', '1', '0', '2']];
+    const want = [['apple', '1,234', '0', '7', SITS], ['dog', '3', '29,320', '0', SITS], ['mammal', '5', '1', '1,234,567', SITS], ['zebra', '1', '0', '2', SITS]];
     assert(show(rowsText(p.env.tree)) === show(want), `P14: each row shows the counts answered for its tapestryKey, whatever their order and page, as text in the en-US form (countText); want ${show(want)}, got ${show(rowsText(p.env.tree))}`);
     frameChecks(p.env.tree, 'the owner\'s table with counts by key', w.K1.title);
     healthy(p);
@@ -2052,7 +2053,7 @@ test('P36: a concept with no name shows "no name of its own" (X84) alone in its 
   try {
     const w = W();
     const tree = p.env.tree;
-    const want = [SHOWN.apple, SHOWN.dog, SHOWN.mammal, [w.X84, '4', '0', '1']];
+    const want = [SHOWN.apple, SHOWN.dog, SHOWN.mammal, [w.X84, '4', '0', '1', SITS]];
     assert(show(rowsText(tree)) === show(want), `P36: the concept with no name reads "${w.X84}" (X84) alone in its name cell, where the server put it, and shows the counts answered for its tapestryKey; want ${show(want)}, got ${show(rowsText(tree))}`);
     assert(!panel(tree, 'alert', fill(w.X43, { name: w.FILLS.counts })), 'P36: every row holds its counts, so no strip shows');
     frameChecks(tree, 'a concept with no name', w.K1.title);

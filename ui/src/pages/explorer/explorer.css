@@ -293,7 +293,9 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* The table card: the design system's Card, its caption at the head, then a box that scrolls a wide table. */
+/* The table card: the design system's Card, its caption at the head, the filter row, then a box that scrolls the
+   table both ways, then the foot (tapestry-explorer-read #2, ADR tapestry-explorer-read/0002 Decision 6). The box is no
+   higher than the window less the top bar, and the heading row sticks to its top. */
 .explorer .explorer-table-card {
   overflow: hidden;
 }
@@ -301,7 +303,8 @@
   padding: var(--space-4);
 }
 .explorer .explorer-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100vh - var(--top-bar-h));
 }
 .explorer .explorer-table {
   width: 100%;
@@ -313,16 +316,30 @@
   text-align: left;
 }
 .explorer .explorer-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--surface-card);
   color: var(--text-body);
   font-weight: var(--font-weight-semibold);
 }
-/* Each heading carries its column's share of the table. A number stands right-aligned, in tabular figures. */
-.explorer .explorer-table thead th:first-child {
-  width: 55%;
-}
-.explorer .explorer-table thead th:not(:first-child) {
-  width: 15%;
+/* Each heading carries its column's share of the table, set by the page. A number stands right-aligned, in tabular
+   figures. Where any row has a description, the first heading takes an inset, so "Name" stands over the names. */
+.explorer .explorer-table th.explorer-num {
   text-align: right;
+}
+.explorer .explorer-table thead th.explorer-inset {
+  padding-left: var(--space-12);
+}
+.explorer .explorer-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.explorer .explorer-table th.explorer-num .explorer-heading {
+  justify-content: flex-end;
 }
 .explorer .explorer-table tbody tr {
   height: calc(var(--row-h) + var(--line-1));
@@ -331,6 +348,17 @@
 .explorer .explorer-table .explorer-count {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+/* A wide table keeps the width it has in a full window, the page less its padding and the card's two edges, so each
+   column keeps its share. In a narrower window it scrolls sideways in its box (Table card, rule 2; B23;
+   R3-NarrowConcepts). */
+.explorer .explorer-table-wide {
+  min-width: calc(var(--container-app) - 2 * var(--space-6) - 2 * var(--line-1));
+}
+/* A column whose words stay on one line, so a row keeps its 48 px and a wide table scrolls sideways in its box (Table
+   card, rule 2; R3-NarrowConcepts). */
+.explorer .explorer-table .explorer-one-line {
+  white-space: nowrap;
 }
 
 /* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground and
@@ -364,6 +392,15 @@
   height: var(--skeleton-h-sm);
   margin-left: auto;
 }
+/* A "Sits under" cell while it reads: a bar of 32 by 12 px at the start of the cell. A choice's count: 24 by 12 px. */
+.explorer .explorer-bar-sits {
+  width: 32px;
+  height: var(--skeleton-h-sm);
+}
+.explorer .explorer-bar-choice {
+  width: 24px;
+  height: var(--skeleton-h-sm);
+}
 
 /* The failure panel: the error ground and edge, a title in the error color, then "Try again". The strip keeps its
    one sentence and "Try again" on one line. Nothing in it is muted. */
@@ -393,6 +430,161 @@
   justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
+}
+
+/* The filter row, 60 px high: the filter box at the left, then a spacer, then the choice buttons. */
+.explorer .explorer-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+.explorer .explorer-spacer {
+  flex: 1 1 auto;
+}
+.explorer .explorer-filter,
+.explorer .explorer-go-to {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* An input with its visible label: 44 px high, a 1 px muted edge, the muted ground inside a card, no placeholder. */
+.explorer .explorer-input {
+  box-sizing: border-box;
+  width: var(--input-w);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-muted);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-body);
+}
+
+/* A choice button: 44 px high. Unpressed, a 1 px edge and words in the link color, no ground. Pressed, a muted edge
+   and ground and semibold words in the body color. A choice a reader cannot use now takes the muted color. */
+.explorer .explorer-choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--line-1) solid var(--text-link);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-choice[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  background: var(--surface-muted);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-choice:disabled {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+  cursor: default;
+}
+.explorer .explorer-choice-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A text button: 44 px high, no ground and no edge, in the link color; one a reader cannot use now takes the muted
+   color. The sort buttons, "Show all", "Previous" and "Next" are text buttons. */
+.explorer .explorer-text-control {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-text-control:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* The name cell. Where any row has a description, it holds a control: the triangle, a 44 px button with a hand-drawn
+   10 px shape that points right when closed and down when open, or a 44 px space in its place. An open description
+   stands under the name, clamped to three lines, then "Show all". */
+.explorer .explorer-table-described tbody th {
+  padding: var(--space-0-5) var(--space-2);
+}
+.explorer .explorer-name-line {
+  display: flex;
+  align-items: center;
+}
+.explorer .explorer-triangle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.explorer .explorer-triangle-space {
+  flex: none;
+  width: var(--control-h);
+}
+.explorer .explorer-triangle-shape {
+  width: 0;
+  height: 0;
+  border-top: calc(var(--shape-sm) / 2) solid transparent;
+  border-bottom: calc(var(--shape-sm) / 2) solid transparent;
+  border-left: var(--shape-sm) solid currentColor;
+}
+.explorer .explorer-triangle-open {
+  transform: rotate(90deg);
+}
+.explorer .explorer-description-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: var(--control-h);
+}
+.explorer .explorer-description {
+  display: block;
+  color: var(--text-body);
+  font-weight: var(--font-weight-body);
+}
+.explorer .explorer-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+/* The foot, 61 px high with its line: the total line, then "Previous", "Next" and "Go to page". */
+.explorer .explorer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+.explorer .explorer-total {
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* Nothing to show: a title, then one sentence, on the card. */

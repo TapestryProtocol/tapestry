@@ -715,7 +715,8 @@ test('CT8: the filter box stands over more than 10 rows with its visible label X
     tree = await type(p, box, 'PHY');
     assert(show(names(tree)) === show(['phylum', 'Physics']), `"PHY" lists phylum and Physics, case ignored, the nameless row never; got ${show(names(tree))}`);
     assert(total(tree) === fill(w.X73, { m: 2, n: 43, things: 'concepts' }), `the total reads X73; got ${show(totalLines(tree))}`);
-    tree = await type(p, filterBox(tree), 'concept 00');
+    // "concept 000" holds concept 0001 to concept 0009 alone (corrected at Implementation: "concept 00" holds all 40).
+    tree = await type(p, filterBox(tree), 'concept 000');
     assert(total(tree) === fill(w.X73, { m: 9, n: 43, things: 'concepts' }), `nine matches read X73, "9 of 43 concepts"; got ${show(totalLines(tree))}`);
     tree = await type(p, filterBox(tree), 'concept');
     assert(total(tree) === fill(w.X74, { a: 1, b: 25, m: 40, n: 43 }), `40 matches read X74, "1 to 25 of 40 that match, of 43"; got ${show(totalLines(tree))}`);

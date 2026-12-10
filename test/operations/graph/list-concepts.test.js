@@ -11,6 +11,8 @@
  * Story tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002 Decision 1; its test plan, "Story 1's suites") changes
  * the read's contract, and five tests follow it: LC1 (a fifth input, placement), LC3 (every keyed concept header is a
  * row, those with no superset too), LC4 and LC13 (each row carries its description), and LC20 (the catalog's row).
+ * LC9 removes a concept by removing its header, since cutting its superset no longer takes it out of the list
+ * (corrected at Implementation, story #2's Deviations).
  * test/operations/graph/list-concepts-placement.test.js tests the rest of story #2's read.
  *
  * Stack-free. Every request goes through test/helpers/operationsHarness.js, with the real central check and the real
@@ -510,9 +512,10 @@ test('LC9: between two pages, a rename moves only that concept, as Amendment 6 s
   assert(same(keysOf(p1.concepts), order.slice(0, LIMIT).map(keyOf)), `page 1: the first ${LIMIT} in order; got ${show(namesOf(p1))}`);
   const lastRead = order[LIMIT - 1];
   // Between the pages: Apple (read) is renamed to sort after the cursor; mammal (to come) to sort before it; apple
-  // (read), Banana (read: the last row of page 1, the cursor's own row) and empty (to come) lose their superset; one
-  // concept that sorts first and one that sorts last are added. Before the cursor that is one row fewer than page 1
-  // held, so a cursor that counted rows (an offset) or looked its last row up again, rather than a keyset over the
+  // (read), Banana (read: the last row of page 1, the cursor's own row) and empty (to come) are removed, header and
+  // every relationship it has, since a header with no superset is still a row (ADR tapestry-explorer-read/0002
+  // Decision 1); one concept that sorts first and one that sorts last are added. Before the cursor that is one row
+  // fewer than page 1 held, so a cursor that counted rows (an offset) or looked its last row up again, rather than a keyset over the
   // order (Decision 1), would miss or repeat a row whose name did not change.
   const st = S.readState(file);
   const nodeAt = (key) => st.nodes.find((x) => x.props.tapestryKey === key);
@@ -520,7 +523,8 @@ test('LC9: between two pages, a rename moves only that concept, as Amendment 6 s
   nodeAt(k.mammal).props.name = 'aardvark';
   for (const id of ['apple-lower', 'banana', 'empty']) {
     const eid = nodeAt(k[id]).eid;
-    st.rels = st.rels.filter((r) => !(r.type === 'IS_THE_CONCEPT_FOR' && r.from === eid));
+    st.nodes = st.nodes.filter((x) => x.eid !== eid);
+    st.rels = st.rels.filter((r) => r.from !== eid && r.to !== eid);
   }
   const FIRST = '00000000-0000-4000-8000-000000000000';
   const LAST = 'ffffffff-ffff-4fff-bfff-ffffffffffff';

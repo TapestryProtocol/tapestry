@@ -104,6 +104,45 @@ On 2026-12-10 the Product Owner read the owner's instance with read-only calls, 
 - **Order.** In the table's name order (ADR tapestry-explorer-read/0001, Decision 1), rows 36 and 37, 40 and 41, and 43 and 44 hold the pairs nostr event tagging, nostr relay and nostr user tag, all on page 2. Rows 76 to 81 hold the other three pairs, on page 4.
 - **Descriptions.** Each of the 92 has one.
 
+## Evidence
+
+This section records the browser run that the ADR's Implementation notes ask for. It ran on 2026-12-10 as a script in headless Chromium through Playwright, and the implementer read its screenshots by eye. A production build of the UI ran behind a fake server that answers every `/api` route the page calls. The fake holds 98 sample concepts: three with no superset, one with no name, one with a description longer than three lines, and chains of one and two steps. The run never reached an instance.
+
+In Light and in Dark, at 1440 px:
+
+- The table opened sorted by name with its five headings, the total "1 to 25 of 98" and the choices "All 98", 62, 33 and 3. Every body row stood 48 px plus its line. Each count cell stood right-aligned in tabular figures.
+- The heading row stayed at the top of the scroll box after 400 px of scrolling inside it.
+- The filter "nip" read "2 of 98 concepts" and wrote `?filter=nip`. draft nip read "Under **custom nip**, then **written content**. Outside the concept **word**".
+- The triangle stood 44 by 44 px with `aria-expanded`, named "Hide the description of draft nip" once open. The description clamped to three lines, 60 of its 200 px, ending in "…" with "Show all", which opened it whole and then read "Show less".
+- The filter "zzz" showed X80 with "Clear the filter", and no foot. "Outside the concept word" read "1 to 25 of 33 that match, of 98" and wrote `?choice=outside` in place, with no new history entry.
+- "Next" read "26 to 50 of 98" and wrote `?page=2`. "Previous" returned to page 1 and took the page out of the address.
+- Contrast: the unpressed choice's text and edge 5.67:1 in Light and 6.27:1 in Dark; the pressed choice's text 16.90:1 and 11.35:1; a sort button 5.67:1 and 6.27:1; the filter box's edge 5.01:1 and 6.66:1 on the card. The filter box holds no placeholder.
+- The console showed no error apart from the fake server's 404s for routes it does not serve.
+
+With the placement read held open, each of the 25 Sits under cells held a 32 by 12 px bar, and each of the three choice counts a 24 by 12 px bar, all `aria-hidden` and still. The three choices stood disabled. A press on Sits under read "Reading rows 1 to 25…" with "Previous" and "Next" disabled, and the table sorted when the read ended. With the placement read failing, the strip read X43 with "the counts", each Sits under cell read "Not read", and the strip's "Try again" filled them.
+
+At 760 px, in Light and in Dark, the table kept its 1,230 px and scrolled sideways inside a box of 710 px (ADR Amendment 1, item 3). The page itself did not scroll sideways, and rows stayed 48 px plus their line.
+
+With 1,200 rows, "Go to page" stood after "Next", its input 240 by 44 px. 7 opened "151 to 175 of 1,200", 2.5 opened no page, and 999 opened the last page, "1,176 to 1,200 of 1,200". The address `?filter=extra&sort=elements&dir=desc&page=3` opened at "51 to 75 of 1,102 that match, of 1,200", with Elements reading "High to low" and `aria-sort` descending.
+
+The run did not set the page beside the design canvas's artboards, which this session does not open. The check figures on the owner's instance wait for review.
+
+## Deviations
+
+These are the build's own small calls. The three places where the build departs from the ADR's text are ADR 0002's Amendment 1.
+
+- **Three test corrections at Implementation.** The Tester owns every test change, so the owner accepts or returns these at the gate into Review. Each suite's header names its correction.
+  - LC9 removed a concept by cutting its superset's link. Under Decision 1 a header with no superset is still a row, so the test now removes the header node and its relationships.
+  - CT8 typed "concept 00", which all 40 of the fixture's names hold. It now types "concept 000".
+  - P14 and P36, story 1's page tests, read four cells in a row. They now read the fifth, Sits under, as the ADR's Testing seams ask of any page test that counts the headings.
+- **A nameless concept in a chain reads X84 in plain text.** X89 and X90 set each concept's name in bold. A step with no name has no name to set, so it reads "no name of its own" in the cell's own weight.
+- **Column shares.** Name takes 30%, Sets, Properties and Elements 11% each, and Sits under 37%. Story 1's 55% and 15% rules are gone. The ADR names no shares.
+- **A heading keeps one line,** so a narrow column cannot break "A to Z" over three lines.
+- **An open description takes the body weight** inside the row header's semibold.
+- **`stripShows(rows, counts, placement)`** takes the placement as an optional third argument, so story 1's callers keep working.
+- **`Parts.jsx` is its own file.** CT18 reads the Concepts table's imports, and a named export beside `ExplorerTable`'s default did not match its pattern.
+- **The triangle is a CSS border shape** of `--shape-sm`, turned 90 degrees when open.
+
 ## Linked artifacts
 
 - ADR: [engineering-team/decisions/tapestry-explorer-read/0002-every-concept-header-with-its-placement-and-the-table-rules-in-the-page.md](../../decisions/tapestry-explorer-read/0002-every-concept-header-with-its-placement-and-the-table-rules-in-the-page.md) (accepted 2026-12-10)

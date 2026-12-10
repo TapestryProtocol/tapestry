@@ -251,6 +251,14 @@ The branch is 11 commits behind `origin/staging`, none in the Explorer's files. 
   - "Go to page" with a fake of more than 1,000 rows.
 - The check figures are confirmed by hand at review on the owner's instance, as story 1's were, once it runs this read or by the reads of the story's Planning evidence.
 
+## Amendment 1 (2026-12-10, at Implementation): what the build settled
+
+The build found three places where the built page departs from this ADR's text or adds to it. The owner ratifies them at the gate into Review.
+
+1. **The scroll box is as high as the window less the top bar.** Decision 6 gives it the height of the window less the top bar and the card's head and filter row. The head and the filter row have no fixed height: the head holds a caption, and the filter row wraps (item 2). So the box takes `calc(100vh - var(--top-bar-h))`. The page scrolls the card's head and filter row out of view, and then the box fills the window under the top bar, with its heading row stuck to its top.
+2. **The filter row wraps.** The Implementation notes give it 60 px. Inside the card at 1440 px the row has 1,198 px. The filter box with its visible label (X79) takes 438 px, and X87's four choices take 824 px, so with their gaps the row needs 1,278 px. The choices wrap to a second line: the row is 112 px high at 1440 px and 164 px at 760 px. The Table card's 60 px filter row and the words of X87 cannot both hold at 1440 px. The book's close carries this back to the product team.
+3. **A wide table keeps a minimum width, and Sits under keeps one line.** The design guide's Table card rule 2, B23 and R3-NarrowConcepts ask a wide table to set a minimum width in px and scroll sideways inside its box. Decision 6 names no width. `ExplorerTable` takes a `wide` prop, and a column takes a `oneLine` flag. The Concepts table passes both. Its minimum width is its width in a full window: the page less its padding and the card's two edges, `calc(var(--container-app) - 2 * var(--space-6) - 2 * var(--line-1))`, 1,230 px. Its Sits under cells keep one line. At 760 px the table keeps its 1,230 px and scrolls sideways in a box of 710 px, the page itself does not scroll sideways, and each row stays 48 px plus its line. A chain too long for its column widens the table, which then scrolls sideways in a full window too. The guide names no token for a table's minimum width, so the build derives it from the design system's tokens and adds none.
+
 ## Out of scope
 
 - Server-side sorting, filtering and paging, and the strip X35 at work: the Nodes table, queue story 14.
