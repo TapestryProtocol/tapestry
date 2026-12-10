@@ -1,6 +1,7 @@
 # ADR 0006: The external CLI — a thin client made from the instance's list of operations, with the agent's skill beside it
 
 **Status:** Accepted
+**Amended by:** graph-operations-first-slice ADR 0090 (2026-12-10): Decision 3's "one agent per home" is no longer the only way. A home may hold named profiles, each with its own key, picked by --profile or TAPESTRY_PROFILE. With none picked, Decision 3 holds as written.
 **Date:** 2026-11-08
 **Story:** `engineering-team/stories/graph-operations-foundation/6-external-cli-and-agent-skill.md`
 

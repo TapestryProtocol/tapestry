@@ -3,18 +3,24 @@
  * Whose key the CLI signs in with, and where its things live (ADR graph-operations-foundation/0006 Decision 3).
  *
  * How an agent keeps its key is its own business (the owner, at story 6's planning gate). The CLI takes it the way
- * the agent's setup gives it, the first of:
+ * the agent's setup gives it (ADR graph-operations-first-slice/0090 Decision 3):
+ *
+ * A profile, when one is picked (--profile, then TAPESTRY_PROFILE): config.json's profiles.<name>, and nothing else.
+ *   With one picked, sources 1 to 4 set too is an error, and 5 and 6 are not read.
+ * Otherwise the first of:
  *   1. --key-file <path>
  *   2. TAPESTRY_KEY_FILE
  *   3. TAPESTRY_SECRET_KEY            (an nsec, or 64 hex characters)
  *   4. TAPESTRY_SIGNER                a command of the agent's own that signs, with TAPESTRY_PUBKEY
  *   5. config.json's keyFile, or its signer with pubkey
  *   6. <home>/key                     what `tapestry key new` made
- * A key file must be readable by its user alone, as ssh insists for a private key. The secret is used only to sign
- * the instance's sign-in challenge: it is never stored by the CLI, printed, logged or sent.
+ * A profile's entry holds a keyFile (relative to the home), or a signer with the pubkey it signs for. A key file must
+ * be readable by its user alone, as ssh insists for a private key. The secret is used only to sign the instance's
+ * sign-in challenge: it is never stored by the CLI, printed, logged or sent.
  *
- * The home is TAPESTRY_HOME, by default ~/.config/tapestry, readable only by its user. One agent per home: agents
- * that share a machine user each set their own.
+ * The home is TAPESTRY_HOME, by default ~/.config/tapestry, readable only by its user. Agents that share a machine
+ * user may each set a home of their own, or each pick a profile in one home. A profile says which key a run used; it
+ * keeps nothing from another process of the same OS user.
  */
 
 const fs = require('fs');
@@ -27,6 +33,11 @@ const { Usage, Setup, Failed } = require('./errors');
 
 const SIGNER_TIMEOUT_MS = 180000;
 const HEX64 = /^[0-9a-f]{64}$/i;
+/** A profile's name (ADR graph-operations-first-slice/0090 Decision 2): it becomes a file name, <home>/keys/<name>. */
+const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const NAME_RULE = 'A name is 1 to 32 characters, lower-case letters, digits, _ and -, starting with a letter or a digit.';
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 function homeDir(env) {
   return path.resolve(env.TAPESTRY_HOME || path.join(env.HOME || os.homedir(), '.config', 'tapestry'));
@@ -110,6 +121,80 @@ function withSigner(command, pubkeyText, source, io) {
   return { source, pubkey, npub: nip19.npubEncode(pubkey), sign: (t) => askSigner(command, t, io) };
 }
 
+// ── Profiles (ADR graph-operations-first-slice/0090) ─────────────────────────────────────────────────────────────
+
+function nameProblem(name, where) {
+  return `The profile name ${JSON.stringify(name)}${where ? ` (${where})` : ''} isn't allowed. ${NAME_RULE}`;
+}
+function checkName(name, where) {
+  if (typeof name !== 'string' || !PROFILE_NAME.test(name)) throw new Usage(nameProblem(name, where));
+  return name;
+}
+
+/** The profile this run picked: { name, via } from --profile, else a non-empty TAPESTRY_PROFILE, else null. */
+function pickProfile(flag, env) {
+  if (flag !== undefined) return { name: checkName(flag, '--profile'), via: '--profile' };
+  const v = env.TAPESTRY_PROFILE;
+  if (v === undefined || v === '') return null;
+  return { name: checkName(v, 'TAPESTRY_PROFILE'), via: 'TAPESTRY_PROFILE' };
+}
+/** Whether a run picks a profile, before its name is checked. */
+const picksProfile = (flag, env) => flag !== undefined || (env.TAPESTRY_PROFILE !== undefined && env.TAPESTRY_PROFILE !== '');
+
+const configPath = (home) => path.join(home, 'config.json');
+
+/** config.json's profiles: an object, or null when there are none; anything else is a Usage error. */
+function profilesIn(config, file) {
+  if (config.profiles === undefined) return null;
+  if (!isObject(config.profiles)) throw new Usage(`${file}'s profiles must be an object, each key a profile's name.`);
+  return config.profiles;
+}
+
+/**
+ * A profile's entry, checked: { keyFile: <absolute path> } or { signer, pubkey: <hex> }. Anything else is a Usage
+ * error that names the profile and what is wrong. Other keys in the entry are ignored.
+ */
+function entryOf(name, entry, home, file) {
+  const at = `Profile '${name}' in ${file}`;
+  if (!isObject(entry)) throw new Usage(`${at} must be an object holding keyFile, or signer with pubkey.`);
+  const hasFile = entry.keyFile !== undefined;
+  const hasSigner = entry.signer !== undefined;
+  if (hasFile && hasSigner) throw new Usage(`${at} holds both keyFile and signer. Give it one of them.`);
+  if (!hasFile && !hasSigner) throw new Usage(`${at} holds neither keyFile nor signer. Give it one of them.`);
+  if (hasFile) {
+    if (typeof entry.keyFile !== 'string' || !entry.keyFile) throw new Usage(`${at} has a keyFile that isn't a path: it must be a string.`);
+    return { keyFile: path.resolve(home, entry.keyFile) };
+  }
+  if (typeof entry.signer !== 'string' || !entry.signer) throw new Usage(`${at} has a signer that isn't a command: it must be a string.`);
+  if (entry.pubkey === undefined || entry.pubkey === '') throw new Usage(`${at} has a signer and no pubkey. Add the npub it signs for.`);
+  return { signer: entry.signer, pubkey: pubkeyFrom(entry.pubkey, `The pubkey of profile '${name}' in ${file}`) };
+}
+
+const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** The identity of a picked profile, or a Usage error: never another key. */
+function profileIdentity({ name, via }, { keyFile, env, home, io }) {
+  const explicit = [
+    keyFile ? '--key-file' : null,
+    env.TAPESTRY_KEY_FILE ? 'TAPESTRY_KEY_FILE' : null,
+    env.TAPESTRY_SECRET_KEY ? 'TAPESTRY_SECRET_KEY' : null,
+    env.TAPESTRY_SIGNER ? 'TAPESTRY_SIGNER' : null,
+  ].filter(Boolean);
+  if (explicit.length) {
+    throw new Usage(`Profile '${name}' (${via}) and ${listed(explicit)} are ${explicit.length > 1 ? 'all' : 'both'} set, and they may name different keys. Unset one: a profile is the only key source when one is picked.`);
+  }
+  const file = configPath(home);
+  const profiles = profilesIn(readConfig(home), file);
+  if (!profiles || !own(profiles, name)) {
+    const names = profiles ? Object.keys(profiles).sort() : [];
+    if (!names.length) throw new Usage(`No profile '${name}' in ${file}, which has no profiles. Make it with: tapestry key new --profile ${name}`);
+    throw new Usage(`No profile '${name}' in ${file}. Profiles there: ${names.join(', ')}.`);
+  }
+  const entry = entryOf(name, profiles[name], home, file);
+  if (entry.keyFile) return { ...withKey(readKeyFile(entry.keyFile), `key file ${entry.keyFile} (profile ${name})`), profile: name };
+  return { ...withSigner(entry.signer, entry.pubkey, `signer (profile ${name})`, io), profile: name };
+}
+
 function noKeyHelp(home) {
   return [
     'No key to sign in with. Give the CLI your own key in one of these ways:',
@@ -121,8 +206,18 @@ function noKeyHelp(home) {
   ].join('\n');
 }
 
-/** The identity this run signs in as: { source, pubkey, npub, sign(template) }. */
-function resolveIdentity({ keyFile, env, home, io }) {
+/**
+ * The identity this run signs in as: { source, pubkey, npub, profile, sign(template) }. `profile` is the picked
+ * profile's name, or null.
+ */
+function resolveIdentity({ keyFile, profile, env, home, io }) {
+  const picked = pickProfile(profile, env);
+  if (picked) return profileIdentity(picked, { keyFile, env, home, io });
+  return { ...firstSource({ keyFile, env, home, io }), profile: null };
+}
+
+/** With no profile: the first of the six sources, as before profiles. */
+function firstSource({ keyFile, env, home, io }) {
   if (keyFile) { const f = path.resolve(keyFile); return withKey(readKeyFile(f), `key file ${f}`); }
   if (env.TAPESTRY_KEY_FILE) { const f = path.resolve(env.TAPESTRY_KEY_FILE); return withKey(readKeyFile(f), `key file ${f}`); }
   if (env.TAPESTRY_SECRET_KEY) return withKey(secretFrom(env.TAPESTRY_SECRET_KEY, 'TAPESTRY_SECRET_KEY'), 'TAPESTRY_SECRET_KEY');
@@ -209,4 +304,55 @@ function newKey({ home, file }) {
   return { file: target, npub: nip19.npubEncode(pubkey), pubkey };
 }
 
-module.exports = { homeDir, ensureHome, writePrivate, readConfig, writeConfig, resolveIdentity, newKey, pubkeyFrom };
+/**
+ * `tapestry key new` for a profile (ADR graph-operations-first-slice/0090 Decision 7): a new key in <home>/keys/<name>
+ * and profiles.<name> in config.json, keeping everything else there. It never replaces a profile or a file.
+ */
+function newProfileKey({ home, name }) {
+  const file = configPath(home);
+  const profiles = profilesIn(readConfig(home), file) || {};
+  if (own(profiles, name)) throw new Usage(`Profile '${name}' is already in ${file}, and key new never replaces a profile.`);
+  ensureHome(home);
+  const dir = path.join(home, 'keys');
+  if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { mode: 0o700 }); fs.chmodSync(dir, 0o700); }
+  if (!fs.statSync(dir).isDirectory()) throw new Usage(`${dir} isn't a folder, so key new can't keep a profile's key there.`);
+  const target = path.join(dir, name);
+  const sk = generateSecretKey();
+  try {
+    fs.writeFileSync(target, `${nip19.nsecEncode(sk)}\n`, { mode: 0o600, flag: 'wx' });
+  } catch (e) {
+    if (e.code === 'EEXIST') throw new Usage(`${target} already exists, and key new never overwrites a key. Remove it, or add profile '${name}' to ${file} by hand.`);
+    throw e;
+  }
+  fs.chmodSync(target, 0o600);
+  writeConfig(home, { profiles: { ...profiles, [name]: { keyFile: `keys/${name}` } } });
+  const pubkey = getPublicKey(sk);
+  return { file: target, npub: nip19.npubEncode(pubkey), pubkey, profile: name };
+}
+
+/**
+ * `tapestry key list` (ADR graph-operations-first-slice/0090 Decision 8): each profile with its key's npub and hex, or
+ * the reason the CLI wouldn't use it. It reads key files, with the usual check, and runs no signer.
+ */
+function listProfiles(home) {
+  const file = configPath(home);
+  const profiles = profilesIn(readConfig(home), file) || {};
+  const rows = Object.keys(profiles).sort().map((name) => {
+    const row = { name, source: null, npub: null, pubkey: null, problem: null };
+    let entry;
+    try { entry = entryOf(name, profiles[name], home, file); } catch (e) { row.problem = e.message; return row; }
+    row.source = entry.keyFile || 'signer';
+    if (!PROFILE_NAME.test(name)) { row.problem = `${nameProblem(name)} It can't be picked.`; return row; }
+    let pubkey;
+    try { pubkey = entry.keyFile ? getPublicKey(readKeyFile(entry.keyFile)) : entry.pubkey; } catch (e) { row.problem = e.message; return row; }
+    row.npub = nip19.npubEncode(pubkey);
+    row.pubkey = pubkey;
+    return row;
+  });
+  return { home, profiles: rows };
+}
+
+module.exports = {
+  homeDir, ensureHome, writePrivate, readConfig, writeConfig, resolveIdentity, pickProfile, picksProfile, newKey,
+  newProfileKey, listProfiles, pubkeyFrom,
+};

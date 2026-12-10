@@ -44,10 +44,51 @@ The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAP
 `TAPESTRY_HOME`, by default `~/.config/tapestry`, readable only by you, holds:
 
 - `sessions.json`: the sign-ins, per instance and key;
-- `config.json`: the default instance;
-- `key`: the key `tapestry key new` made, if it made one.
+- `config.json`: the default instance, and the profiles, if there are any;
+- `key`: the key `tapestry key new` made, if it made one;
+- `keys/<name>`: the key of each profile that `tapestry key new --profile <name>` made.
 
-If several agents share one machine user, give each its own `TAPESTRY_HOME`.
+If several agents share one machine user, give each its own `TAPESTRY_HOME`, or give each a profile in one home.
+
+## Profiles
+
+A person, Claude Code and another agent often run the CLI as one OS user. Each can have a profile in one home, with a key of its own. Make one per caller:
+
+```
+tapestry key new --profile me
+tapestry key new --profile claude
+tapestry key list                    # each profile with its npub, to give to the instance's owner
+```
+
+A run picks a profile with `--profile <name>` before the command, or with `TAPESTRY_PROFILE=<name>`. The flag wins over the variable.
+
+Claude Code takes it from the project's `.claude/settings.json`, as `"env": { "TAPESTRY_PROFILE": "claude" }`. A launcher script exports `TAPESTRY_PROFILE=agent` before it starts the agent. A person in a shell types `tapestry --profile me whoami`, or exports the variable.
+
+`whoami`, `login`, `logout` and `key show` name the profile a run used. A profile for a key file or a signer you already have goes into `config.json` by hand:
+
+```json
+{
+  "instance": "https://tapestry.example.com",
+  "profiles": {
+    "me":     { "keyFile": "keys/me" },
+    "bunker": { "signer": "nak event --sec bunker://…", "pubkey": "npub1…" }
+  }
+}
+```
+
+A relative `keyFile` is read from the home. A signer profile takes its pubkey from its entry and never from `TAPESTRY_PUBKEY`.
+
+With a profile picked, the CLI refuses to run if `--key-file`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY` or `TAPESTRY_SIGNER` is set too: a profile and an explicit key source can't be set together, since they may name two different keys. Unset one. `TAPESTRY_PROFILE= tapestry --key-file <path> …` runs one call with no profile. A name that `config.json` doesn't hold is an error, and the CLI never falls back to another key.
+
+A profile records which key a caller used. A profile doesn't keep its key or its sign-ins from another process running as the same OS user: any such process can read `keys/`, `config.json` and `sessions.json`, and can pick any profile. To keep callers apart, run them as separate OS users.
+
+## Signing in to an instance on this machine
+
+The CLI reaches an instance on this machine at `http://localhost:<port>`. Plain http is allowed for this machine only. Such an instance trusts a call from its own loopback without a sign-in, and answers `whoami` with the role `local`. A write made as `local` names no pubkey, and `whoami` and `login` say so on stderr.
+
+For each profile's writes to name its own key, start an instance run from a checkout with `TAPESTRY_LOCAL_TRUST=off`. The CLI then signs in as the profile. Each change entry names the key that made it. An instance in a container, reached from the host, doesn't see the call come from its own loopback, so the sign-in decides there already.
+
+`http://localhost` and `http://127.0.0.1` are two origins to the CLI, each with its own sign-ins.
 
 ## The agent's skill
 
