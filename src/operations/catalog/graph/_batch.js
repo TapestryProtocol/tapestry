@@ -7,15 +7,19 @@
  *                          the step made from its answer, or null for a kind that makes no node (Decision 11)
  *   MAX_STEPS, MAX_CHARS   the caps (Decision 2), read at each call, so a test may shrink them in its own process
  *   LABEL                  a label's form (Decision 3)
- *   the batch's own refusals, and stepRefusals() and stepGuards(): what the kinds refuse and the rules they name, for
- *                          the declaration, so a kind's refusals reach it through the table (Decision 1)
+ *   CUT, clip(text)        the caller's text a refusal repeats (an op, a label, a stray key, a reference), cut to its
+ *                          first CUT characters and an ellipsis, so a long one isn't sent back whole (review round 1)
+ *   the batch's own refusals, and stepRefusals(kinds) and stepGuards(): what the kinds refuse and the rules they name,
+ *                          for the declaration, so a kind's refusals reach it through the table (Decision 1)
  *   parseSteps(raw)        the input as steps: size, then texts read, each entry's shape, then the count (Decision 4)
  *   keyInputsOf(op)        the inputs of an operation that take a tapestryKey, read from its declaration (Q4)
  *   isRef(value)           whether a value is a reference, { ref: '<label>' } and nothing else (Decision 5)
  *   resolve(inputs, keys, keyOf)  the inputs with each reference in a key input replaced by keyOf(label)
- *   checkSteps(steps, { findOperation, checkInputs })  pass 1: each step's kind, label, references and inputs
- *   onStep(err, step)      what a step's refusal or failure becomes: the same refusal with `step`, or the failure
- *                          with the step named at the front of its words, its code kept (Decision 6)
+ *   checkSteps(steps, { findOperation, checkInputs, access })  pass 1: each step's kind, label, references and
+ *                          inputs; a kind whose loaded access isn't the batch's fails it (Decision 11)
+ *   onStep(err, step)      what a step's refusal or failure becomes: the same refusal with `step`, or the same error
+ *                          the step threw, the step named at the front of its words, so its class, code and the
+ *                          driver's `retriable` stay and a transient error is still run again (Decisions 6 and 10)
  *
  * It holds no Cypher, runs no guard and calls no step's helpers: batch.js runs each step through write.js's writeStep,
  * as the step's own call runs. Like the other _*.js modules it opens nothing when it loads, and its name starts with
@@ -37,6 +41,8 @@ const KINDS = Object.freeze({
 const MAX_STEPS = 500;
 const MAX_CHARS = 5000000;
 const LABEL = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+// Past any real kind or label: the caller's text a refusal repeats is cut here.
+const CUT = 80;
 const STEP_KEYS = Object.freeze(['op', 'as', 'inputs']);
 // What a reference stands for in pass 1, where no step has run: a key of the right form that names nothing.
 const STAND_IN = '00000000-0000-4000-8000-000000000000';
@@ -44,6 +50,9 @@ const STAND_IN = '00000000-0000-4000-8000-000000000000';
 const count = (n) => Number(n).toLocaleString('en-US');
 const kindsInWords = () => Object.keys(KINDS).join(' and ');
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const clip = (text) => (text.length > CUT ? `${text.slice(0, CUT)}…` : text);
+// The caller's value in words: text cut, then quoted; anything else as its JSON text, cut.
+const quote = (x) => (typeof x === 'string' ? JSON.stringify(clip(x)) : clip(JSON.stringify(x) === undefined ? String(x) : JSON.stringify(x)));
 const shapeOf = (x) => (x === null ? 'null' : Array.isArray(x) ? 'a list' : typeof x === 'string' ? 'text' : `a ${typeof x}`);
 
 // ── the batch's own refusals (Decisions 2 and 4) ──
@@ -55,10 +64,11 @@ const TOO_MANY_STEPS = Object.freeze({ code: 'too-many-steps', status: 413, when
 const STEPS_TOO_LARGE = Object.freeze({ code: 'steps-too-large', status: 413, when: `Steps longer than ${count(MAX_CHARS)} characters as JSON text; send them in more than one call` });
 const OWN_REFUSALS = Object.freeze([STEP_NOT_ALLOWED, BAD_STEPS, BAD_LABEL, UNKNOWN_LABEL, TOO_MANY_STEPS, STEPS_TOO_LARGE]);
 
-/** Every refusal the kinds declare, one for each code; a code two kinds share must have one status, and names both. */
-function stepRefusals() {
+/** Every refusal the kinds declare (KINDS, or a table of that shape), one for each code; a code two kinds share must
+ * have one status, and names both. */
+function stepRefusals(kinds = KINDS) {
   const byCode = new Map();
-  for (const [kind, { declaration }] of Object.entries(KINDS)) {
+  for (const [kind, { declaration }] of Object.entries(kinds)) {
     for (const r of declaration.refusals || []) {
       const had = byCode.get(r.code);
       if (had && had.status !== r.status) throw new Error(`graph batch: its step kinds refuse ${r.code} at two statuses, ${had.status} and ${r.status}`);
@@ -76,12 +86,12 @@ function stepGuards() {
   return rules.map((rule) => Object.freeze({ rule, items: () => [] }));
 }
 
-/** A step as its refusal names it: { index, op, as }, op and as null unless the step gave them as text. */
+/** A step as its refusal names it: { index, op, as }, op and as null unless the step gave them as text, each cut. */
 function stepFacts(s, index) {
   return {
     index,
-    op: isObject(s) && typeof s.op === 'string' ? s.op : null,
-    as: isObject(s) && typeof s.as === 'string' ? s.as : null,
+    op: isObject(s) && typeof s.op === 'string' ? clip(s.op) : null,
+    as: isObject(s) && typeof s.as === 'string' ? clip(s.as) : null,
   };
 }
 
@@ -107,7 +117,7 @@ function parseSteps(raw) {
     if (!isObject(s)) throw refusal(BAD_STEPS.code, `Step ${index} is ${shapeOf(s)}, not an object. A step is an object with op, inputs and, if wanted, as.`, { input: 'steps', step: stepFacts(s, index) });
     const stray = Object.keys(s).filter((k) => !STEP_KEYS.includes(k));
     if (stray.length) {
-      throw refusal(BAD_STEPS.code, `Step ${index} has ${stray.map((k) => JSON.stringify(k)).join(', ')}, which a step doesn't take. A step's keys are op, as and inputs, and its operation's inputs go in inputs.`, { input: 'steps', step: stepFacts(s, index) });
+      throw refusal(BAD_STEPS.code, `Step ${index} has ${stray.slice(0, 5).map(quote).join(', ')}${stray.length > 5 ? ` and ${stray.length - 5} more` : ''}, which a step doesn't take. A step's keys are op, as and inputs, and its operation's inputs go in inputs.`, { input: 'steps', step: stepFacts(s, index) });
     }
     if (s.inputs !== undefined && !isObject(s.inputs)) {
       throw refusal(BAD_STEPS.code, `Step ${index}'s inputs are ${shapeOf(s.inputs)}; they must be an object of its operation's inputs.`, { input: 'steps', step: stepFacts(s, index) });
@@ -145,22 +155,27 @@ function resolve(inputs, keys, keyOf) {
  * operation's input check, with each reference standing in as a key of the right form. The first refusal is thrown.
  * @returns {{ index, op, as, inputs, loaded, kind, keys }[]} the steps, each with its loaded operation and key inputs
  */
-function checkSteps(steps, { findOperation, checkInputs }) {
+function checkSteps(steps, { findOperation, checkInputs, access }) {
   const labels = new Map();
   return steps.map((s, index) => {
     const step = stepFacts(s, index);
-    const name = step.op;
+    const name = typeof s.op === 'string' ? s.op : null;
     if (name === null || !Object.prototype.hasOwnProperty.call(KINDS, name)) {
-      const what = s.op === undefined ? 'has no op' : `has the op ${JSON.stringify(s.op)}, which is no step kind`;
+      const what = s.op === undefined ? 'has no op' : `has the op ${quote(s.op)}, which is no step kind`;
       throw refusal(STEP_NOT_ALLOWED.code, `Step ${index} ${what}. A step's op is ${kindsInWords()}.`, { input: 'steps', step });
     }
     const kind = KINDS[name];
     const loaded = findOperation('graph', name);
     if (!loaded) throw new Error(`step ${index} (${name}): graph ${name} isn't loaded, so no step of it can run`);
+    // Decision 11: a batch never opens a write to anyone its own call isn't for. A table row that breaks this fails
+    // every batch with a step of that kind, whatever the tests say.
+    if (loaded.access !== access) {
+      throw new Error(`step ${index} (${name}): graph ${name} is for ${loaded.access} and graph batch is for ${access}, so no step of it can run in a batch`);
+    }
     const as = s.as === undefined || s.as === null ? null : s.as;
     if (as !== null) {
       if (typeof as !== 'string' || !LABEL.test(as)) {
-        throw refusal(BAD_LABEL.code, `Step ${index}'s label ${JSON.stringify(as)} isn't one: a label is a letter, then letters, digits, _ or -, at most 64 characters.`, { input: 'steps', step });
+        throw refusal(BAD_LABEL.code, `Step ${index}'s label ${quote(as)} isn't one: a label is a letter, then letters, digits, _ or -, at most 64 characters.`, { input: 'steps', step });
       }
       if (!kind.made) throw refusal(BAD_LABEL.code, `Step ${index} is ${name}, which makes no node, so it takes no label.`, { input: 'steps', step });
       if (labels.has(as)) throw refusal(BAD_LABEL.code, `Step ${index}'s label ${as} is step ${labels.get(as)}'s already. Each label names one step.`, { input: 'steps', step });
@@ -170,7 +185,7 @@ function checkSteps(steps, { findOperation, checkInputs }) {
     for (const input of keys) {
       const v = inputs[input];
       if (isRef(v) && !labels.has(v.ref)) {
-        throw refusal(UNKNOWN_LABEL.code, `Step ${index}'s ${input} names the label ${JSON.stringify(v.ref)}, which no earlier step has. A reference names a step before it.`, { input: 'steps', step });
+        throw refusal(UNKNOWN_LABEL.code, `Step ${index}'s ${input} names the label ${quote(v.ref)}, which no earlier step has. A reference names a step before it.`, { input: 'steps', step });
       }
     }
     const checked = checkInputs(loaded, resolve(inputs, keys, () => STAND_IN), 'body');
@@ -180,16 +195,29 @@ function checkSteps(steps, { findOperation, checkInputs }) {
   });
 }
 
-/** A step's refusal, as the batch's: the same, with `step`; or its failure, the step named, its code kept (Decision 6). */
+/**
+ * A step's refusal, as the batch's: the same, with `step`. Its failure: the same error object the step threw, with the
+ * step at the front of its message, so its class, `code`, the driver's `retriable` and the rest stay. The driver's
+ * executeWrite runs the work again only for a Neo4jError it takes as retriable, such as a deadlock, and applyWrite
+ * only for EntityNotFound by its code (Decisions 6 and 10; review round 1, finding 1). A throw that is no Error, or an
+ * Error whose message can't be set, becomes a new Error naming the step, with the old one as its cause and its code.
+ */
 function onStep(err, step) {
   if (isRefusal(err)) return refusal(err.code, err.message, { ...(err.extra || {}), step });
-  const e = new Error(`step ${step.index} (${step.op}): ${(err && err.message) || String(err)}`);
+  const at = `step ${step.index} (${step.op}): `;
+  if (err instanceof Error) {
+    try {
+      err.message = `${at}${err.message}`;
+      if (err.message.startsWith(at)) return err;
+    } catch { /* a frozen error: wrapped below */ }
+  }
+  const e = new Error(`${at}${(err && err.message) || String(err)}`, { cause: err });
   if (err && err.code !== undefined) e.code = err.code;
   return e;
 }
 
 module.exports = {
-  KINDS, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN,
+  KINDS, MAX_STEPS, MAX_CHARS, LABEL, STAND_IN, CUT, clip,
   STEP_NOT_ALLOWED, BAD_STEPS, BAD_LABEL, UNKNOWN_LABEL, TOO_MANY_STEPS, STEPS_TOO_LARGE, OWN_REFUSALS,
   stepRefusals, stepGuards, parseSteps, keyInputsOf, isRef, resolve, checkSteps, onStep, count,
 };

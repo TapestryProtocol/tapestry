@@ -144,7 +144,7 @@ The status is the step operation's own for that code, because the batch declares
 
 Steps 0 to 2 passed their checks in that run and were rolled back with the rest. The answer lists no step data: nothing it could list was kept.
 
-A step's failure, any throw other than a refusal, is thrown on with the step named at the front of its message and its `code` kept, so `applyWrite` still sees `EntityNotFound`.
+A step's failure, any throw other than a refusal, is the same error thrown on, with the step named at the front of its message. Its class, its `code` and the driver's `retriable` stay, so `applyWrite` still sees `EntityNotFound` and the driver still runs the work again after a deadlock (Amendment 4).
 
 ### Decision 7. The answer
 
@@ -266,6 +266,16 @@ A `steps.json`:
 - **The builder measures,** on a throwaway Neo4j 5.26 with firmware installed and no hosted instance: 500 `create-element` steps in one batch and as 500 single calls; 250 elements with 250 links between them; and a batch of 500 elements of 10,000 characters each. Each with its time and the transaction's peak memory, written into a Measured section here.
 - **Tests:** `test/operations/graph/batch.test.js` and `test/operations/graph/batch-agent-through-cli.test.js`, as the test plan lists them. `test/helpers/graphFake.js` already keeps a transaction's writes only when its work resolves.
 
+## Measured
+
+The caps are not measured yet. This build used no Neo4j 5.26: every test runs over the graph fake. The three runs the Implementation notes ask for are still to be made:
+
+1. 500 `create-element` steps in one batch, and the same 500 as single calls.
+2. 250 elements with 250 links between them, in one batch.
+3. One batch of 500 elements of 10,000 characters each.
+
+Each is to record its time and the transaction's peak memory. Until then, 500 steps and 5,000,000 characters stand as reasoned from Context 8 and 9. They are to be confirmed against a hosted instance before they are final, and open question 2 waits on that.
+
 ## Amendment 1 (2026-12-10, at Implementation): the input's own schema refuses a typed entry that is neither object nor text
 
 Decision 1 declares `steps` as a list of at least one entry, each an object or text, and Decision 4 gives `bad-steps` to "an entry that is neither". The operation's input check runs before `apply`, so a typed entry such as `5`, or a typed empty list, never reaches `bad-steps`. The input check refuses it as `invalid-input` naming `steps` (400). That is the smallest sound answer: keeping the schema keeps /docs and the list true about what `steps` takes.
@@ -281,3 +291,9 @@ Decision 6 gives `step` as `{ index, op, as }` and says `as` is null for a step 
 ## Amendment 3 (2026-12-10, at Implementation): XB2 and GB36 read this story's commits, not a diff
 
 The test plan's XB2 and GB36 check that the build leaves `clients/cli` and the single writes' suites (`write-path`, `create-element`, `add-relationship`) as they were. A plain diff against the branch's base would fail once other work on those paths lands on the branch, which another branch changing `clients/cli` makes likely. The tests list the commits after the branch's base that touch those paths, `git log --format=%s <base>..HEAD -- <paths>`, and fail on any whose subject starts with `story 79`. They need the full history, which CI fetches.
+
+## Amendment 4 (2026-12-10, at review round 1): the failure is the step's own error, the caller's text is cut, and a kind's access is checked when a batch runs
+
+- Decision 6 now says a step's failure is the error it threw, the step named at the front of its message. A new plain error lost the driver's error class and `retriable`, so `session.executeWrite` didn't run a batch again after a deadlock, where it runs a single write again.
+- Where a refusal repeats an `op`, a label, a stray key or a reference's label the caller sent, it gives the first 80 characters and an ellipsis, in the words and in `step`. A refusal names at most five stray keys. Up to the size cap, an answer could otherwise send a long text back twice.
+- Pass 1 compares each step kind's loaded access with the batch's own and fails the batch, the step named, when they differ. Decision 11's rule then holds when a batch runs, as well as in the tests.
