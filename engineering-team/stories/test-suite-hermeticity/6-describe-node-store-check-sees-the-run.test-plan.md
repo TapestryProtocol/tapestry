@@ -17,8 +17,8 @@ touch the guard suite.
 | AC1 — the check opens nothing | SC1: every file under the folder keeps its name, size and modification time across `strayStores` | same | unit |
 | AC1, AC3 — no false red | SC1: a folder holding only the run's own `lmdb`, beside its other files, gives `[]` | same | unit |
 | AC2 | SC2: a child started with `childEnv(dir)` has `os.homedir() === dir`. Of the real LMDB stores it opens, `strayStores(dir)` names the one at its home folder's `.tapestry/lmdb` and the file pairs at `.tapestry/pair.mdb` (since Amendment 1) and `.tapestry/pair.db` (since Amendment 2), and not the one it was given | same | integration (a child process, real `lmdb`) |
-| AC1, AC2 — DN13 and DN18 use it | SC3, since Amendment 1: DN13 takes `file` from `await mainRun()` and DN18 from its long-ref `copyOf`, and each awaits `assertNoStrayStores(file, <its run>)`, which the suite defines. The suite has no `homedir` and no `process.env.HOME`. Since Amendment 2 it no longer reads inside the function; SC4 runs it | same | unit (source scan) |
-| AC1, AC2 — what the check does | SC4, since Amendment 2: the suite's `assertNoStrayStores`, built from its own source with `S`, `assert`, `path`, `fs` and a stand-in `seed`, run over made seed and run folders. It resolves when each holds only its own store. It rejects for a store only in the run's folder (message starts with the run's name), only in the seed's (names the seed's runs), a `.db` file pair in the run's, and a store in each (names the seed's runs, checked first) | same | unit (the function's own code, made folders) |
+| AC1, AC2 — DN13 and DN18 use it | SC3, since Amendment 1: DN13 takes `file` from `await mainRun()` and DN18 from its long-ref `copyOf`, and each awaits `assertNoStrayStores(file, <its run>)`, which the suite defines; since Amendment 3, DN18's call after its own `runOn(file`. The suite has no `homedir` and no `process.env.HOME`. Since Amendment 2 it no longer reads inside the function; SC4 runs it | same | unit (source scan) |
+| AC1, AC2 — what the check does | SC4, since Amendment 2: the suite's `assertNoStrayStores`, built from its own source with `S`, `assert`, `path`, `fs` and a stand-in `seed` (named `HANDED`; since Amendment 3, a function that uses another name fails SC4 with a message saying to add it there), run over made seed and run folders. It resolves when each holds only its own store. It rejects for a store only in the run's folder (message starts with the run's name), only in the seed's (names the seed's runs), a `.db` file pair in the run's, and a store in each (names the seed's runs, checked first) | same | unit (the function's own code, made folders) |
 | AC2, end to end | E1-main and E1-longref (Amendment 1.6): a real store opened at `.tapestry/lmdb` in MAIN's run's folder only, then in the long-ref run's only. E1-seed: in the seed's only, for the message. E1 (every run) shows only that the old check missed every store | describe-node's suite | manual, recorded in the story's Evidence |
 | AC1, end to end | E2: describe-node's suite with a home folder that already holds a real store | same | manual, recorded |
 | AC3, end to end | E3: describe-node's suite with a clean home folder, as on CI | same | manual, recorded |
@@ -164,3 +164,17 @@ operations: describe-node store check (test-suite-hermeticity #6): 1 passed, 3 f
 | `\|\| true` on the run's assertion | the same |
 | `\|\| true` on the seed's assertion | a store only in the seed's folder: it resolved |
 | the run's folder checked before the seed's | a store in each: the message named the run, not the seed's runs |
+
+## Review round 3 (ADR 0004 Amendment 3, 2026-12-10)
+
+Review round 3 passed, with three non-blocking findings. Two are about the guard:
+- **R3-N1:** nothing checked that DN18's store check comes after its own run.
+- **R3-N2:** SC4's fixed set of names surfaced as a fault in the function.
+
+The code already does what the new pins ask, so the guard passes 4 of 4 as soon as they're in (`2ac452c8f`). Each pin is checked instead against mutated copies of describe-node's suite, with a copy of the guard pointed at each:
+
+| Mutation | Result |
+|---|---|
+| M6: DN18's `await assertNoStrayStores(file, …)` moved above its `runOn(file, …)` | SC3 fails: "DN18 checks for stray stores after its own run, runOn(file, …), not before it (Amendment 3.1)". It passed 4 of 4 at round 3 |
+| M9: a valid edit; the run's message uses `show(stray)` | SC4 fails: "assertNoStrayStores used a name SC4 doesn't hand it (show is not defined). SC4 hands it only S, assert, path, fs, seed: if describe-node's suite defines that name, add it to SC4's HANDED (Amendment 3.2)" |
+| M1 to M4, as at round 2 | SC4 fails each, as before |

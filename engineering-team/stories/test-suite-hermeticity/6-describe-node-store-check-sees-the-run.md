@@ -139,7 +139,7 @@ Review round 2 found two things wrong with the file-pair rule. `lmdb` keeps *any
 - **Then the fix,** `8e6b36c37`. `strayStores` names each file X with an `X-lock` beside it.
   - **The guard:** passes 4 of 4.
   - **Real home folder:** describe-node passes 18 of 18 with the developer's real home folder, whose store kept its files' names, sizes and modification times.
-  - **The four-extension probe:** now names `a.mdb`, `b.db` and `c.lmdb`.
+  - **The extension probe:** rerun on the fix, it opens real stores at `a.mdb`, `b.db` and `c.lmdb` and a folder store, `noext`, and `strayStores` names all four. The Reviewer's own probe in round 3 adds `d.json`, a file store with no extension, a folder whose name has an extension, and a store whose `-lock` was removed; each is named.
 - **SC4 against round 2's mutations.** Each mutation was made in a scratch copy of describe-node's suite, with the guard pointed at it, and SC4 fails each one:
   - the run's check reads the seed's folder again;
   - `|| true` on either assertion;
@@ -155,9 +155,22 @@ Review round 2 found two things wrong with the file-pair rule. `lmdb` keeps *any
 - **The scoped gate,** on the committed, clean tree at `3e67f7297`, with the same 157 suites: record `20261210T142744Z-54145-307a [dn6-r2-fixes]`, **PASS**, 2,344 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18 and `describe-node-store-check` 4 of 4; the one test more than round 1's gate is SC4. The real home folder's store was unchanged across it.
 - **`bash scripts/harness-lint.sh`** on that tree: clean.
 
-## Linked artifacts
+### Review round 3's findings (2026-12-10)
+
+Review round 3 passed, with three non-blocking findings. The owner chose to fix them before the pull request. ADR 0004 Amendment 3 sets the fixes.
+
+- **The guard,** `2ac452c8f`, changes in two places:
+  - SC3 now requires DN18's check to come after its own `runOn(file` (R3-N1).
+  - SC4 builds the function from a named set, `S`, `assert`, `path`, `fs` and `seed`. When the function uses another name, SC4 fails with a message naming that set (R3-N2).
+- **No code changes,** since the code already met both pins. A pin that passes straight away proves little, so each was checked against mutated copies of describe-node's suite instead. The test plan's "Review round 3" gives each mutant's failure.
+  - The new pins catch two mutations: DN18's check above its run fails SC3, and a valid edit using `show` fails SC4 with the new message.
+  - Round 2's four mutants still fail SC4.
+- **The story's probe line** names what each probe opened (R3-N3).
+
+
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md`
 - Review: `engineering-team/reviews/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md`
 - Ledger: `ledger/2026-12-09-describe-node-home-lmdb-absence-check.md`
+## Linked artifacts
