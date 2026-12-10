@@ -180,6 +180,8 @@ Run on 2026-12-10 on an instance run from this checkout (`scripts/run-from-check
 5. The note's claim: `graph add-property` on firmware's `dog` is refused `firmware-concept`.
 6. Neo4j ran the word statement (C8w) as written. With 20,000 list headers added by Cypher, 303 of them by other authors with `dog` in their names, `create-concept --name "pet dog"` answered in 0.82 s cold and 0.25 to 0.35 s after, CLI start included (0.16 s alone). Firmware's `dog` was still listed. `moreSimilar` was true with two entries: the word read met its limit of 201 on the `dog list` headers, all of which code then rejected, since "pet dog" is no run of their words. PROFILE: the whole-name statement (C8, unchanged) made 81,527 database accesses in about 260 ms; C8w 122,041 in about 125 ms.
 
+7. After the fixes, rebased on staging, the run was repeated at c29a376a4 on a fresh instance with firmware 1.0.0. Steps 2 to 4 answered the same, and `create-concept --name word` answered `already-exists` with `concept.firmware: true`, the note, and `word-wrapper` (`shares-word`, `firmware: true`). Neo4j ran the word statement with its new order (own, then the name's length, then key). Over the same 20,000 headers `pet dog` answered in 0.21 to 0.27 s, firmware's `dog` still listed.
+
 Finding 4's cost: the numbers above are the measure it asked for. Finding 3 showed here in another shape: `moreSimilar` true with two entries, the limit met by other authors' headers that code rejects.
 
 ## Verdict
