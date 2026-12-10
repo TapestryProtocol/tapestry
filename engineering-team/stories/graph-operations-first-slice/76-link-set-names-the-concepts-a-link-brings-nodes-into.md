@@ -1,6 +1,6 @@
 # Story 76: `graph link-set` names the concepts a link brings nodes into
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
@@ -22,12 +22,12 @@ As an admin agent or the owner linking a set or a concept's superset under anoth
 
 ## Acceptance criteria
 
-- [ ] **AC1: The answer names the new concepts.** When link-set makes a link, its answer's `concepts` lists each concept whose class thread reaches `parent` and didn't reach `set` before the link, as `{ concept, name }`: `concept` the header's tapestryKey, `name` the header's name as `conceptsOf` reads it (`tapestryValue`, else `name`), or null when it has none. The list is sorted by name, a null name last, then by tapestryKey. Linking `pet dog`'s superset under `pet`'s names `pet`.
-- [ ] **AC2: The note.** With a concept named, the answer's `note` says in words that every element of `set`, and of the sets below it, is now an instance of each concept named and must fit its schema; names `graph list-misfits` on each concept that has a schema, by its key, as the way to find the elements that don't fit; and names `graph add-to-concept` as the way to give an element the section it lacks. With no concept named, `note` is null: the answer claims nothing new.
-- [ ] **AC3: A link that brings no concept.** A link inside one concept, such as one between two sets of one concept or one from a concept's superset to a set already below it, answers `concepts: []` and `note: null`. So does `already-linked`, a repeat that raced this call included. A concept that already reached `set` through another path isn't named.
-- [ ] **AC4: How it is read.** Inside the write, before the link is made, link-set reads the concepts reaching `parent` and those reaching `set`, both by walking up the class thread with `conceptsReaching`; the new ones are the first less the second. It reads no element link, no tag and no schema, and counts no node below `set`. `conceptsReaching` gains each header's `name`, and every other caller answers as before.
-- [ ] **AC5: Refusals are unchanged.** `cycle`, `firmware-prunes`, `not-a-set`, `not-a-parent` and `unknown-node` refuse as before, and a refusal carries no `concepts`. link-set refuses nothing for schemas (ADR 0028).
-- [ ] **AC6: The help.** The description no longer says a link "makes the one concept a kind of the other". It says that a concept's superset linked under another concept's superset or set claims every instance of the one concept is an instance of the other, and that each must then fit both concepts' schemas; that `concepts` names the concepts the link brought the elements below `set` into and `note` says what to do; and that link-set refuses nothing for schemas, with `graph list-misfits` finding the elements that don't fit. The result's description and schema declare `concepts` and `note`, both required. The catalog's row for link-set gives the new answer.
+- [x] **AC1: The answer names the new concepts.** When link-set makes a link, its answer's `concepts` lists each concept whose class thread reaches `parent` and didn't reach `set` before the link, as `{ concept, name }`: `concept` the header's tapestryKey, `name` the header's name as `conceptsOf` reads it (`tapestryValue`, else `name`), or null when it has none. The list is sorted by name, a null name last, then by tapestryKey. Linking `pet dog`'s superset under `pet`'s names `pet`.
+- [x] **AC2: The note.** With a concept named, the answer's `note` says in words that every element of `set`, and of the sets below it, is now an instance of each concept named and must fit its schema; names `graph list-misfits` on each concept that has a schema, by its key, as the way to find the elements that don't fit; and names `graph add-to-concept` as the way to give an element the section it lacks. With no concept named, `note` is null: the answer claims nothing new.
+- [x] **AC3: A link that brings no concept.** A link inside one concept, such as one between two sets of one concept or one from a concept's superset to a set already below it, answers `concepts: []` and `note: null`. So does `already-linked`, a repeat that raced this call included. A concept that already reached `set` through another path isn't named.
+- [x] **AC4: How it is read.** Inside the write, before the link is made, link-set reads the concepts reaching `parent` and those reaching `set`, both by walking up the class thread with `conceptsReaching`; the new ones are the first less the second. It reads no element link, no tag and no schema, and counts no node below `set`. `conceptsReaching` gains each header's `name`, and every other caller answers as before.
+- [x] **AC5: Refusals are unchanged.** `cycle`, `firmware-prunes`, `not-a-set`, `not-a-parent` and `unknown-node` refuse as before, and a refusal carries no `concepts`. link-set refuses nothing for schemas (ADR 0028).
+- [x] **AC6: The help.** The description no longer says a link "makes the one concept a kind of the other". It says that a concept's superset linked under another concept's superset or set claims every instance of the one concept is an instance of the other, and that each must then fit both concepts' schemas; that `concepts` names the concepts the link brought the elements below `set` into and `note` says what to do; and that link-set refuses nothing for schemas, with `graph list-misfits` finding the elements that don't fit. The result's description and schema declare `concepts` and `note`, both required. The catalog's row for link-set gives the new answer.
 
 ## Concepts touched
 
@@ -63,3 +63,4 @@ None. ADR 0072 decided the behaviour, and this story needs no ADR of its own.
 - ADR: [engineering-team/decisions/graph-operations-first-slice/0028-link-set-and-unlink-set.md](../../decisions/graph-operations-first-slice/0028-link-set-and-unlink-set.md)
 - Story 28: [28-link-set-and-unlink-set.md](./28-link-set-and-unlink-set.md) (open question 3)
 - Test plan: [76-link-set-names-the-concepts-a-link-brings-nodes-into.test-plan.md](./76-link-set-names-the-concepts-a-link-brings-nodes-into.test-plan.md)
+- Review: [engineering-team/reviews/graph-operations-first-slice/76-link-set-names-the-concepts-a-link-brings-nodes-into.md](../../reviews/graph-operations-first-slice/76-link-set-names-the-concepts-a-link-brings-nodes-into.md)

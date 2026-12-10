@@ -134,3 +134,26 @@ Nothing blocks the merge. Linking pet dog's superset under pet's names pet by ke
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done` and its criteria ticked. Left to the developer with the fixes; this review changed no file but itself.
+
+## Fixes
+
+1. **Finding 1, the note held by a few words.** LS24 compares the whole note with the sentence expected for one concept, and LS27 with the one for three, livestock named by its key alone; the test builds each from the set's and the concepts' names and keys. LS32 does the same for five. Commit `8a52afe89`. Kills T04, T05, T06, T09, T10, T12, T13, T15, T16, T18, T19, T20 and T21.
+2. **Finding 2, where a name comes from.** The seed gains `prize`, whose header is named `prize` with the `tapestryValue` `rosette`, and `blank`, whose header's name is empty, both above Ribbon winners. LS32 links Pet ponies under Ribbon winners and asserts `rosette` and `name: null`. Commit `8a52afe89`. Kills E01, E03, E04 and E08.
+3. **Finding 3, two concepts of one name.** `judge-a` and `judge-b`, both named `judge`, are above Ribbon winners, the second made with the lower key (`swapKeys` in the seed), and `fair` is named `Zoo show`, a capital that sorts first byte-wise and last without case. LS32 asserts `Zoo show`, then both `judge`s with `judge-b` first, then `rosette`, then the null name. Commit `8a52afe89`. Kills N11, N25 and E10.
+4. **Finding 4, LS31.** The fake graph's log gives each read in a transaction its string parameters and each relationship pattern of the whole statement with the way it points (`readShape` in `test/helpers/graphFake.js`). LS31 finds the two walks as the `tx.read` statements that answer `AS concept` and whose every pattern points up, one starting from `set`'s key and one from `parent`'s; asserts that no read starting from `set` points down or both ways; and pins the transaction at 21 statements, with a message saying a new read or write has to be accounted for there. Commit `8a52afe89`. Kills N15 and A10, and passes X01.
+5. **Finding 5, the help's sentences.** LS30 asks the description for the sentences on the elements of `set` and of the sets below it, the entry's shape and its sort ("by name and then tapestryKey"), `graph list-misfits` on each concept that has a schema, `graph add-to-concept`, "a repeat brings none" and "it reads no schema and nothing below `set`", and the result's description for `concepts` and `note`. The test plan's AC6 row says which suite holds what: LS30 the words, `help-matches-answers` HM1 and HM2 the key and the shape. Commit `8a52afe89`. Kills D05, D08, D09, D10 and D11.
+6. **Finding 6, small things.**
+   - The note, the description and the result's descriptions say "every element of `set`, and of the sets below it", where they said "every node below `set`", and send `graph list-misfits` only to a concept that has a schema ("If that concept has a schema", "For each of them that has a schema"). The story records both under Deviations. Commit `b9e382266`, its tests in `8a52afe89`.
+   - The story's Background says create-set takes `concept` and `uuid`, `_enumerations.js` passes the rows whole to a refusal's message, and the others take only `concept`. Commit `b9e382266`.
+   - A12 is left as it was: the fake reaches a `cycle` after the MERGE only through the guard, before `apply`.
+   - The story's status is Done and its six criteria are ticked.
+
+The note, as it now reads for one concept and for three:
+
+> Every element of "Pet dogs" (`<key>`), and of the sets below it, is now an instance of "pet" (`<key>`) and must fit its schema too. If that concept has a schema, graph list-misfits --concept `<pet's key>` lists the elements that don't fit it, and graph add-to-concept gives an element the section it lacks. link-set checked no schema.
+
+> Every element of "Pet goats" (`<key>`), and of the sets below it, is now an instance of "mammal" (`<key>`), "pet" (`<key>`) and `<livestock's key>` and must fit each one's schema too. For each of them that has a schema, graph list-misfits --concept <its key> lists the elements that don't fit it, and graph add-to-concept gives an element the section it lacks. link-set checked no schema.
+
+**Mutations, rerun.** The 27 survivors the fixes target, written again against the reworded note and help, on a fresh `git archive` of `b9e382266` in a scratch folder, one at a time: all 27 killed (T04, T05, T06, T09, T10, T12, T13, T15, T16, T18, T19, T20, T21; E01, E03, E04, E08, E10; N11, N15, N25; A10; D05, D08, D09, D10, D11). X01, the walk's superset variable renamed, now passes `link-set` and the six suites of the other callers. A11, A12 and E11 were not rerun: the fixes don't target them.
+
+**Gates.** `link-set` 32 passed; `create-set` 35, `delete-set` 31, `move-element` 44, `describe-concept` 21, `describe-node` 18, `enumerate` 31, `unlink-set` 21; `help-matches-answers` 7; `catalog-counts` 15; `graph-fake` 33; each run alone, 0 failed. `scripts/harness-lint.sh` clean, 0 violations, with the story at Done. The whole of `node test/operations.test.js` was not run. `~/.tapestry` doesn't exist after any run.
