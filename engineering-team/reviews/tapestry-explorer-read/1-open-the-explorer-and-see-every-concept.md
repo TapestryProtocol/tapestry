@@ -1,4 +1,4 @@
-# Review: Story 1, Open the Explorer and see every concept (round 1)
+# Review: Story 1, Open the Explorer and see every concept (rounds 1 and 2)
 
 **Reviewer:** Claude (acting as Reviewer)
 **Date:** 2026-12-09
@@ -122,3 +122,106 @@ The skeptics refuted five findings. I agree with each:
 **CHANGES_REQUESTED**
 
 Blocking 1 departs from ADR Decision 5, and neither Amendment 1 nor the Deviations records it. Blocking 2 leaves part of the Designed states criterion unverified. Everything else matches the ADR as Amendment 1 amends it: the gate passes, every criterion has tests, and the read and the page follow the ADR. Before PASS, round 2 also needs the owner to ratify Amendments 1 and 2, and the Reviewer and the owner to confirm the check figures.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-09
+**Diff:** `git diff 384b0f626..c638f6ccb`, seven commits since round 1:
+- `cf30504df`: ADR 0001 **Amendment 2**, the fix the Architect chose for Blocking 1 and the round's other changes. The owner ratifies it with Amendment 1 at this gate.
+- `dcfc7edb4`: U6, P36 and P37, the new checks in P20 and LC5, the seed's header whose name is the empty string, and the test plan's rows and guard table. No source touched.
+- `13dfd2d8a`: the menu's comments, the story's Deviations (two corrected, two added) and its Evidence (a second browser run). `git diff 384b0f626..HEAD -- ui/src src scripts` shows comment lines only, so no line of code changed since round 1.
+- `14495ea32`, `f2344b9f3`, `5f9ec1b9d` and `c638f6ccb`: the fixes for the slips this round found, under "Slips found in this round" below.
+
+**Safety.** As in round 1: no full `npm test`. Every test process went through `tmp/explorer-1/safe-run.sh`, with stub `curl` and `docker` first on `PATH`, a dead conf and every endpoint on a dead port. The reviewers read files only and ran nothing. The second browser run used a fake server on this machine. The check figures needed reads on the owner's instance: the owner said yes to them at this round, and every one was a read (below).
+
+**Method.** Three reviewers read the first three commits. One checked the fixes for the two blocking findings and one the fixes for the seven non-blocking ones, each as a fresh claim against the source; all nine fixes held. The third read the diff fresh for anything new. They reported 14 new findings, all non-blocking, on nine slips. Seven skeptics, one for each of the first seven, tried to refute them and upheld all seven. Of the other seven, four repeat an upheld finding, and I checked the other three against the source; each held. `14495ea32` and `f2344b9f3` fix them. Two fresh reviewers then checked those two commits. They found seven new wording slips, one of them the part of Slip 5 those commits left open. Skeptics tried six and upheld each, and I checked the seventh against the source. `5f9ec1b9d` fixes six of the seven and part of the one on Slip 5. Two readers checked that commit and reported six findings. Skeptics tried each and upheld two, which report one slip: the rest of Slip 5. `c638f6ccb` fixes it, and a last reader checked `c638f6ccb` and found no slip. The list under "Slips found in this round" merges what the three checks found.
+
+**Independent check.** Before the commit, three checkers who are not the reviewers read this section for its claims, its check figures and its language, and a skeptic tried each of their 32 findings. The skeptics upheld 22, and several pairs report the same slip. I checked each against the sources and folded them in, two only in part: an edge's direction in the properties row, and two passives in the Verdict. Two more checkers then read the revised section and `c638f6ccb`. They raised five findings, those two among them, and skeptics upheld all five. The relationship reads in the table now give the direction, and I folded in the other four. A last pair of checkers read the sentences that changed. Skeptics upheld seven of their nine findings, and I folded in all seven. A final reader found six of those fixes closed and one count still wrong, which I took out.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261210T023816Z-69616-95bb`.** `npm run gate:status -- --label explorer-1-round2b` reads: `20261210T023816Z-69616-95bb [explorer-1-round2b] started 2026-12-10T02:38:16.099Z on f2344b9f+dirty — PASS, exit 0, 4061 passed, 0 failed, 165 skipped, 243/243 suites`.
+  - **The list** is round 1's 105 suites. The diff since round 1 adds no file outside them.
+  - **The story's own suites:** `tapestry-explorer-gate` 19/0/0, `-lib` 8/0/0, `-menu` 13/0/0 (round 1: 11), `-page` 37/0/0 (35), `-tokens` 9/0/0, `-wiring` 11/0/0, `operations/graph/list-concepts` 20/0/0 and `list-concepts-agent-through-cli` 1/0/0.
+  - **The 165 skips** are round 1's, in the same 26 suites.
+  - **"dirty"** is the untracked `node_modules` link, as in round 1. I removed it before committing this section.
+  - **The stubs** printed round 1's 7 lines, each `safebin: docker refused`, from the same goal-screen suites. No `curl` refusal.
+  - **After the gate,** `5f9ec1b9d` changed the menu suite's header comment and docs, and `c638f6ccb` changed docs only. The menu suite on `5f9ec1b9d`'s tree: 13/0/0, record `20261210T024619Z-17800-4cac`.
+  - An earlier run on `13dfd2d8a`, before the fixes for this round's slips, also passed: `20261210T022149Z-43951-0006`, 4060 passed, 0 failed, 165 skipped, 243/243.
+- [x] **The guard checks.** Each new test passes on arrival, since it pins behavior the build already has. With the tests of `14495ea32`, the guard runner ran all nine scratch edits of the test plan's guard table (under "Added at review rounds 1 and 2"). Each edit took out what one test guards, ran the suites the table names, and put the file back byte for byte. Each edit failed the test it guards, and the table lists every test each one failed.
+- [x] **harness-lint:** `harness-lint: clean (0 violations)` before I wrote this section, and after it with the story's status flip.
+- [ ] `npm run test:playwright`: not run. The story's Evidence records a second mocked browser run (below).
+- [ ] _Lint, typecheck, build: not configured._
+
+### Round 1's findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **B1**, Esc returns focus only from inside the menu or from nowhere | **Closed** | ADR Amendment 2 item 1 (ADR line 317) records the condition and gives Decision 5's last paragraph its new text. The code at `BrainstormUserMenu.jsx:54-62` matches it: Esc closes the open menu every time, and `const inside = !el \|\| el === document.body \|\| (menuRef.current && menuRef.current.contains(el))` decides the focus. No blur or focusout handler exists, so a Tab past "Sign out" leaves the menu open, as the amendment says. The comments at `:24-26` and `:52-58` and the Deviations bullet (story line 133) now say so. U3 covers the inside case, U6 a button beside the menu, and U7 the page body and nothing. |
+| **B2**, the browser run lacked four items in Light and in Dark | **Closed** | The story's Evidence (lines 98-104) records a second run, in Light and in Dark. It covers the closed account button with no picture (44 px, a letter, no image, "Account menu", `aria-expanded` false), 186 still bars in the count cells, the focus ring (2 px solid, 2 px offset) and the one filled "Sign in". It gives contrasts for the button, the focus ring and the filled button. The run also reached X29 by "Sign out" from the table. This session ran that browser run while it fixed round 1. The round-2 reviewers ran no browser. The reviewer of the blocking findings checked each recorded value against the code, the tokens and the words file. Each matches. |
+| **N1**, no page test renders a concept with no name | **Closed** | P36 (`test/tapestry-explorer-page.test.js:2011`) puts a nameless row last in the names answer and first in the counts answer, and wants X84 alone in its name cell, with its own counts. A merge by place fails it, and so does a name cell without X84. |
+| **N2**, no test lets a later counts page fail | **Closed** | P37 (`:2025`) holds the later page, checks the bars, makes the page fail, checks "Not counted" and the strip, then presses "Try again". This round found its check that rows keep their counts during "Try again" could not fail; `14495ea32` fixed that (Slip 1). |
+| **N3**, no seed header has an empty name | **Closed** | The seed adds `unnamed-empty` with the name `''` (`test/helpers/conceptListGraph.js:324`). LC5 (`test/operations/graph/list-concepts.test.js:406`) wants it among the nameless rows, in key order, with a null name. |
+| **N4**, P20 does not check that no counts read goes out | **Closed** | P20 (`:1586`) asserts `countsReads(p).length === 0`. |
+| **N5**, the half-opacity "Sign in" is unrecorded | **Closed** | A Deviations bullet (story line 143) names design guide line 668, `ds/Button.jsx:81` and Decision 7, and carries the question to the book's close. |
+| **N6**, the token-script bullet misstates what it skips | **Closed** | The bullet (story line 145) now matches `scripts/explorer-tokens.js:81-93`: the script skips every at-rule with no `:root` or `.dark` rule, and one that holds such a rule stops it, unless it is an unprefixed `@keyframes` or `@font-face`. |
+| **N7**, the failure panel's two sentences are unrecorded | **Closed** | A Deviations bullet (story line 144) names V15 (design guide line 441), the style guide's failures rule (line 69) and the B34 rows (lines 2428 and 2431), and carries the question to the book's close. |
+
+### The new tests
+
+They are sound. Each passes on the round-1 code, which it pins, and fails when a scratch edit takes out what it guards. Notes:
+- **U6** focuses a button the test renders beside the menu, through a new optional `wrap` argument to the suite's `mountIt` (`test/tapestry-explorer-menu.test.js:607`). No other test passes it.
+- **U7** opens the menu twice on one mount, once for the page body and once for nothing, and checks that focus lands on the account button each time. A scratch edit that takes out the page-body and nowhere branches together fails it.
+- **P37** holds both pages of the counts read that "Try again" sends. It reads the rows before either page answers, so a retry that clears the counts already in fails it, whether the retry restarts at the first page or resumes at the later one.
+
+### Slips found in this round
+
+None was blocking, and a commit fixes each:
+1. **P37's "keep their counts meanwhile" check could not fail,** because the retry's first counts page answered at once. P37 now holds it (`14495ea32`).
+2. **No test covered Esc from the page body or from nothing,** though Amendment 2 and the Deviations said a test pinned both cases. U7 covers it, and both now name U3, U6 and U7 (`14495ea32`, `f2344b9f3`).
+3. **U6's stand-in element was no node of the suite's fake DOM.** U6 now uses a rendered button (`14495ea32`).
+4. **Amendment 2 item 1 gave Decision 5 no new text,** and said the menu "closes only on a press outside it". It now quotes Decision 5's new paragraph and says no handler closes the menu when focus leaves it. The story's Esc deviation said Decision 5 does not give the condition; it now says Amendment 2 gives it (`f2344b9f3`, `5f9ec1b9d`).
+5. **The ratification gate had three names.** Amendment 1 keeps its first sentence, with a dated note that the gate into Review passed with no ratification. Both amendments now name the gate after review round 2, the story's Linked artifacts line names both, and Amendment 2 says a PASS from round 2 needs that ratification (`f2344b9f3`, `5f9ec1b9d`, `c638f6ccb`).
+6. **Amendment 2 said the Deviations record X84.** It now credits Amendment 1 item 2 as well (`f2344b9f3`).
+7. **The test plan's guard paragraph had no actor,** and its table left out C2 and LA1. It now names the Tester, the column the suites are in, and every test each edit failed (`14495ea32`, `5f9ec1b9d`).
+8. **Spelling and phrasing:** "behaviour" and "honour" where the ADR spells "behavior"; two reduced passives; a count of three weak tests where U7 was new; a header note that gave U6 the wrong scratch edit (`14495ea32`, `f2344b9f3`, `5f9ec1b9d`).
+
+### Spec adherence: the check figures
+
+Round 1 left the Concepts table criterion's check figures open: 92 rows; physics glossary entry 32, 16 and 55; dog 1, 1 and 1. ADR Consequences (ADR line 176) make their confirmation the Reviewer's step, on the owner's instance, with the owner. The owner chose a count by hand at this round. That instance does not run this branch, so I read it read-only on 2026-12-10 between 02:50 and 03:29 UTC and counted by the branch's own rules: the row statement and the three walks in `list-concepts.js`, `_conceptParts.js` and `_walk.js`. Every figure holds.
+
+| Figure | How I counted | Count |
+|---|---|---|
+| Rows | The public concept summaries answer 92 distinct concept headers, each with a superset. The audit stats answer 92 headers labeled ConceptHeader, 6 labeled ListHeader without ConceptHeader, and 92 `IS_THE_CONCEPT_FOR` relationships in all, so each of the 92 has exactly one and the 6 have none. The public node read of each of the 92 shows a tapestryKey, each different, none `{}`. | 92 |
+| physics glossary entry, sets | `graph walk` out from the header along `IS_THE_CONCEPT_FOR` and `IS_A_SUPERSET_OF`, depth 10, `pov=everyone`: the superset at depth 1 and 31 sets at depth 2, all keyed. The walk is complete. | 32 |
+| physics glossary entry, properties | The summaries count one Property node on `IS_THE_PRIMARY_PROPERTY_FOR` into each of the 92 headers, key or not, and the audit stats count 92 such relationships. So each header has one primary property, labeled Property. `graph walk` in along `IS_THE_PRIMARY_PROPERTY_FOR` and `IS_A_PROPERTY_OF`, depth 10, `pov=everyone`: the primary property at depth 1 and 15 properties at depth 2, all keyed. The walk is complete, and its node at depth 1 is that primary property. `graph list-relationships --type IS_A_PROPERTY_OF`, both ways, `pov=everyone`, lists each such edge with its direction to every keyed node, tag nodes included. The primary property has 15 in, from the 15, and one out, to its JSON schema. Each of the 15 has one out, to the primary property, and none in. The public neighbors read answers each neighbor but tag nodes, key or not, with its labels. Along `IS_A_PROPERTY_OF`, it finds the same 16 neighbors of the primary property, the 15 labeled Property, and the one neighbor of each of the 15. So the branch's walk reaches the primary property and the 15, and nothing more. | 16 |
+| physics glossary entry, elements | `graph list-elements --concept <key> --pov everyone`. It runs `_walk.js`'s count statement, the one `countsOf` in `list-concepts.js` runs: kept 55, left out 0. | 55 |
+| dog | The same reads: the superset alone; the primary property alone, whose one `IS_A_PROPERTY_OF` edge runs out to its JSON schema; and one element kept. | 1, 1, 1 |
+
+Two independent readers recomputed every count from the saved answers, with no network, and compared each method with the branch's statements. Both confirmed the rows, the sets and the elements. The walk answers no labels, and it doesn't step onto a node with no tapestryKey, where the branch's walks do. For the sets, the summaries close that gap: their count reads every node within five steps of the superset, key or not, and gives 32 and 1, as it did on 2026-12-08. The summaries also count 55 elements and 1. For the properties, the readers found the gap open, and the summaries, relationship and neighbors reads in the table close it. A count by hand leaves three points open. The branch's `list-concepts` never ran on that graph. The rows, sets and properties come from other reads, and I checked each read against the branch's rules. The elements come from `list-elements`, which runs the same count statement. A tag node with no tapestryKey is the one kind of node that neither the relationship read nor the neighbors read shows. And the reads were separate requests between 02:50 and 03:29 UTC, whose answers agree with each other.
+
+### Findings (round 2)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+None open. A commit fixes each slip above.
+
+#### Harness friction
+
+1. None new. Round 1's two rows stand.
+
+## On PASS (same commit)
+
+- [x] Story `**Status:**` flipped to `Done`, in this commit, after the owner ratified Amendments 1 and 2 at this gate.
+- [x] Completion detection performed. The result goes in the chat.
+
+## Verdict
+
+**PASS**
+
+All nine round-1 findings are closed: eight as Amendment 2 records, and N6 by the corrected Deviations bullet at story line 145. The new tests are sound and guard what they claim. A commit fixes each slip this round found, and a fresh check read each of those commits. The scoped gate passes on the fixed tree: 243 suites, 4061 passes, no failures, 165 skips by design, and the 7 stub refusals round 1 recorded. The check figures hold on the owner's instance today. I counted them by the branch's own rules. The owner ratified Amendments 1 and 2 at this gate, as the ADR asks.

@@ -1,6 +1,6 @@
 # Story 1: Open the Explorer and see every concept
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 
@@ -151,4 +151,4 @@ The ADR's Measured section records the counts measurement that its Implementatio
 
 - ADR: [engineering-team/decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md](../../decisions/tapestry-explorer-read/0001-the-explorer-frame-and-a-concept-list-read.md) (accepted 2026-12-09; Amendment 1 came at Implementation and Amendment 2 at review round 1, and the owner ratified both at the gate after review round 2, on 2026-12-09), with Amendment 6 to [ADR graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: [1-open-the-explorer-and-see-every-concept.test-plan.md](./1-open-the-explorer-and-see-every-concept.test-plan.md) (approved 2026-12-09)
-- Review: `engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md` (round 1)
+- Review: `engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md` (rounds 1 and 2)
