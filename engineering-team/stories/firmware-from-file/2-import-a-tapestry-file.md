@@ -1,6 +1,6 @@
 # Story 2: Import a tapestry file
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 
@@ -101,6 +101,12 @@ Logged by the Implementer (2026-12-09).
 - **`dParent` is attached in `export/file.js` only.** `export/_file.js` is unchanged: finding the parent needs the graph's neighbours, and `_file.js` reads nothing.
 - **`landed.relationships`** counts relationships from a new node to a new or reused node, plus those from a reused node to a new one. That excludes restored links, as Amendment 1 item 4 asks.
 - **Docs:** `docs/TAPESTRY_GRAPH_FILE.md`'s opening said a file is "imported into an empty instance". It now says "an instance that holds none of its nodes", matching this story's widened frame.
+
+## Operator disposition (2026-12-10)
+
+The operator closed this story after the first review, with no fix round. The feature exists so that the operator, Avi and David can share their own firmware concepts as files. The review's findings don't arise in that use. They are kept as known limits in OPEN.md row `2026-12-10-import-file-known-limits`.
+
+The gap that does matter for that use is re-importing a newer version of something already imported. It is story 3.
 
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md
