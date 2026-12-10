@@ -179,8 +179,7 @@ reach.
      The walk records which routes reached the stand-in, and every route story 14 fixes must be among them.
    - Story 14 holds the runtime walk at full compliance for child-process text on public and signed-in routes. The
      follow-up stories 20 and 21 add a failing Neo4j driver, failing file reads and failing network calls to the
-     stand-ins as
-     they empty the list.
+     stand-ins as they empty the list.
 9. **The move from `cypher-shell` to the Bolt driver (ADR 0007's option 1B).** Story 14 merges first and edits no
    `cypher-shell` call. When a call moves to the driver, its failure becomes a driver error, whose message holds the
    host, the port and query text. The handler passes it to `answerFailure`, and `reasonOf` gives a driver error the
