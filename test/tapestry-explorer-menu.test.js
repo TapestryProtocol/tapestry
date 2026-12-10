@@ -24,8 +24,8 @@
  *
  *   M1..M4  the menu module: no imports, EXPLORER_PATH and the Explorer entry, destinationLinksFor, the module's header
  *           comment, and the three menus that render destinationLinksFor (unit and source; Decision 6)
- *   U1..U5  BrainstormUserMenu, rendered: today's default, aria-expanded, Esc, the Explorer's six props, and the entry
- *           for the owner and admins (component; Decisions 5 and 6)
+ *   U1..U6  BrainstormUserMenu, rendered: today's default, aria-expanded, Esc, the Explorer's six props, the entry
+ *           for the owner and admins, and Esc with focus outside the menu (component; Decisions 5 and 6, Amendment 2)
  *   A1      AppearanceControl's showIcons (component; Decision 5)
  *   H1      Header.jsx, the Tapestry menu: the entry for the owner and admins, and where it goes (component; Decision 6)
  *
@@ -38,6 +38,9 @@
  * glyphs AppearanceControl still draws with showIcons false. M1, U5, H1 and A1 hold guard halves that pass now and run
  * first: the menu module keeps no imports, a guest sees today's four destinations and no Explorer entry, and the default
  * and compact AppearanceControl keep their glyphs.
+ *
+ * ADDED AT REVIEW ROUND 1 (ADR Amendment 2): U6 pins behaviour the build already has, so it PASSES on arrival. It fails
+ * when the menu's Esc handler moves focus back from outside the menu, as a scratch edit that drops the condition shows.
  */
 
 const fs = require('fs');
@@ -981,6 +984,41 @@ test('U5: the open account menu shows "Explorer" right after "Tapestry Dashboard
       assert(text(link).includes(TELESCOPE), `on the product's other pages the "${W.explorer}" entry carries its glyph as its siblings do; it reads ${show(text(link))} (ADR Decision 6; plan U5)`);
       cleanRun(env, stage, `the ${classification}'s menu`);
     }
+  });
+});
+
+test('U6: Esc with focus outside the open account menu closes the menu and leaves focus where it is', async () => {
+  await onStage({}, async (stage) => {
+    const env = await mountIt(USER_MENU, { user: userOf('owner', OWNER), login, logout }, newSeen(), stage);
+    // An element of the page outside the menu, such as "Try again" in a failure panel after a Tab past "Sign out": the
+    // menu closes only on a press outside it, so Tab leaves it open (ADR Amendment 2 item 1).
+    const outside = {
+      nodeType: 1, tagName: 'BUTTON', isConnected: true, textContent: 'Try again',
+      focus() { stage.doc.activeElement = outside; stage.doc.focusedOn = 'the element outside the menu'; },
+      blur() {}, contains: (o) => o === outside,
+    };
+    const where = (el) => {
+      if (el === outside) return 'the element outside the menu';
+      if (el === stage.doc.body) return 'the page';
+      const n = stage.dom.hostOf(el);
+      if (!n) return 'an element no longer in the page';
+      return isAccountButton(n) ? 'the account button' : `<${n.type}> ${show(norm(text(n)).slice(0, 40))}`;
+    };
+    stage.doc.activeElement = stage.doc.body;
+    await openMenu(env, 'the menu, Esc with focus outside it');
+    stage.doc.activeElement = outside;
+    stage.doc.focusedOn = undefined;
+    const threw = await pressKey(env, 'Escape');
+    assert(threw.length === 0, `Esc with focus outside the menu: a handler threw: ${threw.map(firstLine).join('; ')}`);
+    assert(!dropdownOf(env.tree), 'Esc with focus outside the open menu left the menu open; want it closed (ADR Amendment 2 item 1; plan U6)');
+    const btn = accountButtonOf(env.tree);
+    assert(btn && ariaBool(btn.props['aria-expanded']) === false,
+      `after Esc with focus outside the menu, the account button carries aria-expanded ${show(btn && btn.props['aria-expanded'])}; want false (ADR Decision 5; plan U6)`);
+    assert(stage.doc.activeElement === outside,
+      `after Esc with focus outside the menu, focus stays on that element; it moved to ${where(stage.doc.activeElement)} (ADR Amendment 2 item 1; plan U6)`);
+    assert(stage.doc.focusedOn === undefined,
+      `after Esc with focus outside the menu, nothing calls focus(); a focus() went to ${typeof stage.doc.focusedOn === 'string' ? stage.doc.focusedOn : where(stage.dom.nodeOf(stage.doc.focusedOn))} (ADR Amendment 2 item 1; plan U6)`);
+    cleanRun(env, stage, 'the menu');
   });
 });
 

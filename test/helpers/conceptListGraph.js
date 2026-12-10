@@ -48,7 +48,8 @@
  *            read that judged the superset rather than the header would keep and leave out the wrong rows.
  *   the order: APPLE, Apple and apple (fixed keys in the opposite order, made in the opposite order, so only the name
  *            as written ranks them); two named zebra (fixed keys, the higher made first); one named zzz whose
- *            tapestryValue is Banana; two with no name (fixed keys, the higher made first), which come last.
+ *            tapestryValue is Banana; three with no name (fixed keys, the higher made first), which come last: two with no name
+ *            property, and one whose name is the empty string, which the read answers as no name.
  * Not rows (NOT_ROWS): bare (a header with no superset), not-a-superset (its class thread starts at a node labelled
  * Set alone), no-key (a header with no tapestryKey), brace-key (a header keyed '{}') and lone-superset (a superset no
  * header points to). `bulk` adds that many rows named "item 001" and on, each a superset alone, for paging.
@@ -77,6 +78,7 @@ const KEYS = Object.freeze({
   zebraHigh: 'f0000000-0000-4000-8000-000000000001',
   unnamedLow: '20000000-0000-4000-8000-000000000001',
   unnamedHigh: 'e0000000-0000-4000-8000-000000000001',
+  unnamedEmpty: '80000000-0000-4000-8000-000000000001',
 });
 
 /** By hand, from ADR tapestry-explorer-read/0001 Decision 1: { sets, properties, everyone: [elements, leftOut], owner: [...] }. */
@@ -319,6 +321,7 @@ function seedConcepts({ bulk = 0, owner = S.OWNER, admin = S.ADMIN, ta = S.TA } 
   concept('zebra-low', { name: 'zebra', key: KEYS.zebraLow });
   concept('banana', { name: 'zzz', value: 'Banana' });
   concept('unnamed-high', { name: null, key: KEYS.unnamedHigh });
+  concept('unnamed-empty', { name: '', key: KEYS.unnamedEmpty });
   concept('unnamed-low', { name: null, key: KEYS.unnamedLow });
 
   // ── bulk, for paging ──

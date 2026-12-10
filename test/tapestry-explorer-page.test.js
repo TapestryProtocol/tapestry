@@ -36,6 +36,9 @@
  *   P33       a graph read's answer that arrives after the page left the owner's or admin's state is dropped
  *   P34       an answer with the same role starts no graph read again, and gives the account menu no new user
  *   P35       an admin's flows: a sign-in that lands on admin, and an admin's "Sign out" to X29
+ *   P36       a concept with no name: X84 alone in its name cell, and its counts by tapestryKey (review round 1)
+ *   P37       counts that fail on a later page: the pages before keep their counts, the strip, and "Try again"
+ *             filling the rest (review round 1)
  * The plan names no P27, so this suite has none. The glyph rule (holdsGlyph) and the current entry's contract
  * (currentEntryProblems) are defined once here, as the menu suite defines them.
  *
@@ -43,6 +46,11 @@
  * other test FAILS now, because ui/src/pages/explorer/ExplorerPage.jsx does not exist: each opens the page first and
  * fails with "ui/src/pages/explorer/ExplorerPage.jsx does not exist". No test can pass by accident: each one reads a
  * state only the page draws.
+ *
+ * ADDED AT REVIEW ROUND 1 (ADR Amendment 2): P36, P37 and P20's check that an empty graph sends no counts read pin
+ * behaviour the build already has, so they PASS on arrival. Each fails when a scratch edit takes out what it guards:
+ * X84 in the name cell, the merge by tapestryKey, the bar while the counts read is pending, the counts a later
+ * page's failure keeps, or the names read's check for an empty answer before it starts the counts read.
  */
 
 const fs = require('fs');
@@ -123,7 +131,7 @@ function W() {
     X21: words('X21')[0], X212: words('X212')[0], X22: words('X22')[0], X24: words('X24')[0], X25: words('X25')[0],
     X26: words('X26')[0], X27: words('X27')[0], X28: words('X28')[0], X29: words('X29')[0],
     X33: words('X33')[0], SHOW_DETAILS: words('X33')[1],
-    X40: words('X40')[0], X43: words('X43')[0], X85,
+    X40: words('X40')[0], X43: words('X43')[0], X84: words('X84')[0], X85,
     X86: words('X86').slice(0, 4),
     L16: { title: words('L16')[0], body: words('L16')[1] },
     FILLS: {
@@ -1574,7 +1582,7 @@ test('P19: a row the counts answer misses reads "Not counted" in its count cells
   } finally { p.restore(); }
 });
 
-test('P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." (L16)', async () => {
+test('P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." (L16), and sends no counts read', async () => {
   const p = await openPage({ names: [namesAnswer([])], counts: [countsAnswer([])] });
   try {
     const w = W();
@@ -1582,6 +1590,7 @@ test('P20: an empty names answer shows "No concepts yet." and "The concepts of t
     const body = fill(w.L16.body, { graph: w.FILLS.graph });
     assert(hasText(mainOf(tree), w.L16.title) && hasText(mainOf(tree), body), `P20: the main area reads ${show(w.L16.title)} and ${show(body)} (L16 with "this graph"); it reads ${show(lines(mainOf(tree) || tree))}`);
     assert(rowsText(tree).length === 0, `P20: no row shows; got ${show(rowsText(tree))}`);
+    assert(countsReads(p).length === 0, `P20: an empty names answer sends no counts read (story Deviations: "An empty names answer sends no counts read"); got ${countsReads(p).length}`);
     frameChecks(tree, 'no concept', w.K1.title);
     healthy(p);
   } finally { p.restore(); }
@@ -1981,6 +1990,86 @@ test('P35: an admin\'s flows: "Sign in" from X26 whose check answers admin opens
       healthy(p, 'an admin signs out');
     } finally { p.restore(); }
   }
+});
+
+// ── P36, P37: added at review round 1 ───────────────────────────────────────────────────────────────────────────────
+
+/** Whether a count cell holds a bar: no digit and no X40, and every element inside it hidden from assistive technology. */
+function holdsBar(c, w) {
+  const t = text(c);
+  if (/\d/.test(t) || t.includes(w.X40)) return false;
+  const inside = all(c, (n) => n !== c).length;
+  return isHidden(c) || (inside > 0 && visibleAll(c, (n) => n !== c).length === 0);
+}
+/** Each row's cells as the reader meets them: a count cell that holds a bar reads "bar". */
+function rowsWithBars(tree, w) {
+  return dataRows(mainOf(tree) || tree).map((r) => r.cells.map((c, i) => (i > 0 && holdsBar(c, w) ? 'bar' : vtext(c).trim())))
+    .filter((cells) => cells.some(Boolean));
+}
+
+test('P36: a concept with no name shows "no name of its own" (X84) alone in its name cell, last, and its counts reach it by tapestryKey (ADR Amendment 1 item 2; review round 1)', async () => {
+  const NAMELESS = { key: 'tk-nameless', name: null, author: AUTHOR_B, own: false, counts: { sets: 4, properties: 0, elements: 1 } };
+  const p = await openPage({ names: [namesAnswer([...ROWS, NAMELESS])], counts: [countsAnswer([NAMELESS, ...ROWS])] });
+  try {
+    const w = W();
+    const tree = p.env.tree;
+    const want = [SHOWN.apple, SHOWN.dog, SHOWN.mammal, [w.X84, '4', '0', '1']];
+    assert(show(rowsText(tree)) === show(want), `P36: the concept with no name reads "${w.X84}" (X84) alone in its name cell, where the server put it, and shows the counts answered for its tapestryKey; want ${show(want)}, got ${show(rowsText(tree))}`);
+    assert(!panel(tree, 'alert', fill(w.X43, { name: w.FILLS.counts })), 'P36: every row holds its counts, so no strip shows');
+    frameChecks(tree, 'a concept with no name', w.K1.title);
+    healthy(p);
+  } finally { p.restore(); }
+});
+
+test('P37: a counts read that fails on a later page keeps the counts of the pages before it; the other rows hold a bar while that page is pending and read "Not counted" after, under the strip; "Try again" sends counts reads only, the rows with counts keep them meanwhile, and the rest fill (story Deviations: "A counts read that fails partway"; review round 1)', async () => {
+  const [apple, dog, mammal, zebra] = ROWS4;
+  const later = hold();
+  const again = hold();
+  let laterCalls = 0;
+  // The first counts page answers apple and dog. The later page is held, then fails; asked again, it is held, then
+  // answers mammal and zebra. A "Try again" that starts from the first page, or from the later one, meets the same.
+  const p = await openPage({
+    names: [namesAnswer(ROWS4)],
+    counts: (call) => {
+      const cursor = call.query.get('cursor') || '';
+      if (cursor === '') return countsAnswer([apple, dog], 'c-1', 4);
+      if (cursor !== 'c-1') return status(400, { success: false, error: `unknown cursor ${cursor}`, code: 'invalid-cursor' });
+      laterCalls += 1;
+      return laterCalls === 1 ? later : again;
+    },
+  });
+  try {
+    const w = W();
+    const x43 = fill(w.X43, { name: w.FILLS.counts });
+    const bars = (name) => [name, 'bar', 'bar', 'bar'];
+    const notCounted = (name) => [name, w.X40, w.X40, w.X40];
+    let tree = p.env.tree;
+    let want = [SHOWN.apple, SHOWN.dog, bars('mammal'), bars('zebra')];
+    assert(show(rowsWithBars(tree, w)) === show(want), `P37: while the later page is pending, the rows the first page answered show their counts and the others hold a bar in each count cell; want ${show(want)}, got ${show(rowsWithBars(tree, w))}`);
+    assert(!panel(tree, 'alert', x43), 'P37: no strip shows while the later page is pending');
+    await release(p, later, R500);
+    tree = p.env.tree;
+    want = [SHOWN.apple, SHOWN.dog, notCounted('mammal'), notCounted('zebra')];
+    assert(show(rowsText(tree)) === show(want), `P37: once the later page fails, apple and dog keep their counts and the others read "${w.X40}"; want ${show(want)}, got ${show(rowsText(tree))}`);
+    const strip = panel(tree, 'alert', x43);
+    const button = strip && tryAgainFor(tree, strip);
+    assert(button, `P37: the strip ${show(x43)} stands with "${w.X33}"; main reads ${show(tokens(mainOf(tree) || tree))}`);
+    frameChecks(tree, 'counts that failed on a later page', w.K1.title);
+    const before = countsReads(p).length;
+    await click(p, button, `"${w.X33}" on the strip`);
+    tree = p.env.tree;
+    want = [SHOWN.apple, SHOWN.dog, bars('mammal'), bars('zebra')];
+    assert(show(rowsWithBars(tree, w)) === show(want), `P37: while "${w.X33}" reads, apple and dog keep their counts and the others hold a bar again; want ${show(want)}, got ${show(rowsWithBars(tree, w))}`);
+    assert(!panel(tree, 'alert', x43), 'P37: the strip leaves while the counts read again');
+    await release(p, again, countsAnswer([mammal, zebra], null, 4));
+    tree = p.env.tree;
+    want = ROWS4.map((r) => SHOWN[r.name]);
+    assert(show(rowsText(tree)) === show(want), `P37: "${w.X33}" fills the rest; want ${show(want)}, got ${show(rowsText(tree))}`);
+    assert(!panel(tree, 'alert', x43), 'P37: the strip leaves once every row holds its counts');
+    assert(countsReads(p).length > before && namesReads(p).length === 1 && checks(p) === 1, `P37: "${w.X33}" sends counts reads only: no names read and no role check; got ${countsReads(p).length - before} counts reads, ${namesReads(p).length} names reads and ${checks(p)} checks`);
+    frameChecks(tree, 'counts filled after "Try again"', w.K1.title);
+    healthy(p);
+  } finally { p.restore(); }
 });
 
 // ── runner ──────────────────────────────────────────────────────────────────────────────────────────────────────────

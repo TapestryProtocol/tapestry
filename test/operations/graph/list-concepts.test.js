@@ -25,7 +25,8 @@
  *        a header with no signed record (dog, made here; the one with no author; ladder, a placeholder) is a row, named
  *        and counted as any other
  *   LC4  a row is a node as the read conventions answer one, exactly its five facts (Decision 1, "A row"); counts in LC13
- *   LC5  the order: name without case, then as written, then tapestryKey, no name last; pages of 1 and of 2 agree
+ *   LC5  the order: name without case, then as written, then tapestryKey, no name last, an empty name as none (added
+ *        at review round 1); pages of 1 and of 2 agree
  *   LC6  exactly `limit` rows left gives a null cursor
  *   LC7  a cursor from the names read, the counts read, another pov or another read is refused invalid-cursor
  *   LC8  limit 0 and 201 are refused invalid-input naming limit; 200 is answered
@@ -402,7 +403,7 @@ test('LC4: a row is a node as the read conventions answer one: tapestryKey, name
   assert(nobody && nobody.author === null && nobody.address === null && nobody.own === true, `a header with no author and no uuid: author and address null, the instance's own; got ${show(nobody)}`);
 });
 
-test('LC5: the rows come by name without case, then the name as written, then tapestryKey, with no name last; pages of 1 and of 2 joined give that order, each row once, the last cursor null', () => {
+test('LC5: the rows come by name without case, then the name as written, then tapestryKey, with no name last, and an empty name as no name; pages of 1 and of 2 joined give that order, each row once, the last cursor null', () => {
   const { a, seed } = main();
   const d = ok(a, 'names-everyone');
   const keys = keysOf(d.concepts);
@@ -410,13 +411,15 @@ test('LC5: the rows come by name without case, then the name as written, then ta
   assert(at('apple-upper') >= 0 && at('apple-upper') + 1 === at('apple-title') && at('apple-title') + 1 === at('apple-lower'), `APPLE, Apple, apple: equal without case, they go by the name as written, though their keys run the other way (${ADR} Decision 1, Order); got ${show(namesOf(d))}`);
   assert(at('zebra-low') >= 0 && at('zebra-low') + 1 === at('zebra-high'), `two named zebra go by tapestryKey, the lower first; got ${show(keys.slice(-4))}`);
   assert(at('banana') === at('apple-lower') + 1, `a tapestryValue outranks the name: Banana (named zzz) comes right after apple; got ${show(namesOf(d))}`);
-  assert(same(keys.slice(-2), [CL.KEYS.unnamedLow, CL.KEYS.unnamedHigh]), `the two rows with no name come last, the lower key first; got ${show(d.concepts.slice(-2))}`);
+  assert(same(keys.slice(-3), [CL.KEYS.unnamedLow, CL.KEYS.unnamedEmpty, CL.KEYS.unnamedHigh]), `the three rows with no name come last by tapestryKey, the one whose name is the empty string among them (story Deviations: "An empty name sorts and answers as no name"); got ${show(d.concepts.slice(-3))}`);
+  const emptyNamed = d.concepts.find((c) => c.tapestryKey === CL.KEYS.unnamedEmpty);
+  assert(emptyNamed && emptyNamed.name === null, `a header whose name is the empty string answers a null name (story Deviations); got ${show(emptyNamed)}`);
   assert(same(keys, seed.expected('everyone').map(keyOf)), `from everyone, the whole list in that order; got ${show(namesOf(d))}`);
   const owner = ok(a, 'names-owner');
   assert(same(keysOf(owner.concepts), seed.expected('owner').map(keyOf)), `from the owner, the rows it keeps in the same order; got ${show(namesOf(owner))}`);
   const p = paged();
   assert(p.one.length === seed.rows.length && p.one.every((x) => x.concepts.length === 1), `pages of 1 from everyone: ${seed.rows.length} pages of one row each; got ${p.one.map((x) => x.concepts.length).join(',')}`);
-  assert(same(p.one.flatMap((x) => keysOf(x.concepts)), seed.expected('everyone').map(keyOf)), `pages of 1 joined hold every row once, in order, across the case ties, the two zebras and the two unnamed rows; got ${show(p.one.flatMap((x) => namesOf(x)))}`);
+  assert(same(p.one.flatMap((x) => keysOf(x.concepts)), seed.expected('everyone').map(keyOf)), `pages of 1 joined hold every row once, in order, across the case ties, the two zebras and the three unnamed rows; got ${show(p.one.flatMap((x) => namesOf(x)))}`);
   assert(same(p.two.flatMap((x) => keysOf(x.concepts)), seed.expected('owner').map(keyOf)), `pages of 2 from the owner joined hold every kept row once, in order; got ${show(p.two.flatMap((x) => namesOf(x)))}`);
   assert(same(p.countsTwo.flatMap((x) => keysOf(x.concepts)), seed.expected('everyone').map(keyOf)), `pages of 2 of the counts read joined hold every row once, in order; got ${show(p.countsTwo.flatMap((x) => namesOf(x)))}`);
   for (const id of ['one', 'two', 'countsTwo']) assert(p[id][p[id].length - 1].cursor === null, `${id}: the last page's cursor is null`);

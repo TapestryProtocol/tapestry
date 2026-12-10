@@ -114,6 +114,7 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | | A1: `AppearanceControl` with `showIcons` false in the `menu` and `card` forms draws no glyph and keeps the labels; with the default it draws them; the `compact` form keeps its glyphs | menu suite | component |
 | `aria-expanded` and Esc on every page | U2: the account button carries `aria-expanded` false when closed and true when open | menu suite | component |
 | | U3: Esc, pressed from the account button and from inside the open menu, closes the menu and puts focus back on the account button. The suite attaches refs in `onCommit`, before each render's effects, as React does | menu suite | component |
+| | U6 (added at review round 1, ADR Amendment 2): with the menu open and focus on an element outside it, Esc closes the menu, the account button's `aria-expanded` reads false, focus stays on that element, and nothing calls `focus()` | menu suite | component |
 
 ### Refusal, signed in
 
@@ -152,7 +153,7 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | | LC12: from `everyone` every row is kept, `leftOut` is 0 and `pov` is `{ name: 'everyone', observer: null, cutoff: null, scored: null }`; from the owner's point of view (the default, `owner` and the owner's hex give one answer) the rows by authors the owner does not score are left out; `kept` and `leftOut` cover the whole list on every page; an admin's or a stranger's hex is refused `unknown-pov`, and `house` is refused `invalid-input` | same | integration |
 | | P13: every list-concepts request the page sends carries `pov=everyone`. The names read asks `limit=200` and no `counts`, or `counts=false`. The counts read asks `counts=true` and `limit=50`. Each read's first page carries no cursor, and each later page carries the cursor of the page before, until the cursor is null. No counts read goes out until the last names page answers. Over two names pages and two counts pages, all four rows show with their counts | page suite | component |
 | | P12 (cont.): no visible string shows an author's key or its first eight characters. A row the owner wrote and a row another author wrote, with the same counts, render the same tree once their names and tapestryKeys are swapped out. So no prop of a row, or of anything in it, carries the author, the address or `own` | page suite | component |
-| In name order from A to Z | LC5: the rows come by name without case, then the name as written compared by character code, then tapestryKey, with unnamed rows last, so APPLE, Apple and apple come in that order; `tapestryValue` outranks `name`; pages of 1 from everyone, pages of 2 from the owner and pages of 2 of the counts read, each joined, give the same order, each row once, and the last cursor is null | operations suite | integration |
+| In name order from A to Z | LC5: the rows come by name without case, then the name as written compared by character code, then tapestryKey, with unnamed rows last, a header whose name is the empty string among them with a null name (added at review round 1), so APPLE, Apple and apple come in that order; `tapestryValue` outranks `name`; pages of 1 from everyone, pages of 2 from the owner and pages of 2 of the counts read, each joined, give the same order, each row once, and the last cursor is null | operations suite | integration |
 | | LC6: exactly `limit` rows left gives `cursor` null | same | integration |
 | | LC7: a cursor from the names read is refused by the counts read, and the reverse; one from `owner` is refused for `everyone`; garbage, a `list-elements` cursor and a forged one naming another read are refused `invalid-cursor` | same | integration |
 | | LC8: `limit` 0 and 201 are refused `invalid-input` naming `limit`; 200 is answered | same | integration |
@@ -162,6 +163,7 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | | LC13: without `counts`, `counted` is false and no row carries `counts`; with `counts=true`, `counted` is true and every row's `counts` holds exactly `sets`, `properties`, `elements` and `leftOut`, each a whole number | same | integration |
 | | LC14: the Explorer's two calls (`?pov=everyone&limit=200` followed to the end, then `?counts=true&pov=everyone&limit=50` followed to the end) answer the same rows in the same order | same | integration |
 | | P14: counts that arrive over two pages in an order other than the names' reach the rows with the same tapestryKey; 1234 shows "1,234" and 0 shows "0" | page suite | component |
+| | P36 (added at review round 1): a concept with no name, last in the names answer, shows X84 alone in its name cell, and the counts answered for its tapestryKey, first in the counts answer, reach it | page suite | component |
 | | C1, C2: `countText` and `mergeCounts` as named above | lib suite | unit |
 | The figures on the owner's instance (92 rows; 32, 16, 55; 1, 1, 1) | Confirmed by hand at review on the owner's instance (ADR Consequences). No suite pins a figure from a live graph. | | manual |
 | Only the owner and admins read | LC2: the owner and an admin get 200 and the same body; the local caller gets 200; a visitor gets 401 and a stranger 403, judged by status | operations suite | integration |
@@ -176,8 +178,9 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | A count of nothing shows 0 | P14 (cont.) | page suite | component |
 | Counts that fail: "Not counted" under the strip X43 "the counts" with "Try again" | P18: a counts read that answers 500, or whose fetch rejects with a `TypeError`, fills every count cell with "Not counted" and shows "The Explorer could not read the counts." in a `role="alert"` strip with "Try again"; the strip stands before the table body's first row; the names stay; pressing it sends counts reads only (no names read, no role check), and the counts then show and the strip leaves | page suite | component |
 | | P19: a row the counts answer misses reads "Not counted" in its count cells, under the strip; the other rows show their counts | page suite | component |
+| | P37 (added at review round 1): the first counts page answers two rows and the later page is held: those two show their counts and the other rows hold a bar in each count cell, with no strip. The later page fails: the two keep their counts, the others read "Not counted", and the strip shows with "Try again". Pressing it sends counts reads only; while they read, the two keep their counts and the others hold a bar again, with no strip; then every row shows its counts and the strip leaves | page suite | component |
 | Each failure in the page, no alert in the top bar | P28: in every state the tests reach, no `role="alert"` element and no alert stub stands outside the main area, and no "Show details" shows | page suite | component |
-| A graph with no concept: L16 | P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them." | page suite | component |
+| A graph with no concept: L16 | P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them.", and sends no counts read (the last check added at review round 1) | page suite | component |
 | The page's structure in every state | P29: every state has exactly one main region and exactly one `h1`; the `h1` is "Whole graph" on the table, and the state's first line on X21, X212, X22, X26 and X29 | page suite | component |
 | Light and Dark | Browser run by hand, listed under "Manual checks" | | manual |
 
@@ -222,7 +225,7 @@ The seed is built by hand, as `elementsGraph.js` is, with ASCII names only. Its 
 | loop | sets loop-1, loop-2 and loop-3 in a loop under the superset; one element under loop-2 | 4 | 0 | 1 | 1, 0 |
 | empty; json twice (two json tag nodes) | a superset alone | 1 | 0 | 0 | 0, 0 |
 | one concept each by the owner, a peer scored 0.2, the low peer (0.01), a peer with no score, the admin (0.01) and no author | a superset alone | 1 | 0 | 0 | 0, 0 |
-| Apple, apple, APPLE; two named zebra with fixed keys; one named zzz with the `tapestryValue` Banana; two unnamed with fixed keys | a superset alone | 1 | 0 | 0 | 0, 0 |
+| Apple, apple, APPLE; two named zebra with fixed keys; one named zzz with the `tapestryValue` Banana; three unnamed with fixed keys, one of them named the empty string (added at review round 1) | a superset alone | 1 | 0 | 0 | 0, 0 |
 
 Every header with an author carries a signed record (the `NostrEvent` label, an id and `created_at`) but three: dog, made here with no event; the concept with no author, which records none; and ladder, a placeholder (the `NostrEvent` label with no id and no `created_at`). Each of the six concepts in the authors row has its superset by an author the owner's point of view judges the other way, so a read that judges a row by its superset's author fails. The owner's point of view keeps the owner's, the high peer's and the authorless concept, and leaves out the low peer's, the unscored peer's and the admin's, since an admin counts by score. Neither choice changes a count.
 
@@ -289,7 +292,7 @@ The suite reads every string from the words file and retypes none.
 
 The menu suites render `BrainstormUserMenu`, `AppearanceControl` and `Header` through the harness with a fake `document` and `window`, a stubbed `fetch` that refuses any address it does not know, and stubs for `react-router-dom`, the contexts, `SetupAlert` and `TopBarAlert`.
 
-- **M1** to **M4**, **U1** to **U5**, **A1**, **H1** As in the coverage map.
+- **M1** to **M4**, **U1** to **U6**, **A1**, **H1** As in the coverage map. U6 came at review round 1.
 - The glyph rule is one definition shared with the page suite: a string holds a glyph when it matches `/[\p{So}\p{Extended_Pictographic}]/u`, or holds one of the Appearance glyphs read from `AppearanceControl.jsx`. U1 still asks each of today's entries for a pictograph.
 - The suite's fake document keeps one node per place in the tree, attaches refs in `onCommit` and runs a callback ref's cleanup on detach, as React 19 does.
 
@@ -298,7 +301,7 @@ The menu suites render `BrainstormUserMenu`, `AppearanceControl` and `Header` th
 The page renders through the harness with the same fakes, the design system's three pieces stubbed, and an `AuthContext` the test can change mid-test with one stable object per value. The fetch stub answers by path, can hold an answer until the test releases it, and counts calls by path and query.
 
 - **P0** The harness: `useReducer(reducer, arg, init)` starts from `init(arg)`, and its dispatch is the same function across renders; `useId` gives the same id across renders; a component that leaves the tree runs its effect's cleanup once; `memo` and `forwardRef` render their inner component, and `forwardRef`'s render gets the ref apart from the props; `useSyncExternalStore` renders again on a change the store reports; `onCommit` sees each tree before that render's effects.
-- **P1** to **P35** As in the coverage map. No test takes the id P27: P26 covers the ADR's seam that a 401 or a sign-in start during a check sends no extra role check. P28, P29 and P31 run as checks inside each state's test, and once more on their own over a walk through every state.
+- **P1** to **P37** As in the coverage map. P36 and P37 came at review round 1. No test takes the id P27: P26 covers the ADR's seam that a 401 or a sign-in start during a check sends no extra role check. P28, P29 and P31 run as checks inside each state's test, and once more on their own over a walk through every state.
 
 ### `test/tapestry-explorer-wiring.test.js` (S)
 
@@ -314,12 +317,12 @@ The page renders through the harness with the same fakes, the design system's th
 
 - [x] Empty input: a graph with no concept (P20); a page of exactly `limit` rows (LC6).
 - [x] Concurrent calls: a check asked for while one runs (G4); a sign-in, a sign-out, a 401 and a 403 during a check (G9, G11, G12, P26); answers that arrive after the page left the owner's or admin's state are dropped (P33).
-- [x] The graph read unavailable: a names read or a counts read that fails, by status or by network, on the first page or a later one (P17, P18).
+- [x] The graph read unavailable: a names read or a counts read that fails, by status or by network, on the first page or a later one (P17, P18, P37).
 - [x] The role check unavailable: a 500, a network failure, a body that is not JSON (P2, G2).
 - [x] A header with no signed record, and a placeholder header, are rows (LC3).
 - [x] Concept handle not found: no story handle is read by key. A header with no superset and nodes with no tapestryKey are no rows (LC3).
 - [x] Loops and depth: a set loop, seven sets deep, 35 properties deep (LC10, LC16).
-- [x] Names: case ties, the same name twice, `tapestryValue` over `name`, no name (LC5).
+- [x] Names: case ties, the same name twice, `tapestryValue` over `name`, no name, an empty name (LC5, P36).
 - [ ] For a contrast or colour check in the browser: exempt elements, not containers (never an `a` or a `button`), and after a hover or click wait for transitions to finish before measuring. *(Ratified 2026-11-01, appearance-setting book close, reviews 4-R1/R2.)* Applies to the browser run below.
 
 ## Manual checks
@@ -391,3 +394,18 @@ Overall: 521 passed, 122 failed, 10 skipped across 31 suites
 ```
 
 Every failing test names the missing file, entry or line in its message. None fails on the harness: P0 passes, and the four suites that used the harness before pass unchanged.
+
+### Added at review round 1
+
+Review round 1 found five behaviours the build has and no test pins. The tests added for them pass on arrival, so each was checked by a scratch edit that takes out what it guards, run on 2026-12-09 through the gate engine with `curl` and `docker` stubbed. Each edit was undone and the file compared byte for byte.
+
+```
+U6   Esc moves focus back to the button from anywhere        fails U6
+P36  the name cell renders row.name alone, with no X84        fails P36
+P36  mergeCounts merges by each row's place in the answer   fails P13, P14, P19, P36, P37
+P37  a row without counts reads X40 while the read is pending fails P15, P37
+P37  a failed counts page clears the counts already merged    fails P37
+P20  the names read starts the counts read for an empty graph fails P20
+LC5  the page statement sorts an empty name as a name         fails LC5, LC6, LC7, LC9, LC11, LC12, LC14, LC17
+```
+
