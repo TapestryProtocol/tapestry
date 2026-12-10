@@ -27,7 +27,7 @@
  *   DC11 each capped list says so: properties-cut, schema-too-large, sets' and elements' more, a sample that isn't complete
  *   DC12 a ref that names nothing, or more than one concept, is refused with resolve.js's refusals
  *   DC13 a key that names no node, a change entry or a tag is unknown-concept; a set or superset is not-a-concept naming
- *        the concepts to ask for; another node is not-a-concept naming the reads for it
+ *        the concepts to ask for; another node is not-a-concept naming graph describe-node
  *   DC14 a pov, a missing or unknown input; a visitor 401, a stranger 403, an admin reads what the owner reads
  *   DC15 it changes nothing, records nothing and signs nothing
  *   DC16 the command answers what the route answers, with no sign-in
@@ -511,7 +511,7 @@ test('DC12 [AC2, Decision 2]: a ref that names nothing, or more than one concept
   assert(amb.candidates.every((x) => x.kind === 'concept'), 'each candidate is a concept');
 });
 
-test('DC13 [AC5, Decision 5]: a key that names no node, a change entry or a tag is unknown-concept; a set or superset is not-a-concept naming the concepts to ask for; another node, the reads for it', async () => {
+test('DC13 [AC5, Decision 5]: a key that names no node, a change entry or a tag is unknown-concept; a set or superset is not-a-concept naming the concepts to ask for; another node, graph describe-node', async () => {
   const { a, ctx } = await mainRun();
   for (const id of ['r-unknown-key', 'r-entry', 'r-tag']) {
     const b = refused(a.req(id), id, 404, 'unknown-concept', 'concept');
@@ -522,7 +522,7 @@ test('DC13 [AC5, Decision 5]: a key that names no node, a change entry or a tag 
   const sup = refused(a.req('r-superset'), 'r-superset', 409, 'not-a-concept', 'concept');
   assert(/is a superset/.test(sup.error) && sup.concepts.includes(ctx.c.android) && sup.error.includes(ctx.c.android), `android's superset: the refusal names android; got ${sup.error}`);
   const element = refused(a.req('r-element'), 'r-element', 409, 'not-a-concept', 'concept');
-  assert(/graph list-relationships/.test(element.error) && show(element.concepts) === show([]), `an element: the refusal names the reads for any node; got ${element.error}`);
+  assert(/graph describe-node/.test(element.error) && !/graph list-relationships/.test(element.error) && show(element.concepts) === show([]), `an element: the refusal names graph describe-node, the read for any other node; got ${element.error}`);
   const shelf = refused(a.req('r-shelf'), 'r-shelf', 409, 'not-a-concept', 'concept');
   assert(/is a set/.test(shelf.error) && /No concept's class thread reaches it/.test(shelf.error) && show(shelf.concepts) === show([]), `a set no concept reaches: refused, saying so, naming none; got ${shelf.error} ${show(shelf.concepts)}`);
 });

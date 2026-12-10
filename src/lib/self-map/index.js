@@ -566,6 +566,7 @@ module.exports = {
   evaluateSelfMap,
   categoryOfKind,
   mapGroups,
+  winnerOf,
   ownsTag,
   keptTags,
   buildSelfMapEvent,

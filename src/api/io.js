@@ -13,6 +13,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { dataPath } = require('../lib/instance-paths');
 const { exec } = require('child_process');
 const archiver = require('archiver');
 const { runCypher } = require('../lib/neo4j-driver');
@@ -54,7 +55,8 @@ async function findInStrfry(uuid) {
   return events[0] || null;
 }
 
-const EXPORTS_DIR = '/var/lib/brainstorm/exports';
+/** Where exports are written: <data folder>/exports, read each time (ADR graph-operations-first-slice/0068 Decision 3). */
+const exportsDir = () => dataPath('exports');
 
 // In-memory store for uploaded import temp files
 const importStore = new Map();
@@ -65,14 +67,14 @@ const importStore = new Map();
 async function handleListExports(req, res) {
   try {
     // Create directory if it doesn't exist
-    if (!fs.existsSync(EXPORTS_DIR)) {
-      fs.mkdirSync(EXPORTS_DIR, { recursive: true });
+    if (!fs.existsSync(exportsDir())) {
+      fs.mkdirSync(exportsDir(), { recursive: true });
     }
 
-    const files = fs.readdirSync(EXPORTS_DIR)
+    const files = fs.readdirSync(exportsDir())
       .filter(f => f.endsWith('.zip'))
       .map(name => {
-        const stat = fs.statSync(path.join(EXPORTS_DIR, name));
+        const stat = fs.statSync(path.join(exportsDir(), name));
         return {
           name,
           size: stat.size,
@@ -101,8 +103,8 @@ async function handleCreateExport(req, res) {
     }
 
     // Create exports directory if needed
-    if (!fs.existsSync(EXPORTS_DIR)) {
-      fs.mkdirSync(EXPORTS_DIR, { recursive: true });
+    if (!fs.existsSync(exportsDir())) {
+      fs.mkdirSync(exportsDir(), { recursive: true });
     }
 
     // Dedupe all UUIDs
@@ -197,7 +199,7 @@ async function handleCreateExport(req, res) {
     const now = new Date();
     const dateStr = now.toISOString().replace(/T/, '-').replace(/:/g, '').slice(0, 15);
     const zipName = `export-${entries.length}-words-${concepts.length}-concepts-${dateStr}.zip`;
-    const zipPath = path.join(EXPORTS_DIR, zipName);
+    const zipPath = path.join(exportsDir(), zipName);
 
     await new Promise((resolve, reject) => {
       const output = fs.createWriteStream(zipPath);
@@ -246,7 +248,7 @@ function handleDownloadExport(req, res) {
     const { filename } = req.params;
     // Sanitize filename to prevent directory traversal
     const safeName = path.basename(filename);
-    const filePath = path.join(EXPORTS_DIR, safeName);
+    const filePath = path.join(exportsDir(), safeName);
 
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ success: false, error: 'File not found' });

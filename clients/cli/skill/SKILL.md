@@ -54,7 +54,7 @@ Run `tapestry use <url>` once to set a default instance, like `https://tapestry.
 ## Start here, every time
 
 1. `tapestry whoami` says who your key is on this instance: `owner`, `admin` or `neither`. If it says `neither` (exit 1), stop, and ask the owner to make your npub an admin. If it says `local`, you reached the instance's own port on its own machine, which it trusts without a sign-in and so can't tell who you are: use its public address instead, so your changes are known to be yours.
-2. `tapestry lifecycle status` gives the instance's state: its last backup, its firmware, the migrations applied and its cache. Read it before you change anything.
+2. `tapestry lifecycle status` gives the instance's state: its last backup, its firmware, the migrations applied and its cache. Read it before you change anything. When its firmware part says `installed: 'all'`, the firmware is installed, by either install. Its note's first sentence says whether anything is left to do: it names both versions when the installed one isn't the one the instance carries.
 3. `tapestry`, or `tapestry help`, lists every operation you may call here, by group, with a one-line summary of each.
 
 `tapestry login` signs in afresh. You rarely need it: the CLI signs in by itself when it must, and keeps the sign-in for about 30 days. `tapestry logout` ends the sign-in on the instance and forgets it.

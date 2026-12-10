@@ -9,7 +9,8 @@
  *   S1  the nodes read: Lucene's hits on graph_search_text, each hit on a tag mapped to its node, filtered by kind and
  *       concept, scored by the sum of their texts' scores, judged by the point of view (reads.js's C2), the BOUND + 1
  *       best by score, each with its json and description tags
- *   S2  the page's concepts: the headers whose class threads reach each node on the page
+ *   S2  the page's concepts: the headers whose class threads reach each node on the page (_walk.js's conceptsOf, which
+ *       graph describe-node reads too; ADR graph-operations-first-slice/0066 Decision 4)
  *   S3  how many json tags hold an LMDB reference, whose fields the index can't read
  * The check, the passage and the order are _search.js's (Decisions 3, 5 and 6). It stores nothing: each page reads S1
  * again, and the point of view filters inside S1's own query (CLAUDE.md, principles 1–3).
@@ -21,6 +22,7 @@ const { refusal } = require('../../refusal');
 const { kindOf } = require('../../resolve');
 const X = require('./_search');
 const { KEY_PATTERN } = require('./_nodes');
+const { types, conceptsOf } = require('./_walk');
 const { INDEX_NAME, indexState } = require('../../../lib/graph-search-index');
 
 const READ = 'graph search';
@@ -28,12 +30,6 @@ const READ = 'graph search';
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A concept that names no node of the graph (a change entry is not one); the refusal names concept' });
 const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept that isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); the refusal names concept and says what the node is" });
 const SEARCH_NOT_READY = Object.freeze({ code: 'search-not-ready', status: 409, when: `The full-text index ${INDEX_NAME} isn't there, or isn't online yet; the refusal says which and how far it has filled. The control panel makes it when it starts, and it fills by itself` });
-
-/** The class thread's relationship types, as firmware names them (as list-elements takes them). */
-function types() {
-  const { relAlias } = require('../../../api/normalize/firmware');
-  return { INIT: relAlias('CLASS_THREAD_INITIATION'), PROP: relAlias('CLASS_THREAD_PROPAGATION'), TERM: relAlias('CLASS_THREAD_TERMINATION') };
-}
 
 /** S1, from fixed texts: the kind's test, and the class thread's walk when a concept is given. Nothing else comes from input. */
 function nodesRead(kind, T) {
@@ -55,28 +51,6 @@ function nodesRead(kind, T) {
      OPTIONAL MATCH (n)-[:HAS_TAG]->(d:NostrEventTag {type: 'description'})
      RETURN ${R.nodeColumns('n')}, n:ConceptHeader OR n:ListHeader AS isHeader, n:Superset AS isSuperset, n:Set AS isSet,
             head(collect(j.value)) AS json, head(collect(d.value)) AS description, score, counts`;
-}
-
-/** S2: the headers whose class threads reach each of `keys`, with each header's name → Map(key → [{ tapestryKey, name }]). */
-async function conceptsOf(read, keys, T) {
-  const out = new Map();
-  if (!keys.length) return out;
-  const rows = await read(
-    `MATCH (e:TapestryNode) WHERE e.tapestryKey IN $keys AND NOT e:GraphChange
-     MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
-     WHERE h:ConceptHeader OR h:ListHeader
-     RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name`,
-    { keys },
-  );
-  for (const r of rows) {
-    if (typeof r.key !== 'string' || typeof r.concept !== 'string') continue;
-    if (!out.has(r.key)) out.set(r.key, []);
-    const list = out.get(r.key);
-    if (!list.some((c) => c.tapestryKey === r.concept)) list.push({ tapestryKey: r.concept, name: typeof r.name === 'string' && r.name ? r.name : null });
-  }
-  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-  for (const list of out.values()) list.sort((a, b) => ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.tapestryKey, b.tapestryKey));
-  return out;
 }
 
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
@@ -147,7 +121,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'A page of the matches, best first, what was searched for and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last)',
+    description: 'A page of the matches (`matches`), best first, what was searched for (`words`) and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['q', 'words', 'kind', 'concept', 'pov', 'kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'],

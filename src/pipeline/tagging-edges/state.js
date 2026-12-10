@@ -18,15 +18,15 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { RUN_ID_RE, heldLines } = require('../../lib/tagging-edges/sweep');
+const { dataPath } = require('../../lib/instance-paths');
 
-const DEFAULT_STATE_DIR = '/var/lib/brainstorm/tagging-edges';
 const REPORT_VERSION = 1;
 const PREVIOUS_CAP = 9;
 const KEEP_HELD = 5;
 const KEEP_CLAIMED = 20;
 
 function stateDir() {
-  return process.env.TAGGING_EDGES_STATE_DIR || DEFAULT_STATE_DIR;
+  return process.env.TAGGING_EDGES_STATE_DIR || dataPath('tagging-edges');
 }
 
 /** Make `dir` if it is missing, and fsync its parent so the new entry survives a power loss. */
@@ -333,7 +333,6 @@ function lockHeld(fd, { file, readFile } = {}) {
 }
 
 module.exports = {
-  DEFAULT_STATE_DIR,
   REPORT_VERSION,
   PREVIOUS_CAP,
   stateDir,

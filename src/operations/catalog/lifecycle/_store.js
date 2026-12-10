@@ -3,7 +3,7 @@
  * The store of backups — ADR graph-operations-foundation/0002 Decisions 2, 3, 7 and 11. A helper of the lifecycle
  * operations, not a declaration (its name starts with `_`, so the loader leaves it alone).
  *
- *   <TAPESTRY_BACKUPS_DIR, default /var/lib/brainstorm/backups>/
+ *   <TAPESTRY_BACKUPS_DIR, default <data folder>/backups, /var/lib/brainstorm/backups in the container>/
  *     <id>/            one backup: manifest.json (written last), neo4j.dump, admins.json, identity/…, received.json
  *     .lock            one backup, restore or upload at a time
  *     .runs/<runId>.json, .runs/<runId>.log   each job's request, result and log
@@ -18,8 +18,8 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const Ajv = require('ajv');
+const { dataPath } = require('../../../lib/instance-paths');
 
-const DEFAULT_DIR = '/var/lib/brainstorm/backups';
 const ID_PATTERN = '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$';
 const ID_RE = new RegExp(ID_PATTERN);
 /** A backup's files, in the order a downloaded archive carries them (Decision 9). */
@@ -58,7 +58,7 @@ function membersOf(manifest) {
 }
 const WRITERS = Object.freeze(['stream-consumer', 'tagging-edges-realtime']);
 
-function backupsDir() { return process.env.TAPESTRY_BACKUPS_DIR || DEFAULT_DIR; }
+function backupsDir() { return process.env.TAPESTRY_BACKUPS_DIR || dataPath('backups'); }
 /** The backups folder, made if need be, mode 0700. */
 function ensureDir() {
   const dir = backupsDir();
@@ -422,7 +422,7 @@ function lastMigrateRun(name) {
 }
 
 module.exports = {
-  DEFAULT_DIR, ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, STORE_MEMBER, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
+  ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, STORE_MEMBER, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
   backupsDir, ensureDir, runsDir, runFile, runLog, newId, isId, folderOf, writeJson, readJson, hashFile,
   manifestProblem, readManifest, ids, summaryOf, listBackups, latest, count, heldIds,
   lockPath, startTimeOf, pidAlive, inspectLock, acquireLock, updateLock, addHolder, releaseLock, busyMessage, recoverIfStale,

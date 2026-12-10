@@ -4,19 +4,21 @@
  */
 
 const fs = require('fs');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const { config } = require('../../lib/config');
+const { confPath } = require('../lib/instance-paths');
 
 /**
  * Get configuration values from /etc/brainstorm.conf (or the file BRAINSTORM_CONF_PATH names, the same shape as
- * TAPESTRY_SETTINGS_PATH; ADR security-auth-exposure/0005 Decision 5)
+ * TAPESTRY_SETTINGS_PATH; ADR security-auth-exposure/0005 Decision 5). A key written with an empty quoted value,
+ * KEY="" or KEY='', answers defaultValue, as an absent key does (ADR graph-operations-first-slice/0068 Decision 8).
  * @param {string} varName - Name of the configuration variable
  * @param {*} defaultValue - Default value to return if variable is not found
  * @returns {string} Value of the configuration variable or default value
  */
 function getConfigFromFile(varName, defaultValue = null) {
     try {
-        const confFile = process.env.BRAINSTORM_CONF_PATH || '/etc/brainstorm.conf';
+        const confFile = confPath();
         if (fs.existsSync(confFile)) {
             // Read the file content directly
             const fileContent = fs.readFileSync(confFile, 'utf8');
@@ -29,9 +31,15 @@ function getConfigFromFile(varName, defaultValue = null) {
             
             // Log the key's name and how it was resolved, never its value: these include
             // NEO4J_PASSWORD, SESSION_SECRET and relay keys (ngit issue c549202b).
-            if (match && match[1]) {
-                console.log(`Found ${varName} (quoted)`);
-                return match[1];
+            if (match) {
+                if (match[1]) {
+                    console.log(`Found ${varName} (quoted)`);
+                    return match[1];
+                }
+                // KEY="" or KEY='': unset, as bash reads it under ${KEY:-default}. Not the unquoted match below, which
+                // would answer the two quote characters (ADR graph-operations-first-slice/0068 Decision 8).
+                console.log(`Found ${varName} (quoted, empty): using the default`);
+                return defaultValue;
             }
             
             // If not found with quotes, try without quotes
@@ -46,11 +54,10 @@ function getConfigFromFile(varName, defaultValue = null) {
             // If not found with regex, try the source command as fallback
             try {
                 console.log(`Trying source command for ${varName}`);
-                const result = execSync(`source ${confFile} && echo $${varName}`, {
-                    // `source` is a bash builtin; execSync defaults to /bin/sh,
-                    // which is dash on Debian/Ubuntu and fails with
-                    // "source: not found". Match the other call sites and use bash.
-                    shell: '/bin/bash',
+                // `source` is a bash builtin, so bash runs it (/bin/sh is dash on Debian/Ubuntu,
+                // which has no `source`). The conf's path goes to bash as an argument, $1, and is
+                // quoted there, so a path holding a space or a shell character reads as one file.
+                const result = execFileSync('/bin/bash', ['-c', `source "$1" && echo $${varName}`, 'bash', confFile], {
                     // Keep bash's stderr out of the log: on a line it can't parse, bash prints
                     // that line, value and all (security-auth-exposure #10).
                     stdio: ['ignore', 'pipe', 'ignore']

@@ -29,7 +29,7 @@ module.exports = {
     cursor: { schema: { type: 'string', minLength: 1 }, description: 'The cursor the last page answered, for the next page' },
   },
   result: {
-    description: 'A page of change entries, newest first, and the cursor for the next page (null on the last)',
+    description: 'A page of change entries (`entries`), newest first, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['entries', 'cursor'],

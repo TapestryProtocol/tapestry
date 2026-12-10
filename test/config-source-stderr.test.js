@@ -41,14 +41,19 @@ function balanced(src, open, openCh = '(', closeCh = ')') {
   throw new Error(`unbalanced ${openCh}${closeCh} from offset ${open}`);
 }
 
-// Every execSync(...) call whose text sources the config file, each with the catch block that follows it.
+// Every execSync(...) or execFileSync(...) call whose text sources the config file, each with the catch block that
+// follows it. (src/utils/config.js and lib/config.js pass the conf's path to bash as an argument through
+// execFileSync since story graph-operations-first-slice #68.)
 function sourceCalls(src) {
   const calls = [];
   let at = 0;
+  const EXEC = /\bexec(?:File)?Sync\(/g;
   for (;;) {
-    const i = src.indexOf('execSync(', at);
-    if (i === -1) break;
-    const call = balanced(src, i + 'execSync'.length);
+    EXEC.lastIndex = at;
+    const e = EXEC.exec(src);
+    if (!e) break;
+    const i = e.index;
+    const call = balanced(src, i + e[0].length - 1);
     at = call.end;
     if (!/\bsource\b/.test(call.text)) continue;
     const c = /catch\s*\(\s*(\w+)\s*\)\s*\{/g;
@@ -112,7 +117,7 @@ test('AC-2/AC-3 every reader: each source call keeps bash stderr out, and its ca
   for (const rel of READERS) {
     const src = fs.readFileSync(path.join(REPO, rel), 'utf8');
     const calls = sourceCalls(src);
-    if (calls.length !== 1) { offenders.push(`${rel}: expected 1 execSync call that sources the config, found ${calls.length}`); continue; }
+    if (calls.length !== 1) { offenders.push(`${rel}: expected 1 execSync or execFileSync call that sources the config, found ${calls.length}`); continue; }
     const { call, errName, catchBody } = calls[0];
     if (!STDERR_IGNORED.test(call)) offenders.push(`${rel}: the source call doesn't pass stdio: ['ignore', 'pipe', 'ignore']`);
     // The error variable itself, not a property named like it (`console.error` when the variable is `error`).

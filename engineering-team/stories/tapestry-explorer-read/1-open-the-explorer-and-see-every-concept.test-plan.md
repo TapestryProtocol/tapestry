@@ -243,6 +243,8 @@ No rows: bare (no superset), not-a-superset (its class thread starts at a node l
 
 **Existing suites re-aimed in this commit.** The catalog's count goes from 67 to 68 and its graph reads from 11 to 12, so these pins move with it, as story 57's tests commit did: `test/operations/graph/declare-shared.test.js`, `enumerate.test.js`, `mark-field.test.js`, `list-misfits.test.js` (also "Graph reads (12)") and `test/operations/rules/check-brain.test.js`. Each comment trail gains a line naming this story.
 
+*Note, 2026-12-09, at the merge of staging before the PR:* staging's story test-suite-hermeticity #5 takes every count from the catalog's own rows. So LC20 now checks "At a glance" with `countedProblems(catalog, 'Graph reads', ['list-concepts'])` from `test/helpers/operationsCatalog.js`, and states no count. The five suites above take staging's form. The catalog's heading counts 74 operations, staging's 73 and list-concepts.
+
 ### `test/operations/graph/list-concepts-agent-through-cli.test.js` (LA)
 
 - **LA1** An agent's run of the command against an external server, as `list-elements-agent-through-cli.test.js` runs its own: the command answers the rows and counts the route answers, and a refusal exits 1.

@@ -56,13 +56,12 @@ const WORDS = {
 const ASSISTANT_ENTRIES = OFFERED_TAGGINGS.filter((e) => e.signer === 'assistant');
 const ASSISTANT_KEYS = new Set(ASSISTANT_ENTRIES.map((e) => e.key));
 
-// nostr-tools, lazily and resiliently: the absolute path resolves inside the container, the bare require everywhere
-// else (the stack-free runner installs node_modules at the repo root). Mirrors src/api/strfry/commands/publishEvent.js.
+// nostr-tools, lazily, by name (ADR graph-operations-first-slice/0068 Decision 1): node finds the install's copy in the
+// container and the checkout's anywhere else. Mirrors src/api/strfry/commands/publishEvent.js.
 let _nt = null;
 function getNostrTools() {
   if (!_nt) {
-    try { _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools'); }
-    catch { _nt = require('nostr-tools'); }
+    _nt = require('nostr-tools');
   }
   return _nt;
 }

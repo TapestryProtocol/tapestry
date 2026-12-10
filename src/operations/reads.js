@@ -269,7 +269,7 @@ module.exports = {
   INVALID_CURSOR, UNKNOWN_POV,
   NODE, POV, RELATIONSHIP,
   scopeOf, encodeCursor, decodeCursor, pageOf,
-  resolvePov, trust, trustParams, ownKeys,
+  resolvePov, trust, trustParams, ownKeys, ownerKey,
   nodeColumns, nodeOf,
   relationshipColumns, relationshipOf,
 };

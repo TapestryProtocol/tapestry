@@ -44,7 +44,7 @@ const count = (n) => Number(n).toLocaleString('en-US');
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: "A concept given as a tapestryKey that names no node of this graph, or names a change entry or an event's tag node" });
-const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept given as a tapestryKey that names a node which isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal names the concepts whose class thread reaches it, to ask for instead" });
+const NOT_A_CONCEPT = Object.freeze({ code: 'not-a-concept', status: 409, when: "A concept given as a tapestryKey that names a node which isn't a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in); for a set or a superset, the refusal names the concepts whose class thread reaches it, to ask for instead; for any other node, graph describe-node" });
 
 /** The reports, each { code, message } in the answer's problems: what is wrong with the concept, which a describe still answers. */
 const PROBLEMS = Object.freeze({
@@ -98,7 +98,7 @@ module.exports = {
   summary: "A concept's definition in one answer: its schema, properties, sets and elements, and which fields its elements use",
   description: [
     "Describes one concept (`concept`): its tapestryKey, or a ref graph resolve reads (a name, a slug or an address). A name two concepts share is refused ambiguous-ref with the candidates; pass the tapestryKey of the one meant. Nothing guesses.",
-    `The answer holds: the concept (its names, slug, key, description and core nodes), whose it is and whether it is firmware's; its JSON schema, as the schema check reads it; its properties, up to ${count(MAX_PROPERTIES)} in path order, each with its type, whether it is required, its mark and where its values come from; whether the property tree is in line with the schema; its superset, the sets directly under it (${MAX_SETS} listed, by tapestryKey, each with its own element count) and the supersets and sets it is directly under (${MAX_UNDER} listed); its elements, counted exactly across the whole class thread from the point of view, with the first ${MAX_FIRST}; and fieldsUsed: which fields the first ${SAMPLE} elements by tapestryKey hold under the concept's key, against what the schema declares, and which other sections they carry.`,
+    `The answer holds: the concept (its names, slug, key, description and core nodes), whose it is and whether it is firmware's; its JSON schema, as the schema check reads it; its properties, up to ${count(MAX_PROPERTIES)} in path order, each with its type, whether it is required, its mark and where its values come from; whether the property tree is in line with the schema; its superset, the sets directly under it (${MAX_SETS} listed, by tapestryKey, each with its own element count in \`links\`) and the supersets and sets it is directly under (${MAX_UNDER} listed); its elements, counted exactly across the whole class thread from the point of view, with the first ${MAX_FIRST}; and fieldsUsed: which fields the first ${SAMPLE} elements by tapestryKey hold under the concept's key, against what the schema declares, and which other sections they carry.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`), as graph list-elements reads one. The point of view decides which elements count; the concept, its sets and its properties are answered whoever wrote them.",
     `A broken concept is still described: what is wrong comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
     'graph list-elements pages every element; graph walk goes further down the sets; graph list-misfits judges each element against the schema.',
@@ -108,7 +108,7 @@ module.exports = {
     pov: R.POV_INPUT,
   },
   result: {
-    description: 'The concept, its schema, properties, sets, elements and the fields its elements use, with what is wrong with it in problems',
+    description: 'The concept, its schema, properties (`properties`), sets, elements and the fields its elements use, with what is wrong with it in `problems`',
     schema: {
       type: 'object',
       required: ['concept', 'author', 'own', 'firmware', 'pov', 'schema', 'properties', 'treeInLine', 'superset', 'sets', 'under', 'elements', 'fieldsUsed', 'problems'],
@@ -263,7 +263,7 @@ async function requireHeader(read, key, D) {
       : " No concept's class thread reaches it.";
     throw refusal(NOT_A_CONCEPT.code, `${what} is a ${kind}, not a concept header: graph describe-concept describes a concept.${which}`, { input: 'concept', concepts: keys });
   }
-  throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept. graph list-relationships and graph history read any other node.`, { input: 'concept', concepts: [] });
+  throw refusal(NOT_A_CONCEPT.code, `${what} is not a concept header (a node labelled ConceptHeader, or ListHeader for one the nostr import brought in): graph describe-concept describes a concept, and graph describe-node any other node.`, { input: 'concept', concepts: [] });
 }
 
 // ── the answer ──

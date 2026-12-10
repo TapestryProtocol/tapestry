@@ -47,7 +47,7 @@
  *   LC18 the command answers what the route answers, a refusal included
  *   LC19 one source for the walks: _walk.js's countElements, _conceptParts.js's setsWalk, propertiesWalk and countParts;
  *        no relationship type and no 64-character hex written into either file's code
- *   LC20 the docs: reads.js's C1, the catalog's Paging bullet, its §1 row and "At a glance" (68, Graph reads 12), and
+ *   LC20 the docs: reads.js's C1, the catalog's Paging bullet, its §1 row and "At a glance" (its counts agree with the rows), and
  *        the declaration's description naming describe-concept
  *
  * EXPECTED NOW: every test fails, and none is a guard. LC1 to LC19 fail at their first step, which checks that
@@ -64,6 +64,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const { writeState } = require('../../helpers/graphFake');
 const CL = require('../../helpers/conceptListGraph');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, OWNER, ADMIN, STRANGER, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph list-concepts');
@@ -731,7 +732,7 @@ test('LC19: one source for the walks: list-concepts.js takes countElements from 
   }
 });
 
-test('LC20: the docs: reads.js\'s C1 and the catalog\'s Paging bullet name the third exception; the catalog\'s §1 row, "At a glance" at 68 operations and Graph reads (12); the description names describe-concept', () => {
+test('LC20: the docs: reads.js\'s C1 and the catalog\'s Paging bullet name the third exception; the catalog\'s §1 row, and "At a glance" lists list-concepts among the graph reads with counts that agree; the description names describe-concept', () => {
   const readsText = fs.readFileSync(READS, 'utf8');
   const c1 = readsText.slice(readsText.indexOf(' * C1.'), readsText.indexOf(' * C2.'));
   assert(/list-concepts/.test(c1) && /Amendment 6/.test(c1), `reads.js's C1 paragraph names list-concepts and Amendment 6 (${ADR} Implementation notes; ADR 0011 Amendment 6); got ${show(c1.slice(0, 300))}`);
@@ -745,10 +746,9 @@ test('LC20: the docs: reads.js\'s C1 and the catalog\'s Paging bullet name the t
     assert(row.includes(w), `the catalog's §1 has a list-concepts row naming ${w} (plan LC20); got ${show(row.slice(0, 400))}`);
   }
   assert(row.includes('Built: `GET /api/tapestry/graph/list-concepts`'), `its row says Built: \`GET ${ROUTE}\`; got ${show(row.slice(-300))}`);
-  assert(/At a glance \(68 operations\)/.test(catalog), `"At a glance" counts 68 operations; got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}`);
-  const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
-  const readsLine = glance.split('\n').find((l) => /Graph reads/.test(l)) || '';
-  assert(/Graph reads \(12\)/.test(readsLine) && /\blist-concepts\b/.test(readsLine), `"At a glance" counts 12 graph reads, list-concepts among them; got ${show(readsLine)}`);
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5).
+  const counted = OC.countedProblems(catalog, 'Graph reads', ['list-concepts']);
+  assert(counted.length === 0, `"At a glance" counts list-concepts among the graph reads; ${counted.join('; ')}`);
   needDecl();
   const x = declared();
   assert(/describe-concept/.test(String(x.description)), `the declaration's description names describe-concept, since the two count properties differently (${ADR} Decision 1); got ${show(String(x.description).slice(0, 300))}`);

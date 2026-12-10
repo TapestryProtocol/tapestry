@@ -11,13 +11,16 @@
  * parallel relationships apart and stays inside the cursor. A relationship from the node to itself is answered once:
  * as out, unless only in is asked for. With no type, relationships to tag nodes (NostrEventTag) are left out and counted
  * as tagsLeftOut; with one, they are listed. A type reaches Cypher's text only after TYPE_PATTERN, in backticks (ADR
- * graph-operations-foundation/0004 Decision 6); nothing else from input does.
+ * graph-operations-foundation/0004 Decision 6); nothing else from input does. The two statements, S2 and S3, are
+ * _relationships.js's, which graph describe-node reads its first page each way with (ADR
+ * graph-operations-first-slice/0066 Decision 5).
  */
 
 const graph = require('../../graph');
 const R = require('../../reads');
 const { refusal } = require('../../refusal');
 const { KEY_PATTERN, TYPE_PATTERN, keyInput } = require('./_nodes');
+const { countStatement, pageStatement } = require('./_relationships');
 
 const READ = 'graph list-relationships';
 const KEY = new RegExp(KEY_PATTERN);
@@ -25,20 +28,6 @@ const TYPE = new RegExp(TYPE_PATTERN);
 const DIRECTIONS = ['out', 'in', 'both'];
 
 const UNKNOWN_NODE = Object.freeze({ code: 'unknown-node', status: 404, when: 'A node that names no node of the graph (a change entry is not one); the refusal names node' });
-
-/** The opening MATCH for one direction, with the type in backticks when one is given. Nothing else comes from input. */
-function patternOf(direction, type) {
-  if (type !== null && !TYPE.test(type)) throw new Error(`graph list-relationships: ${JSON.stringify(type)} is not a relationship type`);
-  const rel = type === null ? '[r]' : `[r:\`${type}\`]`;
-  return direction === 'out'
-    ? `MATCH (x:TapestryNode {tapestryKey: $key})-${rel}->(m)`
-    : `MATCH (x:TapestryNode {tapestryKey: $key})<-${rel}-(m)`;
-}
-
-// F: the node at the other end is keyed, and not a change entry. $loops is false only for the incoming statement under
-// both, which leaves out the node's relationships to itself: the outgoing statement has answered them.
-const FILTER = `WHERE NOT m:GraphChange AND m.tapestryKey IS NOT NULL AND m.tapestryKey <> '{}'
-       AND ($loops OR m.tapestryKey <> $key)`;
 
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
@@ -64,7 +53,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'The node, a page of its relationships, what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
+    description: 'The node, a page of its relationships (`relationships`), what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['node', 'type', 'direction', 'pov', 'kept', 'leftOut', 'tagsLeftOut', 'relationships', 'cursor'],
@@ -121,13 +110,7 @@ module.exports = {
     let tagsLeftOut = 0;
     for (const d of dirs) {
       const counted = await read(
-        `${patternOf(d, type)}
-       ${FILTER}
-       WITH r, m, (NOT $tags AND m:NostrEventTag) AS hidden
-       ${R.trust('m', ['r', 'hidden'])}
-       RETURN count(CASE WHEN hidden THEN 1 END) AS tags,
-              count(CASE WHEN NOT hidden THEN 1 END) AS seen,
-              count(CASE WHEN counts AND NOT hidden THEN 1 END) AS kept`,
+        countStatement(d, type),
         { key, loops: loopsFor(d), tags, ...trustParams },
       );
       if (counted.length) {
@@ -145,17 +128,7 @@ module.exports = {
       const d = dirs[i];
       const from = after && after[0] === d ? after : null;
       const got = await read(
-        `${patternOf(d, type)}
-       ${FILTER}
-         AND ($tags OR NOT m:NostrEventTag)
-         AND ($afterType IS NULL OR type(r) > $afterType
-              OR (type(r) = $afterType AND (m.tapestryKey > $afterKey
-                  OR (m.tapestryKey = $afterKey AND elementId(r) > $afterRid))))
-       ${R.trust('m', ['r'])}
-       WHERE counts
-       RETURN ${R.relationshipColumns('r', 'm')}
-       ORDER BY type, tapestryKey, rid
-       LIMIT ${wanted - rows.length}`,
+        pageStatement(d, type, wanted - rows.length),
         {
           key, loops: loopsFor(d), tags, ...trustParams,
           afterType: from ? from[1] : null, afterKey: from ? from[2] : null, afterRid: from ? from[3] : null,

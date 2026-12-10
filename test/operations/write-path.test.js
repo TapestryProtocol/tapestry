@@ -11,7 +11,8 @@
  *   W1  a read that declares apply, and a write that declares both run and apply, are left out; a lifecycle write
  *       with run still loads; and every write in the shipped catalog's graph group declares apply and no run (ADR
  *       0004 Amendment 2: the gate, not the loader, holds that rule, since other suites' fixture catalogs keep
- *       graph writes with run)
+ *       graph writes with run), but for graph adopt, the one named exception, which declares run and no apply (ADR
+ *       dlist-watchlist/0004 Amendment 2)
  *   W2  an apply write with no repeatKey, an empty one, one naming an input it doesn't declare, a guard naming a rule
  *       there isn't, or a result that doesn't declare `change`, is left out
  *   W3  a write through the path lists its guards and repeatKey, its refusals include its guard's, and /docs says both
@@ -206,8 +207,15 @@ test('W1: a read with apply, and a write with run and apply, are left out; every
   assert(!graphProblems.length, `the shipped catalog's graph group loads with no problems; got ${show(graphProblems)}`);
   const names = writes.map((w) => w.name).sort();
   for (const n of ['add-relationship', 'remove-relationship']) assert(names.includes(n), `the shipped catalog declares graph ${n} as a write; its graph writes: ${show(names)}`);
-  const runs = writes.filter((w) => !w.apply || w.run);
-  assert(!runs.length, `every graph write in the shipped catalog declares apply and no run (ADR 0004 Amendment 2); these don't: ${show(runs)}`);
+  // The one named exception (owner's ruling, 2026-12-09; ADR dlist-watchlist/0004 Amendment 2): graph adopt declares run
+  // and no apply, since it writes one transaction per item, each through the write path with its own guards and entry.
+  const RUN_EXCEPTIONS = ['adopt'];
+  const runs = writes.filter((w) => !RUN_EXCEPTIONS.includes(w.name) && (!w.apply || w.run));
+  assert(!runs.length, `every graph write in the shipped catalog but ${RUN_EXCEPTIONS.join(', ')} declares apply and no run (ADR 0004 Amendment 2); these don't: ${show(runs)}`);
+  for (const n of RUN_EXCEPTIONS) {
+    const w = writes.find((x) => x.name === n);
+    assert(w && w.run && !w.apply, `graph ${n}, the named exception, declares run and no apply (ADR dlist-watchlist/0004 Amendment 2); got ${show(w || null)}`);
+  }
 });
 
 test('W2: an apply write with no repeatKey, an empty one, a stray one, an unknown guard, or no `change` in its result is left out', () => {

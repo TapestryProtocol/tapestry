@@ -6,14 +6,16 @@
  */
 const { exec } = require('child_process');
 const fs = require('fs');
+const { dataPath, routerConfigPath } = require('../../lib/instance-paths');
 
-const ROUTER_STATE_PATH = '/var/lib/brainstorm/router-state.json';
-const ROUTER_CONFIG_PATH = '/etc/strfry-router-tapestry.config';
+// Read when used (ADR graph-operations-first-slice/0068 Decision 5).
+const routerStatePath = () => dataPath('router-state.json');
 
 function loadState() {
   try {
-    if (fs.existsSync(ROUTER_STATE_PATH)) {
-      return JSON.parse(fs.readFileSync(ROUTER_STATE_PATH, 'utf8'));
+    const file = routerStatePath();
+    if (fs.existsSync(file)) {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
     }
   } catch (e) {
     console.warn('[router-status] Failed to load state:', e.message);
@@ -60,8 +62,8 @@ async function handleRouterStatus(req, res) {
       success: true,
       router: {
         process: processStatus,
-        configPath: ROUTER_CONFIG_PATH,
-        statePath: ROUTER_STATE_PATH,
+        configPath: routerConfigPath(),
+        statePath: routerStatePath(),
         streams,
       },
     });

@@ -130,6 +130,7 @@ const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/graphFake');
 const E = require('../../helpers/cypherEngine');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, assert, show, TA, HANDLE } = S;
 const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
@@ -726,15 +727,22 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   assert(show(Object.keys(d.inputs).sort()) === show(['cursor', 'limit', 'rules', 'scope']), `its inputs; got ${show(Object.keys(d.inputs))}`);
   assert(show(d.refusals.map((r) => r.code).sort()) === show(['invalid-cursor', 'unknown-node', 'unknown-rule']), `its refusals; got ${show(d.refusals.map((r) => r.code))}`);
   const text = d.description;
-  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', 'tapestry-link-names-a-node', 'dead-link', 'thirteen']) assert(text.includes(w), `the description says ${w}`);
+  for (const w of ['firmware', 'reports', 'changes nothing', 'not-built', 'cannot-run', 'not-asked', 'R0', 'R2', 'R8', 'rules check', 'already share', 'json-unreadable', 'not-declared', 'db.relationshipTypes', 'TAGS', 'R1', 'no-concept', 'only-word', 'person-node', 'placeholder', 'trust-pipeline-node', 'no-key', 'word', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'rules repair', 'no-json', 'unreadable-json', 'tapestry:<tapestryKey>', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', 'tapestry-link-names-a-node', 'dead-link', 'thirteen', '`node` is null on the violations of R0, R2 and R8', 'The three kept entries count in `notJudged` `key-shared` as R3, R4, R5, R6, R7 and R9 do, once a check and a node once however many ways it is reached, judging neither node']) assert(text.includes(w), `the description says ${w}`);
+  // Each rule a fresh install breaks nowhere says so in its own paragraph (story graph-operations-first-slice #67).
+  for (const id of ['R4', 'R7', 'R9']) {
+    const own = text.split('\n\n').find((p) => p.startsWith(`${id}, `)) || '';
+    assert(own.includes('A fresh install of firmware v1.0.0 breaks none of R4, R7 and R9.'), `${id}'s paragraph says a fresh install breaks none of R4, R7 and R9; got ${show(own)}`);
+  }
   const props = d.result.schema.properties;
   for (const p of ['scope', 'rules', 'judged', 'found', 'notJudged', 'notRun', 'complete', 'violations', 'stopped', 'cursor']) assert(props[p], `the result has ${p}`);
   assert(show(props.notRun.items.required) === show(['id', 'name', 'why']), `notRun's items are { id, name, why }; got ${show(props.notRun.items.required)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
   for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
-  // 68 since story tapestry-explorer-read #1 added graph list-concepts (ADR tapestry-explorer-read/0001).
-  assert(/At a glance \(68 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 68, and 4 rules operations');
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5): the Rules bullet
+  // lists exactly §4's rows, check-brain among them, and every count "At a glance" states matches the rows.
+  const counted = OC.countedProblems(catalog, 'Rules', ['list-rules', 'check', 'check-brain', 'repair']);
+  assert(counted.length === 0, `"At a glance" counts the four rules operations, check-brain among them; ${counted.join('; ')}`);
 });
 
 test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each judges the whole graph only', async () => {

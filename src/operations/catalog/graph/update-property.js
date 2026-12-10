@@ -40,7 +40,7 @@ module.exports = {
     schema: { ...P.PIECE_INPUT, description: "The keywords to change in what JSON Schema says about it, as an object or its JSON text: each one given takes its value, and a null takes one out, such as '{\"minLength\": 1}'. It can't hold properties or a required list, which are properties of their own" },
   },
   result: {
-    description: 'The property as it now is; whether it changed; which inputs changed something; what catching up changed first; what the write filled in; the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
+    description: 'The property as it now is; whether it changed; which inputs changed something (`changed`); what catching up changed first; what the write filled in (`filledIn`); the report on the concept\'s elements; whether its letter and its cache no longer match; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'property', 'changed', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

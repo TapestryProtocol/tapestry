@@ -45,7 +45,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: "A page of the concept's elements that don't fit it now, and of those that can't be judged, the point of view, the counts so far, why the call stopped, and the cursor to carry on with (both null on the last page)",
+    description: "A page of the concept's elements that don't fit it now, and of those that can't be judged (`elements`), the point of view, the counts so far, why the call stopped, and the cursor to carry on with (both null on the last page)",
     schema: {
       type: 'object',
       required: ['concept', 'pov', 'kept', 'leftOut', 'judged', 'misfits', 'notJudged', 'elements', 'stopped', 'cursor'],

@@ -309,12 +309,16 @@ const quoted = (x) => { const s = JSON.stringify(String(x)); return s.length > 8
  * read that the key names a node of this graph that is neither a change entry nor an event's tag node. A ref shaped
  * like a tapestryKey is used as given, so a key names its node whatever the point of view. With no `pov`, the owner's
  * is used, and read only for a ref that needs it, as a write resolves its refs. A key that names no such node is refused
- * by `absent(key)` when given, else unknown-ref, its words ending with `tail`. → the node's tapestryKey
+ * by `absent(key)` when given, else unknown-ref, its words ending with `tail`. With `tags`, a tag's key names its tag
+ * node (graph describe-node, which describes one; ADR graph-operations-first-slice/0066 Decision 3). → the node's
+ * tapestryKey
  */
-async function refOf(read, { input, ref, kind = 'node', pov = null, tail = '', absent = null }) {
+async function refOf(read, { input, ref, kind = 'node', pov = null, tail = '', absent = null, tags = false }) {
   const p = pov || (readingsOf(ref, input).family === 'key' ? { name: 'owner', own: R.ownKeys() } : await R.resolvePov(read, 'owner'));
   const key = await resolveOne(read, { input, ref, kind, pov: p });
-  const rows = await read('MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange AND NOT n:NostrEventTag RETURN n.tapestryKey AS key LIMIT 1', { key });
+  const rows = await read(tags
+    ? 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange RETURN n.tapestryKey AS key LIMIT 1'
+    : 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange AND NOT n:NostrEventTag RETURN n.tapestryKey AS key LIMIT 1', { key });
   if (!rows.length) {
     if (typeof absent === 'function') throw absent(key);
     throw refusal(UNKNOWN_REF.code, `The ${input} ${quoted(String(ref).trim())} names no node of this graph: no node has that tapestryKey. Pass a node's tapestryKey, or a name, slug or address that names one node; graph resolve lists what a ref names.${tail}`, { input });

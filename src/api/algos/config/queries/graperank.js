@@ -5,6 +5,7 @@
 
 const CustomerManager = require('../../../../utils/customerManager');
 const { getConfigFromFile } = require('../../../../utils/config');
+const { dataPath } = require('../../../../lib/instance-paths');
 
 /**
  * Handle GET request for GrapeRank configuration preset
@@ -32,7 +33,7 @@ async function handleGetGrapeRankConfig(req, res) {
         }
 
         // Initialize CustomerManager
-        let customersDir = '/var/lib/brainstorm/customers'; // Default fallback
+        let customersDir = dataPath('customers'); // Default fallback
         try {
             const config = getConfigFromFile();
             if (config && config.BRAINSTORM_CUSTOMERS_DIR) {

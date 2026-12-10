@@ -480,6 +480,12 @@ const suites = [
   { file: 'tapestry-explorer-menu.test.js' },
   { file: 'tapestry-explorer-page.test.js' },
   { file: 'tapestry-explorer-wiring.test.js' },
+  // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
+  // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
+  // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.
+  { file: 'auto-adopt-store.test.js' },
+  { file: 'auto-adopt-engine.test.js' },
+  { file: 'auto-adopt-wrapper.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

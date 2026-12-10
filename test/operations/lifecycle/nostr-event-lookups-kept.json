@@ -230,6 +230,11 @@
       "file": "src/operations/brain-rules/tapestry-link-names-a-node.js",
       "text": "OR (NOT n:NostrUser AND NOT (n:NostrEvent AND n.created_at IS NULL)",
       "reason": "rules check-brain's tapestry-link-names-a-node (ADR graph-operations-first-slice/0063 Decision 6): its no-key count's test of whether a node it can't list is the instance's own, as _nodes.js's factsOf tests one (not a person node, not a placeholder the import made, a NostrEvent with no created_at). The read passes every node once a check, as R1's no-key count does, whatever its labels; :NostrEvent here only asks of a node so found whether it is a placeholder. It finds no node by NostrEvent."
+    },
+    {
+      "file": "src/operations/catalog/graph/_concepts.js",
+      "text": "`MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,",
+      "reason": "A question about the event itself: the match is NostrEvent|TapestryNode, and `h:NostrEvent AS letter` asks whether the firmware header found is labelled NostrEvent, which lifecycle status reports as withLetters; a letter export nostr signs adds no such label (ADR graph-operations-first-slice/0069 Decision 3, Amendment 2)."
     }
   ]
 }

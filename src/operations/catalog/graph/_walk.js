@@ -1,7 +1,8 @@
 'use strict';
 /**
  * The walk from a concept or a set to its elements, through the class thread, and the two statements that read it,
- * which graph list-elements, graph list-misfits and graph describe-concept share (ADR graph-operations-first-slice/0011
+ * which graph list-elements, graph list-misfits and graph describe-concept share, and the walk back up from a node to
+ * its concepts, which graph search and graph describe-node share (ADR graph-operations-first-slice/0011
  * Decision 2; ADR dlist-watchlist/0003 Decision 2; ADR graph-operations-first-slice/0065 Decision 4): moved here from
  * list-elements.js, unchanged, so the reads can't drift and can't count the same concept two ways.
  *
@@ -15,6 +16,9 @@
  *                                    tapestryKey order, `limit` of them (a checked whole number, written into the text:
  *                                    the driver would send a parameter as a float). Its parameters are countOf's and $after
  *   countElements(read, T, opts, params)  countOf run → { seen, kept }
+ *   conceptsOf(read, keys, T)        the concepts whose class threads reach each node keyed, by name: graph search's S2,
+ *                                    which graph describe-node reads too (ADR graph-operations-first-slice/0066
+ *                                    Decision 4)
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -61,6 +65,7 @@ function pageOf(T, opts, limit) {
        LIMIT ${limit}`;
 }
 
+// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
 /** countOf, run with `params` ($key and trustParams) → { seen, kept }. */
@@ -69,5 +74,31 @@ async function countElements(read, T, opts, params) {
   return { seen: rows.length ? asCount(rows[0].seen) : 0, kept: rows.length ? asCount(rows[0].kept) : 0 };
 }
 
-// asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
-module.exports = { types, walkOf, countOf, pageOf, countElements, asCount };
+/**
+ * The concepts whose class threads reach each of `keys`, with each header's name → Map(key → [{ tapestryKey, name }]),
+ * each list by name (a header with none last), then by tapestryKey. graph search's S2, moved here unchanged (ADR
+ * graph-operations-first-slice/0066 Decision 4): search names the concepts of each node on a page with it, and graph
+ * describe-node the concepts of one node. A key that names a change entry, or no node, has no entry.
+ */
+async function conceptsOf(read, keys, T = types()) {
+  const out = new Map();
+  if (!keys.length) return out;
+  const rows = await read(
+    `MATCH (e:TapestryNode) WHERE e.tapestryKey IN $keys AND NOT e:GraphChange
+     MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h)
+     WHERE h:ConceptHeader OR h:ListHeader
+     RETURN DISTINCT e.tapestryKey AS key, h.tapestryKey AS concept, coalesce(h.tapestryValue, h.name) AS name`,
+    { keys },
+  );
+  for (const r of rows) {
+    if (typeof r.key !== 'string' || typeof r.concept !== 'string') continue;
+    if (!out.has(r.key)) out.set(r.key, []);
+    const list = out.get(r.key);
+    if (!list.some((c) => c.tapestryKey === r.concept)) list.push({ tapestryKey: r.concept, name: typeof r.name === 'string' && r.name ? r.name : null });
+  }
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  for (const list of out.values()) list.sort((a, b) => ((a.name === null) - (b.name === null)) || cmp(a.name || '', b.name || '') || cmp(a.tapestryKey, b.tapestryKey));
+  return out;
+}
+
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf };

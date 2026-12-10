@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const CustomerManager = require('../../../../utils/customerManager');
 const { getConfigFromFile } = require('../../../../utils/config');
+const { dataPath } = require('../../../../lib/instance-paths');
 
 const VALID_CONFIG_TYPES = ['graperank', 'whitelist', 'blacklist'];
 
@@ -45,7 +46,7 @@ async function handleResetConfig(req, res) {
     }
 
     // Copy to customer's preferences directory
-    const customersDir = customerManager.customersDir || '/var/lib/brainstorm/customers';
+    const customersDir = customerManager.customersDir || dataPath('customers');
     const destDir = path.join(customersDir, customer.directory, 'preferences');
     const destFile = path.join(destDir, `${configType}.conf`);
 

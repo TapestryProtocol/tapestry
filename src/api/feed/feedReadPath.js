@@ -34,11 +34,11 @@
  * resolution failure logs its cause alongside the fallback decision.
  */
 
-// nostr-tools / ws are required via the container's absolute module path, the
-// same convention fetchEvents.js / fetchProfiles.js use. Done lazily inside the
-// real querySync helper so the module loads in test/CI where the path is absent.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+// nostr-tools / ws are required by name, as fetchEvents.js / fetchProfiles.js
+// require them (ADR graph-operations-first-slice/0068 Decision 1). Done lazily inside the
+// real querySync helper so the module loads without them.
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 // Shared note enrichment (author + mention display names from local kind-0). Extracted
 // so the profile "latest note" and per-user notes read paths reuse the same logic/shape.

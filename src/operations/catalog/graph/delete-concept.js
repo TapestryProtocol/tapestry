@@ -72,7 +72,7 @@ module.exports = {
     ...D.INPUTS,
   },
   result: {
-    description: 'What happened, or would; the concept, its nodes, and the core nodes it lacked or had two of; the relationships that ended at nodes that stay; how many of each went; everything in its way, for a blocked dry run; the letters and cached copies that stay; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)',
+    description: 'What happened, or would; the concept, its nodes (`nodes`), and the core nodes it lacked or had two of; the relationships that ended at nodes that stay (`relationships`); how many of each went; everything in its way, for a blocked dry run; the letters and cached copies that stay; for a repeat, the entry that records its deletion; and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'concept', 'nodes', 'missing', 'doubled', 'relationships', 'counts', 'reasons', 'letters', 'caches', 'deletion', 'change'],

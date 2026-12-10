@@ -211,8 +211,9 @@ function balanced(src, open, openCh = '(', closeCh = ')') {
 
 // An exec-family call, including the compiled TypeScript form `(0, child_process_1.execSync)(`.
 const CALL = /\b(execSync|execFileSync|spawnSync|exec|execFile|spawn|execAsync|execPromise)\b\s*\)?\s*\(/g;
-// A string literal that begins a `source <path or variable>` command, however it's built.
-const SOURCE_LITERAL = /[`'"]source\s+(?:[$/~]|["']\s*\.concat\b|["']\s*\+)/g;
+// A string literal that begins a `source <path or variable>` command, however it's built; the path or variable may be
+// quoted (`source "$1"`, the conf's path passed to bash as an argument).
+const SOURCE_LITERAL = /[`'"]source\s+(?:["']?[$/~]|["']\s*\.concat\b|["']\s*\+)/g;
 const STDERR_IGNORED = /stdio\s*:\s*\[\s*['"]ignore['"]\s*,\s*['"]pipe['"]\s*,\s*['"]ignore['"]\s*\]/;
 const CATCH = /catch\s*\(\s*(\w+)\s*(?::\s*\w+\s*)?\)\s*\{/g;
 
@@ -310,6 +311,7 @@ test('AC-4 the scan flags an unpatched call in each form it must recognize, and 
     'compiled TypeScript': "try { var v = (0, child_process_1.execSync)(\"source \".concat(CONFIG_FILES.brainstorm, \" && echo $K\"), { shell: '/bin/bash' }); } catch (error) { console.error(error.message); }",
     'string concatenation': "try { execSync('source ' + CONF + ' && echo $K', { shell: '/bin/bash' }); } catch (e) { console.error(e); }",
     'an aliased exec': "try { await execAsync(`source /etc/brainstorm.conf && echo $K`); } catch (err) { console.log(err.stderr); }",
+    'the path as a quoted argument': "try { execFileSync('bash', ['-c', 'source \"$1\" && echo $K', 'bash', CONF]); } catch (err) { console.log(err.stderr); }",
   };
   const missed = [];
   for (const [label, src] of Object.entries(unpatched)) {

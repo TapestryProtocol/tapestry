@@ -65,6 +65,7 @@ const S = require('../../helpers/graphOpsSuite');
 const MG = require('../../helpers/misfitsGraph');
 const EG = require('../../helpers/enumerationGraph');
 const G = require('../../helpers/graphFake');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, OWNER, assert, show, tmp } = S;
 const { DUTCH, LOP, DUTCH_DESC } = MG;
@@ -812,10 +813,9 @@ test('LM23 [AC5, Decision 9]: the rulebook\'s rules 7 and 10 name it in their Ch
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-misfits` |')) || '';
   assert(row && /`concept`/.test(row) && /`pov\?`/.test(row) && /`limit\?`/.test(row) && /`cursor\?`/.test(row) && /dlist-watchlist\/0003/.test(row), `the catalog has a list-misfits row, giving concept, pov?, limit?, cursor? and the ADR; got ${show(row.slice(0, 500))}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
-  const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
-  const reads = glance.split('\n').find((l) => /Graph reads/.test(l)) || '';
-  // 68 operations and 12 graph reads since story tapestry-explorer-read #1 added graph list-concepts (ADR tapestry-explorer-read/0001).
-  assert(/At a glance \(68 operations\)/.test(catalog) && /Graph reads \(12\)/.test(reads) && /\blist-misfits\b/.test(reads), `"At a glance" counts 68 operations (65 until this story, 66 until story graph-operations-first-slice #57 added rules check-brain, 67 until story tapestry-explorer-read #1 added graph list-concepts) and 12 graph reads, list-misfits among them; got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}, ${show(reads)}`);
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5).
+  const counted = OC.countedProblems(catalog, 'Graph reads', ['list-misfits']);
+  assert(counted.length === 0, `"At a glance" counts list-misfits among the graph reads; ${counted.join('; ')}`);
   const bible = sectionOf('BIBLE.md', '### Intentional Violations');
   const bullet = bible.split('\n').find((l) => /Tolerated misfits/.test(l)) || '';
   assert(/graph list-misfits/.test(bullet), `BIBLE §10's Tolerated misfits bullet names graph list-misfits for finding what is left to fix; got ${show(bullet)}`);

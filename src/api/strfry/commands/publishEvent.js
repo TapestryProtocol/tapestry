@@ -15,14 +15,12 @@ const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages')
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
 
-// Lazy-load nostr-tools resiliently: the absolute path resolves inside the Docker
-// container (prod/staging); the bare require resolves everywhere else (CI's stack-free
-// runner installs node_modules at the repo root). Mirrors src/api/event/eventReadPath.js:38-40.
+// Lazy-load nostr-tools by name (ADR graph-operations-first-slice/0068 Decision 1): node finds the
+// install's copy inside the container and the checkout's everywhere else.
 let _nt = null;
 function getNostrTools() {
   if (!_nt) {
-    try { _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools'); }
-    catch { _nt = require('nostr-tools'); }
+    _nt = require('nostr-tools');
   }
   return _nt;
 }

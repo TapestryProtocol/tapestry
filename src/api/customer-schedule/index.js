@@ -2,7 +2,7 @@
  * Per-Customer Scheduled Tasks API
  *
  * Manages recurring timers for processCustomer per customer.
- * Config persisted in each customer's directory: /var/lib/brainstorm/customers/<name>/schedule.json
+ * Config persisted in each customer's directory: <data folder>/customers/<name>/schedule.json
  * Timers run in-process via setInterval and trigger via /api/run-task.
  */
 
@@ -11,9 +11,12 @@ const path = require('path');
 const { execSync } = require('child_process');
 const CustomerManager = require('../../utils/customerManager');
 const { getConfigFromFile } = require('../../utils/config');
+const { dataPath, logDir } = require('../../lib/instance-paths');
 
-const EVENTS_PATH = '/var/log/brainstorm/taskQueue/events.jsonl';
-const CUSTOMERS_DIR = '/var/lib/brainstorm/customers';
+// The task queue's events log, and the customers' folder: each read when it is used (ADR
+// graph-operations-first-slice/0068 Decisions 3 and 4).
+const eventsPath = () => path.join(logDir(), 'taskQueue', 'events.jsonl');
+const customersDir = () => dataPath('customers');
 
 const DEFAULTS = { enabled: false, intervalHours: 24, intervalDays: 0 };
 
@@ -24,7 +27,7 @@ const customerTimers = new Map();
 // ── Config helpers ─────────────────────────────────────────
 
 function getSchedulePath(customerName) {
-  return path.join(CUSTOMERS_DIR, customerName, 'schedule.json');
+  return path.join(customersDir(), customerName, 'schedule.json');
 }
 
 function readSchedule(customerName) {
@@ -158,8 +161,9 @@ function getTimerIntervalMs(pubkey) {
 function getCustomerRuns(pubkey, maxRuns = 5) {
   const runs = [];
   try {
-    if (!fs.existsSync(EVENTS_PATH)) return runs;
-    const lines = fs.readFileSync(EVENTS_PATH, 'utf8').trim().split('\n').filter(Boolean);
+    const events = eventsPath();
+    if (!fs.existsSync(events)) return runs;
+    const lines = fs.readFileSync(events, 'utf8').trim().split('\n').filter(Boolean);
 
     const starts = [];
     const ends = [];
@@ -358,4 +362,6 @@ module.exports = {
   getInFlightCount,
   // Exported for the self-Map check (ADR assistant-self-map/0001 Amendment 2 item 3):
   getTimerIntervalMs,
+  // Exported for test/operations/paths-from-settings.test.js (ADR graph-operations-first-slice/0068 Decision 4):
+  eventsPath,
 };
