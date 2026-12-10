@@ -61,7 +61,7 @@ After the run, DN13 and DN18 list every LMDB store under that run's folder (a fo
 
 - **For:** it checks what the run did, in the folder the run was given (AC2). It looks at no folder outside the suite's own temporary folders (AC1, AC3).
 - **For:** it is wider than the old check meant to be. It catches a store opened in any place under the run's folder, not only `.tapestry/lmdb`.
-- **Against:** it can't see a store a run opens by an absolute path outside its folder, such as `/var/lib/brainstorm/tapestry-lmdb`. The old check couldn't either, and a run only gets there by ignoring both `TAPESTRY_LMDB_PATH` and `BRAINSTORM_BASE_DIR`.
+- **Against:** it can't see a store a run opens by an absolute path outside its folder, such as `/var/lib/brainstorm/tapestry-lmdb`. The old check couldn't either, and a run only gets there by ignoring both `TAPESTRY_LMDB_PATH` and `BRAINSTORM_BASE_DIR`. *(Amendment 1.7 narrows this: the old check could see one case the new one can't.)*
 - **Against:** the check depends on `childEnv`'s contract, that a run's home folder is its own folder. The guard pins that contract (Decision 3, SC2).
 
 ## Decision
@@ -70,12 +70,16 @@ We chose **Option C**: options A and B both leave the check unable to see the ru
 
 ### Decision 1. One helper names the stray stores
 
+*(Amendment 1.3 and 1.4 add the file-pair form of a store and the name `.`.)*
+
 `test/helpers/graphOpsSuite.js` gets `strayStores(dir)`, exported beside `childEnv`. It returns the path, relative to `dir`, of every folder under `dir`, at any depth, that holds a file named `data.mdb`, except `lmdb` itself, sorted.
 - It only lists folders and file names. It opens nothing and stats nothing.
 - It follows no symbolic links, so it can't wander outside `dir`.
 - A missing `dir` is an error, not an empty list. A check over a folder that isn't there proves nothing.
 
 ### Decision 2. DN13 and DN18 check the runs they make
+
+*(Amendment 1.1 replaces the two lines below with a check of the seed's folder, then the run's, each with a message that names whose run opened the store.)*
 
 - **DN13** checks MAIN's run, the folder of `mainRun()`'s `file` (`describe-node.test.js:116`). It already returns `file`.
 - **DN18** checks its long-ref run, the folder of its `copyOf('describe-node-longref-')` (`:432`).
@@ -105,7 +109,7 @@ Before Phase 4, SC1 and SC2 fail because `strayStores` doesn't exist, and SC3 fa
 ### Decision 4. The end-to-end proof is recorded, not run in every gate
 
 Two runs of the whole describe-node suite prove the change end to end:
-- **E1 (AC2):** run with a preload that makes each child the suite starts open a real LMDB store at its own home folder's `.tapestry/lmdb`. DN13 and DN18 fail, each naming `.tapestry/lmdb`, and the other 16 pass. Before the fix, all 18 pass.
+- **E1 (AC2):** run with a preload that makes each child the suite starts open a real LMDB store at its own home folder's `.tapestry/lmdb`. DN13 and DN18 fail, each naming `.tapestry/lmdb`, and the other 16 pass. Before the fix, all 18 pass. *(Amendment 1.6: E1 can't tell which run made the store, so AC2's proof is three runs that each open a store in one folder only.)*
 - **E2 (AC1):** run with `HOME` set to a folder that already holds a store at `.tapestry/lmdb`. 18 of 18 pass, and that store's files keep their names, sizes and modification times. Before the fix, DN13 and DN18 fail.
 
 They run in Phase 3, against the unfixed suite, and again in Phases 4 and 5. Their commands go in the test plan and their output in the story's Evidence.
@@ -119,7 +123,7 @@ They stay out of the gate. Each run of describe-node's suite takes about 17 s on
 - **AC1–AC3:** on a machine that holds a store in its home folder, the suite passes 18 of 18. On CI the check can fail for the first time, and only when the run opens a store it wasn't given.
 - **The developer's store is never read,** not even to check whether it exists.
 - **Other suites can use `strayStores`.** Any suite that runs `runHarness` in a folder of its own can ask the same question. None is changed here.
-- **Not covered:** CAPS's child (`describe-node.test.js:229`), DN15's docs child (`:559`) and the seed's runs aren't checked. The old check meant to cover the two runs DN13 and DN18 make, and this keeps that scope.
+- **Not covered:** CAPS's child (`describe-node.test.js:229`), DN15's docs child (`:559`) and the seed's runs aren't checked. The old check meant to cover the two runs DN13 and DN18 make, and this keeps that scope. *(Amendment 1.2 corrects this: the seed's runs are checked, through the seed's folder.)*
 - **Debt:** SC3 reads source text, so renaming DN13 or DN18 means updating the guard. Its message says which test it looked for.
 - **Firmware reinstall required?** No. No concept changes, and nothing under `src/` changes.
 
@@ -149,3 +153,35 @@ They stay out of the gate. Each run of describe-node's suite takes about 17 s on
 - **describe-node and the store code** (story, Out of scope).
 - **Checking every child the suite starts,** such as CAPS, DN15's and the seed's. That would need `graphOpsSuite`'s temporary folders exposed to the suites, which is a change to every suite's helper.
 - **The store's legacy move,** and `TAPESTRY_LMDB_LEGACY_PATH` (ADR `graph-operations-first-slice/0068` Decision 6).
+
+## Amendment 1 (2026-12-10, at review round 1; the owner chose to fix all six findings before the pull request): the seed's folder first, true messages, file-form stores, and an end-to-end proof that isolates each run
+
+Review round 1 (`engineering-team/reviews/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md`) found two blocking and four non-blocking things. Both come from a fact this ADR missed: `copyOf` (`test/operations/graph/describe-node.test.js:103–108`) copies the seed's whole folder into each run's folder before the run starts. So a store the seed's runs leave there is in every run's folder too. Where a finding left the fix open, the Architect chose it here, for the owner to ratify at the next gate.
+
+1. **DN13 and DN18 check the seed's folder, then their run's (Decision 2; blocking 2).** The review offered two fixes: reword the message, or check the seed's folder as well and say which run the store came from. This takes the second.
+   - A function local to the suite, `assertNoStrayStores(file, who)`, runs `S.strayStores` on the seed's folder, `path.dirname((await seed()).file)`, and then on the run's folder, `path.dirname(file)`, requiring each to be empty.
+   - A store in the seed's folder fails with a message that names the seed's runs: `the seed's runs opened a store other than the one they were given (<seed>/lmdb): <stray>`, and that says every run's folder starts as a copy of it.
+   - Only then is the run's folder checked, so a store found there was opened by that run: `<who> opened a store other than the one it was given (<run>/lmdb): <stray>`.
+   - `who` is the run, not the operation. MAIN's run also calls graph list-relationships, graph history and the operations list, so "describe-node opened" could be false there. DN13 passes `MAIN's run`, and DN18 `the long-ref run`, which calls only describe-node.
+   - DN13's and DN18's bodies each call `await assertNoStrayStores(file, '<who>')`. Decision 2's two inline lines are replaced by that call.
+2. **Consequences, "Not covered" (blocking 2).** The seed's runs *are* checked, through the seed's folder. CAPS's child and DN15's docs child still aren't.
+3. **`strayStores` also names a store kept as a pair of files (Decision 1; non-blocking 2).** `lmdb` opens a path with an extension as two files, `<name>.mdb` and `<name>.mdb-lock`, with no folder of its own.
+   - `strayStores` adds each file whose name ends in `.mdb`, other than `data.mdb` and `lock.mdb`, at its path relative to `dir`.
+   - It adds them wherever they are, `<dir>/lmdb` included: the store the run was given is the folder form, never a file inside it.
+   - A `lock.mdb` with no `data.mdb` beside it is still not a store.
+4. **A store at the run's folder itself is named `.` (Decision 1; non-blocking 3),** not the empty string.
+5. **SC3 pins the argument and the assertion (Decision 3; non-blocking 1).** SC3 checks that:
+   - DN13's body takes `file` from `await mainRun()`, DN18's from `copyOf('describe-node-longref-')`, and each calls `assertNoStrayStores(file, …)`;
+   - `assertNoStrayStores` calls `S.strayStores(` on the seed's folder before the run's, and asserts each list's `length === 0`;
+   - the suite still reads nothing from its own process's home folder.
+
+   It stays a source scan (Debt, in Consequences). SC1 adds the file-pair case and the `.` case. SC2 opens a real file-pair store too, so the rule is tied to what the repo's `lmdb` really writes.
+6. **The end-to-end proof isolates each run (Decision 4; blocking 1).** E1, with every child opening a store, can't tell which run made the store DN13 and DN18 see, since the seed's copy carries one into each run's folder. So E1 shows only that the old check missed every store. AC2's proof is three runs whose preload acts in one folder only:
+   - **E1-main,** only in MAIN's run: DN13 alone fails, naming MAIN's run.
+   - **E1-longref,** only in the long-ref run: DN18 alone fails, naming the long-ref run.
+   - **E1-seed,** only in the seed's runs: DN13 and DN18 both fail, naming the seed's runs.
+
+   E1 itself stays in the records for what it does show: under the old check, every run opened a store, and the suite stayed at 18 of 18.
+7. **What the old check could see (Option C, and Consequences; non-blocking 4).** Option C's "The old check couldn't either" is narrowed. The old check, on a machine with a clean home folder, would have caught a child that took its home folder from the system's user record (`os.userInfo().homedir`) instead of `HOME`, since that is the developer's real one. The new check never looks there.
+   - Nothing does this today: the store reads `process.env.HOME` (`src/lib/tapestry-store.js:59–63`), and `os.homedir()` reads `HOME`.
+   - It is given up knowingly: looking at the developer's home folder is what made the check fail on a machine that holds a store. A run that reaches the real home folder some other way is outside what a per-run check can see.
