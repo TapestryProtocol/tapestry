@@ -20,10 +20,10 @@
  *       none of them could be read
  */
 
-// nostr-tools / ws via the container's absolute path — required only in the non-strict path, so
+// nostr-tools / ws by name — required only in the non-strict path, so
 // the module loads without them (the presence handler's idiom).
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 const FETCH_TIMEOUT_MS = 8000;
 

@@ -13,10 +13,10 @@
  * FALLBACK_RELAYS, RELAY_SET_SLUG, FETCH_TIMEOUT_MS, NOSTR_TOOLS_PATH, WS_PATH.
  */
 
-// nostr-tools / ws via the container's absolute path (the fetchEvents.js / feedReadPath.js
-// convention); required lazily inside realQuerySync so this module loads in test/CI.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+// nostr-tools / ws by name (ADR graph-operations-first-slice/0068 Decision 1); required lazily
+// inside realQuerySync so this module loads without them.
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 const FETCH_TIMEOUT_MS = 8000;
 const FALLBACK_RELAYS = ['wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.damus.io'];

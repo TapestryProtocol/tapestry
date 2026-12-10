@@ -859,7 +859,12 @@ test('P13: presets live in /var/lib/brainstorm/negentropy-presets.json (the data
   const src = safeRead(PRESETS_MOD);
   assert(src, NOT_IMPL('src/api/strfry/negentropyPresets.js must exist'));
   const code = codeOnly(src);
-  assert(code.includes(DEFAULT_PRESETS_PATH) && code.includes('NEGENTROPY_PRESETS_PATH'), `negentropyPresets.js must default to ${DEFAULT_PRESETS_PATH} with the NEGENTROPY_PRESETS_PATH override.`);
+  // The default is under the data folder, from instance-paths.js (ADR graph-operations-first-slice/0068 Decision 3).
+  const saved = process.env.BRAINSTORM_BASE_DIR;
+  delete process.env.BRAINSTORM_BASE_DIR;
+  let place;
+  try { place = require(path.join(ROOT, 'src/lib/instance-paths')).dataPath('negentropy-presets.json'); } finally { if (saved !== undefined) process.env.BRAINSTORM_BASE_DIR = saved; }
+  assert(code.includes("dataPath('negentropy-presets.json')") && place === DEFAULT_PRESETS_PATH && code.includes('NEGENTROPY_PRESETS_PATH'), `negentropyPresets.js must default to ${DEFAULT_PRESETS_PATH} with the NEGENTROPY_PRESETS_PATH override.`);
   assert(/requireOwnerOrLocal/.test(code) && !/function\s+requireOwnerOrLocal\b/.test(code) && !/requireOwnerOrLocal\s*=\s*(function|\()/.test(code),
     'negentropyPresets.js must use routerConfig\'s requireOwnerOrLocal, not define its own.');
   const mods = loadModules(path.join(TMP, 'unused.json'));

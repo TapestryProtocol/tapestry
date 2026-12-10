@@ -28,9 +28,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { dataDir } = require('../../lib/instance-paths');
 
 const SELF_MAP_CHOICE_PATH = process.env.TAPESTRY_SELF_MAP_CHOICE_PATH
-  || path.join(process.env.BRAINSTORM_BASE_DIR || '/var/lib/brainstorm', 'assistant-self-map.json');
+  || path.join(dataDir(), 'assistant-self-map.json');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 const VERSION = 1;

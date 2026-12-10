@@ -10,10 +10,10 @@ const CustomerManager = require('../utils/customerManager');
 const { resolveRouteAccess, matchesRoute } = require('./routeAccess');
 
 // ── Signed-challenge verification (ADR security-auth-exposure/0003) ──
-// Resilient require, mirroring src/api/event/eventReadPath.js:38-40.
+// Loaded by name (ADR graph-operations-first-slice/0068 Decision 1), and resilient: with nostr-tools missing this module
+// still loads, and no login verifies.
 let _verifyEvent = null;
-try { _verifyEvent = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools').verifyEvent; }
-catch { try { _verifyEvent = require('nostr-tools').verifyEvent; } catch { _verifyEvent = null; } }
+try { _verifyEvent = require('nostr-tools').verifyEvent; } catch { _verifyEvent = null; }
 
 // Auth-handshake event kinds accepted at login. The React app signs kind 22242; the legacy
 // static sign-in pages sign kind 27235. Both are accepted; any other kind is rejected.

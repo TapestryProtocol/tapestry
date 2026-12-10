@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const lockfile = require('proper-lockfile');
 const archiver = require('archiver');
 const { getCustomerRelayKeys } = require('./customerRelayKeys.js');
+const { dataPath } = require('../lib/instance-paths');
 
 /**
  * CustomerManager - Centralized customer data management for Brainstorm
@@ -13,7 +14,7 @@ const { getCustomerRelayKeys } = require('./customerRelayKeys.js');
  */
 class CustomerManager {
     constructor(config = {}) {
-        this.customersDir = config.customersDir || '/var/lib/brainstorm/customers';
+        this.customersDir = config.customersDir || dataPath('customers');
         this.customersFile = path.join(this.customersDir, 'customers.json');
         this.lockTimeout = config.lockTimeout || 10000; // 10 seconds
         this.cache = new Map();
@@ -851,7 +852,7 @@ class CustomerManager {
 
             // Optionally include secure keys manifest with relay nsec per customer
             if (includeSecureKeys) {
-                const secureKeysPath = '/var/lib/brainstorm/secure-keys';
+                const secureKeysPath = dataPath('secure-keys');
                 try {
                     if (fs.existsSync(secureKeysPath)) {
                         const keyFiles = fs.readdirSync(secureKeysPath);

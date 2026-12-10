@@ -52,6 +52,12 @@ const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 function safeRead(p) { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } }
+/** dataPath(...parts) with BRAINSTORM_BASE_DIR unset, as the container runs: the data folder's default place. */
+function containerDataPath(...parts) {
+  const saved = process.env.BRAINSTORM_BASE_DIR;
+  delete process.env.BRAINSTORM_BASE_DIR;
+  try { return require(path.join(REPO, 'src/lib/instance-paths')).dataPath(...parts); } finally { if (saved !== undefined) process.env.BRAINSTORM_BASE_DIR = saved; }
+}
 
 let hExecuted = 0;
 let hSkipped = 0;
@@ -251,7 +257,9 @@ test('S5: the generated directory is served, and only that directory', () => {
     'bin/control-panel.js must serve the generated composites — this is the first directory in the repo ' +
     'that is both persisted and web-served (ADR 0003 §Consequences). Without the mount, every published ' +
     'composite URL 404s.');
-  assert(/\/var\/lib\/brainstorm\/generated/.test(src),
+  // The data folder comes from instance-paths.js (ADR graph-operations-first-slice/0068 Decision 3); in the container
+  // it is the tapestry-data volume.
+  assert(/express\.static\(dataPath\('generated'\)/.test(src) && containerDataPath('generated') === '/var/lib/brainstorm/generated',
     'the mount must point at the persisted volume path (/var/lib/brainstorm is the tapestry-data volume, ' +
     'docker-compose.yml:23) — a path inside the image would be wiped on every redeploy, breaking AC3.');
 });

@@ -52,19 +52,16 @@ const NO_ASSISTANT = 'no Tapestry Assistant is provisioned for this account';
 const THIS_INSTANCE = 'this instance’s strfry';
 const THE_RELAY = 'the community relay';
 
-// nostr-tools and ws: the container's copies, else the repo's (src/api/strfry/commands/publishEvent.js's fallback,
-// OPEN.md row 271). Loaded lazily, so the suite loads this module without either.
-const CONTAINER_MODULES = '/usr/local/lib/node_modules/brainstorm/node_modules';
+// nostr-tools and ws, by name (ADR graph-operations-first-slice/0068 Decision 1). Loaded lazily, so the suite loads this
+// module without either.
 let _nt = null;
 function nt() {
-  if (!_nt) {
-    try { _nt = require(`${CONTAINER_MODULES}/nostr-tools`); } catch { _nt = require('nostr-tools'); }
-  }
+  if (!_nt) _nt = require('nostr-tools');
   return _nt;
 }
 function ensureWebSocket() {
   if (typeof globalThis.WebSocket !== 'undefined') return;
-  try { globalThis.WebSocket = require(`${CONTAINER_MODULES}/ws`); } catch { globalThis.WebSocket = require('ws'); }
+  globalThis.WebSocket = require('ws');
 }
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */

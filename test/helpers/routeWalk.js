@@ -34,7 +34,12 @@ const ROOT = path.resolve(__dirname, '..', '..');
 // Resolve before chdir(ROOT) below, so a relative out-path is written against the launching cwd.
 const OUT = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const CONTAINER_PREFIX = '/usr/local/lib/node_modules/brainstorm/';
-const ROUTER_FILES = ['/etc/strfry-router-tapestry.config', '/var/lib/brainstorm/router-state.json'];
+// The router's two files, where instance-paths.js says they are for this run (ADR graph-operations-first-slice/0068
+// Decision 5): the defaults unless the run sets BRAINSTORM_ROUTER_CONFIG_PATH or BRAINSTORM_BASE_DIR.
+const routerFiles = () => {
+  const P = require(path.join(ROOT, 'src/lib/instance-paths'));
+  return [P.routerConfigPath(), P.dataPath('router-state.json')];
+};
 
 const started = Date.now();
 const result = { routes: [], mounts: [], registerError: null, routerWrites: 0, ms: 0 };
@@ -59,7 +64,7 @@ Module._resolveFilename = function (request, ...rest) {
 for (const fn of ['writeFileSync', 'writeFile', 'appendFileSync']) {
   const real = fs[fn];
   fs[fn] = function (p, ...rest) {
-    if (ROUTER_FILES.includes(String(p))) {
+    if (routerFiles().includes(String(p))) {
       result.routerWrites++;
       const cb = rest.find((x) => typeof x === 'function');
       if (cb) process.nextTick(cb, null);

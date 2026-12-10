@@ -28,8 +28,8 @@ const { exec } = require('child_process');
 const { classifyBValue, dispositionOf } = require('../../lib/bValueForms');
 const { resolveSharingState } = require('../../lib/sharingState');
 
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 if (typeof globalThis.WebSocket === 'undefined') {
   globalThis.WebSocket = require(WS_PATH);
