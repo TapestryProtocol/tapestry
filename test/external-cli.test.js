@@ -306,13 +306,25 @@ function cli(args, { home, env = {}, timeoutMs = 30000 } = {}) {
 const said = (r) => `exit ${r.code}${r.timedOut ? ' (timed out)' : ''}; stdout ${show(tail(r.stdout, 300))}; stderr ${show(tail(r.stderr, 300))}`;
 const count = (reqs, p, method = 'POST') => reqs.filter((x) => x.path === p && x.method === method).length;
 
-/** The command inside the instance, in-process, over a catalog: what it prints and returns. */
+/**
+ * The command inside the instance, in-process, over a catalog: what it prints and returns. The fixture's graph
+ * operations read no graph, so the installed-firmware reader's load, which callOperation runs before a graph operation
+ * (story graph-operations-first-slice #93, ADR 0093 Decision 1), is left out for the call: the kernel table answers, and
+ * nothing in this process reaches a Neo4j driver.
+ */
 async function internal(argv, dir) {
   const { main } = require(INTERNAL_CLI);
+  const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  const ensure = reader.ensure;
+  reader.ensure = async () => {};
   let stdout = '';
   let stderr = '';
-  const code = await main(argv, { stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } }, { dir });
-  return { code, stdout, stderr };
+  try {
+    const code = await main(argv, { stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } }, { dir });
+    return { code, stdout, stderr };
+  } finally {
+    reader.ensure = ensure;
+  }
 }
 
 /** A signer command of the agent's own: it signs what it's given on stdin with a key only it reads. */

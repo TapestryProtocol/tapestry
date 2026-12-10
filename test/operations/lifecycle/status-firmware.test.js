@@ -17,8 +17,10 @@
  *        it records no version and names the version carried
  *   FS3  an empty graph: none, every slug missing, installedBy and installedVersion null; the note names seed-firmware
  *   FS4  seeded, then dog's header removed: some, missing ['dog'], the note names dog
- *   FS5  status and the guard agree: present slugs have a superset; on the empty graph, and for dog once removed, the
- *        guard refuses not-installed
+ *   FS5  status and the guard agree: present slugs have a superset; on the empty graph, and for word once removed, the
+ *        guard refuses not-installed. The guard asks only the slugs code names, each in the installed-firmware reader's
+ *        kernel table (story graph-operations-first-slice #93, ADR 0093 Decision 2), so dog, which isn't one, is left to
+ *        FS4
  *   FS6  one label match: _concepts exports FIRMWARE_HEADER_LABELS and firmwareHeadersIn; supersetsOf builds its
  *        query from the constant
  *   FS7  the schema: withLetters, installedBy and installedVersion declared; the old "counting the headers a letter
@@ -41,7 +43,7 @@ const STATUS_FILE = path.join(ROOT, 'src/operations/catalog/lifecycle/status.js'
 const CONCEPTS_FILE = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js');
 const MANIFEST = require(path.join(F.ACTIVE, 'manifest.json'));
 const SLUGS = MANIFEST.concepts.map((c) => c.slug);
-const GUARDED = ['concept-header', 'superset', 'set', 'word', 'dog', 'graph'];
+const GUARDED = ['concept-header', 'superset', 'set', 'word', 'graph'];
 
 let FA = null;
 const firmwareA = () => { if (!FA) FA = F.copyFirmware({}, { label: 'status-firmware-fa-' }); return FA; };
@@ -56,18 +58,19 @@ function seeded() {
   SEEDED = a.state();
   return SEEDED;
 }
-function withoutDog() {
+function without(slug) {
   const s = JSON.parse(JSON.stringify(seeded()));
-  const h = s.nodes.find((n) => n.props && n.props.uuid === `39998:${TA}:dog`);
-  assert(h, 'the seeded graph has dog\'s header');
+  const h = s.nodes.find((n) => n.props && n.props.uuid === `39998:${TA}:${slug}`);
+  assert(h, `the seeded graph has ${slug}'s header`);
   s.nodes = s.nodes.filter((n) => n !== h);
   s.rels = s.rels.filter((r) => r.from !== h.eid && r.to !== h.eid);
   return s;
 }
+const withoutDog = () => without('dog');
 const OUTS = {};
 function statusOf(name) {
   if (OUTS[name]) return OUTS[name];
-  const make = { seeded, todays: async () => F.todaysGraph(await F.oracle(firmwareA())), empty: F.emptyGraph, noDog: withoutDog }[name];
+  const make = { seeded, todays: async () => F.todaysGraph(await F.oracle(firmwareA())), empty: F.emptyGraph, noDog: withoutDog, noWord: () => without('word') }[name];
   OUTS[name] = Promise.resolve(make()).then((st) => F.statusFirmware(st, { firmwareDir: firmwareA(), supersets: GUARDED }));
   return OUTS[name];
 }
@@ -127,7 +130,7 @@ test('FS4 [AC2, AC4]: seeded, then dog\'s header removed: some, missing [dog], a
     `the counts in words: "${n - 1} of its ${n}" first, then "${n - 1} of the concepts in the graph have no NostrEvent label"; got ${show(p.note)}`);
 });
 
-test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as present has a superset; on the empty graph, and for dog once removed, the guard refuses not-installed', async () => {
+test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as present has a superset; on the empty graph, and for word once removed, the guard refuses not-installed', async () => {
   const s = await statusOf('seeded');
   for (const slug of GUARDED) {
     assert(!s.part.missing.includes(slug), `status lists ${slug} as present on the seeded graph`);
@@ -136,11 +139,11 @@ test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as 
   const e = await statusOf('empty');
   assert(e.part.installed === 'none', 'status says none on the empty graph');
   for (const slug of GUARDED) assert(e.supersets[slug] && e.supersets[slug].code === 'not-installed', `supersetsOf refuses ${slug} not-installed on the empty graph; got ${show(e.supersets[slug])}`);
-  const d = await statusOf('noDog');
+  const d = await statusOf('noWord');
   for (const slug of GUARDED) {
-    const want = slug === 'dog' ? 'not-installed' : undefined;
-    assert(d.supersets[slug] && d.supersets[slug].code === want && (slug === 'dog') === d.part.missing.includes(slug),
-      `with dog removed, the guard refuses dog alone and status lists dog alone missing; ${slug}: ${show(d.supersets[slug])}`);
+    const want = slug === 'word' ? 'not-installed' : undefined;
+    assert(d.supersets[slug] && d.supersets[slug].code === want && (slug === 'word') === d.part.missing.includes(slug),
+      `with word removed, the guard refuses word alone and status lists word alone missing; ${slug}: ${show(d.supersets[slug])}`);
   }
 });
 

@@ -78,6 +78,14 @@
  *   F32 a read may UNWIND: one row per item of a list of maps, joined to a class thread and the trust fragment; none
  *       for [] or null, one for a value that isn't a list, after a WITH too; a statement that writes after an UNWIND is
  *       still a write a read refuses
+ *
+ * Story graph-operations-first-slice #93 (ADR graph-operations-first-slice/0093 Decision 5; its test plan): the reader's
+ * load, src/lib/installedFirmware.js's ensure, runs over this fake as it does over test/helpers/cypherEngine.js. Each runs
+ * in a child, so the reader's snapshot and the assistant's key are its own:
+ *   GF1 over four states, the fake answers the reader's F1 and F2 with the rows the Cypher engine answers, as sets of
+ *       rows; the statements are the reader's, taken by running its ensure with a recording read
+ *   GF2 the reader's ensure over readerOver(state) resolves for each, with the fourteen kernel types afterwards; over
+ *       seedGraph()'s state, which holds three of firmware's types and four of an admin's, problems() is []
  */
 
 const fs = require('fs');
@@ -795,6 +803,92 @@ test('F32: a read may UNWIND: one row per item, joined to a class thread and the
   assert(show(after) === show([{ n: 'Loom', x: 'p' }, { n: 'Loom', x: 'q' }]), `an UNWIND after a WITH, one row per item; got ${show(after)}`);
   const err = await refusedWith(fake.read('UNWIND $rows AS row MATCH (n:TapestryNode {tapestryKey: row.key}) SET n += row.props', { rows: [] }));
   assert(err && /a read must write nothing/.test(err.message), `a statement that writes after an UNWIND is still a write, which a read refuses; got ${err && err.message}`);
+});
+
+// ── story 93: the reader's load over the fake ──
+
+const READER = path.join(ROOT, 'src/lib/installedFirmware.js');
+/**
+ * Run `body` (the text of an async function's body, given R the reader, G the fake, E the Cypher engine and states) in
+ * a child with TA_PUBKEY set to TA. → what it returned.
+ */
+function readerChild(body, states) {
+  const { spawnSync } = require('child_process');
+  const dir = tmp('graph-fake-reader-');
+  const specFile = path.join(dir, 'spec.json');
+  fs.writeFileSync(specFile, JSON.stringify(states));
+  const script = `
+    const out = (x) => process.stdout.write('RESULT:' + JSON.stringify(x));
+    (async () => {
+      const states = JSON.parse(require('fs').readFileSync(${show(specFile)}, 'utf8'));
+      const R = require(${show(READER)});
+      const G = require(${show(path.join(ROOT, 'test/helpers/graphFake.js'))});
+      const E = require(${show(path.join(ROOT, 'test/helpers/cypherEngine.js'))});
+      ${body}
+    })().then((x) => out({ ok: x }), (e) => out({ error: String((e && e.stack) || e) }));`;
+  const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120000, cwd: ROOT, env: S.childEnv(dir) });
+  const m = String(r.stdout || '').match(/RESULT:([\s\S]*)$/);
+  if (!m) throw new Error(`the child answered nothing: ${String(r.stderr || '').split('\n').slice(-8).join(' | ')}`);
+  const res = JSON.parse(m[1]);
+  if (res.error) throw new Error(`the child failed: ${res.error.split('\n').slice(0, 4).join(' | ')}`);
+  return res.ok;
+}
+let READER_STATES = null;
+/** The four states GF1 and GF2 run over, by name. */
+async function readerStates() {
+  if (READER_STATES) return READER_STATES;
+  const H = require('../helpers/installedFirmwareGraph');
+  const CG = require('../helpers/conceptGraph');
+  const listed = G.emptyState();
+  H.seedFirmware(listed, { list: { version: '9.9.9' } });
+  READER_STATES = {
+    seedGraph: S.seedGraph().state,
+    seedConcepts: (await CG.seedConcepts()).state,
+    empty: G.emptyState(),
+    listed,
+  };
+  return READER_STATES;
+}
+
+test('GF1 [story 93 AC5]: over four states the fake answers the reader\'s F1 and F2 with the Cypher engine\'s rows, as sets of rows', async () => {
+  const a = readerChild(`
+    const canon = (rows) => rows.map((r) => JSON.stringify(Object.keys(r).sort().reduce((o, k) => { o[k] = r[k]; return o; }, {}))).sort();
+    const out = {};
+    for (const [name, state] of Object.entries(states)) {
+      const said = [];
+      R.invalidate();
+      await R.ensure(async (cypher, params) => { said.push([cypher, params]); return E.run(state, cypher, params, { write: false, atomic: false }).rows; });
+      out[name] = said.map(([cypher, params]) => {
+        let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
+        const engine = canon(E.run(state, cypher, params, { write: false, atomic: false }).rows);
+        return { fake, engine };
+      });
+    }
+    return out;`, await readerStates());
+  for (const [name, pairs] of Object.entries(a)) {
+    assert(pairs.length === 2, `${name}: the reader's load ran two statements; got ${pairs.length}`);
+    pairs.forEach((p, i) => {
+      assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers F${i + 1} as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
+    });
+  }
+  assert(a.listed[0].engine.length === 14 && a.listed[1].engine.length === 1, `over the listed state F1 finds fourteen elements and F2 the list; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
+});
+
+test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is []', async () => {
+  const H = require('../helpers/installedFirmwareGraph');
+  const a = readerChild(`
+    const out = {};
+    for (const [name, state] of Object.entries(states)) {
+      R.invalidate();
+      await R.ensure(G.readerOver(state));
+      out[name] = { types: Object.keys(R.relationshipTypes()).sort(), problems: R.problems() };
+    }
+    return out;`, await readerStates());
+  const want = H.TYPES.map((t) => t.slug).sort();
+  for (const [name, x] of Object.entries(a)) {
+    assert(want.every((s) => x.types.includes(s)), `${name}: relationshipTypes() has the fourteen kernel slugs; got ${show(x.types)}`);
+  }
+  assert(Array.isArray(a.seedGraph.problems) && a.seedGraph.problems.length === 0, `over seedGraph()'s state problems() is []; got ${show(a.seedGraph.problems)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
