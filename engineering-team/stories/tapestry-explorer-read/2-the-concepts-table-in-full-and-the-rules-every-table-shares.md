@@ -140,7 +140,7 @@ Blocking 3 ran on a throwaway Neo4j 2026.01.4, the version ADR 0001 measured on.
 
 **Review round 2's fixes.** A fresh build ran round 1's two browser scripts again, and both gave the same output as before. A third script checked the two state fixes on 2026-12-10:
 
-- Each key typed in the filter box gave the address a new history key: 4 distinct of 4 reads.
+- Three keys typed in the filter box gave the address three history keys, all different. Before typing, the page's history entry held no key.
 - Typing "concept 01" with no delay and at 40 ms a key, "xyz" inserted after "c" and a full delete gave the same results as in round 1.
 - On page 3, "51 to 75 of 98", Sets pressed while the counts read was held, then "c" typed and deleted: the table showed page 1 in name order, the order it held, under "Reading rows 1 to 25…" and `?sort=sets`. When the read ended, it showed page 1 sorted by Sets.
 - An entry added to the history beside the page, with the table mounted, emptied the box. "concept 002" typed and deleted there left the box empty. Back to `?filter=concept 002` filled the box with "concept 002" and read "1 of 98 concepts".

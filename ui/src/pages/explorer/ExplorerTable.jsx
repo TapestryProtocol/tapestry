@@ -32,7 +32,9 @@ import Parts from './Parts';
  *   wide         true for a table whose columns need a full window: it keeps that width and scrolls sideways in its box
  *   measure      (node) => whether a clamped description overflows
  *   address      the address's key, new for each navigation (the router's location.key). The filter box follows the
- *                address when the key or the filter changes. Without it, the box follows each filter it has not seen
+ *                address when the key or the filter changes. A table whose view lives in the address passes it. Without
+ *                it, the box follows each filter it has not seen, and keeps the texts it sent when the address leaves
+ *                one and comes back to the box's first text
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;

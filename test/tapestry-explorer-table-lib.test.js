@@ -41,7 +41,8 @@
  *
  * Review round 2 added TL12. Before its fix round, TL12 FAILS: boxFollows takes no key, so a render with every write
  * in and the box's first text in the address keeps the texts sent, and a later change from outside to one of them
- * leaves the box as it was.
+ * leaves the box as it was. The fix round added TL12's case of a key that repeats "default", after a browser check
+ * found it. That case failed before the fix's last change and passes after it (the test plan's round 2 section).
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. TL1 to TL8 because src/lib/explorerTable.js does not exist;
  * TC1 to TC3 because explorerConcepts.js exports none of the five functions; TW1 to TW3 because explorerWords.js holds
