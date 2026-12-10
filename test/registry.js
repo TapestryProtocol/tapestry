@@ -312,6 +312,8 @@ const suites = [
   // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan
   // reads every tracked .sh file; the scripts' own text runs in bash with a stand-in cypher-shell first on PATH.
   { file: 'no-password-on-a-shell-command-line.test.js' },
+  // security-auth-exposure #17: the legacy update path is retired, and no doc shows cypher-shell given a password.
+  { file: 'legacy-update-path-retired.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
