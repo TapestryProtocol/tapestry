@@ -388,7 +388,7 @@ test('SF9 [AC2, Decision 12; story 69]: status\'s firmware part: seeded, read fr
   // reads all. This pinned none, readInstallState's count of letters, before.
   const p9 = after.part;
   assert(p9.version === '1.0.0' && p9.installed === 'all' && p9.conceptsInGraph === p9.concepts && p9.missing.length === 0 && p9.withLetters === 0 && p9.installedBy === 'seed-firmware' && p9.installedVersion === '1.0.0',
-    `beside it, the version carried, and every concept in the graph: all, none missing, no letters, installed by seed-firmware, 1.0.0; got ${show({ version: p9.version, installed: p9.installed, conceptsInGraph: p9.conceptsInGraph, concepts: p9.concepts, missing: p9.missing, withLetters: p9.withLetters, installedBy: p9.installedBy, installedVersion: p9.installedVersion })}`);
+    `beside it, the version carried, and every concept in the graph: all, none missing, none labelled NostrEvent, installed by seed-firmware, 1.0.0; got ${show({ version: p9.version, installed: p9.installed, conceptsInGraph: p9.conceptsInGraph, concepts: p9.concepts, missing: p9.missing, withLetters: p9.withLetters, installedBy: p9.installedBy, installedVersion: p9.installedVersion })}`);
   const o = await F.oracle(firmwareA());
   const edited = JSON.parse(JSON.stringify(s));
   const t = F.relsOf(edited, { type: 'HAS_TAG', from: o.headerOf('dog') }).map((r) => r.toNode).find((x) => x.props.type === 'json');
