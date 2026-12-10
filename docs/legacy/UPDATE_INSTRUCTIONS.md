@@ -12,30 +12,10 @@ This creates a backup of your configuration files in `~/brainstorm-backup`, incl
 
 ## Update
 
-There are multiple options to update Brainstorm, arranged from hands-off to hands-on.
-
-### Easiest option
-
-```bash
-cd ~/brainstorm
-sudo npm run update
-```
-
-This will prompt you to enter your domain name, owner pubkey, and Neo4j password.
-
-Alternatively, you can provide those values directly:
-
-```bash
-cd ~/brainstorm
-sudo npm run update -- --domainName=your-domain.com --ownerPubkey=your-key --neo4jPassword=your-password
-```
-
-Example: 
-
-```bash
-cd ~/brainstorm
-sudo npm run update -- --domainName=straycat.brainstorm.social --ownerPubkey=e5272de914bd301755c439b88e6959a43c9d2664831f093c51e9c799a16a102f --neo4jPassword=XXXXXXXXXX
-```
+The one-command update script, `bin/update.js`, is retired and its `update` npm script is gone. It cloned another
+repository and ran that repository's installer, so it no longer updated this code, and it passed the Neo4j password on a
+command line. The manual paths below are kept as a record of the original prototype; current installs run in Docker
+(see [the quickstart](../QUICKSTART.md)).
 
 ### Manual update
 

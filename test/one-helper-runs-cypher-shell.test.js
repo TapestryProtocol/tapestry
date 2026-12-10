@@ -980,8 +980,6 @@ const ALLOWED_LINES = {
 };
 // Lines the wider rule allows, by content, each with its reason.
 const ALLOWED_ARGV = {
-  // The installer's command line; out of this story's scope and queued as a follow-up (story, Out of scope).
-  'bin/update.js': [/^installCommand \+= ` --neo4jPassword=\$\{configArgs\.neo4jPassword\}`;$/],
   // Logs whether a key is present ('Yes' or 'No'), never the key.
   'src/algos/customers/nip85/publish_kind30382_backup_nsecFromConfig.js': [/Relay private key available: \$\{relayNsec \? 'Yes' : 'No'\}/],
 };
