@@ -129,3 +129,73 @@
 ## Verdict
 
 **CHANGES_REQUESTED.** Three blocking findings: the filter box drops keystrokes (1), a waiting sort replaces the rows shown (2), and the placement statements are unproven on Neo4j (3). The first two reproduce in a browser. The third needs a run, or the owner's call on where it runs. Everything else matches the story, the ADR and Amendment 1, and every check figure holds on the Planning reads.
+
+## Round 2 (2026-12-10)
+
+**Diff:** `git diff 63dbb4702..6eb2ae59c`, on top of round 1's base. Two commits:
+- `a1e8e7229`: the tests for round 1's findings. TL9 to TL11 and two TC3 cases in `test/tapestry-explorer-table-lib.test.js`; CT4, CT6, CT9, CT14, CT15 and CT19 in `test/tapestry-explorer-table.test.js`, with a router stand-in that applies writes late. The test plan's "Review round 1 additions".
+- `6eb2ae59c`: the fixes. `src/lib/explorerTable.js` (`withView`, `heldView`, `openBox`, `typeInBox`, `boxFollows`), `ExplorerTable.jsx`, `ConceptsTable.jsx`, `explorer.css`, the operation's description, ADR 0002's Amendment 2 and Measured section, and the story's Evidence and Deviations.
+
+**Against:** round 1's three blocking and twelve non-blocking findings, the story, ADR 0002 with Amendments 1 and 2 (the owner ratified Amendment 2 at the gate into this round), and the test plan.
+
+**Method.** As in round 1, two independent reviewers read the diff with no word of the Implementer's view. One read the code and the tests, and ran the round 1 tests against the five source files of `63dbb4702`. One audited the new records against the code, the measurement scripts and every log. I checked each finding against the cited lines, and I reproduced the two state findings by running the module.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [~] **Scoped gate, run `20261210T165914Z-1800-52ff`** on `6eb2ae59`: `FAIL, exit 1, 3038 passed, 2 failed, 29 skipped, 190/190 suites; failed: operations/graph/describe-node`. The list is round 1's: the fix round touched no file outside round 1's diff. The two failures are DN13 and DN18, as in round 1. With an empty `HOME`, run `20261210T170137Z-68340-1bc5` passes describe-node 18 of 18.
+- [x] **The story's table suites, run `20261210T171003Z-79854-73f7`:** 36 passed, 0 failed, 0 skipped.
+- [x] **The new tests fail on the old code.** On a copy of the tree with the five source files of `63dbb4702`, the lib suite reads 14 passed, 3 failed (TL9, TL10, TL11) and the page suite 13 passed, 6 failed (CT4, CT6, CT9, CT14, CT15, CT19), each on its own check. TC3's nameless steps and CT4's space and inset checks pass on both, as guards.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean before and after this review's commit.
+- [x] **Build and browser.** A fresh `npx vite build` succeeds. The scripted run matches round 1's line for line. The new script's output matches the story's new Evidence, apart from the gaps under Non-blocking 6.
+- [x] **House rules.** The diff holds no 64-hex literal, no name of a person or host, and no new tooling.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the filter box drops keys | Fixed. The box keeps its text and the texts it sent. TL9 and CT19 under a late router, and the browser at 0 and 40 ms a key. Non-blocking 2 and 3 below are what is left. |
+| Blocking 2: a waiting sort replaces the rows | Fixed. `heldView`, no page write while waiting, X77 from the target rows. CT14 from page 2, and the browser from page 3. Non-blocking 1 below is what is left. |
+| Blocking 3: placement unproven on Neo4j | Run, and every row matched. The records misstate the server and the graph: Blocking 1 and 2 below. |
+| Non-blocking 1 to 10 and 12 | Addressed as asked. |
+| Non-blocking 11 | Partly. The resize measure has no recorded check (Non-blocking 6), and "Clear the filter" loses focus in a table with no filter box (Non-blocking 4). |
+
+### Blocking
+
+1. **The records misstate the Neo4j version.** The test plan's round 1 section (line 286) says the run used "A Neo4j Community server of the version the stack runs". The run used 2026.01.4 (`tmp/explorer-2/measure/guard.js`). The stack installs 5.26.10 (`Dockerfile:41`). ADR 0002's Measured section names 2026.01.4 and cites ADR 0001, but it leaves out what ADR 0001 says at line 279: the owner chose that server because Docker could not run `neo4j:5.26`. So "Both statements ran as written" holds on 2026.01.4 alone. Ask: correct the test plan; in the Measured section, name the stack's version, say the statements did not run on it, and record the owner's choice of this server (the owner chose "the throwaway local Neo4j" at the gate on 2026-12-10).
+2. **The records present synthetic structure as the owner's.** The Measured section (lines 280 to 288) says the script wrote "the owner's instance's concept structure, as story 2's Planning reads saved it". Three parts of the seed come from `tmp/explorer-2/measure/seed.js`, not from the reads:
+   - 20 of the 39 links go through a set (`i % 2`, line 71). The reads hold superset-to-superset links and no set.
+   - The 158 sets, 0 to 3 below each superset, come from `j % 4` (line 83). The owner's instance holds 181 sets, and the reads hold none.
+   - The elements stand on class threads, about 28,970 of them at the first size. The owner's instance holds 2,933 list items. Only the count of TapestryNodes matches.
+
+   The story's Evidence (line 139) and the test plan (line 286) repeat "the owner's instance's shape". The conclusions survive, since the synthetic graph is the harder case: 59 links where the owner has 39, and about ten times the elements. Ask: say which parts came from the reads and which the seed made up, and why.
+
+### Non-blocking
+
+1. **`src/lib/explorerTable.js:137-140`: a filter or choice put back during a wait brings back the held page.** `heldView` holds `last.page` whenever the filter and the choice equal the last shown. On page 3, press Sets while the counts read, type "c", then delete it: the table shows page 3 again while the address says page 1. Reproduced: `heldView({filter:'', choice:'all', sort:'sets', dir:'asc', page:1}, last)` with `last.page` 3 returns page 3. That breaks Decision 4's "returns to page 1" for the length of the wait. Recommended now, since the round is open: hold the page only while the view's page is the one the wait began on, or update `last`'s filter, choice and page while waiting; and a TL10 case.
+2. **`src/lib/explorerTable.js:156-161`: `boxFollows` keeps stale texts.** When the router lands on `seen` after a batch ("a", then ""), the early return keeps `sent` as `["a", ""]`. A later outside change to "a" is then taken as the box's own write, and the box stays empty over rows filtered by "a". Reproduced by running the module: the box ends `{"text":"","seen":"a","sent":[""]}`. Today only Back or Forward between two Explorer entries with the table mounted reaches it. Recommended now: check the last sent text before the `seen` return, and a TL9 case.
+3. **`ui/src/pages/explorer/ExplorerTable.jsx:195`: only the filter rides across a pending write.** `change` builds the rest from the address's view. Press "Outside" and type before the router applies it, and the typing write carries `choice: all`. Reasoned from the router's code. Optional now. Stories with server paging meet it harder.
+4. **`ExplorerTable.jsx:201-204`: focus after "Clear the filter" in a table with no filter box.** Under 11 rows the box is absent, but `?filter=zzz` still shows X80 and "Clear the filter"; focus then drops to the page. Optional: focus the card's heading or the table when there is no box.
+5. **`ExplorerTable.jsx:298`: "Go to page" works while a sort waits.** "Previous" and "Next" do not. A page entered then opens after the read, and X77 names that page, where Amendment 2 says "page 1 of the new order". Optional: hold it too, or word Amendment 2 to match.
+6. **The records claim checks that did not run.**
+   - The test plan (line 275) says the browser run checks the clamp measured before paint and again on a resize. No script checks either, and node has no `ResizeObserver`, so `ExplorerTable.jsx:92-100` runs nowhere.
+   - The test plan (line 284) lists headings "with descriptions and without". The log has a described table only.
+   - The story (line 136) gives every other heading's alignment. The script measured Sits under's left edge and Sets' right edge.
+
+   Ask: run what is claimed, or claim what ran.
+7. **The Measured section's figures, read narrowly.**
+   - The links statement made 5,698 database hits at 29,320 nodes and 1,217 at 202,000. "Under 6,000" hides the drop, and no plan says why. Give both.
+   - The warm pages ran 22 to 39 ms. Give the range in place of "about 25 ms" (ADR line 310, story line 139).
+   - A "page" there is one in-process call of the operation with `placement`. The Explorer's first load also sends the names read and the counts pages, which no run timed. Name what was timed.
+   - The server's heap, page cache and auth settings left with its folder. The record keeps them in the ADR alone.
+   - Both sides of the check use `placementOf` over the same reads, so it proves the statements read back the seeded structure, which Blocking 3 asked. It cannot see where the live graph differs from the reads. For example, the reads count 92 supersets where the owner's instance holds 96 Superset nodes, and the seed gives all 98 headers both header labels.
+8. **Smaller points.**
+   - The scroll reset runs in `useEffect` (`ExplorerTable.jsx:213-216`), so a new page can paint one frame at the old offset. `useLayoutEffect` avoids it.
+   - The story's Deviations (line 143) say the departures from the ADR's text are Amendments 1 and 2. The spec's place (line 156) departs from the Implementation notes too.
+   - Amendment 2, item 4 says an inset of `--space-12` leaves "Name" 4 px short. With the term's 8 px padding it would stand 4 px past the names.
+   - The writing rules: "about" (ADR line 310, story line 139); passive voice at ADR lines 272 and 274 and story line 159; long sentences at ADR lines 278 and 284 and the test plan's line 286.
+   - The ratification note for Amendment 2 waits for this review's commit.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED.** The code answers every blocking finding of round 1, and its tests fail on the old code. Two record faults block: the test plan gives the wrong Neo4j version (1), and the Measured section presents synthetic links, sets and elements as the owner's structure (2). Both are wording fixes. Non-blocking 1 and 2 are small, reproduced state bugs with one-line fixes and one test each. I recommend fixing them in the same round. A round 3 can then check just those changes.

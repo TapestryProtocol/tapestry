@@ -265,6 +265,8 @@ The build found three places where the built page departs from this ADR's text o
 
 Review round 1 found two bugs in the page and asked for proof of the placement statements. The fixes settle five points this ADR's text leaves open or states otherwise. The owner ratifies them at the gate into Review round 2.
 
+*Note, 2026-12-10, at the gate into Review round 2:* the owner ratified this amendment.
+
 1. **The filter box keeps its own text.** Decision 5 puts the view in the address. The router applies each write in a transition, so the address shows a write late, and a box whose value came from the address dropped keys and moved the caret. The box now keeps its text, and the texts it sent that the address has not shown. It takes the address's filter only when that filter is none of them: a change from outside, such as Back. Every write carries the box's text. The page weighs a write against the last one it sent until the address shows that one, and keeps every part of the address outside the view.
 2. **A sort that waits holds the order and the page shown.** Decision 4's "keeps the rows already shown" now holds on every page. While the column reads, the table shows the order and the page it last showed; a filter or a choice changed meanwhile applies at once. X77's `{a}` and `{b}` name the rows the sort will show: page 1 of the new order. Nothing writes the page back while the sort waits. When the read ends, the table opens page 1 of the new order.
 3. **"Previous" and "Next" are disabled with `aria-disabled`.** Decision 4 and the Implementation notes say "disabled". The buttons stay focusable, so the press that reaches the last page keeps its focus, and a press on a disabled one does nothing. "Clear the filter" sends focus to the filter box.
