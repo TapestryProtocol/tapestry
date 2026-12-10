@@ -140,7 +140,7 @@ function tapestryJsonOf(node) {
   const store = require('../../../lib/tapestry-store');
   const entry = store.get(node);
   const data = entry && typeof entry === 'object' ? entry.data : undefined;
-  if (data === null || data === undefined) return { problem: 'it has no tapestryJson: the derive step builds it, and no graph operation runs that step; lifecycle seed-firmware runs it only on the firmware nodes it writes', missing: true };
+  if (data === null || data === undefined) return { problem: 'it has no tapestryJson: the derive step builds it, and no operation of the catalog runs that step but lifecycle seed-firmware, on the firmware nodes it writes', missing: true };
   if (!isObject(data)) return { problem: "its tapestryJson isn't an object" };
   return { json: data };
 }

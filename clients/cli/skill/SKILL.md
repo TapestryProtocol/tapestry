@@ -65,7 +65,7 @@ Run `tapestry use <url>` once to set a default instance, like `https://tapestry.
 - `tapestry <group> <operation> --help` shows what it takes (each input, its type, whether it's required, its default), what it returns, its refusals, who may call it, and its route. Read it before your first call to any operation.
 - `tapestry <group> <operation> --name value` calls it. Give inputs by their names: `--name=value` works too, a flag with no value is true, and a repeated flag makes a list (`--tag a --tag b`).
 
-No one operation says whether the graph is sound. The checks are in the rules group, and each one's help says what it covers and what it leaves out.
+No one operation says whether the graph is sound. Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that.
 
 The instance checks every input, so you can't skip a rule from here, and you needn't guess at types: a wrong input comes back as a refusal that names it.
 

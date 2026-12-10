@@ -498,7 +498,7 @@ const NOT_RUN = Object.freeze({
   properties: {
     rule: { type: 'string', description: "The rule's name" },
     number: { type: 'integer', nullable: true, description: "Its number in the rulebook; null when that isn't known" },
-    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: the check can't run it yet; no-code: the rulebook has it and no rule file does, whatever else enforces it; not-loaded: its rule file failed to load, or was left out as invalid; not-asked: the call named other rules" },
+    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: its rule file declares no scan; no-code: the rulebook has it and no rule file does, whatever else enforces it; not-loaded: its rule file failed to load, or was left out as invalid; not-asked: the call named other rules" },
   },
 });
 
