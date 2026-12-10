@@ -5,7 +5,7 @@ import {
   NAMES, COUNTS, namesDone, cellState, sitsState, stripShows, countText, mergeCounts, mergePlacement, choiceOf, choiceCounts,
   sitsUnderParts, sitsUnderText,
 } from '@tapestry/explorerConcepts';
-import { readView, viewParams } from '@tapestry/explorerTable';
+import { readView, withView } from '@tapestry/explorerTable';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
 import Parts from './Parts';
@@ -24,8 +24,10 @@ import NothingToShow from './NothingToShow';
  * after it left the page. Each "Try again" repeats its own read: the names, then the other two; or the placement read
  * or the counts read alone.
  *
- * The view lives in the address (Decision 5): ExplorerTable draws it, and every change is written back with replace.
- * The first read follows the address: the rows show once every read its view needs has ended.
+ * The view lives in the address (Decision 5): ExplorerTable draws it, and every change is written back with replace,
+ * each part of the address outside the view kept. The router applies a write in a transition, so the address shows
+ * it late: a write is weighed against the last one sent until the address shows that one. The first read follows the
+ * address: the rows show once every read its view needs has ended.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -80,7 +82,7 @@ export default function ConceptsTable({ onReadStatus }) {
   const [placementRun, setPlacementRun] = useState(0);
   const [params, setParams] = useSearchParams();
   // Whether the rows have shown since the names were last read: until then the table follows the address's first read.
-  const opened = useRef(false);
+  const [opened, setOpened] = useState(false);
   // The caption's status region stands in the card from its first render and takes X85 a render later, so a screen
   // reader hears X85 when the table opens and each time the first read starts again.
   const [captionOn, setCaptionOn] = useState(false);
@@ -129,7 +131,7 @@ export default function ConceptsTable({ onReadStatus }) {
   }, [countsRun, onReadStatus]);
 
   const readNames = useCallback(() => {
-    opened.current = false;
+    setOpened(false);
     setNames(NAMES.reading);
     setNamesRun((n) => n + 1);
   }, []);
@@ -151,22 +153,28 @@ export default function ConceptsTable({ onReadStatus }) {
   const needsPlacement = asked.choice !== 'all' || asked.sort === 'sits-under';
   const needsCounts = COUNT_KEYS.includes(asked.sort);
   const choiceUnread = asked.choice !== 'all' && placement === COUNTS.failed;
-  if (names === NAMES.in && !opened.current && !choiceUnread
+  if (names === NAMES.in && !opened && !choiceUnread
     && (!needsPlacement || placement !== COUNTS.pending) && (!needsCounts || counts !== COUNTS.pending)) {
-    opened.current = true;
+    setOpened(true);
   }
-  const shows = names === NAMES.in && opened.current;
+  const shows = names === NAMES.in && opened;
 
   // Once the rows show, the address says what the table shows.
-  const wanted = viewParams(view, VIEW).toString();
+  const wanted = withView(params, view, VIEW).toString();
   const current = params.toString();
   useEffect(() => {
     if (shows && wanted !== current) setParams(new URLSearchParams(wanted), { replace: true });
   }, [shows, wanted, current, setParams]);
+  const sent = useRef(null);
+  useEffect(() => {
+    if (sent.current === current) sent.current = null;
+  });
   const onView = useCallback((next) => {
-    const s = viewParams(next, VIEW).toString();
-    if (s !== current) setParams(new URLSearchParams(s), { replace: true });
-  }, [current, setParams]);
+    const s = withView(params, next, VIEW).toString();
+    if (s === (sent.current === null ? current : sent.current)) return;
+    sent.current = s;
+    setParams(new URLSearchParams(s), { replace: true });
+  }, [params, current, setParams]);
 
   const spec = useMemo(() => ({
     name: nameOf,

@@ -125,11 +125,22 @@ At 760 px, in Light and in Dark, the table kept its 1,230 px and scrolled sidewa
 
 With 1,200 rows, "Go to page" stood after "Next", its input 240 by 44 px. 7 opened "151 to 175 of 1,200", 2.5 opened no page, and 999 opened the last page, "1,176 to 1,200 of 1,200". The address `?filter=extra&sort=elements&dir=desc&page=3` opened at "51 to 75 of 1,102 that match, of 1,200", with Elements reading "High to low" and `aria-sort` descending.
 
-The run did not set the page beside the design canvas's artboards, which this session does not open. The check figures on the owner's instance wait for review.
+The run did not set the page beside the design canvas's artboards, which this session does not open. Review round 1 confirmed the check figures over the owner's instance's reads saved at Planning.
+
+**Review round 1's fixes.** A fresh build ran the same script on 2026-12-10, and every line of its output matched the first run's. A second script typed and pressed as the test plan's round-1 section lists:
+
+- Typing "concept 01" with no delay between keys, and again at 40 ms a key, left "concept 01" in the box and `?filter=concept+01` in the address. A press of Home and then the right arrow put the caret after "c". Typing "x" gave "cxoncept 01" with the caret at 2, and "yz" gave "cxyzoncept 01" with the caret at 4. Deleting every letter at speed left the box empty and no filter in the address.
+- On page 3, "51 to 75 of 98", a press on Sets while the counts read was held kept concept 050, 051 and 052 on screen. The total line read "Reading rows 1 to 25…", the heading read "Low to high" with `aria-sort` ascending, and the address read `?sort=sets`. "Previous" and "Next" carried `aria-disabled`, and a forced press on each changed nothing. When the read ended, the table showed page 1 sorted by Sets.
+- Scrolled 438 px down page 1, "Next" opened page 2 with the box at its top.
+- "Next" pressed with the keyboard from page 3 opened the last page and kept the focus, disabled with `aria-disabled`; Enter again opened no page. "Clear the filter" sent the focus to the filter box.
+- At 1440 px and at 760 px, "Name" stood at 52 px, as the names did with a triangle and without one. Each other heading's term started 16 px into its cell, as its body text did, and the numbers' headings ended 16 px from the cell's right edge, as the numbers did.
+- "Show all" carried `aria-expanded` false, and "Show less" true.
+
+Blocking 3 ran on a throwaway Neo4j of the owner's instance's shape. Both placement statements ran as written, every row matched the Planning reads, and a warm placement page took about 25 ms (ADR 0002, Measured).
 
 ## Deviations
 
-These are the build's own small calls. The three places where the build departs from the ADR's text are ADR 0002's Amendment 1.
+These are the build's own small calls. The places where the build departs from the ADR's text are ADR 0002's Amendments 1 and 2.
 
 - **Three test corrections at Implementation.** The Tester owns every test change, so the owner accepts or returns these at the gate into Review. Each suite's header names its correction.
   - LC9 removed a concept by cutting its superset's link. Under Decision 1 a header with no superset is still a row, so the test now removes the header node and its relationships.
@@ -142,6 +153,10 @@ These are the build's own small calls. The three places where the build departs 
 - **`stripShows(rows, counts, placement)`** takes the placement as an optional third argument, so story 1's callers keep working.
 - **`Parts.jsx` is its own file.** CT18 reads the Concepts table's imports, and a named export beside `ExplorerTable`'s default did not match its pattern.
 - **The triangle is a CSS border shape** of `--shape-sm`, turned 90 degrees when open.
+- **The Concepts table's spec lives in `ConceptsTable.jsx`.** The ADR's Implementation notes put it in `explorerConcepts.js`. Which column still reads is page state, and the spec carries it, so the page builds the spec.
+- **Every table's first choice is `all`.** `arrange` and `totalLine` read the choice that keeps every row by that name, and the module's header says so.
+- **The heading row's stacking order is a literal 1.** The guide's stacking orders name no layer inside a card. This is a token gap, for the book's close to carry back to the product team.
+- **The scroll box keeps a row's height clear under the heading row** (`scroll-padding-top: var(--row-h)`), so a control that takes focus is never hidden under it.
 
 ## Linked artifacts
 

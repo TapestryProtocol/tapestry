@@ -295,7 +295,8 @@
 
 /* The table card: the design system's Card, its caption at the head, the filter row, then a box that scrolls the
    table both ways, then the foot (tapestry-explorer-read #2, ADR tapestry-explorer-read/0002 Decision 6). The box is no
-   higher than the window less the top bar, and the heading row sticks to its top. */
+   higher than the window less the top bar, and the heading row sticks to its top. The box keeps a row's height clear
+   under the heading row, so a control that takes focus is never hidden under it. */
 .explorer .explorer-table-card {
   overflow: hidden;
 }
@@ -305,6 +306,7 @@
 .explorer .explorer-scroll {
   overflow: auto;
   max-height: calc(100vh - var(--top-bar-h));
+  scroll-padding-top: var(--row-h);
 }
 .explorer .explorer-table {
   width: 100%;
@@ -315,6 +317,8 @@
   padding: var(--space-3) var(--space-4);
   text-align: left;
 }
+/* The heading row stacks over the rows that scroll under it. The guide's stacking orders name no layer inside a card,
+   so this one is a literal: a token gap the book's close carries back to the product team. */
 .explorer .explorer-table thead th {
   position: sticky;
   top: 0;
@@ -325,12 +329,17 @@
   font-weight: var(--font-weight-semibold);
 }
 /* Each heading carries its column's share of the table, set by the page. A number stands right-aligned, in tabular
-   figures. Where any row has a description, the first heading takes an inset, so "Name" stands over the names. */
+   figures. A heading cell holds a control, so its term takes a control's side padding, and starts 16 px from the edge
+   of the cell, as body text does (Table card, rule 4). Where any row has a description, the first heading's inset is
+   the triangle's width, so "Name" stands over the names (rule 7). */
 .explorer .explorer-table th.explorer-num {
   text-align: right;
 }
+.explorer .explorer-term {
+  padding-left: var(--space-2);
+}
 .explorer .explorer-table thead th.explorer-inset {
-  padding-left: var(--space-12);
+  padding-left: var(--control-h);
 }
 .explorer .explorer-heading {
   display: flex;
@@ -432,7 +441,8 @@
   padding: var(--space-2) var(--space-4);
 }
 
-/* The filter row, 60 px high: the filter box at the left, then a spacer, then the choice buttons. */
+/* The filter row: the filter box at the left, then a spacer, then the choice buttons. It wraps, so its height is
+   that of its lines (ADR tapestry-explorer-read/0002, Amendment 1, item 2). */
 .explorer .explorer-filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -508,7 +518,8 @@
   color: var(--text-link);
   cursor: pointer;
 }
-.explorer .explorer-text-control:disabled {
+.explorer .explorer-text-control:disabled,
+.explorer .explorer-text-control[aria-disabled="true"] {
   color: var(--text-muted);
   cursor: default;
 }

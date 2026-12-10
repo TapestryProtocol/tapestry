@@ -4,7 +4,8 @@
  * the rows a view keeps, in its order and on its page; the total line under it; and "Go to page".
  *
  * A view is { filter, choice, sort, dir, page }. A table's spec names its choices and its sorts, the first of each its
- * default, and how to read a row: its name, its choice, and each sortable column's value and kind. A table with every
+ * default, and how to read a row: its name, its choice, and each sortable column's value and kind. Every table's first
+ * choice is `all`, which keeps every row: arrange and totalLine read it by that name. A table with every
  * row in the browser arranges them here; a later table that pages on the server keeps the same view and total line.
  *
  * Pure CJS, zero requires. Imported by the browser through the `@tapestry/explorerTable` alias in ui/vite.config.js.
@@ -47,6 +48,15 @@ function viewParams(view, spec) {
   if (view.sort !== spec.sorts[0]) out.set('sort', view.sort);
   if (view.dir === 'desc') out.set('dir', 'desc');
   if (view.page > 1) out.set('page', String(view.page));
+  return out;
+}
+
+// An address with a view written in: every part outside the view kept, then the view's parts (viewParams).
+const VIEW_KEYS = ['filter', 'choice', 'sort', 'dir', 'page'];
+function withView(params, view, spec) {
+  const out = new URLSearchParams(params);
+  for (const k of VIEW_KEYS) out.delete(k);
+  for (const [k, v] of viewParams(view, spec)) out.set(k, v);
   return out;
 }
 
@@ -121,6 +131,36 @@ function totalLine(arranged, view) {
   return { id: 'X72', values: { a: start, b: end, n: total } };
 }
 
+// The view a table shows while its sorted column reads (ADR tapestry-explorer-read/0002 Decision 4): the order and
+// the page of `last`, the view it last showed, so the rows already shown stay. A filter or a choice changed since
+// applies at once, on the page the view names.
+function heldView(view, last) {
+  const same = view.filter === last.filter && view.choice === last.choice;
+  return { ...view, sort: last.sort, dir: last.dir, page: same ? last.page : view.page };
+}
+
+/**
+ * The filter box's own text (review round 1 of tapestry-explorer-read #2). The box writes the address on each
+ * keystroke, and the router applies each write in a transition: the address follows late, and may skip a write in
+ * between. So the box keeps its text, and the texts it sent that the address has not shown. `boxFollows` takes the
+ * address's filter each time it changes. A text the box sent keeps the box as it is, and the writes before it are in.
+ * The last text it sent means every write is in. A text it never sent is a change from outside, such as Back or an
+ * address opened by hand, and replaces the box's text.
+ */
+function openBox(filter) {
+  return { text: filter, seen: filter, sent: [] };
+}
+function typeInBox(box, text) {
+  return { ...box, text, sent: [...box.sent, text] };
+}
+function boxFollows(box, filter) {
+  if (filter === box.seen) return box;
+  const last = box.sent.length - 1;
+  const at = last >= 0 && box.sent[last] === filter ? last : box.sent.indexOf(filter);
+  if (at < 0) return openBox(filter);
+  return { ...box, seen: filter, sent: box.sent.slice(at + 1) };
+}
+
 // The page "Go to page" opens: a whole number from 1, past the last page the last page. null for anything else.
 function goToPage(entry, pages) {
   const text = String(entry).trim();
@@ -129,4 +169,7 @@ function goToPage(entry, pages) {
   return n >= 1 ? Math.min(n, pages) : null;
 }
 
-module.exports = { PAGE_SIZE, FILTER_FROM, GO_TO_FROM, readView, viewParams, arrange, totalLine, goToPage };
+module.exports = {
+  PAGE_SIZE, FILTER_FROM, GO_TO_FROM, readView, viewParams, withView, arrange, totalLine, heldView, goToPage,
+  openBox, typeInBox, boxFollows,
+};

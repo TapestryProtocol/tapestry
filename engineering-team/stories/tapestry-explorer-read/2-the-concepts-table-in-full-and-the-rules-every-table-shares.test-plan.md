@@ -295,3 +295,5 @@ tapestry-explorer-table    13 passed, 6 failed   CT4: "Show all" has no aria-exp
                                                  give way to page 1's; CT15: focus goes nowhere; CT19: the box
                                                  reads "" after typing "co"
 ```
+
+**After the fix round:** `tapestry-explorer-table-lib` 17 passed, 0 failed; `tapestry-explorer-table` 19 passed, 0 failed. The story's Evidence records the browser checks, and ADR 0002's Measured section the throwaway Neo4j run.

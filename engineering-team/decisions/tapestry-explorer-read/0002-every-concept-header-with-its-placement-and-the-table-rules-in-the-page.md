@@ -261,6 +261,52 @@ The build found three places where the built page departs from this ADR's text o
 2. **The filter row wraps.** The Implementation notes give it 60 px. Inside the card at 1440 px the row has 1,198 px. The filter box with its visible label (X79) takes 438 px, and X87's four choices take 824 px, so with their gaps the row needs 1,278 px. The choices wrap to a second line: the row is 112 px high at 1440 px and 164 px at 760 px. The Table card's 60 px filter row and the words of X87 cannot both hold at 1440 px. The book's close carries this back to the product team.
 3. **A wide table keeps a minimum width, and Sits under keeps one line.** The design guide's Table card rule 2, B23 and R3-NarrowConcepts ask a wide table to set a minimum width in px and scroll sideways inside its box. Decision 6 names no width. `ExplorerTable` takes a `wide` prop, and a column takes a `oneLine` flag. The Concepts table passes both. Its minimum width is its width in a full window: the page less its padding and the card's two edges, `calc(var(--container-app) - 2 * var(--space-6) - 2 * var(--line-1))`, 1,230 px. Its Sits under cells keep one line. At 760 px the table keeps its 1,230 px and scrolls sideways in a box of 710 px, the page itself does not scroll sideways, and each row stays 48 px plus its line. A chain too long for its column widens the table, which then scrolls sideways in a full window too. The guide names no token for a table's minimum width, so the build derives it from the design system's tokens and adds none.
 
+## Amendment 2 (2026-12-10, review round 1): what the fixes settled
+
+Review round 1 found two bugs in the page and asked for proof of the placement statements. The fixes settle five points this ADR's text leaves open or states otherwise. The owner ratifies them at the gate into Review round 2.
+
+1. **The filter box keeps its own text.** Decision 5 puts the view in the address. The router applies each write in a transition, so the address shows a write late, and a box whose value came from the address dropped keys and moved the caret. The box now keeps its text, and the texts it sent that the address has not shown. It takes the address's filter only when that filter is none of them: a change from outside, such as Back. Every write carries the box's text. The page weighs a write against the last one it sent until the address shows that one, and keeps every part of the address outside the view.
+2. **A sort that waits holds the order and the page shown.** Decision 4's "keeps the rows already shown" now holds on every page. While the column reads, the table shows the order and the page it last showed; a filter or a choice changed meanwhile applies at once. X77's `{a}` and `{b}` name the rows the sort will show: page 1 of the new order. Nothing writes the page back while the sort waits. When the read ends, the table opens page 1 of the new order.
+3. **"Previous" and "Next" are disabled with `aria-disabled`.** Decision 4 and the Implementation notes say "disabled". The buttons stay focusable, so the press that reaches the last page keeps its focus, and a press on a disabled one does nothing. "Clear the filter" sends focus to the filter box.
+4. **The heading terms line up with the body text.** A heading cell holds a control, so its term takes a control's side padding and starts 16 px from the cell's edge, as body text does (Table card, rule 4). The first heading's inset is the triangle's width, `--control-h`, so "Name" stands over the names at 52 px. The Table card's rule 7 gives the inset as `--space-12`, which leaves "Name" 4 px short of the names. The book's close carries this back to the product team.
+5. **The clamp is measured before paint, and again when the description changes size.** Decision 6 measures it after the description renders. The page now measures it before the first frame paints, so "Show all" never appears a frame late, and measures it again on a resize.
+
+## Measured (2026-12-10, review round 1)
+
+The runs took place on 2026-12-10 on the implementer's machine, an Apple silicon desktop, under Neo4j 2026.01.4 Community, the version of ADR 0001's Measured section. The server had its own data folder, bolt on 127.0.0.1 away from the stack's ports, and HTTP and auth off. The heap held 768 MB and the page cache 384 MB. It carried the setup's constraints and indexes (`setup/neo4jConstraintsAndIndexes.sh`) and the tapestry-keys migration's rule `tapestry_key` and index `tapestry_node_uuid`. The implementer removed the server and its data after the runs.
+
+A script wrote the owner's instance's concept structure, as story 2's Planning reads saved it:
+
+- 92 keyed concept headers, each with its superset;
+- 6 keyed concept headers with no superset;
+- the 39 links between supersets. 20 of them went through a set, as a concept's superset sits inside a set of the concept above it, and the other 19 were direct, so the links statement met 59 propagation links;
+- 0 to 3 further sets below each superset, which placement never walks: 158 sets in all;
+- the concept word's header at the address the code reads for it.
+
+Elements, each with a json tag node, filled the graph to 29,320 TapestryNodes, the size of the owner's Nodes table. They then filled it to 202,000.
+
+A second script ran `graph list-concepts`' own `run` with `placement`, `pov=everyone` and a limit of 200, the page's placement read. It timed each statement through `graph.read`. A page sends five statements: the total, the names page, the descriptions, and the two placement statements.
+
+**Both statements ran as written.** At both sizes, each of the 98 rows matched `placementOf` over the Planning reads, its reading and its chain step by step:
+
+- the readings 1 is-word, 26 reaches-word, 13 outside, 52 under-none and 6 no-superset;
+- the choices 98, 27, 65 and 6;
+- tapestry: "Under graph, then word";
+- draft nip: "Under custom nip, then written content. Outside the concept word".
+
+**The plans.** The headers statement scans the two header labels alone (`UnionNodeByLabelsScan`). It made 970 database hits at both sizes, so its cost does not grow with the elements. The links statement starts from the supersets' label and walks up with `VarLengthExpand(Pruning,BFS)`, which reaches each node once. So a graph with many paths to one superset costs no more than its links. It made under 6,000 database hits and read no element.
+
+Cold is the first page after a restart of the server, which empties its page cache, its query plans and its JIT. Warm is the three pages after it.
+
+| The page, in ms | 29,320 TapestryNodes | 202,000 TapestryNodes |
+|---|---|---|
+| Cold | 817 | 784 |
+| Cold: the two placement statements | 95 + 82 | 88 + 80 |
+| Warm, three runs | 39 · 28 · 25 | 37 · 26 · 22 |
+| Warm third run: the two placement statements | 4.5 + 4.0 | 4.4 + 3.8 |
+
+A warm placement page takes about 25 ms, under the Consequences' 500 ms, so the figures need no new decision. A cold first page takes about 0.8 s, and its two placement statements take under 0.2 s of it.
+
 ## Out of scope
 
 - Server-side sorting, filtering and paging, and the strip X35 at work: the Nodes table, queue story 14.
