@@ -410,3 +410,54 @@ Every round-2 finding is fixed as Amendment 2 says, the fail-first is reproduced
 ### On PASS
 - [x] The story is already `Done` (`dffbeb76b`), so this round doesn't change it.
 - [x] Completion detection performed. The result is reported in the chat.
+
+## Round 4 — 2026-12-09 (HEAD `10ef4e727`), a narrow check
+
+**Diff:** `git diff 11cc63cd7...HEAD`, three commits:
+- `211006984`, ADR 0003 Amendment 3, and the line recording that the owner ratified Amendment 2;
+- `4bbe64e05`, CC15 failing, with the test plan's CC15 row and its "What CC4 can't see" section;
+- `10ef4e727`, the parser's fix.
+
+They change four files: the ADR, the test plan, the parser and the guard. No suite of the six changed, and neither did the catalog. CC4's scan code is unchanged. Amendment 3 waits for the owner's ratification at the next gate.
+
+### What I ran (through the same wrapper; no `safebin:` line in any output)
+- **Fail-first:** I extracted `4bbe64e05`'s tree into the scratchpad and ran its guard. CC15 failed and CC1 to CC14 passed.
+- **The scratch edits:** I reran all 24 in the coordinator's `round4-guards.js` and `round4-cases.json`, and each was caught. That includes the three round-4 cases ("no fence tracking", "a row outside a table counts", "fenced pipe lines not reported"), each of which fails CC15. Afterwards the sha256 of the parser, the guard and the catalog each matched the value taken before the run.
+- **The guard and the six suites, each alone at HEAD:**
+  - the guard, 15 of 15;
+  - `declare-shared` 14, `enumerate` 31, `mark-field` 17, `list-misfits` 25, `check-brain` 66, `adopt` 68, all with 0 failed.
+- **One broken copy:** CB15 with `check`'s row removed. FAIL, with the counts and `§4 Rules has no row for check`. The catalog was intact afterwards.
+- **The scoped gate:** the same eleven entries as rounds 2 and 3. `npm run gate:status -- --label rv4-ste5` (record path omitted):
+  `20261210T024602Z-16331-b5aa [rv4-ste5] started 2026-12-10T02:46:02.370Z on 10ef4e72 — FAIL, exit 1, 2411 passed, 2 failed, 22 skipped, 156/156 suites; failed: operations/graph/describe-node`
+
+  The only failures are DN18 and DN13, the home folder issue as before. Run alone with an empty `HOME`, `describe-node` passed 18 of 18 and created nothing. Every other suite passed, the guard 15 of 15 among them.
+- **`bash scripts/harness-lint.sh`:** clean (0 violations) with this section added.
+
+### Amendment 3 against the code
+- **3.1.** `test/helpers/operationsCatalog.js:87-90`, `:107-118` implement it as written:
+  - outside a table, a line that starts with `|` is reported with the amendment's sentence and never counted;
+  - a fence line (```` ``` ```` or `~~~`, up to three spaces in) toggles the fence and ends a table;
+  - a pipe line inside a fence is reported the same way;
+  - a heading, a quote or a list item ends a table.
+
+  Round 3's two probes are now reported and not counted: a row after the table's blank line, and a row in a fence. A list item right after a table, followed by a pipe line, and a fence indented four spaces (not a fence), are handled the same way.
+
+  One observation, no ask: GFM closes a fence only with the same character, at least as long. The parser closes one at the next fence line of either kind, which is the rule the amendment states. So in a ```` ``` ```` fence holding a `~~~` line and then a table, the parser counts that table's rows where GFM shows code. The count check would still catch the extra row, and the catalog has no fence lines at all.
+- **3.2 and the plan's limits section** (`…test-plan.md:66-84`) match R3-2 and R3-3, with one item missing (Non-blocking 1). The claim that none of them occurs in `test/` today still holds: I reran my round-3 check with the current scan code. It gives 0 hits, no bound names and no count comparisons in the 32 files, and no pattern-6 match in the 623.
+- **The real catalog** still reads 71 rows, with nothing reported: `catalogRows` problems 0, `countProblems` empty, stated total 71.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **Test plan `:70-76` and ADR 0003:273: one of R3-2's misses isn't recorded.** The lists of what the scan can't see leave out a parser call holding a comma inside an assert call, such as `assert.strictEqual(OC.atAGlance(c, true).total, 71)`. Optional: add "or holding a comma inside an assert call" beside "a parser call split across lines".
+
+#### Harness friction
+1. None new.
+
+### Verdict
+**PASS**
+
+Round 3's finding 1 is fixed as Amendment 3.1 says. Its fail-first and its three scratch edits reproduce, and the real catalog is unchanged in what it reads.
