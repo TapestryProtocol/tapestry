@@ -52,7 +52,8 @@
  *   CC38 one match each            CC39 the order and the cap     CC40 the declaration, and nothing else changes
  *   (review 75) CC41 a whole-name match kept when the word read leaves it out; CC42 the asked plural's words; CC43 the
  *        shorter name read first among the instance's own; CC44 two names tags, a read that fills its limit exactly, an
- *        equal plural, the order of whole-name matches, a plural of stop words. The run also asks word, of and vendre
+ *        equal plural, the order of whole-name matches, a plural of stop words; CC45 the names tag's singular alone. The
+ *        run also asks word, of and vendre
  *        thing, and CC37 holds the limit's upper bound, 1000.
  */
 
@@ -760,6 +761,8 @@ const ROOT = ${JSON.stringify(ROOT)};
   header('lampOwn', { uuid: at('lamp-b'), name: 'lamp', tags: [['names', 'lamp', 'lamps'], ['slug', 'lamp-b']] });
   header('thingamajig', { uuid: at('thingamajig'), name: 'thingamajig', tags: [['names', 'thingamajig', 'this']] });
   header('emptyNames', { uuid: at('empty-names'), tags: [['names', '', '']] });
+  // A header with no name whose names tag holds the asked word in its singular alone: goose, plural geese.
+  header('goose', { uuid: at('goose'), tags: [['names', 'goose', 'geese']] });
   const base = G.readerOver(state);
   const over = G.readerOver(more);
   const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
@@ -787,6 +790,7 @@ const ROOT = ${JSON.stringify(ROOT)};
     person: await callMore({ singular: 'person', plural: 'people', slug: 'person' }),
     lamp: await callMore({ singular: 'lamp', plural: 'lamps', slug: 'lamp' }),
     thisThing: await callMore({ singular: 'this thing', plural: 'this things', slug: 'this-thing' }),
+    gooseDown: await callMore({ singular: 'goose down', plural: 'goose downs', slug: 'goose-down' }),
     keys,
   };
   process.stdout.write('RESULT:' + JSON.stringify(out));
@@ -972,6 +976,15 @@ test('CC40 [AC7, AC8]: the declaration says it, /docs and the list carry it, eve
   assert(made.length === 1 && made[0].nodes.length === 8 && made[0].count === 8, `property graph's entry is one concept-created naming eight nodes; got ${show(pg.change)}`);
   assert((await said('graph')).change === null, 'graph\'s change is null');
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
+});
+
+test('CC45 [AC6]: each of the word read\'s three name terms finds what the others miss: goose by its names tag\'s singular alone, Pet by its node\'s name alone (CC43), mouse by its plural alone (CC30)', async () => {
+  needDecl();
+  const { out } = await nearChild();
+  const g = out.gooseDown;
+  assert(!g.threw, `goose down answers; got ${g.threw}`);
+  const e = g.r.similar.find((x) => x.concept === out.keys.goose);
+  assert(e && e.match === 'shares-word', `goose down lists goose, which has no name and whose plural is geese, as shares-word; got ${entries(g.r)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
