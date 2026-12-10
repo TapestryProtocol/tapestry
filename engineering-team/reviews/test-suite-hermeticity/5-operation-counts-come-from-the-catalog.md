@@ -296,3 +296,117 @@ Every round-1 finding is fixed or recorded as its amendment item says, the fail-
 ### On PASS
 - [x] The story is already `Done` (`dffbeb76b`), so this round doesn't change it.
 - [x] Completion detection performed. The result is reported in the chat.
+
+## Round 3 — 2026-12-09 (HEAD `55c6717ac`)
+
+**Diff:** `git diff e1d5f5d8e...HEAD`, three commits on top of the round-2 review:
+- `780e0bcda`, ADR 0003 Amendment 2, and the line recording that the owner ratified Amendment 1;
+- `f2deb6909`, the failing tests CC13 and CC14. In the same commit, CC4's scan moved into `pinsIn(text)` with unchanged behaviour, CC9 began judging each sample inside a parser-using file (`PREAMBLE`), and the test plan gained its rows;
+- `55c6717ac`, the fixes, two more CC14 samples, and a correction to one sentence of Amendment 2.2.
+
+They change four files: the ADR, the test plan, the parser and the guard. `git diff --stat e1d5f5d8e HEAD` shows that no suite of the six changed, and neither did the catalog. Amendment 2 waits for the owner's ratification at the next gate.
+
+### Gates (run by the reviewer, through the same wrapper; no `safebin:` line in any output)
+
+- [x] **The scoped gate, from the final diff:** the same eleven entries as round 2. `npm run gate:status -- --label rv3-ste5` (record path omitted):
+  `20261210T023143Z-89792-ca48 [rv3-ste5] started 2026-12-10T02:31:43.655Z on 55c6717a — FAIL, exit 1, 2410 passed, 2 failed, 22 skipped, 156/156 suites; failed: operations/graph/describe-node`
+
+  The two failures are DN18 and DN13 on the home folder's LMDB, as in rounds 1 and 2. Run alone with `HOME` set to an empty folder, `describe-node` passed 18 of 18 and created nothing there, and the real store's `data.mdb` kept its March modification time.
+
+  Every other suite passed, including:
+  - the guard, `operations/catalog-counts`, 14 of 14;
+  - the six suites under repair: `check-brain` 66, `adopt` 68, `list-misfits` 25, `enumerate` 31, `mark-field` 17, `declare-shared` 14;
+  - `operations` 49, `external-cli` 53, `openapi-coverage` 13, `admin-action-sweep` 9;
+  - `schema-save-finds-the-right-header` 26, with 2 skipped;
+  - `gate-result-record` 34, `harness-lint` 85, `session-start` 32, `harness-stats` 12, `ledger-row-ids` 6, `deploy-safety-sees-installs` 42.
+- [x] **The guard alone at HEAD:** 14 passed, 0 failed.
+- [x] **Fail-first, reproduced.** I ran the guard of `f2deb6909`'s tree, extracted into the scratchpad. CC1 to CC12 passed, and CC13 and CC14 failed.
+- [x] **The 21 scratch edits, rerun.** I ran all 21 with the coordinator's `round3-guards.js` and `round3-cases.json`, kept in the main checkout's gitignored `tmp/ste5-records/`.
+  - Each edit failed its expected test: CC13 twelve times, CC14 six, CC9 twice, CC10 once.
+  - Afterwards the sha256 of the parser, the guard and the catalog each matched the value taken before the run.
+  - Two of round 2's cases no longer find their anchors (`round2-guards-at-round3.log`). Two of the 21 replace them: "row spacing strict" and "no parser pins".
+- [x] **Broken copies of the real suites:**
+  - DS14 with `wire-to-shared`'s row removed: FAIL, with the counts and `§2 Graph writes has no row for wire-to-shared`.
+  - LM23 with `list-misfits` dropped from "At a glance": FAIL, with one sentence, `"At a glance"'s Graph reads doesn't list list-misfits, which §1 has rows for`.
+
+  The catalog was intact after each run. The coordinator's round-3 record has the same 21 runs and exit codes as round 2's.
+- [x] **The coordinator's gate record** exists and reads as reported: `20261210T022506Z-12174-d3e0 [ste5-round3] started 2026-12-10T02:25:06.546Z on 55c6717a — FAIL, exit 1, 2398 passed, 2 failed, 22 skipped, 155/155 suites; failed: operations/graph/describe-node`.
+- [x] **`bash scripts/harness-lint.sh`:** clean (0 violations) before this section was added, and again with it added.
+
+### Round-2 findings, re-checked
+
+| # | Fix (Amendment 2) | Evidence | Holds? |
+|---|---|---|---|
+| R2-1 | 2.1 adds a sixth pattern for `(<n> operations)`. 2.2 adds the assert-call forms and a destructured `total` | CC13's samples, and the scratch edits "no heading pattern", "without backslashes", "no assert-call pins", "no number-first assert call" and "no bare total" | Yes |
+| R2-2 | 2.2: a parser pin counts only on a line tied to the parser's results | CC13's prose cases pass in a parser-using file: `answer.total === 3`, `assert.strictEqual(res.body.total, 3)`, `rows.length === 0`, `R.problems.length`, `counted.length`. The "pins not tied to the parser" scratch edit fails CC13 | Yes, with residual misses and false positives of its own (R3-2, R3-3) |
+| R2-3 | 2.3: each promised feature gets a sample only it catches | The scratch edits for pattern 2's and pattern 3's case, `!==`, `==`, `names.length`, `bullets.length`, both assert forms and the bare `total` each fail CC13 | Yes |
+| R2-4 | 2.4: tables are read as GFM reads them | CC14. My probes: a row indented four spaces inside a table is reported, and a pipe line with no name outside a table is reported | Yes; a mismatch with 2.4's own text remains (R3-1) |
+| R2-5 | 2.5: the parser's header comment is current | `operationsCatalog.js:14-22` gives `{ rows, sections, problems }` and Amendment 1.4's rule | Yes |
+| R2-6 | 2.6: the case sentence is corrected | Test plan `:63` and Amendment 2.2's "Case" bullet. The code matches: patterns 1 to 4 and 6 are case-insensitive, and the parser pins are case-sensitive | Yes |
+
+### Amendment 2 against the code
+
+- **2.1.** `catalog-counts.test.js:178` implements it. The pattern needs the closing bracket, so "(50 operations per page)" is left alone (a CC13 prose sample).
+- **2.2.** `:183-219`.
+  - What a pin compares, and the operators and assert calls, are as written.
+  - The tie follows declarations from `atAGlance(` or `catalogRows(`, destructuring included, and from names already bound, until nothing new binds.
+  - "Sentences are no count" holds: nothing binds from `countProblems(` or `countedProblems(`, and `problems.length` isn't a count.
+- **2.3.** As written.
+- **2.4.** `operationsCatalog.js:80-121`. These hold:
+  - the delimiter needs a pipe, so `---` under a paragraph isn't one (a CC14 sample);
+  - a row may be indented up to three spaces and needs no leading pipe inside a table;
+  - the header's first cell must be `Operation`;
+  - a block start or a blank line ends a table;
+  - a four-space-indented pipe line outside a table is left alone.
+
+  Two things in 2.4's text don't hold (R3-1).
+- **2.5 and 2.6.** As written.
+- **The real catalog** reads cleanly under the new rules. Its pipe lines in §1 to §8 are 12 headers, 12 delimiters and 71 rows, no line inside a table lacks a pipe, and `countProblems` is empty.
+- **The 32 scanned files.** I loaded the guard's own `parserBound`, `statesACount` and `pinsIn` and ran them over all 32. They give 0 hits, and no file binds a name to the parser's results. No line holds a count comparison that would be a pin if it were tied, so there are no near-misses. Pattern 6 matches nothing in any of the 623 `.js` files under `test/`.
+
+### Findings
+
+#### Blocking
+None.
+
+As in rounds 1 and 2, nothing here can bring back the wrong merge. CC1 holds the real catalog's counts to its rows, and so does every suite that calls `countedProblems`.
+
+#### Non-blocking
+1. **R3-1, `test/helpers/operationsCatalog.js:105-106` against ADR 0003:252-256: two kinds of line outside a table are counted, not reported.** A pipe line with a backticked name is counted as a row in two places:
+   - after the blank line that ends a table, where GFM renders it as a paragraph;
+   - inside a fenced code block, where GFM renders it as code. A fence line ends a table, but nothing tracks the fence's contents.
+
+   Amendment 2.4 says any line outside a table that starts with `|` is reported. The effect is an overcount, which the count check catches unless the counts were raised to match.
+
+   2.4 also says a table runs "to the next blank line". The code ends one at the start of another block too (`:87`, `:102`), as its own comment at `:80-82` says.
+
+   Ask (optional): report every pipe line outside a table and treat a fence's contents as outside any table, or say in 2.4 that such a line counts.
+2. **R3-2, `test/operations/catalog-counts.test.js:183-219`: the tie rule still misses some pins.** Each of these, in a parser-using file, goes uncaught:
+   - a per-section count by filter, `R.rows.filter((r) => r.section === 2).length === 30`;
+   - a count kept under another name, `const n = G.total` or `const { total: n } = …`;
+   - the second declarator in one `const`, as in `const G = …, R = OC.catalogRows(c)`;
+   - a variable assigned rather than declared;
+   - a loop variable on its own line, `for (const b of G.bullets) {` with `assert(b.stated === 11)` below it;
+   - a parser call split across lines, or holding a comma inside an assert call.
+3. **R3-3, the same lines: the tie rule can flag code that isn't a pin.** Binding is by name across the whole file, and the tie is per line. So:
+   - a name bound in one test (`rows`, `total`, `g`) makes the same name a pin in any other test, such as a graph fake's `rows.length === 0`;
+   - a line that names a bound variable and compares an unrelated `.total` is a pin;
+   - a bound one-letter name inside a string ties its line.
+
+   Pattern 6 also flags a bracketed count in prose, such as `// in batches (500 operations)`.
+
+   None of this happens today: 0 hits, no bound names and no count comparisons in the 32 files, and no pattern-6 match anywhere in `test/`.
+
+   **My recommendation on R3-2 and R3-3:** these are the limits of scanning source text line by line. Each round's fix has moved them rather than removed them. Round 1's third pattern flagged prose, round 2's pattern 5 flagged common code, and round 3's tie rule trades both for scope-blind names. CC4 guards hygiene, and CC1 does the real protecting. I'd stop changing CC4 here and change a pattern only when it misfires on a real line. Nothing is asked for either finding.
+
+#### Harness friction
+1. None new.
+
+### Verdict
+**PASS**
+
+Every round-2 finding is fixed as Amendment 2 says, the fail-first is reproduced, and each fix and promised feature is held by a test that fails when it is taken out. The new findings are non-blocking.
+
+### On PASS
+- [x] The story is already `Done` (`dffbeb76b`), so this round doesn't change it.
+- [x] Completion detection performed. The result is reported in the chat.
