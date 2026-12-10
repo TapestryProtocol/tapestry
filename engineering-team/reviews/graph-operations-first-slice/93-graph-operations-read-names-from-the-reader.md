@@ -121,3 +121,62 @@ Also in the documents: Decision 5 says the harness replaces `ensure` before its 
 
 A9 and X1 mutated the hold in `loadReader`, which is gone; L1 and L2 replace them. H3, T1 and T2 (Left 4) were not rerun.
 
+
+## Round 2
+
+**Reviewer:** the same Claude agent. It wrote none of the fixes.
+**Date:** 2026-12-10
+**Diff:** `git diff 230586497..163b8d261` (failing tests `55ecd7d7a`, fixes `ab20cbca2`, documents `163b8d261`).
+
+### Gates
+
+- [ ] The full gate: not run here. The builder's run: 2423 passed, 0 failed, 20 skipped.
+- [x] `names-from-reader.test.js`: 18 passed. `test/operations.test.js`'s own tests: 51, F9 among them. `installed-firmware.test.js` 26, `installed-firmware-readers.test.js` 7, `graph-fake.test.js` 35, `firmware-files-readers.test.js` 4, `import/cypher-engine.test.js` 12.
+- [x] 23 fresh mutations, each file restored by `git checkout -- <file>` and `git status` checked clean: 22 killed, 1 survived.
+- [x] No protected path in the diff, no person's name and no task id in an added line or a commit message. `~/.tapestry` doesn't exist after the runs.
+
+### The eight findings
+
+1. **Met.** GN7a runs the refused walks alone: `ensureCalls` 0 and an empty log. The load moved above `checkInputs` is killed by it (N13).
+2. **Met, in the direction the coordinator set.** A failed load is recorded and logged and the operation goes on. GN8a, GN8b and GN8c hold each part: rethrowing in `loadReader` (N10), dropping the log line (N11) or the operation's name from it (N12), and each change to the record (N1 to N8) are killed.
+3. **Met.** The four operations answer their 400s over a dead graph again. GN13 pins two of them, and Decision 1 names all four.
+4. **Met.** The hold is gone. One lasting no-op listener sits on the body in `http.js` and in `cli.js`. F9 sends 8,000 bytes over a 1,024-byte limit with the load failing: the unread body stops nothing, the read one is still 413. Removing either listener is killed (N17, N18).
+5. **Met.** GN10 renames `CLASS_THREAD_TERMINATION` as well, and `_sets.js` and `_walk.js` must follow.
+6. **Met.** Decision 1 names the callers that never load.
+7. **Met.** GN14 shows F1 and F2 before `graph create-set`'s `begin`, first for `rules list-rules`, and alone for `export nostr`. Dropping `rules` or `export` from the set, or skipping the load for writes, is killed (N14, N15, N16).
+8. **Met.** The ADR gives 409,030 characters and the command's cost per run.
+
+### The builder's deviations
+
+1. **The listener in `cli.js` too.** Right. The command's body waits for the same load, and F9 covers it.
+2. **GN14 uses `export nostr`, a write.** Accepted. The export group has no other operation, and the call is refused `no-scope` after the load, so nothing is written.
+3. **`failures.failReads` in the Cypher fake.** Accepted. It is eight lines, it acts on `read()` only, its header says so, and three mutations of it are killed (N20 to N22).
+4. **GN8c arrived in the failing-tests commit without a word in its message.** History only. The test failed before the fix and passes after, which is what that commit is for. No change asked.
+5. **The reader module was edited.** Accepted. It is outside the protected paths, the change is the failure record and nothing else, and story 80's two suites pass unchanged. `ensure` still throws, as ADR 0080 has it.
+6. **Decision 5's new text.** It matches the harness as built: `ensure` is replaced before the scenarios run, and with no fake installed the read answers no rows.
+
+### Left
+
+1. **A write after a failed load uses the names it has.** With the graph answering and the load alone failing, a write goes on with the last snapshot, or the kernel table in a fresh process. On firmware 1.0.0 those are the graph's names, so nothing differs. Decision 1 should gain a sentence on this when a firmware first renames a type.
+2. **ADR 0080 lists the codes of `problems()` without `load-failed`.** The reader's header and ADR 0093 both name it. A pointer from 0080 would save the next reader a search.
+3. **N9 survives:** the tail of the record's message (which answers stand in after the failure) is not tested. Wording only.
+4. Over a dead graph every call logs one line. It is one line per call and names the operation.
+
+### Mutations
+
+23 run, 22 killed, 1 survived.
+
+| Area | Ids | Run | Killed | Survived |
+|---|---|---|---|---|
+| The reader: the `load-failed` record, its clearing, its place and text in `problems()` | N1 to N9 | 9 | 8 | N9 |
+| `index.js`: `loadReader`'s catch and log, the order, the set, writes | N10 to N16, N23 | 8 | 8 | |
+| `http.js` and `cli.js`: the listeners | N17 to N19 | 3 | 3 | |
+| The Cypher fake's `failReads` | N20 to N22 | 3 | 3 | |
+
+### Verdict
+
+**PASS**
+
+## On PASS
+
+- [x] Story `**Status:**` set to `Done` and its eight criteria ticked. Left 1 to 4 of this round and Left 1 to 5 of the first stand as written. Nothing was run against a real Neo4j, and the pull request's CI is still to come.
