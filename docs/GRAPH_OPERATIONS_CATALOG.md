@@ -38,15 +38,16 @@
 - **Who may call** is given for each group, with exceptions in the rows.
 - **The Today column** starts with how much of the job today's routes already do: **New** (nothing does it), **Partial** (a route does part of it), **Exists** (a route does it without signing) or **Signs** (a route does it, but signs a nostr event first). It names each route, and "(not in /docs)" marks a route that works but isn't in the instance's API document yet.
 
-## At a glance (74 operations)
+## At a glance (75 operations)
 
 - **Graph reads (12):** orient, list-concepts, search, resolve, describe-concept, describe-node, list-elements, list-misfits, class-thread-path, list-relationships, walk, history.
-- **Graph writes (30):**
+- **Graph writes (31):**
   - concepts: create-concept, update-concept, declare-shared, wire-to-shared, defer-sharing, delete-concept;
   - properties and schema: add-property, update-property, remove-property, set-schema, enumerate, unenumerate, mark-field, unmark-field, map-fields;
   - nodes: create-element, update-node, add-to-concept, adopt, remove-from-concept, move-element, copy-node, merge-nodes, delete-node;
   - sets: create-set, link-set, unlink-set, delete-set;
-  - relationships: add-relationship, remove-relationship.
+  - relationships: add-relationship, remove-relationship;
+  - several at once: batch.
 - **Raw (6, owner only):** create-node, delete-node, set-property, create-edge, delete-edge, cypher.
 - **Rules (4):** list-rules, check, check-brain, repair.
 - **Import (4):** nostr, file, web, refresh.
@@ -137,6 +138,12 @@ A mark is a choice about this database's storage, not part of the schema: an edg
 |---|---|---|---|---|
 | `add-relationship` | A typed relationship between two nodes | `from`, `to`, `type` → the relationship | Refuses a type the rules don't allow | Partial: `POST /api/normalize/add-relationship` allows two class-thread types only. |
 | `remove-relationship` | Remove a typed relationship | `from`, `to`, `type` → removed | — | Partial: `POST /api/normalize/delete-relationship`, for the same two types. |
+
+**Several at once**
+
+| Operation | What it does | Takes → returns | Refuses or reports | Today |
+|---|---|---|---|---|
+| `batch` | Run a list of `create-element` and `add-relationship` steps in one transaction, all or nothing: each step goes through its own operation's input check, guards and write, and leaves the change entry its own call would leave. A later step can name a node an earlier step made, by a label (ADR graph-operations-first-slice/0079) | `steps` (a list of `{ op, as?, inputs }`, or its JSON text, at most 500 steps and 5,000,000 characters; `{ "ref": "<label>" }` in an input that takes a tapestryKey names the node the step labelled `as` made) → each step's own answer in order, with its change entry; the key each label names; and how many steps changed the graph; safe to repeat, each step by its own rule | Refuses the whole list when one step is refused, with the step's own refusal and `step` (its index, operation and label), and writes nothing; a step of any other kind (`step-not-allowed`); a list that can't be read (`bad-steps`); a label twice or on a step that makes no node (`bad-label`); a reference to a label no earlier step has (`unknown-label`); and a list over either cap (`too-many-steps`, `steps-too-large`) | New. |
 
 ## 3. Raw
 
