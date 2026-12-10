@@ -255,3 +255,63 @@ The story's "The draft" section, its table of cited names, and the test plan's t
 Two edits to this file, made so `scripts/harness-lint.sh` reads its verdict: the verdict line now says `CHANGES_REQUESTED`, the lint's own token, in place of "CHANGES NEEDED". The heading "On PASS" became "When it passes", because the lint reads the last PASS on a heading as the final verdict.
 
 Runs after the fixes: `help-matches-answers` 23 passed, `external-cli` 53, `describe-concept-agent-through-cli` 2, `describe-node-agent-through-cli` 2, `list-misfits-whole-graph` 33, `create-concept` 46 and `link-set` 32, none failed. `harness-lint`: clean. `~/.tapestry` doesn't exist after them.
+
+## Re-review
+
+By the reviewer, 2026-12-10, of commit `84ead58fa`. The reviewer read its whole diff against `1243e3807` and checked each fix against its finding.
+
+Runs: `help-matches-answers` 23 passed, 0 failed. `scripts/harness-lint.sh`: clean. `git status` was empty after the mutation runs, and `~/.tapestry` doesn't exist.
+
+### The ten findings
+
+| Finding | Resolved | How |
+|---|---|---|
+| 1. The whole-graph read | yes | The Done when and R5 now say what holds on firmware 1.0.0, and name what the read still lists: 22 `no-json` nodes, and one core nodes graph for each concept made until story 89 is merged. The skill says how to read the answer, with `no-json` as a row. The decider ruled that the skill doesn't name the core nodes graph, and the caveat is in the story and the test plan in its place |
+| 2. Step 2's values | yes | The sentence is in step 2, and HM17 holds it. Both operations it names have rows |
+| 3. One concept under a broader one | yes | The link paragraph opens with the move and where a superset is read. `superset` has a row, and HM17 holds the sentence |
+| 4. The narrowed checks | yes | CX1, NX1 and LW23 skip the one file. HM23 reads the skill outside the two sections. N4 and N5 are both killed now |
+| 5. Each concept above | yes | "for each concept above that it doesn't fit", with `fits` held against create-element's answer too |
+| 6. In the singular | yes | HM15 holds the words |
+| 7. `made-elsewhere` | yes | "says what makes that kind of node"; HM16 holds it |
+| 8. The prose survivors | yes | The five phrases asked for are held. S38 and S64 still pass, and no phrase was asked for them |
+| 9. Which version | yes | "gives the version of the firmware installed", and the row holds `firmware.installedVersion` |
+| 10. What the code does | yes | Step 1's sentence is reworded, and "in one read" is gone |
+
+HM23 does what finding 4 asked. It takes the two sections out of the text, reads every backticked span of the shape `<group> <name>` whose group is one of the catalog's, and fails on any but the three older names. It also fails when one of the three is gone. A span that names a made-up group, such as `things do`, is outside it, as it was outside CX1 and NX1 before.
+
+### Mutations
+
+18 runs against the fixed tree, 16 killed and 2 survived.
+
+| Id | Change | Result | Tests that fail |
+|---|---|---|---|
+| S35 | 1.0.0: "the fourth case" to "the first case" | killed | HM15 |
+| S36 | "You may not make elements or sets under a firmware concept" | killed | HM15 |
+| S38 | `shares-word` "means the two are one concept" | survived | |
+| S61 | "It adds a second link" | killed | HM17 |
+| S62 | "done when `misfits` is 1" | killed | HM17 |
+| S63 | `fits`: "true or false", null dropped | killed | HM17 |
+| S64 | `concepts` "names each element the link moved" | survived | |
+| N4 | a second file in `clients/cli/skill/` names all three | killed | NX1, CX1, LW23 |
+| N5 | "Find and call an operation" names `graph describe-node` and `graph no-such-operation` | killed | HM23 |
+| R1 | `no-json` to `no-JSON` in the skill | killed | HM17, HM19 |
+| R2 | `superset` to `supersets` in the skill | killed | HM17, HM19 |
+| R3 | "in the singular" dropped | killed | HM15 |
+| R4 | "that it doesn't fit" dropped | killed | HM17 |
+| R5 | the version sentence as it was | killed | HM15 |
+| R6 | `rules check` named outside the two sections | killed | HM14, HM23 |
+| R7 | an older name, `graph declare-shared`, loses its backticks | killed | HM23 |
+| R8 | `no-json` out of `OUTCOMES` in `_misfits.js` | killed | HM20 |
+| R9 | lifecycle status: `installedVersion` renamed | killed | HM20 |
+
+With the first round, 110 runs: 99 killed. Of the nine first-round survivors, seven are now killed. The two left are sentences of explanation that no row or phrase holds.
+
+### Still open, and not this story's
+
+- The rehearsal with an agent in the loop, R1 to R5. The reviewer's run of the same calls through the real operations is in Rehearsal above.
+- ADR 0092 is still `Proposed`. Its four decisions are the decider's.
+- Story 89, for the core nodes graph. When it is merged, the caveat in this story's Done when and in R5 comes out.
+
+### Final verdict: PASS
+
+The story is set to `Done` and its ten criteria are ticked.
