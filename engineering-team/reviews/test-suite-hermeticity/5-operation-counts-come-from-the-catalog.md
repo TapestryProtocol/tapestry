@@ -471,3 +471,72 @@ Round 3's finding 1 is fixed as Amendment 3.1 says. Its fail-first and its three
 Both match round 3's R3-2 wording. The example is the line my round-3 probe showed the scan missing. `bash scripts/harness-lint.sh`, run with the stubs first on `PATH`, is clean (0 violations) with this check added.
 
 Round 4's Non-blocking 1 is fixed. **PASS**
+
+## Merge with staging — 2026-12-09 (HEAD `f2e99e3c0`)
+
+**Diff:** `git diff 280486d36..HEAD`, three commits:
+- `5bc45e2b3`, the merge of staging `fabe9a7f7`, which is 36 commits past the base `3992ff5b2`;
+- `e2a6c3f12`, ADR 0003 Amendment 4;
+- `f2e99e3c0`, AA13 converted, plus the test plan's row for it (`…test-plan.md:26`).
+
+The pull request's net diff against staging (`git diff --stat fabe9a7f7 HEAD`) is 17 files. All of them are this story's: the catalog, the ADR, the epic, the review, the story, the test plan, the two ledger rows, the parser, the guard, the six suites and `auto-adopt.test.js`.
+
+### What I ran (through the same wrapper; no `safebin:` line in any output)
+- **The merge resolution.**
+  - `git show --cc 5bc45e2b3` has two hunks, both in the catalog: the heading (`docs/GRAPH_OPERATIONS_CATALOG.md:41`) and the Lifecycle bullet (`:55`).
+  - I replayed the merge with `git merge-tree --write-tree 280486d36 fabe9a7f7`. It conflicts in exactly seven files, the catalog and the six suites. The committed merge differs from git's own result only in those seven.
+  - Staging's changes to the six (`git diff 3992ff5b2 fabe9a7f7 -- <the six>`) are count lines only: each 68-to-70 assert, its history comment, and AD40's and EN29's titles. Staging added no test to them and changed nothing else in them. At HEAD the six are byte-identical to `280486d36`, so taking this branch's side lost nothing.
+  - The catalog is the union of both sides. Against staging, HEAD differs only by this branch's three backup rows, the heading and the bullet. Against `280486d36`, it differs only by staging's two auto-adopt rows, its edit to the `status` row, the heading and the bullet.
+  - §8 (`:206`) holds eleven rows (`:212-222`). The parser reads 73 rows and reports no problems, `countProblems` is empty, and the stated Lifecycle (11) and total (73) match the rows.
+- **Anything else staging brought.**
+  - I extracted the merge commit's tree into the scratchpad and ran the guard there. CC4 failed on exactly four lines, all in `test/operations/lifecycle/auto-adopt.test.js` (`:31`, `:271`, `:280`, `:283` at that commit). The other 14 tests passed, CC2 among them: both new registered operations have rows.
+  - In that tree, AA13 failed on the merged catalog with `got "At a glance (73 operations)"`.
+  - Staging's test changes hold no other count literal. The only other suite staging touched that reads the catalog is `seed-firmware.test.js`. Its SF31 checks the seed-firmware row's text and states no count, and staging changed only an unrelated message line in that file.
+  - At HEAD the scan reads 33 files: the 32 from before, plus `auto-adopt.test.js`. I reran my round-3 check with the current scan code. It finds 0 hits, no bound names and no count comparisons in the 33, and no pattern-6 match in all 630 files under `test/`. So Amendment 3.2's "None of this happens in `test/` today" still holds.
+- **AA13 keeps its other checks.**
+  - the §8 rows naming ADR dlist-watchlist/0005 (`auto-adopt.test.js:275-278`);
+  - the lifecycle group's line (`:282-284`);
+  - OPERATIONS.md's section for the program (`:285-288`).
+
+  The `Lifecycle (8)` check it drops also required both names in the bullet. `countedProblems` (`:280-281`) still covers that, since `countProblems` reports a row that the bullet doesn't list. The title and the header comment (`:31-32`) state no number.
+- **Broken copies of AA13.** I ran `mutate.js` on a copy of HEAD's tree, so the worktree was never touched. The results:
+  - `none` passes.
+  - `row auto-adopt` fails, at the row check (`:277`).
+  - `name auto-adopt` fails: "Lifecycle doesn't list auto-adopt".
+  - `merge` fails: 74 stated against 75 rows, and Graph writes 31 against 32.
+  - `row` and `name` for `auto-adopt-results` fail the same ways.
+
+  AA13 was the only failure each time, and the copy's catalog was intact afterwards. `run-one.js` filters only `graphOpsSuite` suites, so `mutate.js` runs all of `auto-adopt.test.js`. AA1 to AA12 passed in every run.
+
+  Three more broken catalogs, checked in memory, are each reported by `countedProblems`: `Lifecycle (10)`, a total of 72, and staging's own bullet taken whole ("take theirs"). The coordinator's `mutations-merge.log` has 25 runs, with no `safebin:` line.
+- **The guard at HEAD:** 15 of 15.
+- **The scoped gate.** It ran round 4's eleven entries plus staging's three registered auto-adopt suites (`auto-adopt-store`, `auto-adopt-engine`, `auto-adopt-wrapper`). `npm run gate:status -- --label ste5-merge-review` (record path omitted):
+  `20261210T030425Z-29715-030b [ste5-merge-review] started 2026-12-10T03:04:25.326Z on f2e99e3c — FAIL, exit 1, 2543 passed, 2 failed, 22 skipped, 163/163 suites; failed: operations/graph/describe-node`
+
+  The only failures are DN18 and DN13, the home folder issue as before. Run alone with an empty `HOME`, `describe-node` passed 18 of 18. Every other suite passed, the three auto-adopt suites included (20, 45 and 13).
+- **`bash scripts/harness-lint.sh`:** clean (0 violations) with this section added.
+
+### Amendment 4 against the code
+Each claim holds:
+- 4.1, both sides in the catalog, and the six on this branch's side;
+- CC4 catching AA13;
+- 4.2, AA13's own checks kept and one `countedProblems` call;
+- 4.3, its broken copies.
+
+One observation, no ask: the merge commit and the ADR commit fail CC4 and AA13 on their own, and `f2e99e3c0` fixes both. This follows the harness's per-phase commits.
+
+### Findings
+
+#### Blocking
+None.
+
+#### Non-blocking
+1. **ADR 0003 doesn't record whether Amendment 3 was ratified.** The ADR has a line for Amendment 1's ratification (`:234`) and for Amendment 2's (`:263`), but none for Amendment 3 between `:279` and `:281`. Amendment 4 (`:281`) is marked for ratification at the next gate. If the owner ratified Amendment 3 at round 4's gate, its line is missing. If not, Amendments 3 and 4 both still wait. Either way, the ADR should say which before the pull request.
+
+#### Harness friction
+1. None new.
+
+### Verdict
+**PASS**
+
+The merge kept both sides: the catalog holds all 73 rows and counts them correctly, and the six suites lost nothing. CC4 caught the one new literal pin. AA13 now takes its counts from the catalog, keeps its other checks, and fails on every broken copy.
