@@ -199,3 +199,49 @@
 ### Verdict (round 2)
 
 **CHANGES_REQUESTED.** The code answers every blocking finding of round 1, and its tests fail on the old code. Two record faults block: the test plan gives the wrong Neo4j version (1), and the Measured section presents synthetic links, sets and elements as the owner's structure (2). Both are wording fixes. Non-blocking 1 and 2 are small, reproduced state bugs with one-line fixes and one test each. I recommend fixing them in the same round. A round 3 can then check just those changes.
+
+## Round 3 (2026-12-10)
+
+**Diff:** `git diff 5d6693cfb..3f933dd99`. Two commits:
+- `9897b1647`: TL12 in `test/tapestry-explorer-table-lib.test.js`; CT14's third case and CT19's last case in `test/tapestry-explorer-table.test.js`, with a key for each navigation in the `useLocation` stand-in and `nav.flush(n, true)`; the test plan's "Review round 2 additions".
+- `3f933dd99`: `boxFollows` with the address's key, `ExplorerTable`'s `address` prop and the held view that follows what the table shows, `ConceptsTable`'s `location.key`; TL12's case for a repeated "default" key; ADR 0002's Amendment 2 and Measured section, the story's Evidence and Deviations, and the test plan's corrections.
+
+**Against:** round 2's Blocking 1 and 2 and Non-blocking 1, 2, 6, 7 and 8. Non-blocking 3, 4, 5 and the scroll point of 8 stay optional, as round 2 left them. The owner ratified Amendment 2's changes at the gate into this round.
+
+**Method.** One independent reviewer read this round's diff with no word of the Implementer's view. It ran the module under node for each sequence below, checked the new tests against the old module, and checked every new record against the logs. I checked its findings against the cited lines, and recounted the seed's sets.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [~] **Scoped gate, run `20261210T173628Z-82640-9a41`** on `3f933dd9`: `FAIL, exit 1, 3039 passed, 2 failed, 29 skipped, 190/190 suites; failed: operations/graph/describe-node`. The list is round 1's: this round touched no file outside round 1's diff. With an empty `HOME`, run `20261210T173844Z-49552-be55` passes describe-node 18 of 18.
+- [x] **The table suites, run `20261210T175203Z-55328-f6f9`:** 37 passed, 0 failed, 0 skipped. All eight Explorer suites, run `20261210T173228Z-69032-bc2e` on this round's code: 134 passed, 0 failed.
+- [x] **The new tests fail on the old code.** TL12's sequences on the module of `5d6693cfb` keep `["a", ""]`, then leave the box empty. CT14's third case and CT19's last case fail in run `20261210T172908Z-61494-c500`, as the test plan records.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean before and after this review's commit.
+- [x] **Browser.** The bundle the round's checks ran on holds the final `boxFollows`. Round 1's scripted run and round 2's typing script gave the same output as before.
+
+### Round 2's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the Neo4j version | Fixed. The plan and the Measured section name 2026.01.4, the stack's 5.26.10 and the owner's choice. |
+| Blocking 2: synthetic structure presented as the owner's | Fixed. The Measured section splits what came from the reads from what the script made up, and says what the check proves. One count in the split is wrong: Non-blocking 1 below. |
+| Non-blocking 1: the held page comes back | Fixed for writes the page renders one by one (Non-blocking 2 below). |
+| Non-blocking 2: `boxFollows` keeps stale texts | Fixed with the router's location key. The test plan records why the suggested check fails CT19. |
+| Non-blocking 6, 7 and 8 | Addressed. |
+
+**`boxFollows` under the router.** With no loaders, the router completes each navigation within the keystroke that sent it, and React renders transitions queued on one state together. So a render under a new key shows every write sent so far. The reviewer ran the late render, several writes rendered once, an intermediate write, a write sent after typing, Back to an entry with the same filter, the first render under "default", and a new filter under a repeated "default": each comes out right. Two orders go wrong, and the router produces neither: an older navigation rendered after a newer one was sent.
+
+**The held view.** `last` settles one render after `shown` changes, with no loop. The reviewer traced the wait from page N, a filter and a choice typed or changed and put back, "Go to page" during the wait, the read's end, and a second sort.
+
+### Non-blocking
+
+1. **ADR 0002, line 296: the set count.** The line reads "158 sets below the supersets, 0 to 3 under each". The seed puts 138 there (`j % 4` over 92 supersets, `seed.js:83`), and 20 more inside the links (`i % 2`, line 71): 158 in all. The element count on line 297, 28,972, already uses the right total. The reviewer rated this blocking under round 2's standard. I rate it non-blocking: it miscounts the script's own sets, it presents nothing of the script's as the owner's, and no figure or conclusion rests on it. Round 2's own text made the same slip. Ask: "138 sets below the supersets, 0 to 3 under each, ...; with the 20 in the links, 158 sets in all."
+2. **ADR 0002, line 275, and CT14's third case: a filter typed and deleted in one render.** When React renders "c" and its delete together, `last` never sees "c", and the table stays on the held page while the address names page 1. That is what the table shows when nobody types, so no harm follows. But "a filter typed and deleted stays on page 1" holds only when each write renders. No test puts back a choice. Ask: word line 275 to match.
+3. **A test case in the fix commit.** `3f933dd99` adds TL12's "default" case. The test plan records it with its red and green runs, but the suite's header does not, as round 1 named its corrections. The case adds to an approved test and changes none. The owner accepts it at this gate.
+4. **Story, line 143: "4 distinct of 4 reads".** The first read came before any typing and is null. The run shows three keystrokes giving three new keys. Ask: say so.
+5. **TL12's last case** pins round 2's defect as the rule for a table that passes no `address`. A later table read from the address that forgets the prop keeps stale texts. Ask: in `ExplorerTable`'s prop list, say a table whose view lives in the address passes it.
+6. **Writing.** ADR lines 274 and 275 each add a sentence of 35 words.
+
+### Verdict (round 3)
+
+**PASS.** Both blocking findings of round 2 are fixed, and both state bugs are fixed and tested. The story's eight acceptance criteria hold as round 1 found them, and no change since breaks them. The six findings above change words and a comment. They are recommended before the story ships, as one commit with a check of just it.
