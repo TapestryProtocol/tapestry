@@ -487,11 +487,12 @@ const ROUTE_ACCESS = Object.freeze({
   'GET /api/task-analytics/performance': PUBLIC_READ,
   'GET /api/task-analytics/predictions': PUBLIC_READ,
   'GET /api/task-analytics/trends': PUBLIC_READ,
-  'GET /api/task-dashboard/state': PUBLIC_READ,
+  // Story security-auth-exposure #18: these two answer the command lines of the server's processes.
+  'GET /api/task-dashboard/state': OWNER_READ,
   'GET /api/task-explorer/data': PUBLIC_READ,
   'GET /api/task-explorer/single-task/data': PUBLIC_READ,
   'GET /api/task-watchdog/alerts': PUBLIC_READ,
-  'GET /api/task-watchdog/orphaned-processes': PUBLIC_READ,
+  'GET /api/task-watchdog/orphaned-processes': OWNER_READ, // story security-auth-exposure #18
   'GET /api/task-watchdog/status': PUBLIC_READ,
   'GET /api/task-watchdog/stuck-tasks': PUBLIC_READ,
   'POST /api/toggle-strfry-filteredContent': OWNER_ACTION,
