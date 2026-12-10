@@ -68,6 +68,10 @@
  * CT14 from page 2, with "Previous" checked; CT15's focus on the filter box after "Clear the filter"; and CT19. Before
  * the fix round, CT4, CT6, CT9, CT14, CT15 and CT19 FAIL on those checks.
  *
+ * Review round 2 added CT14's filter typed and deleted while the sort waits, and CT19's two writes the page hears of
+ * once, with a key for each navigation in the useLocation stand-in. Before its fix round, both FAIL: the held page
+ * comes back, and the box stays empty over rows filtered by "concept 002".
+ *
  * Corrected at Implementation: CT8 filtered by "concept 00", which every one of the 40 rows holds; it filters by
  * "concept 000", which nine hold.
  *
@@ -248,16 +252,18 @@ function makeFetch(o) {
 function makeNav(search) {
   const nav = { params: new URLSearchParams(search), writes: [], version: 0, listeners: new Set() };
   nav.subscribe = (fn) => { nav.listeners.add(fn); return () => nav.listeners.delete(fn); };
-  const apply = (v, options) => {
+  const tell = () => { for (const fn of nav.listeners) fn(); };
+  const apply = (v, options, quiet) => {
     const p = new URLSearchParams(v);
     const before = nav.params.toString();
     if (p.toString() === before) return;
     nav.writes.push({ search: p.toString(), options: options === undefined ? null : options });
     nav.params = p;
     nav.version += 1;
-    for (const fn of nav.listeners) fn();
+    if (!quiet) tell();
   };
-  // With lag set, a write waits in the queue; flush(n) applies the first n, or all, in order (CT19).
+  // With lag set, a write waits in the queue; flush(n) applies the first n, or all, in order (CT19). With together,
+  // the page hears of them once, after the last, as React renders only the last of several transitions.
   nav.lag = false;
   nav.queue = [];
   nav.set = (next, options) => {
@@ -265,8 +271,10 @@ function makeNav(search) {
     if (nav.lag) { nav.queue.push([new URLSearchParams(v).toString(), options]); return; }
     apply(v, options);
   };
-  nav.flush = (n = Infinity) => {
-    for (let i = 0; i < n && nav.queue.length; i++) apply(...nav.queue.shift());
+  nav.flush = (n = Infinity, together = false) => {
+    const from = nav.version;
+    for (let i = 0; i < n && nav.queue.length; i++) { const [v, options] = nav.queue.shift(); apply(v, options, together); }
+    if (together && nav.version !== from) tell();
   };
   return nav;
 }
@@ -289,7 +297,8 @@ function stubMap(h, ref, nav) {
         ref.React.useSyncExternalStore(nav.subscribe, () => nav.version);
         return [nav.params, nav.set];
       },
-      useLocation: () => ({ pathname: '/explorer/concepts', search: nav.params.toString() ? `?${nav.params}` : '', hash: '', state: null, key: 'default' }),
+      // Every navigation gets a key of its own, as the router's createLocation gives one (review round 2).
+      useLocation: () => ({ pathname: '/explorer/concepts', search: nav.params.toString() ? `?${nav.params}` : '', hash: '', state: null, key: nav.version ? `k${nav.version}` : 'default' }),
       useNavigate: () => (to) => { throw new Error(`the Concepts table navigated to ${show(to)}`); },
     },
     'pages/explorer/ds/Button': { __esModule: true, default: Button, Button },
@@ -975,6 +984,20 @@ test('CT14: a sort pressed while its column\'s read runs keeps the rows shown un
     const bySets = rows.map((r, i) => [r.name, r.counts.sets, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
     assert(show(names(tree)) === show(bySets.slice(0, 25)) && total(tree) === fill(w.X72, { a: 1, b: 25, n: 30 }), `then the table shows page 1 sorted by Sets; got ${show(totalLines(tree))} and ${show(names(tree).slice(0, 5))}`);
   });
+  // A filter typed and deleted while the sort waits (review round 2, Non-blocking 1): typing opens page 1, and
+  // deleting the text leaves page 1. The page held when the sort began does not come back.
+  const held3 = hold();
+  await withTable({ rows, counts: [held3] }, async (p) => {
+    let tree = await press(p, pager(p.env.tree).next, `"${w.X71[1]}"`);
+    tree = await press(p, heading(tree, w.X86[1]).button, 'the sort button of Sets, on page 2');
+    await type(p, filterBox(p.env.tree), 'c');
+    await type(p, filterBox(p.env.tree), '');
+    tree = p.env.tree;
+    const first = rows.slice(0, 25).map((r) => r.name);
+    assert(show(names(tree)) === show(first), `typed c and deleted it while the sort waits: the table shows page 1 in the order shown, as the address names page 1 (${ADR} Decision 4, "Typing in the filter box ... returns to page 1"); got ${show(names(tree).slice(0, 3))}… (${names(tree).length} rows), the address ${show(p.nav.params.toString())}`);
+    held3.release(answer(rows, 'counts'));
+    await calm(p);
+  });
 });
 
 test('CT15: a filter that matches nothing reads X80 with "Clear the filter", which empties the box and keeps the choice; the filter row stays, and the foot is absent', async () => {
@@ -1040,6 +1063,20 @@ test('CT19: the filter box keeps what is typed while the address follows late; a
     await calm(p);
     assert(value(p) === 'concept 002', `an address changed from outside (Back, or one opened by hand) fills the box; got ${show(value(p))}`);
     assert(total(p.env.tree) === fill(w.X73, { m: 10, n: 40, things: 'concepts' }), `and filters the rows; got ${show(totalLines(p.env.tree))}`);
+  });
+  // Typed and deleted, and the page renders only the last of the two writes (review round 2, Non-blocking 2). A later
+  // change from outside to the text the box once sent fills the box.
+  await withTable({ rows }, async (p) => {
+    p.nav.lag = true;
+    await type(p, filterBox(p.env.tree), 'concept 002');
+    await type(p, filterBox(p.env.tree), '');
+    p.nav.flush(Infinity, true);
+    await calm(p);
+    assert(value(p) === '' && filterIn(p) === '', `both writes in, the page told once: no filter in the box or the address; got ${show([value(p), filterIn(p)])} after ${show(p.nav.writes.map((x) => x.search))}`);
+    p.nav.lag = false;
+    p.nav.set(new URLSearchParams('filter=concept 002'), { replace: true });
+    await calm(p);
+    assert(value(p) === 'concept 002' && total(p.env.tree) === fill(w.X73, { m: 10, n: 40, things: 'concepts' }), `then an address changed from outside to "concept 002" fills the box and filters the rows; got the box ${show(value(p))} over ${show(totalLines(p.env.tree))}`);
   });
 });
 

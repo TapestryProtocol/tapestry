@@ -23,6 +23,8 @@
  *   TL10     heldView: the order and page a table keeps while its sorted column reads (review round 1, Blocking 2)
  *   TL11     withView: the address with a view written in, every other part of it kept (review round 1, Non-blocking
  *            11)
+ *   TL12     boxFollows with the address's key: the box follows the address only when the key changes, so a late
+ *            render keeps the texts sent, and every write in clears them (review round 2, Non-blocking 2)
  *   TC1      explorerConcepts.js: mergePlacement, as mergeCounts merges counts
  *   TC2      choiceOf and choiceCounts: the four choices of X87 over the five readings
  *   TC3      sitsUnderParts and sitsUnderText: X88 to X92, a chain of one, two and three steps, bold names, a step
@@ -36,6 +38,10 @@
  * Review round 1 added TL9 to TL11 and TC3's steps with no name. Before the fix round, TL9 to TL11 FAIL, because
  * explorerTable.js exports none of the five functions. TC3 PASSES: the Implementer built a step with no name, and the
  * case guards it.
+ *
+ * Review round 2 added TL12. Before its fix round, TL12 FAILS: boxFollows takes no key, so a render with every write
+ * in and the box's first text in the address keeps the texts sent, and a later change from outside to one of them
+ * leaves the box as it was.
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. TL1 to TL8 because src/lib/explorerTable.js does not exist;
  * TC1 to TC3 because explorerConcepts.js exports none of the five functions; TW1 to TW3 because explorerWords.js holds
@@ -410,6 +416,36 @@ test('TL9: the filter box keeps its own text: typing adds to what it sent; the a
   b = boxFollows(b, 'a');
   check('every write in at ab, the address names a again', b, 'a');
   assert(wrong.length === 0, `TL9: ${wrong.join('; ')} (review round 1, Blocking 1: the box keeps the filter text in its own state and takes the address's only when it changes from outside)`);
+});
+
+test('TL12: boxFollows with the address\'s key follows the address only when the key changes: a render with the key unchanged keeps every text sent, and a new key ends the texts the address has passed (review round 2, Non-blocking 2)', () => {
+  const { openBox, typeInBox, boxFollows } = tableModule('TL12', 'openBox', 'typeInBox', 'boxFollows');
+  const wrong = [];
+  const check = (what, box, want) => {
+    const got = box && typeof box === 'object' ? { text: box.text, sent: box.sent } : box;
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  };
+  // The address read co (key k0). The reader deleted o, then typed it again, faster than the router follows.
+  let b = openBox('co', 'k0');
+  b = typeInBox(b, 'c');
+  b = typeInBox(b, 'co');
+  const kept = boxFollows(b, 'co', 'k0');
+  if (kept !== b) wrong.push(`a render before the router applies a write (key k0 still) returns the box itself; got ${show(kept)}`);
+  check('the key unchanged, the address still co', kept, { text: 'co', sent: ['c', 'co'] });
+  b = boxFollows(kept, 'c', 'k1');
+  check('the router applies c (key k1)', b, { text: 'co', sent: ['co'] });
+  b = boxFollows(b, 'co', 'k2');
+  check('then co (key k2)', b, { text: 'co', sent: [] });
+  // Typed a, then deleted it. The router applied both writes and the page rendered only the last (key k2).
+  b = typeInBox(typeInBox(openBox('', 'k0'), 'a'), '');
+  b = boxFollows(b, '', 'k2');
+  check('both writes in at once, the address back at the empty text under a new key', b, { text: '', sent: [] });
+  b = boxFollows(b, 'a', 'k3');
+  check('then Back to an entry whose filter is a (key k3): a change from outside', b, { text: 'a', sent: [] });
+  // Without a key, the rules stay TL9's.
+  b = boxFollows(typeInBox(typeInBox(openBox(''), 'a'), ''), '');
+  check('no key: the address at the box\'s first text keeps the texts sent', b, { text: '', sent: ['a', ''] });
+  assert(wrong.length === 0, `TL12: ${wrong.join('; ')} (review round 2, Non-blocking 2: the box takes the address only when the address has moved, and a text the address has passed is no longer the box's own)`);
 });
 
 test('TL10: heldView, while the sorted column reads, keeps the order and the page the table last showed; a filter or a choice changed since applies at once, on the page the view names', () => {

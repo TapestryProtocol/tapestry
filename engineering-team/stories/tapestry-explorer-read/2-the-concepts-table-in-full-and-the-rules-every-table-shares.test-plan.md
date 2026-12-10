@@ -297,3 +297,24 @@ tapestry-explorer-table    13 passed, 6 failed   CT4: "Show all" has no aria-exp
 ```
 
 **After the fix round:** `tapestry-explorer-table-lib` 17 passed, 0 failed; `tapestry-explorer-table` 19 passed, 0 failed. The story's Evidence records the browser checks, and ADR 0002's Measured section the throwaway Neo4j run.
+
+## Review round 2 additions
+
+Review round 2 found two small state bugs and asked for a test of each.
+
+| Finding | Test | Where | Kind |
+|---|---|---|---|
+| Non-blocking 1: a filter or choice put back during a wait brings back the held page | CT14, its third case: on page 2, Sets pressed while the counts read, "c" typed and deleted; the table shows page 1 | `test/tapestry-explorer-table.test.js` | page |
+| Non-blocking 2: `boxFollows` keeps texts the address has passed | TL12: `boxFollows` with the address's key; CT19, its last case: two writes the page hears of once, then a change from outside to the first | `test/tapestry-explorer-table-lib.test.js`; `test/tapestry-explorer-table.test.js` | unit; page |
+
+The review suggested checking the last text sent before the box compares the address with what it last saw. CT19's "typed c, then deleted it" case shows why that fails: a render before the router applies either write shows the empty text, which is also the last text sent. The box would end its list and then take "c" as a change from outside. Only a sign that the address moved tells the two apart. The router gives every navigation a new location key, replace navigations included. So `boxFollows` takes the key, and the page suite's `useLocation` stand-in gives one key for each navigation. `nav.flush(n, true)` applies the writes and tells the page once, after the last, as React renders only the last of several transitions.
+
+**Verification, before the fix round.** At `5d6693cfb` with these tests on top, through the gate engine with `curl` and `docker` stubbed and every endpoint pointed at a dead port:
+
+```
+tapestry-explorer-table-lib 17 passed, 1 failed  TL12: with every write in under a new key, the box keeps
+                                                 ["a", ""]; then Back to a leaves the box empty
+tapestry-explorer-table     17 passed, 2 failed  CT14: typed c and deleted it, the table shows rows 26 to 30
+                                                 (page 2) over an address with no page; CT19: the box reads ""
+                                                 over rows filtered by "concept 002"
+```
