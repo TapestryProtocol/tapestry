@@ -105,4 +105,4 @@ Logged by the Implementer (2026-12-09).
 ## Linked artifacts
 - ADR: engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md
 - Test plan: engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.test-plan.md
-- Review: (filled in after Review phase)
+- Review: engineering-team/reviews/firmware-from-file/2-import-a-tapestry-file.md
