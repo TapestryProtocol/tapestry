@@ -95,4 +95,16 @@ Nothing blocks the merge. The code change is twelve messages and nothing else, p
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` and its criteria ticked. Left to the developer with the fixes; this review changed no file but itself.
+- [x] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+
+## Fixes
+
+1. **Finding 1, only the advice pinned.** Each of the runs S1 to S14 also compares the whole message to the sentence it expects, built from the seed's keys and addresses, character for character. The checks on the advice stay. Commit `bde2cbe47`.
+2. **Finding 2, the keyless branch of the concept-header sentence.** CC12 has a run with `TA_PUBKEY` unset on the seed without the concept-header concept, holding the clause ", and the instance has no assistant key" and the whole sentence. The plan lists it as S15. Commit `bde2cbe47`.
+3. **Finding 3, the declared `when` texts.** Not pinned. The plan's AC5 row says that review reads the diff for them and no test holds them.
+4. **Finding 4, IR2's body.** IR2 checks that the body's keys are `success` and `error` and no other. Commit `bde2cbe47`.
+5. **Finding 5, the story and the plan.** The story's status is Done and its criteria are ticked. Its Follow-up names the rule's sentence in `relationship-type-allowed.js` (Left 2). The plan's criteria table says S1 to S15 hold AC1 by whole sentences.
+
+**Mutations, rerun.** The review's 74 mutations, unchanged, on a fresh `git archive` of `bde2cbe47` in a scratch folder: 69 killed, 5 survived. The survivors are I05 and I06, the limits of a text sweep (Left 3), and K03 to K05, the `when` texts that review alone holds (finding 3).
+
+**Gates.** Each touched suite alone at `bde2cbe47`: add-property 15, add-to-concept 60, create-concept 46, create-element 41, create-set 35, delete-concept 57, delete-node 40, mark-field 17, remove-from-concept 36, update-node 46, install-refusals-name-seed-firmware 2, all passed. `node test/operations.test.js`, the whole of it, once at `af0cd746f`: 2402 passed, 0 failed, 20 skipped. `~/.tapestry` doesn't exist after any run.

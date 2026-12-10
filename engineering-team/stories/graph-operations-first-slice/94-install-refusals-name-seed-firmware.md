@@ -1,6 +1,6 @@
 # Story 94: The graph operations' "install it first" refusals name lifecycle seed-firmware
 
-**Status:** Designed
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Fix
 
@@ -37,11 +37,11 @@ As a person or an agent who calls a graph operation on an instance with no firmw
 
 ## Acceptance criteria
 
-- [ ] **AC1: The graph operations' advice names seed-firmware.** Of the eleven sentences under `src/operations/catalog/graph/` in the table above, in the ten outside `_fields.js`, `Install it first (POST /api/firmware/install), then try again.` becomes `Install it first with lifecycle seed-firmware, then try again.` In `_fields.js`, `Install the firmware first (POST /api/firmware/install), then try again.` becomes `Install the firmware first with lifecycle seed-firmware, then try again.` The rest of each sentence is as it was, character for character: what it says is missing, the addresses it names, and `Nothing changed.` where it ends with it.
-- [ ] **AC2: Each sentence is held by running it.** For each of the eleven sentences, a test reaches the refusal by calling the operation (or the helper that throws it) with the graph or key it reports missing, and checks that the message contains the AC1 sentence and does not contain `/api/firmware/install`. `_removal.js`'s builder is reached through both of its callers, and `create-set.js`'s through both of its causes. A test that reads the source does not count for this criterion.
-- [ ] **AC3: No graph operation sends a caller to the route.** A sweep over every `.js` file under `src/operations/catalog/graph/` finds no `/api/firmware/install`, so a refusal added later can't bring the route back.
-- [ ] **AC4: The class-thread refusal says what the route needs.** In `src/api/concept/pullClassThread.js`, `Run firmware install first (POST /api/firmware/install) to wire the #11 anchor before invoking Phase B.` becomes `Run firmware install first (POST /api/firmware/install), which needs TAPESTRY_LOCAL_TRUST on, to wire the #11 anchor before invoking Phase B; lifecycle seed-firmware doesn't fetch the community Superset.` What comes before it, the status 400 and the body's shape are as they were. A test holds the sentence to these words.
-- [ ] **AC5: Nothing else changes.** No refusal code, status or declared `when` changes. No suite's existing assertion is loosened. Nothing under `src/firmware/`, `src/operations/rules/` or `firmware/` changes, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+- [x] **AC1: The graph operations' advice names seed-firmware.** Of the eleven sentences under `src/operations/catalog/graph/` in the table above, in the ten outside `_fields.js`, `Install it first (POST /api/firmware/install), then try again.` becomes `Install it first with lifecycle seed-firmware, then try again.` In `_fields.js`, `Install the firmware first (POST /api/firmware/install), then try again.` becomes `Install the firmware first with lifecycle seed-firmware, then try again.` The rest of each sentence is as it was, character for character: what it says is missing, the addresses it names, and `Nothing changed.` where it ends with it.
+- [x] **AC2: Each sentence is held by running it.** For each of the eleven sentences, a test reaches the refusal by calling the operation (or the helper that throws it) with the graph or key it reports missing, and checks that the message contains the AC1 sentence and does not contain `/api/firmware/install`. `_removal.js`'s builder is reached through both of its callers, and `create-set.js`'s through both of its causes. A test that reads the source does not count for this criterion.
+- [x] **AC3: No graph operation sends a caller to the route.** A sweep over every `.js` file under `src/operations/catalog/graph/` finds no `/api/firmware/install`, so a refusal added later can't bring the route back.
+- [x] **AC4: The class-thread refusal says what the route needs.** In `src/api/concept/pullClassThread.js`, `Run firmware install first (POST /api/firmware/install) to wire the #11 anchor before invoking Phase B.` becomes `Run firmware install first (POST /api/firmware/install), which needs TAPESTRY_LOCAL_TRUST on, to wire the #11 anchor before invoking Phase B; lifecycle seed-firmware doesn't fetch the community Superset.` What comes before it, the status 400 and the body's shape are as they were. A test holds the sentence to these words.
+- [x] **AC5: Nothing else changes.** No refusal code, status or declared `when` changes. No suite's existing assertion is loosened. Nothing under `src/firmware/`, `src/operations/rules/` or `firmware/` changes, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Decisions
 
@@ -63,6 +63,7 @@ As a person or an agent who calls a graph operation on an instance with no firmw
 ## Follow-up
 
 - **Seed-firmware and the community superset.** Seed-firmware can't wire the community superset a class-thread pull starts from, so with local trust off nothing can. A follow-up could have it fetch and write that node, or give the class-thread pull another way to its anchor.
+- **A rule's own advice.** `src/operations/rules/relationship-type-allowed.js` ends a refusal with "Install the firmware first." and names no way to do it. The rules folder is protected, so this story leaves it.
 - **The assistant key.** The refusals that fire on "no assistant key" could say what makes one, instead of sending the caller to an install that refuses too.
 
 ## Linked artifacts
