@@ -214,8 +214,12 @@ test('CS2: Kennel Club is the letter today\'s create-set would sign, plus json: 
   assert(C.tags(g, d.set.tapestryKey).every((t) => typeof t.key === 'string'), 'each tag node is keyed');
 });
 
-/** Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there is nothing to do, and doesn't say "waits for". */
-const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p)) && !/waits for/.test(String(p));
+/**
+ * Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
 
 test('CS3: its JSON is firmware\'s set-file shape and fits the set concept\'s schema; word is reported as waiting, with nothing to do, and doesn\'t stop it', async () => {
   const d = await ok('kennel');

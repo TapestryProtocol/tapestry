@@ -536,8 +536,12 @@ test('AT20 [Decision 4, AC4; re-aimed by ADR 0049 Decision 5]: each add locks th
 });
 
 // ── ADR 0042's waiting, through Sch.fits (Amendment 1, item 12) ──
-/** Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there is nothing to do, and doesn't say "waits for". */
-const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p)) && !/waits for/.test(String(p));
+/**
+ * Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
+ */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
+  && /the rest of the JSON fits/.test(String(p)) && /only its graphContext stays unjudged/.test(String(p)) && !/waits for/.test(String(p));
 
 test('AT48 [AC3, Amendment 1 item 12; story 73, AC5]: an add into a set word\'s thread holds reports word as waiting, with nothing to do, not failing, and is made', async () => {
   needDecl();

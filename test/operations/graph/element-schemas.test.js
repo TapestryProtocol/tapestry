@@ -40,8 +40,8 @@
  *       fills in, an entry built before the node's json tag changed, and a schema that doesn't compile. A concept only
  *       a z tag names is judged by neither
  *   SC10 (story 42, AC1 and AC2) tapestryJsonOf reads a node's tapestryJson from the store; a node with no entry is a
- *       problem marked missing, saying the derive step builds it, that no graph operation runs that step, and that
- *       lifecycle seed-firmware runs it on the firmware nodes it writes, never a cache rebuild (story 73, AC4 and AC5);
+ *       problem marked missing, saying the derive step builds it, and that no operation of the catalog runs that step
+ *       but lifecycle seed-firmware, on the firmware nodes it writes, never a cache rebuild (story 73, AC4 and AC5);
  *       an entry that isn't an object is a problem
  *   SC11 (story 42, AC4) a write's check sets aside what only the derive step builds: under firmware word's schema, a
  *       full word block with no graphContext is waiting, not failing; with other problems too, those alone are
@@ -337,8 +337,8 @@ test('SC10: tapestryJsonOf reads a node\'s tapestryJson from the store; none is 
   assert(show(t.rover.json) === show(o.roverTapestry) && !t.rover.problem, `rover: the store's entry, its data as it was put, graphContext and all; got ${show(t.rover)}`);
   assert(!t.loner.json && t.loner.missing === true && /tapestryJson/.test(String(t.loner.problem)) && /derive/i.test(String(t.loner.problem)),
     `a node with no entry: a problem saying it has no tapestryJson yet and the derive step builds it, marked missing (story 42, AC2); got ${show(t.loner)}`);
-  assert(/no graph operation runs that step/.test(String(t.loner.problem)) && /lifecycle seed-firmware/.test(String(t.loner.problem)) && !/cache rebuild/i.test(String(t.loner.problem)),
-    `the problem says no graph operation runs the derive step and names lifecycle seed-firmware, never a cache rebuild (story 73, AC4 and AC5); got ${show(t.loner.problem)}`);
+  assert(/no operation of the catalog runs that step but lifecycle seed-firmware, on the firmware nodes it writes/.test(String(t.loner.problem)) && !/cache rebuild/i.test(String(t.loner.problem)),
+    `the problem says no operation of the catalog runs the derive step but lifecycle seed-firmware, on the firmware nodes it writes, never a cache rebuild (story 73, AC4 and AC5; review round 1, finding 1); got ${show(t.loner.problem)}`);
   assert(!t.odd.json && t.odd.missing !== true && /object/.test(String(t.odd.problem)), `an entry that is a list: a problem saying it isn't an object, not marked missing; got ${show(t.odd)}`);
 });
 

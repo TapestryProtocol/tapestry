@@ -37,21 +37,24 @@
  *        command, as whole words; the second paragraph of each description begins "What it leaves out", and names
  *        element-fits-schema and the whole graph                                                         [AC1]
  *   HM9  rules check's names each rule coverageOf leaves in notRun, by count and why, and rules check-brain beside
- *        those check-brain runs, and no rule that runs; check-brain's names each rule of its list not built, no
- *        built one as not built, that its firmware rules judge the whole graph only, so a scope runs only the kept
- *        entries, and that element-fits-schema isn't among them; list-misfits's says one concept, and names
- *        enumerated-value-allowed with rules check-brain                                                  [AC1]
+ *        those check-brain runs, with R0 and R1 beside the two rules they judge under other names, and no rule that
+ *        runs; it says graph list-misfits judges one concept's elements; check-brain's names each rule of its list
+ *        not built, in notRun on every call, no built one as not built, that its firmware rules judge the whole
+ *        graph only, so a node's or a concept's scope runs only the kept entries, and that element-fits-schema
+ *        isn't among them; list-misfits's says one concept, that rules check has no scan for element-fits-schema
+ *        and that it isn't among rules check-brain's, and names enumerated-value-allowed with rules check-brain [AC1]
  *   HM10 rules check's and check-brain's description and result `complete` say complete is false on every instance
- *        today, and why; true only while some rule never runs                                             [AC2]
- *   HM11 rules check-brain's first paragraph says a fresh install of firmware v1.0.0 already breaks R5; R5's own
- *        paragraph keeps its sentence                                                                     [AC3]
- *   HM12 no text of the three checks, of _rules.js's shared items, or of the concepts entry of the four writes
- *        names a board id, a cache rebuild or something still to come                                     [AC4]
+ *        today, whatever the graph holds, and why; true only while some rule never runs                   [AC2]
+ *   HM11 rules check-brain's first paragraph says, in one sentence, that a fresh install of firmware v1.0.0 already
+ *        breaks R5 before any write of the caller's; R5's own paragraph keeps its sentence                [AC3]
+ *   HM12 no text of the three checks, of _rules.js's shared items, of the concepts entry of the four writes, or
+ *        of the skill's paragraph names a board id, a cache rebuild or something still to come; rules check
+ *        glosses no-scan with no "yet"; not-checkable's when names rules check-brain                     [AC4]
  *   HM13 the concepts entry's problem and waiting descriptions, the same in the four writes, say no graph operation
  *        runs the derive step yet and the caller has nothing to do                                         [AC5]
- *   HM14 the skill has one sentence naming the rules group: no one operation says whether the graph is sound, and
- *        each check's help says what it leaves out; it names no operation of the group and shows no
- *        `tapestry rules` command                                                                          [AC6]
+ *   HM14 the skill has one sentence naming the rules group: no one operation says whether the graph is sound, so
+ *        start with the checks there, whose help says what each covers, leaves out, and which other check
+ *        covers that; it names no operation of the catalog and shows no `tapestry rules` command          [AC6]
  */
 
 const fs = require('fs');
@@ -396,6 +399,9 @@ function conceptsEntryOf(o) {
   assert(found.length === 1, `${label(o)}'s answer has one concepts list whose entry says waiting; got ${found.length}`);
   return found[0];
 }
+const SKILL = path.join(ROOT, 'clients/cli/skill/SKILL.md');
+/** The skill's paragraph that names the rules group. */
+const skillParagraph = () => fs.readFileSync(SKILL, 'utf8').split(/\n\s*\n/).find((p) => /\brules group\b/.test(p)) || '';
 const builtIds = () => loaded().rules.filter((r) => r.built && /^graph-rule\/R\d+$/.test(r.id)).map((r) => r.id.replace('graph-rule/', ''));
 const notBuiltIds = () => loaded().rules.filter((r) => !r.built).map((r) => r.id.replace('graph-rule/', ''));
 
@@ -436,8 +442,17 @@ test('HM9: each check\'s "What it leaves out" names what it never runs, as the c
   assert(byBrain.length > 0, `some rule rules check never runs, check-brain runs; got none of ${show(never)}`);
   const brainSentence = sentencesOf(check).find((x) => x.includes('`rules check-brain`'));
   assert(brainSentence && byBrain.every((r) => holdsWord(brainSentence, r)), `a sentence names \`rules check-brain\` beside each rule it runs that rules check never does, ${show(byBrain)}; got ${show(brainSentence || check)}`);
-  const notByBrain = never.filter((r) => !brainRuns.includes(r) && holdsWord(brainSentence, r));
+  // Two of the rules it never runs, check-brain judges under its own rules' names (review round 1, finding 5): R0 that
+  // the database's uniqueness rule is in place, and R1 that every node is an instance of a concept other than word.
+  const UNDER = Object.freeze({ 'tapestry-key-unique': 'R0', 'node-has-a-concept': 'R1' });
+  for (const [r, id] of Object.entries(UNDER)) {
+    assert(never.includes(r) && builtIds().includes(id), `setup: rules check never runs ${r}, and check-brain's ${id} is built; got ${show({ never, built: builtIds() })}`);
+  }
+  assert(brainSentence.includes(`its ${listed(Object.values(UNDER))} judge what ${listed(Object.keys(UNDER))} say`), `the sentence says check-brain's R0 and R1 judge what tapestry-key-unique and node-has-a-concept say; got ${show(brainSentence)}`);
+  const notByBrain = never.filter((r) => !brainRuns.includes(r) && !(r in UNDER) && holdsWord(brainSentence, r));
   assert(notByBrain.length === 0, `that sentence names no rule check-brain doesn't run; got ${show(notByBrain)}`);
+  const misfitsSentence = sentencesOf(check).find((x) => x.includes('`graph list-misfits`'));
+  assert(misfitsSentence && /over one concept's elements/.test(misfitsSentence) && !/whole graph/.test(misfitsSentence), `the sentence naming \`graph list-misfits\` says it judges one concept's elements, not the whole graph; got ${show(misfitsSentence)}`);
 
   // rules check-brain: R10 and R11 not built, its firmware rules the whole graph only, element-fits-schema not among them.
   const brain = leavesOut(opOf('rules', 'check-brain'));
@@ -445,16 +460,19 @@ test('HM9: each check\'s "What it leaves out" names what it never runs, as the c
   const notBuilt = notBuiltIds();
   const builtSentence = sentencesOf(brain).find((x) => /\b(aren't|not) built\b/.test(x));
   assert(builtSentence && notBuilt.every((id) => holdsWord(builtSentence, id)), `a sentence says each rule not built isn't, ${show(notBuilt)}, each a whole word; got ${show(builtSentence || brain)}`);
+  assert(/in `notRun` on every call/.test(builtSentence), `that sentence says they are in \`notRun\` on every call; got ${show(builtSentence)}`);
   const builtAsNot = builtIds().filter((id) => holdsWord(builtSentence, id));
   assert(builtAsNot.length === 0, `it names no built rule as not built; got ${show(builtAsNot)}`);
   const kept = rules.filter((r) => !/^graph-rule\/R\d+$/.test(r.id));
   assert(holdsWordAnyCase(brain, inWords(builtIds().length)) && /judge the whole graph only/.test(brain), `it says the ${builtIds().length} firmware rules built judge the whole graph only; got ${show(brain)}`);
-  assert(/`scope`/.test(brain) && new RegExp(`only the ${inWords(kept.length)} kept entries run`).test(brain), `it says a node's or a concept's scope runs only the ${kept.length} kept entries; got ${show(brain)}`);
+  assert(/with a node's or a concept's `scope`/.test(brain) && new RegExp(`only the ${inWords(kept.length)} kept entries run`).test(brain), `it says a node's or a concept's scope runs only the ${kept.length} kept entries; got ${show(brain)}`);
+  assert(/\(`cannot-run` in `notRun`, when asked for\)/.test(brain), `it says the firmware rules are \`cannot-run\` over such a scope only when asked for (review round 1, finding 2); got ${show(brain)}`);
   assert(!rules.some((r) => r.name === 'element-fits-schema') && /element-fits-schema[^.]*isn't among the/.test(brain), `it says element-fits-schema isn't among its rules, as its list has it; got ${show(brain)}`);
 
   // graph list-misfits: one concept, and check-brain runs enumerated-value-allowed over the whole graph.
   const misfits = leavesOut(opOf('graph', 'list-misfits'));
   assert(misfits && /one concept/.test(misfits), `graph list-misfits's "What it leaves out" says one concept; got ${show(misfits)}`);
+  assert(sentencesOf(misfits).some((x) => x.includes('`rules check` has no scan for it') && x.includes("it isn't among `rules check-brain`'s rules")), `it says \`rules check\` has no scan for element-fits-schema and that it isn't among \`rules check-brain\`'s rules; got ${show(misfits)}`);
   assert(brainRuns.includes('enumerated-value-allowed'), 'check-brain runs enumerated-value-allowed');
   assert(sentencesOf(misfits).some((x) => x.includes('`rules check-brain`') && holdsWord(x, 'enumerated-value-allowed') && /whole graph/.test(x)), `a sentence says \`rules check-brain\` runs enumerated-value-allowed over the whole graph; got ${show(misfits)}`);
 });
@@ -465,14 +483,14 @@ test('HM10: rules check\'s and check-brain\'s `complete` is false on every insta
   const notBuilt = notBuiltIds();
   assert(notBuilt.length > 0, 'some rule of check-brain\'s list isn\'t built; when all are, the sentences saying complete is never true go');
   const check = opOf('rules', 'check');
-  assert(/`complete` is false on every instance today/.test(check.description), `rules check's description says \`complete\` is false on every instance today; got ${show(check.description)}`);
+  assert(/`complete` is false on every instance today, whatever the graph holds/.test(check.description), `rules check's description says \`complete\` is false on every instance today; got ${show(check.description)}`);
   const checkComplete = check.description.split('\n\n').find((p) => /`complete` is false on every page that has a cursor/.test(p));
   assert(checkComplete && new RegExp(`Today ${inWords(coverage.notRun.length)} rules never run, so it is never true`).test(checkComplete), `its complete paragraph says today ${coverage.notRun.length} rules never run, so it is never true; got ${show(checkComplete)}`);
   const cs = check.result.schema.properties.complete.description;
   assert(/today always false/.test(cs) && /no scan or no code/.test(cs) && holdsWord(cs, inWords(coverage.notRun.length)), `its result's complete says today always false, since ${coverage.notRun.length} rules have no scan or no code; got ${show(cs)}`);
   const brain = opOf('rules', 'check-brain');
   const ids = listed(notBuilt);
-  assert(/`complete` is false on every instance today/.test(brain.description) && brain.description.includes(`${ids} aren't built`), `rules check-brain's description says \`complete\` is false on every instance today, ${ids} not built; got ${show(leavesOut(brain))}`);
+  assert(/`complete` is false on every instance today, whatever the graph holds/.test(brain.description) && brain.description.includes(`${ids} aren't built`), `rules check-brain's description says \`complete\` is false on every instance today, ${ids} not built; got ${show(leavesOut(brain))}`);
   const brainComplete = brain.description.split('\n\n').find((p) => /^`complete`/.test(p));
   assert(brainComplete && brainComplete.includes(`Until ${ids} are built, it is false on every call.`), `its complete paragraph says so again; got ${show(brainComplete)}`);
   const bs = brain.result.schema.properties.complete.description;
@@ -482,6 +500,7 @@ test('HM10: rules check\'s and check-brain\'s `complete` is false on every insta
 test('HM11: rules check-brain\'s first paragraph says a fresh install of firmware v1.0.0 already breaks R5', () => {
   const paras = opOf('rules', 'check-brain').description.split('\n\n');
   assert(holdsWord(paras[0], 'R5') && /firmware v1\.0\.0/.test(paras[0]) && /fresh install/.test(paras[0]), `the first paragraph names R5, firmware v1.0.0 and a fresh install; got ${show(paras[0])}`);
+  assert(paras[0].includes('A fresh install of firmware v1.0.0 already breaks R5 before any write of yours'), `one sentence says a fresh install of firmware v1.0.0 already breaks R5, before any write of the caller's; got ${show(paras[0])}`);
   const r5 = paras.find((p) => /^R5, /.test(p));
   assert(r5 && r5.includes('A fresh install of firmware v1.0.0'), `R5's own paragraph keeps its sentence; got ${show(r5)}`);
 });
@@ -494,10 +513,15 @@ test('HM12: no text of the checks, of _rules.js\'s shared items or of the writes
     if (typeof v.when === 'string') texts.push([`_rules.js ${k} when`, v.when]);
   }
   for (const [g, n] of WRITES) texts.push(...descriptionsOf(conceptsEntryOf(opOf(g, n))).map((d) => [`${g} ${n} concepts`, d]));
+  texts.push(['the skill\'s paragraph on checks', skillParagraph()]);
   assert(texts.length > 100, `the walk reads the texts; read ${texts.length}`);
   const bad = texts.filter(([, t]) => /\bA\d+\.\d+/.test(t) || /cache rebuild/i.test(t) || /still to come/i.test(t))
     .map(([where, t]) => `${where}: ${t.match(/.{0,60}(\bA\d+\.\d+|cache rebuild|still to come).{0,40}/i)[0]}`);
   assert(bad.length === 0, `no board id, cache rebuild or still to come; got ${show(bad)}`);
+  const when = loaded().shared.NOT_CHECKABLE.when;
+  assert(/rules check-brain/.test(when), `not-checkable's when names rules check-brain, as its words do; got ${show(when)}`);
+  const yet = everyTextOf(opOf('rules', 'check')).filter(([, t]) => /can't run it yet/.test(t)).map(([where]) => where);
+  assert(yet.length === 0 && opOf('rules', 'check').description.includes('`no-scan`, its rule file declares no scan'), `rules check glosses no-scan as its rule file declaring no scan, with no "yet" (review round 1, finding 6); "yet" in ${show(yet)}`);
 });
 
 test('HM13: the writes\' concepts entry says no graph operation runs the derive step yet, and the caller has nothing to do', () => {
@@ -514,14 +538,17 @@ test('HM13: the writes\' concepts entry says no graph operation runs the derive 
 });
 
 test('HM14: the skill says no one operation says whether the graph is sound, and points to the rules group in words', () => {
-  const skill = fs.readFileSync(path.join(ROOT, 'clients/cli/skill/SKILL.md'), 'utf8');
+  const skill = fs.readFileSync(SKILL, 'utf8');
   const naming = sentencesOf(skill.replace(/\n/g, ' ')).filter((s) => /\brules group\b/.test(s));
   assert(naming.length === 1, `one sentence names the rules group; got ${show(naming)}`);
-  const para = skill.split(/\n\s*\n/).find((p) => /\brules group\b/.test(p));
+  const para = skillParagraph();
   assert(/No one operation says whether the graph is sound/.test(para), `it says no one operation says whether the graph is sound; got ${show(para)}`);
-  assert(/each one's help says what it covers and what it leaves out/.test(para), `it says each check's help says what it covers and what it leaves out; got ${show(para)}`);
-  const ops = ['check', 'check-brain', 'repair', 'list-rules'].filter((n) => holdsWord(para, n));
-  assert(ops.length === 0, `it names no operation of the rules group; got ${show(ops)}`);
+  assert(/Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that/.test(para),
+    `it says to start with the checks in the rules group, whose help says what each covers, leaves out, and which other check covers that (review round 1, finding 4); got ${show(para)}`);
+  // No operation of the catalog by its command, and none by a name of its own: a hyphenated name, or a single word but
+  // check, which the sentence uses as a plain noun ("which other check").
+  const ops = loaded().ops.filter((o) => holdsWord(para, `${o.group} ${o.name}`) || ((o.name.includes('-') || (o.group === 'rules' && o.name !== 'check')) && holdsWord(para, o.name)));
+  assert(ops.length === 0, `it names no operation of the catalog; got ${show(ops.map(label))}`);
   assert(!/tapestry rules\b/.test(skill) && !/`rules /.test(skill), 'the skill shows no tapestry rules command');
   const section = skill.split('## Find and call an operation')[1].split('\n## ')[0];
   assert(section.includes(para), `the sentence is in "Find and call an operation"; got ${show(section)}`);

@@ -49,7 +49,8 @@
  *   LM19 the command answers what the route answers, with no sign-in
  *   LM20 it is listed for an admin, with its inputs and refusals, and has its /docs entry
  *   LM21 its summary and description say what it judges, from which point of view, and what no operation judges
- *        yet: rules check and rules check-brain where a board id was, and no board id (story 73, AC4)
+ *        yet: rules check and rules check-brain where a board id was, and no board id, in them or in the catalog's
+ *        row (story 73, AC4)
  *   LM22 every answer validates against the declared result; its findings are tolerate's items
  *   LM23 the rulebook's rules 7 and 10, firmware's copies of them, the catalog (its row and "At a glance") and BIBLE §10
  *        name it
@@ -753,6 +754,9 @@ test('LM21 [AC5, Decision 9; story 73, AC4]: its summary and description say wha
   assert(!ruleTen, `nothing published says "rule 10", which in BIBLE §10's numbering keeps concept slugs unique (ADR dlist-watchlist/0001 Amendment 1, item 2); got ${show(ruleTen && ruleTen[0])}`);
   const board = published.match(/.{0,60}(\bA\d+\.\d+|cache rebuild|still to come).{0,40}/i);
   assert(!board, `nothing published names a board id, a cache rebuild or something still to come (story 73, AC4); got ${show(board && board[0])}`);
+  const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-misfits` |')) || '';
+  const inRow = row.match(/.{0,60}(\bA\d+\.\d+|cache rebuild|still to come).{0,40}/i);
+  assert(row && !inRow && /no operation judges `element-fits-schema` over the whole graph yet/.test(row), `the catalog's row says what the help says, with no board id, cache rebuild or promise (review round 1, finding 3); got ${show(inRow ? inRow[0] : row.slice(0, 200))}`);
 });
 
 test('LM22 [AC1, AC4, Decision 7]: every answer validates against the declared result; its findings are tolerate\'s items, its outcomes and stops the three each', async () => {
