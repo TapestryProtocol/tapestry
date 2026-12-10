@@ -4,7 +4,7 @@
  * test/operations.test.js.
  *   Story: engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md (AC1–AC3)
  *   ADR:   engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md
- *          (Decisions 1–3, Amendments 1 and 2)
+ *          (Decisions 1–3, Amendments 1–3)
  *   Plan:  engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md
  *
  * The guard suite (the ADR template's carve-out for a story whose deliverable is a test change): Phase 4 adds
@@ -16,8 +16,8 @@
  *        names only, follows no link, and throws for a folder that isn't there
  *   SC2  a run's home folder is its own folder, so the stores the run opens at its home folder, as a folder or as a
  *        file pair, are named, and the store it was given is not
- *   SC3  DN13 and DN18 each pass their own run's file, with the run's name, to the suite's assertNoStrayStores; and
- *        describe-node's suite reads nothing from its own process's home folder
+ *   SC3  DN13 and DN18 each pass their own run's file, with the run's name, to the suite's assertNoStrayStores, DN18
+ *        after its own run; and describe-node's suite reads nothing from its own process's home folder
  *   SC4  assertNoStrayStores, taken from describe-node's suite and run over made folders, resolves when each holds only
  *        its own store, and otherwise rejects, the seed's folder first, naming whose run opened the store and the store
  */
@@ -160,8 +160,8 @@ test('SC2 [AC2, Decision 3, Amendments 1.5 and 2.1]: a run\'s home folder is its
   assert(show(got) === show(['.tapestry/lmdb', '.tapestry/pair.db', '.tapestry/pair.mdb']), `strayStores names the three stores at the run's home folder, and not the one the run was given; got ${show(got)}`);
 });
 
-// ── Decision 2, Amendments 1.1, 1.5 and 2.2, SC3: DN13 and DN18 pass their own run's file to assertNoStrayStores ──
-test('SC3 [AC1, AC2, Decision 2, Amendments 1.1, 1.5 and 2.2]: DN13 and DN18 each pass their own run\'s file, with the run\'s name, to the suite\'s assertNoStrayStores; and the suite reads nothing from its own process\'s home folder', () => {
+// ── Decision 2, Amendments 1.1, 1.5, 2.2 and 3.1, SC3: DN13 and DN18 pass their own run's file to assertNoStrayStores ──
+test('SC3 [AC1, AC2, Decision 2, Amendments 1.1, 1.5, 2.2 and 3.1]: DN13 and DN18 each pass their own run\'s file, with the run\'s name, to the suite\'s assertNoStrayStores, DN18 after its own run; and the suite reads nothing from its own process\'s home folder', () => {
   const src = fs.readFileSync(SUITE, 'utf8');
   const body = (id) => {
     const start = src.indexOf(`test('${id} `);
@@ -183,6 +183,11 @@ test('SC3 [AC1, AC2, Decision 2, Amendments 1.1, 1.5 and 2.2]: DN13 and DN18 eac
   for (const [id, b] of [['DN13', dn13], ['DN18', dn18]]) {
     assert(!/strayStores\(/.test(b.replace(/assertNoStrayStores\(/g, '')), `${id} checks stores only through assertNoStrayStores, so its message names whose run opened one`);
   }
+  // DN18 makes its own run, so its check must come after it: before it, there's nothing yet to find. DN13's file comes
+  // from await mainRun(), whose run has finished by then (Amendment 3.1).
+  const lastRun = dn18.lastIndexOf('runOn(file');
+  assert(lastRun >= 0 && dn18.indexOf('await assertNoStrayStores(file') > lastRun,
+    'DN18 checks for stray stores after its own run, runOn(file, …), not before it (Amendment 3.1)');
 
   // What assertNoStrayStores does is SC4's; here, only that the suite defines it.
   assert(src.includes('async function assertNoStrayStores(file, who)'), 'describe-node\'s suite defines async function assertNoStrayStores(file, who) (Amendment 1.1)');
@@ -191,10 +196,11 @@ test('SC3 [AC1, AC2, Decision 2, Amendments 1.1, 1.5 and 2.2]: DN13 and DN18 eac
   assert(home.length === 0, `describe-node's suite reads nothing from its own process's home folder; line(s) ${home.map(([n]) => n).join(', ')} still do`);
 });
 
-// ── Decision 2, Amendments 1.1 and 2.2, SC4: what assertNoStrayStores does ──
-test('SC4 [AC1, AC2, Decision 2, Amendments 1.1 and 2.2]: assertNoStrayStores, taken from describe-node\'s suite and run over made folders, resolves when each holds only its own store, and otherwise rejects, the seed\'s folder first, naming whose run opened the store and the store', async () => {
+// ── Decision 2, Amendments 1.1, 2.2 and 3.2, SC4: what assertNoStrayStores does ──
+test('SC4 [AC1, AC2, Decision 2, Amendments 1.1, 2.2 and 3.2]: assertNoStrayStores, taken from describe-node\'s suite and run over made folders, resolves when each holds only its own store, and otherwise rejects, the seed\'s folder first, naming whose run opened the store and the store', async () => {
   // The function's own source, built with the names it uses from the suite: S, assert, path, fs, and a stand-in seed()
-  // that answers the made seed folder's file, as the suite's answers its seed's.
+  // that answers the made seed folder's file, as the suite's answers its seed's. A name it uses that SC4 doesn't hand
+  // it fails SC4 with a message saying so, rather than as though the function were wrong.
   const src = fs.readFileSync(SUITE, 'utf8');
   const start = src.indexOf('async function assertNoStrayStores(file, who)');
   assert(start >= 0, 'describe-node\'s suite defines async function assertNoStrayStores(file, who) (Amendment 1.1)');
@@ -202,7 +208,17 @@ test('SC4 [AC1, AC2, Decision 2, Amendments 1.1 and 2.2]: assertNoStrayStores, t
   assert(end > start, 'the guard found where assertNoStrayStores ends: a line holding only }');
   let seedFile = null;
   const seed = () => Promise.resolve({ file: seedFile });
-  const check = new Function('S', 'assert', 'path', 'fs', 'seed', `${src.slice(start, end + 2)}\nreturn assertNoStrayStores;`)(S, assert, path, fs, seed);
+  // The suite's names the function is handed (Amendment 3.2). If it uses another, add it here.
+  const HANDED = { S, assert, path, fs, seed };
+  const built = new Function(...Object.keys(HANDED), `${src.slice(start, end + 2)}\nreturn assertNoStrayStores;`)(...Object.values(HANDED));
+  const check = async (...args) => {
+    try { return await built(...args); } catch (e) {
+      if (e instanceof ReferenceError) {
+        throw Object.assign(new Error(`assertNoStrayStores used a name SC4 doesn't hand it (${e.message}). SC4 hands it only ${Object.keys(HANDED).join(', ')}: if describe-node's suite defines that name, add it to SC4's HANDED (Amendment 3.2)`), { sc4: true });
+      }
+      throw e;
+    }
+  };
 
   const WHO = 'the guard\'s own run';
   /** A seed folder and a run folder, each holding only its own store and a graph file; the run's file is returned. */
@@ -213,8 +229,8 @@ test('SC4 [AC1, AC2, Decision 2, Amendments 1.1 and 2.2]: assertNoStrayStores, t
     seedFile = path.join(seedDir, 'graph.json');
     return { seedDir, runDir, file: path.join(runDir, 'graph.json') };
   };
-  /** null when it resolves, else the message it rejected with. */
-  const outcome = async (file) => { try { await check(file, WHO); return null; } catch (e) { return String(e && e.message); } };
+  /** null when it resolves, else the message it rejected with; SC4's own error about a name it doesn't hand fails SC4. */
+  const outcome = async (file) => { try { await check(file, WHO); return null; } catch (e) { if (e && e.sc4) throw e; return String(e && e.message); } };
 
   let f = folders();
   let m = await outcome(f.file);
