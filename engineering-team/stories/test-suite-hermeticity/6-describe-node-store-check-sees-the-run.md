@@ -107,5 +107,5 @@ The scripts and logs are in the main checkout's `tmp/dn-store-check/` (git ignor
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md`
 - Ledger: `ledger/2026-12-09-describe-node-home-lmdb-absence-check.md`
