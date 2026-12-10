@@ -40,6 +40,13 @@
  *     F ─▶ Saved relays, and Relay folders ─▶ Saved relays; organization-by-firmware ─▶ Favourite relays;
  *     F ─▶ Bookmarked relays; property's superset ─▶ Field notes ─▶ Field details
  *   toy       "Toys"       ─▶ Puzzles ─▶ Jigsaws; Toys ─▶ Blocks
+ *   for the concepts a link brings nodes into (story 76): pet-dog "Pet dogs", its header named pet dog; element Biscuit;
+ *     Pets ─▶ Garden pets; Outdoor pets ─▶ Pond pets; livestock "Livestock", its header with no name;
+ *     Pets, Mammals and Livestock ─▶ Farm animals; pet-goat "Pet goats" (pet goat), under nothing;
+ *     pet-bird "Pet birds" (pet bird) ─▶ Parrots, also under Outdoor pets;
+ *     prize "Prizes" (named prize, its tapestryValue rosette), blank "Blanks" (its name empty), judge-a "Judges A" and
+ *     judge-b "Judges B" (both named judge, judge-b with the lower key), fair "Fairs" (named Zoo show) ─▶ Ribbon winners;
+ *     pet-pony "Pet ponies" (pet pony), under nothing
  *   U, G
  *
  * unlinkSetGraph(), for test/operations/graph/unlink-set.test.js:
@@ -150,8 +157,8 @@ function builder() {
     });
   }
   /** A concept: its header (named `header`, its slug by default) and its superset (named `superset`). */
-  function concept(slug, { superset, header = slug, author = TA, headerName = slug, supersetName = superset } = {}) {
-    node(header, ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${author}:${slug}`, name: headerName, pubkey: author, kind: 39998, id: hex() });
+  function concept(slug, { superset, header = slug, author = TA, headerName = slug, supersetName = superset, headerProps = {} } = {}) {
+    node(header, ['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${author}:${slug}`, name: headerName, pubkey: author, kind: 39998, id: hex(), ...headerProps });
     node(superset, ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${author}:${slug}-superset`, name: supersetName, pubkey: author, kind: 39999, id: hex() });
     rel('IS_THE_CONCEPT_FOR', header, superset);
     headers.push(header);
@@ -374,9 +381,39 @@ function linkSetGraph() {
   b.set('Puzzles', { under: ['Toys'] });
   b.set('Jigsaws', { under: ['Puzzles'] });
   b.set('Blocks', { under: ['Toys'] });
+  // Story 76: the concepts a link brings the nodes below a set into.
+  b.concept('pet-dog', { superset: 'Pet dogs', headerName: 'pet dog' });
+  b.element('Biscuit', { under: ['Pet dogs'] });
+  b.set('Garden pets', { under: ['Pets'] });
+  b.set('Pond pets', { under: ['Outdoor pets'] });
+  b.concept('livestock', { superset: 'Livestock', headerName: null });
+  b.set('Farm animals', { under: ['Pets', 'Mammals', 'Livestock'] });
+  b.concept('pet-goat', { superset: 'Pet goats', headerName: 'pet goat' });
+  b.concept('pet-bird', { superset: 'Pet birds', headerName: 'pet bird' });
+  b.set('Parrots', { under: ['Pet birds', 'Outdoor pets'] });
+  // Where a concept's name comes from, and how names sort (story 76's review, findings 2 and 3).
+  b.concept('prize', { superset: 'Prizes', headerName: 'prize', headerProps: { tapestryValue: 'rosette' } });
+  b.concept('blank', { superset: 'Blanks', headerName: '' });
+  b.concept('judge-a', { superset: 'Judges A', headerName: 'judge' });
+  b.concept('judge-b', { superset: 'Judges B', headerName: 'judge' });
+  swapKeys(b, 'judge-a', 'judge-b');
+  b.concept('fair', { superset: 'Fairs', headerName: 'Zoo show' });
+  b.set('Ribbon winners', { under: ['Prizes', 'Blanks', 'Judges A', 'Judges B', 'Fairs'] });
+  b.concept('pet-pony', { superset: 'Pet ponies', headerName: 'pet pony' });
   b.user('U', PEER);
   b.entry('G');
   return b;
+}
+
+/**
+ * Give the node named `later` the lower tapestryKey of the two, so that a list in the order the two were made is out of
+ * key order, and a sort with no tie-break by key shows.
+ */
+function swapKeys(b, earlier, later) {
+  const [x, y] = [b.nodes[earlier], b.nodes[later]];
+  if (y.props.tapestryKey < x.props.tapestryKey) return;
+  [x.props.tapestryKey, y.props.tapestryKey] = [y.props.tapestryKey, x.props.tapestryKey];
+  for (const [n, node] of [[earlier, x], [later, y]]) { b.keys[n] = node.props.tapestryKey; b.names[node.props.tapestryKey] = n; }
 }
 
 function unlinkSetGraph() {
