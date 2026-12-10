@@ -55,7 +55,12 @@ among the 54.
 through `execFileSync`. The password is an argument of `docker` on the host and of `cypher-shell` in the container,
 as in `integration.sh`.
 
-**5. Other secrets on a command line, found by the same read and left to their own stories.** They are listed under
+**5. One drill script.** `scripts/brain-drill.sh` starts a scratch instance with
+`docker run … -e NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}" …`. The value is an argument of `docker` on
+the host that runs the drill: the scratch password by default, or the shell's own `NEO4J_PASSWORD` when one is set.
+The first read missed it, since it names no `cypher-shell`; the review found it.
+
+**6. Other secrets on a command line, found by the same read and left to their own stories.** They are listed under
 Out of scope with the reason for each: three lines of `docker/entrypoint.sh`, one block of
 `setup/create_nostr_identity.sh`, and three lines of the launcher's test scripts.
 
@@ -146,7 +151,12 @@ or `-p`, and `execFileSync` gets `env: { ...process.env, NEO4J_PASSWORD: <pw> }`
 (`-a`, `--format plain`, the `--param` values, the statement) is unchanged. Both suites need a running Docker stack
 and are not run by this story; the change is checked with `node --check` and by AC-11's scan.
 
-**6. A sweep keeps the pattern from coming back.** `test/no-password-on-a-shell-command-line.test.js` reads every
+**6. `scripts/brain-drill.sh`** takes the form of part 4 with `docker run`: the assignment
+`NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}"` goes in front of `docker run`, and the argument becomes
+`-e NEO4J_PASSWORD` with no value. The container gets the same value as before. The drill needs Docker and is not run
+by this story; a stand-in `docker` shows it gets the value in its environment and not in its arguments.
+
+**7. A sweep keeps the pattern from coming back.** `test/no-password-on-a-shell-command-line.test.js` reads every
 git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep's known limits".
 
 ## Acceptance criteria
