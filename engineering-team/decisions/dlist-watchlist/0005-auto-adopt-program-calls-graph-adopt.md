@@ -352,7 +352,7 @@ The Product Owner's four details (within a minute; hourly by default, changeable
 
 ## Amendment 1 (Test Design, 2026-12-09): the points the tests had to pin
 
-> **Added in Test Design, for the owner to ratify at that gate.** The Decisions above are unchanged. The ADR's status stays as it was.
+> **Added in Test Design; the owner ratified it at the Test Design gate on 2026-12-09, point 5's text match included.** The Decisions above are unchanged.
 
 Writing the tests found these points this ADR left open. Each is settled here as the tests now pin it. Test ids are in the test plan, `engineering-team/stories/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.test-plan.md`.
 
