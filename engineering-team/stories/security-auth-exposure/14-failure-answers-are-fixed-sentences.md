@@ -1,6 +1,6 @@
 # Story 14: A failure answer is a fixed sentence
 
-**Status:** Draft (Architecture gate)
+**Status:** In progress (Test Design)
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -97,8 +97,8 @@ ADR 0008 has the decisions; this is their outline.
   runtime walk of every public and signed-in route with every child process made to fail with marker text.
 
 **This story converts Class A on public and signed-in routes:** about 65 sites in about 38 files, the two key
-decoders, and the two host-state reads. Class B on public and signed-in routes, and the owner's side, are two
-follow-up stories; the shrink-only list tracks them by file until they reach zero.
+decoders, and the two host-state reads. Class B on public and signed-in routes, and the owner's side, are stories
+20 and 21; the shrink-only list tracks them by file until they reach zero.
 
 ## Acceptance criteria
 
@@ -161,11 +161,10 @@ follow-up stories; the shrink-only list tracks them by file until they reach zer
 
 ## Out of scope
 
-- **Class B on public and signed-in routes:** driver text, paths and library messages, about 130 sites. A follow-up
-  story; it adds a failing driver, failing file reads and failing network calls to the runtime walk as it empties the
-  list.
+- **Class B on public and signed-in routes:** driver text, paths and library messages, about 130 sites. Story 20;
+  it adds a failing driver, failing file reads and failing network calls to the runtime walk as it empties the list.
 - **The owner's side:** about 150 sites, the 53 operation routes' shared failure answer, and the routes that answer a
-  program's output on purpose (moved to `answerOutput`, stdout only). A follow-up story. One site is on a protected
+  program's output on purpose (moved to `answerOutput`, stdout only). Story 21. One site is on a protected
   path (`src/firmware/install.js`) and stays on the list with that reason.
 - **Moving `cypher-shell` callers to the Bolt driver.** That work follows this story and uses `answerFailure` for the
   failures it rewrites (ADR 0008, Decision 9).
@@ -174,14 +173,13 @@ follow-up stories; the shrink-only list tracks them by file until they reach zer
 - **What scripts print to their own logs, and the shell scripts' credentials.** Queued by stories 10, 11 and 13.
 - **Unhandled promise rejections.** The audit saw two requests that reject outside any handler. Queued.
 
-## Open questions (for the owner, Architecture gate)
+## Answered at the Architecture gate (owner, 2026-12-10)
 
-1. **The log loses messages.** The reduced record costs diagnosis. The alternative is to log messages for errors that
-   are not child-process errors, and accept that a library message can quote input.
-2. **Two signed-in success answers change** (AC-8's exceptions).
-3. **The shrink-only list names, in the public repo, the files that still answer raw text.** The scan lets anyone
-   derive the same list.
-4. **The split:** this story, then the two follow-ups.
+1. **The log loses messages.** Accepted: the log keeps the label, the reason, the error's name and code and its stack
+   frames, and never its message.
+2. **Two signed-in success answers change** (AC-8's exceptions). Accepted.
+3. **The shrink-only list names, in the public repo, the files that still answer raw text.** Accepted.
+4. **The split.** Accepted: this story, then stories 20 and 21.
 
 ## Phase path
 
