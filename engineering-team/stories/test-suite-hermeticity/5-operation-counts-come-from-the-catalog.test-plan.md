@@ -23,6 +23,7 @@ Phase 4 edits the six suites and the catalog, and may not touch either file.
 | AC3 | CC6: the same for two reads in the one-line Graph reads | same | unit |
 | AC3, AC5 — broken copies; each suite keeps its purpose | CC7: for each operation the six suites guard, its row removed or its name dropped is caught by `countedProblems` | same | unit |
 | AC3, AC5 | Phase 4's broken copies of the real suites: each of the six, run alone on a catalog with its operation's row removed, then with its name dropped, fails | the six suites | manual, recorded in the review |
+| AC3, AC5 (Amendment 4) | AA13, from staging's dlist-watchlist #5, converted at the merge: run alone on the real catalog, with `auto-adopt`'s row removed, with its name dropped, and on a merged miscount, it passes the first and fails the rest | `test/operations/lifecycle/auto-adopt.test.js` | manual, recorded in the review |
 | AC4 — every registered operation has a row | CC2: every operation the loader registers has a row in a section of its own group | `test/operations/catalog-counts.test.js` | unit (the real loader) |
 | AC4 | CC3: the registry check names an operation with no row, goes by group, and passes one that has its row | same | unit |
 | AC1 (Amendment 1.1) | CC9: the scan catches a number compared with the parser's total, stated count or rows' length, a count in a `new RegExp` string, a case-insensitive regex and a capitalised label; it leaves "51 operations", a page size and another answer's `total` alone | same | unit |
