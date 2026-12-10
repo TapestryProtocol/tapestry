@@ -77,19 +77,22 @@ function groupSections(text) {
   return { sections, problems, lines };
 }
 
-// A table as GFM reads it (ADR Amendment 2.4): its header, the line before a delimiter row, has `Operation` as its first
-// cell; a row, indented up to three spaces and inside a table needing no leading pipe, has a backticked name; the
-// table runs to the next blank line or the start of another block.
+// A table as GFM reads it (ADR Amendments 2.4 and 3.1): its header, the line before a delimiter row, has `Operation` as
+// its first cell; a row, indented up to three spaces and needing no leading pipe, has a backticked name; the table runs
+// to a blank line, a code fence or the start of another block. A code fence's lines are outside any table.
 const ROW = /^ {0,3}\|?\s*`([^`]*)`\s*\|/;
 const HEADER = /^ {0,3}\|?\s*Operation\s*\|/;
 const DELIMITER = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const isDelimiter = (l) => l.includes('|') && DELIMITER.test(l);
-const BLOCK = /^ {0,3}(#{1,6}(\s|$)|>|```|~~~|[-*+]\s|\d+[.)]\s)/;
+const BLOCK = /^ {0,3}(#{1,6}(\s|$)|>|[-*+]\s|\d+[.)]\s)/;
+const FENCE = /^ {0,3}(```|~~~)/;
+const PIPED = /^ {0,3}\|/;
+const OUTSIDE = 'a line that starts with "|" outside a table, which GFM renders as no row';
 
 /**
  * Every operation row in sections 1 to 8, known by its section and name: names repeat across groups. Any line of a
- * table that isn't its header, its delimiter or a row, and any line outside a table that starts with "|", is reported,
- * so a row can't go uncounted unseen (ADR Amendments 1.2 and 2.4).
+ * table that isn't its header, its delimiter or a row is reported, so a row can't go uncounted unseen; any line outside
+ * a table that starts with "|", a code fence's included, is reported and never counted (ADR Amendments 1.2, 2.4, 3.1).
  */
 function catalogRows(text) {
   const { sections, problems, lines } = groupSections(text);
@@ -97,16 +100,26 @@ function catalogRows(text) {
   for (const s of sections) {
     const seen = new Set();
     let inTable = false;
+    let inFence = false;
     for (let i = s.from; i < s.to; i++) {
       const line = lines[i];
-      if (!line.trim() || BLOCK.test(line)) { inTable = false; continue; }
+      const where = `§${s.section} ${s.label}, line ${i + 1}`;
+      if (FENCE.test(line)) { inFence = !inFence; inTable = false; continue; }
+      if (inFence || !line.trim() || BLOCK.test(line)) {
+        inTable = false;
+        if (inFence && PIPED.test(line)) problems.push(`${where}: ${OUTSIDE}: ${q(line.slice(0, 120))}`);
+        continue;
+      }
       if (isDelimiter(line)) { inTable = true; continue; }
       const header = i + 1 < s.to && isDelimiter(lines[i + 1]);
-      if (!inTable && !header && !/^ {0,3}\|/.test(line)) continue;
+      if (!inTable && !header) {
+        if (PIPED.test(line)) problems.push(`${where}: ${OUTSIDE}: ${q(line.slice(0, 120))}`);
+        continue;
+      }
       const m = header ? null : line.match(ROW);
       if (!m) {
         if (!(header && HEADER.test(line))) {
-          problems.push(`§${s.section} ${s.label}, line ${i + 1}: a table line that is not an operation's row, its header or its separator: ${q(line.slice(0, 120))}`);
+          problems.push(`${where}: a table line that is not an operation's row, its header or its separator: ${q(line.slice(0, 120))}`);
         }
         continue;
       }
