@@ -6,7 +6,7 @@
  * to avoid memory errors. It tracks progress and can be resumed if interrupted.
  */
 
-const { execSync } = require('child_process');
+const { runCypherShellSync } = require('../../../lib/cypher-shell');
 const fs = require('fs');
 const path = require('path');
 
@@ -19,6 +19,10 @@ const config = {
   neo4jPassword: process.env.NEO4J_PASSWORD || "neo4jneo4j",
   logDir: process.env.BRAINSTORM_LOG_DIR || "/var/log/brainstorm"
 };
+
+// cypher-shell gets these in its environment, never on its command line; a failed call throws the helper's fixed
+// message (story security-auth-exposure #13).
+const neo4j = () => ({ user: config.neo4jUser, password: config.neo4jPassword, address: config.neo4jUri });
 
 // Ensure directories exist
 function ensureDirectories() {
@@ -73,7 +77,7 @@ function getTotalCount() {
   try {
     log('Counting total FOLLOWS relationships...');
     const query = 'MATCH ()-[r:FOLLOWS]->() RETURN count(r) as count';
-    const result = execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${query}" --format plain`).toString();
+    const result = runCypherShellSync({ label: 'count follows', query, format: 'plain', connection: neo4j() });
     
     // Parse the result (skip header and footer)
     const lines = result.split('\n');
@@ -92,7 +96,7 @@ function getTotalCount() {
 function deleteBatch(batchSize) {
   try {
     const query = `MATCH ()-[r:FOLLOWS]->() WITH r LIMIT ${batchSize} DELETE r RETURN count(r) as deleted`;
-    const result = execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${query}" --format plain`).toString();
+    const result = runCypherShellSync({ label: 'delete follows batch', query, format: 'plain', connection: neo4j() });
     
     // Parse the result (skip header and footer)
     const lines = result.split('\n');

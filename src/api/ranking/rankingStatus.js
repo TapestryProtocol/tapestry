@@ -4,7 +4,7 @@
  */
 
 const fs = require('fs');
-const { exec } = require('child_process');
+const { runCypherShell } = require('../../lib/cypher-shell');
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -51,14 +51,7 @@ function getRankingStatus(req, res) {
         promises.push(
             new Promise((resolve) => {
                 const query = `MATCH (n:NostrUser) WHERE n.influence >= 0.05 RETURN count(n) as verifiedCount`;
-                const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-                exec(command, (error, stdout, stderr) => {
-                    if (error) {
-                        console.error('Error counting verified users:', error);
-                        resolve();
-                        return;
-                    }
-                    
+                runCypherShell({ label: 'count verified users', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
                     try {
                         // Parse count from output
                         const match = stdout.match(/(\d+)/);
@@ -68,6 +61,10 @@ function getRankingStatus(req, res) {
                     } catch (e) {
                         console.error('Error parsing verified user count:', e);
                     }
+                    resolve();
+                }, (error) => {
+                    // The helper's fixed message (story security-auth-exposure #13).
+                    console.error('Error counting verified users:', error);
                     resolve();
                 });
             })

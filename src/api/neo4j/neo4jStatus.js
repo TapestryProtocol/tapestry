@@ -4,6 +4,10 @@
  */
 
 const { exec } = require('child_process');
+const { runCypherShell } = require('../../lib/cypher-shell');
+
+// Each query's error is logged as the helper's fixed message (story security-auth-exposure #13).
+const connectionFor = (user, password) => ({ user, password });
 
 // Helper function to get Neo4j connection details
 function getNeo4jConnection() {
@@ -79,20 +83,16 @@ function getNeo4jStatus(req, res) {
     promises.push(
         new Promise((resolve) => {
             const query = `SHOW CONSTRAINTS`;
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    result.constraints.status = 'error';
-                    resolve();
-                    return;
-                }
-                
+            runCypherShell({ label: 'instance constraints', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                 // Check if the expected constraint exists
                 if (stdout.includes('UNIQUENESS') && stdout.includes('NostrUser') && stdout.includes('pubkey')) {
                     result.constraints.status = 'ok';
                 } else {
                     result.constraints.status = 'missing';
                 }
+                resolve();
+            }, () => {
+                result.constraints.status = 'error';
                 resolve();
             });
         })
@@ -102,20 +102,16 @@ function getNeo4jStatus(req, res) {
     promises.push(
         new Promise((resolve) => {
             const query = `SHOW INDEXES`;
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    result.indexes.status = 'error';
-                    resolve();
-                    return;
-                }
-                
+            runCypherShell({ label: 'instance indexes', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                 // Check if the expected indexes exist
                 if (stdout.includes('INDEX')) {
                     result.indexes.status = 'ok';
                 } else {
                     result.indexes.status = 'missing';
                 }
+                resolve();
+            }, () => {
+                result.indexes.status = 'error';
                 resolve();
             });
         })
@@ -125,14 +121,7 @@ function getNeo4jStatus(req, res) {
     promises.push(
         new Promise((resolve) => {
             const query = `MATCH (n:NostrUser) RETURN count(n) as userCount`;
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    console.error('Error counting NostrUser nodes:', error);
-                    resolve();
-                    return;
-                }
-                
+            runCypherShell({ label: 'instance user count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                 try {
                     // Parse user count from output
                     const match = stdout.match(/(\d+)/);
@@ -143,6 +132,9 @@ function getNeo4jStatus(req, res) {
                     console.error('Error parsing NostrUser count:', e);
                 }
                 resolve();
+            }, (error) => {
+                console.error('Error counting NostrUser nodes:', error);
+                resolve();
             });
         })
     );
@@ -151,14 +143,7 @@ function getNeo4jStatus(req, res) {
     promises.push(
         new Promise((resolve) => {
             const query = `MATCH ()-[r]->() RETURN count(r) as relationshipCount`;
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    console.error('Error counting relationships:', error);
-                    resolve();
-                    return;
-                }
-                
+            runCypherShell({ label: 'instance relationship count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                 try {
                     // Parse relationship count from output
                     const match = stdout.match(/(\d+)/);
@@ -169,6 +154,9 @@ function getNeo4jStatus(req, res) {
                     console.error('Error parsing relationship count:', e);
                 }
                 resolve();
+            }, (error) => {
+                console.error('Error counting relationships:', error);
+                resolve();
             });
         })
     );
@@ -178,14 +166,7 @@ function getNeo4jStatus(req, res) {
         promises.push(
             new Promise((resolve) => {
                 const query = `MATCH ()-[r:${relType}]->() RETURN count(r) as count`;
-                const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-                exec(command, (error, stdout, stderr) => {
-                    if (error) {
-                        console.error(`Error counting ${relType} relationships:`, error);
-                        resolve();
-                        return;
-                    }
-                    
+                runCypherShell({ label: 'instance relationship type count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                     try {
                         // Parse count from output
                         const match = stdout.match(/(\d+)/);
@@ -195,6 +176,9 @@ function getNeo4jStatus(req, res) {
                     } catch (e) {
                         console.error(`Error parsing ${relType} count:`, e);
                     }
+                    resolve();
+                }, (error) => {
+                    console.error(`Error counting ${relType} relationships:`, error);
                     resolve();
                 });
             })
@@ -206,14 +190,7 @@ function getNeo4jStatus(req, res) {
         new Promise((resolve) => {
             const oneHourAgo = Math.floor(Date.now() / 1000) - 3600;
             const query = `MATCH ()-[r]->() WHERE r.timestamp >= ${oneHourAgo} RETURN count(r) as recentCount`;
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    console.error('Error counting recent relationships:', error);
-                    resolve();
-                    return;
-                }
-                
+            runCypherShell({ label: 'instance recent relationships', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
                 try {
                     // Parse count from output
                     const match = stdout.match(/(\d+)/);
@@ -223,6 +200,9 @@ function getNeo4jStatus(req, res) {
                 } catch (e) {
                     console.error('Error parsing recent relationship count:', e);
                 }
+                resolve();
+            }, (error) => {
+                console.error('Error counting recent relationships:', error);
                 resolve();
             });
         })

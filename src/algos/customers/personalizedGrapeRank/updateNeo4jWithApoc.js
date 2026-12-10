@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { runCypherShellSync } = require('../../../lib/cypher-shell');
 
 // Get command line arguments
 const CUSTOMER_PUBKEY = process.argv[2];
@@ -161,12 +162,13 @@ RETURN batches, total, timeTaken, committedOperations, failedOperations, failedB
   log(`Using batch size: 1000, parallel: false, retries: 3`);
   
   try {
-    // Execute the Cypher command using cypher-shell
-    const command = `cypher-shell -a "${neo4jConfig.uri}" -u "${neo4jConfig.username}" -p "${neo4jConfig.password}" -f "${cypherFile}"`;
-    
-    const result = execSync(command, { 
-      encoding: 'utf8',
-      maxBuffer: 1024 * 1024 * 10 // 10MB buffer
+    // Run the file through the helper: the credentials go in cypher-shell's environment, never on its command line, and
+    // a failure's message is the helper's fixed one (story security-auth-exposure #13).
+    const result = runCypherShellSync({
+      label: 'apoc score update',
+      file: cypherFile,
+      maxBuffer: 1024 * 1024 * 10, // 10MB buffer
+      connection: { user: neo4jConfig.username, password: neo4jConfig.password, address: neo4jConfig.uri }
     });
     
     log('APOC update completed successfully');

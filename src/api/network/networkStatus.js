@@ -4,7 +4,7 @@
  */
 
 const fs = require('fs');
-const { exec } = require('child_process');
+const { runCypherShell } = require('../../lib/cypher-shell');
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -94,14 +94,7 @@ function getNetworkStatus(req, res) {
                         query = `MATCH (n:NostrUser) WHERE n.hops = ${hops} RETURN count(n) as count`;
                     }
                     
-                    const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-                    exec(command, (error, stdout, stderr) => {
-                        if (error) {
-                            console.error(`Error counting users with hops=${hops}:`, error);
-                            resolve();
-                            return;
-                        }
-                        
+                    runCypherShell({ label: 'count users by hops', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
                         try {
                             // Parse count from output
                             const match = stdout.match(/(\d+)/);
@@ -112,6 +105,10 @@ function getNetworkStatus(req, res) {
                             console.error(`Error parsing hops=${hops} count:`, e);
                         }
                         resolve();
+                    }, (error) => {
+                        // The helper's fixed message (story security-auth-exposure #13).
+                        console.error(`Error counting users with hops=${hops}:`, error);
+                        resolve();
                     });
                 })
             );
@@ -121,14 +118,7 @@ function getNetworkStatus(req, res) {
         promises.push(
             new Promise((resolve) => {
                 const query = `MATCH (n:NostrUser) WHERE n.hops < 100 RETURN count(n) as count`;
-                const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-                exec(command, (error, stdout, stderr) => {
-                    if (error) {
-                        console.error('Error counting users in follows network:', error);
-                        resolve();
-                        return;
-                    }
-                    
+                runCypherShell({ label: 'count follows network', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
                     try {
                         // Parse count from output
                         const match = stdout.match(/(\d+)/);
@@ -138,6 +128,9 @@ function getNetworkStatus(req, res) {
                     } catch (e) {
                         console.error('Error parsing follows network total:', e);
                     }
+                    resolve();
+                }, (error) => {
+                    console.error('Error counting users in follows network:', error);
                     resolve();
                 });
             })
