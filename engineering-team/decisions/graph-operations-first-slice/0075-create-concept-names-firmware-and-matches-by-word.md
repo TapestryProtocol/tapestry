@@ -1,6 +1,6 @@
 # ADR 0075: `graph create-concept` names firmware's concepts and matches by word
 
-**Status:** Proposed
+**Status:** Accepted (the decider, 2026-12-10, every recommendation as written)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/75-create-concept-names-firmware-and-matches-by-word.md`
 **Amends:** ADR graph-operations-first-slice/0016, Decision 8 (`similar`) and its statement C8, and Decision 7's `note`
