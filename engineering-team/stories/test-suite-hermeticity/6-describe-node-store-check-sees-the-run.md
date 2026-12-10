@@ -69,7 +69,7 @@ None in the concept graph: this is test infrastructure. The operation under test
 ## Deviations
 
 - **The real store moved from SC1 to SC2,** at Test Design. The test plan's "Deviations from the ADR" says why.
-- **DN13 and DN18 each call `S.strayStores` in their own bodies,** with the same two lines, rather than through a helper local to the suite. SC3 looks for the call in each body, and a local wrapper named, say, `noStrayStores(` wouldn't match it.
+- ~~**DN13 and DN18 each call `S.strayStores` in their own bodies,** with the same two lines, rather than through a helper local to the suite. SC3 looks for the call in each body, and a local wrapper named, say, `noStrayStores(` wouldn't match it.~~ *(Struck at review round 2: since ADR 0004 Amendment 1.1 they go through `assertNoStrayStores`, a helper local to the suite, and the guard pins that call.)*
 
 ## Evidence
 
@@ -107,7 +107,7 @@ The scripts and logs are in the main checkout's `tmp/dn-store-check/` (git ignor
 
 Review round 1 found that `copyOf` copies the seed's folder into every run's folder before the run. So E1 couldn't tell which run made the store DN13 and DN18 saw, and their message could blame describe-node for a store the seed's graph writes left. ADR 0004 Amendment 1 sets the fixes. The owner chose to fix all six findings before the pull request.
 
-- **The guard first:** `3cb6378ed` failed 0 of 3, each for its new reason:
+- **The guard first:** `3cb6378ed` passed 0 of 3, each failing for its new reason:
   - SC1 and SC2: no file-pair store named. SC2 also shows that the repo's `lmdb` really writes `pair.mdb` as a file.
   - SC3: no `assertNoStrayStores` call.
 - **Then the fix,** `92de63445`: the guard passes 3 of 3. describe-node passes 18 of 18 with the developer's real home folder, whose store's files kept their names, sizes and modification times.
@@ -126,6 +126,32 @@ Review round 1 found that `copyOf` copies the seed's folder into every run's fol
 
 - **The scoped gate,** on the committed, clean tree at `2b3cf23f9`, with the same 157 suites as at implementation: record `20261210T061225Z-93040-8633 [dn6-r1-fixes]`, **PASS**, 2,343 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18, and `describe-node-store-check` 3 of 3. The real home folder's store was unchanged across it.
 - **`bash scripts/harness-lint.sh`** on that tree: clean.
+
+### Review round 2's fixes (2026-12-10)
+
+Review round 2 found two things wrong with the file-pair rule. `lmdb` keeps *any* path with an extension as a pair of files, `<path>` and `<path>-lock`, but `strayStores` named only files ending `.mdb`. And SC3, reading the function's source, passed a copy whose run check was emptied. ADR 0004 Amendment 2 sets the fixes. The owner chose the X-lock rule, and to fix all five non-blocking findings too.
+
+- **The guard first:** `12add0017` passed 1 of 4.
+  - SC1 failed: `.db` and `.lmdb` pairs unnamed, and an `.mdb` with no `-lock` named.
+  - SC2 failed: the real `.tapestry/pair.db` was unnamed, though `lmdb` had written it as a file pair.
+  - SC4 failed: a `.db` pair in the run's folder went unseen.
+  - SC3 passed: its wiring was already in place.
+- **Then the fix,** `8e6b36c37`. `strayStores` names each file X with an `X-lock` beside it.
+  - **The guard:** passes 4 of 4.
+  - **Real home folder:** describe-node passes 18 of 18 with the developer's real home folder, whose store kept its files' names, sizes and modification times.
+  - **The four-extension probe:** now names `a.mdb`, `b.db` and `c.lmdb`.
+- **SC4 against round 2's mutations.** Each mutation was made in a scratch copy of describe-node's suite, with the guard pointed at it, and SC4 fails each one:
+  - the run's check reads the seed's folder again;
+  - `|| true` on either assertion;
+  - the run's folder checked before the seed's.
+
+  The test plan's "Review round 2" gives each failure.
+- **The end-to-end runs at `8e6b36c37`** give the same results as at round 1's fixes:
+  - E1-main: DN13 alone fails, naming MAIN's run.
+  - E1-longref: DN18 alone fails, naming the long-ref run.
+  - E1-seed and E1: DN13 and DN18 fail, naming the seed's runs.
+  - E2: 18 of 18, with that store unchanged.
+  - E3: 18 of 18.
 
 ## Linked artifacts
 
