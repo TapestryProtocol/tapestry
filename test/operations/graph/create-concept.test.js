@@ -28,7 +28,8 @@
  *   CC10 with every nonce to ~99 held it is refused no-free-address and nothing changes
  *   CC11 names are trimmed and their white space collapsed; each name problem is refused bad-name, and a description's
  *        bad-description, naming the input; nothing changes
- *   CC12 without a firmware concept its nodes join, or without the concept-header concept, it is refused not-installed
+ *   CC12 without a firmware concept its nodes join, or without the concept-header concept, it is refused not-installed;
+ *        without the concept-header concept and with no assistant key, its sentence says both (story 94)
  *   CC13 the transaction takes the lock before it writes anything
  *   CC14 a write whose entry can't be recorded keeps none of the eight nodes
  *   CC15 nothing is signed; a visitor gets 401, a stranger 403, a text/plain body 415, and none changes anything; an
@@ -449,8 +450,21 @@ test('CC12: without a firmware concept its nodes join, or without the concept-he
     const which = without[0] === 'word' ? "which a new concept's nodes join" : 'whose header every concept write locks first';
     assert(String(x.body.error).includes(which), `without ${without}: the refusal is the one for it (story 94, ${without[0] === 'word' ? 'S4' : 'S5'}); got ${show(x.body.error)}`);
     assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `without ${without}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+    assert(String(x.body.error) === (without[0] === 'word'
+      ? `This graph has no word concept with a superset (39998:${TA}:word), which a new concept's nodes join: the firmware isn't installed. ${ADVICE}`
+      : `This graph has no concept-header concept (39998:${TA}:concept-header), whose header every concept write locks first: the firmware isn't installed. ${ADVICE}`), `without ${without}: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
     assert(C.nodesAt(S.readState(file), `39998:${TA}:moth`).length === 0, 'and makes nothing');
   }
+  // With no concept-header concept and no assistant key, the sentence says both (story 94, S5 keyless).
+  const { file } = await fresh({ without: ['concept-header'] });
+  const dir = path.dirname(file);
+  const env = S.childEnv(dir);
+  delete env.TA_PUBKEY;
+  const x = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [post('ni-keyless', 'owner', { name: 'moth' })], cli: [] }] }, { dir, env })).req('ni-keyless');
+  assert(x.status === 409 && x.body.code === 'not-installed', `without concept-header and with no assistant key: 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(String(x.body.error).includes(', and the instance has no assistant key') && String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `with no assistant key, it says so too, and the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This graph has no concept-header concept (39998:<assistant>:concept-header), whose header every concept write locks first: the firmware isn't installed, and the instance has no assistant key. ${ADVICE}`, `keyless: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(C.nodesAt(S.readState(file), `39998:${TA}:moth`).length === 0, 'and makes nothing');
 });
 
 test('CC13: each transaction that makes a concept takes the lock before it writes anything', async () => {

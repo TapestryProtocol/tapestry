@@ -355,6 +355,7 @@ test('AP12: not-installed: the graph has no property concept, or the instance no
   const advice = (body, what) => assert(String(body.error).includes(ADVICE) && !String(body.error).includes('/api/firmware/install'),
     `${what}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(body.error)}`);
   advice(n.req('n').body, 'no property concept');
+  assert(String(n.req('n').body.error) === `This graph has no property concept with a superset (39998:${TA}:property), whose elements a concept's property nodes are: the firmware isn't installed. ${ADVICE} Nothing changed.`, `no property concept: the whole sentence, character for character (story 94 AC1); got ${show(n.req('n').body.error)}`);
   // With no assistant key, the first thing requireInstalled checks (story 94, S1).
   const keyed = await P.seedProperties();
   const kFile = keyed.file(tmp('add-property-keyless-'));
@@ -365,6 +366,7 @@ test('AP12: not-installed: the graph has no property concept, or the instance no
   const kb = refused(kl, 'kl', 409, 'not-installed');
   assert(/assistant key/.test(String(kb.error)), `with no assistant key, it says so; got ${show(kb.error)}`);
   advice(kb, 'no assistant key');
+  assert(String(kb.error) === `This instance has no assistant key, the would-be author of every property node these writes make: the firmware isn't installed. ${ADVICE} Nothing changed.`, `no assistant key: the whole sentence, character for character (story 94 AC1); got ${show(kb.error)}`);
 });
 
 test('AP13: nothing is signed; callers; an admin\'s add is the admin\'s; the command; the list and /docs', async () => {

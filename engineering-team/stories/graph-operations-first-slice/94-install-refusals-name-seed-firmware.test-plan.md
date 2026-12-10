@@ -5,7 +5,7 @@
 
 Stack-free. Each sentence is held where a suite already reaches its refusal: those suites gain an assertion on the sentence's words, next to the code and status they check today. Where no suite reaches a refusal, its operation's suite gains a case. One new suite, `test/operations/graph/install-refusals-name-seed-firmware.test.js`, holds the sweep. It is found by `test/operations.test.js` (ADR graph-operations-foundation/0001 Decision 12), so it needs no line in `test/registry.js`, and it also runs alone.
 
-Each assertion on a sentence checks two things about the refusal's message, as the operation answered it: it contains the advice of AC1 (`Install it first with lifecycle seed-firmware, then try again.`, or for `_fields.js` `Install the firmware first with lifecycle seed-firmware, then try again.`), and it does not contain `/api/firmware/install`. Where the suite's case already checks an address or a word the sentence names, that check stays as it is.
+Each assertion on a sentence checks three things about the refusal's message, as the operation answered it: it contains the advice of AC1 (`Install it first with lifecycle seed-firmware, then try again.`, or for `_fields.js` `Install the firmware first with lifecycle seed-firmware, then try again.`); it does not contain `/api/firmware/install`; and the whole message is the sentence, character for character, with the address in it built from the seed's assistant key (or `39998:<assistant>:…` where the sentence says there is none). Where the suite's case already checks an address or a word the sentence names, that check stays as it is.
 
 ## The sentences and the cases that hold them
 
@@ -25,8 +25,9 @@ Each assertion on a sentence checks two things about the refusal's message, as t
 | S12 | `create-set.js` `notInstalled`, no set concept superset | create-set on a seed with no set concept | **CS31** |
 | S13 | `update-node.js`, no assistant key | update-node with `TA_PUBKEY` unset | **UN38** in `update-node.test.js` |
 | S14 | `delete-node.js`, no assistant key | delete-node with `TA_PUBKEY` unset | **DN30** in `delete-node.test.js` |
+| S15 | `_concepts.js`, no concept-header concept and no assistant key (its clause `, and the instance has no assistant key`) | create-concept with `TA_PUBKEY` unset, on the seed without the concept-header concept | **CC12**, a keyless run beside its two |
 
-S8 and S9 reach one builder through its two callers; S11 and S12 one builder through its two causes; S6 and S7 one builder with and without `add`. Each is asserted on its own run.
+S8 and S9 reach one builder through its two callers; S11 and S12 one builder through its two causes; S6 and S7 one builder with and without `add`; S5 and S15 one sentence with and without its keyless clause. Each is asserted on its own run.
 
 If a case named here turns out not to reach the sentence it is listed for (another refusal comes first, say), the builder adds a case to that operation's suite that does, and this table is corrected.
 
@@ -40,15 +41,15 @@ If a case named here turns out not to reach the sentence it is listed for (anoth
 
 | Criterion | Tests |
 |---|---|
-| AC1 | S1 to S14 (the words), IR1 |
-| AC2 | S1 to S14, each by running the operation |
+| AC1 | S1 to S15, each the whole sentence character for character (the advice, and the rest of the sentence as it was), IR1 |
+| AC2 | S1 to S15, each by running the operation |
 | AC3 | IR1 |
 | AC4 | IR2 |
-| AC5 | the diff, read at review: no `code`, `status` or `when` changes; no existing assertion removed or loosened; the protected paths untouched. The suites named above, and `test/operations/graph/memberships-shared.test.js` (MS21 reads the declared `when` of not-installed), pass as they did. |
+| AC5 | the diff, read at review: no `code`, `status` or `when` changes; no existing assertion removed or loosened; the protected paths untouched. No test holds the declared `when` text of any not-installed refusal: the review reads the diff for it, and that is all that keeps it. The suites named above, and `test/operations/graph/memberships-shared.test.js` (MS21 reads the declared `when` of not-installed, but not its words), pass as they did. IR2 holds the class-thread body's keys, `success` and `error` and no other. |
 
 ## Failing first
 
-Committed before the code changes, S1 to S14, IR1 and IR2 fail: each graph operation's sentence still names the route, and the class-thread sentence doesn't yet say what the route needs or why not seed-firmware.
+Committed before the code changes, S1 to S14, IR1 and IR2 fail (S15, added at review, fails too): each graph operation's sentence still names the route, and the class-thread sentence doesn't yet say what the route needs or why not seed-firmware.
 
 ## Runs
 

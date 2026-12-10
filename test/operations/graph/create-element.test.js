@@ -693,6 +693,7 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
   assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. ${ADVICE}`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });

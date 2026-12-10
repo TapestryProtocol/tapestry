@@ -10,8 +10,9 @@
  *
  *   IR1  no .js file under src/operations/catalog/graph/ names /api/firmware/install; a failure names each file and
  *        line. It read files, and the folder holds the nine files of the story's table
- *   IR2  the class-thread pull, with its community Superset missing, answers 400 with its own sentence: the route, the
- *        local trust it needs, and that lifecycle seed-firmware doesn't fetch the community Superset
+ *   IR2  the class-thread pull, with its community Superset missing, answers 400 { success: false, error } and no other
+ *        key, with its own sentence: the route, the local trust it needs, and that lifecycle seed-firmware doesn't fetch
+ *        the community Superset
  */
 
 const fs = require('fs');
@@ -80,6 +81,7 @@ test('IR2: the class-thread refusal names the route, the local trust it needs, a
   const { status, body, reads } = JSON.parse(r.stdout.slice(at + 10).split('\n')[0]);
   assert(reads.length === 1 && reads[0].params && reads[0].params.u === superset, `it looked for the community Superset, ${superset}, and nothing else; got ${show(reads)}`);
   assert(status === 400 && body && body.success === false && typeof body.error === 'string', `400 { success: false, error }; got ${status} ${show(body)}`);
+  assert(show(Object.keys(body).sort()) === show(['error', 'success']), `the body's keys are success and error, and no other (story 94 AC4); got ${show(Object.keys(body))}`);
   const error = body.error;
   assert(error.includes(superset), `it names the missing community Superset; got ${show(error)}`);
   assert(error.includes(`Run firmware install first (POST ${ROUTE})`), `it still names the route, the one install that makes the community Superset (story 94 AC4); got ${show(error)}`);

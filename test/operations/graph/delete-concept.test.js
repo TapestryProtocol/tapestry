@@ -904,6 +904,7 @@ test('DC50: with no assistant key, or no concept-header concept in the graph, it
   const x = G.runOn(file, [del('ni', { concept: headerOf(p, 'lamp') })], { env }).req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed; got ${x.status} ${show(x.body)}`);
   assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant key: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. ${ADVICE} Nothing changed.`, `with no assistant key: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   assert(show(G.readState(file).nodes) === show(before.nodes), 'and nothing changes');
   const seed = await G.seedConcepts({ without: ['concept-header'] });
   const bare = path.join(tmp('delete-concept-bare-'), 'graph.json');
@@ -913,6 +914,7 @@ test('DC50: with no assistant key, or no concept-header concept in the graph, it
   for (const id of ['bare', 'bare-dry']) {
     const b = y.req(id).body;
     assert(err(b).includes('concept-header concept') && err(b).includes(ADVICE) && !err(b).includes('/api/firmware/install'), `${id}: with no concept-header concept, the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(b.error)}`);
+    assert(String(b.error) === `This graph has no concept-header concept (39998:${TA}:concept-header): the firmware isn't installed. ${ADVICE} Nothing changed.`, `${id}: with no concept-header concept: the whole sentence, character for character (story 94 AC1); got ${show(b.error)}`);
   }
   assert(nodeOf(G.readState(bare), seed.keys.mouse), 'and mouse stays');
 });

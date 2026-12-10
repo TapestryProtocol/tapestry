@@ -687,11 +687,13 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
   assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no assistant: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');
   assert(y.status === 409 && y.body.code === 'not-installed' && String(y.body.error).includes(G.SET_CONCEPT), `with no set concept superset, 409 not-installed, naming the set concept's address (Decision 6); got ${y.status} ${show(y.body)}`);
   assert(err(y.body).includes(ADVICE) && !err(y.body).includes('/api/firmware/install'), `with no set concept superset: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(y.body.error)}`);
+  assert(String(y.body.error) === `This instance has no set concept with a superset (${G.SET_CONCEPT}), so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no set concept superset: the whole sentence, character for character (story 94 AC1); got ${show(y.body.error)}`);
   assert(unchanged(setless), 'and nothing is written');
 });
 

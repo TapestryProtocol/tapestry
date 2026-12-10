@@ -281,6 +281,7 @@ test('MF7: with no concept for neo4j properties, or no first set, it is refused 
     assert(x.status === 409 && x.body.code === 'not-installed' && x.body.rule === RULE, `${show(opts)}: 409 not-installed from ${RULE}; got ${x.status} ${show(x.body)}`);
     assert(/firmware/i.test(x.body.error) && /install/i.test(x.body.error), `${show(opts)}: it says to install the firmware first; got ${show(x.body.error)}`);
     assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `${show(opts)}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
+    assert(String(x.body.error) === `This graph has no set of neo4j properties that are also fields (39999:${S.TA}:the-set-of-neo4j-properties-that-are-also-fields), which every mark starts from: the firmware's concept of neo4j properties isn't installed. ${ADVICE}`, `${show(opts)}: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
     const g = S.readState(r.file);
     assert(!('dog_breed' in FG.copiesOn(g, r.k.rover, 'dog_')) && S.entriesOf(g).length === 0, `${show(opts)}: nothing was copied or recorded`);
   }
