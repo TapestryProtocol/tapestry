@@ -166,6 +166,8 @@ Review round 3 passed, with three non-blocking findings. The owner chose to fix 
   - The new pins catch two mutations: DN18's check above its run fails SC3, and a valid edit using `show` fails SC4 with the new message.
   - Round 2's four mutants still fail SC4.
 - **The story's probe line** names what each probe opened (R3-N3).
+- **The scoped gate,** on the committed, clean tree at `768b2349e`, with the same 157 suites: record `20261210T171051Z-86170-4fe1 [dn6-r3-fixes]`, **PASS**, 2,344 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18 and `describe-node-store-check` 4 of 4. The real home folder's store was unchanged across it.
+- **`bash scripts/harness-lint.sh`** on that tree: clean.
 
 
 
