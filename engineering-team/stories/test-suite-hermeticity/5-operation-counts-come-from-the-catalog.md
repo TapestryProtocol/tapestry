@@ -64,7 +64,7 @@ None open.
 1. **The three backup-file operations with no row** (resolved 2026-12-09, at the planning gate: option (a)). `list-backups`, `download-backup` and `upload-backup` are registered and documented in their ADR, but the catalog had no row for them. The owner chose to add the three rows to §8 Lifecycle, which makes "Lifecycle (9)" and "At a glance (71 operations)". The alternative, naming them as exceptions in the check, was turned down because it puts a hand-kept list back into the tests.
 
 ## Linked artifacts
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/test-suite-hermeticity/0003-operation-counts-come-from-the-catalog.md`
 - Test plan: skipped. A refactor with no product behaviour change (0-intake step 3, Standard). AC3's broken-copy checks are run in Implementation and checked again in Review.
 - Review: (filled in after Review phase)
 
