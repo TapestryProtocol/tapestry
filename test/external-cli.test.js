@@ -936,7 +936,10 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   for (const c of t.COMMANDS) assert(body.includes(`tapestry ${c.words.join(' ')}`), `the skill must explain \`tapestry ${c.words.join(' ')}\``);
   for (const f of t.GLOBAL_FLAGS) assert(body.includes(f), `the skill must name the global flag ${f}`);
   for (const v of t.ENV) assert(body.includes(v), `the skill must name ${v}`);
-  for (const v of new Set(body.match(/TAPESTRY_[A-Z_]+/g) || [])) assert(t.ENV.includes(v), `the skill names ${v}, which the CLI doesn't read`);
+  // The skill may also name a setting of the instance that the CLI names in its messages and never reads (story 90,
+  // ADR graph-operations-first-slice/0090 Decision 9: the table INSTANCE_SETTINGS).
+  const settings = t.INSTANCE_SETTINGS || [];
+  for (const v of new Set(body.match(/TAPESTRY_[A-Z_]+/g) || [])) assert(t.ENV.includes(v) || settings.includes(v), `the skill names ${v}, which the CLI doesn't read and the instance's settings table doesn't hold`);
   const known = new Set([...t.GLOBAL_FLAGS, ...t.COMMANDS.flatMap((c) => c.flags || []), '--help', '-h', '--version']);
   for (const line of shownCommands(body)) {
     const words = line.split(/\s+/).slice(1);
@@ -984,6 +987,9 @@ test('SK4: the CLI\'s help names every command in its table, and a word that is 
   const h = await cli(['help'], { home: newHome() });
   assert(h.code === 0, `help exits 0; ${said(h)}`);
   for (const c of t.COMMANDS) assert(h.stdout.includes(c.words.join(' ')), `help must name \`tapestry ${c.words.join(' ')}\`; got ${show(tail(h.stdout, 600))}`);
+  // The "Before the command" line names every global flag (story 90, ADR graph-operations-first-slice/0090 Decision 11).
+  const before = h.stdout.split(NL).find((l) => l.startsWith('Before the command:'));
+  for (const f of t.GLOBAL_FLAGS) assert(before && before.includes(`${f} <`), `help's "Before the command" line must name ${f}; got ${show(before)}`);
   const u = await cli(['frobnicate'], A);
   assert(u.code === 2, `an unknown word exits 2; ${said(u)}`);
 });
