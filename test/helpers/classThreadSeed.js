@@ -40,6 +40,10 @@
  *     F ─▶ Saved relays, and Relay folders ─▶ Saved relays; organization-by-firmware ─▶ Favourite relays;
  *     F ─▶ Bookmarked relays; property's superset ─▶ Field notes ─▶ Field details
  *   toy       "Toys"       ─▶ Puzzles ─▶ Jigsaws; Toys ─▶ Blocks
+ *   for the concepts a link brings nodes into (story 76): pet-dog "Pet dogs", its header named pet dog; element Biscuit;
+ *     Pets ─▶ Garden pets; Outdoor pets ─▶ Pond pets; livestock "Livestock", its header with no name;
+ *     Pets, Mammals and Livestock ─▶ Farm animals; pet-goat "Pet goats" (pet goat), under nothing;
+ *     pet-bird "Pet birds" (pet bird) ─▶ Parrots, also under Outdoor pets
  *   U, G
  *
  * unlinkSetGraph(), for test/operations/graph/unlink-set.test.js:
@@ -374,6 +378,16 @@ function linkSetGraph() {
   b.set('Puzzles', { under: ['Toys'] });
   b.set('Jigsaws', { under: ['Puzzles'] });
   b.set('Blocks', { under: ['Toys'] });
+  // Story 76: the concepts a link brings the nodes below a set into.
+  b.concept('pet-dog', { superset: 'Pet dogs', headerName: 'pet dog' });
+  b.element('Biscuit', { under: ['Pet dogs'] });
+  b.set('Garden pets', { under: ['Pets'] });
+  b.set('Pond pets', { under: ['Outdoor pets'] });
+  b.concept('livestock', { superset: 'Livestock', headerName: null });
+  b.set('Farm animals', { under: ['Pets', 'Mammals', 'Livestock'] });
+  b.concept('pet-goat', { superset: 'Pet goats', headerName: 'pet goat' });
+  b.concept('pet-bird', { superset: 'Pet birds', headerName: 'pet bird' });
+  b.set('Parrots', { under: ['Pet birds', 'Outdoor pets'] });
   b.user('U', PEER);
   b.entry('G');
   return b;

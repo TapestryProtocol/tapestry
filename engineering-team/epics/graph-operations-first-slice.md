@@ -143,6 +143,10 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     setting and points to `lifecycle seed-firmware`, where it answered success and installed nothing; both of its
     registrations refuse, a visitor still gets the central check's 401, and with the setting unset or `on` the route is
     as it was (answers the open question of ADR 0070).
+76. `stories/graph-operations-first-slice/76-link-set-names-the-concepts-a-link-brings-nodes-into.md`: `graph link-set`'s
+    answer names each concept whose class thread the link newly brings the nodes below `set` into, by key and name, with
+    a note naming `graph list-misfits`; it walks up from both ends and reads no schema, and its help says what the link
+    claims (ADR 0072 Question 4).
 
 ## Key facts / guardrails
 
