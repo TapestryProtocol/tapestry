@@ -191,7 +191,9 @@ function createItems(inputs) {
  * its tags and word-wrapper JSON in the route's order, and the final versions of the core nodes graph and the concept
  * graph. The core nodes' d-tags are the header's `d` with their suffix, and each core node gets the spec's `o` tag after
  * its z tags (tapestry-concepts.md, "Core nodes of a concept"). `names` is deriveAllNames' shape; an update passes the
- * concept's own oSlugs, oKeys and oLabels with its names and titles, old or new (the rename rule).
+ * concept's own oSlugs, oKeys and oLabels with its names and titles, old or new (the rename rule). The core nodes graph's
+ * coreNodesGraph section holds its own word.slug as `slug`, which firmware's core nodes graph schema requires (story
+ * graph-operations-first-slice #89, ADR graph-operations-first-slice/0089 Decisions 1 and 2); a rename keeps it.
  * → { nodes: { role → { uuid, kind, labels, name, tags, json } }, wiring: [{ from, type, to }] (roles),
  *     memberships: { role → [firmware slug] } (Amendment 2), membershipType }
  *
@@ -389,6 +391,7 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
       imports: [],
     },
     coreNodesGraph: {
+      slug: slugOf.coreNodesGraph,
       description: `the set of core nodes for the concept of ${names.oNames.plural}`,
       constituents: {
         conceptHeader: uuid.conceptHeader,
