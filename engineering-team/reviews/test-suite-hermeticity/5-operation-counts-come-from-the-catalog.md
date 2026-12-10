@@ -461,3 +461,13 @@ None.
 **PASS**
 
 Round 3's finding 1 is fixed as Amendment 3.1 says. Its fail-first and its three scratch edits reproduce, and the real catalog is unchanged in what it reads.
+
+### Round 4 fix check — 2026-12-09 (HEAD `beaf5da27`)
+
+`git show beaf5da27` changes two lines and no code. `git diff --stat fafea0deb HEAD` shows nothing else changed.
+- **ADR 0003:273** now ends its list of what the scan can't follow with "a call split across lines or holding a comma inside an assert call".
+- **Test plan `:76`** reads "a parser call split across lines, or holding a comma inside an assert call", with the example `assert.strictEqual(OC.atAGlance(c, true).total, 71)`.
+
+Both match round 3's R3-2 wording. The example is the line my round-3 probe showed the scan missing. `bash scripts/harness-lint.sh`, run with the stubs first on `PATH`, is clean (0 violations) with this check added.
+
+Round 4's Non-blocking 1 is fixed. **PASS**
