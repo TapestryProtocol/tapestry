@@ -274,7 +274,7 @@ The caps are not measured yet. This build used no Neo4j 5.26: every test runs ov
 2. 250 elements with 250 links between them, in one batch.
 3. One batch of 500 elements of 10,000 characters each.
 
-Each is to record its time and the transaction's peak memory. Until then, 500 steps and 5,000,000 characters stand as reasoned from Context 8 and 9. They are to be confirmed against a hosted instance before they are final, and open question 2 waits on that.
+Each is to record its time and the transaction's peak memory. Until then, 500 steps and 5,000,000 characters stand as reasoned from Context 8 and 9. They are to be measured on a throwaway Neo4j 5.26 with firmware installed, as the Implementation notes say, before they are final, and open question 2 waits on that.
 
 ## Amendment 1 (2026-12-10, at Implementation): the input's own schema refuses a typed entry that is neither object nor text
 
