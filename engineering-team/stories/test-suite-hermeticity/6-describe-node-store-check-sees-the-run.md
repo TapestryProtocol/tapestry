@@ -124,6 +124,9 @@ Review round 1 found that `copyOf` copies the seed's folder into every run's fol
 
   At round 1, before these fixes (`ebeb6789d`), the reviewer's E1-seed run failed DN13 and DN18 with "describe-node opened a store…". That message was false.
 
+- **The scoped gate,** on the committed, clean tree at `2b3cf23f9`, with the same 157 suites as at implementation: record `20261210T061225Z-93040-8633 [dn6-r1-fixes]`, **PASS**, 2,343 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18, and `describe-node-store-check` 3 of 3. The real home folder's store was unchanged across it.
+- **`bash scripts/harness-lint.sh`** on that tree: clean.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
