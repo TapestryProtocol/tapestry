@@ -4,7 +4,7 @@
 **ADR:** none
 **Book:** none yet
 **Date:** 2026-12-10
-**State:** planned. The suite is not written yet.
+**State:** written. `test/unused-script-copies-deleted.test.js`, registered after story 13's suite.
 
 ## Coverage map
 
@@ -58,7 +58,20 @@ tree with `git ls-files` and `fs`. It runs no script.
 node test/unused-script-copies-deleted.test.js
 ```
 
+## How the written suite differs
+
+- **AC-4 allows two links that were broken before this story.** `docs/PREFERENCES_AUDIT.md` links to
+  `../src/algos/personalizedGrapeRank/personalizedGrapeRank.sh` (the script has another name now) and to
+  `../src/concept-graph/deprecated-parameters/defaults.json` (a file the audit itself records deleting). Neither is
+  one of the 13, and repairing them is outside this story. The suite allows each by its path with its reason, and
+  fails if an allowed link is repaired or removed, so the allowance goes with it.
+- **The control** also checks that a live path under `customers/follows-mutes-reports/` is not taken for a deleted
+  one.
+
 ## Verification
 
-To be filled in when the suite is written: the run against the tree before the deletion (AC-1, AC-2 and AC-4 fail;
-AC-3 and the control pass), then the run after.
+- **Before the deletion** (2026-12-10): 3 passed, 4 failed. AC-1 fails (all 13 files present); AC-2 fails on
+  `docs/PREFERENCES_AUDIT.md`, which holds `customers/calculateVerifiedFollowerCounts`,
+  `calculateReportScores-deprecated` and `calculateVerifiedReportCounts-deprecated`; AC-4 fails on the first of those.
+  AC-3 and the control pass.
+- **After:** filled in with the implementation.

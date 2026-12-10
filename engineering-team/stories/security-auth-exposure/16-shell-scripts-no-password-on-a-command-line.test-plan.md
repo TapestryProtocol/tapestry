@@ -4,7 +4,8 @@
 **ADR:** `engineering-team/decisions/security-auth-exposure/0009-shell-credentials-through-the-environment.md`
 **Book:** none yet
 **Date:** 2026-12-10
-**State:** planned. The suite is not written yet.
+**State:** written. `test/no-password-on-a-shell-command-line.test.js`, registered after story 15's suite. The shell
+reader is `test/helpers/shellReader.js`.
 
 ## Coverage map
 
@@ -119,11 +120,43 @@ values of its `-u` and `-p`.
 node test/no-password-on-a-shell-command-line.test.js
 ```
 
+## How the written suite differs
+
+- **AC-3 runs each script's credential section and its `cypher-shell` commands, not the whole script** (AC-3's own
+  wording, and open question 4). Running 54 scripts whole needs a stand-in for every program they start, a customer
+  directory, queue files and a second conf for many of them, and a failure in any of those hides the lines under
+  test. Instead `test/helpers/shellReader.js` reads each script the way bash splits it, and the suite builds one bash
+  program per script from the script's own text:
+  - the top-level statements before the first `cypher-shell` line that source `brainstorm.conf`, assign
+    `NEO4J_USER`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` or `NEO4J_URI`, export a `NEO4J_` name, or set and source a
+    variable holding the conf's path (`CONFIG_FILE=…`), with `/etc/brainstorm.conf` and `/etc/brainstorm/brainstorm.conf`
+    replaced by the temp conf (a statement that names `brainstorm.conf` at another path fails the run);
+  - then every `cypher-shell` command in file order, with its wrappers (`timeout`, `sudo`, an assignment in front,
+    `bash -c`) and without its redirections, each marked with its site number.
+  Variables a script sets at run time (the queries, loop variables, function arguments) are empty in the runs before
+  and after alike, so the arguments are compared on the same footing. All 165 lines are reached; no script is moved
+  to "read in the source". Because the credential section is cut at the first `cypher-shell` line, an export placed
+  after it is not run and the case fails.
+- **`ensureRawDataCsv.sh` sourced** runs whole: a copy with three paths replaced (the conf, `graperank.conf` and its
+  tmp folder) is sourced by a parent shell whose conf does not export, and the parent calls `_ensure_csv_run_init`.
+- **Stand-ins.** Only `cypher-shell`, `timeout` and `sudo` are needed, since nothing else of a script runs. The
+  stand-ins are bash. Stub logging and script arguments are not needed for the same reason.
+- **Variants.** Every script runs with an exporting conf and with a conf of plain assignments; the eight with a
+  default also run with no conf. The fixture holds the before runs with an exporting conf and with no conf.
+- **AC-6 rule 2** treats `$PWD` and `$OLDPWD` as not secret-named: they hold `PW` and are the working directory.
+  Rule 2 matches a flag followed by a space or `=`, as the story says; `-p"$X"` joined is a limit of rule 2 (rule 1
+  catches it on a `cypher-shell` line).
+- **Allowances for rule 4** are matched against the expansion's text (`${NEO4J_PASSWORD}`,
+  `$BRAINSTORM_RELAY_PRIVKEY`, `$BRAINSTORM_RELAY_NSEC`) in the named file.
+- **AC-11** (the two JavaScript test helpers) was added with the story's part 5.
+
 ## Verification
 
-To be filled in when the suite is written:
-
-- the run against the scripts before the change (the AC-1, AC-2, AC-3, AC-4, AC-5 and AC-6 cases fail; the controls
-  and AC-7 pass once story 15 is in);
-- the run after;
-- the container check of AC-9, with the recorded process-list lines.
+- **Before the change** (2026-12-10, story 15 not yet in): 12 passed, 74 failed. Every AC-1, AC-2, AC-3, AC-4 and
+  AC-5 sign-in case fails, each on the lines the story lists (the arguments hold `-u` and `-p`, the environment holds
+  no `NEO4J_USERNAME`, the setup script runs `sudo`); AC-6 rules 2 and 4 fail on the old lines, AC-11's scan cases
+  fail on the two helpers' `-u`/`-p`. AC-7 and the 54-scripts case fail on story 15's 13 copies, which are still in
+  the tree. Passing: the CYPHER_COMMAND block, `--help` for the four programs (their default is `''`), rules 3 and
+  5, the allowances, both control cases and `node --check` for the two helpers.
+- **After:** filled in with the implementation.
+- **The container check of AC-9** is run by the coordinator.

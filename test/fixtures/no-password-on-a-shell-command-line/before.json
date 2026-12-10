@@ -1,0 +1,2182 @@
+{
+  "recorded": "against the scripts before story security-auth-exposure #16, by collectBefore() in test/no-password-on-a-shell-command-line.test.js",
+  "setupCypherCommand": "\nCREATE CONSTRAINT nostrEvent_id IF NOT EXISTS FOR (n:NostrEvent) REQUIRE n.id IS UNIQUE;\nCREATE CONSTRAINT nostrEvent_uuid IF NOT EXISTS FOR (n:NostrEvent) REQUIRE n.uuid IS UNIQUE;\nCREATE INDEX nostrEvent_kind IF NOT EXISTS FOR (n:NostrEvent) ON (n.kind);\n\nCREATE CONSTRAINT nostrEventTag_uuid IF NOT EXISTS FOR (n:NostrEventTag) REQUIRE n.uuid IS UNIQUE;\n\nCREATE CONSTRAINT nostrUser_pubkey IF NOT EXISTS FOR (n:NostrUser) REQUIRE n.pubkey IS UNIQUE;\nCREATE INDEX nostrUser_hops IF NOT EXISTS FOR (n:NostrUser) ON (n.hops);\nCREATE INDEX nostrUser_personalizedPageRank IF NOT EXISTS FOR (n:NostrUser) ON (n.personalizedPageRank);\n\nCREATE INDEX nostrUser_influence IF NOT EXISTS FOR (n:NostrUser) ON (n.influence);\n\nCREATE INDEX nostrUser_verifiedFollowerCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedFollowerCount);\nCREATE INDEX nostrUser_verifiedMuterCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedMuterCount);\nCREATE INDEX nostrUser_verifiedReporterCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedReporterCount);\n\nCREATE INDEX nostrUser_followerInput IF NOT EXISTS FOR (n:NostrUser) ON (n.followerInput);\n\nCREATE CONSTRAINT SetOfNostrUserWotMetricsCards_observee_pubkey IF NOT EXISTS FOR (n:SetOfNostrUserWotMetricsCards) REQUIRE n.observee_pubkey IS UNIQUE;\nCREATE CONSTRAINT nostrUserWotMetricsCard_unique_combination_1 IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) REQUIRE (n.customer_id, n.observee_pubkey) IS UNIQUE;\nCREATE CONSTRAINT nostrUserWotMetricsCard_unique_combination_2 IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) REQUIRE (n.observer_pubkey, n.observee_pubkey) IS UNIQUE;\nCREATE INDEX nostrUserWotMetricsCard_customer_id IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id);\nCREATE INDEX nostrUserWotMetricsCard_observer_pubkey IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.observer_pubkey);\nCREATE INDEX nostrUserWotMetricsCard_observee_pubkey IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.observee_pubkey);\n\nCREATE INDEX nostrUserWotMetricsCard_hops IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.hops);\nCREATE INDEX nostrUserWotMetricsCard_personalizedPageRank IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.personalizedPageRank);\nCREATE INDEX nostrUserWotMetricsCard_influence IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.influence);\n\nCREATE INDEX nostrUserWotMetricsCard_verifiedFollowerCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedFollowerCount);\nCREATE INDEX nostrUserWotMetricsCard_verifiedMuterCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedMuterCount);\nCREATE INDEX nostrUserWotMetricsCard_verifiedReporterCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedReporterCount);\n\nCREATE INDEX nostrUserWotMetricsCard_followerInput IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.followerInput);\n\nCREATE CONSTRAINT tags_address IF NOT EXISTS FOR ()-[r:TAGS]-() REQUIRE r.address IS UNIQUE;",
+  "scripts": {
+    "setup/neo4jConstraintsAndIndexes.sh": {
+      "conf": [
+        {
+          "line": 94,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 110,
+          "user": "<CONF_USER>",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 134,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 139,
+          "user": "<CONF_USER>",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 156,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 157,
+          "user": "<CONF_USER>",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 94,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        },
+        {
+          "line": 110,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        },
+        {
+          "line": 134,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        },
+        {
+          "line": 139,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        },
+        {
+          "line": 156,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        },
+        {
+          "line": 157,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/calculateHops.sh": {
+      "conf": [
+        {
+          "line": 47,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 61,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 74,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 95,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/calculateHopsFrontier.sh": {
+      "conf": [
+        {
+          "line": 49,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "MATCH (u:NostrUser) CALL { WITH u SET u.hops = 999 } IN TRANSACTIONS OF 50000 ROWS"
+          ]
+        },
+        {
+          "line": 64,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "MATCH (u:NostrUser {pubkey:''}) SET u.hops = 0"
+          ]
+        },
+        {
+          "line": 79,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\n        MATCH (u:NostrUser {hops: })-[:FOLLOWS]->(f:NostrUser {hops: 999})\n        CALL { WITH f SET f.hops =  } IN TRANSACTIONS OF 50000 ROWS\n        RETURN count(f) AS updated\n    "
+          ]
+        }
+      ]
+    },
+    "src/algos/calculateHopsGDS.sh": {
+      "conf": [
+        {
+          "line": 51,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "CALL gds.graph.drop('', false) YIELD graphName RETURN graphName"
+          ]
+        },
+        {
+          "line": 65,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\n    MATCH (source:NostrUser)-[r:FOLLOWS]->(target:NostrUser)\n    RETURN gds.graph.project(\n        '',\n        source,\n        target\n    )\n"
+          ]
+        },
+        {
+          "line": 85,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "MATCH (u:NostrUser) CALL { WITH u SET u.hops = 999 } IN TRANSACTIONS OF 50000 ROWS"
+          ]
+        },
+        {
+          "line": 100,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\n    MATCH (source:NostrUser {pubkey: ''})\n    CALL gds.bfs.stream('', {\n        sourceNode: source\n    })\n    YIELD path\n    WITH [n IN nodes(path) | n] AS pathNodes\n    WITH pathNodes, last(pathNodes) AS targetNode, size(pathNodes) - 1 AS hopDistance\n    CALL { WITH targetNode, hopDistance SET targetNode.hops = hopDistance }\n    IN TRANSACTIONS OF 50000 ROWS\n    RETURN count(*) AS nodesUpdated, max(hopDistance) AS maxHopReached\n"
+          ]
+        },
+        {
+          "line": 131,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "MATCH (u:NostrUser {pubkey:''}) SET u.hops = 0"
+          ]
+        },
+        {
+          "line": 142,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "CALL gds.graph.drop('') YIELD graphName RETURN graphName"
+          ]
+        }
+      ]
+    },
+    "src/algos/calculatePersonalizedPageRank.sh": {
+      "conf": [
+        {
+          "line": 71,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 116,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 156,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/calculateHops.sh": {
+      "conf": [
+        {
+          "line": 77,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 78,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 79,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 123,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateFollowerInputs.sh": {
+      "conf": [
+        {
+          "line": 149,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 149,
+          "user": "",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateMuterInputs.sh": {
+      "conf": [
+        {
+          "line": 95,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 95,
+          "user": "",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateReporterInputs.sh": {
+      "conf": [
+        {
+          "line": 95,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 95,
+          "user": "",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateVerifiedFollowerCounts.sh": {
+      "conf": [
+        {
+          "line": 105,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 137,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateVerifiedMuterCounts.sh": {
+      "conf": [
+        {
+          "line": 97,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 129,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/follows-mutes-reports/calculateVerifiedReporterCounts.sh": {
+      "conf": [
+        {
+          "line": 97,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 129,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/personalizedGrapeRank/debugApocStall.sh": {
+      "conf": [
+        {
+          "line": 21,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/personalizedGrapeRank/recoverApocStall.sh": {
+      "conf": [
+        {
+          "line": 21,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 30,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "CALL dbms.listTransactions() YIELD transactionId, currentQuery, elapsedTimeMillis WHERE currentQuery CONTAINS 'apoc.periodic.iterate' AND elapsedTimeMillis > 300000 RETURN transactionId",
+            "--format",
+            "plain"
+          ]
+        },
+        {
+          "line": 41,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "CALL dbms.killTransaction('')"
+          ]
+        },
+        {
+          "line": 107,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "SHOW INDEXES YIELD name, labelsOrTypes, properties WHERE 'NostrUserWotMetricsCard' IN labelsOrTypes AND 'customer_id' IN properties AND 'observee_pubkey' IN properties RETURN count(*) as indexCount",
+            "--format",
+            "plain"
+          ]
+        },
+        {
+          "line": 111,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "CREATE INDEX NostrUserWotMetricsCard_customer_observee IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id, n.observee_pubkey)"
+          ]
+        }
+      ]
+    },
+    "src/algos/customers/personalizedPageRank.sh": {
+      "conf": [
+        {
+          "line": 99,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 129,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 153,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 169,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 185,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/exportWhitelist.sh": {
+      "conf": [
+        {
+          "line": 85,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateFollowerCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateFollowerMuterReporterInputs.sh": {
+      "conf": [
+        {
+          "line": 66,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 72,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 78,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 84,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 66,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 72,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 78,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 84,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateFollowingCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateMuterCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateMutingCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateReporterCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateReportingCounts.sh": {
+      "conf": [
+        {
+          "line": 27,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateVerifiedFollowerCounts.sh": {
+      "conf": [
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 39,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateVerifiedMuterCounts.sh": {
+      "conf": [
+        {
+          "line": 31,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 37,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/follows-mutes-reports/calculateVerifiedReporterCounts.sh": {
+      "conf": [
+        {
+          "line": 31,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 37,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/importedGrapeRankEngine/calculatePersonalizedGrapeRank.sh": {
+      "conf": [
+        {
+          "line": 49,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 50,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 51,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 52,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/personalizedBlacklist/calculatePersonalizedBlacklist.sh": {
+      "conf": [
+        {
+          "line": 110,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 116,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 122,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 128,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 134,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 141,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 110,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 116,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 122,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 128,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 134,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        },
+        {
+          "line": 141,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/personalizedGrapeRank/ensureRawDataCsv.sh": {
+      "conf": [
+        {
+          "line": 96,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/personalizedPageRankForApi.sh": {
+      "conf": [
+        {
+          "line": 50,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/projectFollowsGraphIntoMemory.sh": {
+      "conf": [
+        {
+          "line": 29,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 48,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 63,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/reports/calculateReportScores.sh": {
+      "conf": [
+        {
+          "line": 78,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\nMATCH (a:NostrUser)-[r:REPORTS {report_type: ''}]->(u:NostrUser)\nWITH u, SUM(a.influence) AS influenceTotal, COUNT(r) AS totalReportCount\nSET u.nip56__grapeRankScore = influenceTotal, u.nip56__reportCount = totalReportCount\nRETURN COUNT(u) AS numReportedUsers"
+          ]
+        },
+        {
+          "line": 87,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\nMATCH (a:NostrUser)-[r:REPORTS {report_type: ''}]->(u:NostrUser)\nWHERE a.influence > 0.1\nWITH u, COUNT(r) AS verifiedReportCount\nSET u.nip56__verifiedReportCount = verifiedReportCount\nRETURN COUNT(u) AS numReportedUsers"
+          ]
+        },
+        {
+          "line": 179,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/algos/reports/updateReportTypes.sh": {
+      "conf": [
+        {
+          "line": 20,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/cns/addMetricsCards.sh": {
+      "conf": [
+        {
+          "line": 63,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/cns/addSetsOfMetricsCards.sh": {
+      "conf": [
+        {
+          "line": 40,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/cns/prepareNeo4jForCustomerData.sh": {
+      "conf": [
+        {
+          "line": 95,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "\nMERGE (n:NostrUser {pubkey: ''})\nFOREACH (_ IN CASE WHEN NOT n:TapestryNode OR n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN [1] ELSE [] END |\n  SET n:TapestryNode,\n      n.tapestryKey = CASE WHEN n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN randomUUID() ELSE n.tapestryKey END)\nMERGE (n)-[:WOT_METRICS_CARDS]->(s:Set:SetOfNostrUserWotMetricsCards)\nSET s.observee_pubkey = n.pubkey\nFOREACH (_ IN CASE WHEN NOT s:TapestryNode OR s.tapestryKey IS NULL OR s.tapestryKey = '{}' THEN [1] ELSE [] END |\n  SET s:TapestryNode,\n      s.tapestryKey = CASE WHEN s.tapestryKey IS NULL OR s.tapestryKey = '{}' THEN randomUUID() ELSE s.tapestryKey END)\nRETURN count(s) AS created\n"
+          ]
+        }
+      ]
+    },
+    "src/manage/concept-graph/batchTransfer.sh": {
+      "conf": [
+        {
+          "line": 37,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand1_conceptGraph"
+          ]
+        },
+        {
+          "line": 38,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand2_conceptGraph"
+          ]
+        },
+        {
+          "line": 56,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 57,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/manage/concept-graph/setup.sh": {
+      "conf": [
+        {
+          "line": 158,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 158,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "-a",
+            "bolt://localhost:7687",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/manage/healthMonitor/neo4jCrashPatternDetector.sh": {
+      "conf": [
+        {
+          "line": 639,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis WHERE elapsedTimeMillis > 300000 RETURN count(*) as longRunning"
+          ]
+        }
+      ]
+    },
+    "src/manage/healthMonitor/neo4jStabilityMonitor.sh": {
+      "conf": [
+        {
+          "line": 123,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "SHOW INDEXES"
+          ]
+        },
+        {
+          "line": 134,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "SHOW CONSTRAINTS"
+          ]
+        },
+        {
+          "line": 212,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "RETURN 1 as test"
+          ]
+        }
+      ]
+    },
+    "src/manage/monitor/neo4jPerformanceMonitor.sh": {
+      "conf": [
+        {
+          "line": 115,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "RETURN 1 as test;"
+          ]
+        },
+        {
+          "line": 158,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.queryJmx('java.lang:type=Memory') YIELD attributes\n        WITH attributes.HeapMemoryUsage.value.properties as heap\n        RETURN \n            heap.used as heapUsed,\n            heap.max as heapMax,\n            heap.committed as heapCommitted;\n    "
+          ]
+        },
+        {
+          "line": 190,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.listQueries() YIELD query, elapsedTimeMillis, status\n        WHERE elapsedTimeMillis > 5000\n        RETURN count(*) as longRunningQueries, avg(elapsedTimeMillis) as avgElapsedTime;\n    "
+          ]
+        },
+        {
+          "line": 216,
+          "user": "neo4j",
+          "password": "<PASSWORD>",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis, status\n        RETURN count(*) as activeTransactions, \n               sum(CASE WHEN elapsedTimeMillis > 30000 THEN 1 ELSE 0 END) as longTransactions;\n    "
+          ]
+        }
+      ],
+      "noConf": [
+        {
+          "line": 115,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "RETURN 1 as test;"
+          ]
+        },
+        {
+          "line": 158,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.queryJmx('java.lang:type=Memory') YIELD attributes\n        WITH attributes.HeapMemoryUsage.value.properties as heap\n        RETURN \n            heap.used as heapUsed,\n            heap.max as heapMax,\n            heap.committed as heapCommitted;\n    "
+          ]
+        },
+        {
+          "line": 190,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.listQueries() YIELD query, elapsedTimeMillis, status\n        WHERE elapsedTimeMillis > 5000\n        RETURN count(*) as longRunningQueries, avg(elapsedTimeMillis) as avgElapsedTime;\n    "
+          ]
+        },
+        {
+          "line": 216,
+          "user": "neo4j",
+          "password": "neo4j",
+          "args": [
+            "--format",
+            "plain",
+            "\n        CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis, status\n        RETURN count(*) as activeTransactions, \n               sum(CASE WHEN elapsedTimeMillis > 30000 THEN 1 ELSE 0 END) as longTransactions;\n    "
+          ]
+        }
+      ]
+    },
+    "src/manage/nostrUsers/processNpubsOneBlock.sh": {
+      "conf": [
+        {
+          "line": 112,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "MATCH (u:NostrUser) WHERE u.npub IS NOT NULL AND u.pubkey IS NOT NULL AND u.hops < 100 RETURN count(u) as total",
+            "--format",
+            "plain"
+          ]
+        }
+      ]
+    },
+    "src/manage/nostrUsers/processNpubsUpToMaxNumBlocks.sh": {
+      "conf": [
+        {
+          "line": 50,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 65,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/manage/nostrUsers/queryMissingNpubs.sh": {
+      "conf": [
+        {
+          "line": 79,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/manage/nostrUsers/updateNpubsInNeo4j.sh": {
+      "conf": [
+        {
+          "line": 153,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        },
+        {
+          "line": 217,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/pipeline/batch/processNostrEvents.sh": {
+      "conf": [
+        {
+          "line": 86,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/var/lib/neo4j/import/CypherCommand.cypher"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/batch/transfer.sh": {
+      "conf": [
+        {
+          "line": 30,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand1_follows"
+          ]
+        },
+        {
+          "line": 33,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand2_follows"
+          ]
+        },
+        {
+          "line": 49,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand1_mutes"
+          ]
+        },
+        {
+          "line": 52,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 68,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand1_reports"
+          ]
+        },
+        {
+          "line": 71,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommand2_reports"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/reconciliation/reconcileAll.sh": {
+      "conf": [
+        {
+          "line": 79,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "--format",
+            "plain",
+            "MATCH ()-[r:]->() RETURN count(r) AS c;"
+          ]
+        },
+        {
+          "line": 117,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 119,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 121,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 137,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 139,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_reports"
+          ]
+        },
+        {
+          "line": 189,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 191,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 193,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_follows"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/reconciliation/reconcileAuthor.sh": {
+      "conf": [
+        {
+          "line": 109,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 111,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 113,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 127,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 129,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_reports"
+          ]
+        },
+        {
+          "line": 143,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 145,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 147,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_follows"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/reconciliation/reconcileNetwork.sh": {
+      "conf": [
+        {
+          "line": 105,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "--format",
+            "plain",
+            "MATCH ()-[r:]->() RETURN count(r) AS c;"
+          ]
+        },
+        {
+          "line": 138,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "--format",
+            "plain",
+            "MATCH (u:NostrUser) WHERE  RETURN u.pubkey AS pubkey;"
+          ]
+        },
+        {
+          "line": 174,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 176,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 178,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 194,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 196,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_reports"
+          ]
+        },
+        {
+          "line": 212,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 214,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 216,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_follows"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/reconciliation/reconcileRecent.sh": {
+      "conf": [
+        {
+          "line": 97,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "--format",
+            "plain",
+            "MATCH ()-[r:]->() RETURN count(r) AS c;"
+          ]
+        },
+        {
+          "line": 183,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 185,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 187,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 205,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 207,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_reports"
+          ]
+        },
+        {
+          "line": 225,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 227,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 229,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_follows"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/reconciliation/reconciliation.sh": {
+      "conf": [
+        {
+          "line": 159,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "--format",
+            "plain",
+            "MATCH ()-[r:]->() RETURN count(r) AS c;"
+          ]
+        },
+        {
+          "line": 280,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 282,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 284,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_mutes"
+          ]
+        },
+        {
+          "line": 310,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 312,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_reports"
+          ]
+        },
+        {
+          "line": 338,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j"
+          ]
+        },
+        {
+          "line": 340,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j"
+          ]
+        },
+        {
+          "line": 342,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "-f",
+            "/apocCypherCommands/apocCypherCommand2_follows"
+          ]
+        }
+      ]
+    },
+    "src/pipeline/stream/content/updateNeo4jForOneContentEvent.sh": {
+      "conf": [
+        {
+          "line": 35,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            ""
+          ]
+        }
+      ]
+    },
+    "src/pipeline/stream/wot/updateNostrRelationships.sh": {
+      "conf": [
+        {
+          "line": 54,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>",
+            "",
+            "--format",
+            "plain"
+          ]
+        },
+        {
+          "line": 149,
+          "user": "<CONF_USER>",
+          "password": "<PASSWORD>",
+          "args": [
+            "-a",
+            "<URI>"
+          ]
+        }
+      ]
+    }
+  }
+}
