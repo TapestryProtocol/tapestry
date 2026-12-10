@@ -21,11 +21,13 @@
  *     ta         the assistant (default TA)
  *     types      'all' (default), or the slugs of TYPES to seed
  *     change     { <slug>: { alias?, category?, json? } }: that element with other values, or `json` as its raw json tag
- *     extra      more elements, each { slug, alias, category, firmware, d?, json? }: firmware true puts it in the list
+ *     extra      more elements, each { slug, alias, category, firmware, d?, author? }: firmware true puts it in the list;
+ *                category left out leaves it out of the JSON; author (default ta) signs it, its address then
+ *                39999:<author>:<d>
  *     inSet      slugs whose element is put under a set below the superset rather than in the superset itself
- *     list       false (default), or { version, at, references?, relationships? }: references are addresses added to
- *                graph.nodes and named in installedFirmware.references; relationships are raw entries added to
- *                graph.relationships
+ *     list       false (default), or { version, at, references?, relationships?, nodes? }: references are addresses
+ *                added to graph.nodes and named in installedFirmware.references; relationships are raw entries added to
+ *                graph.relationships; nodes are more addresses the list names, as firmware's own
  *     offload    with list, the json tag is lmdb:<key>, and the answer's lmdbEntries is [[key, json]] for the caller to
  *                store
  *   addresses is every node the firmware has (the sixteen headers and supersets, the firmware's elements), made or
@@ -96,15 +98,15 @@ function seedFirmware(state, {
     link(holder, 'IS_A_SUPERSET_OF', set);
     return set;
   };
-  const element = ({ slug, alias, category, d = slug.toLowerCase(), json = undefined, firmware = true }) => {
-    const uuid = `39999:${ta}:${d}`;
+  const element = ({ slug, alias, category, d = slug.toLowerCase(), json = undefined, firmware = true, author = ta }) => {
+    const uuid = `39999:${author}:${d}`;
     const value = json !== undefined ? json : JSON.stringify({
       word: { slug, name: nameOf(slug), wordTypes: ['word', 'relationshipType'] },
-      relationshipType: { slug, alias, name: nameOf(slug), category },
+      relationshipType: { slug, alias, name: nameOf(slug), ...(category === undefined ? {} : { category }) },
     });
     let e = at(uuid);
     if (!e) {
-      e = add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid, name: nameOf(slug), kind: 39999, pubkey: ta, tapestryKey: crypto.randomUUID() });
+      e = add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid, name: nameOf(slug), kind: 39999, pubkey: author, tapestryKey: crypto.randomUUID() });
       const tag = add(['NostrEventTag'], { type: 'json', value });
       link(e, 'HAS_TAG', tag);
     }
@@ -114,7 +116,7 @@ function seedFirmware(state, {
   };
   const chosen = types === 'all' ? TYPES : TYPES.filter((t) => types.includes(t.slug));
   for (const t of chosen) element({ ...t, ...(change[t.slug] || {}) });
-  for (const x of extra) element({ ...x, firmware: x.firmware === true });
+  for (const x of extra) element({ slug: x.slug, alias: x.alias, category: x.category, d: x.d, author: x.author, firmware: x.firmware === true });
 
   // The installed-firmware graph.
   const installedAddress = `39999:${ta}:${INSTALLED_D}`;
@@ -124,7 +126,7 @@ function seedFirmware(state, {
     const json = {
       word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] },
       graph: {
-        nodes: [...out.addresses, ...references].map((a) => ({ slug: a, uuid: a, name: a })),
+        nodes: [...out.addresses, ...(Array.isArray(list.nodes) ? list.nodes : []), ...references].map((a) => ({ slug: a, uuid: a, name: a })),
         relationships: [...relationships, ...(Array.isArray(list.relationships) ? list.relationships : [])],
         imports: [],
       },

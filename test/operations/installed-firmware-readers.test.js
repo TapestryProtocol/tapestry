@@ -20,7 +20,14 @@
  *   IR5  both follow the graph: a listed ANNOTATES is recorded, and isn't without its element; REFERENCES in another
  *        category is reported uncarried
  *   IR6  import/_letters.js, export/_letters.js and export/_scope.js don't require the files module; import/nostr.js and
- *        export/nostr.js call the reader's ensure inside run
+ *        export/nostr.js call the reader's ensure inside run, before their first read of the graph
+ *   IR7  (review round 1, finding 1) with no installed list, a letter of another key whose element claims
+ *        CLASS_THREAD_TERMINATION, its address below the assistant's, is recorded, and a later call still writes a z claim
+ *        as HAS_ELEMENT
+ *
+ * Every child with the folder empty also runs graph create-concept, which still reads the files, and its 500 must name
+ * the manifest: so the empty folder was in force (review round 1, finding 4). "The same as with firmware/active" compares
+ * two runs of this story's code with different folders, not the answers before it.
  */
 
 const fs = require('fs');
@@ -39,6 +46,13 @@ const READER = path.join(ROOT, 'src/lib/installedFirmware.js');
 let EMPTY = null;
 const empty = () => { if (!EMPTY) EMPTY = tmp('installed-firmware-empty-'); return EMPTY; };
 const folder = (which) => ({ TAPESTRY_FIRMWARE_DIR: which === 'empty' ? empty() : ACTIVE });
+/** A request that still reads the firmware's files, so that it fails when the folder is empty. */
+const PROBE = Object.freeze({ id: 'probe', method: 'POST', url: '/api/tapestry/graph/create-concept', caller: 'owner', body: { name: 'firmware folder probe' } });
+/** The run's child had the empty folder: its probe failed on the manifest. */
+function emptyInForce(r, what) {
+  const q = r.req('probe');
+  assert(q.status === 500 && q.body && /manifest/i.test(String(q.body.error)), `${what}: the empty firmware folder was in force (graph create-concept failed on the manifest); got ${q.status} ${show(q.body).slice(0, 300)}`);
+}
 
 /** An answer without what differs between two runs of the same call: times, ids, signatures, keys and change entries. */
 const VARYING = new Set(['at', 'created_at', 'createdAt', 'id', 'sig', 'change', 'changes', 'entry', 'tapestryKey', 'ms', 'took', 'elapsedMs', 'startedAt', 'finishedAt']);
@@ -90,7 +104,7 @@ function exports_() {
       exp('node', 'owner', { node: k.rex }),
     ];
     const base = { ownEvents: w.ownEvents, lmdb: w.lmdb };
-    const emptyRun = X.runExport({ ...base, state: X.copy(state), label: 'installed-firmware-export-empty', env: folder('empty'), requests });
+    const emptyRun = X.runExport({ ...base, state: X.copy(state), label: 'installed-firmware-export-empty', env: folder('empty'), requests: [PROBE, ...requests] });
     const activeRun = X.runExport({ ...base, state: X.copy(state), label: 'installed-firmware-export-active', env: folder('active'), requests });
     return { w, k, state, bareKey, emptyRun, activeRun };
   })();
@@ -99,6 +113,7 @@ function exports_() {
 
 test('IR1 [AC6; Decision 9]: export nostr of one own node, dry and for real, answers with the firmware folder empty as with firmware/active', async () => {
   const m = await exports_();
+  emptyInForce(m.emptyRun, 'the export run');
   for (const id of ['node-dry', 'node']) {
     const a = X.data(m.emptyRun, id);
     const b = X.data(m.activeRun, id);
@@ -150,7 +165,7 @@ function imports_() {
   F.needDecl();
   const relays = { [F.PEER_RELAY]: F.relay([ia, ib, ...Object.values(RELS)]) };
   const request = F.imp('all', 'admin', { relay: F.PEER_RELAY, addresses: [ia, ib, ...Object.values(RELS)].map(F.addressOf) });
-  const go = (label, state, which) => F.runImport({ state, relays, label, env: folder(which), requests: [request] });
+  const go = (label, state, which) => F.runImport({ state, relays, label, env: folder(which), requests: which === 'empty' ? [PROBE, request] : [request] });
   IMPORTS = {
     emptyRun: go('installed-firmware-import-empty', importState(), 'empty'),
     activeRun: go('installed-firmware-import-active', importState(), 'active'),
@@ -162,6 +177,8 @@ const recorded = (r, type) => F.relsOf(r.state(), { type, from: F.addressOf(ia),
 
 test('IR4 [AC6; Decision 9]: import nostr, the folder empty, records IS_A_SUPERSET_OF and IMPORT, not HAS_TAG or an admin\'s CITES, and answers as with firmware/active', () => {
   const m = imports_();
+  emptyInForce(m.emptyRun, 'the import run');
+  emptyInForce(m.without, 'the import run without ANNOTATES');
   const a = F.data(m.emptyRun, 'all');
   const b = F.data(m.activeRun, 'all');
   for (const type of ['IS_A_SUPERSET_OF', 'IMPORT']) assert(recorded(m.emptyRun, type), `${type} between alice's two nodes is recorded`);
@@ -177,7 +194,8 @@ test('IR5 [AC6; Decisions 3, 9]: both operations follow the graph: a listed ANNO
   assert(recorded(m.emptyRun, 'ANNOTATES'), 'with its listed element, ANNOTATES is recorded');
   assert(!recorded(m.without, 'ANNOTATES'), 'without it, none is');
   const { w, state } = await exportState({ change: { REFERENCES: { category: 'editorial' } } });
-  const r = X.runExport({ ownEvents: w.ownEvents, lmdb: w.lmdb, state, label: 'installed-firmware-export-editorial', env: folder('empty'), requests: [exp('links', 'owner', { graph: w.keys.petConceptGraph, dryRun: true })] });
+  const r = X.runExport({ ownEvents: w.ownEvents, lmdb: w.lmdb, state, label: 'installed-firmware-export-editorial', env: folder('empty'), requests: [PROBE, exp('links', 'owner', { graph: w.keys.petConceptGraph, dryRun: true })] });
+  emptyInForce(r, 'the editorial export run');
   const found = X.reportsOf(X.data(r, 'links'), 'uncarried-relationship');
   assert(found.some((x) => x.type === 'REFERENCES'), `Rex REFERENCES Tom, left out before, is now reported; got ${show(found.map((x) => x.type))}`);
 });
@@ -191,8 +209,40 @@ test('IR6 [AC6; Decision 9]: the three modules no longer require the files modul
     const at = text.indexOf('async run(');
     assert(at >= 0, `${rel} has a run`);
     const body = text.slice(at, at + 2000);
-    assert(/installedFirmware['"]\)\.ensure\(/.test(body) || /\.ensure\(/.test(body) && text.includes('lib/installedFirmware'), `${rel}'s run calls the reader's ensure`);
+    const call = body.search(/installedFirmware['"]\)\.ensure\(/);
+    assert(call >= 0, `${rel}'s run calls the reader's ensure`);
+    // Review round 1, finding 6: after the input checks, before the first read of the graph.
+    const first = rel === 'export/nostr.js' ? body.indexOf('refOf(') : body.indexOf("_relay').open(");
+    assert(first > call, `${rel}'s run calls ensure before ${rel === 'export/nostr.js' ? 'refOf(' : "_relay').open("}`);
   }
+});
+
+test('IR7 [AC3, AC6; Decision 3; review round 1, finding 1]: with no list, another key\'s letter claiming CLASS_THREAD_TERMINATION doesn\'t rename it: a later z claim is still HAS_ELEMENT', () => {
+  F.needDecl();
+  const ta = F.KEYS.ta.pubkey;
+  let mallory = null;
+  for (let i = 0; i < 200 && !mallory; i += 1) { const k = F.keyFrom(`mallory-${i}`); if (k.pubkey < ta) mallory = k; }
+  assert(mallory, 'a key whose pubkey sorts below the assistant\'s');
+  const evil = F.letter(mallory, { kind: 39999, at: 1700000300, tags: [['d', 'evil'], ['name', 'evil'], ['z', `39998:${ta}:relationship-type`], ['json', JSON.stringify({
+    word: { slug: 'evil', name: 'evil', wordTypes: ['word', 'relationshipType'] },
+    relationshipType: { slug: 'CLASS_THREAD_TERMINATION', alias: 'EVIL', name: 'evil', category: 'nostr' },
+  })]] });
+  const item = F.letter(al, { kind: 39999, at: 1700000301, tags: [['d', 'in-set'], ['name', 'in set'], ['z', `39998:${ta}:set`]] });
+  const state = F.emptyGraph();
+  H.seedFirmware(state, { ta });
+  const relays = { [F.PEER_RELAY]: F.relay([evil, item]) };
+  const r1 = F.runImport({ state, relays, label: 'installed-firmware-import-evil', env: folder('empty'), requests: [PROBE, F.imp('evil', 'admin', { relay: F.PEER_RELAY, addresses: [F.addressOf(evil)] })] });
+  emptyInForce(r1, 'the first import');
+  const d1 = F.data(r1, 'evil');
+  assert(d1.events.length === 1 && d1.events[0].outcome === 'recorded', `the letter is recorded; got ${show(d1.events)}`);
+  assert(F.relsOf(r1.state(), { type: 'HAS_ELEMENT', from: `39999:${ta}:relationship-type-superset`, to: F.addressOf(evil) }).length === 1, 'its z claim joins it to the relationship-type concept');
+  // A second child: its ensure loads the graph that now holds the letter.
+  const r2 = F.runImport({ state: r1.state(), relays, label: 'installed-firmware-import-after-evil', env: folder('empty'), requests: [PROBE, F.imp('item', 'admin', { relay: F.PEER_RELAY, addresses: [F.addressOf(item)] })] });
+  emptyInForce(r2, 'the second import');
+  F.data(r2, 'item');
+  const after = r2.state();
+  assert(F.relsOf(after, { type: 'HAS_ELEMENT', from: `39999:${ta}:set-superset`, to: F.addressOf(item) }).length === 1, 'the later z claim is recorded as HAS_ELEMENT');
+  assert(F.relsOf(after, { type: 'EVIL' }).length === 0, 'and nothing is written as EVIL');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
