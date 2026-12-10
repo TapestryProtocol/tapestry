@@ -269,7 +269,7 @@ No failure in this story carries "Show details". PRD §5.19 keeps that button to
 
 ## Amendment 1 (2026-12-09, at Implementation): what the build settled
 
-The build found four places where the built page departs from this ADR's text. The owner ratifies them at the gate into Review.
+The build found four places where the built page departs from this ADR's text. The owner ratifies them with Amendment 2 at the gate after review round 2.
 
 1. **The table card is the design system's `Card`.** Decision 7 lists the table card among the hand-built pieces, and its Mounted pieces bullet says the page mounts `Card`. This story has no other card, and the test plan's S6 asks a page file to import `ds/Card`. So the table card's outer element is `Card` from `ds/`, as published, with the class `explorer-table-card`. The page passes it no `interactive`, so the card shows no hover. Its own values (the large radius, the hairline edge, the card ground and the small shadow) are the values the guide gives the table card. Everything inside the card stays hand-built in `explorer.css`: CP1, the status caption, the skeleton, the failure panel, the block for nothing to show, the strip and the table. Decision 7's list of hand-built pieces now opens with "the table card's contents".
 2. **A concept with no name shows X84 in its name cell.** Decision 1 answers such a concept last, with a null name. The words file gives a node with no name a worked-out name (W7) and the caption X84, and W7 holds no worked-out name for a concept header. So the row header shows X84, "no name of its own", alone, in the caption's type. X84 joins Decision 8's list. A worked-out name for a concept header is a gap in the words file, and the book's close carries it back to the product team.
@@ -307,6 +307,17 @@ The walks timed apart, at 855 NostrUsers:
 ADR 0065 counted 1,010,046 database hits for its count over the same 202,000 elements, from the owner's point of view, which kept 200,000. This run counted 1,010,029 from everyone's, so the two graphs walk alike.
 
 **What the figures settle.** A warm page answers within 2 s at both sizes of the NostrUser index, so no fallback applies and the counts limit stays at 50. The walks to elements take nine tenths of a warm page. Each concept whose class thread reaches 200,000 elements costs about 400 ms at 855 NostrUsers and 460 ms at 250,000. At 250,000 NostrUsers the page has 237 to 359 ms to spare, so a page that holds one more such concept crosses the bound. A cold page crosses it at both sizes. The bound covers a warm page. The figures come from Neo4j 2026.01.4 on one desktop. The runs measured neither Neo4j 5.26, which production runs (5.26.10, installed in the `tapestry` image), nor a server's hardware.
+
+## Amendment 2 (2026-12-09, at review round 1): the round's fixes
+
+Review round 1 (`engineering-team/reviews/tapestry-explorer-read/1-open-the-explorer-and-see-every-concept.md`) found that the account menu's Esc departs from Decision 5. The review named two fixes, and the Architect chose one. The owner ratifies this amendment with Amendment 1 at the gate after review round 2.
+
+1. **Esc puts focus back on the account button only from inside the menu or from nowhere.** Decision 5 says Esc closes the open menu and puts focus back on the button, as `AppearanceControl`'s popover does. The built menu closes on every Esc. It moves focus back to the button when focus sits inside the menu, on the page body or nowhere. When focus sits anywhere else, Esc closes the menu and leaves focus where it is. A keyboard reader who tabs past "Sign out" leaves the menu open, since the menu closes only on a press outside it; their Esc then keeps their place on the page. An Esc meant for another floating thing keeps that thing's focus. The other fix, focus back on every Esc, would pull such a reader back to the top bar. Every page that mounts `BrainstormUserMenu` takes this behaviour (Amendment 1 item 3). A menu test pins both cases.
+
+The round's other findings change no decision:
+- Four tests pin behaviour the Deviations record: a concept with no name on the page (X84, Amendment 1 item 2), counts that fail on a later page, a name that is the empty string, and an empty graph that sends no counts read.
+- The story's Deviations name two departures from the design guide that the review found unrecorded. While a sign-in is pending, the mounted `Button` draws the filled "Sign in" at half opacity, which Decision 7 leaves as the design system publishes it. A failed part shows its title and "Try again" alone, as the B34 rows draw it, where the guide's failure panel asks for two sentences more. Both go to the book's close for the product team.
+- The story's Evidence records the browser run's four missing items in Light and in Dark: the closed account button with no picture, the bars in the count cells, the focus outline and the one filled button.
 
 ## Out of scope
 
