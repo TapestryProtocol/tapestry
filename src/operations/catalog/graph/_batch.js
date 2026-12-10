@@ -50,7 +50,7 @@ const shapeOf = (x) => (x === null ? 'null' : Array.isArray(x) ? 'a list' : type
 const STEP_NOT_ALLOWED = Object.freeze({ code: 'step-not-allowed', status: 400, when: `A step whose op is missing or names no step kind: ${kindsInWords()}` });
 const BAD_STEPS = Object.freeze({ code: 'bad-steps', status: 400, when: "Steps that can't be read: a text that isn't JSON, an entry that is no object once its text is read, no steps at all, a step key other than op, as and inputs, or inputs that aren't an object" });
 const BAD_LABEL = Object.freeze({ code: 'bad-label', status: 400, when: 'A label (as) an earlier step has, on a step that makes no node (add-relationship), or not a letter then letters, digits, _ or -, at most 64 characters' });
-const UNKNOWN_LABEL = Object.freeze({ code: 'unknown-label', status: 400, when: 'A reference, { "ref": "<label>" }, to a label no earlier step has: none, a later step\'s, or the step\'s own' });
+const UNKNOWN_LABEL = Object.freeze({ code: 'unknown-label', status: 400, when: 'A reference (an object whose one key is ref) to a label no earlier step has: none, a later step\'s, or the step\'s own' });
 const TOO_MANY_STEPS = Object.freeze({ code: 'too-many-steps', status: 413, when: `More than ${count(MAX_STEPS)} steps; send the rest in another call` });
 const STEPS_TOO_LARGE = Object.freeze({ code: 'steps-too-large', status: 413, when: `Steps longer than ${count(MAX_CHARS)} characters as JSON text; send them in more than one call` });
 const OWN_REFUSALS = Object.freeze([STEP_NOT_ALLOWED, BAD_STEPS, BAD_LABEL, UNKNOWN_LABEL, TOO_MANY_STEPS, STEPS_TOO_LARGE]);
@@ -104,7 +104,7 @@ function parseSteps(raw) {
     else steps.push(parsed);
   });
   steps.forEach((s, index) => {
-    if (!isObject(s)) throw refusal(BAD_STEPS.code, `Step ${index} is ${shapeOf(s)}, not an object. A step is { op, as, inputs }.`, { input: 'steps', step: stepFacts(s, index) });
+    if (!isObject(s)) throw refusal(BAD_STEPS.code, `Step ${index} is ${shapeOf(s)}, not an object. A step is an object with op, inputs and, if wanted, as.`, { input: 'steps', step: stepFacts(s, index) });
     const stray = Object.keys(s).filter((k) => !STEP_KEYS.includes(k));
     if (stray.length) {
       throw refusal(BAD_STEPS.code, `Step ${index} has ${stray.map((k) => JSON.stringify(k)).join(', ')}, which a step doesn't take. A step's keys are op, as and inputs, and its operation's inputs go in inputs.`, { input: 'steps', step: stepFacts(s, index) });
