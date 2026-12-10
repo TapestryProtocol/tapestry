@@ -6,9 +6,23 @@
  * target outside the React router (`/legacy/`) is reached by a full page load
  * without any special casing. A link with no target — "My Assistant's Profile",
  * for a caller with no assistant and no way to create one here — renders disabled
- * rather than vanishing, so the menu reads the same for every signed-in user.
+ * rather than vanishing, so a reader who can act on it still finds it (entries
+ * marked with an audience are the exception, see avatarMenuLinks.js).
+ *
+ * The entry for the page in view (`current`) is plain text marked
+ * aria-current="page", and `showIcon` false drops the glyph (ADR
+ * tapestry-explorer-read/0001 Decision 5).
  */
-export default function AvatarMenuLink({ link, onNavigate }) {
+export default function AvatarMenuLink({ link, onNavigate, showIcon = true, current = false }) {
+  const icon = showIcon && <span className="bs-usermenu-link-icon">{link.icon}</span>;
+  if (current) {
+    return (
+      <span className="bs-usermenu-link is-current" aria-current="page">
+        {icon}
+        {link.label}
+      </span>
+    );
+  }
   if (!link.to) {
     return (
       <span
@@ -16,14 +30,14 @@ export default function AvatarMenuLink({ link, onNavigate }) {
         aria-disabled="true"
         title={link.disabledReason}
       >
-        <span className="bs-usermenu-link-icon">{link.icon}</span>
+        {icon}
         {link.label}
       </span>
     );
   }
   return (
     <a href={link.to} className="bs-usermenu-link" onClick={onNavigate}>
-      <span className="bs-usermenu-link-icon">{link.icon}</span>
+      {icon}
       {link.label}
     </a>
   );

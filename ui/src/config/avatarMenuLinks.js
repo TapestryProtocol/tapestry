@@ -18,10 +18,15 @@
  * page from both (assistant-profile #4; moved by assistant-management #1), and
  * "Assistant Management" opens the Assistant Management page.
  *
- * Every link here is available to every signed-in user. The single exception is
- * "My Assistant's Profile", which has no target when the caller has no assistant
- * and cannot create one here — it stays visible and disabled rather than
- * disappearing, so the menu reads the same for everyone.
+ * Every link here is for every signed-in user, except an entry marked with an
+ * `audience`: the menus hide it from everyone else (ADR
+ * tapestry-explorer-read/0001 Decision 6). The Explorer's entry is the first. A
+ * link that leads only to a refusal tells a reader nothing, so
+ * destinationLinksFor drops it for any reader outside its audience. "My
+ * Assistant's Profile" keeps the disabled form, since its reader can act on it:
+ * it has no target when the caller has no assistant and cannot create one here,
+ * and it stays visible and disabled. The Tapestry menu shows its Settings by
+ * role, outside this module.
  *
  * This module has no imports, so the Node test suites can load it as it is
  * (test/my-assistant-page.test.js, test/assistant-management-page.test.js), and
@@ -66,6 +71,12 @@ export const TA_TREASURE_MAP_PATH = '/tapestry/grapevine/treasure-map';
  * read-only (ui/src/pages/reading/ReadingViews.jsx).
  */
 export const READING_VIEWS_PATH = '/reading';
+
+/**
+ * The Explorer: the whole graph in Neo4j, read in the terms of the concept graph, for the instance's owner and admins
+ * (ADR tapestry-explorer-read/0001 Decisions 4 and 6).
+ */
+export const EXPLORER_PATH = '/explorer/concepts';
 
 /** Is this the Tapestry header's menu? Its profile pages live under /tapestry/; the Main menus' don't. */
 function isTapestryMenu(profileBase) {
@@ -179,13 +190,29 @@ export function personalLinks({ pubkey, assistantPubkey, classification, profile
  * `external: true` means the target is NOT inside the React router and must be
  * reached by a full page load. `/legacy/` is served by Express
  * (bin/control-panel.js) — handing it to `navigate()` would 404 into NotFound.
+ *
+ * `audience: 'owner-or-admin'` marks an entry for the instance's owner and admins
+ * alone. The menus render destinationLinksFor(classification), which drops it for
+ * everyone else.
  */
 export const destinationLinks = [
   { key: 'brainstorm-landing', icon: '🔍', label: 'Brainstorm Landing Page', to: '/' },
   { key: 'tapestry-dashboard', icon: '📊', label: 'Tapestry Dashboard', to: '/tapestry/' },
+  { key: 'explorer', icon: '🔭', label: 'Explorer', to: EXPLORER_PATH, audience: 'owner-or-admin' },
   { key: 'legacy-dashboard', icon: '🗂️', label: 'Legacy Dashboard', to: '/legacy/', external: true },
   { key: 'reading-views', icon: '📚', label: 'Reading Views (experimental)', to: READING_VIEWS_PATH },
 ];
+
+/**
+ * The destination links a reader with this classification sees: every entry with no audience, and the entries marked
+ * `audience: 'owner-or-admin'` for the owner and admins alone (ADR tapestry-explorer-read/0001 Decision 6). An entry
+ * marked with any other audience shows to nobody, so an audience this function does not know hides its entry.
+ * @param {?string} classification  'owner', 'admin', 'customer', 'guest' or 'unauthenticated', or none
+ */
+export function destinationLinksFor(classification) {
+  const ownerOrAdmin = classification === 'owner' || classification === 'admin';
+  return destinationLinks.filter((link) => !link.audience || (link.audience === 'owner-or-admin' && ownerOrAdmin));
+}
 
 /**
  * Account destinations — getting your account set up, and managing your

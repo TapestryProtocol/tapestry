@@ -141,8 +141,9 @@ import ScoresPage from './pages/assistant/Scores';
 import { ASSISTANT_ACTIONS } from './pages/assistant/actions';
 import {
   ASSISTANT_MANAGEMENT_PATH, MY_ASSISTANT_PATH, MY_ASSISTANTS_PATH, MANAGE_TREASURE_MAP_PATH, TREASURE_MAP_ADVANCED_PATH,
-  READING_VIEWS_PATH,
+  READING_VIEWS_PATH, EXPLORER_PATH,
 } from './config/avatarMenuLinks';
+import ExplorerPage from './pages/explorer/ExplorerPage';
 import Tag from './pages/Tag';
 import Tags from './pages/Tags';
 import Pins from './pages/Pins';
@@ -350,6 +351,16 @@ const router = createBrowserRouter([
   // The action pages under /assistant: one route per ASSISTANT_ACTIONS entry — the action's own page where one
   // is built (ACTION_PAGES, keyed by action key), the placeholder otherwise (ADR assistant-identification-tags/0002).
   ...ASSISTANT_ACTIONS.map((action) => ({ path: action.path, element: ACTION_PAGES[action.key] ?? <AssistantActionPage action={action} /> })),
+  {
+    // The Explorer: the whole graph in Neo4j, for the owner and admins, outside the /tapestry layout
+    // (tapestry-explorer-read #1, ADR 0001 Decision 4). It opens on the Concepts table.
+    path: EXPLORER_PATH,
+    element: <ExplorerPage />,
+  },
+  {
+    path: '/explorer',
+    element: <Navigate to={EXPLORER_PATH} replace />,
+  },
   {
     path: '/tapestry',
     element: <Layout />,
