@@ -122,6 +122,27 @@ The builder runs step 5 on the branch's base and on the branch, on one graph, an
 - **The measurement can be run again** from `scripts/measure/list-misfits/`.
 - **Firmware reinstall required?** No.
 
+## Measured
+
+On a throwaway container of the plain `neo4j:5.26` image (2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), on 2026-12-10, with the scripts in `scripts/measure/list-misfits/` (Decision 6) and the real `graph.read` through `callOperation`. One graph served both runs: ADR 0078's shape B, built by `setup.js` and `gen.js base`, `filler` and `allschema`, 119,344 nodes and 137,962 links, all 1,157 headers with a schema. `lifecycle seed-firmware` took 20.7 s. The base is this story's first commit, 7c0a5a298, whose code is the code before the story; the branch is bdd642606, the commit that adds the judge. Each figure below is from the warm pass, the second of two; the cold passes differ by at most 1.7 s a call. The container was removed after.
+
+| Code | `limit` | Calls | Slowest call | Pass | Reads | Schema reads | Fields reads |
+|---|---|---|---|---|---|---|---|
+| base | 50 | 9 | 7.7 s | 60.4 s | 26,208 | 16,661 in 20.6 s | 9,469 in 6.2 s |
+| branch | 50 | 9 | 6.8 s | 53.9 s | 21,638 | 14,376 in 18.7 s | 7,184 in 5.2 s |
+| base | 200 | 3 | 21.1 s | 42.1 s | 19,059 | 10,729 in 14.2 s | 8,276 in 5.7 s |
+| branch | 200 | 3 | 10.0 s | 21.1 s | 7,409 | 4,904 in 7.1 s | 2,451 in 2.2 s |
+
+A schema read is one of `schemaOf`'s statement, from the sorting, the judging or the named concept's probe; a fields read is one of rule 10's `FIELDS`. Every pass stopped `page-full` on each call but its last, as on the base.
+
+**The totals are the same on both,** at both limits and in both runs: `judged` 6,170, `misfits` 392, `notJudged` 22 with no JSON and none unreadable; firmware's `judged` 416, `misfits` 51, 22 with no JSON and none unreadable; `conceptsNotJudged` empty.
+
+**At `limit` 200** the pass takes half the time. Its three calls took 19.7, 21.1 and 1.4 s on the base and 10.0, 9.6 and 1.5 s on the branch, and the reads in them 9.6, 10.5 and 0.7 s against 4.9, 4.6 and 0.8 s. The schema reads fell to 4,904, under Decision 2's bound of 5,064, and the fields reads to 2,451, under its 2,532: about one read each to sort and to judge each concept in each of the two long calls. The base's counts are within 2 % of ADR 0078's 10,863 and 8,331. This machine ran the base's pass in 42.1 s where ADR 0078 measured 31.4 s, so the times compare between the two rows here and not with ADR 0078's.
+
+**At `limit` 50** the saving is a tenth: 60.4 s to 53.9 s, 16,661 schema reads to 14,376. Each call stops `page-full` after one or two chunks, so most concepts meet a call's judge once anyway, and each call sorts the concepts it meets again. A judge for a call can't save what is read across calls (Decision 5).
+
+**The heap,** read after a collection before and after each pass, was 26 to 27 MB on both. A judge is dropped with its call's answer, so nothing it held is left after a pass. The heap inside a call, with the judge's compiled schemas, was not read.
+
 ## Out of scope
 
 - One judge for the sorting and the judging (open question 2).
