@@ -113,6 +113,30 @@ On 2026-12-10 the Product Owner read the owner's instance with read-only calls, 
 - **Elements.** custom nip lists 11 elements. Its superset holds none of them directly. dog lists Rover. image lists none.
 - **Tapestries.** The concept tapestry holds 7 elements. Each tapestry's JSON lists nodes by address under `graph.nodes`. Every concept header listed there matched a concept of the 92: 56 concepts are listed by at least one tapestry. json schema is listed by firmware and validation, physics glossary entry by physics, image and word by firmware, and dog and custom nip by none.
 
+## Deviations
+
+These are the build's own small calls, each logged at Implementation.
+
+- **Five test corrections at Implementation.** The Tester owns every test change, so the owner accepts or returns these at the gate into Review. Each suite names its correction where it stands.
+  - LC4 (`list-concepts.test.js`) compared a whole row with six facts. Decision 1 gives every row `names` and `hasSuperset`, so it compares those six facts alone.
+  - LP6 (`list-concepts-placement.test.js`) compared a whole placement. Decision 1 adds `steps`, so it compares `reading` and `chain`, as LP4 and LP12 do.
+  - LE27 (`list-elements.test.js`) required an element to hold NODE's facts and no other key. With `sets` an element carries its sets too (ES11), so `sets` is the one key it allows beside them.
+  - CW3 (`tapestry-explorer-concept-lib.test.js`) took the first quoted string of X43's "Fill slots" cell as X43's own example. That string is "the". It now takes the quoted string that names the tapestries.
+  - `bodyRows` (`tapestry-explorer-concept.test.js`) wrapped a cell in an object with no `props`, so the suite's own `isHidden` threw on every table row. The wrapper carries `props`.
+- **`placementGraph` reads the names in its links statement.** The links statement returns each end's key and name, so no third statement runs. The answer keeps its three keys, and each link carries its holder and the node it holds.
+- **`list-tapestries` with `lists` reads every tapestry the point of view keeps,** then pages the ones that list the node. So `unread` counts the kept tapestries whose JSON the read could not parse, the same on every page.
+- **`list-elements` keeps its cursor scope without `sets`,** so a cursor written before this story still reads.
+- **`conceptNode` uses `list-elements`' refusal words,** and `list-elements` keeps its own lookup unchanged.
+- **`docs/STACK.md` states the operations built again.** It read 50 built of 68 planned and was already behind. It now reads 56 of 76.
+- **Three page files beyond the Implementation notes.** `KindLine.jsx` draws the kind line both page heads share. `useTableView.js` keeps a concept table's view in its address. The Concepts table keeps its own, which also opens "All" for a choice whose count is 0. `readAll.js` holds the read hooks `useReadAll` and `useReadOne` beside the functions Decision 6 names.
+- **`conceptPath` writes the key as it is.** A tapestryKey is a UUID, so it needs no encoding, and CT1 reads Decision 5's spelling.
+- **The concept names under "Under which concepts" stand as bold text.** Decision 9 names links in the Concepts table's cells. The guide's links from this card's set names wait for queue story 12, with the other links from names.
+- **A concept with a superset and no name opens from its Name cell.** The cell's X84 caption is the link.
+- **The description on "Overview" clamps at six lines** through its own class, `explorer-clamp-six`. The table's clamp stays at three.
+- **A failed page read or resolve read shows X43 as the page's one heading,** as X212 stands when the role check fails.
+- **`ExplorerTable` shows no choice row for one choice or none.** The two concept tables pass none.
+- **The address `/explorer` sends to the Concepts table once the gate opens.** Its redirect is a child route now, so it waits for the role check as every Explorer page does.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md`

@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Outlet, useOutletContext, useParams } from 'react-router-dom';
+import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
+import { pageOutcome } from '@tapestry/explorerConcept';
+import FailurePanel from './FailurePanel';
+import KindLine from './KindLine';
+import NotFound from './NotFound';
+import Tabs from './Tabs';
+import { readAnswer, readPage } from './readAll';
+
+/**
+ * /explorer/concept/{key}: one concept's page (tapestry-explorer-read #3; ADR tapestry-explorer-read/0003 Decisions 5, 6
+ * and 7). It stays mounted across its tabs, and starts afresh for each key, so its own read runs once a concept.
+ *
+ * The page read runs first. While it runs, the main area reads "Reading this concept…" (X85) and no other read starts.
+ * It answers one of four ways (pageOutcome): a concept with a superset shows the head (K3's kind line, the name, K3's
+ * sentence), the tabs and the tab in view, through the outlet; a key that names no node shows X49 and X50; a header
+ * with no superset shows its name and X100; a node of another kind shows its name, which the resolve read gives. Each
+ * of the last three offers "Go to Concepts" and nothing else. A failed read shows X43 for "this concept" with "Try
+ * again", which repeats that read alone. A 401 or a 403 goes to the gate.
+ */
+
+const LIST = '/api/tapestry/graph/list-concepts';
+const RESOLVE = '/api/tapestry/graph/resolve';
+
+const named = (name) => (typeof name === 'string' && name !== '' ? name : WORDS.X84);
+
+export default function ConceptPage() {
+  const { key } = useParams();
+  return <OneConcept key={key} conceptKey={key} />;
+}
+
+function OneConcept({ conceptKey }) {
+  const { onReadStatus } = useOutletContext();
+  // { outcome, row }: outcome 'reading', 'refused', 'failed' or one of pageOutcome's.
+  const [page, setPage] = useState({ outcome: 'reading', row: null });
+  const [pageRun, setPageRun] = useState(1);
+  // The name of a node of another kind: { state: 'reading' | 'in' | 'failed', name }.
+  const [other, setOther] = useState({ state: 'reading', name: null });
+  const [otherRun, setOtherRun] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const { status, body } = await readAnswer(LIST, { concept: conceptKey, pov: 'everyone' });
+      if (!live) return;
+      const outcome = pageOutcome(status, body);
+      if (outcome === 'refused') { onReadStatus(status); setPage({ outcome, row: null }); return; }
+      const row = outcome === 'concept' || outcome === 'no-superset' ? body.data.concepts[0] : null;
+      setPage({ outcome, row });
+      if (outcome === 'other-kind') setOtherRun((n) => n + 1);
+    })();
+    return () => { live = false; };
+  }, [conceptKey, pageRun, onReadStatus]);
+
+  useEffect(() => {
+    if (!otherRun) return undefined;
+    let live = true;
+    (async () => {
+      const data = await readPage(RESOLVE, { ref: conceptKey, pov: 'everyone', limit: '1' }, null);
+      if (!live) return;
+      if (data && data.refused) { onReadStatus(data.refused); return; }
+      if (!data || !Array.isArray(data.candidates)) { setOther({ state: 'failed', name: null }); return; }
+      const found = data.candidates[0];
+      setOther({ state: 'in', name: found ? found.name : null });
+    })();
+    return () => { live = false; };
+  }, [conceptKey, otherRun, onReadStatus]);
+
+  const readAgain = useCallback(() => {
+    setPage({ outcome: 'reading', row: null });
+    setPageRun((n) => n + 1);
+  }, []);
+  const resolveAgain = useCallback(() => {
+    setOther({ state: 'reading', name: null });
+    setOtherRun((n) => n + 1);
+  }, []);
+
+  const row = page.row;
+  const title = named(row && row.name);
+  const context = useMemo(() => ({
+    onReadStatus,
+    concept: row ? { key: conceptKey, name: typeof row.name === 'string' && row.name !== '' ? row.name : null, names: row.names, description: row.description } : null,
+  }), [onReadStatus, conceptKey, row]);
+
+  const reading = page.outcome === 'reading' || (page.outcome === 'other-kind' && other.state === 'reading');
+  let body = null;
+  if (page.outcome === 'failed') {
+    body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
+  } else if (page.outcome === 'not-found') {
+    body = <NotFound title={WORDS.X49} lines={[fill(WORDS.X50, { tapestryKey: conceptKey })]} />;
+  } else if (page.outcome === 'no-superset') {
+    body = <NotFound title={title} lines={[WORDS.X100]} />;
+  } else if (page.outcome === 'other-kind' && other.state === 'failed') {
+    body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={resolveAgain} />;
+  } else if (page.outcome === 'other-kind' && other.state === 'in') {
+    body = <NotFound title={named(other.name)} />;
+  } else if (page.outcome === 'concept') {
+    body = (
+      <>
+        <div className="explorer-head">
+          <KindLine kind={WORDS.K3.kind} />
+          <h1 className="h2">{title}</h1>
+          <p className="body-small">{WORDS.K3.sentence}</p>
+        </div>
+        <Tabs conceptKey={conceptKey} title={title} />
+        <Outlet context={context} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p role="status" className="explorer-status body-small">{reading ? fill(WORDS.X85[3], { name: FILLS.thisConcept }) : null}</p>
+      {body}
+    </>
+  );
+}

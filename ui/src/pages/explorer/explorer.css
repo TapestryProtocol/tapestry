@@ -617,3 +617,109 @@
   gap: var(--space-4);
   max-width: var(--container-prose);
 }
+
+/* A concept's page (tapestry-explorer-read #3, ADR tapestry-explorer-read/0003; design guide P5, B6, B7 and B31).
+   The tabs: a navigation landmark of links on one row, which wraps with 8 px between lines. Each tab is 44 px high,
+   --space-4 at each side, in body-small. The current tab is --text-body and semibold on the card ground with a
+   hairline edge; every other tab is a link with no ground. */
+.explorer .explorer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.explorer .explorer-tab {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border: var(--line-1) solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--text-link);
+  text-decoration: none;
+}
+.explorer .explorer-tab-current,
+.explorer .explorer-tab-current:hover {
+  border-color: var(--border-hairline);
+  background: var(--surface-card);
+  color: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* "Overview": its cards one under another. A card holds its title, then its lines; the first card holds the rows
+   "Names" and "Description", then the three counts. The description shows six lines, then "Show all". */
+.explorer .explorer-overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.explorer .explorer-overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.explorer .explorer-card-title {
+  font-weight: var(--font-weight-semibold);
+}
+.explorer .explorer-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+.explorer .explorer-fact dt {
+  color: var(--text-muted);
+}
+.explorer .explorer-fact dd {
+  margin: 0;
+}
+.explorer .explorer-overview .explorer-description-box {
+  padding-left: 0;
+}
+.explorer .explorer-clamp-six {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.explorer .explorer-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.explorer .explorer-counts .explorer-bar-count {
+  margin-left: 0;
+}
+.explorer .explorer-card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.explorer .explorer-bar-line {
+  width: 60%;
+}
+.explorer .explorer-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explorer .explorer-overview-card .explorer-failure {
+  max-width: none;
+}
+
+/* The concept tables' cells: a set's caption "superset" under its name. */
+.explorer .explorer-set-name {
+  display: flex;
+  flex-direction: column;
+}
+.explorer .explorer-under-name {
+  color: var(--text-muted);
+}

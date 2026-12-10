@@ -741,7 +741,8 @@ function failure(tree, sentence) {
 function bodyRows(tree) {
   return visibleAll(tree, isRow).filter((r) => all(r, isDataCell).length > 0).map((r) => {
     const cells = all(r, isCell);
-    const own = cells.length ? strings({ children: [cells[0]] }).filter((s) => !buttonsIn(cells[0]).some((b) => flat(vtext(b)) === s)) : [];
+    // The wrapper carries props, as every node strings() reads does (corrected at Implementation, story #3's Deviations).
+    const own = cells.length ? strings({ props: {}, children: [cells[0]] }).filter((s) => !buttonsIn(cells[0]).some((b) => flat(vtext(b)) === s)) : [];
     return { node: r, cells, name: own[0] || '', nameStrings: own, text: cells.map((c) => flat(vtext(c))) };
   });
 }

@@ -48,8 +48,9 @@
  * placementGraph and no placementOf; LP14 on the declaration's words.
  *
  * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 1) adds steps beside chain and word on the
- * answer with placement. LP4 and LP12 compare reading and chain alone; LP7 asks for steps and word, and fails until
- * the read changes. test/operations/graph/list-concepts-one.test.js tests the steps and word themselves.
+ * answer with placement. LP4, LP6 and LP12 compare reading and chain alone (LP6 corrected at Implementation, story
+ * #3's Deviations); LP7 asks for steps and word. test/operations/graph/list-concepts-one.test.js tests the steps and
+ * word themselves.
  */
 
 const fs = require('fs');
@@ -269,7 +270,7 @@ test('LP6: with no concept word in the graph no row reads is-word or reaches-wor
     const want = r.id === 'dog'
       ? { reading: 'outside', chain: [{ tapestryKey: seed.keys.mammal, name: 'mammal' }] }
       : { reading: CL.NO_SUPERSET.includes(r.id) ? 'no-superset' : 'under-none', chain: [] };
-    if (!row || !same(row.placement, want)) wrong.push(`${r.id}: want ${said(want)}, got ${said(row && row.placement)}`);
+    if (!row || !same(readChain(row.placement), want)) wrong.push(`${r.id}: want ${said(want)}, got ${said(row && row.placement)}`);
   }
   assert(wrong.length === 0, `story #1's seed holds no concept word (no header at the address firmware gives word), so nothing reads is-word or reaches-word (${ADR} Decision 2, "The concept word"): ${wrong.join('; ')}`);
   const p = place();

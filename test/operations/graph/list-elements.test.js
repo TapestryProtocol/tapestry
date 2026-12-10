@@ -536,7 +536,12 @@ test('LE27: its paging, point of view and node shape are reads.js\'s, and the ca
   assert(x.limit[1].type === 'integer' && x.limit[1].minimum === 1 && x.limit[1].maximum === 200 && x.limit[1].default === 50, `the limit is 1 to 200, 50 by default; got ${show(x.limit[1])}`);
   assert(x.pov[1].default === 'owner', `pov is the owner's by default; got ${show(x.pov[1])}`);
   for (const r of [x.invalidCursor, x.unknownPov]) assert(r && x.refusals.some((y) => y.code === r.code && y.status === r.status), `it declares reads.js's ${show(r)}; got ${show(x.refusals)}`);
-  assert(x.node[1] && show(x.node[0]) === show(x.node[1]), `its elements are reads.js's NODE; got ${show(x.node)}`);
+  // Story tapestry-explorer-read #3 adds sets to an element (ADR tapestry-explorer-read/0003 Decision 2), so an element
+  // is reads.js's NODE, its required facts and each of its properties as NODE gives them, and sets beside them
+  // (corrected at Implementation, story #3's Deviations).
+  const [item, node] = x.node;
+  const nodeFacts = item && node && show(item.required) === show(node.required) && Object.keys(node.properties).every((p) => show(item.properties[p]) === show(node.properties[p]));
+  assert(nodeFacts && Object.keys(item.properties).every((p) => p in node.properties || p === 'sets'), `its elements are reads.js's NODE, with sets beside its facts; got ${show(x.node)}`);
   assert(x.povSchema[1] && show(x.povSchema[0]) === show(x.povSchema[1]), `its pov is reads.js's POV; got ${show(x.povSchema)}`);
   const text = fs.readFileSync(CATALOG, 'utf8');
   const conventions = (text.split(/\n## Conventions\n/)[1] || '').split(/\n## /)[0];

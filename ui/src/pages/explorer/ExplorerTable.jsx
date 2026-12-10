@@ -24,7 +24,9 @@ import Parts from './Parts';
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns }
  *   columns      the columns in order: { key, term, numeric, oneLine, width, cell(row) }. The first is the name column; its cell
  *                is the row's header, and holds the disclosure triangle and the description
- *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read)
+ *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read). A table
+ *                whose only choice is "all" passes none, or that one, and shows no choice row (ADR
+ *                tapestry-explorer-read/0003 Decision 8)
  *   filterLabel  the filter box's visible label
  *   noun         { one, many, thing, things }: the total line's L20 forms, and X73's and X80's nouns
  *   rowKey(row), rowName(row), describe(row)  a row's key, its name as words, and its description or null
@@ -238,7 +240,7 @@ export default function ExplorerTable({
           </span>
         )}
         <span className="explorer-spacer" />
-        {choices && (
+        {choices && choices.length > 1 && (
           <span className="explorer-choices">
             {choices.map((c) => (
               <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />

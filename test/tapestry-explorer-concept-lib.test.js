@@ -195,7 +195,9 @@ test('CW2: WORDS gains K3 as { kind, sentence }, L4, W6, X49 to X51, X82, X93 to
 test('CW3: FILLS gains thisConcept, under, tapestries (X43\'s own example), elementsOf (X85\'s third form without "Reading " and the ellipsis), setsOf, and the nouns element, elements, set and sets; story 1\'s and story 2\'s fills keep their values', () => {
   const x85 = words('X85')[2];
   assert(x85.startsWith('Reading ') && x85.codePointAt(x85.length - 1) === ELLIPSIS_CP, `the words file's X85 third string starts with "Reading " and ends in U+2026; it reads ${show(x85)}`);
-  const example = quoted(cell('X43', 'Fill slots'))[0];
+  // The cell quotes "the" before its example, so the example is the quoted string that names tapestries (corrected at
+  // Implementation, story #3's Deviations).
+  const example = quoted(cell('X43', 'Fill slots')).find((q) => q.includes('tapestries'));
   assert(example === 'the tapestries that list this concept', `X43's Fill slots give "the tapestries that list this concept" as their example; got ${show(example)}`);
   const things = cell('X80', 'Fill slots');
   assert(/\belement\b/.test(things) && /\bset\b/.test(things), `X80's Fill slots name element and set; got ${show(things)}`);

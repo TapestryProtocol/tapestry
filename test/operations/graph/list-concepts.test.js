@@ -16,7 +16,8 @@
  * test/operations/graph/list-concepts-placement.test.js tests the rest of story #2's read.
  * Story tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003 Decision 1; its test plan, "Story 1's and story 2's
  * suites") adds the input concept and, on every row, names and hasSuperset. LC1 (the sixth input), LC4 and LC13 (the
- * row's keys) follow it and fail until the read changes; LC1's unknown input is `set`, since concept is now an input.
+ * row's keys) follow it; LC1's unknown input is `set`, since concept is now an input. LC4 compares R.NODE's facts and
+ * the description alone (corrected at Implementation, story #3's Deviations).
  * test/operations/graph/list-concepts-one.test.js tests the rest of story #3's read.
  *
  * Stack-free. Every request goes through test/helpers/operationsHarness.js, with the real central check and the real
@@ -415,7 +416,8 @@ test('LC4: a row is a node as the read conventions answer one: tapestryKey, name
     const r = seed.rows.find((x) => x.tapestryKey === c.tapestryKey);
     assert(r, `every row is a seeded concept; got ${show(c)}`);
     const want = { tapestryKey: r.tapestryKey, name: r.name, address: r.address, author: r.author, own: r.own, description: r.description };
-    assert(same(c, want), `${r.id}: ${show(want)}; got ${show(c)}`);
+    const facts = { tapestryKey: c.tapestryKey, name: c.name, address: c.address, author: c.author, own: c.own, description: c.description };
+    assert(same(facts, want), `${r.id}: ${show(want)}; got ${show(c)}`);
   }
   const banana = d.concepts.find((c) => c.tapestryKey === seed.keys.banana);
   assert(banana && banana.name === 'Banana', `a header whose tapestryValue is Banana and name zzz is named Banana; got ${show(banana)}`);
