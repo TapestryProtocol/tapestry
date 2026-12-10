@@ -150,6 +150,9 @@ So a run from a checkout loses nothing it uses. A container with the rule off wo
 
 The developer records here any site this ADR names that turned out to need another shape, with why.
 
+- **The CLI signs in before its first call (Context 6, AC7).** `authed` in `clients/cli/src/signin.js` signs in whenever it keeps no sign-in for the instance, before it sends the request, and signs in again when an answer is a sign-in refusal. So the CLI's first call already carries a session, and a server with the rule on is asked a sign-in too. AC7's "receives no sign-in request" doesn't hold, and Context 6 is wrong in the same way. The `local` answer is still the check that nothing added the header: the rule stamps a request that carries a session as local only when it has no forwarding header. The suite's LX2 asserts `local`, and that the list was asked with the sign-in's cookie; it asserts nothing about the sign-in. The CLI is not changed.
+- **"A sign-in wins on loopback" loses one of its three counts.** Since the CLI signs in first, that option would let the CLI's admin sign in with no change to the CLI. It still fails on the other two: a page in the browser sends no session and stays local (Context 5), and every container's rule changes with no way to keep it. The choice of the setting stands.
+
 ## Consequences
 
 - A server started with `CONTROL_PANEL_HOST=127.0.0.1` and `TAPESTRY_LOCAL_TRUST=off` answers on localhost only, and every caller there is judged by its sign-in: the CLI signs in as the admin it is, and a page in the browser is a visitor.
