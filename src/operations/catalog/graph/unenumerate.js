@@ -44,7 +44,7 @@ module.exports = {
     property: N.keyInput("The tapestryKey of the property: one of a concept's fields, not its primary property"),
   },
   result: {
-    description: "Whether a link was taken out; the property; the source it had; how many links went; the letters that still claim one; what catching up changed first; what the write filled in; the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
+    description: "Whether a link was taken out; the property; the source it had; how many links went; the letters that still claim one; what catching up changed first; what the write filled in (`filledIn`); the property writes' report; whether a letter or the cache no longer match; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'property', 'source', 'removed', 'letters', 'caughtUp', 'filledIn', 'elements', 'letterOutOfDate', 'cacheOutOfDate', 'change'],

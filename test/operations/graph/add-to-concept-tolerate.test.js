@@ -281,6 +281,7 @@ test('TT9 [AC3, Decision 4]: without tolerate, or with tolerate false, a misfit 
     assert(x.status === 400 && x.body.code === 'invalid-fields' && x.body.rule === RULE4, `${who}: refused 400 invalid-fields by ${RULE4}; got ${x.status} ${show(x.body).slice(0, 400)}`);
     assert(err(x.body).startsWith("The element's JSON doesn't fit the JSON schema of") && /gadget\.size/.test(err(x.body)), `${who}: the rule's own message comes first, naming gadget.size; got ${show(err(x.body))}`);
     assert(NAMES_TOLERATE.test(err(x.body)), `${who}: the refusal ends by naming tolerate, which adds the node anyway (Decision 4); got ${show(err(x.body))}`);
+    assert(!('input' in x.body), `${who}: the refusal names no input; only graph create-element's invalid-fields does (story graph-operations-first-slice #67, AC3); got ${show(x.body).slice(0, 400)}`);
     assert(nodeState(after, key) === nodeState(before, key), `${who}: nothing about the node changed; got ${nodeState(after, key)}`);
   }
 });

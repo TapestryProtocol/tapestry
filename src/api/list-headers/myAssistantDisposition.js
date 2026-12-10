@@ -65,9 +65,9 @@ const ACTIONS = {
   },
 };
 
-// Same container path the other server modules use (src/api/dlist-curation/index.js); lazy so a
+// By name, as the other server modules load it (ADR graph-operations-first-slice/0068 Decision 1); lazy so a
 // stack-free test can load this module.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
 
 /**
  * The cross-site rule of src/api/dlist-curation/update.js:107-115 (ADR curated-dlist-update/0006), copied until

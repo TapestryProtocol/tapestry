@@ -39,11 +39,11 @@
  * src/api/_shared/relaySource.js (re-pointing both) is a deferred follow-up.
  */
 
-// nostr-tools / ws required via the container's absolute module path (the convention
-// fetchEvents.js / feedReadPath.js use). Done lazily inside the real querySync helper so the
-// module loads in test/CI where the path is absent.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+// nostr-tools / ws required by name (as fetchEvents.js / feedReadPath.js require them; ADR
+// graph-operations-first-slice/0068 Decision 1). Done lazily inside the real querySync helper so the
+// module loads without them.
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 // Shared note enrichment (author + mention display names from local kind-0). Reused unchanged
 // from the feed — the one shared seam; only the SELECTION of raw notes differs per read path.

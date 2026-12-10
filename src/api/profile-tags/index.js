@@ -89,8 +89,8 @@ function strfryScan(filter) {
 // at all** — federation is off until an operator opts in by listing trusted
 // relays. The remote leg is graceful (failure → []) so an outage degrades to
 // local-only; the local leg's failure still propagates.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 function getTagFederationRelays() {
   try {

@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { dataPath } = require('../../../lib/instance-paths');
 const multer = require('multer');
 const extract = require('extract-zip');
 
@@ -18,7 +19,7 @@ function ensureDir(p) {
 }
 
 function defaultRestoreUploadsDir() {
-  const base = '/var/lib/brainstorm/restore-uploads';
+  const base = dataPath('restore-uploads');
   try {
     ensureDir(base);
     return base;
@@ -30,7 +31,7 @@ function defaultRestoreUploadsDir() {
 }
 
 function defaultRestoreSetsDir() {
-  const base = '/var/lib/brainstorm/restore-sets';
+  const base = dataPath('restore-sets');
   try {
     ensureDir(base);
     return base;

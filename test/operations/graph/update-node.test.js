@@ -561,6 +561,7 @@ const err = (body) => String(body && body.error);
 test('UN20: a changed section that doesn\'t fit is refused invalid-fields by element-fits-schema, each problem named in words', async () => {
   const big = await refused('size-big', 400, 'invalid-fields');
   assert(big.rule === RULE && /gadget\.size/.test(err(big)) && /integer/.test(err(big)), `the wrong type names the field and the type, from ${RULE}; got ${show(big)}`);
+  assert(!('input' in big), `the refusal names no input; only graph create-element's invalid-fields does (story graph-operations-first-slice #67, AC3); got ${show(big)}`);
   const blue = await refused('color-blue', 400, 'invalid-fields');
   assert(/gadget\.color/.test(err(blue)) && /red/.test(err(blue)) && /green/.test(err(blue)), `a value not allowed lists the values; got ${err(blue)}`);
   const w = await refused('weight', 400, 'invalid-fields');

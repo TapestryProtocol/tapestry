@@ -32,10 +32,10 @@ const RELAY_TIMEOUT_MS = 5000;
 const FETCH_TIMEOUT_MS = 8000;
 const SCAN_TIMEOUT_MS = 10000;
 
-// Same container paths the other server modules use (src/api/relay/fetchEvents.js); lazy so a
+// By name, as the other server modules load them (ADR graph-operations-first-slice/0068 Decision 1); lazy so a
 // stack-free test can load this module without them.
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 let _nt = null;
 function nt() {
   if (!_nt) {

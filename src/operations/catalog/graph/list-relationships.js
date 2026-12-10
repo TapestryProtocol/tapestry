@@ -53,7 +53,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'The node, a page of its relationships, what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
+    description: 'The node, a page of its relationships (`relationships`), what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['node', 'type', 'direction', 'pov', 'kept', 'leftOut', 'tagsLeftOut', 'relationships', 'cursor'],

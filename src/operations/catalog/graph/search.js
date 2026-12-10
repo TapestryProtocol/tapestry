@@ -121,7 +121,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'A page of the matches, best first, what was searched for and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last)',
+    description: 'A page of the matches (`matches`), best first, what was searched for (`words`) and by, the point of view and what it kept and left out, whether the list is complete, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['q', 'words', 'kind', 'concept', 'pov', 'kept', 'leftOut', 'complete', 'offloaded', 'matches', 'cursor'],

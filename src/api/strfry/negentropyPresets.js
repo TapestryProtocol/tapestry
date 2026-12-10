@@ -26,9 +26,10 @@ const crypto = require('crypto');
 const { isSyncActive, runStrfrySync, relayMessageOf } = require('./negentropySync');
 const { relayUrlProblem, requireOwnerOrLocal } = require('./routerConfig');
 const { requireSyncManager } = require('./negentropyAccess');
+const { dataPath } = require('../../lib/instance-paths');
 
 // On the data volume, so presets survive restarts and deploys. Env override for the stack-free suite.
-const PRESETS_PATH = process.env.NEGENTROPY_PRESETS_PATH || '/var/lib/brainstorm/negentropy-presets.json';
+const PRESETS_PATH = process.env.NEGENTROPY_PRESETS_PATH || dataPath('negentropy-presets.json');
 
 const FLOOR_MESSAGE = 'A preset must narrow what it syncs: add event kinds, authors or a tag filter.';
 const DIRS = ['down', 'up', 'both'];

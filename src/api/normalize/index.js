@@ -37,7 +37,7 @@ const REL = {
 // ── Lazy-load nostr-tools ─────────────────────────────────────
 let _nt = null;
 function nt() {
-  if (!_nt) _nt = require('/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools');
+  if (!_nt) _nt = require('nostr-tools');
   return _nt;
 }
 

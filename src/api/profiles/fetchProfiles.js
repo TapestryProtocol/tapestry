@@ -11,8 +11,8 @@
  * ADR: engineering-team/decisions/done/profile-lookup-bounds/0001-chunk-at-the-cap-in-the-shared-hook.md
  */
 
-const NOSTR_TOOLS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/nostr-tools';
-const WS_PATH = '/usr/local/lib/node_modules/brainstorm/node_modules/ws';
+const NOSTR_TOOLS_PATH = 'nostr-tools';
+const WS_PATH = 'ws';
 
 // Inject WebSocket global for nostr-tools SimplePool (Node has no native WebSocket)
 if (typeof globalThis.WebSocket === 'undefined') {
