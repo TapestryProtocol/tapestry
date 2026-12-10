@@ -3,9 +3,9 @@
  * Each operation's help says what its answer holds, by the answer's own keys, and each check's help says what it covers
  * and what no check covers yet — its own suite, run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/67-help-matches-answers.md (AC1, AC2, AC4, AC5, AC6)
- *          engineering-team/stories/graph-operations-first-slice/73-checks-say-what-they-cover.md (AC1 to AC7)
+ *          engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.md (AC1 to AC7)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/67-help-matches-answers.test-plan.md
- *          engineering-team/stories/graph-operations-first-slice/73-checks-say-what-they-cover.test-plan.md
+ *          engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.test-plan.md
  *
  * Stack-free and in no process but a child's: one child, with every service endpoint dead and HOME its own folder,
  * loads the repo's catalog as the routes load it, and builds the concept graph create-concept makes for one name
@@ -32,7 +32,7 @@
  *        what it answers, naming each key; the rules, each id a whole word; a paragraph of its own for each
  *        built rule; notJudged, notRun, complete and paging each a paragraph of their own                   [AC5]
  *
- * Story 73:
+ * Story 88:
  *   HM8  rules check, rules check-brain and graph list-misfits: each help names the other two by their full
  *        command, as whole words; the second paragraph of each description begins "What it leaves out", and names
  *        element-fits-schema and the whole graph                                                         [AC1]
@@ -373,7 +373,7 @@ test('HM7: rules check-brain\'s description is in parts: what it takes, what it 
   assert(starting(/^Paging\b/), 'a paragraph begins "Paging"');
 });
 
-// Story 73: each check's help says what it covers, and what no check covers yet.
+// Story 88: each check's help says what it covers, and what no check covers yet.
 
 const CHECKS = Object.freeze([['rules', 'check'], ['rules', 'check-brain'], ['graph', 'list-misfits']]);
 const NUMBERS = Object.freeze(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen']);
@@ -413,7 +413,7 @@ test('HM8: rules check, rules check-brain and graph list-misfits each name the o
       assert(holdsWord(help, `${g} ${n}`), `${label(o)}'s help names \`${g} ${n}\` by its full command, as a whole word; got ${show(help.slice(0, 600))}`);
     }
     const paras = o.description.split('\n\n');
-    assert(/^What it leaves out\b/.test(paras[1] || ''), `${label(o)}'s second paragraph begins "What it leaves out" (story 73, Choice 2); got ${show(paras.map((p) => p.slice(0, 40)))}`);
+    assert(/^What it leaves out\b/.test(paras[1] || ''), `${label(o)}'s second paragraph begins "What it leaves out" (story 88, Choice 2); got ${show(paras.map((p) => p.slice(0, 40)))}`);
     assert(holdsWord(paras[1], 'element-fits-schema') && /whole graph/.test(paras[1]), `${label(o)}'s "What it leaves out" names element-fits-schema and the whole graph; got ${show(paras[1])}`);
     assert(/[Nn]o operation judges (element-fits-schema|it) over the whole graph yet/.test(paras[1]), `${label(o)}'s "What it leaves out" says no operation judges element-fits-schema over the whole graph yet; got ${show(paras[1])}`);
   }

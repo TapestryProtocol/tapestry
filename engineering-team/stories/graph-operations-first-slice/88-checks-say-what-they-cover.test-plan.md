@@ -1,6 +1,6 @@
-# Test Plan: Story 73, each check's help says what it covers, and what no check covers yet
+# Test Plan: Story 88, each check's help says what it covers, and what no check covers yet
 
-**Story:** `engineering-team/stories/graph-operations-first-slice/73-checks-say-what-they-cover.md`
+**Story:** `engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.md`
 **Date:** 2026-12-10
 
 Stack-free, in suites `test/operations.test.js` finds. The help texts are held in `test/operations/help-matches-answers.test.js`, story 67's suite, whose child already loads the catalog and check-brain's list. Its child now also prints the rulebook's coverage as `rules check` computes it: `catalog/rules/_rules.js`'s `coverageOf` over the rules that declare a scan, the rulebook (`rulebook()`) and the loaded rules (`loadRules()`), on the repo's firmware. The answer texts are held in the suites that already run the writes and the checks.

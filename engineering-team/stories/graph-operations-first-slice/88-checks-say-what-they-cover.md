@@ -1,4 +1,4 @@
-# Story 73: Each check's help says what it covers, and what no check covers yet
+# Story 88: Each check's help says what it covers, and what no check covers yet
 
 **Status:** Done
 **Created:** 2026-12-10
@@ -49,5 +49,5 @@ There is no ADR: nothing here changes what an operation reads, writes or answers
 5. **`docs/GRAPH_OPERATIONS_CATALOG.md`'s row for `graph list-misfits`** repeats the "the whole graph is `rules check`'s" promise, and changes with the help. Its other board ids are left to the sweep.
 
 ## Linked artifacts
-- Test plan: `engineering-team/stories/graph-operations-first-slice/73-checks-say-what-they-cover.test-plan.md`
+- Test plan: `engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.test-plan.md`
 - Models: story 67 (`67-help-matches-answers.md`), story 66 (`66-describe-a-node.md`)

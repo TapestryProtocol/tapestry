@@ -50,7 +50,7 @@
  *   LM20 it is listed for an admin, with its inputs and refusals, and has its /docs entry
  *   LM21 its summary and description say what it judges, from which point of view, and what no operation judges
  *        yet: rules check and rules check-brain where a board id was, and no board id, in them or in the catalog's
- *        row (story 73, AC4)
+ *        row (story 88, AC4)
  *   LM22 every answer validates against the declared result; its findings are tolerate's items
  *   LM23 the rulebook's rules 7 and 10, firmware's copies of them, the catalog (its row and "At a glance") and BIBLE §10
  *        name it
@@ -723,10 +723,10 @@ test('LM20 [AC5, Decisions 1 and 5]: it is listed for an admin, with its inputs 
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
   assert(show(docs.names) === show(['concept', 'cursor', 'limit', 'pov']), `/docs gives its four query parameters; got ${show(docs.names)}`);
-  assert(/rules check-brain/.test(docs.text) && /enumerated-value-allowed/.test(docs.text) && !/\bA\d+\.\d+/.test(docs.text), '/docs says which rules it judges and which check runs one over the whole graph, and names no board id (story 73, AC4)');
+  assert(/rules check-brain/.test(docs.text) && /enumerated-value-allowed/.test(docs.text) && !/\bA\d+\.\d+/.test(docs.text), '/docs says which rules it judges and which check runs one over the whole graph, and names no board id (story 88, AC4)');
 });
 
-test('LM21 [AC5, Decision 9; story 73, AC4]: its summary and description say what it judges, from which point of view, and what no operation judges yet; nothing says "rule 10" or a board id', () => {
+test('LM21 [AC5, Decision 9; story 88, AC4]: its summary and description say what it judges, from which point of view, and what no operation judges yet; nothing says "rule 10" or a board id', () => {
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const decl = require(DECL);
@@ -746,14 +746,14 @@ test('LM21 [AC5, Decision 9; story 73, AC4]: its summary and description say wha
     ['20 seconds', 'the time bound'],
     ['rules check', 'that rules check has no scan for element-fits-schema'],
     ['rules check-brain', 'that rules check-brain runs enumerated-value-allowed over the whole graph'],
-    ['No operation judges element-fits-schema over the whole graph yet', 'what no operation judges yet (story 73, AC1)'],
+    ['No operation judges element-fits-schema over the whole graph yet', 'what no operation judges yet (story 88, AC1)'],
   ]) assert(text.includes(part), `the description, which /docs and the listing are made from, mentions ${part}: ${why} (Decision 9); got ${show(text.slice(0, 900))}`);
   assert(/\bcache\b/i.test(text), 'it says the derived cache is not what it judges (Decision 3)');
   const published = [decl.summary, text, show(decl.inputs), show(decl.result)].join(' ');
   const ruleTen = published.match(/.{0,80}\brule 10\b.{0,40}/);
   assert(!ruleTen, `nothing published says "rule 10", which in BIBLE §10's numbering keeps concept slugs unique (ADR dlist-watchlist/0001 Amendment 1, item 2); got ${show(ruleTen && ruleTen[0])}`);
   const board = published.match(/.{0,60}(\bA\d+\.\d+|cache rebuild|still to come).{0,40}/i);
-  assert(!board, `nothing published names a board id, a cache rebuild or something still to come (story 73, AC4); got ${show(board && board[0])}`);
+  assert(!board, `nothing published names a board id, a cache rebuild or something still to come (story 88, AC4); got ${show(board && board[0])}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-misfits` |')) || '';
   const inRow = row.match(/.{0,60}(\bA\d+\.\d+|cache rebuild|still to come).{0,40}/i);
   assert(row && !inRow && /no operation judges `element-fits-schema` over the whole graph yet/.test(row), `the catalog's row says what the help says, with no board id, cache rebuild or promise (review round 1, finding 3); got ${show(inRow ? inRow[0] : row.slice(0, 200))}`);

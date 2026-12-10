@@ -1,4 +1,4 @@
-# Review: Story 73, each check's help says what it covers, and what no check covers yet
+# Review: Story 88, each check's help says what it covers, and what no check covers yet
 
 **Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
 **Date:** 2026-12-10

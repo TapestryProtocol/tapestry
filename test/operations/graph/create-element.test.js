@@ -57,7 +57,7 @@
  *        context; nothing changes
  *   CE34 (story 42's review round 2) an element made in a set under word's thread, with firmware word's real schema,
  *        is made: the named concept fits, and word is reported as waiting for the derive step, not as failing, its
- *        problem saying no graph operation runs that step yet and there is nothing to do (story 73, AC5); the
+ *        problem saying no graph operation runs that step yet and there is nothing to do (story 88, AC5); the
  *        answer validates against the declared one
  *   CE40 the marks: Biscuit carries dog's marked fields as dog_breed and dog_age in the same write, its entry records
  *        the copies, and what can't be carried comes back as skipped
@@ -720,7 +720,7 @@ test('CE33: a concept keyed word or graphContext is refused reserved-key before 
 });
 
 /**
- * Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
+ * Story 88, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there
  * is nothing to do, that the rest of the JSON fits and only graphContext stays unjudged, and doesn't say "waits for".
  */
 const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p))
@@ -750,7 +750,7 @@ test('CE34: an element made under word\'s thread reports word as waiting, with n
   const word = cs.find((c) => c.concept === k.word);
   assert(word && word.key === 'word' && word.fits === null && word.waiting === true && show(word.problems) === show([]) && /derive step/.test(String(word.problem)),
     `word's schema requires graphContext, which only the derive step builds: word is reported as waiting for it, not as failing (story 42, AC4; ADR 0042 Decisions 3 and 4); got ${show(word || cs)}`);
-  assert(saysNothingToDo(word.problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 73, AC5); got ${show(word.problem)}`);
+  assert(saysNothingToDo(word.problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 88, AC5); got ${show(word.problem)}`);
   const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
   const validConcepts = new Ajv({ allErrors: true, strict: false }).compile(require(DECL).result.schema.properties.concepts);
   assert(validConcepts(cs), `the answer's concepts validate against the declared answer, word's waiting entry too (ADR 0042 Decision 4); got ${show(validConcepts.errors)}`);
