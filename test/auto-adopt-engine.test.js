@@ -66,6 +66,24 @@
  *   AE30  defaultDeps().readWatchlist reads setUp, then watchlistOf on its watchlist; with pieces missing, only setUp
  *   AE31  main() refuses to start unless the wrapper's lock is held on fd 8 (static: lockHeld(8))
  *   AE32  an item two of the owner's entries watch is recorded as adopt answered it: not-watched, watched-twice (AC3)
+ *
+ * Review round 1 (ADR Amendment 2; review engineering-team/reviews/dlist-watchlist/5-…md § Findings):
+ *   AE33  [A2.2, B2] a subscription closing before its EOSE, for each of subscription.js's five reasons, is
+ *         relay-unreachable, in words naming the own relay and the reason
+ *   AE34  [A2.2, B2] so is a later subscription's close before its own EOSE; a sweep already scheduled isn't moved;
+ *         the problem clears at the next EOSE
+ *   AE35  [A2.2, B2] with every REQ refused and no EOSE ever, a sweep still runs min(RETRY_MINUTES, sweepMinutes) after
+ *         the first close, unmoved by the later ones, and the next sweepMinutes after it; relay-unreachable stays
+ *   AE36  [A2.3, N1] a 4xx answer to an arrival (not not-set-up) goes into the record's problems only: status.problem
+ *         is left alone, no line is added, and the lane goes on
+ *   AE37  [A2.6, N4: Deviation 6] a 409 not-set-up or a 500 answer to an arrival raises status.problem and adds no line
+ *   AE38  [A2.5, N3] a list answer whose next equals the inputs just sent, with no item answered, ends that header's
+ *         part with adopt-failed naming the header and the second; with an item answered it goes on
+ *   AE39  [A2.6, N4: Deviation 3] an "on" switch.json whose sweepMinutes is 0 is read as off: the engine ends with 0
+ *   AE40  [A2.6, N4: Deviation 4] a new sweepMinutes re-times the sweep due after a covered sweep; a retry keeps its time
+ *   AE41  [A2.6, N4: Deviation 5] a Watchlist read that throws, at start and in a sweep, and an arrival whose adopt
+ *         throws, end as adopt-failed in the error's words; the sweep's retry comes 5 minutes later
+ *   AE42  [A2.6, N4: Deviation 8] a burst of arrivals writes status.json once, not once per event
  */
 
 const fs = require('fs');
@@ -219,10 +237,13 @@ async function engine(opts = {}) {
   const dir = path.join(fs.mkdtempSync(path.join(ROOT, 't-')), 'auto-adopt');
   process.env.AUTO_ADOPT_STATE_DIR = dir;
   const store = loadStore();
-  if (opts.on !== null) writeSwitchFile(dir, opts.on === undefined ? true : opts.on, opts.sweepMinutes || 60);
+  if (opts.switchRaw !== undefined) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dir, 'switch.json'), opts.switchRaw, { mode: 0o600 });
+  } else if (opts.on !== null) writeSwitchFile(dir, opts.on === undefined ? true : opts.on, opts.sweepMinutes || 60);
   const clock = fakeClock(T0);
   const subs = [];
-  const wl = { missing: opts.missing || [], headers: opts.headers || [H_RABBIT], reads: 0 };
+  const wl = { missing: opts.missing || [], headers: opts.headers || [H_RABBIT], reads: 0, throwWith: opts.watchlistThrows || null };
   const calls = [];
   let handler = opts.handler || defaultHandler;
   const logs = [];
@@ -230,6 +251,7 @@ async function engine(opts = {}) {
     subscribe(o) {
       const s = { opts: o, at: clock.now(), closed: false, closedAt: null };
       subs.push(s);
+      if (opts.onSubscribe) opts.onSubscribe(s, clock);
       return { close() { if (!s.closed) { s.closed = true; s.closedAt = clock.now(); } } };
     },
     adopt(inputs) {
@@ -239,6 +261,7 @@ async function engine(opts = {}) {
     },
     async readWatchlist() {
       wl.reads++;
+      if (wl.throwWith) throw new Error(wl.throwWith);
       if (wl.missing.length) return { missing: [...wl.missing], watchlist: null };
       const m = new Map();
       for (const h of wl.headers) m.set(h, [{ key: `wl-${h.slice(-6)}`, name: h.split(':')[2], zTag: h, conceptTapestryKey: 'ck-rabbit-breed' }]);
@@ -246,7 +269,7 @@ async function engine(opts = {}) {
     },
     now: () => clock.now(),
     timers: clock.timers,
-    store,
+    store: opts.wrapStore ? opts.wrapStore(store) : store,
     log: (l) => logs.push(String(l)),
   };
   let h;
@@ -835,6 +858,260 @@ test('AE32 [AC3 last sentence]: an item two of the owner\'s entries watch is rec
   await sc.clock.advance(11 * SEC);
   const line = ((sc.record() || {}).items || []).find((x) => x.item === addrOf(e));
   assert(line && line.outcome === 'skipped' && line.reason === 'not-watched' && line.detail === words, `got ${show(line)}`);
+  await sc.stop();
+});
+
+// ─── review round 1 (ADR Amendment 2) ────────────────────────────────────────────────────────────────────────────
+/** subscription.js's five fixed close reasons (src/pipeline/tagging-edges/realtime/subscription.js). */
+const CLOSE_REASONS = ['connection refused', 'connection dropped', 'filter refused (CLOSED)', 'filter refused (NOTICE)', 'no pong'];
+const RELAY = 'ws://127.0.0.1:7777';
+const NEO4J_DOWN = 'Neo4j is not answering (ServiceUnavailable)';
+
+test('AE33 [Amendment 2.2, review B2]: a subscription that closes before its EOSE, for any of subscription.js\'s five reasons, is relay-unreachable, in words naming the own relay and the reason', async () => {
+  const wrong = [];
+  for (const reason of CLOSE_REASONS) {
+    const sc = await engine();
+    await until(sc, () => sc.sub(), 5 * SEC);
+    await sc.drop(sc.sub(), reason, reason === 'connection refused' ? 1006 : 1000);
+    await sc.clock.advance(100);
+    const st = sc.status() || {};
+    const w = String((st.problem && st.problem.words) || '');
+    if (!(st.problem && st.problem.code === 'relay-unreachable')) wrong.push(`${reason}: status.problem is relay-unreachable; got ${show(st.problem)}`);
+    else if (!(w.includes(RELAY) && w.includes(reason))) wrong.push(`${reason}: its words name the own relay (${RELAY}) and the reason; got ${show(w)}`);
+    if (st.connected !== false) wrong.push(`${reason}: connected false; got ${show(st.connected)}`);
+    await sc.clock.advance(11 * SEC);
+    const r = sc.record() || {};
+    if (!(r.problems || []).some((p) => p.code === 'relay-unreachable' && String(p.words).includes(reason))) wrong.push(`${reason}: the record's problems hold it; got ${show(r.problems)}`);
+    await sc.stop();
+  }
+  assert(wrong.length === 0, `a close before EOSE:\n        ${wrong.join('\n        ')}`);
+});
+
+test('AE34 [Amendment 2.2, A1.5, review B2]: a later subscription that closes before its own EOSE is relay-unreachable too; the sweep already scheduled isn\'t moved; the problem clears at the next EOSE', async () => {
+  const sc = await connected();
+  const swept = sc.lists().length;
+  await sc.clock.advance(MIN);
+  await sc.drop(sc.sub(), 'connection dropped', 1006); // after the first subscription's EOSE
+  await until(sc, () => sc.sub(), 20 * SEC, 250);
+  const s2 = sc.sub();
+  await sc.drop(s2, 'no pong', 1000); // before s2's EOSE
+  await sc.clock.advance(100);
+  const st = sc.status() || {};
+  assert(st.problem && st.problem.code === 'relay-unreachable' && String(st.problem.words).includes('no pong') && String(st.problem.words).includes(RELAY),
+    `a reconnected subscription closed before its EOSE is relay-unreachable, naming the reason; got ${show(st.problem)}`);
+  await until(sc, () => sc.sub(), 20 * SEC, 250); // a third subscription, left without EOSE
+  await sc.clock.advance(6 * MIN);
+  assert(sc.lists().length === swept, `a sweep was already scheduled (an hour after the first), so the close schedules none sooner; list calls ${sc.lists().length - swept} more`);
+  await sc.eose();
+  await sc.clock.advance(SEC);
+  const st2 = sc.status() || {};
+  assert(st2.problem === null && st2.connected === true, `the next EOSE clears it; got ${show({ problem: st2.problem, connected: st2.connected })}`);
+  await sc.stop();
+});
+
+test('AE35 [Amendment 2.2, Decision 4 "when one runs" as amended, review B2]: with every REQ refused and no EOSE ever, a sweep still runs 5 minutes (min(RETRY_MINUTES, sweepMinutes)) after the first close, unmoved by the later closes, and the next sweepMinutes after it; relay-unreachable stays', async () => {
+  const REFUSE = 'filter refused (NOTICE)';
+  const sc = await engine({
+    onSubscribe: (s, clock) => {
+      clock.timers.setTimeout(() => {
+        if (s.closed) return;
+        s.closed = true; s.closedAt = clock.now();
+        s.opts.onClose({ code: 1000, reason: REFUSE });
+      }, 50);
+    },
+  });
+  assert(await until(sc, () => sc.subs.length > 0 && sc.subs[0].closed, 5 * SEC, 50) !== null, 'the fake relay refused the first REQ');
+  const firstClose = sc.subs[0].closedAt;
+  const t = await until(sc, () => sc.lists().length > 0, 5 * MIN + 30 * SEC, 5 * SEC);
+  assert(t !== null, `with the live filter refused at every REQ, a sweep still runs within 5 minutes of the first close; subscriptions ${sc.subs.length}, list calls 0, status ${show(sc.status() && { problem: sc.status().problem, lastSweep: sc.status().lastSweep, nextSweepDueAt: sc.status().nextSweepDueAt })}`);
+  const after = sc.lists()[0].at - firstClose;
+  assert(after >= 5 * MIN - SEC && after <= 5 * MIN + SEC, `5 minutes after the first close, not pushed back by each later close; it came ${after / SEC} s after`);
+  assert(sc.subs.length > 10, `the relay kept refusing meanwhile; subscriptions ${sc.subs.length}`);
+  assert(show(sc.lists()[0].inputs) === show({ list: H_RABBIT }), `graph adopt { list } for the watched header; got ${show(sc.lists()[0].inputs)}`);
+  await sc.clock.advance(SEC);
+  const st = sc.status() || {};
+  assert(st.lastSweep && st.lastSweep.covered === true, `graph adopt's list reads use their own connection, so the sweep covers; got ${show(st.lastSweep)}`);
+  assert(st.problem && st.problem.code === 'relay-unreachable', `relay-unreachable stays until an EOSE (A1.5); got ${show(st.problem)}`);
+  const t2 = await until(sc, () => sc.lists().length >= 2, 61 * MIN, 30 * SEC);
+  assert(t2 !== null, 'and the sweeps go on: a second one within the hour');
+  const gap = sc.lists()[1].at - sc.lists()[0].at;
+  assert(gap >= 60 * MIN - SEC && gap <= 60 * MIN + SEC, `the second is sweepMinutes (60) after the first started; gap ${gap / SEC} s`);
+  await sc.stop();
+});
+
+test('AE36 [Amendment 2.3, Deviation 6 as corrected, review N1]: a 4xx answer to an arrival, other than not-set-up, goes into the record\'s problems only — status.problem is left alone, no line is added, and the lane goes on', async () => {
+  const sc = await connected();
+  const A = ev39999('long-d-tag');
+  const B = ev39999('bad-item');
+  const C = ev39999('fine');
+  const WA = 'item must be at most 2000 characters. Nothing changed.';
+  const WB = 'The item is not a DList item. Nothing changed.';
+  sc.setHandler((i) => (i.item === addrOf(A) ? refused(400, 'invalid-input', WA) : i.item === addrOf(B) ? refused(400, 'bad-item', WB) : defaultHandler(i)));
+  await sc.event(A); await sc.event(B); await sc.event(C);
+  const t = await until(sc, () => sc.items().length === 3 && sc.items().every((c) => c.done), 60 * SEC, SEC);
+  assert(t !== null, `all three arrivals go to graph adopt; items ${show(sc.items().map((c) => c.inputs))}`);
+  await sc.clock.advance(11 * SEC);
+  const st = sc.status() || {};
+  assert(st.problem === null, `an item adopt refuses doesn't stop the trigger: status.problem stays null; got ${show(st.problem)}`);
+  const r = sc.record() || {};
+  for (const w of [WA, WB]) assert((r.problems || []).some((p) => String(p.words).includes(w)), `the record's problems hold the refusal in adopt's words (${show(w)}); got ${show(r.problems)}`);
+  const lines = r.items || [];
+  assert(!lines.some((x) => x.item === addrOf(A) || x.item === addrOf(B)), `no line for an item adopt refused; got ${show(lines.map((x) => x.item))}`);
+  assert(lines.some((x) => x.item === addrOf(C) && x.outcome === 'adopted'), 'the next arrival is judged and recorded');
+  await sc.stop();
+});
+
+test('AE37 [Amendment 2.6, review N4: Deviation 6]: a 409 not-set-up or a 500 answer to an arrival raises status.problem (not-set-up, adopt-failed) in adopt\'s words, into the record\'s problems, and adds no line', async () => {
+  const sc = await connected();
+  const A = ev39999('not-set-up');
+  const B = ev39999('neo-down');
+  const WA = `${SET_UP_WORDS}: ${MISSING}. Nothing changed.`;
+  const WB = `graph adopt failed: ${NEO4J_DOWN}`;
+  sc.setHandler((i) => (i.item === addrOf(A) ? refused(409, 'not-set-up', WA) : i.item === addrOf(B) ? refused(500, 'failed', WB) : defaultHandler(i)));
+  await sc.event(A);
+  await until(sc, () => sc.items().length === 1 && sc.items()[0].done, 60 * SEC, SEC);
+  await sc.clock.advance(SEC);
+  const st = sc.status() || {};
+  assert(st.problem && st.problem.code === 'not-set-up' && String(st.problem.words).includes(SET_UP_WORDS), `409 not-set-up: status.problem not-set-up; got ${show(st.problem)}`);
+  await sc.event(B);
+  await until(sc, () => sc.items().length === 2 && sc.items()[1].done, 60 * SEC, SEC);
+  await sc.clock.advance(11 * SEC);
+  const st2 = sc.status() || {};
+  assert(st2.problem && st2.problem.code === 'adopt-failed' && String(st2.problem.words).includes(NEO4J_DOWN), `500: status.problem adopt-failed, in adopt's words; got ${show(st2.problem)}`);
+  const r = sc.record() || {};
+  assert(['not-set-up', 'adopt-failed'].every((c) => (r.problems || []).some((p) => p.code === c)), `both are in the record's problems; got ${show(r.problems)}`);
+  assert(!(r.items || []).some((x) => x.item === addrOf(A) || x.item === addrOf(B)), `no line for either; got ${show((r.items || []).map((x) => x.item))}`);
+  await sc.stop();
+});
+
+test('AE38 [Amendment 2.5, review N3]: a list answer whose next equals the inputs just sent, with no item answered, ends that header\'s part with adopt-failed naming the header and the second; with an item answered it goes on', async () => {
+  const S1 = 1700000100;
+  const AFTER = 'cd'.repeat(32);
+  /** One sweep whose n-th list call (1-based) script answers. Past 20 calls the test ends the list itself, so the old behaviour fails rather than hangs. */
+  async function sweepWith(script) {
+    let n = 0;
+    const sc = await engine({ handler: (i) => { if (i.list === undefined) return defaultHandler(i); n += 1; return n > 20 ? listCall(i.list, [], null) : script(i, n); } });
+    await until(sc, () => sc.sub(), 5 * SEC);
+    await sc.eose();
+    await until(sc, () => sc.lists().length > 0 && sc.lists().every((c) => c.done) && (sc.status() || {}).sweepRunning === false, 5 * SEC, 250);
+    await sc.clock.advance(SEC);
+    return sc;
+  }
+  const one = `39999:${AVI}:one`;
+  const two = `39999:${AVI}:two`;
+
+  // (a) next { until, after } repeated, nothing answered: the second call is the last.
+  const a = await sweepWith((i, n) => (n === 1 ? listCall(i.list, [skipRank(one)], { until: S1, after: AFTER }) : listCall(i.list, [], { until: S1, after: AFTER })));
+  assert(show(a.lists().map((c) => c.inputs)) === show([{ list: H_RABBIT }, { list: H_RABBIT, until: S1, after: AFTER }]),
+    `(a) the second answer's next is the inputs just sent and it answered no item: that header's part ends there; list calls ${a.lists().length}: ${show(a.lists().slice(0, 4).map((c) => c.inputs))}`);
+  const st = a.status() || {};
+  assert(st.problem && st.problem.code === 'adopt-failed' && String(st.problem.words).includes(H_RABBIT) && String(st.problem.words).includes(String(S1)),
+    `(a) problem adopt-failed, in words naming the header and the second; got ${show(st.problem)}`);
+  assert(st.lastSweep && st.lastSweep.covered === false, `(a) the sweep is not covered; got ${show(st.lastSweep)}`);
+  assert(Date.parse(st.nextSweepDueAt) === Date.parse(st.lastSweep.finishedAt) + 5 * MIN, `(a) the next is due min(RETRY_MINUTES, sweepMinutes) = 5 minutes after it finished; got ${show({ next: st.nextSweepDueAt, finished: st.lastSweep.finishedAt })}`);
+  assert(((a.record() || {}).items || []).some((x) => x.item === one), '(a) what the first call answered is recorded');
+  await a.stop();
+
+  // (b) the same next, but an item answered: progress, so it goes on; the next call that answers nothing ends it.
+  const b = await sweepWith((i, n) => (n === 1 ? listCall(i.list, [skipRank(one)], { until: S1, after: AFTER }) : n === 2 ? listCall(i.list, [skipRank(two)], { until: S1, after: AFTER }) : listCall(i.list, [], { until: S1, after: AFTER })));
+  assert(b.lists().length === 3, `(b) an answer that answered an item goes on, even with the same next; the third, answering none, ends it; list calls ${b.lists().length}`);
+  assert(((b.record() || {}).items || []).some((x) => x.item === two), '(b) the second call\'s item is recorded');
+  assert(((b.status() || {}).problem || {}).code === 'adopt-failed', `(b) adopt-failed; got ${show((b.status() || {}).problem)}`);
+  await b.stop();
+
+  // (c) next { until } with no after, repeated: the same rule.
+  const c = await sweepWith((i, n) => (n === 1 ? listCall(i.list, [], { until: S1 }) : listCall(i.list, [], { until: S1 })));
+  assert(show(c.lists().map((x) => x.inputs)) === show([{ list: H_RABBIT }, { list: H_RABBIT, until: S1 }]), `(c) with no after, the same: two calls; got ${c.lists().length}: ${show(c.lists().slice(0, 4).map((x) => x.inputs))}`);
+  assert(((c.status() || {}).problem || {}).code === 'adopt-failed', `(c) adopt-failed; got ${show((c.status() || {}).problem)}`);
+  await c.stop();
+});
+
+test('AE39 [Amendment 2.6, review N4: Deviation 3]: an "on" switch.json whose sweepMinutes is 0 is read as off — the engine ends with 0 within 2 s and adopts nothing', async () => {
+  const raw = JSON.stringify({ version: 1, on: true, sweepMinutes: 0, onSince: iso(T0 - MIN), changedAt: iso(T0 - MIN), by: { role: 'local', pubkey: null } });
+  assert(raw.includes('"on":true'), 'the fixture\'s first line holds "on":true, as the wrapper reads it');
+  const sc = await engine({ switchRaw: raw });
+  const t = await until(sc, () => sc.ended.settled, 2500, 100);
+  assert(t !== null && sc.ended.value === 0 && sc.ended.error === null, `done settles with 0 within 2 s; got ${show(sc.ended)}`);
+  assert(sc.calls.length === 0 && sc.subs.length === 0, `nothing is subscribed or adopted; ${sc.subs.length} subscriptions, ${sc.calls.length} calls`);
+});
+
+test('AE40 [Amendment 2.6, review N4: Deviation 4]: a new sweepMinutes re-times the sweep due after a covered sweep to its start plus the new minutes; a retry after a problem keeps its time', async () => {
+  const sc = await connected();
+  const st0 = sc.status() || {};
+  const started = Date.parse(st0.lastSweep.startedAt);
+  assert(Date.parse(st0.nextSweepDueAt) === started + 60 * MIN, `due 60 minutes after the first started; got ${show(st0.nextSweepDueAt)}`);
+  await sc.clock.advance(MIN);
+  sc.setSwitch(true, 15);
+  await sc.clock.advance(3 * SEC);
+  const st1 = sc.status() || {};
+  assert(Date.parse(st1.nextSweepDueAt) === started + 15 * MIN, `re-timed to its start plus 15 minutes; got ${show(st1.nextSweepDueAt)}`);
+  assert(await until(sc, () => sc.lists().length >= 2, 15 * MIN, 15 * SEC) !== null, 'the second sweep comes on the new time');
+  const gap = sc.lists()[1].at - sc.lists()[0].at;
+  assert(gap >= 15 * MIN - SEC && gap <= 15 * MIN + SEC, `15 minutes after the first started; gap ${gap / SEC} s`);
+  await sc.stop();
+
+  const r = await engine({ handler: (i) => (i.list !== undefined ? refused(500, 'failed', `graph adopt failed: ${NEO4J_DOWN}`) : defaultHandler(i)) });
+  await until(r, () => r.sub(), 5 * SEC);
+  await r.eose();
+  await until(r, () => r.lists().length === 1 && r.lists()[0].done, 5 * SEC, 250);
+  await r.clock.advance(SEC);
+  const s1 = r.status() || {};
+  const due = Date.parse(s1.nextSweepDueAt);
+  assert(due === Date.parse(s1.lastSweep.finishedAt) + 5 * MIN, `the retry is due 5 minutes after the failed sweep finished; got ${show(s1.nextSweepDueAt)}`);
+  r.setSwitch(true, 30);
+  await r.clock.advance(3 * SEC);
+  assert(Date.parse((r.status() || {}).nextSweepDueAt) === due, `a new sweepMinutes leaves the retry's time; got ${show((r.status() || {}).nextSweepDueAt)}`);
+  await r.stop();
+});
+
+test('AE41 [Amendment 2.6, review N4: Deviation 5]: a Watchlist read that throws — at start and in the sweep that follows at once — ends the sweep uncovered as adopt-failed, "the sweep failed: …", retried 5 minutes later; an arrival whose adopt throws is adopt-failed in the error\'s words', async () => {
+  const sc = await engine({ watchlistThrows: NEO4J_DOWN });
+  await sc.clock.advance(2 * SEC);
+  assert(sc.subs.length === 0 && sc.calls.length === 0, `nothing subscribed or adopted; ${sc.subs.length} subscriptions, ${sc.calls.length} calls`);
+  assert(sc.wl.reads >= 2, `the start's read, then a sweep at once that reads again; reads ${sc.wl.reads}`);
+  const st = sc.status() || {};
+  assert(st.lastSweep && st.lastSweep.covered === false, `the sweep is not covered; got ${show(st.lastSweep)}`);
+  assert(st.problem && st.problem.code === 'adopt-failed' && /the sweep failed/.test(String(st.problem.words)) && String(st.problem.words).includes(NEO4J_DOWN),
+    `problem adopt-failed, "the sweep failed: <the error>"; got ${show(st.problem)}`);
+  const fin = Date.parse(st.lastSweep.finishedAt);
+  assert(Date.parse(st.nextSweepDueAt) === fin + 5 * MIN, `the retry is due 5 minutes later; got ${show(st.nextSweepDueAt)}`);
+  const reads = sc.wl.reads;
+  await sc.clock.advance(fin + 5 * MIN - 2 * SEC - sc.clock.now());
+  assert(sc.wl.reads === reads, 'no retry before then');
+  await sc.clock.advance(4 * SEC);
+  assert(sc.wl.reads > reads, `the retry comes at 5 minutes; reads ${sc.wl.reads}`);
+  await sc.stop();
+
+  const a = await connected();
+  const e = ev39999('hangs-up');
+  a.setHandler((i) => { if (i.item !== undefined) throw new Error('socket hang up'); return defaultHandler(i); });
+  await a.event(e);
+  await until(a, () => a.items().length === 1, 60 * SEC, SEC);
+  await a.clock.advance(11 * SEC);
+  const sa = a.status() || {};
+  assert(sa.problem && sa.problem.code === 'adopt-failed' && String(sa.problem.words).includes('socket hang up'), `an arrival whose adopt throws: adopt-failed in the error's words; got ${show(sa.problem)}`);
+  assert(!(((a.record() || {}).items) || []).some((x) => x.item === addrOf(e)), 'and no line');
+  await a.stop();
+});
+
+test('AE42 [Amendment 2.6, review N4: Deviation 8]: a burst of 200 arrivals writes status.json once, on the next timer turn, not once per event', async () => {
+  let writes = 0;
+  const g = gate();
+  let held = false;
+  const sc = await connected({ wrapStore: (st) => ({ ...st, writeStatus: (x) => { writes += 1; return st.writeStatus(x); } }) });
+  sc.setHandler((i) => (i.item !== undefined && !held ? (held = true, g.p) : defaultHandler(i)));
+  await sc.event(ev39999('first'));
+  await until(sc, () => sc.items().length === 1, 5 * SEC, 250);
+  const before = writes;
+  const s = sc.sub();
+  for (let k = 0; k < 200; k++) s.opts.onEvent(ev39999(`burst-${k}`));
+  const sync = writes - before;
+  await sc.clock.advance(0);
+  const all = writes - before;
+  assert(sync === 0, `no status write inside the burst itself; got ${sync}`);
+  assert(all >= 1 && all <= 2, `one coalesced write for 200 arrivals, not one per event; got ${all}`);
+  assert((sc.status() || {}).queued === 200, `and it counts them all: queued ${show((sc.status() || {}).queued)}`);
+  g.release(itemCall(itemAnswer(`39999:${AVI}:first`)));
   await sc.stop();
 });
 

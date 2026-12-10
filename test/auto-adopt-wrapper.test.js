@@ -39,6 +39,12 @@
  *   AW8   a second wrapper on the same folder never starts node; each takes flock -n 8 through PATH
  *   AW9   run.sh is bash-3.2-compatible, has no set -e, and parses under every bash on this host
  *   AW10  docker/supervisord.conf's [program:auto-adopt] block is Decision 1's
+ *
+ * Review round 1 (ADR Amendment 2; review engineering-team/reviews/dlist-watchlist/5-…md § Findings):
+ *   AW11  [A2.1, B1] a switch the wrapper reads as on and the engine as off, node exiting 0 at once: at most about one
+ *         start a poll, each after a poll sleep, never a tight loop (run on its own, after the shared scenarios)
+ *   AW12  [A2.1, B1] OPERATIONS.md § 12.10 says a clean exit waits a poll
+ *   AW13  [A2.7, N5] OPERATIONS.md § 12.10 points to § 12.9's "Installing it locally"
  */
 
 const fs = require('fs');
@@ -433,6 +439,55 @@ test('AW10 [Decision 1]: docker/supervisord.conf has [program:auto-adopt] as Dec
   };
   const wrong = Object.entries(want).filter(([k, v]) => kv[k] !== v).map(([k, v]) => `${k}: want ${v}, got ${kv[k] === undefined ? '(none)' : kv[k]}`);
   assert(wrong.length === 0, `the block differs from Decision 1:\n        ${wrong.join('\n        ')}`);
+});
+
+// ─── review round 1 (ADR Amendment 2) ────────────────────────────────────────────────────────────────────────────
+
+test('AW11 [Amendment 2.1, review B1]: a switch the wrapper reads as on and the engine as off (sweepMinutes 0), with node exiting 0 at once, starts node at most about once a poll — a poll sleep before each restart — not in a tight loop', async () => {
+  load();
+  needHost();
+  tools();
+  // The engine reads sweepMinutes 0 as no switch (story Deviation 3), so the real one would end at once with 0.
+  const text = JSON.stringify({ version: 1, on: true, sweepMinutes: 0, onSince: '2026-12-09T09:00:00.000Z', changedAt: '2026-12-09T09:00:00.000Z', by: { role: 'owner', pubkey: OWNER } });
+  assert(text.split('\n')[0].includes('"on":true'), 'the fixture\'s first line holds "on":true');
+  const w = spawnWrapper('cleanloop', { switchText: text, poll: '1', behaviour: 'exit:0' });
+  let n = 0;
+  let sl = [];
+  try {
+    await delay(3500);
+    n = starts(w).length;
+    sl = sleeps(w);
+  } finally {
+    await kill(w);
+  }
+  assert(n >= 2, `node is still started again after a clean exit (within a poll or two); got ${n} start(s)${tail(w)}`);
+  assert(n <= 5, `at most about one start a poll (1 s) over 3.5 s; got ${n} starts`);
+  const polls = sl.filter((x) => x === '1').length;
+  assert(polls >= n - 1, `a poll sleep (1) before each restart; ${n} starts, sleeps ${show(sl.slice(0, 12))}`);
+  assert(sl.every((x) => x === '1'), `only poll sleeps, never a backoff after exit 0; got ${show(sl.slice(0, 12))}`);
+});
+
+/** OPERATIONS.md § 12.10, from its heading to the next heading. */
+function section1210() {
+  const ops = fs.readFileSync(path.join(REPO, 'OPERATIONS.md'), 'utf8');
+  const start = ops.indexOf('### 12.10 ');
+  assert(start >= 0, 'OPERATIONS.md has § 12.10');
+  const rest = ops.slice(start + 1);
+  const end = rest.search(/\n#{2,3} /);
+  return ops.slice(start, end < 0 ? ops.length : start + 1 + end);
+}
+
+test('AW12 [Amendment 2.1, review B1]: OPERATIONS.md § 12.10 says the wrapper waits a poll after a clean exit before it starts node again', () => {
+  const sec = section1210();
+  const sentences = sec.split(/(?<=[.!?])\s+/);
+  const says = sentences.find((x) => /\b(clean exit|exits? (with )?0|exits? cleanly|exit 0)\b/i.test(x) && /\b(waits?|naps?|pauses?|sleeps?)\b/i.test(x) && /\bpoll\b/i.test(x));
+  assert(says, `a sentence of § 12.10 says that after exit 0 the wrapper waits (naps, pauses) a poll; § 12.10's sentences on exits: ${show(sentences.filter((x) => /exit/i.test(x)))}`);
+});
+
+test('AW13 [Amendment 2.7, review N5]: OPERATIONS.md § 12.10 points to § 12.9\'s "Installing it locally" steps for installing auto-adopt without a rebuild', () => {
+  const sec = section1210();
+  assert(/Installing it locally/.test(sec), `§ 12.10 names § 12.9's "Installing it locally"; got none in ${show(sec.length)} characters`);
+  assert(/§\s*12\.9\b|12\.9\b/.test(sec), '§ 12.10 names § 12.9');
 });
 
 // ─── run ─────────────────────────────────────────────────────────────────────────────────────────────────────────

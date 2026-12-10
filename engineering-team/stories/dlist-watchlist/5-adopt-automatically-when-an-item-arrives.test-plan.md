@@ -260,3 +260,107 @@ Then I made mutants of the reference, each caught by the test named:
 
 - **Amendment 1.5 tells adopt's relay-unreachable 500 from the others by adopt's error text.** If the Implementer would rather give adopt's relay failure a code of its own, that changes `graph adopt`, which the story leaves unchanged. So the text match stands unless the owner says otherwise.
 - **The status `problem` for an empty Watchlist isn't pinned** (Amendment 1.7). A code such as `nothing-watched` would be welcome, but it isn't required.
+
+## Review round 1
+
+**Inputs:** the review's § Findings (`engineering-team/reviews/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.md`: Blocking 1–2, Non-blocking 1–5) and ADR 0005's **Amendment 2**, which fixes the chosen fix for each. The owner ruled on 2026-12-09 that all seven be fixed before the PR, and ratifies Amendment 2 at the next Review gate.
+
+**Date:** 2026-12-09, at `20e548706`.
+
+### New tests, by finding
+
+| Test | Suite | Finding → Amendment 2 | What it pins | Now |
+|---|---|---|---|---|
+| AW11 | wrapper | B1 → A2.1 | `switch.json`'s first line holds `"on":true` with `sweepMinutes` 0, so the wrapper reads it as on and the engine as off. The stub node exits 0 at once. Over 3.5 s at a 1 s poll, node starts at least twice and at most 5 times. Each restart follows a poll sleep (`1`), and there is never a backoff sleep. Runs on its own, after the shared scenarios, so its old tight loop can't slow them. | fails: 73 starts |
+| AW12 | wrapper | B1 → A2.1 | OPERATIONS.md § 12.10 has a sentence saying that after exit 0 the wrapper waits (naps, pauses) a poll. Text match, as Amendment 1.10's are. | fails: no such sentence |
+| AE33 | engine | B2 → A2.2 | A subscription that closes before its EOSE, for each of `subscription.js`'s five reasons (`connection refused`, `connection dropped`, `filter refused (CLOSED)`, `filter refused (NOTICE)`, `no pong`), sets `status.problem` to `relay-unreachable`. Its words name `ws://127.0.0.1:7777` and the reason. `connected` is false, and the record's problems hold it. The test reports every reason. | fails: four reasons raise nothing, and `connection refused`'s words don't name the reason |
+| AE34 | engine | B2 → A2.2, A1.5 | After a covered sweep and a drop after EOSE, the reconnected subscription closes before its own EOSE (`no pong`). That is `relay-unreachable`. The sweep already scheduled an hour out isn't pulled forward: no list call in the next 6 minutes. The next EOSE clears the problem. | fails: no problem raised |
+| AE35 | engine | B2 → A2.2 (Decision 4 "when one runs") | Every REQ is refused (`filter refused (NOTICE)` 50 ms after each subscribe), and no EOSE ever comes. A sweep runs exactly 5 minutes (`min(RETRY_MINUTES, sweepMinutes)`) after the *first* close, so the later closes, every ≤15 s, don't push it back. It is covered, since adopt's list reads use their own connection. `relay-unreachable` stays (A1.5). The next sweep is 60 minutes after it started. | fails: 25 subscriptions, 0 list calls, `problem: null` |
+| AE36 | engine | N1 → A2.3 | A 400 `invalid-input` and a 400 `bad-item` answer to arrivals leave `status.problem` null. The record's problems hold each in adopt's words. No line is added for either, and the next arrival is judged and recorded. | fails: `status.problem` is `adopt-failed` |
+| AS18 | store | N2 → A2.4 | An `already-adopted` skip for an item whose newest line is `adopted` adds no line. That line's `tries` and `lastTriedAt` move, and `firstAt`, outcome, reason, path, element, external source, change and author stay. After a rank-skip line, `already-adopted` starts a line, and its repeats collapse into it, as before. | fails: a second line is added |
+| AS19 | store | N2 → A2.4 (Decision 8 "Capped" as corrected) | 10,050 adopted lines, each answered `already-adopted` by one sweep, then `prune`, give 10,050 lines, `dropped` 0, the newest adoption first, and every line adopted. | fails: 20,000 lines (the cap) |
+| AE38 | engine | N3 → A2.5 | (a) A list answer whose `next` equals the `{ until, after }` just sent, with no item answered, makes that call the header's last. The problem is `adopt-failed`, in words naming the header and the second. The sweep isn't covered, and the next is due 5 minutes after it finished. (b) The same `next` with an item answered goes on, and the next call that answers none ends it. (c) The same rule holds with no `after`. The fake adopt ends the list itself after 20 calls, so the old behaviour fails rather than hangs. | fails: 21 list calls |
+| AS20 | store | N4: Deviation 3 → A2.6 | `parseSwitch` answers null for `sweepMinutes` 0, 4, 1441, 7.5, −60, `"60"` and null, and reads 5 and 1440. An `"on"` `switch.json` holding 0 reads as off, every 60 minutes. | **passes now** (pin) |
+| AE39 | engine | N4: Deviation 3 → A2.6 | Started on that switch, the engine ends with 0 within 2 s and subscribes and adopts nothing. This is the engine half of B1's disagreement. | **passes now** (pin) |
+| AR14 | results | N4: Deviation 3 → A2.6 | The results read of that switch: on false, 60 minutes, problem `switch-unreadable`. | **passes now** (pin) |
+| AE40 | engine | N4: Deviation 4 → A2.6 | After a covered sweep, `sweepMinutes` 60 → 15 moves `nextSweepDueAt` to that sweep's start + 15 minutes, and the sweep comes then. After a failed sweep, a new `sweepMinutes` (30) leaves the retry's time (finished + 5 minutes). | **passes now** (pin) |
+| AE41 | engine | N4: Deviation 5 → A2.6 | A Watchlist read that throws at start leads to a sweep at once, whose read throws too. That sweep ends uncovered with `adopt-failed` and "the sweep failed: <the error>", with no subscription and no adopt call. The retry comes at 5 minutes, not before. An arrival whose adopt throws is `adopt-failed` in the error's words, with no line. | **passes now** (pin) |
+| AE37 | engine | N4: Deviation 6 → A2.6 (with A2.3) | An arrival answered 409 `not-set-up` sets `status.problem` to `not-set-up`. One answered 500 sets `adopt-failed`, in adopt's words. Both go into the record's problems, and neither adds a line. | **passes now** (pin) |
+| AE42 | engine | N4: Deviation 8 → A2.6 | During a burst of 200 arrivals (lane held), `status.json` isn't written inside the burst. It is written once or twice on the next timer turn, with `queued` 200. | **passes now** (pin) |
+| AW13 | wrapper | N5 → A2.7 | OPERATIONS.md § 12.10 names § 12.9 and its "Installing it locally". | fails: neither named |
+
+That makes 17 new tests. Ten fail now. Seven pin current behaviour, as Amendment 2.6 allows: AS20, AR14, AE37, AE39, AE40, AE41 and AE42. AS20, AE39 and AR14 pin Deviation 3 at three levels.
+
+### Harness changes inside the suites
+
+- `test/auto-adopt-engine.test.js`'s `engine()` gains four options, used only by the new tests:
+  - `switchRaw`, the switch file's text as given;
+  - `watchlistThrows`, so `readWatchlist` throws;
+  - `onSubscribe(s, clock)`, called on each fake subscription;
+  - `wrapStore(store)`, which lets a test count `writeStatus`.
+- Every existing test calls `engine()` without them and behaves as before.
+- `test/auto-adopt-wrapper.test.js` gains `section1210()`, a reader of OPERATIONS.md § 12.10.
+
+### Existing tests
+
+**None is changed.** Amendment 2 changes none of their assertions:
+- **AW5** cites Decision 1's "one difference" sentence, which A2.1 replaces. It asserts three starts within 9 s at a 3 s poll and no backoff sleep after exit 0. Both hold with the nap: the starts come at about 0, 3 and 6 s, and the only sleeps are poll sleeps. Its title is left as it is.
+- **AE20** (seven refusals before any EOSE, then an EOSE) still holds. Under A2.2 the first refusal schedules a sweep 5 minutes out. The refusals end within about a minute, and the EOSE's ask runs the sweep at once, replacing that timer.
+- **AE21 and AE22** drop subscriptions only after their EOSE, which A2.2 doesn't touch.
+- **AE12** asks graph adopt again for an item recorded adopted, whose answer is `already-adopted`. Under A2.4 that answer collapses into the adopted line. AE12 asserts only that adopt is called again.
+- **AS8 and AS9** use rank skips and a final adoption, never `already-adopted` after `adopted`.
+
+### Left open (not pinned)
+
+- **A close after a subscription's EOSE.** Amendment 2 names only closes before EOSE, so these tests don't say whether such a close raises a problem.
+- **The code an N1 refusal carries in the record's problems.** The tests match it by adopt's words only.
+- **The other headers after an N3 end.** Whether the sweep goes on to them is left open, as A2.5 leaves it.
+- **The fields an N2 repeat updates.** Beyond `tries` and `lastTriedAt`, the tests don't say whether the repeat updates `via`, `detail` or `rank`. They say only that the adoption's own fields stay.
+- **The ADR's Decision 1 sentence.** It is amended in the ADR itself. Only OPERATIONS.md's wording is pinned (AW12).
+
+### Verification
+
+Each suite ran through `tmp/dlist-watchlist-4/safe-run.sh` in its own process, with this phase's files uncommitted. No run printed a `safebin:` line.
+
+| Suite | Result | New failures |
+|---|---|---|
+| `test/auto-adopt-store.test.js` | 18 passed, **2 failed** | AS18, AS19 |
+| `test/auto-adopt-engine.test.js` | 37 passed, **5 failed** | AE33, AE34, AE35, AE36, AE38 |
+| `test/auto-adopt-wrapper.test.js` | 10 passed, **3 failed** | AW11, AW12, AW13 |
+| `test/operations/lifecycle/auto-adopt-results.test.js` | 14 passed, 0 failed | (AR14 is a pin) |
+| `test/operations/lifecycle/auto-adopt.test.js` | 13 passed, 0 failed | (unchanged) |
+
+Representative lines (long values cut):
+
+```
+  FAIL  AS18 [Amendment 2.4, review N2]: …
+        a sweep answering already-adopted for an item recorded adopted adds no line; got 2: [["skipped","already-adopted",1],["adopted",null,1]]
+  FAIL  AS19 [Amendment 2.4, Decision 8 "Capped" as corrected, review N2]: …
+        one line per item acted on: 10050; got 20000 (about two per adopted item means the 20,000-line cap is reached at 10,000 adoptions)
+  FAIL  AE33 [Amendment 2.2, review B2]: …
+        connection refused: its words name the own relay (ws://127.0.0.1:7777) and the reason; got "this instance's own relay, ws://127.0.0.1:7777, couldn't be reached"
+        connection dropped: status.problem is relay-unreachable; got null
+        filter refused (CLOSED): status.problem is relay-unreachable; got null
+        filter refused (NOTICE): status.problem is relay-unreachable; got null
+        no pong: status.problem is relay-unreachable; got null
+  FAIL  AE34 [Amendment 2.2, A1.5, review B2]: …
+        a reconnected subscription closed before its EOSE is relay-unreachable, naming the reason; got null
+  FAIL  AE35 [Amendment 2.2, Decision 4 "when one runs" as amended, review B2]: …
+        with the live filter refused at every REQ, a sweep still runs within 5 minutes of the first close; subscriptions 25, list calls 0, status {"problem":null,"lastSweep":null,"nextSweepDueAt":null}
+  FAIL  AE36 [Amendment 2.3, Deviation 6 as corrected, review N1]: …
+        an item adopt refuses doesn't stop the trigger: status.problem stays null; got {"code":"adopt-failed","words":"The item is not a DList item. Nothing changed."}
+  FAIL  AE38 [Amendment 2.5, review N3]: …
+        (a) the second answer's next is the inputs just sent and it answered no item: that header's part ends there; list calls 21: …
+  FAIL  AW11 [Amendment 2.1, review B1]: …
+        at most about one start a poll (1 s) over 3.5 s; got 73 starts
+  FAIL  AW12 [Amendment 2.1, review B1]: OPERATIONS.md § 12.10 says the wrapper waits a poll after a clean exit before it starts node again
+        a sentence of § 12.10 says that after exit 0 the wrapper waits (naps, pauses) a poll; § 12.10's sentences on exits: [… "which exits 0, so the wrapper starts it again within a poll of the next on." …]
+  FAIL  AW13 [Amendment 2.7, review N5]: OPERATIONS.md § 12.10 points to § 12.9's "Installing it locally" steps for installing auto-adopt without a rebuild
+        § 12.10 names § 12.9's "Installing it locally"; got none in 3221 characters
+```
+
+**Checked against a reference first.** I wrote a throwaway fix of each item in a scratch tree in the session scratchpad, never under `src/`. It patched copies of `run.sh`, `store.js`, `index.js` and OPERATIONS.md, with `src/operations`, `src/pipeline/tagging-edges` and `node_modules` symlinked. Against it, every test in the three suites passed: AS 20/20, AE 42/42 and AW 13/13, the existing ones included.
+
+Two mutants of that reference were each caught:
+- A pre-EOSE close that schedules the sweep afresh even when one is already scheduled was caught by AE34 and AE35.
+- A no-progress check that ignores whether an item was answered was caught by AE38 (b).

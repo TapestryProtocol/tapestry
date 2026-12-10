@@ -30,6 +30,10 @@
  *   AR12 who may read: a visitor 401, a stranger 403, an admin; the shell with no sign-in
  *   AR13 its description says what it shows, and that the trigger uses the owner's Watchlist and rank through graph
  *        adopt (AC6)
+ *
+ * Review round 1 (ADR Amendment 2; review engineering-team/reviews/dlist-watchlist/5-…md § Findings):
+ *   AR14 [A2.6, N4: story Deviation 3] a switch.json whose first line holds "on":true but whose sweepMinutes is 0
+ *        reads as off, with problem switch-unreadable (pins behaviour that already holds)
  */
 
 const fs = require('fs');
@@ -227,6 +231,19 @@ test('AR8 [Decision 2 "unreadable means off, and the results read reports switch
   const d = S.okData(run, 'u');
   assert(d.on === false && d.sweepMinutes === 60, `off, 60; got ${show({ on: d.on, sweepMinutes: d.sweepMinutes })}`);
   assert(d.problem && d.problem.code === 'switch-unreadable' && typeof d.problem.words === 'string' && d.problem.words.length > 0, `problem switch-unreadable, in words; got ${show(d.problem)}`);
+});
+
+test('AR14 [Amendment 2.6, review N4: story Deviation 3]: a switch.json whose first line holds "on":true but whose sweepMinutes is outside 5–1440 (0) reads as off, with problem switch-unreadable', async () => {
+  const text = switchText(true, { sweepMinutes: 0 });
+  assert(text.includes('"on":true'), 'the fixture holds "on":true, as the wrapper reads it');
+  const { run } = await S.setup('out-of-range', {
+    mustExist: NEED, env: ENV,
+    before: (inst) => { write(inst, 'switch.json', text); },
+    scenario: () => ({ requests: [get('o', 'owner')] }),
+  });
+  const d = S.okData(run, 'o');
+  assert(d.on === false && d.sweepMinutes === 60, `off, 60; got ${show({ on: d.on, sweepMinutes: d.sweepMinutes })}`);
+  assert(d.problem && d.problem.code === 'switch-unreadable', `problem switch-unreadable; got ${show(d.problem)}`);
 });
 
 test('AR9 [Decision 10 "its cursor"]: limit and cursor page through the items, newest first, and the last page\'s cursor is null; a cursor this read didn\'t give is refused invalid-cursor', async () => {

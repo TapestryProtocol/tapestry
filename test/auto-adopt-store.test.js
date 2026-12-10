@@ -34,6 +34,14 @@
  *   AS16  writeStatus and readStatus round-trip status.json; with none, readStatus answers null
  *   AS17  the folder is AUTO_ADOPT_STATE_DIR, else /var/lib/brainstorm/auto-adopt; store.js requires only fs, path and
  *         tagging-edges' state.js, and writes through its writeAtomic
+ *
+ * Review round 1 (ADR Amendment 2; review engineering-team/reviews/dlist-watchlist/5-…md § Findings):
+ *   AS18  [A2.4, N2] already-adopted for an item whose newest line is adopted repeats that line: lastTriedAt and tries,
+ *         no new line; after any other newest line it starts one, as before
+ *   AS19  [A2.4, N2] Decision 8's corrected cap rationale: 10,050 adopted items swept again stay 10,050 lines, none
+ *         dropped, the newest adoption first
+ *   AS20  [A2.6, N4: story Deviation 3] a sweepMinutes outside 5–1440 isn't a switch: parseSwitch null, and an "on"
+ *         switch.json holding one reads as off (pins behaviour that already holds)
  */
 
 const fs = require('fs');
@@ -311,6 +319,63 @@ test('AS17 [Decision 2, Implementation notes]: the folder is AUTO_ADOPT_STATE_DI
   const other = reqs.filter((r) => !['fs', 'path', 'node:fs', 'node:path'].includes(r) && !/tagging-edges\/state(\.js)?$/.test(r));
   assert(other.length === 0, `only fs, path and src/pipeline/tagging-edges/state.js; also requires ${show(other)}`);
   assert(/writeAtomic/.test(src), 'every write goes through writeAtomic');
+});
+
+// ─── review round 1 (ADR Amendment 2) ────────────────────────────────────────────────────────────────────────────
+const alreadyAdopted = (ref) => answerItem(ref, { outcome: 'skipped', reason: 'already-adopted', detail: `already-adopted: ${ref} is already an element of the concept` });
+
+test('AS18 [Amendment 2.4, review N2]: an already-adopted answer for an item whose newest line is adopted repeats that line — lastTriedAt and tries move, nothing else, and no line is added; after any other newest line it starts a line, as before', () => {
+  const { S } = fresh();
+  const ref = addr('lionhead');
+  const a = answerItem(ref);
+  let r = S.addResult(S.readRecord(), a, { via: 'arrival', list: null, at: iso(T0) });
+  r = S.addResult(r, alreadyAdopted(ref), { via: 'sweep', list: HEADER, at: iso(T0 + 3600e3) });
+  assert(r.items.length === 1, `a sweep answering already-adopted for an item recorded adopted adds no line; got ${r.items.length}: ${show(r.items.map((x) => [x.outcome, x.reason, x.tries]))}`);
+  r = S.addResult(r, alreadyAdopted(ref), { via: 'sweep', list: HEADER, at: iso(T0 + 7200e3) });
+  assert(r.items.length === 1, `nor does the next sweep's; got ${show(r.items.map((x) => [x.outcome, x.reason, x.tries]))}`);
+  const l = r.items[0];
+  assert(l.tries === 3 && l.lastTriedAt === iso(T0 + 7200e3) && l.firstAt === iso(T0), `the adopted line's tries and lastTriedAt are updated, firstAt kept; got ${show(l)}`);
+  const kept = { outcome: 'adopted', reason: null, path: 'own-element', element: a.element, externalSource: a.externalSource, change: a.change.id, author: AVI };
+  for (const [k, v] of Object.entries(kept)) assert(show(l[k]) === show(v), `the line still records the adoption: ${k} ${show(v)}; got ${show(l[k])}`);
+  // Only an adopted newest line absorbs it: an item last recorded as a rank skip (adopted by hand meanwhile) gets a line.
+  const s2 = addr('satin');
+  let q = S.addResult(S.readRecord(), rankSkip(s2), { via: 'sweep', list: HEADER, at: iso(T0) });
+  q = S.addResult(q, alreadyAdopted(s2), { via: 'sweep', list: HEADER, at: iso(T0 + 3600e3) });
+  assert(q.items.length === 2 && q.items[0].reason === 'already-adopted', `after a rank-skip line, already-adopted starts a new line; got ${show(q.items.map((x) => [x.outcome, x.reason]))}`);
+  q = S.addResult(q, alreadyAdopted(s2), { via: 'sweep', list: HEADER, at: iso(T0 + 7200e3) });
+  assert(q.items.length === 2 && q.items[0].tries === 2, `and repeats of it collapse into it, as any repeated skip does; got ${show(q.items.map((x) => [x.outcome, x.reason, x.tries]))}`);
+});
+
+test('AS19 [Amendment 2.4, Decision 8 "Capped" as corrected, review N2]: 10,050 adopted items, each answered already-adopted by a sweep, stay 10,050 lines — none dropped, the newest adoption still first', () => {
+  const { S } = fresh();
+  const N = 10050;
+  const items = [];
+  for (let i = 0; i < N; i++) items.push(lineOf(answerItem(addr(`b-${String(i).padStart(5, '0')}`)), 'arrival', null, T0 - 5 * 24 * 3600e3 + i * 1000));
+  items.sort((a, b) => (a.firstAt < b.firstAt ? 1 : a.firstAt > b.firstAt ? -1 : a.item < b.item ? -1 : 1));
+  let r = { version: 1, items, problems: [], dropped: 0 };
+  const newest = items[0].item;
+  const at = iso(T0);
+  for (let i = 0; i < N; i++) r = S.addResult(r, alreadyAdopted(addr(`b-${String(i).padStart(5, '0')}`)), { via: 'sweep', list: HEADER, at });
+  r = S.prune(r, T0 + 1000);
+  assert(r.items.length === N, `one line per item acted on: ${N}; got ${r.items.length} (about two per adopted item means the 20,000-line cap is reached at 10,000 adoptions)`);
+  assert(r.dropped === 0, `nothing is dropped below the cap; got dropped ${r.dropped}`);
+  assert(r.items[0].item === newest && r.items[0].outcome === 'adopted', `the newest adoption is still the first line, not buried under already-adopted lines; got ${show(r.items[0] && [r.items[0].item, r.items[0].outcome, r.items[0].reason])}`);
+  assert(r.items.every((x) => x.outcome === 'adopted'), 'every line is the adoption it records');
+});
+
+test('AS20 [Amendment 2.6, review N4: story Deviation 3]: a sweepMinutes outside 5–1440 isn\'t a switch — parseSwitch answers null — and an "on" switch.json holding one reads as off', () => {
+  const { S, dir } = fresh();
+  const text = (m) => JSON.stringify({ version: 1, on: true, sweepMinutes: m, onSince: iso(T0), changedAt: iso(T0), by: { role: 'owner', pubkey: OWNER } });
+  for (const m of [0, 4, 1441, 7.5, -60, '60', null]) assert(S.parseSwitch(text(m)) === null, `sweepMinutes ${show(m)}: parseSwitch answers null; got ${show(S.parseSwitch(text(m)))}`);
+  for (const m of [5, 1440]) {
+    const sw = S.parseSwitch(text(m));
+    assert(sw && sw.on === true && sw.sweepMinutes === m, `sweepMinutes ${m} is a switch; got ${show(sw)}`);
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(dir, 'switch.json'), text(0), { mode: 0o600 });
+  assert(text(0).split('\n')[0].includes('"on":true'), 'the fixture\'s first line holds "on":true, as the wrapper reads it');
+  const sw = S.readSwitch();
+  assert(sw.on === false && sw.sweepMinutes === 60 && sw.onSince === null, `read as off, every 60 minutes; got ${show(sw)}`);
 });
 
 /** A line as Decision 8 describes it, for the cap fixtures (built here, not by addResult, so 20,000 cost nothing). */
