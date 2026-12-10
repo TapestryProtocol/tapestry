@@ -387,8 +387,9 @@ test('MF15: the catalog lists the three operations, and the design records the a
   // 65 since story graph-operations-first-slice #48 added declare-shared, wire-to-shared and defer-sharing (ADR 0048 Decision 10);
   // 66 since story dlist-watchlist #3 added list-misfits (ADR dlist-watchlist/0003); 67 since story
   // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since story
-  // dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10).
-  assert(/At a glance \(68 operations\)/.test(catalog), 'the catalog\'s "At a glance" counts 68 operations');
+  // dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10); 70 since story dlist-watchlist #5 added
+  // lifecycle auto-adopt and auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
+  assert(/At a glance \(70 operations\)/.test(catalog), 'the catalog\'s "At a glance" counts 70 operations');
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const schemaLine = glance.split('\n').find((l) => /properties and schema/.test(l)) || '';
   assert(['mark-field', 'unmark-field', 'map-fields'].every((op) => schemaLine.includes(op)), `"properties and schema" lists the three; got ${show(schemaLine)}`);

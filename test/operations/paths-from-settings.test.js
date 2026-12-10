@@ -27,7 +27,7 @@
  *   PS13 with the six settings in one temp folder, nothing is opened under the five roots                     [AC7]
  *   PS14 with the settings unset or as the template sets them, every site opens what it did                   [AC8]
  *   PS15 a module loaded by name from the image's layout resolves under its node_modules                       [AC8]
- *   PS16 the branch changes no container file and none of the rules' or firmware's                           [AC8, AC11]
+ *   PS16 retired 2026-12-09: a branch-scope check that judged every later branch (ledger 2026-12-09-branch-scope-guards-outlive-their-branch)
  *   PS17 docs/CONFIGURATION.md names the three new settings; the ADR names the three files left              [AC11]
  *   PS18 in one process, a change of the settings after load moves every site that became a function        [AC3, AC5]
  *   PS19 a conf whose path holds a space is read by both bash reads                                           [AC5]
@@ -723,25 +723,11 @@ test('PS15: in the image\'s layout, nostr-tools and ws loaded by name from a mod
   return undefined;
 });
 
-// ── PS16, PS17: what is not changed, and the docs ────────────────────────────────────────────────────────────────
-
-const UNTOUCHED = [/^docker\//, /^setup\//, /^Dockerfile$/, /^config\/brainstorm\.conf\.template$/, /^src\/operations\/rules\//, /^src\/firmware\//,
-  /^firmware\//, /^docs\/GRAPH_RULES\.md$/, /^src\/operations\/catalog\/lifecycle\/_seed\.js$/];
-
-test('PS16: the branch changes no file under docker/, setup/, src/operations/rules/, src/firmware/ or firmware/, nor the Dockerfile, the conf template, docs/GRAPH_RULES.md or lifecycle\'s _seed.js', () => {
-  const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' });
-  let base = null;
-  for (const ref of ['origin/staging', 'origin/main', 'staging', 'main']) {
-    const r = git('merge-base', 'HEAD', ref);
-    if (r.status === 0 && r.stdout.trim()) { base = r.stdout.trim(); break; }
-  }
-  if (!base) return 'skip';
-  const changed = git('diff', '--name-only', base).stdout.split(NL).filter(Boolean);
-  const untracked = git('ls-files', '--others', '--exclude-standard').stdout.split(NL).filter(Boolean);
-  const touched = [...changed, ...untracked].filter((f) => UNTOUCHED.some((re) => re.test(f)));
-  assert(touched.length === 0, `the container's files and the rules' and firmware's are not changed (AC8, AC11); changed: ${show(touched)}`);
-  return undefined;
-});
+// ── PS17: the docs ───────────────────────────────────────────────────────────────────────────────────────────────
+// PS16 (the branch changes no container file, nor the rules' or firmware's) is retired, 2026-12-09: once this story
+// merged, its diff against the branch's base judged every later branch, and failed any that touches docker/ or
+// setup/ for its own reasons (dlist-watchlist #5's supervisord program). See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch.
 
 test('PS17: docs/CONFIGURATION.md names the three new settings, each with its default; the ADR\'s Decision 3 names the three files left', () => {
   const doc = read('docs/CONFIGURATION.md').split(NL);

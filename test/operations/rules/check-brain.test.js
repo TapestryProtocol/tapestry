@@ -738,8 +738,9 @@ test('CB15: the declaration, the description and the catalog\'s row', () => {
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const row = catalog.split('\n').find((l) => l.startsWith('| `check-brain` |')) || '';
   for (const w of ['0057', '0058', '0059', '0060', 'R0', 'R1', 'R2', 'R8', 'enumerated-value-allowed', 'word-types-hold-concept-keys', 'value-not-allowed', 'missing-concept-key', 'key-shared', 'no-json', 'unreadable-json', 'no-key', 'GET /api/tapestry/rules/check-brain', 'not-built', 'not-declared', 'no-concept', 'only-word', '0061', 'R3', 'R5', 'R6', 'not-a-concept', 'no-superset', 'many-supersets', 'superset-not-in-superset-concept', 'not-a-set', 'no-address', '0062', 'R4', 'R7', 'R9', 'two-sorts', 'not-validated', 'not-an-intension', 'validates-many', 'not-in-set-concept', 'no-set-concept', '0063', 'tapestry-link-names-a-node', 'dead-link']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 300)}`);
-  // 68 since story dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10).
-  assert(/At a glance \(68 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 68, and 4 rules operations');
+  // 68 since story dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10); 70 since story
+  // dlist-watchlist #5 added lifecycle auto-adopt and auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
+  assert(/At a glance \(70 operations\)/.test(catalog) && /\*\*Rules \(4\):\*\* list-rules, check, check-brain, repair\./.test(catalog), '"At a glance" counts 70, and 4 rules operations');
 });
 
 test('CB16: each scan alone: R0 refuses an element id it can\'t order, and each judges the whole graph only', async () => {

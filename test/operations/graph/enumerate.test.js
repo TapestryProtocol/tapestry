@@ -603,7 +603,7 @@ test('EN28 [Implementation notes]: add-relationship\'s refusal of ENUMERATES nam
   assert(body.rule === 'relationship-type-allowed' && /enumerate and unenumerate/.test(err(body)), `ENUMERATES stays reserved, made and taken out by graph enumerate and unenumerate; got ${show(body)}`);
 });
 
-test('EN29 [Implementation notes]: the catalog: enumerate takes property and source; a row for unenumerate; apply-enumerations goes to rule 10; "At a glance" counts 68 and lists unenumerate', () => {
+test('EN29 [Implementation notes]: the catalog: enumerate takes property and source; a row for unenumerate; apply-enumerations goes to rule 10; "At a glance" counts 70 and lists unenumerate', () => {
   needDecl();
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
@@ -616,8 +616,9 @@ test('EN29 [Implementation notes]: the catalog: enumerate takes property and sou
   // 65 since story graph-operations-first-slice #48 added declare-shared, wire-to-shared and defer-sharing (ADR
   // graph-operations-first-slice/0048 Decision 10); 66 since story dlist-watchlist #3 added list-misfits (ADR dlist-watchlist/0003);
   // 67 since story graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since
-  // story dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10).
-  assert(/At a glance \(68 operations\)/.test(catalog), '"At a glance" counts 68 operations');
+  // story dlist-watchlist #4 added graph adopt (ADR dlist-watchlist/0004 Decision 10); 70 since story dlist-watchlist #5
+  // added lifecycle auto-adopt and auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
+  assert(/At a glance \(70 operations\)/.test(catalog), '"At a glance" counts 70 operations');
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const line = glance.split('\n').find((l) => /properties and schema/.test(l)) || '';
   assert(/\benumerate\b/.test(line) && /\bunenumerate\b/.test(line), `"properties and schema" lists enumerate and unenumerate; got ${show(line)}`);

@@ -784,14 +784,15 @@ test('AD39 [AC5, Decisions 1, 6 and 9]: the declaration: a write with run, not a
   assert(/owner/.test(text) && /Watchlist/.test(text) && /rank/.test(text), 'it says the rank and the Watchlist are the owner\'s (Decision 9)');
 });
 
-test('AD40 [AC5, Decision 10]: the catalog has an adopt row in § 2, naming its inputs and this ADR, and "At a glance" counts 68 operations and 30 graph writes, adopt among them', () => {
+test('AD40 [AC5, Decision 10]: the catalog has an adopt row in § 2, naming its inputs and this ADR, and "At a glance" counts 70 operations and 30 graph writes, adopt among them', () => {
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
   const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
   const row = s2.split('\n').find((l) => l.startsWith('| `adopt` |')) || '';
   assert(row && /`item\??`/.test(row) && /`list\??`/.test(row) && /`dryRun\??`/.test(row) && /dlist-watchlist\/0004/.test(row), `§ 2 has an adopt row giving item, list, dryRun and ADR dlist-watchlist/0004 (Decision 10); got ${show(row.slice(0, 400))}`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
   const writes = glance.slice(glance.indexOf('Graph writes'), glance.indexOf('**Raw'));
-  assert(/At a glance \(68 operations\)/.test(catalog), `"At a glance" counts 68 operations (67 until this story); got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}`);
+  // 70 since story dlist-watchlist #5 added lifecycle auto-adopt and auto-adopt-results (ADR dlist-watchlist/0005 Decision 11).
+  assert(/At a glance \(70 operations\)/.test(catalog), `"At a glance" counts 70 operations (67 until this story; 68 until story dlist-watchlist #5); got ${show((catalog.match(/At a glance \(\d+ operations\)/) || [''])[0])}`);
   assert(/Graph writes \(30\)/.test(glance) && /\badopt\b/.test(writes), `and 30 graph writes, adopt among them; got ${show(writes.slice(0, 300))}`);
 });
 

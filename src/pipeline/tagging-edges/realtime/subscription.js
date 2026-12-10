@@ -4,13 +4,14 @@
  *
  * One call is one websocket, by default to the in-container relay `ws://127.0.0.1:7777` (never `/relay`, so no
  * nginx idle drop and no NIP-50 proxy; the engine passes TAGGING_EDGES_REALTIME_RELAY_URL when it is set). On open it
- * sends one REQ, subscription id `tagging-edges-realtime`, carrying the caller's filters (T4's two) each with
+ * sends one REQ, subscription id `tagging-edges-realtime` unless the caller names another (the automatic adopt names
+ * `auto-adopt`, ADR dlist-watchlist/0005 Decision 3), carrying the caller's filters (T4's two) each with
  * `limit: 0`. strfry answers such a REQ with EOSE at once and then delivers, live only, every later-stored match from
  * every writer, back-dated ones included, since no filter has `since`.
  *
- *   subscribe({ url, filters, onEvent, onEose, onClose }) → { close() }       (the engine's deps.subscribe, T20)
+ *   subscribe({ url, subscriptionId, filters, onEvent, onEose, onClose }) → { close() }   (the engine's deps.subscribe, T20)
  *
- *   onEvent(event)             each ["EVENT", "tagging-edges-realtime", event], in the order the relay sent them
+ *   onEvent(event)             each ["EVENT", <subscription id>, event], in the order the relay sent them
  *   onEose()                   the relay's EOSE, once
  *   onClose({ code, reason })  the connection ended, once: the socket's close code and a fixed reason, one of
  *                              'connection refused' (it never opened), 'connection dropped', 'filter refused (CLOSED)',
@@ -38,28 +39,30 @@ const HANDSHAKE_TIMEOUT_MS = 10000;
 const CLOSE_GRACE_MS = 2000;
 
 /** The REQ's text: the caller's filters (an array, or one filter), each copied with `limit: 0` (live only). */
-function reqText(filters) {
+function reqText(filters, subscriptionId) {
   const list = Array.isArray(filters) ? filters : [filters];
   if (list.length === 0 || !list.every((f) => !!f && typeof f === 'object' && !Array.isArray(f))) {
     throw new TypeError('subscribe: filters must be one or more filter objects');
   }
-  return JSON.stringify(['REQ', SUBSCRIPTION_ID, ...list.map((f) => Object.assign({}, f, { limit: 0 }))]);
+  return JSON.stringify(['REQ', subscriptionId, ...list.map((f) => Object.assign({}, f, { limit: 0 }))]);
 }
 
 const unref = (timer) => { if (timer && typeof timer.unref === 'function') timer.unref(); return timer; };
 
 /**
  * Open one live subscription. A caller's mistake (no filter object) throws here; everything the relay or the network
- * does arrives through the callbacks. The ping options are for tests.
- * @param {{ url?: string, filters: object|object[], onEvent?: Function, onEose?: Function, onClose?: Function,
+ * does arrives through the callbacks. The ping options are for tests. `subscriptionId` defaults to
+ * 'tagging-edges-realtime'.
+ * @param {{ url?: string, subscriptionId?: string, filters: object|object[], onEvent?: Function, onEose?: Function, onClose?: Function,
  *           pingIntervalMs?: number, pongTimeoutMs?: number, handshakeTimeoutMs?: number }} opts
  * @returns {{ close: () => void }}
  */
 function subscribe({
-  url, filters, onEvent, onEose, onClose,
+  url, subscriptionId, filters, onEvent, onEose, onClose,
   pingIntervalMs = PING_INTERVAL_MS, pongTimeoutMs = PONG_TIMEOUT_MS, handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS,
 } = {}) {
-  const req = reqText(filters);
+  const subId = typeof subscriptionId === 'string' && subscriptionId !== '' ? subscriptionId : SUBSCRIPTION_ID;
+  const req = reqText(filters, subId);
   const target = typeof url === 'string' && url !== '' ? url : DEFAULT_RELAY_URL;
   let ws = null;
   let opened = false;
@@ -102,9 +105,9 @@ function subscribe({
     let msg;
     try { msg = JSON.parse(text); } catch (_) { return; }
     if (!Array.isArray(msg)) return;
-    const [type, subId, body] = msg;
+    const [type, msgSubId, body] = msg;
     if (type === 'NOTICE') { end('filter refused (NOTICE)'); return; }
-    if (subId !== SUBSCRIPTION_ID) return;
+    if (msgSubId !== subId) return;
     if (type === 'EVENT') {
       if (body && typeof body === 'object' && !Array.isArray(body) && typeof onEvent === 'function') onEvent(body);
     } else if (type === 'EOSE') {
@@ -146,7 +149,7 @@ function subscribe({
       closedByClient = true;
       stopTimers();
       if (ws.readyState === WebSocket.OPEN) {
-        try { ws.send(JSON.stringify(['CLOSE', SUBSCRIPTION_ID])); } catch (_) { /* closing anyway */ }
+        try { ws.send(JSON.stringify(['CLOSE', subId])); } catch (_) { /* closing anyway */ }
         ws.close(1000);
         graceTimer = unref(setTimeout(() => ws.terminate(), CLOSE_GRACE_MS));
       } else if (ws.readyState === WebSocket.CONNECTING) {

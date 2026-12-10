@@ -38,7 +38,7 @@
 - **Who may call** is given for each group, with exceptions in the rows.
 - **The Today column** starts with how much of the job today's routes already do: **New** (nothing does it), **Partial** (a route does part of it), **Exists** (a route does it without signing) or **Signs** (a route does it, but signs a nostr event first). It names each route, and "(not in /docs)" marks a route that works but isn't in the instance's API document yet.
 
-## At a glance (68 operations)
+## At a glance (70 operations)
 
 - **Graph reads (11):** orient, search, resolve, describe-concept, describe-node, list-elements, list-misfits, class-thread-path, list-relationships, walk, history.
 - **Graph writes (30):**
@@ -52,7 +52,7 @@
 - **Import (4):** nostr, file, web, refresh.
 - **Export (4):** nostr, file, status, retract.
 - **Cache (3):** get, check, rebuild.
-- **Lifecycle (6):** backup, restore, seed-firmware, migrate, wipe, status. The ones built are for the owner and admins; wipe isn't built, and who may call it isn't decided.
+- **Lifecycle (8):** backup, restore, seed-firmware, migrate, wipe, status, auto-adopt, auto-adopt-results. The ones built are for the owner and admins; wipe isn't built, and who may call it isn't decided.
 
 ## 1. Graph reads
 
@@ -215,6 +215,8 @@ Who may call: the owner and admins, as every lifecycle operation built so far is
 | `migrate` | One-time changes to existing data: missing tapestryKeys, relabeling nodes with no event, adding the uniqueness constraint | `migration` → the result | Partial: `POST /api/tapestry-key/initialize` stamps missing tapestryKeys; `POST /api/normalize/migrate-primary-property-ztags` is one specific migration. |
 | `wipe` | Erase the graph, only after a backup | `backup` (required) → erased | Exists: the Database Settings page sends `MATCH (n) DETACH DELETE n` through `POST /api/neo4j/query`, with no backup step. |
 | `status` | The last backup, the firmware version, the migrations applied, and how fresh the cache is | → the status | Built: `GET /api/tapestry/lifecycle/status`. Its firmware part counts a firmware concept as in the graph when a node is at its header's address, labelled `NostrEvent` or not, so either install counts: today's, or seed-firmware's. `installedBy` names which install put the concepts there and `installedVersion` the version it recorded (null for today's install, which records none); `withLetters` counts the headers labelled `NostrEvent`, the label a node gets when an event is imported at its address (today's install imports each header) and all that `GET /api/ready` and `GET /api/firmware/install-status` count. A letter `export nostr` signs doesn't add that label; importing that letter does (ADR graph-operations-first-slice/0069, Amendment 2). |
+| `auto-adopt` | Turn the automatic adopt on or off, and set how often it sweeps. While it is on, the instance's `auto-adopt` program runs `graph adopt` by itself, with the owner's Watchlist and rank: on each item of a watched DList as it reaches the instance's relay, and in a sweep of every watched DList (hourly by default), which retries skipped items and catches what came while it was off. It starts off; the program sees a change within about 2 s, and the first sweep runs at once | `on?`, `sweepMinutes?` (5–1440) → the switch, `changed` | Built: `POST /api/tapestry/lifecycle/auto-adopt`, for the owner and admins (ADR dlist-watchlist/0005). The switch is a file on the data volume, `/var/lib/brainstorm/auto-adopt/switch.json`; it signs nothing. |
+| `auto-adopt-results` | What the automatic adopt did: whether it is on and running, its last arrival, last and next sweep, any problem that stops it, and each item it acted on, newest first, with `graph adopt`'s outcome, reason and detail, and whether an arrival or a sweep acted on it. A repeated skip shows once; at least 30 days are kept | `limit?`, `cursor?`, `outcome?` → the status and a page of items | Built: `GET /api/tapestry/lifecycle/auto-adopt-results`, for the owner and admins (ADR dlist-watchlist/0005). It reads the program's files only, never the graph or a relay. |
 
 ## 9. Today's routes and where each goes
 
