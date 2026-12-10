@@ -310,3 +310,62 @@ All seven round-1 findings are closed, each as Amendment 2 says and each confirm
 - **B2:** sweeps run every hour under a refused subscription, and the status names the refusal (was 0 adopt calls and `problem: null`).
 
 The 17 new tests are sound, and the two new deviations are accepted. The scoped gate is green apart from the known router-stream P1–P3: 16 suites, 470 passed, 3 failed (known), 41 skipped by design, no `safebin:` line. The two round-2 findings are non-blocking: the record rewrite on a refused start, and the wording of Decision 8's cap. AC6's live check remains a post-deploy step, as the story states.
+
+## Round 3
+
+**Date:** 2026-12-09. **Reviewer:** the parent session, in the Reviewer role. The Reviewer subagent stopped on an API spend limit before writing anything, and the owner asked for the round to be done here.
+
+**Since round 2:**
+- `849f3c11c`: ADR 0005 Amendment 2 marked ratified. Amendment 3: 3.1, the engine writes the record at exit only when it changed; 3.2, the cap's rationale corrected and the churn past about 20,000 watched items accepted as Debt.
+- `dbe70d5fd`: AE43 and AE45, which fail on `c31f5663e`'s parent, and the guard AE44; the test plan's "Review round 2" section.
+- `c31f5663e`: the fix, `src/pipeline/auto-adopt/index.js:331`. `finish()` calls `flushRecord()` only when `recordDirty`.
+
+### Quality gates (run by reviewer, not trusted)
+
+Each suite in its own process through `tmp/dlist-watchlist-4/safe-run.sh`, `test/operations.test.js` with `{ discovered: 'separately' }`. No `safebin:` line in any log.
+
+| Suite | Passed | Failed |
+|---|---|---|
+| auto-adopt-store | 20 | 0 |
+| auto-adopt-engine | 45 | 0 |
+| auto-adopt-wrapper | 13 | 0 |
+| lifecycle auto-adopt | 13 | 0 |
+| lifecycle auto-adopt-results | 14 | 0 |
+| write-path | 13 | 0 |
+| operations.test.js (separately) | 49 | 0 |
+| tagging-edges-realtime subscription / engine / wrapper | 8 / 83 / 25 | 0 |
+
+### Round 2's findings
+
+- **R2-1: closed.** `finish()` (`index.js:323–336`) now writes `results.json` only when `recordDirty`, and still writes `status.json`. Every path that changes the record sets `recordDirty`:
+  - an arrival's lines (`index.js:195–196`);
+  - a refused arrival's problem (`:199–200`);
+  - a sweep's lines and `crowded` problems (`:239–245`);
+  - `raise` (`:110–114`), which every other problem goes through.
+
+  `flushRecord` (`:105–109`) clears it. So no change can be lost at exit. A start that reads the switch as off writes no record, whatever its size, which AE43 pins for three switch texts.
+- **R2-2: closed.** Amendment 3.2 replaces Amendment 2.4's last sentence. It now says the cap is reached when the watched DLists hold about 20,000 items in all, because every sweep refreshes every item's line. That matches `store.js`'s collapse and prune, and round 2's 22,000-item probe. Decision 8's own sentence (`0005-…md:239`) and the owner's question 3 (`:345`) are superseded by the amendments rather than edited, as ADR 0004 handled its amendments.
+
+### The new tests
+
+- AE43 and AE45 each pair "the record isn't written" with proof that the exit path ran: `done` settled 0, and `status.json` was written at the exit time. So neither can pass by never reaching `finish()`.
+- AE44 guards the other side: a record changed after its last timed write is still written at exit. That closes the obvious wrong fix, never writing the record at exit.
+- The fix commit changed no test, and the test commit changed no source.
+
+### Anything the fix broke or introduced
+
+Nothing found. One observation, not a finding: the in-memory prune at start (`index.js:71`) isn't written when nothing changes, so the file can keep lines older than 30 days until the next change or the next sweep's write. The results read then shows them. "At least the last 30 days" still holds; the record shows more, never less.
+
+### Findings (round 3)
+
+None.
+
+### Harness friction
+
+1. The Reviewer subagent stopped on the account's spend limit partway through, before writing anything. The round was then done by the parent session. Nothing was lost, since the subagent writes only at the end; recorded here so the round's authorship is clear.
+
+## Verdict
+
+**PASS**
+
+Both round-2 findings are closed as Amendment 3 says. The scoped gate is green: 10 suites, 283 passed, 0 failed, no `safebin:` line. There are no round-3 findings. AC6's live check remains a post-deploy step, as the story states.
