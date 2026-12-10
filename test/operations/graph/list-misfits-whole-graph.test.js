@@ -434,6 +434,15 @@ function walkRun() {
     out.capped = await settle(() => D.run({ limit: 200 }));
     Object.assign(A, { MAX_CONCEPTS: 50 });
 
+    // LW12: conceptsNotJudged cut at its cap, which a child may shrink: SEED has exactly two such concepts.
+    out.notJudgedCap = {};
+    for (const cap of [1, 2]) {
+      Object.assign(A, { MAX_NOT_JUDGED: cap });
+      const r = await settle(() => D.run({ limit: 200 }));
+      out.notJudgedCap[cap] = r.threw ? r : { n: r.value.conceptsNotJudged.length, more: r.value.conceptsNotJudgedMore };
+    }
+    Object.assign(A, { MAX_NOT_JUDGED: 50 });
+
     `);
   })();
   return WALK;
@@ -641,6 +650,8 @@ test('LW12 [AC4, Decision 1]: broken and twoSchemas are named in conceptsNotJudg
   assert(t.name === 'two-schemas' && /more than one JSON schema node/.test(t.problem) && /two-schemas/.test(t.problem), `twoSchemas: a problem that names it and says it has more than one schema node; got ${show(t)}`);
   assert(!byKey(named(d), k.brokenOne) && !byKey(named(d), k.twoOne), 'their elements aren\'t named');
   assert(d.conceptsNotJudgedMore === false, 'over SEED there are no more than 50');
+  const out = await walkRun();
+  assert(show(out.notJudgedCap) === show({ 1: { n: 1, more: true }, 2: { n: 2, more: false } }), `with the cap at 1, one and more; at 2, exactly the two and no more; got ${show(out.notJudgedCap)}`);
 });
 
 test('LW9 [AC4, Decision 5]: with 55 concepts whose schemas can\'t be used, conceptsNotJudged holds the first 50 by key and conceptsNotJudgedMore is true', async () => {
@@ -672,7 +683,7 @@ test('LW14 [AC6, Decision 2]: a node a page: following the cursors names every m
   assert(!out.allError, `_allMisfits.js loads; got ${out.allError}`);
   const full = await main('w-owner');
   const pages = out.pages;
-  assert(pages.length > 3 && pages.every((p) => !p.threw), `the pages answer; got ${show(pages.find((p) => p.threw)).slice(0, 500)}`);
+  assert(pages.length > 3 && pages.every((p) => !p.threw), `the pages answer; got ${pages.length} pages, ${String(show(pages.find((p) => p.threw) || pages[pages.length - 1])).slice(0, 500)}`);
   const top = pages.flatMap((p) => keysOf(p.elements));
   const fw = pages.flatMap((p) => keysOf(p.firmware.elements));
   assert(show(top) === show(keysOf(full.elements)) && show(fw) === show(keysOf(full.firmware.elements)), `the pages together name what one page of 200 names, each once, in order; got ${top.length} and ${fw.length}`);
@@ -797,7 +808,7 @@ test('LW21 [AC9, Decision 5]: every answer of both modes validates against the d
   const out = await walkRun();
   const answers = [
     ...['w-owner', 'w-owner-named', 'w-everyone', 'w-default', 'w-admin', 'w-limit1', 'w-limit2', 'n-gadget', 'n-beagle', 'n-gadget-1'].map((id) => [id, m.req(id).body.data]),
-    ...m.headers.map((h) => [`c-owner-${h}`, m.req(`c-owner-${h}`)]).filter(([, x]) => x.status === 200).map(([id, x]) => [id, x.body.data]),
+    ...(await mainRun()).headers.map((h) => [`c-owner-${h}`, m.req(`c-owner-${h}`)]).filter(([, x]) => x.status === 200).map(([id, x]) => [id, x.body.data]),
     ['x-next', c.req('x-next').body.data], ['x-page2', c.req('x-page2').body.data], ['x-crafted', c.req('x-crafted').body.data],
     ['before', p.els.req('before').body.data], ['after', p.linked.req('after').body.data], ['mended', p.mended.req('mended').body.data],
     ['e-owner', e.req('e-owner').body.data], ['e-everyone', e.req('e-everyone').body.data],

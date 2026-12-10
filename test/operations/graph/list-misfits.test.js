@@ -709,7 +709,9 @@ test('LM20 [AC5, Decisions 1 and 5]: it is listed for an admin, with its inputs 
   assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'limit', 'pov']), `its inputs: concept, pov, limit and cursor, and no set or direct (Decision 1); got ${show(Object.keys(e.inputs))}`);
   assert(e.inputs.concept.required !== true, `concept isn't required: with none, every concept is judged (ADR graph-operations-first-slice/0078 Decision 6); got ${show(e.inputs.concept)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['unknown-node:404', 'not-a-concept:409', 'no-schema:409', 'unknown-pov:400', 'invalid-cursor:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+  // No input is required now, so the catalog lists no missing-input for it (ADR graph-operations-first-slice/0078 Decision 6).
+  assert(!codes.includes('missing-input:400'), `with no input required, missing-input isn't among its refusals; got ${show(codes)}`);
+  for (const c of ['unknown-node:404', 'not-a-concept:409', 'no-schema:409', 'unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   const child = spawnSync(process.execPath, ['-e', `

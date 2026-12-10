@@ -19,6 +19,12 @@
  *   conceptsOf(read, keys, T)        the concepts whose class threads reach each node keyed, by name: graph search's S2,
  *                                    which graph describe-node reads too (ADR graph-operations-first-slice/0066
  *                                    Decision 4)
+ *   reachedCountOf(T)                WG0: every keyed node some concept header's class thread reaches, each once, how
+ *                                    many there are (`seen`) and how many the point of view keeps (`kept`). Its parameters
+ *                                    are reads.js's trustParams (ADR graph-operations-first-slice/0078 Decision 2)
+ *   reachedPageOf(T, limit)          WG1: those nodes the point of view keeps after $after, in tapestryKey order, `limit`
+ *                                    of them, a checked whole number written into the text. Its parameters are
+ *                                    reachedCountOf's and $after: graph list-misfits with no concept walks them
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -65,6 +71,41 @@ function pageOf(T, opts, limit) {
        LIMIT ${limit}`;
 }
 
+/**
+ * The test that some concept header's class thread reaches `e`: header, initiation, a superset, propagations,
+ * termination, `e` (ADR graph-operations-first-slice/0078 Decision 1). walkOf and conceptsOf walk the same thread.
+ */
+function reachedBy(T) {
+  return `EXISTS { MATCH (e)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(:Superset)<-[:${T.INIT}]-(h) WHERE h:ConceptHeader OR h:ListHeader }`;
+}
+
+/** WG0: every keyed node, no change entry, that some concept's thread reaches, once; and how many the point of view keeps. */
+function reachedCountOf(T) {
+  return `MATCH (e:TapestryNode)
+       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND NOT e:GraphChange
+         AND ${reachedBy(T)}
+       ${R.trust('e')}
+       RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`;
+}
+
+/**
+ * WG1: up to `limit` of those nodes the point of view keeps after $after, by tapestryKey. Nodes are walked in key order
+ * and each is kept when a thread reaches it, so Neo4j can read the tapestry_key index in order and stop at the limit
+ * (ADR graph-operations-first-slice/0078 Decision 2, shape B).
+ */
+function reachedPageOf(T, limit) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js reachedPageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
+  return `MATCH (e:TapestryNode)
+       WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
+         AND NOT e:GraphChange
+         AND ${reachedBy(T)}
+       ${R.trust('e')}
+       WHERE counts
+       RETURN ${R.nodeColumns('e')}
+       ORDER BY tapestryKey
+       LIMIT ${limit}`;
+}
+
 // asCount: a count as Neo4j answers one (an integer object, or a number from the fake), for any reader of these statements.
 const asCount = (x) => (typeof x === 'number' ? x : x && typeof x.toNumber === 'function' ? x.toNumber() : Number(x) || 0);
 
@@ -101,4 +142,4 @@ async function conceptsOf(read, keys, T = types()) {
   return out;
 }
 
-module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf };
+module.exports = { types, walkOf, countOf, pageOf, countElements, asCount, conceptsOf, reachedCountOf, reachedPageOf };
