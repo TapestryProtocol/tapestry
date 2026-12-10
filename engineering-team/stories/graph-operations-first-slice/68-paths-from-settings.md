@@ -1,6 +1,6 @@
 # Story 68: The server takes its paths from its settings, and an empty conf value reads as unset
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 
