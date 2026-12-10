@@ -34,7 +34,7 @@ module.exports = {
   summary: "An element of a concept, or of a set in its class thread, with no event, its fields checked against the concept's schema",
   description: [
     "Makes an element named `name` of `concept`, directly under the concept's superset, or directly in `set`: a set or superset in the concept's class thread. Nothing is signed or sent anywhere. The element is the node the nostr import would make of the letter today's create-element signs, at the address that letter would carry, with its tags (`d`, `name`, a `z` naming the concept's header, an `n` naming the set, and `json`), and no event: a letter published for it later lands on the same node. The name is trimmed, and each run of white space inside it becomes one space.",
-    "Its JSON is word-wrapper JSON: a `word` block naming it, whose `wordTypes` list `word` and the key of each concept whose class thread reaches it, and the concept's section, under the concept's key, holding its name, its slug and `fields`. `fields` is an object, or its JSON text, as a command line gives it. Before anything is written, the JSON is checked against the concept's JSON Schema, read as the derive step reads it (BIBLE §10, rule 4: the rule `element-fits-schema`). JSON that doesn't fit is refused (`invalid-fields`), naming every problem; no value is made up for a field left out. For each other concept the element joins through its set, `concepts` says whether its JSON fits that concept's schema too; those never stop it. A concept whose key is `word` or `graphContext` is refused (`reserved-key`): an element's JSON keeps those keys for itself, for its word block and the derive step's `graphContext`. The concept's marked fields are carried on the node as `<concept key>_<field>`.",
+    "Its JSON is word-wrapper JSON: a `word` block naming it, whose `wordTypes` list `word` and the key of each concept whose class thread reaches it, and the concept's section, under the concept's key, holding its name, its slug and `fields`. `fields` is an object, or its JSON text, as a command line gives it. Before anything is written, the JSON is checked against the concept's JSON Schema, read as the derive step reads it (BIBLE §10, rule 4: the rule `element-fits-schema`). JSON that doesn't fit is refused (`invalid-fields`), naming every problem. Its `input` names the input that mends them: `name` when every problem is at the section's `name` or `slug`, which the name gives and `fields` may only repeat; `fields` when every problem is elsewhere in the concept's section; and no input when they lie in both, or any lies outside the section, such as in the word block's `wordTypes`, which the set the element goes in decides. No input is named either when the concept's section doesn't take a `name` or a `slug` at all: every element's section holds both, so no input mends it. No value is made up for a field left out. For each other concept the element joins through its set, `concepts` says whether its JSON fits that concept's schema too; those never stop it. A concept whose key is `word` or `graphContext` is refused (`reserved-key`): an element's JSON keeps those keys for itself, for its word block and the derive step's `graphContext`. The concept's marked fields are carried on the node as `<concept key>_<field>`.",
     "Safe to repeat: when this instance's own element of the concept, anywhere in its class thread, has the name, or sits at the address the name gives, it changes nothing, records nothing and answers `already-exists` with that element, naming in `differs` each input given that differs from what it holds, so fields given aren't assumed saved. Another author's element with the name isn't a repeat. The element is in this instance's graph only: only a backup keeps it.",
   ].join('\n\n'),
   inputs: {
@@ -44,7 +44,7 @@ module.exports = {
     fields: X.FIELDS_INPUT,
   },
   result: {
-    description: "The element made, or this instance's own element that already had the name; the concepts it belongs to, and whether its JSON fits each one's schema; what differs on a repeat; the node properties its concepts' marks carry; and the change entry this call recorded (null when it changed nothing)",
+    description: "The element made, or this instance's own element that already had the name; the concepts it belongs to, and whether its JSON fits each one's schema; what differs on a repeat; the node properties its concepts' marks carry (`copies`), and what couldn't be carried, and why (`skipped`); and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'element', 'concepts', 'differs', 'copies', 'skipped', 'change'],
@@ -159,9 +159,29 @@ module.exports = {
     if (text.length > X.MAX_JSON) throw refusal(X.BAD_FIELDS.code, X.say.tooLong(text.length), { input: 'fields' });
 
     // 8. Rule 4, on the JSON the write built: invalid-fields or no-schema, with the rule named (Decision 12). Then rule
-    // 10 on the same JSON: value-not-allowed (ADR 0019 Decision 8).
+    // 10 on the same JSON: value-not-allowed (ADR 0019 Decision 8). An invalid-fields names the input that mends every
+    // problem it names: name when each is at the section's name or slug, which the name gives and fields may only
+    // repeat (bad-fields); fields when each is elsewhere in the concept's section, which fields fills; and none for a mix,
+    // or for a problem outside the section, such as in the word block (story graph-operations-first-slice #67, AC3).
+    // A section that doesn't take a name or a slug names none too: every element's section holds both, so no input mends
+    // it. ajv finds a field not taken at the section's path, so its place is the field it names, from abouts (second
+    // read, Left 7).
     const Sch = require('./_schemas');
-    await Sch.checkElements(read, [{ concept: concept.key, json }]);
+    const sectionKey = header.oKey;
+    const nameFields = [`${sectionKey}.name`, `${sectionKey}.slug`];
+    const under = (at, place) => at === place || at.startsWith(`${place}.`);
+    const fromName = (at) => nameFields.some((place) => under(at, place));
+    const fromFields = (at) => under(at, sectionKey) && !fromName(at);
+    const inputOf = (f, abouts = []) => {
+      const problems = f.code === 'invalid-fields' && Array.isArray(f.problems) ? f.problems : [];
+      if (!problems.length || !problems.every((p) => p && typeof p.path === 'string')) return null;
+      const of = problems.map((p, i) => (abouts[i] && typeof abouts[i].field === 'string' ? abouts[i] : { keyword: null, field: p.path }));
+      if (of.some((a) => a.keyword === 'additionalProperties' && nameFields.includes(a.field))) return null;
+      if (of.every((a) => fromName(a.field))) return 'name';
+      if (of.every((a) => fromFields(a.field))) return 'fields';
+      return null;
+    };
+    await Sch.checkElements(read, [{ concept: concept.key, json }], { inputOf });
     await Sch.checkRule(read, 'enumerated-value-allowed', [{ concept: concept.key, json }]);
 
     // 9. The node, its tags and its one link (Decisions 9 and 10).

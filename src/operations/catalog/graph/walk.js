@@ -48,7 +48,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'The start nodes, a page of the nodes reached, nearest first, each with its path, what was walked by, what the walk kept, left out and passed by, whether it finished, and the cursor for the next page (null on the last)',
+    description: 'The start nodes, a page of the nodes reached (`nodes`), nearest first, each with its path, what was walked by, what the walk kept, left out and passed by, whether it finished, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['from', 'types', 'direction', 'depth', 'pov', 'kept', 'leftOut', 'tagsLeftOut', 'complete', 'finished', 'nodes', 'cursor'],

@@ -44,7 +44,7 @@ module.exports = {
     description: { schema: { type: 'string', maxLength: 10000 }, description: 'Its new description; an empty one removes it' },
   },
   result: {
-    description: 'The concept as it now is, the fields this call changed, whether its letter no longer matches it, and the change entry this call recorded (null when it changed nothing)',
+    description: 'The concept as it now is, the fields this call changed (`changed`), whether its letter no longer matches it, and the change entry this call recorded (null when it changed nothing)',
     schema: {
       type: 'object',
       required: ['outcome', 'concept', 'changed', 'letterOutOfDate', 'change'],

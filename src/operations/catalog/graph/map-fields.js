@@ -31,7 +31,7 @@ module.exports = {
     concept: N.keyInput("The tapestryKey of the concept's header"),
   },
   result: {
-    description: "The concept, its marks' property names, how many elements got a copy added or corrected, lost one, or were left alone, the elements whose value could not be carried, and the change entry this call recorded (null when it changed nothing)",
+    description: "The concept, its marks' property names (`marks`), how many elements got a copy added or corrected, lost one, or were left alone, the elements whose value could not be carried, and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['concept', 'marks', 'set', 'removed', 'unchanged', 'skipped', 'change'],

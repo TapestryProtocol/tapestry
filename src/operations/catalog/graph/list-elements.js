@@ -47,7 +47,7 @@ module.exports = {
     cursor: R.CURSOR_INPUT,
   },
   result: {
-    description: 'A page of the elements, what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
+    description: 'A page of the elements (`elements`), what was listed, the point of view and what it kept and left out, and the cursor for the next page (null on the last)',
     schema: {
       type: 'object',
       required: ['concept', 'set', 'direct', 'pov', 'kept', 'leftOut', 'elements', 'cursor'],

@@ -659,6 +659,7 @@ test('CS29: a set concept whose schema asks more refuses JSON that doesn\'t fit:
   const v = await variant({ strict: true }, (k) => [post('strict', 'owner', { parent: k.beagleSuperset, name: 'Strict' })]);
   const x = v.a.req('strict');
   assert(x.status === 400 && x.body.code === 'invalid-fields' && x.body.rule === RULE && /set\.color/.test(String(x.body.error)), `invalid-fields from ${RULE}, naming set.color (AC2; Decision 9); got ${x.status} ${show(x.body)}`);
+  assert(!('input' in x.body), `the refusal names no input; only graph create-element's invalid-fields does (story graph-operations-first-slice #67, AC3); got ${show(x.body)}`);
   assert(unchanged(v), 'and nothing is written');
 });
 

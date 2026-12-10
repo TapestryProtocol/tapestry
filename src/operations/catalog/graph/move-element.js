@@ -160,7 +160,7 @@ module.exports = {
     to: N.keyInput('The tapestryKey of the set or superset of the same concept it goes into'),
   },
   result: {
-    description: "The node, whether this call moved it or it was already in `to` and not in `from`; the two sets and the concept the move is in; where its sections are kept; each concept it is an element of; the instance's own letters that still state its old place; whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
+    description: "The node, whether this call moved it or it was already in `to` and not in `from`; the two sets and the concept the move is in; where its sections are kept; each concept it is an element of (`concepts`); the instance's own letters that still state its old place (`letters`); whether its letter and its cached copy now differ from it; and the change entry this call recorded (null when it changed nothing)",
     schema: {
       type: 'object',
       required: ['outcome', 'node', 'from', 'to', 'concept', 'kept', 'concepts', 'letters', 'letterOutOfDate', 'cacheOutOfDate', 'change'],
