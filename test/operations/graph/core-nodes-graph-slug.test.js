@@ -32,7 +32,7 @@
  *   CS4  FRESH: after the rename the slug stays, and neither read names the node
  *   CS5  FRESH: no firmware node is a misfit of core nodes graph; each of firmware's core nodes graphs holds its slug
  *   CS6  ROUTE: both versions the old route signs hold the slug; the last fits the schema
- *   CS7  by source: handleNormalizeSkeleton and handleNormalizeJson open the section with the slug
+ *   CS7  ROUTE: handleNormalizeSkeleton for a concept lacking its core nodes graph, and handleNormalizeJson over one\n *        that holds the slug, sign the section with slug equal to word.slug, and it fits the schema
  *   CS8  BEFORE: seed-firmware, twice: the core nodes graphs changed, the rest unchanged; then every node unchanged
  *   CS9  EDITED: the edited one kept, naming its JSON, until take names it
  *   CS10 BEFORE: status's changedSince is 0 before any run
@@ -78,6 +78,8 @@ const sectionOf = (json) => (json && json.coreNodesGraph) || null;
 
 // ── BUILT ──
 const COFFEE = 'coffee-house';
+/** The install target's header d-tag, apart from its core nodes' coreD, as target.js can pass them. */
+const SHOP = 'coffee-shop';
 /** conceptNodes' core nodes graph for coffee house, with create-concept's arguments or the install target's. */
 function built(which) {
   const K = require(CONCEPTS_JS);
@@ -85,17 +87,17 @@ function built(which) {
   const names = CN.deriveAllNames('coffee house', 'coffee houses');
   const args = which === 'create-concept'
     ? { names, d: COFFEE, ta: TA }
-    : { names, d: COFFEE, coreD: names.oSlugs.singular, ta: TA, description: null, zOf: (slug) => `39998:${TA}:${slug}`, aliases: K.rel(), oTags: false };
+    : { names, d: SHOP, coreD: names.oSlugs.singular, ta: TA, description: 'Somewhere to buy coffee.', zOf: (slug) => `39998:${TA}:${slug}`, aliases: K.rel(), oTags: false };
   const quiet = mute();
   try { return K.conceptNodes(args).nodes.coreNodesGraph; } finally { quiet(); }
 }
 const BOTH = ['create-concept', 'the install target'];
-/** What the commit before this story builds for coffee house's section: description and constituents. */
+/** What the commit before this story builds for coffee house's section, its header at `d`: description and constituents. */
 const at = (suffix) => `39999:${TA}:${COFFEE}-${suffix}`;
-const BEFORE_SECTION = Object.freeze({
+const sectionBefore = (d) => ({
   description: 'the set of core nodes for the concept of coffee houses',
   constituents: {
-    conceptHeader: `39998:${TA}:${COFFEE}`,
+    conceptHeader: `39998:${TA}:${d}`,
     superset: at('superset'),
     jsonSchema: at('schema'),
     primaryProperty: at('primary-property'),
@@ -204,10 +206,13 @@ async function firstGraph(o) {
 
 // ── ROUTE ──
 /**
- * Every version of each node handleCreateConcept signs, in order: its source from todaysCreateConcept's source(), run in
- * a sandbox like that helper's, whose recorder keeps the first version too.
+ * The old routes from their source, in a sandbox like todaysCreateConcept.js's, whose recorder keeps every version each
+ * signs: the name functions and handleCreateConcept from that helper's source(), and from src/api/normalize/index.js
+ * deriveSlug, toCamelCase, regenerateJson, NODE_ROLES, handleNormalizeSkeleton and handleNormalizeJson. `cypher(q, p)`
+ * answers the routes' reads; a firmware concept's superset read is answered as that helper answers it.
+ * → { ctx, signed: [{ uuid, tags }] }
  */
-async function routeVersions(name) {
+function routeSandbox(cypher = () => []) {
   const firmware = require(path.join(ROOT, 'src/api/normalize/firmware.js'));
   const REL = Object.fromEntries(['CLASS_THREAD_INITIATION', 'CLASS_THREAD_PROPAGATION', 'CLASS_THREAD_TERMINATION', 'CORE_NODE_JSON_SCHEMA', 'CORE_NODE_PRIMARY_PROPERTY',
     'CORE_NODE_PROPERTIES', 'CORE_NODE_PROPERTY_TREE_GRAPH', 'CORE_NODE_CORE_GRAPH', 'CORE_NODE_CONCEPT_GRAPH', 'PROPERTY_MEMBERSHIP', 'PROPERTY_ENUMERATION'].map((k) => [k, firmware.relAlias(k)]));
@@ -217,7 +222,7 @@ async function routeVersions(name) {
     JSON, Object, Set, Map, Math, Date, Array, String, Number, Promise,
     getPrivkey: () => new Uint8Array(32),
     nt: () => ({ getPublicKey: () => TA }),
-    runCypher: async (q, p) => (/IS_THE_CONCEPT_FOR\]->\(sup:Superset\)/.test(q) && p && p.fwConceptUuid ? [{ supersetUuid: `39999:${TA}:${p.fwConceptUuid.split(':')[2]}-superset` }] : []),
+    runCypher: async (q, p) => (/IS_THE_CONCEPT_FOR\]->\(sup:Superset\)/.test(q) && p && p.fwConceptUuid ? [{ supersetUuid: `39999:${TA}:${p.fwConceptUuid.split(':')[2]}-superset` }] : cypher(String(q), p || {})),
     writeCypher: async () => [],
     randomDTag: () => 'random',
     dtag: require(path.join(ROOT, 'src/lib/dtag.js')),
@@ -230,12 +235,26 @@ async function routeVersions(name) {
   };
   vm.createContext(ctx);
   const src = CC.source();
-  vm.runInContext(`${src.names}\n${src.handler}\nthis.handleCreateConcept = handleCreateConcept;`, ctx, { filename: 'src/api/normalize/index.js (handleCreateConcept, sandboxed)' });
+  const text = fs.readFileSync(NORMALIZE, 'utf8');
+  const roles = text.match(/^const NODE_ROLES = .*$/m);
+  assert(roles, 'src/api/normalize/index.js declares NODE_ROLES');
+  const own = ['deriveSlug', 'toCamelCase', 'regenerateJson', 'handleNormalizeSkeleton', 'handleNormalizeJson'].map((f) => body(text, f)).join('\n');
+  vm.runInContext(`${src.names}\n${src.handler}\n${roles[0]}\n${own}\nthis.handleCreateConcept = handleCreateConcept; this.handleNormalizeSkeleton = handleNormalizeSkeleton; this.handleNormalizeJson = handleNormalizeJson;`,
+    ctx, { filename: 'src/api/normalize/index.js (old routes, sandboxed)' });
+  return { ctx, signed };
+}
+/** One route run in the sandbox with `body` → { answer, signed }. */
+async function runRoute(handler, body, cypher) {
+  const { ctx, signed } = routeSandbox(cypher);
   let answer = null;
   const res = { json(x) { answer = x; return res; }, status() { return res; } };
-  await ctx.handleCreateConcept({ body: { name } }, res);
-  assert(answer && answer.success === true, `the old route makes ${name} in the sandbox; got ${show(answer)}`);
-  return signed;
+  await ctx[handler]({ body }, res);
+  assert(answer && answer.success === true, `${handler} answers success in the sandbox; got ${show(answer)}`);
+  return { answer, signed };
+}
+/** Every version of each node handleCreateConcept signs for `name`, in order. */
+async function routeVersions(name) {
+  return (await runRoute('handleCreateConcept', { name })).signed;
 }
 const jsonOfTags = (tags) => { const t = (tags || []).find((x) => x[0] === 'json'); return t ? JSON.parse(t[1]) : null; };
 const isCoreNodesGraph = (j) => !!(j && j.word && Array.isArray(j.word.wordTypes) && j.word.wordTypes.includes('coreNodesGraph'));
@@ -278,7 +297,8 @@ test('CS3 [AC2, Decisions 2 and 3]: BUILT: the section\'s slug is the node\'s wo
     const self = n.json.graph.nodes.find((x) => x.uuid === n.uuid);
     assert(self && self.slug === section.slug, `with ${which}'s arguments, it is the slug by which graph.nodes names the node itself; got ${show(self)}`);
     assert(show(Object.keys(section).sort()) === show(['constituents', 'description', 'slug']), `with ${which}'s arguments, the section holds slug, description and constituents and no other key; got ${show(Object.keys(section))}`);
-    assert(section.description === BEFORE_SECTION.description && F.sameJson(section.constituents, BEFORE_SECTION.constituents), `with ${which}'s arguments, description and constituents are as before; got ${show({ description: section.description, constituents: section.constituents })}`);
+    const before = sectionBefore(which === 'create-concept' ? COFFEE : SHOP);
+    assert(section.description === before.description && F.sameJson(section.constituents, before.constituents), `with ${which}'s arguments, description and constituents are as before; got ${show({ description: section.description, constituents: section.constituents })}`);
   }
 });
 
@@ -316,7 +336,10 @@ test('CS6 [AC5, Decision 4]: ROUTE: both versions of the core nodes graph handle
   const versions = (await routeVersions('coffee house')).map((v) => jsonOfTags(v.tags)).filter(isCoreNodesGraph);
   assert(versions.length === 2, `the old route signs the core nodes graph twice; got ${versions.length}`);
   assert(versions[0].coreNodesGraph.constituents.coreNodesGraph === '' && versions[1].coreNodesGraph.constituents.coreNodesGraph !== '', 'the first version has no address for itself yet, the last has');
-  versions.forEach((j, i) => assert(sectionOf(j).slug === j.word.slug && j.word.slug === COFFEE_SLUG, `version ${i + 1}'s section slug is its word.slug, ${COFFEE_SLUG}; got ${show(sectionOf(j).slug)}`));
+  versions.forEach((j, i) => {
+    assert(sectionOf(j).slug === j.word.slug && j.word.slug === COFFEE_SLUG, `version ${i + 1}'s section slug is its word.slug, ${COFFEE_SLUG}; got ${show(sectionOf(j).slug)}`);
+    assert(show(Object.keys(sectionOf(j)).sort()) === show(['constituents', 'description', 'slug']), `version ${i + 1}'s section holds slug, description and constituents and no other key; got ${show(Object.keys(sectionOf(j)))}`);
+  });
   const last = await CC.runCreateConcept({ body: { name: 'coffee house' }, ta: TA });
   const lastJson = last.events.map((e) => jsonOfTags(e.tags)).find(isCoreNodesGraph);
   assert(F.sameJson(lastJson, versions[1]), 'todaysCreateConcept\'s last version is the sandbox\'s last');
@@ -324,13 +347,30 @@ test('CS6 [AC5, Decision 4]: ROUTE: both versions of the core nodes graph handle
   assert(problems.length === 0, `the last version fits firmware's core nodes graph schema; got ${show(problems)}`);
 });
 
-test('CS7 [AC5, Decision 4]: by source, a shape test (neither handler has a sandbox): handleNormalizeSkeleton and handleNormalizeJson open the coreNodesGraph section with its slug, from the handler\'s plural slug', () => {
-  const text = fs.readFileSync(NORMALIZE, 'utf8');
-  for (const [name, plural] of [['handleNormalizeSkeleton', 'slugPlural'], ['handleNormalizeJson', 'ngSlugPlural']]) {
-    const sections = [...body(text, name).matchAll(/coreNodesGraph:\s*\{\s*(\w+):\s*([^,\n]*)/g)];
-    assert(sections.length === 1, `${name} writes one coreNodesGraph section; got ${sections.length}`);
-    const [, key, value] = sections[0];
-    assert(key === 'slug' && value.trim() === `\`core-nodes-graph-for-the-concept-of-\${${plural}}\``, `${name}'s section opens with slug: \`core-nodes-graph-for-the-concept-of-\${${plural}}\`; got ${key}: ${value.trim()}`);
+test('CS7 [AC5, Decision 4]: ROUTE: handleNormalizeSkeleton, run from its source for a concept that lacks its core nodes graph, and handleNormalizeJson, run over a core nodes graph that holds the slug, each sign the section with slug equal to word.slug, and the JSON fits firmware\'s schema', async () => {
+  const header = `39998:${TA}:${COFFEE}`;
+  const found = { uuid: header, name: 'coffee house', pubkey: TA, kind: 39998, nameTag: 'coffee house', plural: 'coffee houses', slug: COFFEE };
+  const held = { supersetUuid: at('superset'), schemaUuid: at('schema'), primaryPropUuid: at('primary-property'), primaryPropName: 'coffee house', propsUuid: at('properties'), conceptGraphUuid: at('concept-graph'), propGraphUuid: at('property-tree-graph'), coreGraphUuid: null };
+  const skeleton = await runRoute('handleNormalizeSkeleton', { concept: 'coffee house' }, (q) => {
+    if (/AS propsUuid/.test(q)) return [held];
+    if (/h\.name = \$name/.test(q)) return [found];
+    return [];
+  });
+  assert(show(skeleton.answer.created.map((c) => c.role)) === show(['Core Nodes Graph']), `the skeleton route makes the core nodes graph alone; got ${show(skeleton.answer.created)}`);
+  const old = built('create-concept');
+  const regenerated = await runRoute('handleNormalizeJson', { concept: 'coffee house', node: 'core-graph' }, (q, p) => {
+    if (/AS coreGraphName/.test(q)) return [{ headerUuid: header, headerName: 'coffee house', pubkey: TA, kind: 39998, nameTag: 'coffee house', plural: 'coffee houses', slug: COFFEE, dTag: COFFEE, coreGraphUuid: old.uuid }];
+    if (/ORDER BY t\.uuid/.test(q) && p.uuid === old.uuid) return old.tags.map(([type, value]) => ({ type, value }));
+    return [];
+  });
+  for (const [route, run] of [['handleNormalizeSkeleton', skeleton], ['handleNormalizeJson', regenerated]]) {
+    const versions = run.signed.map((v) => jsonOfTags(v.tags)).filter((j) => j && sectionOf(j));
+    assert(versions.length === 1, `${route} signs one core nodes graph with a coreNodesGraph section; got ${versions.length}`);
+    const j = versions[0];
+    assert(sectionOf(j).slug === j.word.slug && j.word.slug === COFFEE_SLUG, `${route}: the section's slug is word.slug, ${COFFEE_SLUG}; got ${show({ section: sectionOf(j).slug, word: j.word.slug })}`);
+    assert(show(Object.keys(sectionOf(j)).sort()) === show(['constituents', 'description', 'slug']), `${route}: the section holds slug, description and constituents; got ${show(Object.keys(sectionOf(j)))}`);
+    const problems = problemsUnderSchema(j);
+    assert(problems.length === 0, `${route}: what it signs fits firmware's core nodes graph schema; got ${show(problems)}`);
   }
 });
 
@@ -345,7 +385,7 @@ test('CS8 [AC6, Decision 5]: BEFORE: seed-firmware answers each core nodes graph
   const odd = (d.nodes || []).filter((e) => e.role !== 'coreNodesGraph' || e.outcome !== 'changed' || e.parts);
   assert((d.nodes || []).length === c.concepts && odd.length === 0, `each entry is a core nodes graph, changed, with no parts; got ${(d.nodes || []).length}, odd ${show(odd.slice(0, 2))}`);
   assert(d.change && d.rulesCheck && d.rulesCheck.findings === 0, `one change entry, and rules check finds nothing; got ${show({ change: !!d.change, rulesCheck: d.rulesCheck && d.rulesCheck.findings })}`);
-  assert(d.version === '1.0.0' && d.source && d.source.digest === fresh().seeded.source.digest, `version 1.0.0 and the same source digest as the install's; got ${show({ version: d.version, digest: d.source && d.source.digest })}`);
+  assert(d.version === fresh().seeded.version && d.source && d.source.digest === fresh().seeded.source.digest, `the install's version and the same source digest as the install's; got ${show({ version: d.version, digest: d.source && d.source.digest })}`);
   const again = F.data(a, 'second');
   assert(F.countOf(again, 'unchanged') === c.total && again.change === null, `the second run: every node unchanged, no change entry; got ${show(again.counts)}`);
   const { contentOf } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
