@@ -1,6 +1,6 @@
 # Story 3: Import a newer version of a tapestry
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
@@ -120,4 +120,4 @@ Logged by the Implementer, 2026-12-10.
 ## Linked artifacts
 - ADR: none; the approach is above (lighter process, operator 2026-12-10)
 - Test plan: none separate; the tests are listed above
-- Review: (filled in after Review phase)
+- Review: engineering-team/reviews/firmware-from-file/3-import-a-newer-version.md
