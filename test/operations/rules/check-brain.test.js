@@ -2671,6 +2671,11 @@ test('CB54: R7: not-validated, not-an-intension and validates-many, each the eng
   const y = loose(mixed, 'y');
   mixed.link(y, SCHEMA, km.header);
   cases.push(['two nodes for one concept, one no intension', mixed, [['r7', 'not-an-intension', 'y'], ['r7', 'validated-many', 'kettle']]]);
+  // Two intensions that end at a node that is no instance of κ, itself an item as a β start: part (a) asks only of κ's.
+  const notK = kernel16();
+  const kk = withConcept(notK, 'kettle');
+  for (const i of [1, 2]) notK.link(into(notK, loose(notK, `pointer ${i}`, ['ListItem', 'JSONSchema', 'TapestryNode']), 'nu'), SCHEMA, kk.intension);
+  cases.push(['two intensions for a node that is no concept', notK, []]);
   const both = kernel16();
   const kb = withConcept(both, 'kettle');
   const mb = withConcept(both, 'mug');
