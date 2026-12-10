@@ -12,8 +12,6 @@ Set in `docker-compose.yml` under `environment`:
 | `TAPESTRY_FIRMWARE_ON_BOOT` | No | unset (firmware is a manual step) | When exactly `true`, a fresh instance installs firmware once Neo4j is up. Safe on every start: firmware already installed means nothing happens. |
 | `NEO4J_BROWSER_URL` | No | `http://<DOMAIN_NAME>:7474` | Where the UI's Neo4j link points. Set it when the instance sits behind a proxy and publishes no Neo4j port. |
 | `BRAINSTORM_PUBLISH_LOCAL_ONLY` | No | unset (publish externally) | The **starting** publish setting: when exactly `true`, publishing starts on the local relay only. Once the owner uses the switch on Settings → Relays, the switch wins. See "Publish policy" below. |
-| `CONTROL_PANEL_HOST` | No | unset (every interface) | The address the control panel listens on, passed to node as given. Unset or empty, it listens on every interface, which the container needs: nginx and the published port reach it there. A run from a checkout sets `127.0.0.1` (`localhost` may resolve to `::1` alone). |
-| `TAPESTRY_LOCAL_TRUST` | No | unset (on) | `on` or `off`; unset or empty means on. On, a request from loopback with no `X-Forwarded-For` or `X-Real-IP` is a local caller and may call every route, the owner's own included. `off` judges every request by its sign-in. It is for a run from a checkout, where every process on the machine and every page open in its browser reaches loopback. In a container `off` stops the scheduled jobs, the signing firmware install and firmware on boot, which call the app over loopback with no sign-in, so no container sets it. Any other value stops the server at start. |
 
 ### Publish policy (external-publish guard)
 
@@ -67,6 +65,15 @@ The server reads each of these when it uses the path, so a server run from a che
 | `BRAINSTORM_ROUTER_CONFIG_PATH` | `/etc/strfry-router-tapestry.config` | The strfry router config the server writes when the owner saves router settings. The container's supervisord and entrypoint still use the default path. |
 | `TAPESTRY_LMDB_LEGACY_PATH` | `$HOME/.tapestry/lmdb` | Where the LMDB store lived before it moved into the data folder. At its first open, the store moves a store found here into the data folder; a test instance points this at an empty folder so it never takes a developer's own store. |
 | `BRAINSTORM_SECURE_STORAGE_ENV` | the first of `/etc/brainstorm/secure-storage.env`, `$HOME/.brainstorm/secure-storage.env` and the checkout's `config/secure-storage.env` that exists | The one secure-storage env file the control panel loads at start. |
+
+### Where the server listens and whom it trusts
+
+The control panel reads these two from its environment when it starts. They are for a server run from a checkout. No container sets them, and neither belongs in `docker-compose.yml`: unset, the server listens and trusts as it always has.
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `CONTROL_PANEL_HOST` | unset (every interface) | The address the control panel listens on, passed to node as given. Unset or empty, it listens on every interface, which the container needs: nginx and the published port reach it there. A run from a checkout sets `127.0.0.1` (`localhost` may resolve to `::1` alone). |
+| `TAPESTRY_LOCAL_TRUST` | unset (on) | `on` or `off`; unset or empty means on. On, a request from loopback with no `X-Forwarded-For` or `X-Real-IP` is a local caller and may call every route, the owner's own included. `off` judges every request by its sign-in. It is for a run from a checkout, where every process on the machine and every page open in its browser reaches loopback. In a container, `off` stops the scheduled jobs and firmware on boot, which call the app over loopback with no sign-in, so no container sets it. With `off`, `POST /api/firmware/install` still answers success, but the server refuses every write it makes, so nothing is installed: put firmware in from a checkout with `lifecycle seed-firmware`. Any other value stops the server at start. |
 
 ## Two-Layer Settings System
 
