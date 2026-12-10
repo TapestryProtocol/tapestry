@@ -146,6 +146,7 @@ The ADR's Measured section records the counts measurement that its Implementatio
 - **`ds/SOURCE.md` and the ledger row name the published page by version alone,** under the public-repo rule.
 - **`App.jsx` routes through `EXPLORER_PATH` from `avatarMenuLinks.js`,** as its other top-level routes take their paths, so the menu entry and the route share one value (Decision 6).
 - **`/explorer` goes last in `DESIGN_SHELL_PATH_PREFIXES` and in `ui/index.html`'s list,** since appearance-setting P2 compares the two lists in order.
+- **`list-concepts`' description names `concepts` in backticks.** Staging's test HM1 (`test/operations/help-matches-answers.test.js`) requires every operation's help to name each list of its answer by its key. That rule reached this branch with the merge of staging before the PR, after review round 2, and the gate's HM1 failed on it. The words were added; nothing else changed.
 
 ## Linked artifacts
 
