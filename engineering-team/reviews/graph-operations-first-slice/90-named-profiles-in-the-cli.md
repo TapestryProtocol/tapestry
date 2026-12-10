@@ -215,3 +215,24 @@ Before the merge:
 4. Findings 7 and 8: the two tests, since each holds a refusal the story names.
 
 Findings 3, 4, 6 and 9 to 14 can ride with those or follow in a small story. Finding 3's ADR sentence should go in with this one, since the ADR is what the next reader trusts.
+
+## Fixes
+
+Every finding was fixed on the same branch. The tests came first, in `97c9d51d5`, and failed before the fix. The code and docs are in `9d518b9b1`.
+
+| Finding | What changed | Test |
+|---|---|---|
+| 1 | When `config.json` can't be written, `key new --profile` removes the key file it made, if it still holds what this run wrote, and exits 3 with a message naming `config.json`. No stack trace. | NP12, a home at 0500 |
+| 2 | The keys folder is made with `mkdirSync(dir, { recursive: true, mode: 0o700 })`, then checked to be a folder. | NP11b, six runs at once, five times |
+| 3 | After its write, a run reads `config.json` back, and again 100 ms later. If another run dropped its entry, it merges it in again, up to five times. A run that can't keep its entry exits 3, prints no npub and removes its key file. ADR 0090's Consequences and the story's Out of scope say so. | NP11b: every run that exits 0 has its profile in `config.json` |
+| 4 | A profile's `keyFile` that starts with `nsec1` or is 64 hex characters is refused as "a value that looks like a secret key, not a path", and never echoed. | NP5, for `key show`, `whoami` and `key list` |
+| 5 | The skill says above its key table that a picked profile is the only source, and its `key new` row says what it makes then. README line 37 says the same. | NP18 |
+| 6 | A profile's missing key file is answered with `Profile 'x' names the key file …, which isn't there`, and advice to put it back, fix `keyFile` in `config.json`, or make the profile again. | NP13, NP14 |
+| 7 | No code change: the identity was already resolved first. | NP6, with no instance, alone and beside `TAPESTRY_KEY_FILE` |
+| 8 | Covered by finding 2's check. | NP12, a file at `keys` |
+| 9 | No code change. | NP5 asserts `has a signer and no pubkey`; NP12 asserts `--profile needs a value` with `<name>`, and `more than once` |
+| 10 | No code change. | NP13: `key list x` exits 2, and a key file holding `not a key` |
+| 11 | No code change. | NP8 |
+| 12 | Story AC5 and ADR 0090's Consequences list all four output changes with no profile picked. | None, doc only |
+| 13 | `parseGlobal` refuses two different `--profile` values before the command. The same value twice is one profile. | NP2 |
+| 14 | The README and the skill state the name rule. | NP18 |
