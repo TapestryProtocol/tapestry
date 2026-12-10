@@ -187,3 +187,112 @@ None.
 ## On PASS (same commit)
 - [x] Story `**Status:**` flipped to `Done` in place, in the review commit.
 - [x] Completion detection performed. The result is reported in the chat, not in this file.
+
+## Round 2 — 2026-12-09 (HEAD `58a6ef3d3`)
+
+**Diff:** `git diff dffbeb76b...HEAD`, three commits on top of the round-1 review:
+- `931c910e3`, ADR 0003 Amendment 1;
+- `24f8e5dee`, the failing tests CC9 to CC12 and the test plan's changes;
+- `58a6ef3d3`, the fixes.
+
+They change four files: the ADR, the test plan, `test/helpers/operationsCatalog.js` and `test/operations/catalog-counts.test.js`. `git diff --stat dffbeb76b HEAD` shows that no suite of the six changed, and neither did the catalog. Under the carve-out the parser and the guard are Phase 3's files, so the Tester wrote both the tests and the fixes.
+
+### Gates (run by the reviewer, through the same wrapper; no `safebin:` line in any output)
+
+- [x] **The scoped gate, from the final diff:** the round-1 list, plus `ledger-row-ids` and `deploy-safety-sees-installs`. `npm run gate:status -- --label rv2-ste5` (record path omitted):
+  `20261210T021108Z-91006-72a3 [rv2-ste5] started 2026-12-10T02:11:08.690Z on 58a6ef3d — FAIL, exit 1, 2408 passed, 2 failed, 22 skipped, 156/156 suites; failed: operations/graph/describe-node`
+
+  The two failures are round 1's again, DN18 and DN13 on the home folder's LMDB (ledger row `2026-12-09-describe-node-home-lmdb-absence-check`). Run alone with `HOME` set to an empty folder, `describe-node` passed 18 of 18 and created nothing there. The real store's `data.mdb` kept its March modification time.
+
+  Every other suite passed, including:
+  - the guard, `operations/catalog-counts`, 12 of 12;
+  - the six suites under repair: `check-brain` 66, `adopt` 68, `list-misfits` 25, `enumerate` 31, `mark-field` 17, `declare-shared` 14;
+  - `operations` 49, `external-cli` 53, `openapi-coverage` 13, `admin-action-sweep` 9;
+  - `schema-save-finds-the-right-header` 26, with 2 skipped;
+  - `gate-result-record` 34, `harness-lint` 85, `session-start` 32, `harness-stats` 12, `ledger-row-ids` 6, `deploy-safety-sees-installs` 42.
+- [x] **The guard alone at HEAD:** 12 passed, 0 failed.
+- [x] **Fail-first, reproduced.** I extracted `24f8e5dee`'s tree into the scratchpad with `git archive`, linked the worktree's `node_modules`, and ran that tree's guard. CC1 to CC8 passed and CC9 to CC12 failed, 8 and 4.
+  - CC9's two samples for a lowercase label and for `"At a glance"` before a double-backslashed bracket came in with the fix commit, not the failing-tests commit. The commit message says why: two scratch edits went uncaught without them.
+  - Those two samples now hold their features. Taking either feature out fails CC9 (the scratch edits below).
+- [x] **The eight scratch edits, rerun.** I ran all eight, not only two, with the coordinator's `round2-guards.js` (in the main checkout's gitignored `tmp/ste5-records/`). Each takes one fix back out of the parser or the guard, runs the guard, and restores the file.
+  - All eight fail the expected test: CC10 twice, CC11 once, CC12 once, CC9 four times.
+  - Afterwards the sha256 of the parser, the guard and the catalog each matched the value taken before the run.
+- [x] **Broken copies of the real suites:**
+  - AD40 with `adopt` dropped from "At a glance": FAIL, with one sentence, `"At a glance"'s Graph writes doesn't list adopt, which §2 has rows for`. Round 1 gave that fault twice.
+  - MF15 with `unmark-field`'s row removed: FAIL, the counts with both numbers, then `"At a glance"'s Graph writes lists unmark-field, which §2 has no row for; §2 Graph writes has no row for unmark-field`.
+  - EN29 merged, two writes with the total and Graph writes each raised by one: FAIL, `"At a glance" says 72 operations, and sections 1 to 8 have 73 rows; "At a glance" says Graph writes (31), and §2 has 32 rows`.
+
+  The catalog was intact after each run.
+- [x] **The coordinator's records:**
+  - Its gate record exists and reads as reported: `20261210T020326Z-4681-9a1a [ste5-round2] started 2026-12-10T02:03:26.732Z on 58a6ef3d — FAIL, exit 1, 2396 passed, 2 failed, 22 skipped, 155/155 suites; failed: operations/graph/describe-node`.
+  - Its round-2 broken-copy record has the same 21 runs as round 1: 6 unbroken and 15 broken, with the same exit codes.
+- [x] **`bash scripts/harness-lint.sh`:** clean (0 violations) at `58a6ef3d3`, before this section was added, and again with it added.
+
+### Round-1 findings, re-checked
+
+| # | Fix | Evidence | Holds? |
+|---|---|---|---|
+| 1 | Amendment 1.1: five pattern kinds, case-insensitive, allowing a `new RegExp` string's double backslash, plus a parser-only pattern | CC9, and my probes of the guard's own pattern source. Every probe from round 1 is now caught: the total, a stated count, `rows.length`, a `new RegExp` string, `/…/i` and a capitalised label | Yes, with a new gap (R2-1) |
+| 2 | Bare `<n> operations` dropped | "registers 51 operations" and "50 operations per page" are left alone | Yes, but pattern 5 brings its own false positives (R2-2) |
+| 3 | A row counts however its first cell is spaced, and any other `|` line in §1 to §8 is reported | CC10. My probes: a tab after the pipe counts, and a second table's header is reported | Yes; one narrower edge remains (R2-4) |
+| 4 | Every non-blank line in "At a glance" is a bullet or is reported | CC11. My probes: a note line and an HTML comment are reported | Yes |
+| 5 | The plan and Amendment 1.5 record `{ rows, sections, problems }` and the `CATALOG` export | Read | Yes in the plan and the ADR. The helper's own header still gives the old shape (R2-5) |
+| 6 | The invented "Cache (3)" example is gone | Read. The new sentence is accurate | Yes |
+| 7 | Recorded, no change | Amendment 1.7 | Yes |
+| 8 | `countedProblems` adds "doesn't list" only when there is no row | CC12, and AD40's real message | Yes |
+
+### Amendment 1 against the code
+
+- **1.1, the patterns.** The amendment counts five pattern kinds, and the code has six regexes, since pattern 5 is two, one for each way round (`catalog-counts.test.js:171-181`). Every kind matches what the amendment describes, with one exception: pattern 5's two regexes have no `i` flag (R2-6). The amendment's claim that the five match nothing in the 32 files the scan reads holds: I ran the guard's own `statesACount` over all 623 `.js` files under `test/` and got 0 hits in the 32.
+- **1.2 and 1.3.** Implemented as written (`operationsCatalog.js:87-95`, `:150`). In the real catalog every `|` line in §1 to §8 is one of 12 headers, 12 separators or 71 rows, and "At a glance" holds only bullets and sub-bullets. So nothing in it is wrongly reported, and CC1 passes.
+- **1.4.** Implemented as written (`operationsCatalog.js:197-199`). When a bullet is missing, `countProblems` already reports "has N rows and no bullet".
+- **1.5, 1.6, 1.7.** As written.
+- **Ratification.** Amendment 1 is for the owner to ratify at the next gate, and this review doesn't stand in for that.
+
+### Correction to round 1
+
+Round 1 said "34 files" twice: in ADR adherence, the file filter, and in Non-blocking 2. 34 is the number of `.js` files under `test/` that name the catalog or the helper. CC4 leaves out the guard and the parser, so it reads 32, which is the figure the amendment gives.
+
+### Findings
+
+#### Blocking
+None.
+
+As in round 1, a gap in CC4 can't bring back the wrong merge: CC1 still fails a merged miscount on the real catalog, and so does every suite that calls `countedProblems`. These findings are about keeping AC1 and the guard's noise in check.
+
+#### Non-blocking
+1. **R2-1, `test/operations/catalog-counts.test.js:171-176`: the heading's own form, with no label in front, is no longer caught.** Examples are `catalog.includes('(71 operations)')`, `/\(71 operations\)/` and `new RegExp("\\(71 operations\\)")`.
+   - Round 1's third pattern caught these, and dropping the bare `<n> operations` lost them.
+   - A bracket-anchored pattern, `/\\{0,2}\(\s*\d+\s+operations\b/i`, catches all three. It leaves CC9's prose alone, and it has 0 hits across `test/` (I checked).
+   - Pattern 5 also misses Node's `assert.strictEqual(x.total, 71)` and `assert.equal(G.total, 71)`, and a comparison whose call holds `, ` before `.rows.length`.
+2. **R2-2, `test/operations/catalog-counts.test.js:177-181`: pattern 5 flags common code in any file that requires the parser.** That now includes all six suites. It matches `.total`, `rows.length` or `names.length` compared with any digit, so `assert(rows.length === 0, …)` would turn CC4 red with "no test states a count".
+   - The idiom is on 84 lines under `test/`, 7 of them in `test/operations/`. One is `test/operations/graph/unmark-field.test.js:242`, the sibling of `mark-field.test.js`.
+   - The six suites use none of these names today, so nothing is red now.
+   - CC9's prose list tests `answer.total === 3` only with `parser: false`, and the plan's coverage row (`:28`) says that case is left alone without the qualifier.
+   - Optional: keep pattern 5 to the parser's own names (`.stated`, `bullets.length`), or require a parser call (`atAGlance`, `catalogRows`, `countProblems`) on the same line. Add a `parser: true` prose sample.
+3. **R2-3, `test/operations/catalog-counts.test.js:267-289`: CC9 doesn't hold four features the amendment promises.** I took each one out of a copy of the guard's pattern source, and CC9's samples all still passed:
+   - pattern 2's case-insensitivity;
+   - pattern 3's case-insensitivity;
+   - pattern 5's `!==` and `==`;
+   - pattern 5's `names.length` and `bullets.length`.
+
+   Pattern 1's double backslash, pattern 4's case-insensitivity and `.stated` are held.
+
+   Optional: one sample for each of the four.
+4. **R2-4, `test/helpers/operationsCatalog.js:88`: two kinds of row are still skipped silently.** A row without its leading pipe, or indented by a space, is skipped (`if (!line.startsWith('|')) continue;`). GFM accepts a table row without its outer pipes, so such a row renders and isn't counted.
+   - It's narrower than finding 3, and Amendment 1.2 scopes "table line" to lines that start with `|`.
+   - Optional: report any line in §1 to §8 that holds a `|` and a backticked name but doesn't start with `|`.
+5. **R2-5, `test/helpers/operationsCatalog.js:14`, `:17`: the helper's header is out of date.** It still gives `catalogRows(text) → { rows: […], problems }`, without `sections`. Its `countedProblems` line says "each of ops with no row or not listed", from before Amendment 1.4. The function comment at `:187` is current. Docs only.
+6. **R2-6, ADR 0003:210 and test plan :61: the docs overstate the case rule.** They say every pattern is case-insensitive, but pattern 5's two regexes (`catalog-counts.test.js:179-180`) have no `i` flag. The code is right, since the parser's field names are lowercase JavaScript; the sentence should say patterns 1 to 4.
+
+#### Harness friction
+1. None new.
+
+### Verdict
+**PASS**
+
+Every round-1 finding is fixed or recorded as its amendment item says, the fail-first is reproduced, and each fix is held by a test that fails when the fix is taken out. The new findings are non-blocking.
+
+### On PASS
+- [x] The story is already `Done` (`dffbeb76b`), so this round doesn't change it.
+- [x] Completion detection performed. The result is reported in the chat.
