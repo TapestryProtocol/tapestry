@@ -38,3 +38,7 @@ The whole gate runs before the pull request (`npm test`). What keeps each kind o
 - **`test/helpers/lifecycleFakes.js`, `test/helpers/assistantKeysFake.js` and the `owner-assistant-own-key` suites** name the data folder in their own fakes and set `TAPESTRY_SECURE_KEYS_DIR` or pass a store. They pass unchanged.
 
 Not covered here: a built image, and a live boot against Neo4j and Redis. PS15 stands for the image's layout. Before merge the branch's `src/` is run on a scratch stack (`scripts/scratch-stack.sh`), which mounts it over the image's: the server starts, `lifecycle status` answers, a profile fetch loads `nostr-tools`, and the files changed under `/var/lib/brainstorm` and `/etc` since the start are the ones a run of staging's `src/` changes. The scratch stack does not mount `bin/` or `lib/`, so `bin/control-panel.js` and `lib/config.js` are covered by PS7, PS11 and PS14 alone until story 71's command boots them.
+
+## Retired, 2026-12-09
+
+PS16 is retired. It diffed the branch against its base, so once this story merged it judged every later branch, and it failed `dlist-watchlist` #5's PR (TapestryProtocol/tapestry#295), which adds a program to `docker/supervisord.conf`. The owner chose to retire it there. See `ledger/2026-12-09-branch-scope-guards-outlive-their-branch.md`.
