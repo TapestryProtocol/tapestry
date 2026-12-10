@@ -47,7 +47,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: 'Import a tapestry file (what export file writes) into this instance, under its own key',
   description: [
-    'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: {{ASSISTANT_PUBKEY}} becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry:{{KEY:<address>}} names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
+    'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: the assistant-pubkey placeholder in the file becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry: link the file wrote as a key placeholder for one of its addresses names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
     'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags, and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
     'From a shell inside the instance: `tapestry import file --dryRun < tapestry.json` previews, and `tapestry import file < tapestry.json` imports.',
   ].join('\n\n'),
@@ -57,8 +57,26 @@ module.exports = {
   },
   body: { file: { contentTypes: ['application/octet-stream'], maxBytes: MAX_BYTES } },
   result: {
-    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed: [{ address, key, name, what }], reports, change, landed, cacheOutOfDate }; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed or cacheOutOfDate',
-    schema: { type: 'object' },
+    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate }; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed or cacheOutOfDate; each item of `changed` is one node here that the file changes, with its address, key, name and what',
+    schema: {
+      type: 'object',
+      properties: {
+        dryRun: { type: 'boolean' },
+        root: { type: 'object', properties: { address: { type: 'string' }, key: { type: ['string', 'null'] }, name: { type: ['string', 'null'] } } },
+        counts: {
+          type: 'object',
+          properties: {
+            nodes: { type: 'integer' }, changed: { type: 'integer' }, unchanged: { type: 'integer' }, relationships: { type: 'integer' }, relationshipsRemoved: { type: 'integer' }, relationshipsChanged: { type: 'integer' },
+            nodesByLabel: { type: 'object' }, relationshipsByType: { type: 'object' }, linksRestored: { type: 'integer' }, reused: { type: 'integer' },
+          },
+        },
+        changed: { type: 'array', items: { type: 'object', properties: { address: { type: 'string' }, key: { type: ['string', 'null'] }, name: { type: ['string', 'null'] }, what: {} } } },
+        reports: { type: 'array', items: { type: 'object' } },
+        change: { type: ['object', 'null'] },
+        landed: { type: 'object' },
+        cacheOutOfDate: {},
+      },
+    },
   },
   refusals: [BAD_FILE, UNKNOWN_VERSION, BAD_RECORD, TOO_BIG, NO_ASSISTANT_KEY, ALREADY_HERE],
   // The most nodes one file may hold, read through the declaration at each call, so a suite can shrink it.
