@@ -13,9 +13,12 @@
  *   P1b backup shows the most recent backup, the count, the last run and an interrupted run, and changes nothing
  *   P2  migrations counts keys across the whole graph and lists each migration and its last run (A10.3, ADR 0003 D7)
  *   P2b with the graph not answering, migrations says it can't know
- *   P3  firmware reports the version the instance carries and all, some or none of its concepts in the graph; and what
+ *   P3  firmware reports the version the instance carries and all, some or none of its concepts in the graph, counted
+ *       by the node at each header's address (story graph-operations-first-slice #69, ADR 0069); and what
  *       lifecycle seed-firmware last installed, `seeded` (null before it has installed anything), with a note naming
  *       seed-firmware (story graph-operations-first-slice #37, ADR graph-operations-first-slice/0037 Decision 12)
+ *   P3b a read that throws inside the firmware part answers { known: false, problem } (story graph-operations-first-slice
+ *       #69, review round 1)
  *   P4  cache reports how many nodes have a cached Tapestry JSON, and how many don't
  *   P5  run answers exactly the four parts; a part that fails is { known: false, problem } and the rest stand
  *   P6  every answer, known or not, matches the declaration's own result schema
@@ -214,33 +217,55 @@ test('P2b: with the graph not answering, migrations says it can\'t know — it n
   assert(ok && ok.known === true && ok.keys && ok.keys.withoutKey === 1, `and with the graph answering it counts (so this isn't passing on a part that always fails); got ${show(ok)}`);
 });
 
-test('P3: firmware reports the version the instance carries, whether all, some or none of its concepts are in the graph, and what lifecycle seed-firmware last installed: seeded null, in words, before it has installed anything (ADR graph-operations-first-slice/0037 Decision 12)', () => {
+test('P3: firmware reports the version the instance carries; whether all, some or none of its concepts are in the graph, counted by the node at each header\'s address with a letter or without one, not by readInstallState\'s count; and what lifecycle seed-firmware last installed: seeded null, in words, before it has installed anything (ADR graph-operations-first-slice/0037 Decision 12, as ADR 0069 amends it)', () => {
   status();
+  // Three real slugs of firmware/active: firmwareUuid gives an address only to a firmware concept (story
+  // graph-operations-first-slice #69). readInstallState says every one is installed, whatever the graph holds; the
+  // graph seam answers the header query (h.uuid IN $uuids) from `present` (slug → has a letter).
   const out = child(wrap([
-    `let state = null;`,
-    stub('src/api/firmware/index.js', `{ readInstallState: async () => state }`),
-    // The graph seam (src/operations/graph.js) holds no installed-firmware graph: its read finds no rows. Status writes nothing.
+    `const slugs = ['superset', 'set', 'dog'];`,
+    stub('src/api/firmware/index.js', `{ readInstallState: async () => ({ installedCount: 3, totalCount: 3, missing: [], installed: slugs, activeVersion: '9.9.9' }) }`),
+    `let present = {};`,
     `const asked = [];`,
-    stub('src/operations/graph.js', `{ read: async (cypher, params) => { asked.push(String(cypher)); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
+    stub('src/operations/graph.js', `{ read: async (cypher, params) => { asked.push(String(cypher)); if (/IN \\$uuids/.test(cypher) && params && Array.isArray(params.uuids)) return params.uuids.filter((u) => String(u).split(':').pop() in present).map((u) => ({ uuid: u, letter: present[String(u).split(':').pop()] })); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
     `const s = require(${show(STATUS_FILE)});`,
     `const r = {};`,
-    `state = { installedCount: 3, totalCount: 3, missing: [], installed: ['a', 'b', 'c'], activeVersion: '9.9.9' }; r.all = await s.parts.firmware();`,
-    `state = { installedCount: 2, totalCount: 3, missing: ['c'], installed: ['a', 'b'], activeVersion: '9.9.9' }; r.some = await s.parts.firmware();`,
-    `state = { installedCount: 0, totalCount: 3, missing: ['a', 'b', 'c'], installed: [], activeVersion: '9.9.9' }; r.none = await s.parts.firmware();`,
+    `present = { superset: true, set: false, dog: false }; r.all = await s.parts.firmware();`,
+    `present = { superset: false, set: false }; r.some = await s.parts.firmware();`,
+    `present = {}; r.none = await s.parts.firmware();`,
     `r.asked = asked.length;`,
     `process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n');`,
   ].join(NL)));
   const want = {
-    all: { known: true, version: '9.9.9', installed: 'all', conceptsInGraph: 3, concepts: 3, missing: [], seeded: null },
-    some: { known: true, version: '9.9.9', installed: 'some', conceptsInGraph: 2, concepts: 3, missing: ['c'], seeded: null },
-    none: { known: true, version: '9.9.9', installed: 'none', conceptsInGraph: 0, concepts: 3, missing: ['a', 'b', 'c'], seeded: null },
+    all: { known: true, version: '9.9.9', installed: 'all', conceptsInGraph: 3, concepts: 3, missing: [], withLetters: 1, installedBy: 'install', installedVersion: null, seeded: null },
+    some: { known: true, version: '9.9.9', installed: 'some', conceptsInGraph: 2, concepts: 3, missing: ['dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null },
+    none: { known: true, version: '9.9.9', installed: 'none', conceptsInGraph: 0, concepts: 3, missing: ['superset', 'set', 'dog'], withLetters: 0, installedBy: null, installedVersion: null, seeded: null },
   };
   for (const k of Object.keys(want)) {
     const { note, ...rest } = out[k] || {};
     assert(same(rest, want[k]), `firmware (${k}) must be ${show(want[k])}, beside its note; got ${show(out[k])}`);
-    assert(typeof note === 'string' && /seed-firmware/.test(note) && /\b(nothing|not|no|none)\b/i.test(note), `firmware (${k})'s note says in words that seed-firmware has installed nothing yet; got ${show(note)}`);
+    assert(typeof note === 'string' && /seed-firmware/.test(note) && /Nothing has been installed by lifecycle seed-firmware/.test(note), `firmware (${k})'s note says in words that seed-firmware has installed nothing yet; got ${show(note)}`);
   }
-  assert(out.asked >= 1, 'the part asked the graph seam for the installed-firmware graph (so seeded: null isn\'t a part that never looked)');
+  assert(/not installed/i.test(out.none.note) && /partly installed/i.test(out.some.note) && /\bdog\b/.test(out.some.note), `the notes say not installed, and partly installed naming dog; got ${show([out.none.note, out.some.note])}`);
+  assert(out.asked >= 6, 'the part asked the graph seam for the headers and for the installed-firmware graph each time (so none isn\'t a part that never looked)');
+});
+
+test('P3b: a read that throws inside the firmware part (the header read, or readInstallState) makes the part { known: false, problem }, never a count of none (story graph-operations-first-slice #69, review round 1)', () => {
+  status();
+  const out = child(wrap([
+    `let failInstall = false;`,
+    stub('src/api/firmware/index.js', `{ readInstallState: async () => { if (failInstall) throw new Error('install state unreadable (test)'); return { installedCount: 0, totalCount: 2, missing: ['superset', 'dog'], installed: [], activeVersion: '9.9.9' }; } }`),
+    stub('src/operations/graph.js', `{ read: async (cypher) => { if (/IN \\$uuids/.test(cypher)) throw new Error('header read failed (test)'); return []; }, writeTransaction: async () => { throw new Error('lifecycle status writes nothing'); } }`),
+    `const s = require(${show(STATUS_FILE)});`,
+    `for (const p of ['backup', 'migrations', 'cache']) s.parts[p] = async () => ({ known: true });`,
+    `const r = {};`,
+    `r.header = (await s.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })).firmware;`,
+    `failInstall = true;`,
+    `r.install = (await s.run({}, { via: 'cli', caller: { role: 'local', pubkey: null } })).firmware;`,
+    `process.stdout.write('RESULT:' + JSON.stringify(r) + '\\n');`,
+  ].join(NL)));
+  assert(out.header && out.header.known === false && /header read failed/.test(out.header.problem), `a header read that throws: { known: false, problem }; got ${show(out.header)}`);
+  assert(out.install && out.install.known === false && /install state unreadable/.test(out.install.problem), `a readInstallState that throws: { known: false, problem }; got ${show(out.install)}`);
 });
 
 test('P4: cache reports how many nodes have a cached Tapestry JSON, how many have an empty one, and how many have none', () => {
