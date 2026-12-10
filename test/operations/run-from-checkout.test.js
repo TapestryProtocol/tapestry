@@ -1441,6 +1441,19 @@ test('RDOC3: every flag the parser knows is in the section, and every flag the s
   assert(unknown.length === 0, `flags shown with the command that it doesn't know: ${show(unknown)}`);
 });
 
+test('RDOC4: the section\'s example values are the parser\'s: an npub for --admin, the default ports, the URL for tapestry use; it says Redis has no password and names the constraints route', () => {
+  const { DEFAULTS } = part('args');
+  const s = docSection();
+  assert(s.includes('node scripts/run-from-checkout.js up --admin <npub>') && !/--admin <nsec>/.test(s), 'up is shown with an npub');
+  assert(s.includes(`tapestry use http://127.0.0.1:${DEFAULTS.port}`), `tapestry use names the default port ${DEFAULTS.port}`);
+  assert(s.includes(`\`--port <n>\`, \`--bolt-port <n>\` and \`--redis-port <n>\`: ${DEFAULTS.port}, ${DEFAULTS.boltPort} and ${DEFAULTS.redisPort} by default`), 'the three default ports, in the parser\'s order');
+  assert(s.includes(`http://127.0.0.1:${DEFAULTS.port}\` unless you gave \`--port\``), 'the URL up prints');
+  assert(/Redis has no password/.test(s) && /whose users you trust/.test(s), 'it says Redis has no password, and for which machine the instance is');
+  const line = s.split(NL).find((l) => l.includes('GET /api/status/neo4j-constraints'));
+  assert(line && line.includes('cypher-shell') && line.includes('docker exec'), `the constraints route is in the list, with what to do instead; got ${show(line)}`);
+  for (const f of ['neo4j.log', 'redis.log', 'tmp/']) assert(s.includes(f), `the run folder's ${f} is named`);
+});
+
 // ── AC15: the rest is untouched ────────────────────────────────────────────────────────────────────────────────────
 
 const UNTOUCHED_DIRS = ['src', 'bin', 'lib', 'docker', 'setup', 'firmware', 'clients'];

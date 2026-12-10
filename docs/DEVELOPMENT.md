@@ -110,28 +110,31 @@ node scripts/run-from-checkout.js down
 rm -rf "$TAPESTRY_HOME"
 ```
 
-`down` stops the server, removes the two containers with their volumes and deletes the run folder. It checks each before it acts. It stops a pid only when its command line holds this checkout's `bin/control-panel.js` and the run's id, and removes a container only when it carries the label `tapestry.run-from-checkout.run=<run id>`; anything else is left alone and named. If `run.json` is lost, `docker ps -a --filter label=tapestry.run-from-checkout.run` finds the containers. If `up` fails or is interrupted, it stops what it started and keeps the run folder with its logs for you to read; `down` then removes it. `node scripts/run-from-checkout.js status` says what is running and changes nothing.
+`down` stops the server, removes the two containers with their volumes and deletes the run folder. It checks each before it acts. It stops a pid only when its command line holds the `bin/control-panel.js` of the checkout that `run.json` names and the run's id, and the process started when `up` recorded; it removes a container only when it carries the label `tapestry.run-from-checkout.run=<run id>`; anything else is left alone and named. It refuses a `run.json` that another user owns, or whose fields aren't the ones `up` writes, and one written while `docker` answered from another daemon (another context or `DOCKER_HOST`); then it changes nothing. If `run.json` is lost, `docker ps -a --filter label=tapestry.run-from-checkout.run` finds the containers. If `up` fails or is interrupted, it saves each container's log to `logs/neo4j.log` and `logs/redis.log`, stops what it started, and keeps the run folder for you to read; `down` then removes it. `node scripts/run-from-checkout.js status` says what is running and changes nothing.
 
 `up` takes these flags:
 
 - `--admin <npub or hex>`, required, and more than once for more admins. It takes a public key and refuses an nsec.
 - `--owner <npub or hex>`. Without it the owner is `unassigned`, as a container writes a missing owner.
 - `--name <name>`, `default` if not given: 1 to 24 characters of `a-z`, `0-9` and `-`. It names the containers, `tapestry-checkout-<name>-neo4j` and `tapestry-checkout-<name>-redis`, and the default run folder. Two runs with different names and ports run side by side.
-- `--run-dir <path>`, `tapestry-checkout-<name>` under the system's temp folder if not given. It must be empty or not exist yet, and lie outside the checkout.
+- `--run-dir <path>`, `tapestry-checkout-<name>` under the system's temp folder if not given. It must be empty and yours, or not exist yet in a folder that does, and lie outside the checkout. Its path, and the checkout's, can't hold `'`, which the server's conf reader stops at.
 - `--port <n>`, `--bolt-port <n>` and `--redis-port <n>`: 17778, 17687 and 16379 by default, each published on `127.0.0.1` alone. `up` refuses a port that is taken before it starts anything.
 
 `down` and `status` take `--name` and `--run-dir`, for a run that `up` was given them for.
 
-The run folder holds everything the instance writes, readable by your user alone:
+What the instance writes as it starts and through the steps above goes in the run folder, readable by your user alone. The server's `TMPDIR` is the run's `tmp/`. A few routes and `lib/publish.js` write to fixed paths under `/tmp` when they're called, and those files land outside the folder. The run folder holds:
 
 - `run.json`: the run's id, name, folder, checkout and ports, its containers, the server's pid and command line, the assistant's pubkey, the admins and the owner. It holds no secret.
 - `brainstorm.conf`: rendered from `config/brainstorm.conf.from-checkout.example`. It holds the Neo4j password and the session secret, made for this run.
 - `neo4j.env`: the Neo4j password, handed to the container with `--env-file`.
 - `data/`: the data folder, with the settings, the key store (`secure-keys/`, where the assistant's key is), the LMDB store and the backups folder.
-- `logs/`: the logs, `server.log` among them.
+- `logs/`: the logs, `server.log` among them, and `neo4j.log` and `redis.log` after a failed `up`.
 - `router/` and `home/`: where the router's config would go, and the server's `HOME` and working folder.
+- `tmp/`: the server's `TMPDIR`.
 
 `up` turns two settings for the server. `CONTROL_PANEL_HOST=127.0.0.1` makes it listen on loopback alone, and `TAPESTRY_LOCAL_TRUST=off` judges every request by its sign-in, since every process on the machine and every page open in its browser can reach loopback. See [CONFIGURATION.md, where the server listens and whom it trusts](./CONFIGURATION.md#where-the-server-listens-and-whom-it-trusts). The server's environment is built from `PATH`, `LANG`, the conf and the run's own settings and nothing else, so a variable in your shell can't steer it.
+
+Redis has no password. It is published on `127.0.0.1` alone, so another machine can't reach it. Any process on this machine can, whichever user runs it, and a process that reaches Redis can write a signed-in session for itself, an admin's among them. Run an instance from a checkout on a machine whose users you trust. A password for Redis needs a change to the server's Redis client, which this command doesn't make.
 
 A run from a checkout doesn't run:
 
@@ -142,6 +145,7 @@ A run from a checkout doesn't run:
 - `lifecycle backup` and `restore`, and any migration that needs a backup first. They call `supervisorctl`, `runuser` and `neo4j-admin`, which only the container has.
 - The scripts the server starts by the container's install path: the algorithms, the pipeline, negentropy and the customer jobs.
 - `POST /api/firmware/install`, which with local trust off answers success and installs nothing. Put firmware in with `lifecycle seed-firmware`.
+- `GET /api/status/neo4j-constraints`, which needs `cypher-shell` on the server's machine and answers "not set up". Check the constraints with `docker exec` into the Neo4j container, or trust `up`'s own check.
 
 ## Testing
 

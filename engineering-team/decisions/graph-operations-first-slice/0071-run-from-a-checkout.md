@@ -72,17 +72,19 @@ No file under `src/`, `bin/` or `lib/` changes. The script uses `SecureKeyStorag
 
 ### Decision 2. The run folder and `run.json`
 
-The folder is `--run-dir`, or `tapestry-checkout-<name>` under `os.tmpdir()`. `up` resolves it, symlinks followed for the part that exists, and refuses when it exists with anything in it or lies inside the checkout. It makes it with mode 700.
+The folder is `--run-dir`, or `tapestry-checkout-<name>` under `os.tmpdir()`. `up` resolves it, symlinks followed for the part that exists, and refuses when it exists with anything in it, when another user owns it, when the folder that would hold it doesn't exist, or when it lies inside the checkout. It also refuses a run folder or a checkout whose path holds `'`: `getConfigFromFile` reads a quoted value up to the first quote of either kind, so the server would read such a path cut short and write outside the run folder. It makes the folder alone, never its parents, with mode 700.
 
-`run.json` is written first, mode 600, and rewritten whole, through a temp file and a rename, each time `up` starts something. It holds a run id of 16 random bytes in hex, the name, the folder's own path, the checkout's path, the three ports, the containers' names and ids, the server's pid and command line, the assistant's pubkey, the admins and the owner. It holds no secret. `down` deletes a folder only when the `run.json` inside it names that folder, so a `down` pointed at another folder by mistake deletes nothing.
+`run.json` is written first, mode 600, and rewritten whole, through a temp file and a rename, each time `up` starts something. It holds a run id of 16 random bytes in hex, the name, the folder's own path, the checkout's path, the three ports, the id of the Docker daemon that answered, the containers' names and ids, the server's pid, command line and start time (`ps -o lstart=`), the assistant's pubkey, the admins and the owner. It holds no secret. `down` deletes a folder only when the `run.json` inside it names that folder and that run, so a `down` pointed at another folder by mistake deletes nothing.
 
-Under the folder: `brainstorm.conf` and `neo4j.env` (mode 600), `data/` (`BRAINSTORM_BASE_DIR`), `logs/` (`BRAINSTORM_LOG_DIR`, with `server.log`), `router/` (the file `BRAINSTORM_ROUTER_CONFIG_PATH` names would be written here) and `home/` (the server's `HOME` and its working folder).
+`down` and `status` read `run.json` through one function that refuses it, with exit 1 and nothing touched, unless the caller owns the folder and the file and every field has the shape `up` writes: a run id of 32 hex characters, absolute paths, three ports, container ids of 12 to 64 hex characters, a pid above 1, pubkeys in hex. A failed `up` cleans up from the record in its memory and never reads `run.json` back, since the folder may hold another run's by then.
+
+Under the folder: `brainstorm.conf` and `neo4j.env` (mode 600), `data/` (`BRAINSTORM_BASE_DIR`), `logs/` (`BRAINSTORM_LOG_DIR`, with `server.log`, and `neo4j.log` and `redis.log` after a failed `up`), `router/` (the file `BRAINSTORM_ROUTER_CONFIG_PATH` names would be written here), `home/` (the server's `HOME` and its working folder) and `tmp/` (the server's `TMPDIR`).
 
 ### Decision 3. The containers
 
 Names are `tapestry-checkout-<name>-neo4j` and `tapestry-checkout-<name>-redis`. The prefix is fixed, so no name the caller gives can make either one equal to a container of the team's stack, the scratch stack or a brain. `up` refuses when either name exists, and never removes or reuses a container it finds.
 
-Both are started with `docker run -d`, the label `tapestry.run-from-checkout.run=<run id>`, and no `--rm`, so a container that dies keeps its log until `down`. Every Docker call is an argument list handed to `docker` with no shell.
+Both are started with `docker run -d`, the label `tapestry.run-from-checkout.run=<run id>`, and no `--rm`, so a container that dies keeps its log until it is removed. Every Docker call is an argument list handed to `docker` with no shell. `docker inspect` is asked for the labels as JSON (`{{json .Config.Labels}}`), last on its line, and the run's label is read by its key, so a container with no label of ours reads as having none.
 
 - **Neo4j:** `neo4j:5.26`, `-p 127.0.0.1:<bolt port>:7687`, `--env-file <run>/neo4j.env` for `NEO4J_AUTH`, APOC core through the image's `NEO4J_PLUGINS=["apoc"]`, which the 5.26 image takes from its own `labs/` folder, `NEO4J_dbms_usage__report_enabled=false`, and `--memory 2g` with a 768 MB heap and a 384 MB page cache. The three sizes are the rehearsal's. A second database on a laptop that already runs the team's stack must start small.
 - **Redis:** `redis:7-alpine`, `-p 127.0.0.1:<redis port>:6379`.
@@ -90,6 +92,8 @@ Both are started with `docker run -d`, the label `tapestry.run-from-checkout.run
 `up` waits for Neo4j by asking `RETURN 1` through the driver, for up to three minutes, and for Redis by a connection to its port.
 
 The Neo4j password is in the container's environment, so `docker inspect` shows it to anyone who can run Docker on the machine. That person can already read the run folder. The database is published on loopback alone and holds a throwaway graph.
+
+Redis has no password. It is published on `127.0.0.1` alone, so another machine can't reach it. Any process on this machine can, whichever user runs it. Redis holds the server's sessions, so such a process can ask the server for a sign-in challenge, which gives it a session cookie of its own, and then write `authenticated` and an admin's pubkey into that session's key: it is an admin with no key. Run by the developer's own user it gains nothing, since that user can read the conf. Run by another user of the machine it gains the instance. `bin/control-panel.js` makes its Redis client from a host and a port alone, so a password needs a change there, which this story's AC15 rules out (Follow-ups).
 
 ### Decision 4. The ports
 
@@ -132,11 +136,13 @@ The server's environment is built from nothing:
 | `TAPESTRY_LOCAL_TRUST` | `off` |
 | `TAPESTRY_API_BASE` | `http://127.0.0.1:<port>` |
 | `MEILI_URL` | `http://127.0.0.1:9` |
+| `TMPDIR` | `<run>/tmp`, mode 700 |
 
 - **`HOME` is still set.** After story 68 a healthy run reads nothing there. The reads of Context 4 are fallbacks for a run that isn't healthy, and a throwaway instance that falls back should land in its own folder. It costs one line.
 - **The working folder is `<run>/home`,** so the `.env` that `lib/config.js` loads from the working folder is never the checkout's or the caller's.
 - **`TAPESTRY_API_BASE` is the instance itself.** Its default is `http://localhost:80`. On a laptop that is whatever the developer runs on port 80, and the two callers that use it would send their requests there.
 - **`MEILI_URL` points at the discard port.** Its default is a host name of the container's network, and a lookup of it leaves the machine.
+- **`TMPDIR` is the run's `tmp/`,** so what the server writes through `os.tmpdir()` stays in the run folder. A few routes and `lib/publish.js` write to fixed paths under `/tmp` when called; those files land outside it.
 - **Four settings are left unset:** `TAPESTRY_SETTINGS_PATH`, `TAPESTRY_LMDB_PATH`, `TAPESTRY_BACKUPS_DIR` and `TAPESTRY_SECURE_KEYS_DIR`. Each defaults to its place under the data folder (ADR 0068). `TAPESTRY_SECURE_KEYS_DIR` steers lifecycle's reads alone, so setting it could only make lifecycle look in a folder the server doesn't use.
 - **`NODE_ENV` is not set.** Nothing on the boot path asks for it, and the server's own default applies.
 
@@ -144,17 +150,20 @@ The server's environment is built from nothing:
 
 `up` starts `process.execPath` with `bin/control-panel.js` by its full path and one more argument, `--run-id=<run id>`. The server reads no arguments, so the argument does nothing there. It makes the command line the run's own, which `down` checks. The process is detached, its working folder `<run>/home`, its output appended to `<run>/logs/server.log`, opened with mode 600.
 
-`up` polls `GET http://127.0.0.1:<port>/api/auth/status`, a public route, for up to two minutes, and stops early if the process has exited. On success it prints the JSON object of the story's AC10 on stdout. Progress goes to stderr, so a caller can read stdout alone.
+`up` records the process's start time beside its pid. It polls `GET http://127.0.0.1:<port>/api/auth/status`, a public route, for up to two minutes, and stops early if the process has exited. An answer alone is not ready, since another program that took the port after the port check would answer too. Ready is an answer, then `logs/server.log` holding the two lines `bin/control-panel.js` writes from its `listen` callback (`Brainstorm Control Panel running on HTTP port <port>` and story 70's `Listening on 127.0.0.1 (CONTROL_PANEL_HOST).`), then the pid still alive. Only the run's server writes that log. On success `up` prints the JSON object of the story's AC10 on stdout. Progress goes to stderr, so a caller can read stdout alone.
 
-When a step fails, or on an interrupt, `up` runs `down`'s plan for the process and the containers and keeps the folder, so the logs can be read. It says where the folder is and that `down` removes it.
+When a step fails, or on an interrupt, `up` first saves each container it started with `docker logs` into `logs/neo4j.log` or `logs/redis.log` (mode 600), then runs `down`'s plan, built from the record in its memory, for the process and the containers, and keeps the folder, so the logs can be read. The failure line names the saved file. It says where the folder is and that `down` removes it.
 
 ### Decision 8. Down
 
 `down` builds a plan from `run.json` and what it finds, and then carries it out. The plan is a list a test can read.
 
-1. **The server.** The pid in `run.json`, if a process with that pid is running and `ps -p <pid> -o command=` holds both the checkout's `bin/control-panel.js` path and `--run-id=<run id>`. It gets a term signal, ten seconds, then a kill. A pid that fails the check is left and named in the output.
-2. **A lifecycle worker.** The lifecycle lock in `<run>/data/backups/.lock` may name holders. A holder whose command line holds the checkout's `src/operations/catalog/lifecycle/_worker.js` is stopped the same way. From a checkout the only job that gets as far as a worker is a migration.
-3. **The containers.** The ids in `run.json`, and the ids `docker ps -aq --filter label=tapestry.run-from-checkout.run=<run id>` answers. Each is inspected, and removed with `docker rm -fv` only if its label is this run's id. An id that fails is left and named.
+0. **The record and the daemon.** `run.json` is read and checked as Decision 2 says. When it records a Docker daemon id, `docker info` must answer the same id; a `docker` pointed at another daemon would answer "no such container" for every id, which `down` would read as gone. Either refusal changes nothing.
+1. **The server.** The pid in `run.json`, if a process with that pid is running, `ps -p <pid> -o command=` holds both the `bin/control-panel.js` of the checkout `run.json` names and `--run-id=<run id>`, and `ps -o lstart=` answers the start time `up` recorded. It gets a term signal, ten seconds, then a kill. A pid that fails the check is left and named in the output. A pid another user owns is alive (the signal check answers `EPERM`), so it is judged and left, never read as gone.
+2. **A lifecycle worker.** The lifecycle lock in `<run>/data/backups/.lock` names its lifecycle run's id and its holders, each with the start time lifecycle reads from `/proc` (null where there is none). A holder whose start time differs from the one `/proc` gives now is gone, its pid another process's, and is skipped. A holder whose command line holds the checkout's `src/operations/catalog/lifecycle/_worker.js` and, as a whole argument, the lock's run id is stopped the same way. The worker's command line carries nothing of this run's own id: the lock's run id, in this run's folder, is what ties it to the run, and a worker of another run from the same checkout has another. From a checkout the only job that gets as far as a worker is a migration.
+3. **The containers.** The ids in `run.json`, and the ids `docker ps -aq --filter label=tapestry.run-from-checkout.run=<run id>` answers. Each is inspected, and removed with `docker rm -fv` only if its label is this run's id. An id that fails, an inspect that answers with an error other than "no such container", and a label search that fails are each left and named, so `down` exits 1 and keeps the folder.
+
+Each pid's check is asked again right before each signal, so a pid that comes to belong to another process during the ten seconds gets no kill.
 4. **The folder.** Deleted when its `run.json` names it and steps 1 to 3 left nothing running. If something was left, the folder stays, so that `run.json` is still there for the next `down`.
 
 `down` exits 0 when nothing of the run is left, and 1 when it left something or found no `run.json`.
@@ -188,6 +197,16 @@ What the build changed from the text above, each with its reason:
 - **`SecureKeyStorage` is given its master key and kind of store.** The script deletes `RELAY_KEY_MASTER_KEY` and `RELAY_KEY_STORAGE` from its own environment as Decision 5 says, and the key's module also hands the class the file's master key and `encrypted-file`, so a caller of the module (a test) gets the same store whatever its environment holds.
 - **`status` prints one JSON object,** pretty-printed, as `up` prints one, so an agent reads both the same way.
 
+What the review's fixes changed, each with its reason:
+
+- **A failed `up` cleans up from its record in memory.** The first build read `run.json` back, which another run could have replaced (review finding 1).
+- **`'` in a path is refused by `up`,** since the renderer passes it and `getConfigFromFile` stops at it (finding 3).
+- **Start times, the lock's run id and a check before each signal** guard against a reused pid (finding 4). `ps -o lstart=` is the server's start time on both platforms; lifecycle's lock records `/proc`'s, so a holder is compared only where `/proc` exists.
+- **`run.json` is checked on read, and `inspect` reads labels as JSON** (finding 5). A container with no label once read its running state as its run id.
+- **Ready is the server's own log line** (finding 6).
+- **The run's `TMPDIR`, no parents made for `--run-dir`, the owner check and the Docker daemon id** are from the review's small things (finding 8).
+- **Each container's log is saved before a failed `up` removes it** (the live run's L19, where the failure line pointed at a container `up` then removed).
+
 ## Consequences
 
 - A developer or an agent with Docker and a checkout gets an instance in one command and loses it in one, with no image built.
@@ -198,3 +217,8 @@ What the build changed from the text above, each with its reason:
 - Lifecycle's backup and restore stay container-only. A graph made on a run from a checkout can't be backed up there, and goes with `down`.
 - The live acceptance is run by hand and recorded in the review. A change to the script that the stack-free suite can't see is caught only by running it again, and the test plan says when that is owed.
 - `scripts/scratch-stack.sh` stays. It runs a checkout's `src/` inside the real image, with strfry and nginx, and the suites that use it need those.
+- Redis and the run folder are what another user's process on a shared machine could reach: the folder is mode 700 and owned by the developer, and Redis takes any local connection (Decision 3). A run from a checkout is for a machine whose users trust each other, and the doc says so.
+
+## Follow-ups
+
+- **A Redis password.** The server's Redis client in `bin/control-panel.js` takes a host and a port alone. Once it reads a password (from the conf, as it reads `NEO4J_PASSWORD`), `up` makes one per run beside the other two secrets, hands it to the Redis container in a mounted conf file, off its command line, and writes it to `brainstorm.conf`. That change is under `bin/`, which this story leaves untouched.
