@@ -33,9 +33,9 @@
  *   DS11 nothing is signed, published or read from a key (the spy), and the calls under test ran
  *   DS12 the locks: the concept-header concept's lock, then a write to lamp's header, before anything is read
  *   DS13 declared once: listed with its kind, access, inputs, repeatKey and refusals; its /docs entry is POST
- *   DS14 the docs: the catalog's §2 rows and "At a glance" (65 operations, 66 since story dlist-watchlist #3;
- *        29 graph writes), §9's row for today's three
- *        routes and set-b-tag's own row; BIBLE §25; inherit-from.md's implementation note; the agent skill
+ *   DS14 the docs: the catalog's §2 rows and "At a glance", its counts matching its rows (test/helpers/
+ *        operationsCatalog.js), §9's row for today's three routes and set-b-tag's own row; BIBLE §25;
+ *        inherit-from.md's implementation note; the agent skill
  */
 
 const fs = require('fs');
@@ -44,6 +44,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const H = require('../../helpers/sharingGraph');
 const CG = require('../../helpers/cypherGraphFake');
+const OC = require('../../helpers/operationsCatalog');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph declare-shared');
@@ -277,14 +278,11 @@ test('DS13 [AC5, Decision 7]: declared once: listed for agents with its kind, ac
 test('DS14 [AC5, Decision 10]: the docs: the catalog\'s §2 rows, "At a glance", §9\'s row for today\'s three routes and set-b-tag\'s own; BIBLE §25; inherit-from.md; the skill', () => {
   H.needDecls(['declare-shared']);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8');
-  const s2 = catalog.slice(catalog.indexOf('## 2.'), catalog.indexOf('## 3.'));
-  for (const op of H.DECLS) assert(s2.split('\n').some((l) => l.startsWith(`| \`${op}\``)), `the catalog's §2 has a row for ${op}`);
-  // 66 since story dlist-watchlist #3 added list-misfits, a read (ADR dlist-watchlist/0003 Decision 9); 67 since story
-  // graph-operations-first-slice #57 added rules check-brain (ADR graph-operations-first-slice/0057); 68 since story
-  // dlist-watchlist #4 added graph adopt, a write (ADR dlist-watchlist/0004 Decision 10).
-  assert(/At a glance \(68 operations\)/.test(catalog), `"At a glance" counts 68 operations (Decision 10: 62 → 65; story dlist-watchlist #3: 66; story #57: 67; story dlist-watchlist #4: 68)`);
+  // The counts come from the catalog's own rows, never a literal (story test-suite-hermeticity #5): §2 has a row for
+  // each of the three, "At a glance" lists them under Graph writes, and every count it states matches the rows.
+  const counted = OC.countedProblems(catalog, 'Graph writes', H.DECLS);
+  assert(counted.length === 0, `the catalog's §2 has rows for the three and "At a glance" counts them; ${counted.join('; ')}`);
   const glance = catalog.slice(catalog.indexOf('## At a glance'), catalog.indexOf('## 1.'));
-  assert(/Graph writes \(30\)/.test(glance), 'and 30 graph writes (26 → 29; graph adopt, story dlist-watchlist #4: 30)');
   const concepts = glance.split('\n').find((l) => /^\s*- concepts:/.test(l)) || '';
   assert(H.DECLS.every((op) => concepts.includes(op)), `its concepts line lists the three; got ${show(concepts)}`);
   const s9 = catalog.slice(catalog.indexOf('## 9.'), catalog.indexOf('## 10.'));

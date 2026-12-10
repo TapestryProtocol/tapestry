@@ -38,7 +38,7 @@
 - **Who may call** is given for each group, with exceptions in the rows.
 - **The Today column** starts with how much of the job today's routes already do: **New** (nothing does it), **Partial** (a route does part of it), **Exists** (a route does it without signing) or **Signs** (a route does it, but signs a nostr event first). It names each route, and "(not in /docs)" marks a route that works but isn't in the instance's API document yet.
 
-## At a glance (68 operations)
+## At a glance (71 operations)
 
 - **Graph reads (11):** orient, search, resolve, describe-concept, describe-node, list-elements, list-misfits, class-thread-path, list-relationships, walk, history.
 - **Graph writes (30):**
@@ -52,7 +52,7 @@
 - **Import (4):** nostr, file, web, refresh.
 - **Export (4):** nostr, file, status, retract.
 - **Cache (3):** get, check, rebuild.
-- **Lifecycle (6):** backup, restore, seed-firmware, migrate, wipe, status. The ones built are for the owner and admins; wipe isn't built, and who may call it isn't decided.
+- **Lifecycle (9):** backup, restore, list-backups, download-backup, upload-backup, seed-firmware, migrate, wipe, status. The ones built are for the owner and admins; wipe isn't built, and who may call it isn't decided.
 
 ## 1. Graph reads
 
@@ -211,6 +211,9 @@ Who may call: the owner and admins, as every lifecycle operation built so far is
 |---|---|---|---|
 | `backup` | A full backup of the graph: a Neo4j dump first; later encrypted and chunked into nostr events on a mirror relay (BIBLE §30) | `target?` → the backup's id | New. `bin/backup.js` doesn't back up Neo4j. |
 | `restore` | Restore a backup, keeping its tapestryKeys and provenance | `backup` → restored | New. The second brain's `restore-brain` restores only its own export. |
+| `list-backups` | The backups the instance holds, newest first: each one taken here or uploaded, with what it holds and whether it is this instance's own | `limit?` (1 to 500, 100 by default), `before?` (a backup's id) → `{ backups, next }` | Built: `GET /api/tapestry/lifecycle/list-backups`, for the owner and admins (ADR graph-operations-foundation/0002). |
+| `download-backup` | One backup as a single tar file, to keep off the box or to upload to another instance | `backup` (its id, required) → the tar file | Built: `GET /api/tapestry/lifecycle/download-backup`, for the owner and admins (ADR graph-operations-foundation/0002). |
+| `upload-backup` | Keep a backup uploaded as the tar `download-backup` gives, ready to restore | the tar file, as the body → the backup kept | Built: `POST /api/tapestry/lifecycle/upload-backup`, for the owner and admins (ADR graph-operations-foundation/0002). |
 | `seed-firmware` | Install or update the built-in concepts, by the bootstrap path, without undoing local edits | `version?`, `take?`, `takeAll?` → each node's outcome | Built: `POST /api/tapestry/lifecycle/seed-firmware`, for the owner and admins (ADR graph-operations-first-slice/0037). It writes the firmware's nodes unsigned and keeps what was edited. `POST /api/firmware/install` stays the install, and signs, until export nostr can sign what seed-firmware writes. |
 | `migrate` | One-time changes to existing data: missing tapestryKeys, relabeling nodes with no event, adding the uniqueness constraint | `migration` → the result | Partial: `POST /api/tapestry-key/initialize` stamps missing tapestryKeys; `POST /api/normalize/migrate-primary-property-ztags` is one specific migration. |
 | `wipe` | Erase the graph, only after a backup | `backup` (required) → erased | Exists: the Database Settings page sends `MATCH (n) DETACH DELETE n` through `POST /api/neo4j/query`, with no backup step. |
