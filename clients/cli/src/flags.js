@@ -49,7 +49,11 @@ function parseGlobal(argv) {
     else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) value = argv[++i];
     if (!value) return { usage: `${name} needs a value: ${name} <${FLAG_VALUES[name]}>.` };
     if (name === '--instance') out.instance = value;
-    else if (name === '--profile') out.profile = value;
+    else if (name === '--profile') {
+      // Two values that differ are refused, as key new refuses them (review finding 13); the same one twice is one.
+      if (out.profile !== undefined && out.profile !== value) return { usage: `--profile is given twice, as '${out.profile}' and '${value}'. Give one.` };
+      out.profile = value;
+    }
     else out.keyFile = value;
   }
   out.words = argv.slice(i);

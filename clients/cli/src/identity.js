@@ -29,7 +29,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } = require('nostr-tools/pure');
 const nip19 = require('nostr-tools/nip19');
-const { Usage, Setup, Failed } = require('./errors');
+const { CliError, Usage, Setup, Failed } = require('./errors');
 
 const SIGNER_TIMEOUT_MS = 180000;
 const HEX64 = /^[0-9a-f]{64}$/i;
@@ -37,6 +37,11 @@ const HEX64 = /^[0-9a-f]{64}$/i;
 const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const NAME_RULE = 'A name is 1 to 32 characters, lower-case letters, digits, _ and -, starting with a letter or a digit.';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/** A profile's keyFile that is a key itself: never echoed, in any answer or message (review finding 4). */
+const LOOKS_SECRET = 'a value that looks like a secret key, not a path';
+const looksSecret = (v) => { const t = String(v).trim(); return t.startsWith('nsec1') || HEX64.test(t); };
+/** Wait, without giving up the thread, for `ms` milliseconds. */
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 function homeDir(env) {
@@ -163,11 +168,25 @@ function entryOf(name, entry, home, file) {
   if (!hasFile && !hasSigner) throw new Usage(`${at} holds neither keyFile nor signer. Give it one of them.`);
   if (hasFile) {
     if (typeof entry.keyFile !== 'string' || !entry.keyFile) throw new Usage(`${at} has a keyFile that isn't a path: it must be a string.`);
+    if (looksSecret(entry.keyFile)) throw new Usage(`${at} has, as its keyFile, ${LOOKS_SECRET}. Put the key in a file readable only by you, and give that file's path.`);
     return { keyFile: path.resolve(home, entry.keyFile) };
   }
   if (typeof entry.signer !== 'string' || !entry.signer) throw new Usage(`${at} has a signer that isn't a command: it must be a string.`);
   if (entry.pubkey === undefined || entry.pubkey === '') throw new Usage(`${at} has a signer and no pubkey. Add the npub it signs for.`);
   return { signer: entry.signer, pubkey: pubkeyFrom(entry.pubkey, `The pubkey of profile '${name}' in ${file}`) };
+}
+
+/**
+ * A profile's key file, read with the usual checks. A missing file gets advice that fits a profile (review finding
+ * 6): setting TAPESTRY_KEY_FILE beside a profile is refused, and a bare key new is refused while the profile exists.
+ */
+function readProfileKey(keyFile, name, file) {
+  try { fs.statSync(keyFile); } catch (e) {
+    if (e.code === 'ENOENT') {
+      throw new Usage(`Profile '${name}' names the key file ${keyFile}, which isn't there. Put the file back, fix the profile's keyFile in ${file}, or remove the profile from ${file} and make it again with: tapestry key new --profile ${name}`);
+    }
+  }
+  return readKeyFile(keyFile);
 }
 
 const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -191,7 +210,7 @@ function profileIdentity({ name, via }, { keyFile, env, home, io }) {
     throw new Usage(`No profile '${name}' in ${file}. Profiles there: ${names.join(', ')}.`);
   }
   const entry = entryOf(name, profiles[name], home, file);
-  if (entry.keyFile) return { ...withKey(readKeyFile(entry.keyFile), `key file ${entry.keyFile} (profile ${name})`), profile: name };
+  if (entry.keyFile) return { ...withKey(readProfileKey(entry.keyFile, name, file), `key file ${entry.keyFile} (profile ${name})`), profile: name };
   return { ...withSigner(entry.signer, entry.pubkey, `signer (profile ${name})`, io), profile: name };
 }
 
@@ -304,9 +323,53 @@ function newKey({ home, file }) {
   return { file: target, npub: nip19.npubEncode(pubkey), pubkey };
 }
 
+/** Whether config.json, read now, holds profiles.<name> as `entry`. */
+function holdsProfile(home, file, name, entry) {
+  try {
+    const profiles = profilesIn(readConfig(home), file);
+    return !!profiles && own(profiles, name) && isObject(profiles[name]) && profiles[name].keyFile === entry.keyFile;
+  } catch { return false; }
+}
+
+const ADD_TRIES = 5;
+const SETTLE_MS = 100;
+
+/**
+ * Add profiles.<name> to config.json, keeping every other key and profile, and read it back. config.json has no lock,
+ * so a key new --profile run started at the same time may write a copy read before this one's entry was there. So the
+ * entry is read back, and again after SETTLE_MS, by when such a run has written; if it was dropped it is merged in
+ * again, up to ADD_TRIES times (review finding 3, ADR graph-operations-first-slice/0090 Consequences).
+ */
+function addProfile(home, file, name, entry) {
+  for (let attempt = 1; attempt <= ADD_TRIES; attempt++) {
+    const profiles = profilesIn(readConfig(home), file) || {};
+    if (own(profiles, name) && !(isObject(profiles[name]) && profiles[name].keyFile === entry.keyFile)) {
+      throw new Usage(`Profile '${name}' was put in ${file} by something else while key new ran, so it wasn't added.`);
+    }
+    if (!own(profiles, name)) {
+      try { writeConfig(home, { profiles: { ...profiles, [name]: entry } }); } catch (e) {
+        if (e instanceof CliError) throw e;
+        throw new Failed(`${file} can't be written (${e.code || e.message}), so profile '${name}' wasn't added.`);
+      }
+    }
+    if (holdsProfile(home, file, name, entry)) {
+      pause(SETTLE_MS);
+      if (holdsProfile(home, file, name, entry)) return;
+    }
+    pause(10 + Math.floor(Math.random() * 50));
+  }
+  throw new Failed(`Profile '${name}' kept being dropped from ${file} by other runs that wrote it at the same time, so it wasn't added. Run tapestry key new --profile ${name} again.`);
+}
+
+/** Remove a key file this run made, only if it still holds what this run wrote. */
+function removeOwnKey(target, text) {
+  try { if (fs.readFileSync(target, 'utf8') === text) fs.unlinkSync(target); } catch { /* gone already, or not ours */ }
+}
+
 /**
  * `tapestry key new` for a profile (ADR graph-operations-first-slice/0090 Decision 7): a new key in <home>/keys/<name>
- * and profiles.<name> in config.json, keeping everything else there. It never replaces a profile or a file.
+ * and profiles.<name> in config.json, keeping everything else there. It never replaces a profile or a file. When the
+ * profile can't be added, the key file this run made is removed, so a run that doesn't answer leaves nothing behind.
  */
 function newProfileKey({ home, name }) {
   const file = configPath(home);
@@ -314,18 +377,30 @@ function newProfileKey({ home, name }) {
   if (own(profiles, name)) throw new Usage(`Profile '${name}' is already in ${file}, and key new never replaces a profile.`);
   ensureHome(home);
   const dir = path.join(home, 'keys');
-  if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { mode: 0o700 }); fs.chmodSync(dir, 0o700); }
+  let made;
+  // recursive: a folder that a run started at the same time just made is no error (review finding 2).
+  try { made = fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch (e) {
+    if (e.code !== 'EEXIST' && e.code !== 'ENOTDIR') throw e;
+  }
+  if (made) fs.chmodSync(dir, 0o700);
   if (!fs.statSync(dir).isDirectory()) throw new Usage(`${dir} isn't a folder, so key new can't keep a profile's key there.`);
   const target = path.join(dir, name);
   const sk = generateSecretKey();
+  const text = `${nip19.nsecEncode(sk)}\n`;
   try {
-    fs.writeFileSync(target, `${nip19.nsecEncode(sk)}\n`, { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(target, text, { mode: 0o600, flag: 'wx' });
   } catch (e) {
     if (e.code === 'EEXIST') throw new Usage(`${target} already exists, and key new never overwrites a key. Remove it, or add profile '${name}' to ${file} by hand.`);
     throw e;
   }
   fs.chmodSync(target, 0o600);
-  writeConfig(home, { profiles: { ...profiles, [name]: { keyFile: `keys/${name}` } } });
+  try {
+    addProfile(home, file, name, { keyFile: `keys/${name}` });
+  } catch (e) {
+    removeOwnKey(target, text);
+    const Kind = e instanceof Usage ? Usage : Failed;
+    throw new Kind(`${e instanceof CliError ? e.message : `Profile '${name}' wasn't added (${e.message}).`} The key made for it was removed.`);
+  }
   const pubkey = getPublicKey(sk);
   return { file: target, npub: nip19.npubEncode(pubkey), pubkey, profile: name };
 }
@@ -344,7 +419,7 @@ function listProfiles(home) {
     row.source = entry.keyFile || 'signer';
     if (!PROFILE_NAME.test(name)) { row.problem = `${nameProblem(name)} It can't be picked.`; return row; }
     let pubkey;
-    try { pubkey = entry.keyFile ? getPublicKey(readKeyFile(entry.keyFile)) : entry.pubkey; } catch (e) { row.problem = e.message; return row; }
+    try { pubkey = entry.keyFile ? getPublicKey(readProfileKey(entry.keyFile, name, file)) : entry.pubkey; } catch (e) { row.problem = e.message; return row; }
     row.npub = nip19.npubEncode(pubkey);
     row.pubkey = pubkey;
     return row;

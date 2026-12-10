@@ -34,7 +34,7 @@ tapestry <group> <operation> --help
 tapestry <group> <operation> --name value
 ```
 
-The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it.
+The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it. If a run picks a profile, with `--profile` or `TAPESTRY_PROFILE`, the profile is its only key source, and `tapestry key new` makes `keys/<name>` for it.
 
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
 - **Output:** stdout carries only the instance's JSON answer.
@@ -60,7 +60,7 @@ tapestry key new --profile claude
 tapestry key list                    # each profile with its npub, to give to the instance's owner
 ```
 
-A run picks a profile with `--profile <name>` before the command, or with `TAPESTRY_PROFILE=<name>`. The flag wins over the variable.
+A profile's name is 1 to 32 characters, lower-case letters, digits, `_` and `-`, starting with a letter or a digit. A run picks a profile with `--profile <name>` before the command, or with `TAPESTRY_PROFILE=<name>`. The flag wins over the variable.
 
 Claude Code takes it from the project's `.claude/settings.json`, as `"env": { "TAPESTRY_PROFILE": "claude" }`. A launcher script exports `TAPESTRY_PROFILE=agent` before it starts the agent. A person in a shell types `tapestry --profile me whoami`, or exports the variable.
 

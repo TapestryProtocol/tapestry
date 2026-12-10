@@ -30,14 +30,14 @@ It must say "the external CLI for a Tapestry instance's operations (/api/tapestr
 
 ## Your key
 
-You sign in with your own nostr key. How you keep it is up to your setup. The CLI takes it in any of these ways, the first that is set:
+You sign in with your own nostr key. How you keep it is up to your setup. If `TAPESTRY_PROFILE` is set, or a run has `--profile <name>`, that profile is the only source of your key, and none of the ways below applies: see Profiles. Otherwise the CLI takes your key in any of these ways, the first that is set:
 
 | Way | When |
 |---|---|
 | `--key-file <path>` before the command, or `TAPESTRY_KEY_FILE=<path>` | a file holding your nsec, readable only by you (`chmod 600`); the CLI refuses a file others can read |
 | `TAPESTRY_SECRET_KEY=<nsec or hex>` | your key arrives in your environment, from a secret store |
 | `TAPESTRY_SIGNER=<command>` with `TAPESTRY_PUBKEY=<npub>` | a signer of your own signs for you, so the CLI never sees your key. It gets the unsigned sign-in event as one line of JSON on stdin, and must print the signed event on stdout: for example `nak event --sec bunker://…`, a NIP-46 remote signer |
-| `tapestry key new` | you have no key yet: it makes one in `TAPESTRY_HOME/key`, readable only by you, and prints its npub and hex, never the secret. `tapestry key new --file <path>` puts it somewhere else |
+| `tapestry key new` | you have no key yet: it makes one in `TAPESTRY_HOME/key`, readable only by you, and prints its npub and hex, never the secret. `tapestry key new --file <path>` puts it somewhere else. With a profile picked, it makes `TAPESTRY_HOME/keys/<name>` and the profile instead |
 
 `tapestry key show` says which key the CLI will use and its npub, never the secret.
 
@@ -49,6 +49,7 @@ A profile is a name for one key in the home's `config.json`. Your person may hav
 
 - `tapestry key new --profile <name>` makes a key in `TAPESTRY_HOME/keys/<name>` and adds the profile to `config.json`. It never replaces a profile or a key.
 - `tapestry key list` lists the home's profiles, each with its npub, and says why a profile can't be used.
+- A profile's name is 1 to 32 characters, lower-case letters, digits, `_` and `-`, starting with a letter or a digit.
 - A run picks a profile with `--profile <name>` before the command, or with `TAPESTRY_PROFILE=<name>`. For Claude Code, your person sets the variable in the project's `.claude/settings.json`, under `env`. A launcher script exports it. A person in a shell types the flag.
 - A profile and an explicit key source are refused together: with a profile picked, `--key-file`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY` and `TAPESTRY_SIGNER` must be unset. If you meet that refusal, ask your person which key is yours. Don't clear the profile yourself to use another key.
 - A name that `config.json` doesn't hold exits 2 and lists the names it does hold. The CLI never falls back to another key.
