@@ -556,8 +556,8 @@ const CONCEPTS = Object.freeze({
       key: { type: 'string', nullable: true, description: "The concept's key, the section its fields go in" },
       fits: { type: 'boolean', nullable: true, description: "Whether the node's JSON fits the concept's schema; null when there is no schema to check against, or when the JSON misses only what the derive step builds (waiting)" },
       problems: { type: 'array', items: PROBLEM, description: 'Each problem with its JSON under that schema' },
-      problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against, or that the concept waits for the derive step' },
-      waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042)" },
+      problem: { type: 'string', nullable: true, description: 'Why there is no schema to check against; or, when `waiting`, that only graphContext is left unjudged and there is nothing for the caller to do' },
+      waiting: { type: 'boolean', description: "Whether the JSON misses its graphContext, which only the derive step builds, so the problems about it were set aside (ADR graph-operations-first-slice/0042). No graph operation runs that step yet, so a node a graph operation makes stays waiting; there is nothing for the caller to do" },
     },
   },
 });

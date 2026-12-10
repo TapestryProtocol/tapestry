@@ -140,7 +140,7 @@ function tapestryJsonOf(node) {
   const store = require('../../../lib/tapestry-store');
   const entry = store.get(node);
   const data = entry && typeof entry === 'object' ? entry.data : undefined;
-  if (data === null || data === undefined) return { problem: "it has no tapestryJson yet; the derive step builds it (cache rebuild, or a firmware reinstall's derive pass)", missing: true };
+  if (data === null || data === undefined) return { problem: 'it has no tapestryJson: the derive step builds it, and no graph operation runs that step; lifecycle seed-firmware runs it only on the firmware nodes it writes', missing: true };
   if (!isObject(data)) return { problem: "its tapestryJson isn't an object" };
   return { json: data };
 }
@@ -313,7 +313,7 @@ function judge(read) {
       waiting = kept.length < errors.length;
       errors = kept;
     }
-    if (!errors.length) return { ...facts, fits: null, problems: [], problem: `${j.label} waits for the derive step, which builds the node's graphContext`, waiting: true };
+    if (!errors.length) return { ...facts, fits: null, problems: [], problem: `The schema of ${j.label} asks for graphContext, which only the derive step builds, and no graph operation runs that step yet. There is nothing for you to do: the rest of the JSON fits ${j.label}, and only its graphContext stays unjudged until an operation runs that step.`, waiting: true };
     return { ...facts, fits: false, problems: errors.map(problemOf), problem: null, waiting };
   }
   return { check };

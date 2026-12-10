@@ -59,7 +59,7 @@ const RULES_INPUT = Object.freeze({
 const D = (code, status, when) => Object.freeze({ code, status, when });
 const UNKNOWN_SCOPE = D('unknown-node', 404, 'A scope that names no node of the graph: a change entry and a tag are not one; the refusal names the scope');
 const UNKNOWN_RULE = D('unknown-rule', 400, 'A rule the rulebook\'s code holds none of; the refusal names it and the rules there are');
-const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run yet: it declares no scan (A10.31 runs the rest)');
+const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run: it declares no scan. The refusal names the rules the check runs, and rules check-brain');
 const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t an id as rules check gives one, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>');
 const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the violation's id as it is now, so check again");
 const BAD_TARGET = D('bad-target', 400, 'Neither a violation nor a rule and a scope, or both: a repair takes one violation, or a rule and a scope together');
@@ -92,7 +92,7 @@ function rulesNamed(names, input = 'rules') {
     if (!rule) throw refusal(UNKNOWN_RULE.code, `There is no rule ${show(name)}. The rules are ${all.map((r) => r.name).join(', ')}. Nothing changed.`, { input });
     if (typeof rule.scan !== 'function') {
       const can = all.filter((r) => typeof r.scan === 'function').map((r) => r.name);
-      throw refusal(NOT_CHECKABLE.code, `The rule ${name} can't be checked over the graph yet: it declares no scan. A10.31 will run it; today a check runs ${can.join(', ') || 'none'}. Nothing changed.`, { input });
+      throw refusal(NOT_CHECKABLE.code, `The rule ${name} can't be checked over the graph: it declares no scan. Today a check runs ${can.join(', ') || 'none'}; rules check-brain runs the firmware's rules. Nothing changed.`, { input });
     }
     out.push(rule);
   }
