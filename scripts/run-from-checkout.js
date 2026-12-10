@@ -151,7 +151,9 @@ async function up(opts, w) {
   } catch (e) {
     say(e.interrupted ? 'interrupted; stopping what was started' : `failed: ${e.message}; stopping what was started`);
     try {
-      const plan = planDown({ runDir, record: RF.readRunJson(runDir) || record, docker: w.docker, processes: w.processes });
+      // The record in memory is this run's, and as new as anything this run wrote. The run.json on disk is whatever the
+      // folder holds now, which may be another run's.
+      const plan = planDown({ runDir, record, docker: w.docker, processes: w.processes });
       const done = await carryOut(plan, { docker: w.docker, processes: w.processes, clock: w, say, deleteFolder: false });
       for (const l of done.left) say(`left: ${l}`);
     } catch (cleanupError) {

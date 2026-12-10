@@ -234,6 +234,7 @@ async function upWith(o = {}, extra = []) {
   const w = world(o);
   const dir = o.dir || freshRunDir();
   const argv = ['up', '--admin', ADMIN.npub, '--run-dir', dir, ...extra];
+  if (o.beforeMain) o.beforeMain(w, dir);
   const code = await script().main(argv, w);
   const runJson = path.join(dir, 'run.json');
   const record = fs.existsSync(runJson) ? JSON.parse(read(runJson)) : null;
@@ -892,6 +893,35 @@ test('RU3: an interrupt between two steps cleans up the same way', async () => {
   assert(fs.existsSync(path.join(r.dir, 'run.json')), 'the folder stays');
   const r2 = await upWith({ interruptWhen: (w) => w.spawned.length === 1 });
   assert(r2.code === 1 && Object.values(r2.w.procs).every((p) => !p.alive) && show(leftBy(r2).removed) === show(leftBy(r2).started), 'after the spawn: the server stopped, both removed');
+});
+
+test('RU4: a failed up cleans up from its own record: another run\'s run.json, containers and server put in its folder are not touched', async () => {
+  const otherId = 'e'.repeat(32);
+  const otherContainer = `d${'1'.repeat(63)}`;
+  const otherPid = 65000;
+  let planted = false;
+  const r = await upWith({
+    docker: (args, w) => {
+      if (args[0] !== 'run' || !args.includes('tapestry-checkout-default-redis') || planted) return null;
+      // Between this up's first container and its second, its folder comes to hold another run's record and things.
+      planted = true;
+      const dir = JSON.parse(read(path.join(w.dirOfRun, 'run.json'))).runDir;
+      w.containers[otherContainer] = { name: 'tapestry-checkout-default-neo4j', label: otherId, running: true, removed: false };
+      w.procs[otherPid] = { alive: true, command: `${process.execPath} ${CONTROL_PANEL} --run-id=${otherId}` };
+      fs.writeFileSync(path.join(dir, 'run.json'), JSON.stringify({
+        runId: otherId, name: 'default', runDir: dir, checkout: ROOT, ports: { server: 17778, bolt: 17687, redis: 16379 },
+        containers: [{ role: 'neo4j', name: 'tapestry-checkout-default-neo4j', id: otherContainer }], server: { pid: otherPid, command: [] },
+        assistant: null, admins: [ADMIN.hex], owner: null,
+      }));
+      return { status: 1, stdout: '', stderr: 'docker: Error response from daemon: the stand-in refused' };
+    },
+    beforeMain: (w, dir) => { w.dirOfRun = dir; },
+  });
+  assert(planted && r.code === 1, `the second container fails and up exits 1; got ${r.code} ${show(r.w.stderrText)}`);
+  assert(!r.w.containers[otherContainer].removed, 'the other run\'s container is not removed');
+  assert(r.w.procs[otherPid].alive && !r.w.kills.some(([p]) => p === otherPid), `the other run's server gets no signal; got ${show(r.w.kills)}`);
+  const own = Object.keys(r.w.containers).filter((id) => id !== otherContainer);
+  assert(own.length === 1 && r.w.containers[own[0]].removed, 'the container this up started is removed');
 });
 
 // ── AC11: down ─────────────────────────────────────────────────────────────────────────────────────────────────────
