@@ -5,12 +5,16 @@
  * POST /api/firmware/install once per case. A child of its own, so the stand-ins it puts in require.cache never reach
  * another suite.
  *
- * stdin: { cases: [{ trust, body?, noBody?, headers?, markEnv? }] }
+ * stdin: { cases: [{ trust, body?, noBody?, headers?, markEnv?, install? }] }
  *   trust    the value of TAPESTRY_LOCAL_TRUST for the call; null deletes it
  *   noBody   the request has no `body` at all
  *   markEnv  for the call alone, every other variable of the environment holds a marker value
+ *   install  what the stand-in handleFirmwareInstall does: 'return' (the default) gives a marker, 'throw' throws a
+ *            marked error, 'reject' returns a promise that rejects with one
  * stdout: one line `@@RESULT@@<json>` with { registered, isRouteExport, results }, where each result is
- *   { status, json, writes, returnedMarker, installCalls, sameArgs, bridgeCalls, appHandleCalls, threw }.
+ *   { status, json, writes, returnedMarker, returnedWhatItGave, installCalls, sameArgs, bridgeCalls, appHandleCalls,
+ *     threw, threwWhatItGave, rejected, consoleCalls }. The route's return value is taken as it comes, not awaited; a
+ *   promise it returns is awaited apart. consoleCalls counts calls of console's log, warn, error and info in the call.
  *
  * The stand-ins: src/firmware/install.js (records each call of handleFirmwareInstall and createInternalBridge, and
  * returns a marker; the real file never runs), and those test/helpers/saveSchemaChild.js uses for the driver, the
@@ -45,12 +49,26 @@ async function main() {
   for await (const chunk of process.stdin) input += chunk;
   const scenario = JSON.parse(input);
 
-  // Console output from the code under test goes nowhere, so stdout carries only the result line.
-  for (const level of ['log', 'warn', 'error', 'info']) console[level] = () => {};
+  // Console output from the code under test goes nowhere, so stdout carries only the result line. Each call is
+  // counted, so a case can tell whether the route logged.
+  let consoleCalls = 0;
+  for (const level of ['log', 'warn', 'error', 'info']) console[level] = () => { consoleCalls++; };
 
-  const record = { install: [], bridge: [] };
+  const record = { install: [], bridge: [], gave: undefined, mode: 'return' };
+  const handleFirmwareInstall = (...args) => {
+    record.install.push(args);
+    if (record.mode === 'throw') { record.gave = new Error('MARKED-INSTALL-THROW'); throw record.gave; }
+    if (record.mode === 'reject') {
+      const p = Promise.reject(new Error('MARKED-INSTALL-REJECT'));
+      p.catch(() => {}); // handled here as well, so a route that drops it can't end the process
+      record.gave = p;
+      return p;
+    }
+    record.gave = MARKER;
+    return MARKER;
+  };
   stubModule(require.resolve(path.join(ROOT, 'src/firmware/install')), {
-    handleFirmwareInstall: (...args) => { record.install.push(args); return MARKER; },
+    handleFirmwareInstall,
     createInternalBridge: (...args) => { record.bridge.push(args); return {}; },
     install: async () => { throw new Error('the stand-in install.js runs no install'); },
     pass1_bootstrap: async () => { throw new Error('the stand-in install.js runs no pass'); },
@@ -100,6 +118,8 @@ async function main() {
   for (const c of scenario.cases || []) {
     record.install.length = 0;
     record.bridge.length = 0;
+    record.gave = undefined;
+    record.mode = c.install || 'return';
     const writes = [];
     let appHandleCalls = 0;
     const res = {
@@ -123,23 +143,34 @@ async function main() {
     const saved = { ...process.env };
     if (c.markEnv) for (const k of Object.keys(process.env)) process.env[k] = `MARKER-ENV-${k}`;
     if (c.trust === null) delete process.env[TRUST]; else process.env[TRUST] = c.trust;
+    consoleCalls = 0;
     let returned;
-    let threw = null;
-    try { returned = await handler(req, res); } catch (err) { threw = String(err && err.message); }
+    let threwErr = null;
+    let rejectedErr = null;
+    try { returned = handler(req, res); } catch (err) { threwErr = err || new Error(String(err)); }
+    if (returned && typeof returned.then === 'function') {
+      try { await returned; } catch (err) { rejectedErr = err || new Error(String(err)); }
+    }
+    const logged = consoleCalls;
     for (const k of Object.keys(process.env)) delete process.env[k];
     Object.assign(process.env, saved);
 
     const calls = record.install.map((args) => args);
+    const gave = record.gave;
     results.push({
       status: res.statusCode,
       json: res.body,
       writes: writes.concat(res.statusCode !== null ? [['status', res.statusCode]] : [], res.body !== null ? [['json', res.body]] : []),
       returnedMarker: returned === MARKER,
+      returnedWhatItGave: gave !== undefined && returned === gave,
       installCalls: calls.length,
       sameArgs: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req && calls[0][1] === res,
       bridgeCalls: record.bridge.length,
       appHandleCalls,
-      threw,
+      threw: threwErr ? String(threwErr.message) : null,
+      threwWhatItGave: threwErr !== null && threwErr === gave,
+      rejected: rejectedErr ? String(rejectedErr.message) : null,
+      consoleCalls: logged,
     });
   }
 

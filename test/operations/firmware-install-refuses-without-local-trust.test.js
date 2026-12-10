@@ -87,8 +87,29 @@ async function quietly(fn) {
 
 const MARKER = Object.freeze({ marker: 'the stand-in install handler' });
 const record = { install: [], bridge: [] };
+/**
+ * What the stand-in handleFirmwareInstall does on its next call: 'return' gives MARKER, 'throw' throws a marked error,
+ * 'reject' returns a promise that rejects with one. record.gave holds the value it returned or threw.
+ */
+const standInMode = { mode: 'return' };
+function standInInstall(...args) {
+  record.install.push(args);
+  if (standInMode.mode === 'throw') {
+    const err = new Error('MARKED-INSTALL-THROW');
+    record.gave = err;
+    throw err;
+  }
+  if (standInMode.mode === 'reject') {
+    const p = Promise.reject(new Error('MARKED-INSTALL-REJECT'));
+    p.catch(() => {}); // handled here as well, so a route that drops it can't end the process
+    record.gave = p;
+    return p;
+  }
+  record.gave = MARKER;
+  return MARKER;
+}
 const STAND_IN = {
-  handleFirmwareInstall: (...args) => { record.install.push(args); return MARKER; },
+  handleFirmwareInstall: standInInstall,
   createInternalBridge: (...args) => { record.bridge.push(args); return {}; },
   install: async () => { throw new Error('the stand-in install.js runs no install'); },
   pass1_bootstrap: async () => { throw new Error('the stand-in install.js runs no pass'); },
@@ -109,10 +130,16 @@ function firmwareHandler() {
   return posted[0];
 }
 
-/** One call of a route handler, in this process, as the child makes it: what it answered and what it handed on. */
+/**
+ * One call of a route handler, in this process, as the child makes it: what it answered and what it handed on. The
+ * route's return value is taken as it comes, without await; a promise it returns is then awaited apart. c.install is
+ * the stand-in's mode for the call ('return', 'throw' or 'reject'). console's log, warn, error and info are counted.
+ */
 async function callHere(handler, c = {}) {
   record.install.length = 0;
   record.bridge.length = 0;
+  record.gave = undefined;
+  standInMode.mode = c.install || 'return';
   const writes = [];
   let appHandleCalls = 0;
   const res = {
@@ -135,22 +162,40 @@ async function callHere(handler, c = {}) {
   const saved = { ...process.env };
   if (c.markEnv) for (const k of Object.keys(process.env)) process.env[k] = `MARKER-ENV-${k}`;
   if (c.trust === null) delete process.env[TRUST]; else process.env[TRUST] = c.trust;
+  const levels = ['log', 'warn', 'error', 'info'];
+  const consoleSaved = levels.map((l) => console[l]);
+  let consoleCalls = 0;
+  for (const l of levels) console[l] = () => { consoleCalls++; };
   let returned;
-  let threw = null;
-  try { returned = await handler(req, res); } catch (err) { threw = String(err && err.message); }
-  for (const k of Object.keys(process.env)) delete process.env[k];
-  Object.assign(process.env, saved);
+  let threwErr = null;
+  let rejectedErr = null;
+  try {
+    try { returned = handler(req, res); } catch (err) { threwErr = err || new Error(String(err)); }
+    if (returned && typeof returned.then === 'function') {
+      try { await returned; } catch (err) { rejectedErr = err || new Error(String(err)); }
+    }
+  } finally {
+    levels.forEach((l, i) => { console[l] = consoleSaved[i]; });
+    for (const k of Object.keys(process.env)) delete process.env[k];
+    Object.assign(process.env, saved);
+    standInMode.mode = 'return';
+  }
   const calls = record.install.slice();
+  const gave = record.gave;
   return {
     status: res.statusCode,
     json: res.body,
     writes: writes.concat(res.statusCode !== null ? [['status', res.statusCode]] : [], res.body !== null ? [['json', res.body]] : []),
     returnedMarker: returned === MARKER,
+    returnedWhatItGave: gave !== undefined && returned === gave,
     installCalls: calls.length,
     sameArgs: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req && calls[0][1] === res,
     bridgeCalls: record.bridge.length,
     appHandleCalls,
-    threw,
+    threw: threwErr ? String(threwErr.message) : null,
+    threwWhatItGave: threwErr !== null && threwErr === gave,
+    rejected: rejectedErr ? String(rejectedErr.message) : null,
+    consoleCalls,
   };
 }
 
@@ -227,8 +272,30 @@ function handOnProblems(got) {
   if (got.threw) out.push(`threw ${got.threw}`);
   if (got.installCalls !== 1) out.push(`handleFirmwareInstall called once; got ${got.installCalls}`);
   else if (!got.sameArgs) out.push('handleFirmwareInstall was given the same request and response, and nothing else');
-  if (!got.returnedMarker) out.push('the route returned what handleFirmwareInstall returned');
+  if (!got.returnedMarker || !got.returnedWhatItGave) out.push('the route returned, as it came and not awaited, what handleFirmwareInstall returned');
   if (got.writes.length) out.push(`the route wrote nothing itself; got ${show(got.writes)}`);
+  if (got.consoleCalls) out.push(`the route logged nothing; console was called ${got.consoleCalls} times`);
+  return out;
+}
+
+/**
+ * Every way `got` differs from AC4's hand-on when the install fails: `how` is 'throw' (the stand-in throws a marked
+ * error) or 'reject' (it returns a promise that rejects with one). The route lets the failure through as it came: the
+ * same error thrown, or the same promise returned, which rejects; it answers nothing and logs nothing of its own.
+ */
+function failedHandOnProblems(got, how) {
+  const out = [];
+  if (got.installCalls !== 1) out.push(`handleFirmwareInstall called once; got ${got.installCalls}`);
+  else if (!got.sameArgs) out.push('handleFirmwareInstall was given the same request and response, and nothing else');
+  if (how === 'throw') {
+    if (got.threw !== 'MARKED-INSTALL-THROW' || !got.threwWhatItGave) out.push(`the route threw the stand-in's own error, there and then; got threw ${show(got.threw)}, rejected ${show(got.rejected)}`);
+  } else {
+    if (got.threw) out.push(`the route threw nothing itself; threw ${show(got.threw)}`);
+    if (!got.returnedWhatItGave) out.push('the route returned, not awaited, the very promise handleFirmwareInstall returned');
+    if (got.rejected !== 'MARKED-INSTALL-REJECT') out.push(`that promise rejects with the stand-in's error; got ${show(got.rejected)}`);
+  }
+  if (got.writes.length) out.push(`the route wrote nothing itself; got ${show(got.writes)}`);
+  if (got.consoleCalls) out.push(`the route logged nothing; console was called ${got.consoleCalls} times`);
   return out;
 }
 
@@ -303,17 +370,21 @@ function codeLines(abs) {
   return read(abs).split(NL).filter((l) => { const t = l.trim(); return t && !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*'); });
 }
 
-test('FR5: neither registration file passes handleFirmwareInstall to app.post, and nothing under src/api but installRoute.js names it', () => {
+const JS = /\.(c|m)?js$/;
+
+test('FR5: neither registration file passes handleFirmwareInstall to app.post, and under src/ and bin/ only install.js and installRoute.js name it', () => {
   for (const f of [FW_API, NORMALIZE]) {
     const src = read(f);
     assert(!/app\.post\(\s*['"`]\/api\/firmware\/install['"`]\s*,\s*handleFirmwareInstall\s*\)/.test(src), `${rel(f)} passes handleFirmwareInstall to app.post`);
     assert(/app\.post\(\s*['"`]\/api\/firmware\/install['"`]\s*,\s*firmwareInstallRoute\s*\)/.test(src), `${rel(f)} registers POST ${PATH} with firmwareInstallRoute`);
   }
-  const naming = filesUnder(path.join(ROOT, 'src/api'))
-    .filter((f) => f.endsWith('.js') && f !== ROUTE_FILE)
-    .filter((f) => codeLines(f).some((l) => l.includes('handleFirmwareInstall')))
-    .map(rel);
-  assert(naming.length === 0, `only installRoute.js names handleFirmwareInstall under src/api; so do ${show(naming)}`);
+  // A registration anywhere the server loads code from, the entrypoint in bin/ included, which Express would reach
+  // before src/api's, would put the unguarded handler back.
+  const naming = ['src', 'bin'].flatMap((d) => filesUnder(path.join(ROOT, d)))
+    .filter((f) => (JS.test(f) ? codeLines(f).some((l) => l.includes('handleFirmwareInstall')) : read(f).includes('handleFirmwareInstall')))
+    .map(rel)
+    .sort();
+  assert(show(naming) === show([rel(ROUTE_FILE), rel(INSTALL)].sort()), `under src/ and bin/ only src/firmware/install.js and src/api/firmware/installRoute.js name handleFirmwareInstall; got ${show(naming)}`);
 });
 
 // ── AC4 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -321,15 +392,25 @@ test('FR5: neither registration file passes handleFirmwareInstall to app.post, a
 const ON_VALUES = [null, '', 'on', 'OFF', 'Off', 'false', '0', 'off '];
 const label = (v) => (v === null ? 'unset' : show(v));
 
-test('FR6: with the setting unset and every value but `off`, each registration hands the same request and response to handleFirmwareInstall once, returns what it returns and writes nothing', async () => {
+const FAILURES = ['throw', 'reject'];
+
+test('FR6: with the setting unset and every value but `off`, each registration hands the same request and response to handleFirmwareInstall once, returns what it returns, writes and logs nothing; an install that throws or rejects comes through as it was', async () => {
   routeModule();
-  const cases = ON_VALUES.map((trust) => ({ trust, body: { versionId: 'v0.0.1' } }));
+  const cases = ON_VALUES.map((trust) => ({ trust, body: { versionId: 'v0.0.1' } }))
+    .concat(FAILURES.map((install) => ({ trust: null, install, body: { versionId: 'v0.0.1' } })));
   const { firmware, normalize } = await bothAnswer(cases);
   const wrong = [];
   ON_VALUES.forEach((v, i) => {
     for (const [name, got] of [['firmware', firmware[i]], ['normalize', normalize[i]]]) {
       const p = handOnProblems(got);
       if (p.length) wrong.push(`${name} / ${label(v)}: ${p.join('; ')}`);
+    }
+  });
+  FAILURES.forEach((how, j) => {
+    const i = ON_VALUES.length + j;
+    for (const [name, got] of [['firmware', firmware[i]], ['normalize', normalize[i]]]) {
+      const p = failedHandOnProblems(got, how);
+      if (p.length) wrong.push(`${name} / unset, the install ${how === 'throw' ? 'throws' : 'rejects'}: ${p.join('; ')}`);
     }
   });
   assert(wrong.length === 0, wrong.join(`${NL}        `));
@@ -477,24 +558,40 @@ test('FR13: the route table gives POST /api/firmware/install to the owner\'s sid
 
 // ── AC6 and AC7 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('FR14: src/api/openapi.yaml lists 200, 401, 403 and 409 for POST /api/firmware/install; the 409 names local-trust-off and TAPESTRY_LOCAL_TRUST', () => {
+test('FR14: src/api/openapi.yaml lists 200, 401, 403 and 409 for POST /api/firmware/install; the 409 gives its code, the setting, who gets it and lifecycle seed-firmware; the operation says when it is given', () => {
   const doc = yaml.load(read(OPENAPI));
   const op = doc && doc.paths && doc.paths[PATH] && doc.paths[PATH].post;
   assert(op && op.responses, `the description has POST ${PATH} with its responses`);
   const codes = Object.keys(op.responses).map(String).sort();
   for (const c of ['200', '401', '403', '409']) assert(codes.includes(c), `it lists ${c}; lists ${show(codes)}`);
-  const d = String(op.responses['409'].description || '');
-  assert(d.includes('local-trust-off') && d.includes(TRUST), `the 409 names local-trust-off and ${TRUST}; got ${show(d)}`);
+  const r = op.responses['409'];
+  const d = String(r.description || '');
+  for (const words of ['local-trust-off', `${TRUST}=off`, 'Given to the owner or an admin, for every body, a dry run included.', 'lifecycle seed-firmware']) {
+    assert(d.includes(words), `the 409's description holds ${show(words)}; got ${show(d)}`);
+  }
+  const schema = r.content && r.content['application/json'] && r.content['application/json'].schema;
+  const props = (schema && schema.properties) || {};
+  assert(show(Object.keys(props).sort()) === show(['code', 'error', 'success']), `the 409's body has success, code and error; got ${show(Object.keys(props))}`);
+  assert(props.code.example === 'local-trust-off', `the 409's code example is local-trust-off; got ${show(props.code.example)}`);
+  assert(props.success.example === false, `the 409's success example is false; got ${show(props.success.example)}`);
+  const od = String(op.description || '');
+  for (const words of [`${TRUST}=off the owner and an admin are answered 409`, 'nothing is installed', 'lifecycle seed-firmware']) {
+    assert(od.includes(words), `the operation's description holds ${show(words)}; got ${show(od)}`);
+  }
 });
 
-test('FR15: the TAPESTRY_LOCAL_TRUST row of CONFIGURATION.md and the install\'s line of DEVELOPMENT.md say it refuses and point to lifecycle seed-firmware', () => {
+test('FR15: the TAPESTRY_LOCAL_TRUST row of CONFIGURATION.md says the route refuses the owner or an admin with a 409, the install\'s line of DEVELOPMENT.md that it refuses with a 409, and each points to lifecycle seed-firmware', () => {
   const row = read(CONFIG_DOC).split(NL).find((l) => l.startsWith(`| \`${TRUST}\``));
   const line = read(DEV_DOC).split(NL).find((l) => l.includes(`POST ${PATH}`));
-  for (const [name, text] of [['CONFIGURATION.md', row], ['DEVELOPMENT.md', line]]) {
+  for (const [name, text, says] of [
+    ['CONFIGURATION.md', row, `With \`off\`, \`POST ${PATH}\` refuses the owner or an admin with a 409`],
+    ['DEVELOPMENT.md', line, 'with local trust off refuses with a 409 and installs nothing'],
+  ]) {
     assert(text, `${name} has the line`);
-    assert(/409|refuses/.test(text), `${name}: 409 or refuses; got ${show(text)}`);
+    assert(text.includes(says), `${name}: says ${show(says)}; got ${show(text)}`);
     assert(text.includes('lifecycle seed-firmware'), `${name}: names lifecycle seed-firmware; got ${show(text)}`);
     assert(!text.includes('answers success'), `${name}: never says the route answers success; got ${show(text)}`);
+    assert(!/\b(?!409\b)[45]\d\d\b/.test(text), `${name}: names no status but 409; got ${show(text)}`);
   }
 });
 
