@@ -425,3 +425,121 @@ The three non-blocking findings are one guard gap that has been there since roun
 ## On PASS (same commit)
 - [ ] Story `**Status:**` flipped to `Done`: left to the main session, at the coordinator's instruction.
 - [x] Completion detection: reported in the chat, not here.
+
+---
+
+## Round 4
+
+**Date:** 2026-12-10
+**Diff:** `git diff ebae88f3b..HEAD` (HEAD `9caec7b40`). Round 3's commit, amended by the main session to flip the story's Status, is `ebae88f3b`. Compared with my own `d8837045a`, the amend changes only `**Status:** Approved` → `Done`.
+
+Four commits since:
+- `99028ded0`, ADR 0004 Amendment 3. The owner ratifies Amendments 1 to 3 at this gate;
+- `2ac452c8f`, the guard: SC3's order pin, and SC4's `HANDED` set;
+- `768b2349e` and `9caec7b40`, the records.
+
+### Quality gates (run by reviewer, not trusted)
+
+The same wrapper as before.
+
+- [x] **The scoped gate** on HEAD, with the same 157 suites:
+  `20261210T171557Z-54451-b0f1 [dn6-review4] started 2026-12-10T17:15:57.606Z on 9caec7b4 — PASS, exit 0, 2344 passed, 0 failed, 20 skipped, 157/157 suites`
+  - `describe-node` passed 18 of 18, and `describe-node-store-check` 4 of 4.
+  - The Implementer's cited record reads back the same: `20261210T171051Z-86170-4fe1 [dn6-r3-fixes] … on 768b2349 — PASS, exit 0, 2344 passed, 0 failed, 20 skipped, 157/157 suites`.
+- [x] **The guard at HEAD:** 4 of 4.
+- [x] **describe-node with the real home folder:** 18 of 18. `lstat` snapshots of `~/.tapestry/lmdb`, before this round and after the suite and the gate, are the same as round 1's first.
+- [x] **No `run-e.sh` runs this round.** No code under test changed since round 3: `git diff 948a51853..HEAD -- test/helpers test/operations/graph/describe-node.test.js src` is empty, and the suite is byte-identical to my round-3 copy. Round 3's `review3` runs stand.
+- [x] **The story's rewritten probe line, reproduced:** real stores at `a.mdb`, `b.db`, `c.lmdb` and a folder store `noext`. `strayStores` names all four.
+- [x] **My own mutants and placements** (below), on a scratch copy of HEAD's tree, never the worktree.
+- [x] **`bash scripts/harness-lint.sh`** at `9caec7b40`: `harness-lint: clean (0 violations)`.
+- [ ] **The whole registry** is not run here. CI's stack-free job runs it on the pull request.
+
+### The carve-out
+
+- `2ac452c8f` is the only commit that touches the guard suite.
+- No code changes this round. The guard's new pins were checked by mutation, which the test plan's "Review round 3" says, and which I redid with my own mutants.
+
+### Does the order pin hold up against my own placements of DN18's call?
+
+The pin (`describe-node-store-check.test.js:188–190`) requires DN18's first `await assertNoStrayStores(file` to come after the last `runOn(file` in its body.
+
+| Placement of DN18's call | Guard |
+|---|---|
+| P1, just above its `runOn` (round 3's M6) | **SC3 fails**: "DN18 checks for stray stores after its own run, runOn(file, …), not before it" |
+| P2, the first line of DN18's body | **SC3 fails** |
+| P3, right after its `copyOf` | **SC3 fails** |
+| P4, once above its `runOn` and once after | **SC3 fails**. That's strict, but right: the first check proves nothing |
+| P5, right after its `runOn` (a valid placement) | 4 of 4 |
+| P6, after its `runOn`, inside `if (false) { … }` | 4 of 4, not caught |
+| P7, the run wrapped in an arrow defined above the call, then called below it | 4 of 4, not caught |
+
+- **It holds for every plain placement.** Any placement above the run fails, and the valid one passes.
+- **P6 and P7 get past it** because they need code written to hide the order from a text scan. That's the source-scan limit already in Consequences' Debt, and I don't count it as a finding.
+- **The wording matches the pin.** Amendment 3.1, the test plan and the story all describe the order by text ("after the last `runOn(file`"), and claim no more.
+
+### Is SC4's error pass-through sound?
+
+SC4 (`describe-node-store-check.test.js:212–233`) turns any `ReferenceError` from the built function into its own error, marked `sc4`, which `outcome` throws on rather than returning as a message. My mutants:
+
+| Mutant | Guard |
+|---|---|
+| M1, M2, M3, M4, M7: each empties or reorders the check | **SC4 fails**, each with round 3's message |
+| M5, M8: DN13 passes a fresh folder, or drops `await` | **SC3 fails** |
+| M9, a valid edit using `show(stray)` | **SC4 fails**: "assertNoStrayStores used a name SC4 doesn't hand it (show is not defined). SC4 hands it only S, assert, path, fs, seed: if describe-node's suite defines that name, add it to SC4's HANDED (Amendment 3.2)" |
+| X3, `show` used only on the failure path | **SC4 fails** with the same message, from the case where the run's folder holds a store |
+| X2, a `TypeError` (`S.strayStore`) | **SC4 fails**: "with only the stores each folder was given, it resolves; it rejected: \"S.strayStore is not a function\"". It isn't relabelled |
+| X1, a temporal-dead-zone `ReferenceError` (`runDir` read before its `const`) | **SC4 fails**: "…used a name SC4 doesn't hand it (Cannot access 'runDir' before initialization)…" (Non-blocking R4-N2) |
+
+**Why it's sound:**
+- The function's only expected rejections are `assert`'s plain `Error`s. A `ReferenceError` is never a correct answer in any of SC4's five cases.
+- Before Amendment 3, such an error came back as a message that matched none of the cases' expected starts, so SC4 failed. Now it is thrown, so SC4 still fails.
+- So the pass-through changes only the message, never which mutants are caught. It can't let a mutant through.
+- `instanceof ReferenceError` holds, since `new Function` builds in the same realm.
+- `Object.keys(HANDED)` and `Object.values(HANDED)` come out in the same order.
+
+### Round 3's findings, checked
+
+| Round 3 | What landed | Now |
+|---|---|---|
+| **R3-N1,** DN18's check placement | SC3's order pin (Amendment 3.1) | **Resolved** (P1 to P5 above) |
+| **R3-N2,** SC4's names an unrecorded coupling | `HANDED` and its message (Amendment 3.2). Consequences' Debt line records it (`0004-…md:127`) | **Resolved** (M9 and X3 above). R4-N2 is a narrower point about the message |
+| **R3-N3,** the probe line listed three of four | The story's line now names what each probe opened (story `:142`). It reproduces | **Resolved** |
+
+**Records checked true:**
+- Amendment 3, items 1 to 3;
+- the story's "Review round 3's findings";
+- the test plan's "Review round 3" table, whose M6 and M9 messages match mine word for word;
+- the AC1/AC2 rows for SC3 and SC4;
+- the gate record.
+
+**For the owner's ratification:** I found nothing false in Amendments 1 to 3.
+
+### Findings (round 4)
+
+#### Blocking
+None.
+
+#### Non-blocking
+
+1. **R4-N1 — The story's "Linked artifacts" heading is now below its own links,** at the end of the file, which doesn't end in a newline (story `:174–178`).
+   - `768b2349e` replaced the heading with "### Review round 3's findings", added that section's text, and put `## Linked artifacts` back after the four links instead of before them. `9caec7b40` left it there.
+   - So the ADR, test plan, review and ledger links read as part of round 3's Evidence, and the last heading in the story is empty.
+   - Nothing reads that section: no script or test under `scripts/` or `test/` names it, and harness-lint is clean. No information is lost.
+   - Ask: move `## Linked artifacts` back above the four links, and end the file with a newline.
+2. **R4-N2 — SC4 calls every `ReferenceError` a missing name** (`describe-node-store-check.test.js:216`).
+   - A temporal-dead-zone error in the function itself, a real fault rather than a name SC4 lacks, gets the "add it to SC4's HANDED" message (X1).
+   - SC4 still fails, the original text is kept in parentheses, and the advice is conditional ("if describe-node's suite defines that name"). So nothing is hidden, and DN13 and DN18 would fail the same way in the real suite.
+   - Optional: relabel only when the message ends `is not defined`, and pass every other error through.
+
+#### Harness friction
+1. None.
+
+### Verdict (round 4)
+**PASS**
+
+All three round-3 findings are resolved:
+- the order pin fails every plain placement of DN18's check above its run, and passes the valid one;
+- SC4's pass-through changes only its message and can't let a mutant through;
+- the probe line is complete and reproduces.
+
+No code under test changed. The gate passes, the real store is untouched, and Amendments 1 to 3 hold as written. The two non-blocking findings are a misplaced heading in the story and a message that fits most `ReferenceError`s but not all.
