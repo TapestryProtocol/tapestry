@@ -13,7 +13,7 @@
 4. **Where a section is kept.** `M.keptIn(facts)` reads the node's own facts and nothing of a concept (`_memberships.js:241`): another author's node, a firmware element file and a firmware concept's header are `beside`, and every other node is `json-tag`. A node has one JSON and one `tapestryOwnSections`, and every concept's section sits in the same one. So `keptIn` can't differ by concept.
 5. **What rule 7 and rule 10 read in a call.** `element-fits-schema` makes one judge a call (`element-fits-schema.js:63`), which reads and compiles each concept's schema once in that call (`_schemas.js:284`). `enumerated-value-allowed` reads each concept's enumerated fields once a call (`enumerated-value-allowed.js:38`), then judges every reference in one `UNWIND`. Neither keeps anything between calls, so a walk of many chunks reads a concept's schema once for each chunk that holds one of its nodes.
 6. **Firmware's own nodes.** `graph describe-node` marks a node `firmware` when `K.isFirmware(uuid) || K.isFirmwareNode(uuid)` (`describe-node.js:323`). `isFirmware` is true for a firmware concept's header (`_concepts.js:94`). `isFirmwareNode` is true for every node the active firmware's install leaves under this instance's assistant: headers, core nodes, elements and sets (`_concepts.js:110`, `_concepts.js:130`). With no assistant key, or a firmware folder that can't be read, its set is empty and `problems` says why.
-7. **Firmware's misfits.** A check of a fresh install of firmware 1.0.0 found 247 of firmware's installed elements failing their concepts' schemas: `graph` 132, `validation tool` 44, `core nodes graph` 44, `relationship` 22, `concept graph` 3, `json schema` 2. They aren't diagnosed yet, and this read will show them until they are.
+7. **Firmware's misfits.** A check of a fresh install of firmware 1.0.0 found 247 pairs of a firmware element and a concept whose schema it fails: `graph` 132, `validation tool` 44, `core nodes graph` 44, `relationship` 22, `concept graph` 3, `json schema` 2. This read counts nodes, and on a fresh install it finds 51 of firmware's own nodes failing a concept, in 51 pairs, and 22 with no JSON (Measured). They aren't diagnosed yet, and this read will show them until they are.
 8. **The largest hosted instance.** Read on 2026-12-10 through an instance's public read-only query API: 117,318 nodes and 135,936 links; 1,115 concept headers; 6,160 distinct nodes reached through class threads; 10,153 pairs of a concept and a node it reaches. The next two instances hold 68,103 and 29,356 nodes. About one node in nineteen is reached by a class thread, and a reached node has 1.65 concepts on average.
 9. **Keys and the index.** A tapestryKey is a random UUID, so tapestryKey order scatters a concept's nodes across the walk. The uniqueness rule `tapestry_key` on `TapestryNode.tapestryKey` gives Neo4j an index it can read in key order.
 10. **What the existing suite pins.** `test/operations/graph/list-misfits.test.js` holds the declared result's `required` list to today's ten keys and an element's `required` list to today's nine, and an element's `outcome` enum to today's three values (LM22, `list-misfits.test.js:758`, `:764`, `:769`), and each named-concept answer to those keys and no others (`:434`, `:442`). It also holds that `concept` is required (`:709`), that a call with no concept is refused `missing-input` (`:618`), the summary (`:732`), and a task id in the description and /docs (`:724`, `:746`).
@@ -63,7 +63,7 @@
 
 ```
 MATCH (e:TapestryNode)
-WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND ($after IS NULL OR e.tapestryKey > $after)
+WHERE e.tapestryKey > $after AND e.tapestryKey <> '{}'
   AND NOT e:GraphChange
   AND EXISTS { MATCH (e)<-[:TERM]-()<-[:PROP*0..]-(:Superset)<-[:INIT]-(h) WHERE h:ConceptHeader OR h:ListHeader }
 <R.trust('e')>
@@ -73,13 +73,26 @@ ORDER BY tapestryKey
 LIMIT <size>
 ```
 
-WG0, the count across the whole graph, is the same match with no `$after`, answering `count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept`, as `countOf` does for one concept (`_walk.js:47`). Both statements live in `_walk.js` beside `walkOf`, as `reachedPageOf(T, limit)` and `reachedCountOf(T)`, so every text of the class-thread walk stays in one module. The limit is a checked whole number written into the text, as `pageOf` writes it.
+`$after` is `''` for the first chunk, never null: every key is a UUID, so none is `''`, and the range alone lets Neo4j seek the key index (Measured).
 
-Whether Neo4j plans WG1 as an ordered index read that stops at the limit is checked with `PROFILE` in the measurement (Decision 4). If it sorts instead, the builder records the plan and the cost in Measured before changing the statement.
+WG0, the count across the whole graph, walks down from the headers to the same nodes, each once:
 
-**The fakes need nothing new.** WG0, WG1 and WG2 (Decision 5) were run as written above on `graphFake.js` over `test/helpers/misfitsGraph.js`'s seed while this ADR was drafted, and each answered. `conceptsOf` already runs there. Test helpers may gain seeds; `pathCypherFake.js` needs no new clause.
+```
+MATCH (h)-[:INIT]->(:Superset)-[:PROP*0..]->()-[:TERM]->(e:TapestryNode)
+WHERE (h:ConceptHeader OR h:ListHeader)
+  AND e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}' AND NOT e:GraphChange
+WITH DISTINCT e
+<R.trust('e')>
+RETURN count(e) AS seen, count(CASE WHEN counts THEN 1 END) AS kept
+```
 
-**The bounds.** `WALK`, required from `rules/_rules.js` as today: 500 nodes a read, 20,000 nodes and 20 seconds a call, the last two looked at between reads. The bounds count nodes walked, whether or not any concept of theirs can be judged against. A node with many concepts costs more than one of the 20,000; the time bound is what holds such a graph.
+It answers as `countOf` does for one concept (`_walk.js:47`). Both statements live in `_walk.js` beside `walkOf`, as `reachedPageOf(T, limit)` and `reachedCountOf(T)`, so every text of the class-thread walk stays in one module. The limit is a checked whole number written into the text, as `pageOf` writes it.
+
+Whether Neo4j plans WG1 as an ordered index read that stops at the limit was checked with `PROFILE` in the measurement (Decision 4). As first written, with `($after IS NULL OR e.tapestryKey > $after)`, it scanned every node and sorted, and WG0, then the same match with no `$after`, scanned every node too; the plans and costs are in Measured. The two statements above are what replaced them.
+
+**The fakes need nothing new.** WG0, WG1 and WG2 (Decision 5) were run as first written on `graphFake.js` over `test/helpers/misfitsGraph.js`'s seed while this ADR was drafted, and each answered; the forms above answer there too. `conceptsOf` already runs there. Test helpers may gain seeds; `pathCypherFake.js` needs no new clause.
+
+**The bounds.** `WALK`, required from `rules/_rules.js` as today: 500 nodes a read, 20,000 nodes and 20 seconds a call, the last two looked at between reads. The bounds are looked at between reads, so a call can run past 20 seconds by up to one chunk's work, about 2 seconds a chunk on a graph where every header has a schema (Measured). The bounds count nodes walked, whether or not any concept of theirs can be judged against. A node with many concepts costs more than one of the 20,000; the time bound is what holds such a graph.
 
 **The cursor.** `R.encodeCursor('graph list-misfits', scope, position)`:
 
@@ -94,26 +107,26 @@ Whether Neo4j plans WG1 as an ordered index read that stops at the limit is chec
 
 **How they are reported.** The options:
 
-- **A. One list, each node flagged.** With 247 firmware misfits on a fresh install and a page of 50, the first pages are mostly firmware's, and one set of counts mixes both.
+- **A. One list, each node flagged.** With firmware's 51 misfits and 22 no-json nodes on a fresh install and a page of 50, the first pages are mostly firmware's, and one set of counts mixes both.
 - **B. An input that picks whose nodes to walk.** Two walks and two cursors to see both, and the spec asks for one call.
 - **C. Two lists and two sets of counts in one answer, from one walk and one cursor.** `limit` is the size of each list. The walk stops `page-full` when the next node it names has no room in its own list.
 - **D. C, and firmware's list never stops the walk.** Once firmware's list is full, later firmware misfits are counted and not listed. A person's misfits arrive sooner, and some of firmware's are never listed by any page.
 
 **Chosen: C.** Every misfit of both kinds is listed once by following the cursors, and a firmware misfit never takes a place in the other list. The top-level `judged`, `misfits`, `notJudged` and `elements` hold the nodes that aren't firmware's own; `firmware` holds the same four for firmware's.
 
-**The cost of C.** A page holds up to twice `limit` nodes. A full firmware list ends a call while the other list has room, so on a fresh install a pass at `limit` 50 takes at least five calls, and at `limit` 200 at least two (Decision 4). Open question 1 keeps an input for an agent that wants firmware's nodes counted and unlisted.
+**The cost of C.** A page holds up to twice `limit` nodes. A full firmware list ends a call while the other list has room, so on a fresh install, where firmware's list holds 73 nodes, a pass at `limit` 50 takes at least two calls, and at `limit` 200 one (Decision 4, Measured). Open question 1 keeps an input for an agent that wants firmware's nodes counted and unlisted.
 
 **When firmware's nodes can't be told apart.** `K.firmwareNodeAddresses().problems` is non-empty with no assistant key or an unreadable firmware folder. `isFirmwareNode` is then false for every node, and firmware's elements would sit unmarked in the other list. `firmware.problem` gives the first of those problems, and null otherwise.
 
 ### Decision 4. Its time on the largest hosted instance
 
-**The cost model.** Before the walk a call resolves the point of view and runs WG0 and WG2. WG0 tests every keyed node once, 117,318 on the largest hosted instance.
+**The cost model.** Before the walk a call resolves the point of view and runs WG0 and WG2. WG0 walks down every header's thread, once for each pair, and takes each node once.
 
 Each chunk of up to 500 walked nodes then costs:
 
 | Step | Reads | Other work |
 |---|---|---|
-| WG1 | 1 | passes about 19 nodes for each one it keeps, on the largest instance's shape |
+| WG1 | 1 | seeks `tapestry_key` from `$after` and stops at the limit, passing about 16 nodes for each one it keeps on the largest instance's shape (Measured) |
 | `conceptsOf` | 1 | one walk up from each node |
 | Sorting concepts (Decision 1) | 1 for each concept not yet met in this call | no compile for a concept with no schema node |
 | `judgePairs`: the nodes' JSON | 1 | an LMDB get for each offloaded JSON |
@@ -122,7 +135,7 @@ Each chunk of up to 500 walked nodes then costs:
 
 **On the largest hosted instance.** 6,160 reached nodes are 13 chunks, under the 20,000-node bound, so no call stops at `item-limit`. A pass with no stop for a full page makes about 13 × 5 reads for the walk, at most 1,115 reads to sort concepts, and, for rules 7 and 10, at most two reads and one compile for each usable pair. Because keys scatter a concept's nodes (Context 9), a chunk of 500 nodes can hold several hundred distinct concepts, so the worst case is every pair: 20,306 small reads and 10,153 compiles in a pass, when every header has a usable schema. Where most headers are imported lists with no schema node, the pass is the walk, the sorting and little else. Which of the two the 20-second bound cuts into calls is what the measurement answers.
 
-**How many calls at the default limit.** With P misfits among the other nodes and F among firmware's, and `limit` 50, a pass takes at least the larger of ⌈P/50⌉ and ⌈F/50⌉ calls and at most their sum, plus one for each time the time bound stops it. With a fresh install's 247 firmware misfits and none of a person's, that is five calls, and two at `limit` 200. Each call that stops at a full page has judged its whole last chunk and names only part of it; the rest is judged again by the next call, so a pass of many small pages judges up to one chunk more for each call.
+**How many calls at the default limit.** With P misfits among the other nodes and F among firmware's, and `limit` 50, a pass takes at least the larger of ⌈P/50⌉ and ⌈F/50⌉ calls and at most their sum, plus one for each time the time bound stops it. With a fresh install's 73 firmware entries (51 misfits, 22 with no JSON) and none of a person's, that is two calls, and one at `limit` 200 (Measured). Each call that stops at a full page has judged its whole last chunk and names only part of it; the rest is judged again by the next call, so a pass of many small pages judges up to one chunk more for each call.
 
 **The builder measures it,** as ADRs 0053, 0066 and tapestry-explorer-read/0001 did:
 
@@ -203,7 +216,7 @@ The findings sit on the node, where an element's findings sit today, and each na
 ## Consequences
 
 - **One call finds what a link left behind.** After `graph link-set`, an agent needs no list of concepts: a call with no concept names each node that lacks a section, and says which concept.
-- **Firmware's 247 are in plain sight and out of the way.** They are counted on every pass, in their own block, until they are diagnosed.
+- **Firmware's own misfits are in plain sight and out of the way.** They are counted on every pass, in their own block, until they are diagnosed.
 - **A pass costs more calls than its misfits alone would.** A full firmware list ends a call. `limit` 200 is the fast way through a fresh install.
 - **A named concept is untouched.** Its code path, its answers and its refusals stay as they are. Four assertions of its suite change on purpose (Implementation notes).
 - **Schemas are read again for each chunk.** `judgePairs` makes its judge a call, so a concept's schema is read and compiled once for each chunk that holds one of its nodes, and once more by the walk's sorting. If Measured shows that this is the cost of a pass, the mend is for `judgePairs` to take a judge (open question 2). This story doesn't change it.
@@ -213,40 +226,40 @@ The findings sit on the node, where an element's findings sit today, and each na
 
 ## Measured
 
-On a throwaway `neo4j:5.26` container (Neo4j 5.26.35, the plain image; 2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), on 2026-12-10, through `callOperation` with the real `graph.read`. The setup's 26 constraints and indexes were applied, and the `tapestry-keys` migration's rule `tapestry_key` and index `tapestry_node_uuid` and the change entries' two indexes were made by hand, as ADR 0066 did. Firmware v1.0.0 was installed by `lifecycle seed-firmware` (23.3 s; 3,245 nodes, 3,714 links). The container was removed after.
+On a throwaway `neo4j:5.26` container (Neo4j 5.26.35, the plain image; 2 GB, heap 768 MB, page cache 384 MB, auth off, bolt on 127.0.0.1 only), on 2026-12-10, through `callOperation` with the real `graph.read`. The setup's 26 constraints and indexes were applied, and the `tapestry-keys` migration's rule `tapestry_key` and index `tapestry_node_uuid` and the change entries' two indexes were made by hand, as ADR 0066 did. Firmware v1.0.0 was installed by `lifecycle seed-firmware` (18 to 23 s; 3,245 nodes, 3,714 links). Each container was removed after.
 
 **The synthetic graph.** One concept, proto, was made with `graph create-concept`, and one element in it with `graph create-element`. Their header, superset, JSON schema node, element and tags were then copied by Cypher: 1,115 headers, each with a superset and the header's four tags; 6,160 elements, each with three tags, in one concept's superset, and 3,993 of them in a second concept's as well, so 10,153 pairs; keyed `NostrUser` nodes and `FOLLOWS` links to bring the graph to 117,318 nodes and 135,936 links. Each element's section lacks `description` for one concept in 23 and, for the second concept, one in 31. With the firmware's own and proto's, WG2 counts 1,157 headers, and WG0 counts 6,630 reached nodes in 11,372 pairs, all kept from the owner's point of view.
 
 - **Shape A:** one header in eleven has a schema, 144 of the 1,157 with the firmware's. Expected: 884 of the copied elements judged, 35 misfits.
 - **Shape B:** a schema node added to every other header, 1,013 more (119,344 nodes, 137,962 links); all 1,157 have one. Expected: 6,160 judged, 391 misfits.
 
-**WG1's plan.** WG1 does not read `tapestry_key` in order. Each chunk is a `SubtractionNodeByLabelsScan` of every `TapestryNode` that isn't a change entry (117,315 rows), the `EXISTS` test on each, the trust test on the 6,630 that pass, then `Top` sorts them to keep 500. A chunk of 500 took 120 to 150 ms warm and about 700,000 hits (701,931 for the first chunk, 691,983 from the middle of the keys), and a pass reads every node once a chunk, 14 times. The `$after IS NULL OR` in the statement is what costs the ordered read: the same statement with `e.tapestryKey > $after`, and `''` for the first chunk, planned as `NodeUniqueIndexSeekByRange` with `Limit`, passed 9,091 keys for 500 kept and took 55,529 hits. Decision 2 asks for this to be recorded before the statement changes, so it is unchanged.
+**WG1 as first written** did not read `tapestry_key` in order. Each chunk was a `SubtractionNodeByLabelsScan` of every `TapestryNode` that isn't a change entry (117,315 rows), the `EXISTS` test on each, the trust test on the 6,630 that pass, then `Top` sorting them to keep 500: about 700,000 hits and 120 to 150 ms a chunk, and every node passed once a chunk. `$after IS NULL OR e.tapestryKey > $after` was the cause. With `e.tapestryKey > $after` alone, and `''` for the first chunk (every key is a UUID, so none is `''`), the plan is a `NodeUniqueIndexSeekByRange` on `tapestry_key` with `Limit`, as Decision 2 chose: a chunk of 500 passes 7,994 keys, takes 51,145 to 56,769 hits and 20 to 36 ms warm. Decision 2's statement is now that one.
 
-**WG0 and WG2.** WG0 took 220 to 310 ms warm and 700,431 hits (708,535 in shape B), the same scan as WG1 with no sort. WG2 took 6 to 38 ms and 14,537 hits (16,563 in shape B).
+**WG0 as first written** ran the same scan with no sort: 700,431 hits (708,535 in shape B), 133 to 310 ms. Walking down from the headers, `WITH DISTINCT e`, counts the same 6,630 in 244,081 hits and 31 to 54 ms, and WG0 is now that form. WG2 takes 6 to 42 ms and 14,537 hits (16,563 in shape B).
 
-**Full passes**, warm, every read timed:
+**Full passes** with both statements as they now are, warm, every read timed:
 
 | Shape | `limit` | Calls | Stops | Slowest call | Pass | Reads |
 |---|---|---|---|---|---|---|
-| A | 50 | 2 | `page-full`, end | 5.1 s | 7.1 s | 4,120 |
-| A | 200 | 1 | end | 5.6 s | 5.6 s | 3,008 |
-| B | 50 | 9 | 8 `page-full`, end | 11.1 s | 67.6 s | 29,298 |
-| B | 200 | 3 | 2 `page-full`, end | 19.8 s | 38.8 s | 18,258 |
+| A | 50 | 2 | `page-full`, end | 3.5 s | 5.9 s | 4,190 |
+| A | 200 | 1 | end | 4.4 s | 4.4 s | 3,012 |
+| B | 50 | 9 | 8 `page-full`, end | 8.9 s | 51.4 s | 27,626 |
+| B | 200 | 3 | 2 `page-full`, end | 15.2 s | 31.4 s | 19,248 |
 
-Shape A's first call, cold, took 7.2 s. In shape A, judged was 894 and misfits 36; in shape B, 6,170 and 392. The ten more judged and the one more misfit are proto's and the firmware's nodes that aren't firmware's own (below). Every pass named every misfit put in, and one more, and gave the same totals at both limits.
+With the first statements, shape B's slowest call at `limit` 200 was 19.8 s and its pass 38.8 s; shape A's pass at `limit` 200 was 5.6 s. In shape A, judged was 894 and misfits 36; in shape B, 6,170 and 392. Every pass named every misfit put in, and one more, and gave the same totals at both limits. The ten more judged and the one more misfit are proto's and the firmware's nodes that aren't firmware's own (below).
 
-Where the reads go, in shape B at `limit` 200: 10,363 reads of one concept's header and schema (12.5 s in all, at most 11 ms each), 7,844 reads of one concept's enumerated properties for rule 10 (5.0 s), 17 WG1 chunks (2.3 s), 14 reads of the nodes' JSON and 14 of their concepts (0.4 s). The slowest call spent 10.4 s in reads and the rest of its 19.8 s in the process, most of it compiling and running schemas. In shape A the same reads were 2,051 and 912. The walk is a small part of a pass; the per-concept reads and compiles of `judgePairs`, once for each concept in each chunk, are most of it.
+Where the reads go, in shape B at `limit` 200: 10,863 reads of one concept's header and schema (9.1 s in all, at most 12 ms each), 8,331 reads of one concept's enumerated properties for rule 10 (4.0 s), 15 WG1 chunks (0.26 s), 15 reads of the nodes' JSON and 15 of their concepts (0.4 s), 3 of WG0 (0.12 s). The slowest call spent 6.7 s in reads and the rest of its 15.2 s in the process, most of it compiling and running schemas. In shape A the same reads were 2,053 and 914. Most of a pass is `judgePairs` reading and compiling one concept at a time, once for each concept in each chunk (Open question 2).
 
 **Firmware 1.0.0's own figures**, the same in both shapes: `firmware.judged` 416, `firmware.misfits` 51, `firmware.notJudged.noJson` 22. The 51 nodes fail 51 pairs: `core nodes graph` 41, `graph type` 4, `json schema` 2, `validation tool type` 2, `node type` 2. They are listed in 73 entries with the 22 no-json.
 
-**What the model above got wrong.**
+**What the model above got wrong.** The text above now says what was measured; this is what changed.
 
-- Context 7's 247 isn't what this read counts. It counted pairs, by a check whose `graph` 132 and `validation tool` 44 aren't misfits here; this read finds 51 nodes. So a fresh install's pass at `limit` 50 takes two calls (shape A), not five, and the firmware's list fills a page of 50 once.
-- WG1 sorts the reached nodes instead of reading them in key order (above). A chunk passes every node in the graph, not about 19 for each one kept.
-- The 20-second bound is looked at between reads, so a call can pass it by up to one chunk's work: in shape B a call of `limit` 200 took 19.8 s and stopped `page-full`, and a chunk there costs up to about 1.5 s.
-- A pass of small pages costs more than Decision 4 put it: each call that stops `page-full` judges its last chunk again, so shape B's pass at `limit` 50 made 29,298 reads in 67.6 s, against 18,258 in 38.8 s at `limit` 200.
-- The firmware installs 22 nodes for its sets' links (`superset for the concept of nostr kinds IS_A_SUPERSET_OF regular kinds` and the like, from `concepts/*/sets/*.json`, each with `installed` and `cameFrom`) that `K.firmwareNodeAddresses()` doesn't hold. They aren't firmware's own by Decision 3's mark, so they sit in the top-level list as `no-json`, judged against `relationship`.
-- The one misfit beyond those put in is proto's core nodes graph, made by `graph create-concept`: firmware's `core nodes graph` schema requires `coreNodesGraph.slug`, which it lacks. Every concept `graph create-concept` makes adds one such misfit.
+- Context 7's 247 counted pairs, by a check whose `graph` 132 and `validation tool` 44 aren't misfits here; this read finds 51 nodes. So a fresh install's pass at `limit` 50 takes two calls (shape A), not five, and one at `limit` 200.
+- WG1 sorted the reached nodes instead of reading them in key order, and WG0 scanned every node; both statements changed (above).
+- The 20-second bound is looked at between reads, so a call can pass it by up to one chunk's work, about 2 s a chunk in shape B. With the first statements, a call of `limit` 200 in shape B took 19.8 s and stopped `page-full`.
+- A pass of small pages costs more than Decision 4 put it: each call that stops `page-full` judges its last chunk again, so shape B's pass at `limit` 50 made 27,626 reads in 51.4 s, against 19,248 in 31.4 s at `limit` 200.
+- The firmware installs 22 nodes for its sets' links (`superset for the concept of nostr kinds IS_A_SUPERSET_OF regular kinds` and the like, from `concepts/*/sets/*.json`, each with `installed` and `cameFrom`) that `K.firmwareNodeAddresses()` doesn't hold. They aren't firmware's own by Decision 3's mark, so they sit in the top-level list as `no-json`, judged against `relationship` (Open question 6).
+- The one misfit beyond those put in is proto's core nodes graph, made by `graph create-concept`: firmware's `core nodes graph` schema requires `coreNodesGraph.slug`, which it lacks. Every concept `graph create-concept` makes adds one such misfit (Open question 7).
 
 ## Out of scope
 
@@ -264,6 +277,8 @@ Where the reads go, in shape B at `limit` 200: 10,363 reads of one concept's hea
 3. **Rules 7 and 10's Check fields.** Whether `docs/GRAPH_RULES.md` should say that this read, with no concept, judges the whole graph. For the rulebook's owner.
 4. **Marking a firmware concept.** Whether each entry of a node's `concepts` should say that the concept is firmware's. `conceptsOf` doesn't return a header's address today.
 5. **A bound on pairs.** Whether a call should also stop after a number of pairs, for a graph where nodes have many concepts each. The time bound holds it today.
+6. **Firmware's nodes for its sets' links.** Firmware 1.0.0 installs 22 nodes for the links between its sets (from `concepts/*/sets/*.json`, each with `installed` and `cameFrom`) that `K.firmwareNodeAddresses()` doesn't hold. Decision 3's mark doesn't count them as firmware's own, so they come in the top-level list as `no-json`. Whether the firmware's address list should hold them is for the firmware's owner.
+7. **The core nodes graph `graph create-concept` makes.** Each concept `graph create-concept` makes has a core nodes graph that fails firmware's `core nodes graph` schema, which requires `coreNodesGraph.slug`. This read names one such misfit for every concept made that way. Whether `graph create-concept` or the schema changes is for their owners.
 
 ## Implementation notes
 
@@ -274,7 +289,7 @@ Where the reads go, in shape B at `limit` 200: 10,363 reads of one concept's hea
   - `isWholePosition(p)`;
   - `nodeSchema()`: `elementSchema()` with `concepts` and `conceptsMore`;
   - `walkAll(read, { pov, limit, from }, { bounds = WALK, now = Date.now })`, answering `{ page, firmwarePage, counts, firmwareCounts, conceptsNotJudged, conceptsNotJudgedMore, stopped, next }`. For each chunk:
-    1. read WG1 after the last node handled, with `Math.max(1, Math.min(bounds.read, bounds.items - handled))` as its size;
+    1. read WG1 after the last node handled (`''` at the start), with `Math.max(1, Math.min(bounds.read, bounds.items - handled))` as its size;
     2. `conceptsOf` for the chunk's keys;
     3. sort each concept not yet met in this call with the call's one `Sch.judge(read)` (Decision 1);
     4. build the pairs of usable concepts and call `judgePairs`;

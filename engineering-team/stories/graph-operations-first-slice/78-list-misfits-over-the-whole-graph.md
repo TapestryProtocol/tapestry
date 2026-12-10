@@ -13,7 +13,7 @@ Today `graph list-misfits` needs `concept` (`list-misfits.js:42`). It judges tha
 Two things can't be seen with it:
 
 - **A node linked under a second concept.** After `graph link-set` puts `pet dog`'s superset under `pet`'s, each `pet dog` instance is an instance of `pet` and has no `pet` section. An agent finds that only if it runs `list-misfits` on `pet`. Nothing tells it which concepts to run.
-- **Firmware's own nodes.** A check of a fresh install of firmware 1.0.0 found 247 of firmware's installed elements failing their concepts' schemas: 132 under `graph`, 44 under `validation tool`, 44 under `core nodes graph`, 22 under `relationship`, 3 under `concept graph` and 2 under `json schema`. Until they are diagnosed they will show in any read over the whole graph. A person's five misfits must not sit among them.
+- **Firmware's own nodes.** A check of a fresh install of firmware 1.0.0 found 247 pairs of a firmware element and a concept whose schema it fails: 132 under `graph`, 44 under `validation tool`, 44 under `core nodes graph`, 22 under `relationship`, 3 under `concept graph` and 2 under `json schema`. Counting nodes, this read finds 51 of firmware's own failing a concept and 22 with no JSON (ADR 0078 Measured). Until they are diagnosed they will show in any read over the whole graph. A person's five misfits must not sit among them.
 
 Story 77 adds `fits` to `graph describe-node`. For that it gives `_misfits.js` a function, `judgePairs(read, pairs)`, that judges a list of (node, concept) pairs and reads each node's JSON once. This story's walk calls it.
 
@@ -39,7 +39,7 @@ As an agent or the owner, I want one read that names every node that doesn't fit
 ## Out of scope
 
 - A `scan` for either rule under `src/operations/rules/`, and an entry in `rules check-brain`.
-- Diagnosing or mending firmware's 247 misfits. This read shows them.
+- Diagnosing or mending firmware's own misfits. This read shows them.
 - A write that gives a section to many nodes at once. Each misfit is mended by one `graph add-to-concept` or `graph update-node` call.
 - An input that leaves firmware's nodes counted and unlisted (ADR 0078, open question 1).
 - The skill's text. The skill's own story says when an agent runs this read.
