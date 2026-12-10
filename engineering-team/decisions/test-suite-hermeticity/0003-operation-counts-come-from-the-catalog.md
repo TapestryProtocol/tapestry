@@ -202,3 +202,31 @@ The noise of seven red suites for one slip is the price, and the sentence each g
 - Whether the catalog keeps planned operations.
 - Any change to the loader, the routes, `/docs` or the external CLI.
 - The Explorer branch's LC20 (story, Out of scope).
+
+## Amendment 1 (2026-12-09, at review round 1; the owner chose to fix the review's non-blocking findings before the pull request): what the scan catches, what the parser reports, and one sentence once
+
+Review round 1 (`engineering-team/reviews/test-suite-hermeticity/5-operation-counts-come-from-the-catalog.md`) found eight non-blocking things. Where a finding left the fix open, the Architect chose it here, for the owner to ratify at the next gate.
+
+1. **CC4's patterns (Decision 7; findings 1 and 2).** The scan's files are unchanged: every `.js` under `test/` that names `GRAPH_OPERATIONS_CATALOG` or `operationsCatalog`, the guard and the parser left out. Every pattern is case-insensitive, and each accepts up to two backslashes before a bracket, as a `new RegExp` string has them. There are five patterns:
+   1. an "At a glance" label and a bracketed number: `Graph writes \(30`, `Graph writes \\(30`, `graph writes (30`;
+   2. "At a glance" with a number after it: `"At a glance" counts 71`, `At a glance (71`;
+   3. `counts <n> operations`;
+   4. `<n> graph reads`, `<n> graph writes`, `<n> rules operations`;
+   5. in a file that requires the parser, a number compared with its `total` or `stated`, or with the length of its `rows`, `names` or `bullets`, either way round: `OC.atAGlance(c).total === 71`, `30 === b.stated`.
+
+   This replaces pattern 3, `\b\d+ (operations|graph (reads|writes)|rules operations)\b`, which flagged prose such as "the loader registers 51 operations". A bare `<n> operations` is no longer a pin unless "counts" comes before it. On 2026-12-09 the five matched nothing in the 32 files the scan reads.
+2. **Every table line in sections 1 to 8 is a row, a header or a separator (Decision 2; finding 3).**
+   - A row's first cell is a backticked name with any spacing around it: `` | `walk` | `` and `` |  `walk`| `` both count, since Markdown renders them alike.
+   - A header's first cell is `Operation`. A separator holds only `|`, `-`, `:` and spaces.
+   - Any other line starting with `|`, such as an unquoted `| walk |`, is reported with its section, line number and text.
+3. **Every non-blank line in "At a glance" is a bullet or a sub-bullet (Decision 3; finding 4).** Any other line is reported, such as a wrapped continuation of a bullet.
+4. **One sentence for one fault (Decision 5; finding 8).**
+   - `countedProblems` adds "doesn't list X" only when `X` has no row in the section. When it has one, `countProblems` already says so.
+   - It adds "has no row for X" whenever the row is missing, so a suite's own sentence names its operation.
+5. **What the parser exports (Implementation notes; finding 5).**
+   - `catalogRows(text)` returns `{ rows, sections, problems }`: `rows` as Decision 2 lists them, `sections` with each one's line range, and the parser's own `problems`.
+   - It also exports `CATALOG`, the catalog's path, and `unlistedOperations(text, operations)` (test plan, "What CC4 scans").
+6. **The test plan's example (finding 6).** "A UI test's 'Cache (3)'" was invented. The plan now says the filter keeps the scan to files that can pin the catalog.
+7. **Finding 7 is recorded, with no change.** Four of the Implementer's row-removed runs stop at an older assertion. AC3 holds through the name-dropped runs, CC7 and the reviewer's merge runs.
+
+The parser and the guard are Phase 3's files. So this round's failing tests (CC9 to CC12) and the fixes to the parser and to CC4's patterns are the Tester's. No suite of the six changes, and neither does the catalog.
