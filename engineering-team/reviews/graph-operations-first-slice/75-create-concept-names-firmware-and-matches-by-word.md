@@ -190,4 +190,50 @@ The code does what the eight criteria say, and I found no case where it answers 
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` once finding 1 is fixed and the live check is recorded above.
+- [x] Story `**Status:**` flipped to `Done` once finding 1 is fixed and the live check is recorded above. Flipped by the builder with the fixes below; the fixes haven't been read by a second reviewer, and the pull request's CI is still to come.
+
+## Fixes, by the builder
+
+Made by a Claude agent acting as Developer, on the same branch, after the review and the live check. Four commits: `d984df313` (the failing tests: CC36, CC37 and CC43 failed on the code before the fix; CC41, CC42 and CC44 passed there, holding what was already right), `b4449be20` (the code, the descriptions, ADR 0075, the story and the test plan), `3c6a1f32f` (CC45, for a survivor of the first rerun), and the commit that adds this section, flips the story to Done and ticks its criteria.
+
+1. **A whole-name match kept when the word read leaves it out.** CC41 calls `nearMatches` for `bird` with `wordCandidates: 1` over a copy of the seed with an own header, `bird box`, that has no name and a key that sorts first, so it is the one candidate under either order. The answer is the `same-name` `bird`, from C8, then `bird box`, with `moreSimilar: true`. The run also asks `of`: no word read is sent for it, and the other author's `of` is listed as `same-slug`. N31 is killed by CC41.
+2. **The asked plural's words.** The run asks `vendre thing` with the plural `sale things`; CC42 expects `sale` as `shares-word`. N14 is killed by CC42 and CC44.
+3. **The instance's own crowding out its own.** C8w now orders `own DESC, length, key`, the length being `size(coalesce(h.name, ''))`, returned as a column since `DISTINCT` needs it. The fake ran it as it is. CC43 seeds five own `carpet` headers that sort first by key and an own `Pet` that sorts last; asked `pet dog` with `wordCandidates: 3`, `Pet` is listed. ADR 0075 Decision 5 shows the new statement and a paragraph, "Why the shorter name comes next", says why, and why the node's `name` and not the tag's; Decision 6 says the read's order picks what is read and the list keeps its own order. Decision 5 and `moreSimilar`'s description say it is true when the word read met its limit even with fewer than ten listed, and that `graph search` with `kind: concept` finds the rest. AC6 says "then the shorter names". CC36 holds the new `ORDER BY`.
+4. **Performance.** No code change. ADR 0075's Consequences record the live check's numbers and name the two changes left for a measurement that asks: a header read without `json` for the word candidates, and lowercasing each name once in C8w's `WITH`. Neither was made: the live check's 125 ms for C8w doesn't ask for it, and a changed statement couldn't be run on Neo4j here. The live check ran before the order changed.
+5. **The nine survivors, and the three terms.** CC43's `Pet` holds `pet` only in its node's name, with a capital, and is labelled `ListHeader` alone (N24, N46, N29). CC44: `copper kettle` has two `names` tags and `kettle drum` one, and `kettle` with `wordCandidates: 2` lists both with `moreSimilar: false` (N28, N41); `person`, plural `people`, lists another author's `human`, plural `people` (N06); `lamp` lists two `same-name` lamps by address, another author's first (N38); `this thing` doesn't list `thingamajig`, plural `this` (N04). CC45: `goose down` lists a header with no name whose `names` tag is `goose`, `geese` (N25; CC41's `bird box` didn't kill it, since its plural holds `bird` too).
+6. **What ends a word.** `segments` was probed: a space, a hyphen, a slash, a comma and most other punctuation end a word; an apostrophe, a full stop or a colon between two letters, a full stop or a comma between two digits, and an underscore don't. create-concept's description says so with `dog's bed` and `pet_dog`; `SIMILAR`'s description, ADR 0075's Context 6 and Decision 3, and AC4 say it in fewer words. The behaviour is unchanged.
+7. **X4.** The grep of the CLI's code is gone. X4 runs `graph create-concept --help` through the CLI and expects the server's declared description whole, with `` `shares-word` `` and the flag's sentence, beside the match, the flag and the note it already read from two calls. The title says what it now shows.
+8. **Small things.** The test plan's edge cases: four are ticked with the test that holds each (CC42, CC44, CC36 and CC41, CC38); "no assistant key" is struck as not reachable, since create-concept throws after the lock when the instance has no assistant key, before it reads anything near. `nearMatches` takes `wordCandidates` from 1 to 1000 (`MAX_WORD_CANDIDATES`) and throws otherwise; CC37 holds 1001 and `1e21` refused before any read, and 1000 read with `LIMIT 1001`. C16: the run asks firmware's `word`, which has nothing near it, and CC23 and CC25 expect `firmware: true` and the note. C17: CC40 looks for the flag's sentence. The guessed plural's matches (`new` lists `news feed`) are a sentence in ADR 0075's Consequences, beside Left 1's second case.
+
+### Mutations rerun
+
+At `3c6a1f32f`, one at a time on the worktree's own files, each against `create-concept.test.js` and `concepts-agent-through-cli.test.js`, each file put back with `git checkout -- <file>` after its run. `git status` after the last showed no change under `src`. The review's mutations were rewritten only where the code moved.
+
+| Id | Result |
+|---|---|
+| N31 | killed, CC41 |
+| N14 | killed, CC42, CC44 |
+| N24 | killed, CC43, CC44 |
+| N25 | killed, CC45 (it survived CC41 alone, at `b4449be20`) |
+| N46 | killed, CC43 |
+| N29 | killed, CC43 |
+| N28 | killed, CC44 |
+| N06 | killed, CC44 |
+| N38 | killed, CC44 |
+| N41 | killed, CC44 |
+| N04 | killed, CC44 |
+| C16 | killed, CC23, CC25 |
+| C17 | killed, CC40, X4 |
+| N03, N05, N12, N49 | survived, as Left 5 says |
+| F3a, C8w ordered `own DESC, key` again | killed, CC36, CC43 |
+| F3b, the longer name first | killed, CC36, CC41, CC43 |
+| F8a, no upper bound | killed, CC37 |
+| F8b, 1000 refused | killed, CC37 |
+| F8c, the bound 2000 | killed, CC37 |
+
+22 runs, 18 killed and 4 survived, the four the review already leaves. One more, the length multiplied by 0, isn't counted: the fake can't read `*`, so it failed every test for that reason alone.
+
+### Gates after the fixes
+
+`create-concept.test.js`: 46 passed, 0 failed. `concepts-agent-through-cli.test.js`: 2 passed, 0 failed. `scripts/harness-lint.sh`: clean, 0 violations, once the story is Done; at `b4ee7d2b5` its one violation was L1, this review against a story In Progress. `node test/operations.test.js`, the whole of it, once, at `3c6a1f32f`: 2283 passed, 0 failed, 20 skipped, no suite timed out. `~/.tapestry/lmdb` doesn't exist after any run, the mutation runs included. Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md`, `src/operations/catalog/lifecycle/_seed.js` or `clients/` changed.
+
