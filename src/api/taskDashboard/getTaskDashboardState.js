@@ -12,7 +12,7 @@ const StructuredEventsAnalyzer = require('./structuredEventsAnalyzer');
 
 async function getTaskDashboardState(req, res) {
     try {
-        // TODO: Add owner authentication check
+        // The owner's side only: the route table gives this read OWNER_READ (story security-auth-exposure #18).
         // For now, allowing access for development
         
         const config = loadConfig();
