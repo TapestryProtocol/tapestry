@@ -36,7 +36,8 @@
  *   AT19 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
  *   AT20 each add locks the node, then the concept's header, before any read; a repeat writes nothing but its locks
  *   AT48 (Amendment 1, item 12: A10.20.b landed first) an add into a set word's thread holds, word given its real
- *        schema: word is reported waiting for the derive step, fits null, not failing, and the add is made
+ *        schema: word is reported waiting for the derive step, fits null, not failing, its problem saying no graph
+ *        operation runs that step yet and there is nothing to do (story 73, AC5), and the add is made
  *   AT30–AT47 the refusals (REF and their own runs); AT47, name-in-use for firmware's own element kept beside
  *   Review round 1 (ADR Amendment 2), in a run of their own (FILL, UNDO) or REF:
  *   AT49 a node already in the concept whose JSON lacks its section is given it: added, section-added, no new link;
@@ -535,7 +536,10 @@ test('AT20 [Decision 4, AC4; re-aimed by ADR 0049 Decision 5]: each add locks th
 });
 
 // ── ADR 0042's waiting, through Sch.fits (Amendment 1, item 12) ──
-test('AT48 [AC3, Amendment 1 item 12]: an add into a set word\'s thread holds reports word as waiting for the derive step, not failing, and is made', async () => {
+/** Story 73, AC5: the waiting note names graphContext and the derive step, says no graph operation runs it yet and there is nothing to do, and doesn't say "waits for". */
+const saysNothingToDo = (p) => /graphContext/.test(String(p)) && /derive step/.test(String(p)) && /no graph operation runs that step yet/.test(String(p)) && /nothing for you to do/.test(String(p)) && !/waits for/.test(String(p));
+
+test('AT48 [AC3, Amendment 1 item 12; story 73, AC5]: an add into a set word\'s thread holds reports word as waiting, with nothing to do, not failing, and is made', async () => {
   needDecl();
   // Firmware's word with its real schema, which requires the graphContext only the derive step builds, as
   // create-element's CE34 gives it. The seed's commonSet sits under beagle's superset and word's.
@@ -556,6 +560,7 @@ test('AT48 [AC3, Amendment 1 item 12]: an add into a set word\'s thread holds re
   const word = cs.find((c) => c.concept === k.word);
   assert(word && word.key === 'word' && word.fits === null && word.waiting === true && show(word.problems) === show([]) && /derive step/.test(String(word.problem)),
     `word's schema requires graphContext: word is reported as waiting for the derive step, not as failing (ADR 0042 Decisions 3 and 4); got ${show(word || cs)}`);
+  assert(saysNothingToDo(word.problem), `word's problem names graphContext and the derive step, says no graph operation runs that step yet and there is nothing to do, and doesn't say "waits for" (story 73, AC5); got ${show(word.problem)}`);
   const pet = cs.find((c) => c.concept === k.pet);
   assert(pet && pet.fits === true && pet.waiting === false, `pet, which it was already in, still fits; got ${show(pet)}`);
   const g = S.readState(file);

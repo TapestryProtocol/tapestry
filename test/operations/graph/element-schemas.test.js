@@ -40,7 +40,9 @@
  *       fills in, an entry built before the node's json tag changed, and a schema that doesn't compile. A concept only
  *       a z tag names is judged by neither
  *   SC10 (story 42, AC1 and AC2) tapestryJsonOf reads a node's tapestryJson from the store; a node with no entry is a
- *       problem marked missing, saying the derive step builds it; an entry that isn't an object is a problem
+ *       problem marked missing, saying the derive step builds it, that no graph operation runs that step, and that
+ *       lifecycle seed-firmware runs it on the firmware nodes it writes, never a cache rebuild (story 73, AC4 and AC5);
+ *       an entry that isn't an object is a problem
  *   SC11 (story 42, AC4) a write's check sets aside what only the derive step builds: under firmware word's schema, a
  *       full word block with no graphContext is waiting, not failing; with other problems too, those alone are
  *       reported; JSON that holds a graphContext is judged as it is; a check that isn't a write's sets nothing aside;
@@ -328,13 +330,15 @@ test('SC8: the fake graph runs E1–E4 as the ADRs write them, E1 with the schem
   assert(show(f.e4.rover) === show([{ name: true, uuid: true, json: false }]) && f.e4.nobody === 0, `E4: rover's name and uuid, and no json tag read (ADR 0042 Decision 2); no row for a key no node has; got ${show(f.e4)}`);
 });
 
-test('SC10: tapestryJsonOf reads a node\'s tapestryJson from the store; none is a problem marked missing; an entry that isn\'t an object is a problem', () => {
+test('SC10: tapestryJsonOf reads a node\'s tapestryJson from the store; none is a problem marked missing, naming what runs the derive step; an entry that isn\'t an object is a problem', () => {
   const o = got();
   const t = o.tapestryJsonOf || {};
   for (const id of ['rover', 'loner', 'odd']) assert(t[id] && !t[id].threw, `tapestryJsonOf(${id}) answers, never throws (ADR 0042 Decision 1); got ${show(t[id])}`);
   assert(show(t.rover.json) === show(o.roverTapestry) && !t.rover.problem, `rover: the store's entry, its data as it was put, graphContext and all; got ${show(t.rover)}`);
   assert(!t.loner.json && t.loner.missing === true && /tapestryJson/.test(String(t.loner.problem)) && /derive/i.test(String(t.loner.problem)),
     `a node with no entry: a problem saying it has no tapestryJson yet and the derive step builds it, marked missing (story 42, AC2); got ${show(t.loner)}`);
+  assert(/no graph operation runs that step/.test(String(t.loner.problem)) && /lifecycle seed-firmware/.test(String(t.loner.problem)) && !/cache rebuild/i.test(String(t.loner.problem)),
+    `the problem says no graph operation runs the derive step and names lifecycle seed-firmware, never a cache rebuild (story 73, AC4 and AC5); got ${show(t.loner.problem)}`);
   assert(!t.odd.json && t.odd.missing !== true && /object/.test(String(t.odd.problem)), `an entry that is a list: a problem saying it isn't an object, not marked missing; got ${show(t.odd)}`);
 });
 

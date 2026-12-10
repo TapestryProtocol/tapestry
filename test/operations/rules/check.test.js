@@ -15,7 +15,8 @@
  *   CK2  a finding as check answers it: id, rule, code, message, node, primary, concepts, parents, fix or choice
  *   CK3  an id is the same for the same finding on the same graph, and changes when the node's parents do
  *   CK4  a concept's scope and a node's: what each finds and judges; a node that isn't a property judges nothing
- *   CK5  rules: every rule with a scan when left out; unknown-rule and not-checkable, naming A10.31
+ *   CK5  rules: every rule with a scan when left out; unknown-rule and not-checkable, naming the rule, the rules
+ *        the check runs and rules check-brain, and no board id (story 73, AC4)
  *   CK6  unknown-node: a scope naming no node, a change entry or a tag; missing-input for no scope
  *   CK7  paging: limit and cursor page the findings in order; a cursor from another scope is refused
  *   CK8  a check changes nothing and records nothing
@@ -175,7 +176,7 @@ test('CK4 [AC2, Decisions 2 and 4]: a concept\'s scope and a node\'s', async () 
   assert(u.found === 0, `a property under no parent has no finding (open question 3); got ${show(u)}`);
 });
 
-test('CK5 [AC5, Decision 5]: rules: every rule with a scan when left out; unknown-rule and not-checkable, naming A10.31', async () => {
+test('CK5 [AC5, Decision 5; story 73, AC4]: rules: every rule with a scan when left out; unknown-rule and not-checkable, naming the rule, the rules the check runs and rules check-brain', async () => {
   const { r } = await mainRun();
   assert(show(keysOf(ok(r, 'graph-rules'))) === show(keysOf(ok(r, 'graph'))), 'naming the rule finds what naming it finds again');
   // Story graph-operations-first-slice #47 (ADR 0047 Decision 5): left out, rules are every rule with a scan. Story #53
@@ -186,7 +187,8 @@ test('CK5 [AC5, Decision 5]: rules: every rule with a scan when left out; unknow
   const u = refused(r, 'r-unknown-rule', 400, 'unknown-rule');
   assert(/no-such-rule/.test(u.error) && u.error.includes(RULE), `unknown-rule names the rule asked for and the rules there are; got ${show(u.error)}`);
   const n = refused(r, 'r-not-checkable', 409, 'not-checkable');
-  assert(/class-thread-acyclic/.test(n.error) && /A10\.31/.test(n.error), `not-checkable names the rule and A10.31; got ${show(n.error)}`);
+  assert(/class-thread-acyclic/.test(n.error) && all.rules.every((x) => n.error.includes(x)) && /rules check-brain/.test(n.error), `not-checkable names the rule, the rules the check runs and rules check-brain (story 73, AC4); got ${show(n.error)}`);
+  assert(!/\bA\d+\.\d+/.test(n.error), `not-checkable names no board id (story 73, AC4); got ${show(n.error)}`);
 });
 
 test('CK6 [AC5, Decision 4]: unknown-node for a scope naming no node, a change entry or a tag; missing-input for no scope', async () => {
