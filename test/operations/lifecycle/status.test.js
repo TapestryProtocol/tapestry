@@ -217,11 +217,11 @@ test('P2b: with the graph not answering, migrations says it can\'t know — it n
   assert(ok && ok.known === true && ok.keys && ok.keys.withoutKey === 1, `and with the graph answering it counts (so this isn't passing on a part that always fails); got ${show(ok)}`);
 });
 
-test('P3: firmware reports the version the instance carries; whether all, some or none of its concepts are in the graph, counted by the node at each header\'s address with a letter or without one, not by readInstallState\'s count; and what lifecycle seed-firmware last installed: seeded null, in words, before it has installed anything (ADR graph-operations-first-slice/0037 Decision 12, as ADR 0069 amends it)', () => {
+test('P3: firmware reports the version the instance carries; whether all, some or none of its concepts are in the graph, counted by the node at each header\'s address labelled NostrEvent or not, not by readInstallState\'s count; and what lifecycle seed-firmware last installed: seeded null, in words, before it has installed anything (ADR graph-operations-first-slice/0037 Decision 12, as ADR 0069 amends it)', () => {
   status();
   // Three real slugs of firmware/active: firmwareUuid gives an address only to a firmware concept (story
   // graph-operations-first-slice #69). readInstallState says every one is installed, whatever the graph holds; the
-  // graph seam answers the header query (h.uuid IN $uuids) from `present` (slug → has a letter).
+  // graph seam answers the header query (h.uuid IN $uuids) from `present` (slug → labelled NostrEvent).
   const out = child(wrap([
     `const slugs = ['superset', 'set', 'dog'];`,
     stub('src/api/firmware/index.js', `{ readInstallState: async () => ({ installedCount: 3, totalCount: 3, missing: [], installed: slugs, activeVersion: '9.9.9' }) }`),

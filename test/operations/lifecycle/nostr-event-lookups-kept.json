@@ -234,7 +234,7 @@
     {
       "file": "src/operations/catalog/graph/_concepts.js",
       "text": "`MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,",
-      "reason": "A question about the event itself: the match is NostrEvent|TapestryNode, and `h:NostrEvent AS letter` asks whether a letter backs the firmware header found, which lifecycle status reports as withLetters (ADR graph-operations-first-slice/0069 Decision 3)."
+      "reason": "A question about the event itself: the match is NostrEvent|TapestryNode, and `h:NostrEvent AS letter` asks whether the firmware header found is labelled NostrEvent, which lifecycle status reports as withLetters; a letter export nostr signs adds no such label (ADR graph-operations-first-slice/0069 Decision 3, Amendment 2)."
     }
   ]
 }

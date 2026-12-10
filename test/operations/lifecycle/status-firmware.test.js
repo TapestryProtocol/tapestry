@@ -11,9 +11,9 @@
  * seed-firmware run over a copy of firmware/active; TODAYS, today's signed install (todaysGraph over the oracle); EMPTY;
  * and NO_DOG, SEEDED with dog's header removed. The same child asks the writes' guard, _concepts.supersetsOf.
  *
- *   FS1  seeded from files: all, every concept in the graph, none missing, no letters, installedBy seed-firmware,
+ *   FS1  seeded from files: all, every concept in the graph, none missing, none labelled NostrEvent, installedBy seed-firmware,
  *        installedVersion 1.0.0; the note's first sentence says so and a later one names GET /api/ready
- *   FS2  today's signed install: all, every header a letter, installedBy install, installedVersion null; the note says
+ *   FS2  today's signed install: all, every header labelled NostrEvent, installedBy install, installedVersion null; the note says
  *        it records no version and names the version carried
  *   FS3  an empty graph: none, every slug missing, installedBy and installedVersion null; the note names seed-firmware
  *   FS4  seeded, then dog's header removed: some, missing ['dog'], the note names dog
@@ -23,6 +23,11 @@
  *        query from the constant
  *   FS7  the schema: withLetters, installedBy and installedVersion declared; the old "counting the headers a letter
  *        backs" gone; every answer above validates against the declared part
+ *   FS8 to FS15  review round 1's findings (see each test)
+ *   FS16 seeded, then each header given a letter as export nostr records one (id, created_at, sentTo, sentIds, and no
+ *        NostrEvent label): all, withLetters 0, and the note says the headers have no NostrEvent label, never that
+ *        they have no letter or wait to be signed; withLetters', installed's, installedBy's and the operation's
+ *        descriptions say the NostrEvent label where they once said a letter
  */
 
 const F = require('../../helpers/seedFirmwareFixtures');
@@ -68,7 +73,7 @@ function statusOf(name) {
 }
 const firstSentence = (note) => String(note || '').split(/(?<=\.)\s+/)[0];
 
-test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, none missing, no letters, installedBy seed-firmware, installedVersion 1.0.0, and a note that says so', async () => {
+test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, none missing, none labelled NostrEvent, installedBy seed-firmware, installedVersion 1.0.0, and a note that says so', async () => {
   const { part: p } = await statusOf('seeded');
   assert(p.known === true && p.version === '1.0.0' && p.concepts === SLUGS.length, `the version carried and the concepts counted; got ${show({ version: p.version, concepts: p.concepts })}`);
   assert(p.installed === 'all' && p.conceptsInGraph === p.concepts && Array.isArray(p.missing) && p.missing.length === 0,
@@ -80,16 +85,16 @@ test('FS1 [AC2, AC3, AC4]: seeded from files: all, every concept in the graph, n
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && first.includes('1.0.0') && /seed-firmware/.test(first),
     `the note's first sentence says firmware 1.0.0 is installed, by seed-firmware; got ${show(p.note)}`);
   const rest = String(p.note).slice(first.length);
-  assert(/GET \/api\/ready/.test(rest) && new RegExp(`\\b${SLUGS.length}\\b`).test(rest) && /letter/i.test(rest),
-    `a later sentence says ${SLUGS.length} have no letter, naming GET /api/ready; got ${show(p.note)}`);
-  // Review round 1, finding 4: the sentence names all three readers that count letters only; the first sentence says
+  assert(/GET \/api\/ready/.test(rest) && new RegExp(`\\b${SLUGS.length}\\b`).test(rest) && /NostrEvent label/.test(rest),
+    `a later sentence says ${SLUGS.length} have no NostrEvent label, naming GET /api/ready; got ${show(p.note)}`);
+  // Review round 1, finding 4: the sentence names all three readers that count only the NostrEvent label; the first sentence says
   // when seed-firmware installed it, and the note doesn't give that time twice (finding 5).
-  assert(new RegExp(`${SLUGS.length} of the concepts in the graph have no letter`).test(rest) && /GET \/api\/firmware\/install-status/.test(rest) && /Firmware Explorer page/.test(rest),
-    `the letters sentence counts the concepts in the graph and names GET /api/firmware/install-status and the Firmware Explorer page too; got ${show(p.note)}`);
+  assert(new RegExp(`${SLUGS.length} of the concepts in the graph have no NostrEvent label`).test(rest) && /GET \/api\/firmware\/install-status/.test(rest) && /Firmware Explorer page/.test(rest),
+    `the NostrEvent label sentence counts the concepts in the graph and names GET /api/firmware/install-status and the Firmware Explorer page too; got ${show(p.note)}`);
   assert(p.seeded.at && first.includes(p.seeded.at) && String(p.note).split(p.seeded.at).length === 2, `the first sentence holds seeded.at, and the note gives it once; got ${show(p.note)}`);
 });
 
-test('FS2 [AC3, AC4]: today\'s signed install: all, every header a letter, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
+test('FS2 [AC3, AC4]: today\'s signed install: all, every header labelled NostrEvent, installedBy install, installedVersion null; the note says it records no version and names the version carried', async () => {
   const { part: p } = await statusOf('todays');
   assert(p.installed === 'all' && p.conceptsInGraph === p.concepts && p.missing.length === 0, `installed all; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, missing: p.missing })}`);
   assert(p.withLetters === p.concepts && p.installedBy === 'install' && p.installedVersion === null && p.seeded === null,
@@ -97,7 +102,7 @@ test('FS2 [AC3, AC4]: today\'s signed install: all, every header a letter, insta
   const first = firstSentence(p.note);
   assert(/\binstalled\b/i.test(first) && !/not installed|partly/i.test(first) && /today's install/.test(first) && /no version/.test(first) && first.includes('1.0.0'),
     `the first sentence says installed, by today's install, which records no version, and names 1.0.0 as carried; got ${show(p.note)}`);
-  assert(!/GET \/api\/ready/.test(p.note), `no sentence about missing letters; got ${show(p.note)}`);
+  assert(!/GET \/api\/ready/.test(p.note), `no sentence about headers with no NostrEvent label; got ${show(p.note)}`);
   // Today's install records no version, so the first sentence names none as installed (mutation S37a, rerun after
   // review round 1): the version carried is named only as carried.
   assert(/^Firmware is installed: /.test(first), `the first sentence names no version as installed; got ${show(p.note)}`);
@@ -118,8 +123,8 @@ test('FS4 [AC2, AC4]: seeded, then dog\'s header removed: some, missing [dog], a
   const first = firstSentence(p.note);
   assert(/partly installed/i.test(first) && /\bdog\b/.test(first), `the first sentence says partly installed and names dog; got ${show(p.note)}`);
   const n = SLUGS.length;
-  assert(first.includes(`${n - 1} of its ${n} concepts`) && String(p.note).includes(`${n - 1} of the concepts in the graph have no letter`),
-    `the counts in words: "${n - 1} of its ${n}" first, then "${n - 1} of the concepts in the graph have no letter"; got ${show(p.note)}`);
+  assert(first.includes(`${n - 1} of its ${n} concepts`) && String(p.note).includes(`${n - 1} of the concepts in the graph have no NostrEvent label`),
+    `the counts in words: "${n - 1} of its ${n}" first, then "${n - 1} of the concepts in the graph have no NostrEvent label"; got ${show(p.note)}`);
 });
 
 test('FS5 [AC5]: status and the writes\' guard agree: each slug status lists as present has a superset; on the empty graph, and for dog once removed, the guard refuses not-installed', async () => {
@@ -160,7 +165,7 @@ test('FS7 [AC2, AC3]: the schema declares withLetters, installedBy and installed
   for (const k of ['installed', 'conceptsInGraph', 'missing']) {
     assert(!/a letter backs/.test(props[k].description), `${k}'s description no longer counts only the headers a letter backs; got ${show(props[k].description)}`);
   }
-  assert(/either install|with a letter or without/i.test(props.installed.description), `installed's description says it counts either install's headers; got ${show(props.installed.description)}`);
+  assert(/either install/i.test(props.installed.description), `installed's description says it counts either install's headers; got ${show(props.installed.description)}`);
   const Ajv = require('ajv');
   const validate = new Ajv({ allErrors: true, strict: false }).compile(fw);
   for (const name of ['seeded', 'todays', 'empty', 'noDog']) {
@@ -218,14 +223,14 @@ test('FS10 [AC3; finding 4]: seeded, then every header removed: none, installedB
   assert(/^Firmware is not installed/.test(firstSentence(p.note)), `the first sentence says not installed; got ${show(p.note)}`);
 });
 
-test('FS11 [AC3; finding 4]: today\'s install, then seed-firmware: installedBy seed-firmware, every header a letter, no sentence about letters', async () => {
+test('FS11 [AC3; finding 4]: today\'s install, then seed-firmware: installedBy seed-firmware, every header labelled NostrEvent, no sentence about the label', async () => {
   const o = await F.oracle(firmwareA());
   const a = F.runSeed({ state: F.todaysGraph(o), firmwareDir: firmwareA(), label: 'status-firmware-both-', requests: [F.seed('seed', 'owner')] });
   F.data(a, 'seed');
   const p = partOf(a.state());
   assert(p.installed === 'all' && p.withLetters === SLUGS.length && p.installedBy === 'seed-firmware' && p.installedVersion === '1.0.0',
     `all, withLetters ${SLUGS.length}, installedBy seed-firmware, installedVersion 1.0.0; got ${show({ installed: p.installed, withLetters: p.withLetters, installedBy: p.installedBy, installedVersion: p.installedVersion })}`);
-  assert(!/no letter/.test(p.note), `no sentence about letters; got ${show(p.note)}`);
+  assert(!/no letter|NostrEvent label/.test(p.note), `no sentence about letters or the NostrEvent label; got ${show(p.note)}`);
 });
 
 test('FS12 [AC4; finding 4]: twelve headers removed: ten named, then "and 2 more"; ten removed: ten named and no more', () => {
@@ -239,12 +244,12 @@ test('FS12 [AC4; finding 4]: twelve headers removed: ten named, then "and 2 more
   assert(firstSentence(q.note).includes(`missing: ${ten.join(', ')}.`) && !/more/.test(firstSentence(q.note)), `ten removed: ten named, no "more"; got ${show(q.note)}`);
 });
 
-test('FS13 [AC4; finding 4]: every header but dog\'s given a letter: "1 of the concepts in the graph has no letter", and "it" after', () => {
+test('FS13 [AC4; finding 4]: every header but dog\'s given the NostrEvent label: "1 of the concepts in the graph has no NostrEvent label", and "it" after', () => {
   const s = JSON.parse(JSON.stringify(seeded()));
   for (const n of s.nodes) if (n.props && SLUGS.some((x) => x !== 'dog' && n.props.uuid === headerOf(x)) && !n.labels.includes('NostrEvent')) n.labels.push('NostrEvent');
   const p = partOf(s);
   assert(p.withLetters === SLUGS.length - 1, `withLetters ${SLUGS.length - 1}; got ${p.withLetters}`);
-  assert(/1 of the concepts in the graph has no letter yet, so GET \/api\/ready, GET \/api\/firmware\/install-status and the Firmware Explorer page still count it missing until it is signed\./.test(p.note),
+  assert(/1 of the concepts in the graph has no NostrEvent label, so GET \/api\/ready, GET \/api\/firmware\/install-status and the Firmware Explorer page count it missing, whether or not export nostr has signed it, until those readers count the node at each address as status does\./.test(p.note),
     `the singular, naming the three readers; got ${show(p.note)}`);
 });
 
@@ -254,7 +259,7 @@ test('FS14 [AC3, AC4; finding 4]: seeded, then its installed-firmware graph remo
   assert(/neither install's record/.test(firstSentence(p.note)) && /carries 1\.0\.0/.test(firstSentence(p.note)), `the first sentence says neither record is in the graph and names the version carried; got ${show(p.note)}`);
 });
 
-test('FS15 [AC1; finding 4]: firmwareHeadersIn alone: one read; two rows at one address give one present slug with a letter either way round; a slug given twice is answered once; present in the order given', () => {
+test('FS15 [AC1; finding 4]: firmwareHeadersIn alone: one read; two rows at one address give one present slug labelled NostrEvent either way round; a slug given twice is answered once; present in the order given', () => {
   const dir = F.tmp('status-firmware-fhi-');
   const script = [
     "'use strict';",
@@ -280,8 +285,53 @@ test('FS15 [AC1; finding 4]: firmwareHeadersIn alone: one read; two rows at one 
   assert(!out.error, `the child failed: ${out.error}`);
   for (const k of ['true,false', 'false,true']) {
     const { r: x, asked } = out[k];
-    assert(show(x.present) === show(['superset', 'dog', 'set']) && show(x.withLetters) === show(['dog']), `rows ${k}: present [superset, dog, set] in the order given, dog once, with a letter; got ${show(x)}`);
+    assert(show(x.present) === show(['superset', 'dog', 'set']) && show(x.withLetters) === show(['dog']), `rows ${k}: present [superset, dog, set] in the order given, dog once, labelled NostrEvent; got ${show(x)}`);
     assert(asked.length === 1 && asked[0].length === 3 && new Set(asked[0]).size === 3, `one read, each address asked once, none for a slug with no address; got ${show(asked)}`);
+  }
+});
+
+// ── the letter export nostr signs carries no NostrEvent label (_record.js, ADR 0069 Amendment 2) ──
+/** SEEDED, copied, with each firmware header holding a letter as export nostr records one: id, created_at, sentTo and
+ * sentIds, and no NostrEvent label (src/operations/catalog/export/_record.js). */
+function seededThenSigned() {
+  const s = JSON.parse(JSON.stringify(seeded()));
+  let i = 0;
+  for (const n of s.nodes) {
+    if (!n.props || !SLUGS.some((x) => n.props.uuid === headerOf(x))) continue;
+    const id = (++i).toString(16).padStart(64, 'a');
+    Object.assign(n.props, { id, created_at: 1765000000 + i, sentTo: ['own'], sentIds: [id] });
+    assert(!n.labels.includes('NostrEvent'), `the seeded header at ${n.props.uuid} has no NostrEvent label`);
+  }
+  assert(i === SLUGS.length, `every firmware header was given a letter; got ${i} of ${SLUGS.length}`);
+  return s;
+}
+
+test('FS16 [AC3, AC4; Amendment 2]: seeded, then each header signed as export nostr records it (no NostrEvent label): all, withLetters 0, and the note says no NostrEvent label, never "no letter" or "until they are signed"', () => {
+  const p = partOf(seededThenSigned());
+  assert(p.installed === 'all' && p.conceptsInGraph === SLUGS.length && p.withLetters === 0 && p.installedBy === 'seed-firmware',
+    `all, ${SLUGS.length} in the graph, withLetters 0 (what GET /api/ready counts), installedBy seed-firmware; got ${show({ installed: p.installed, conceptsInGraph: p.conceptsInGraph, withLetters: p.withLetters, installedBy: p.installedBy })}`);
+  const note = String(p.note);
+  assert(!/no letter/.test(note) && !/until (they are|it is) signed/.test(note),
+    `the note neither says the headers have no letter nor that they wait to be signed: export nostr signed them; got ${show(note)}`);
+  assert(/GET \/api\/ready/.test(note) && new RegExp(`${SLUGS.length} of the concepts in the graph have no NostrEvent label`).test(note) && /whether or not export nostr has signed them/.test(note),
+    `the note says how many have no NostrEvent label and names GET /api/ready, whether or not export nostr signed them; got ${show(note)}`);
+  // With its installed-firmware graph gone too, the first sentence names neither install's record without saying "no letter".
+  const t = seededThenSigned();
+  const g = t.nodes.find((n) => n.props && n.props.uuid === F.installedGraphAddress());
+  assert(g, 'the seeded graph holds its installed-firmware graph');
+  t.nodes = t.nodes.filter((n) => n !== g);
+  t.rels = t.rels.filter((r) => r.from !== g.eid && r.to !== g.eid);
+  const q = partOf(t);
+  assert(q.installedBy === null && /neither install's record/.test(firstSentence(q.note)) && !/no letter/.test(String(q.note)),
+    `neither install's record, and no "no letter"; got ${show(q.note)}`);
+  const desc = require(STATUS_FILE).result.schema.properties.firmware.properties.withLetters.description;
+  assert(!/a letter backs/.test(desc) && /NostrEvent/.test(desc) && /export nostr/.test(desc) && /GET \/api\/ready/.test(desc),
+    `withLetters' description counts the NostrEvent label, says export nostr's letter doesn't add it, and names GET /api/ready; got ${show(desc)}`);
+  // Review round 2, finding 4: the other descriptions an agent reads say the label, not a letter.
+  const props = require(STATUS_FILE).result.schema.properties.firmware.properties;
+  const OLD = /a letter backs|with a letter or without|has a letter|signs a letter/;
+  for (const [name, d] of [['installed', props.installed.description], ['installedBy', props.installedBy.description], ['the operation', require(STATUS_FILE).description]]) {
+    assert(/NostrEvent/.test(d) && !OLD.test(d), `${name}'s description names the NostrEvent label and none of the old letter wording; got ${show(d)}`);
   }
 });
 

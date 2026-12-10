@@ -628,15 +628,17 @@ async function nearMatches(read, { singular, plural, slug, exclude = null }) {
 
 // ── the firmware, addresses and the lock ──
 /**
- * What a firmware concept's header is labelled, with a letter (NostrEvent, today's install) or without one
- * (TapestryNode, seed-firmware): the one label match of the guards that ask whether the firmware is installed and of
- * lifecycle status's count (story graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decision 1).
+ * What a firmware concept's header is labelled: NostrEvent (today's install, which imports each header as a signed
+ * event) or TapestryNode alone (seed-firmware; a letter export nostr signs later adds no label): the one label match of
+ * the guards that ask whether the firmware is installed and of lifecycle status's count (story
+ * graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decision 1).
  */
 const FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode';
 
 /**
- * Which of these firmware concepts have a node at their header's address, and which of those a letter backs (its
- * NostrEvent label, what readInstallState counts), in one read: { present, withLetters }, slugs in the order given.
+ * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent
+ * (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters` counts the label,
+ * ADR 0069 Amendment 2), in one read: { present, withLetters }, slugs in the order given.
  * A slug with no address (no assistant, or not a firmware concept) is never present (ADR 0069 Decision 1).
  */
 async function firmwareHeadersIn(read, slugs) {

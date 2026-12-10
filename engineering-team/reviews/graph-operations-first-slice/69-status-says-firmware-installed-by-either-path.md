@@ -240,3 +240,93 @@ At `b590a8141`, in a detached worktree in a scratch folder, each against `status
 | F3 (the no-assistant branch never taken) | killed | FS9 |
 
 C12 and S56 are left, as Left 2 and 3 say.
+
+## Round 2 (follow-up: the NostrEvent label)
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-09
+**Diff:** `git diff origin/staging..ce4f958d1` (two commits: `51ee611d8` the tests, `ce4f958d1` the words and ADR 0069 Amendment 2).
+
+### Claims checked against the code
+
+| Claim | Where it was checked | Holds |
+|---|---|---|
+| export nostr records a letter in `id`, `created_at`, `sentTo` and `sentIds`, and adds no `NostrEvent` label | `src/operations/catalog/export/_record.js`: `SET_LETTER` sets `id`, `created_at`, `sentTo`; the next statement sets `sentIds`; no statement sets a label; line 25 says so. `_letters.js` only reads labels | yes |
+| today's install labels each header `NostrEvent` | `src/firmware/install.js` imports each signed header with `buildImportCypher` (`src/api/neo4j/eventSync.js` lines 214 to 225: `SET x:NostrEvent`, `MERGE (e:NostrEvent {uuid})`) | yes |
+| `GET /api/ready` and `GET /api/firmware/install-status` count that label | `readInstallState` in `src/api/firmware/index.js` line 140 matches `(h:NostrEvent {uuid})`; `ready.js` compares its `installedCount` with `totalCount` | yes |
+| `withLetters` counts the same label, and the count didn't change | `firmwareHeadersIn`'s query is untouched: `h:NostrEvent AS letter` | yes |
+| "no header labelled NostrEvent, and no installed-firmware graph" in the first sentence | `installedBy` is null only when `seeded` is null and `withLetters` is empty | yes |
+| status reads the install and version from the graph at `39999:<assistant>:installed-firmware` | `seeded()` and `installedGraphAddress` in `_seed.js` | yes, with finding 1 |
+| a release is installed by importing a tapestry graph file (format `tapestry-graph-file`, book `firmware-from-file`) | neither name is in `origin/staging`; both are on `origin/feat/firmware-from-file` | see finding 3 |
+
+### Findings
+
+1. **Medium. Amendment 2 item 4 leaves out seed-firmware's mark, so an import that follows it gets `seeded: null`.** Item 4 says the import must write the installed-firmware graph "as seed-firmware does, with `installedFirmware.version` and a `source.kind` naming the file". `seeded()` reads three things, through `installedGraphOf` (`_seed.js` lines 78 to 91 and 801 to 813): a node labelled `NostrEvent` or `TapestryNode` at the address; a `json` tag on it (inline, or an LMDB reference that resolves) holding an object with an `installedFirmware` object; and the node's own `installed` property, a JSON object. Without the `installed` property `seeded()` answers null, and status then says neither install's record is in the graph. A node at that address without the mark also makes a later seed-firmware refuse `address-held`.
+   - **Fix:** list the three in item 4, and say the `installed` property on the node is part of the mark. Say too that the import has to write that property itself if the file doesn't hold it.
+2. **Medium. Item 4 says status will "give a version and an install", but status would name the wrong install.** `installedBy` is `'seed-firmware'` whenever `seeded` isn't null (`status.js` line 239); it never reads `seeded.source.kind`. An import that writes the graph as item 4 asks reads as `installedBy: 'seed-firmware'`, and the note says "put there by lifecycle seed-firmware at …". Item 3 says `installedBy` "should take the import's name", and neither item says status must change for that.
+   - **Fix:** add to item 4 that, until status reads `source.kind`, such an instance reads as `'seed-firmware'`, and that the import's task changes `installedBy` and the first sentence to read it.
+3. **Medium. Item 3 sits beside ADR 0043 Decision 8 without saying how the two relate, and it cites a book that staging doesn't hold.** ADR 0043 Decision 8, and this ADR's own "A release install" bullet, say seed-firmware installs a pinned release. Item 3 says a published release is installed by importing a tapestry graph file. The bullet now holds both sentences. The `firmware-from-file` epic, on `origin/feat/firmware-from-file` only, says its import uses no release pin and that signed releases stay the later end state.
+   - **Fix:** in item 3, say the file import is the first way firmware is installed from outside the repo and that ADR 0043's pinned release stays the later one (or that this supersedes it, if that is the ruling). Say the book and `docs/TAPESTRY_GRAPH_FILE.md` are not in staging yet.
+4. **Low. Three reworded descriptions are pinned by no test** (survivors M12, M13, M14 below): `installedBy`'s, `installed`'s and the operation's. An agent reads all three. FS7's check of `installed`'s description, `/either install|with a letter or without/`, still accepts the old words.
+   - **Fix:** in FS16, assert that `installed`'s and `installedBy`'s descriptions and `status.description` match `/NostrEvent/` and don't match `/a letter backs|with a letter or without|has a letter|signs a letter/`; drop `with a letter or without` from FS7's pattern.
+5. **Low. "Letter" still stands for the label in test names, messages and the test plan.** Nothing says "until they are signed" any more outside Amendment 2's quotation of the old note and the tests that forbid it. `clients/cli/skill/SKILL.md` (line 57) and the catalog row are clean. What is left:
+   - `test/operations/lifecycle/status-firmware.test.js`: header lines 14 and 16; the titles of FS1 ("no letters"), FS2 and FS11 ("every header a letter", "no sentence about letters") and FS15 ("with a letter either way round"); the comment at line 89 ("count letters only"); the messages at lines 92, 104 and 287.
+   - `test/operations/lifecycle/status.test.js` line 220 (P3's title, "with a letter or without one") and line 224 ("slug → has a letter").
+   - `test/operations/lifecycle/seed-firmware.test.js` line 391 ("no letters").
+   - The test plan, line 14 ("every header but dog's given a letter"), line 23 (FS2, "no sentence about missing letters") and line 25 (P3, "two without a letter").
+   - `BIBLE.md` line 446, from story 37: `install-status` "counts the headers a letter backs (`NostrEvent`)". It is outside this follow-up's list and says the same wrong thing.
+   - **Fix:** say "labelled NostrEvent" in each. The query's alias `AS letter` and the name `withLetters` stay, as Amendment 2 item 2 rules.
+6. **Low. The note's "until those readers count the node at each address" names one of two ways the label arrives.** An import of the letter gives the node `NostrEvent` back (`src/api/normalize/helpers.js` lines 74 to 79, `eventSync.js` line 216). The sentence is true while it shows, since it goes once the label is there.
+   - **Fix:** none needed in the note; one line in Amendment 2 item 1 would record it.
+7. **Nit.** The amendment, story and test plan are dated 2026-12-10; the commits are 2026-12-09 20:37 -0500. The operation's description, re-added as one line, still holds an em dash that staging already had ("its last run — who ran it").
+
+### Repo rules
+
+No person's name and no task id in the diff or the two commit messages. No file changed under `src/operations/rules/`, `src/firmware/`, `firmware/`, `src/api/firmware/`, nor `docs/GRAPH_RULES.md` or `_seed.js`. No em dash in a newly written string (nit 7 is staging's).
+
+### Mutations
+
+At `ce4f958d1`, in a detached worktree in a scratch folder, each against `status-firmware` and `status`. Both suites passed unmutated (16 and 10). `status` killed none. 17 runs, 14 killed and 3 survived.
+
+| Id | Mutation | Result | Killed by |
+|---|---|---|---|
+| M1 | the note is the old sentence ("no letter yet … until they are signed") | killed | FS1, FS4, FS13, FS16 |
+| M2 | the note drops "whether or not export nostr has signed them" | killed | FS13, FS16 |
+| M3 | the note says "no letter" for "no NostrEvent label" | killed | FS1, FS4, FS13, FS16 |
+| M4 | the note drops "until those readers count the node at each address as status does" | killed | FS13 |
+| M5 | the note ends "until they are signed" after the new clause | killed | FS13, FS16 |
+| M6 | the singular "has" is "have" | killed | FS13 |
+| M7 | the singular "signed it" is "signed them" | killed | FS13 |
+| M8 | the note drops `GET /api/firmware/install-status` | killed | FS1, FS13 |
+| M9 | the first sentence says "no letter" for "no header labelled NostrEvent" | killed | FS16 |
+| M10 | `withLetters`' description is the old one ("a letter backs") | killed | FS16 |
+| M11 | `withLetters`' description drops the export nostr sentence | killed | FS16 |
+| M12 | `installedBy`'s description is the old one ("signs a letter for each header … has a letter") | **survived** | |
+| M13 | `installed`'s description says "with a letter or without one" | **survived** | |
+| M14 | the operation's description says "how many of those a letter backs" | **survived** | |
+| M15 | the note's sentence shows when no header is unlabelled (`> 0` to `>= 0`) | killed | FS2, FS11 |
+| M16 | the query counts a header that holds a letter's `id` too | killed | FS16 (`withLetters` 41, not 0) |
+| M17 | the unlabelled count is always 0 | killed | FS1, FS4, FS13, FS16 |
+
+FS16 alone kills M9, M10, M11 and M16. Finding 4 covers the three survivors.
+
+### Verdict
+
+**PASS WITH FIXES**
+
+The reworded note, `withLetters`' description and the first sentence are true against `_record.js`, today's install and the two routes, and the tests hold them. Findings 1 and 2 should be fixed before the merge: Amendment 2 item 4 is the instruction the import's task will follow, and as written it produces `seeded: null` or the wrong install's name. Finding 3 needs a ruling on how the file import stands beside ADR 0043. Findings 4 and 5 are small and can ride with them.
+
+### Round 2 fixes
+
+| Finding | Commit |
+|---|---|
+| 1. Item 4 lists the three things `seeded()` needs: the node at the address, its `installed` mark, and its `json` tag with `installedFirmware` and `graph.nodes` | `2f2b3c86a` |
+| 2. Item 4 says `installedBy` doesn't read `source.kind`, so such an import reads as `'seed-firmware'` until status changes | `2f2b3c86a` |
+| 3. Item 3 says the file import was settled on 2026-12-09, that its book and format are open in a pull request and not on staging, and that how it meets ADR 0043 Decision 8 is that book's decision | `2f2b3c86a` |
+| 4. FS16 pins `installed`'s, `installedBy`'s and the operation's descriptions; FS7 no longer accepts "with a letter or without" | `680c6f1e1` |
+| 5. Test titles and messages (`status-firmware`, P3, SF9) | `680c6f1e1` |
+| 5. The test plan's lines and `BIBLE.md`'s install-status sentence | `2f2b3c86a` |
+| 6. Item 1 records that importing the letter gives the label back; `withLetters`' description, the ADR's table and the catalog row say the label comes from importing an event | `2f2b3c86a` |
+| 7. Amendment 2, the story's follow-up and the test plan's follow-up dated 2026-12-09. The em dash is staging's and stays | `2f2b3c86a` |
+
+M12, M13 and M14, rerun at `2f2b3c86a` in a detached worktree (removed afterwards): each killed by FS16.
