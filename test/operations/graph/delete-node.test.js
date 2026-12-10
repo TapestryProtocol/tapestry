@@ -143,6 +143,7 @@ function transactions(log, from = 0) {
   return out;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const changeOf = (d) => (d && d.change && Array.isArray(d.change.changes) ? d.change.changes.find((c) => c.change === 'node-deleted') : null) || null;
 
 // ── RICH: rich deleted, then again, then history ──
@@ -767,6 +768,7 @@ test('DN30: with no assistant key it is refused not-installed, and nothing chang
   const { a } = runOn(file, [post('ni', 'owner', { node: k.lucky })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed (Decision 2); got ${x.status} ${show(x.body)}`);
+  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
   assert(show(S.readState(file).nodes) === show(before.nodes), 'and nothing changes');
 });
 

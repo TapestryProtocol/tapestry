@@ -34,7 +34,7 @@ If a case named here turns out not to reach the sentence it is listed for (anoth
 
 **IR1** Every `.js` file under `src/operations/catalog/graph/`, read as text, has no `/api/firmware/install`. The failure names each file and line. The suite also checks that it read at least one file, and that the folder holds the nine files of the story's table, so a move of the folder can't make it pass by reading nothing.
 
-**IR2** `src/api/concept/pullClassThread.js` still says `Run firmware install first (POST /api/firmware/install)`, and doesn't name `seed-firmware` (AC4). Its reason is the story's Decision: only the route makes the community superset that refusal reports missing.
+**IR2** The class-thread pull's refusal, run: `handlePullCommunityClassThread` in a child process, with its Neo4j reader, its importer and the firmware manifest stood in for in `require.cache`, and no community superset in the graph. It answers 400 with `success: false`, having looked for the community superset and nothing else, and its `error` is the sentence of AC4, character for character: it still names `Run firmware install first (POST /api/firmware/install)`, and says the route `which needs TAPESTRY_LOCAL_TRUST on` and that `lifecycle seed-firmware doesn't fetch the community Superset`. Its reason is the story's Decision: only the route makes the community superset that refusal reports missing.
 
 ## Criteria
 
@@ -48,7 +48,7 @@ If a case named here turns out not to reach the sentence it is listed for (anoth
 
 ## Failing first
 
-Committed before the code changes, S1 to S14 and IR1 fail: each sentence still names the route. IR2 passes before and after.
+Committed before the code changes, S1 to S14, IR1 and IR2 fail: each graph operation's sentence still names the route, and the class-thread sentence doesn't yet say what the route needs or why not seed-firmware.
 
 ## Runs
 

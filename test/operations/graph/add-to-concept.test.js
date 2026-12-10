@@ -149,6 +149,7 @@ const conceptKeys = (d) => ((d && d.concepts) || []).map((c) => c.concept);
 /** The node properties an answer's copies name: a list of names or of { property }, or an object keyed by property. */
 const propsOf = (copies) => (Array.isArray(copies) ? copies.map((c) => (typeof c === 'string' ? c : c && c.property)) : copies && typeof copies === 'object' ? Object.keys(copies) : ['(not a list or an object)']).sort();
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const wasNone = (c) => !('was' in c) || c.was === null;
 
 /** The transactions the fake logged from `from` on: [{ end, error, steps }]. */
@@ -1217,6 +1218,7 @@ test('AT44 [Decision 2]: with no assistant key it is refused not-installed, and 
   const { a } = runOn(file, [add('ni', k.commandBeagle, k.pet, { fields: { description: 'x' } })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
 });

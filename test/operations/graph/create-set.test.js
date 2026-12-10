@@ -589,6 +589,7 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CS21: a visitor gets 401, a stranger 403, a text/plain body 415; the command\'s refusal is the route\'s', async () => {
   needDecl();
@@ -685,10 +686,12 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const keyless = await variant({}, (k) => [post('ni', 'owner', { parent: k.beagleSuperset, name: 'Keyless' })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');
   assert(y.status === 409 && y.body.code === 'not-installed' && String(y.body.error).includes(G.SET_CONCEPT), `with no set concept superset, 409 not-installed, naming the set concept's address (Decision 6); got ${y.status} ${show(y.body)}`);
+  assert(err(y.body).includes(ADVICE) && !err(y.body).includes('/api/firmware/install'), `with no set concept superset: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(y.body.error)}`);
   assert(unchanged(setless), 'and nothing is written');
 });
 

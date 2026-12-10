@@ -24,7 +24,7 @@
  *   AP9   a lettered concept: its letter no longer matches
  *   AP10  the write locks the concept's header before it writes
  *   AP11  each refusal, and the graph as it was after them, a catch-up undone with them
- *   AP12  not-installed
+ *   AP12  not-installed: no property concept, or no assistant key; its advice names lifecycle seed-firmware (story 94)
  *   AP13  nothing is signed; callers; an admin's add is the admin's; the command; the list and /docs
  *   AP14  the check of what a write wrote refuses only what the write breaks (ADR 0018 Amendment 2), over a seed with
  *         what an installed instance has: a concept whose schema the tree graph already fails
@@ -43,6 +43,7 @@ const cp = (n) => String.fromCodePoint(n); // a control or invisible character, 
 const { test, run } = S.makeSuite('operations: graph add-property');
 const add = P.post('add');
 const RULE = 'element-fits-schema';
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const CODES = ['unknown-concept', 'not-own-concept', 'firmware-concept', 'not-installed', 'no-schema', 'no-primary-property', 'not-wrapped', 'unreadable-schema', 'tangled-tree', 'not-own-node', 'bad-name', 'bad-type', 'bad-description', 'bad-parent', 'bad-schema', 'name-in-use', 'marked-field', 'schema-too-large', 'no-free-address', 'invalid-fields', 'invalid-input', 'wrong-content-type', 'sign-in-required', 'not-allowed'];
 
 let MAIN = null;
@@ -345,12 +346,25 @@ test('AP11: each refusal, and the graph as it was after them all; a refused writ
   assert(P.treeOf(afterR, ctx.made.bookshop.conceptHeader).length === 0, 'bookshop\'s fields got no nodes: the refused write undid its catching up');
 });
 
-test('AP12: not-installed: the graph has no property concept', async () => {
+test('AP12: not-installed: the graph has no property concept, or the instance no assistant key', async () => {
   P.needDecls(['add-property']);
   const seed = await P.seedProperties({ without: ['property'] });
   const file = seed.file(tmp('add-property-not-installed-'));
   const n = P.runOn(file, [add('n', 'owner', { concept: seed.keys.beagle, name: 'weight', type: 'number' })]);
   refused(n, 'n', 409, 'not-installed');
+  const advice = (body, what) => assert(String(body.error).includes(ADVICE) && !String(body.error).includes('/api/firmware/install'),
+    `${what}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(body.error)}`);
+  advice(n.req('n').body, 'no property concept');
+  // With no assistant key, the first thing requireInstalled checks (story 94, S1).
+  const keyed = await P.seedProperties();
+  const kFile = keyed.file(tmp('add-property-keyless-'));
+  const dir = path.dirname(kFile);
+  const env = S.childEnv(dir);
+  delete env.TA_PUBKEY;
+  const kl = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: kFile }, requests: [add('kl', 'owner', { concept: keyed.keys.beagle, name: 'weight', type: 'number' })], cli: [] }] }, { dir, env }));
+  const kb = refused(kl, 'kl', 409, 'not-installed');
+  assert(/assistant key/.test(String(kb.error)), `with no assistant key, it says so; got ${show(kb.error)}`);
+  advice(kb, 'no assistant key');
 });
 
 test('AP13: nothing is signed; callers; an admin\'s add is the admin\'s; the command; the list and /docs', async () => {

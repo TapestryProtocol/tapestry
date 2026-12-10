@@ -71,6 +71,7 @@ const { test, run } = S.makeSuite('operations: graph create-concept');
 const ROUTE = '/api/tapestry/graph/create-concept';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/create-concept.js');
 const RULE = 'concept-slug-unique';
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROLE_OF_SUFFIX = { superset: 'superset', schema: 'json-schema', 'primary-property': 'primary-property', properties: 'properties-set', 'property-tree-graph': 'property-tree-graph', 'concept-graph': 'concept-graph', 'core-nodes-graph': 'core-nodes-graph' };
 const KEY_OF_SUFFIX = { superset: 'superset', schema: 'jsonSchema', 'primary-property': 'primaryProperty', properties: 'properties', 'property-tree-graph': 'propertyTreeGraph', 'concept-graph': 'conceptGraph', 'core-nodes-graph': 'coreNodesGraph' };
@@ -445,6 +446,9 @@ test('CC12: without a firmware concept its nodes join, or without the concept-he
     const x = a.req('ni');
     assert(x.status === 409 && x.body.code === 'not-installed', `without ${without}: 409 not-installed; got ${x.status} ${show(x.body)}`);
     assert(String(x.body.error).includes(without[0].replace('-', ' ')) || String(x.body.error).includes(without[0]), `it names what is missing (${without}); got ${show(x.body.error)}`);
+    const which = without[0] === 'word' ? "which a new concept's nodes join" : 'whose header every concept write locks first';
+    assert(String(x.body.error).includes(which), `without ${without}: the refusal is the one for it (story 94, ${without[0] === 'word' ? 'S4' : 'S5'}); got ${show(x.body.error)}`);
+    assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `without ${without}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
     assert(C.nodesAt(S.readState(file), `39998:${TA}:moth`).length === 0, 'and makes nothing');
   }
 });

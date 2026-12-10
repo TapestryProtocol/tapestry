@@ -568,6 +568,7 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
+const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CE20: fields that don\'t fit are refused invalid-fields by element-fits-schema, every problem named in words', async () => {
   const fido = await refused('fido', 400, 'invalid-fields');
@@ -691,6 +692,7 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });
