@@ -362,7 +362,13 @@ function walkRun() {
     out.firmwareKeys = st.nodes.filter((n) => typeof n.props.uuid === 'string' && (K.isFirmware(n.props.uuid) || K.isFirmwareNode(n.props.uuid))).map((n) => n.props.tapestryKey).filter(Boolean);
     const raw = G.readerOver(st);
     const reads = [];
-    const read = (cypher, params) => { reads.push(String(cypher)); return raw(cypher, params); };
+    // WG1's $after, read by read: '' for a walk's first chunk, never null, so Neo4j can seek the key index from it.
+    const afters = [];
+    const read = (cypher, params) => {
+      reads.push(String(cypher));
+      if (/ORDER BY tapestryKey/.test(cypher) && /EXISTS/.test(cypher)) afters.push(params && Object.prototype.hasOwnProperty.call(params, 'after') ? params.after : 'absent');
+      return raw(cypher, params);
+    };
     // LW19: the fixture's run, as the declaration ran before this story, for a named concept.
     const F = require(${JSON.stringify(FIXTURE)});
     out.before = {};
@@ -374,9 +380,11 @@ function walkRun() {
     try { A = require(ROOT + '/src/operations/catalog/graph/_allMisfits.js'); } catch (e) { out.allError = String(e && e.message || e); return; }
     const D = require(ROOT + '/src/operations/catalog/graph/list-misfits.js');
     const shape = (r) => ({ page: r.page, firmwarePage: r.firmwarePage, counts: r.counts, firmwareCounts: r.firmwareCounts, conceptsNotJudged: r.conceptsNotJudged, conceptsNotJudgedMore: r.conceptsNotJudgedMore, stopped: r.stopped, next: r.next });
+    out.firstAfters = [];
     const go = async (limit, opts) => {
       const calls = [];
       let from = null;
+      const start = afters.length;
       try {
         for (let i = 0; i < 400; i++) {
           const r = await A.walkAll(read, { pov, limit, from }, opts);
@@ -385,6 +393,7 @@ function walkRun() {
           from = r.next;
         }
       } catch (e) { calls.push({ threw: String(e && e.stack || e) }); }
+      out.firstAfters.push(afters[start] === undefined ? 'none' : afters[start]);
       return calls;
     };
     // LW16: the walk with WALK's bounds and with small ones.
@@ -392,6 +401,8 @@ function walkRun() {
     out.items = await go(200, { bounds: { read: 2, items: 3, ms: 1e9 } });
     let t = 0;
     out.time = await go(200, { bounds: { read: 2, items: 1e9, ms: 1000 }, now: () => (t += 1000) });
+    out.afters = afters.slice();
+    out.wg1 = require(ROOT + '/src/operations/catalog/graph/_walk.js').reachedPageOf({ INIT: 'I', PROP: 'P', TERM: 'T' }, 3);
 
     // LW8: the reads of one call, one chunk and many: the nodes' JSON once a chunk, each concept sorted once a call.
     const Sch = require(ROOT + '/src/operations/catalog/graph/_schemas.js');
@@ -731,6 +742,12 @@ test('LW16 [AC6, Decision 2]: the walk stops item-limit after its items, time-li
   };
   check(out.items, 'bounds { read: 2, items: 3 }', 'item-limit', 3);
   check(out.time, 'bounds { read: 2, ms: 1000 }, a clock 1 s a look', 'time-limit', 2);
+  // ADR 0078 Measured: with `$after IS NULL OR …` Neo4j scanned every node and sorted; a plain range on '' seeks the
+  // tapestry_key index in order and stops at the limit.
+  const firsts = out.firstAfters.slice(0, 3);
+  assert(out.afters.length > 3 && show(firsts) === show(['', '', '']), `each walk's first WG1 read is sent after: ''; got ${show(firsts)}`);
+  assert(out.afters.every((a) => typeof a === 'string'), `no WG1 read is sent after null or without it; got ${show(out.afters.filter((a) => typeof a !== 'string'))}`);
+  assert(/e\.tapestryKey > \$after/.test(out.wg1) && !/\$after IS NULL/.test(out.wg1), `WG1 tests e.tapestryKey > $after alone; got ${show(out.wg1)}`);
 });
 
 test('LW17 [AC6, Decision 2]: a whole-graph cursor is refused with a concept, a single-concept one without, one from the other point of view, text that doesn\'t parse, and a position lacking firmware or holding a negative count; a well-made one is taken', async () => {

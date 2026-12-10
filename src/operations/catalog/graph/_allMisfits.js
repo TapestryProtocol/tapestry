@@ -175,7 +175,8 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
     }
     // The read's size is a checked whole number, so it goes into the text: the driver would send a parameter as a float.
     const size = Math.max(1, Math.min(bounds.read, bounds.items - handled));
-    const rows = await read(reachedPageOf(T, size), { ...params, after });
+    // '' starts the walk: WG1 seeks the key index from $after, which a null would stop (ADR 0078 Measured).
+    const rows = await read(reachedPageOf(T, size), { ...params, after: after === null ? '' : after });
     const reaching = rows.length ? await conceptsOf(read, rows.map((r) => r.tapestryKey), T) : new Map();
     for (const list of reaching.values()) for (const c of list) await sortConcept(c.tapestryKey, c.name);
 
