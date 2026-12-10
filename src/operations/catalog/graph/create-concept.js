@@ -7,6 +7,9 @@
  * name (an own concept with the slug the name gives is returned untouched, A9's contract), it records a change entry
  * when it makes a concept, and it signs nothing. Each node is the one the nostr import would make of the letter today's
  * create-concept signs, recorded without signing (_eventless.js, _concepts.js).
+ *
+ * Its answer says whether the concept is firmware's, as does each near match, and the near matches include a concept
+ * that shares a word with the name (story graph-operations-first-slice #75, ADR graph-operations-first-slice/0075).
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
@@ -14,6 +17,17 @@ const K = require('./_concepts');
 const E = require('./_eventless');
 
 const NOTE = "This concept is in this instance's graph only: no event backs it, so only a backup (lifecycle backup) keeps it (BIBLE §30). export nostr is how it is published.";
+/** The note on already-exists for a firmware concept (ADR 0075 Decision 2). It names no operation, so a new write doesn't date it. */
+const FIRMWARE_NOTE = 'This concept is firmware\'s own. Writes to its properties or its schema are refused (firmware-concept). The CLI skill\'s section "Before you make a concept" says what to do.';
+/** The concept answered: K.CONCEPT with firmware, on this answer alone (ADR 0075 Decision 1). */
+const CONCEPT = Object.freeze({
+  ...K.CONCEPT,
+  required: [...K.CONCEPT.required, 'firmware'],
+  properties: {
+    ...K.CONCEPT.properties,
+    firmware: { type: 'boolean', description: "Whether it is firmware's own: its address is the assistant's for a concept of the active firmware. Property and schema writes refuse such a concept" },
+  },
+});
 
 module.exports = {
   group: 'graph',
@@ -24,8 +38,8 @@ module.exports = {
   description: [
     "Makes a concept named `name`: its header and its seven other core nodes (superset, JSON schema, primary property, properties set, property tree graph, concept graph and core nodes graph), wired as today's create-concept wires them, each an element of the concepts it belongs to, and none signed or sent anywhere. Each node is what the nostr import would make of the letter today's route signs, at the address that letter would carry, with no event: a later letter lands on the same node. The names are trimmed, and each run of white space inside them becomes one space. Left out, `plural` is the name with an s.",
     "The JSON schema it makes asks each element for one section, under the concept's key (`coffeeHouse` for a concept named coffee house), in which `name`, `slug` and `description` are required, each text. `name` and `slug` are marked unique (`x-tapestry.unique`); no write checks the mark, though graph create-element answers `already-exists` for this instance's own element of the concept with the same name, or at the address the name gives. graph create-element fills `name` and `slug` from the name it is given, so its `fields` must give a `description`, or it is refused `invalid-fields`. graph add-property adds a field to the schema, and graph set-schema replaces the schema whole.",
-    "Safe to repeat: when one of this instance's own concepts already has the slug the name gives, it changes nothing, records nothing and answers `already-exists` with that concept, naming in `differs` each input given that differs from what the concept holds, so the plural or description given isn't assumed saved. A name whose key another of this instance's concepts has under another slug is refused (`key-in-use`): a concept's key, what its elements' JSON is filed under, never changes.",
-    "Every answer lists, in `similar`, the concepts close to the one asked for, up to ten: another author's concept with the same slug (`same-slug`, such as a shared concept), any concept with the same name and another slug (`same-name`), and any whose singular is the plural asked for, or whose plural is the singular (`plural-swap`). None of them stops the create. The concept is in this instance's graph only: only a backup keeps it.",
+    "Safe to repeat: when one of this instance's own concepts already has the slug the name gives, it changes nothing, records nothing and answers `already-exists` with that concept, naming in `differs` each input given that differs from what the concept holds, so the plural or description given isn't assumed saved. The concept answered may be firmware's own, such as `graph` or `set`: `concept.firmware` says so, and the answer's `note` says that writes to its properties or its schema are refused (`firmware-concept`) and where to read what to do. A name whose key another of this instance's concepts has under another slug is refused (`key-in-use`): a concept's key, what its elements' JSON is filed under, never changes.",
+    "Every answer lists, in `similar`, the concepts close to the one asked for, up to ten: another author's concept with the same slug (`same-slug`, such as a shared concept), any concept with the same name and another slug (`same-name`), any whose singular is the plural asked for, or whose plural is the singular (`plural-swap`), and any that shares a word with the name asked for (`shares-word`): `pet dog` lists `dog`, and `dog` lists `pet dog`. A concept shares a word when its singular or plural is a run of the asked name's words, side by side, or the asked name is a run of its words; case and punctuation don't count, a hyphen ends a word, and a name made only of stop words, such as `will`, matches nothing by word. Each concept is listed once, under the first match that applies, sorted in that order and then by address; the word matches come last, the instance's own first among them. Each entry, and `concept`, has `firmware`: whether it is firmware's own. None of them stops the create. The concept is in this instance's graph only: only a backup keeps it.",
   ].join('\n\n'),
   inputs: {
     name: { schema: { type: 'string', maxLength: 1000 }, required: true, description: 'Its singular name, such as coffee house (trimmed; up to 200 characters)' },
@@ -39,7 +53,7 @@ module.exports = {
       required: ['outcome', 'concept', 'differs', 'similar', 'moreSimilar', 'change'],
       properties: {
         outcome: { type: 'string', enum: ['created', 'already-exists'], description: 'created, or already-exists when one of this instance\'s concepts already had the slug' },
-        concept: K.CONCEPT,
+        concept: CONCEPT,
         differs: {
           type: 'array',
           description: 'On already-exists, each input given that differs from what the concept holds; empty otherwise',
@@ -54,8 +68,8 @@ module.exports = {
           },
         },
         similar: K.SIMILAR,
-        moreSimilar: { type: 'boolean', description: 'Whether there were more close concepts than the list holds' },
-        note: { type: 'string', description: 'On created: where the concept is kept' },
+        moreSimilar: { type: 'boolean', description: 'Whether there were more close concepts than the list holds, or more headers to check for a shared word than one call reads; graph search with kind concept finds the rest' },
+        note: { type: 'string', description: "On created: where the concept is kept. On already-exists for a firmware concept: that it is firmware's, and what refuses it" },
         change: CHANGE_ENTRY,
       },
     },
@@ -87,7 +101,10 @@ module.exports = {
       if (typeof inputs.plural === 'string' && names.oNames.plural !== String(concept.names.plural || '').toLowerCase()) differs.push({ input: 'plural', given: given.plural, holds: concept.names.plural || null });
       if (given.description && given.description !== concept.description) differs.push({ input: 'description', given: given.description, holds: concept.description });
       const near = await K.nearMatches(read, { ...asked, exclude: existing.key });
-      return { data: { outcome: 'already-exists', concept, differs, similar: near.similar, moreSimilar: near.moreSimilar }, changes: [] };
+      const firmware = K.isFirmware(concept.address);
+      const data = { outcome: 'already-exists', concept: { ...concept, firmware }, differs, similar: near.similar, moreSimilar: near.moreSimilar };
+      if (firmware) data.note = FIRMWARE_NOTE;
+      return { data, changes: [] };
     }
 
     const supersets = await K.supersetsOf(read, K.FIRMWARE_SLUGS);
@@ -128,6 +145,7 @@ module.exports = {
       key: names.oKeys.singular,
       description: given.description || built.nodes.conceptHeader.json.conceptHeader.description,
       hasLetter: false,
+      firmware: K.isFirmware(built.nodes.conceptHeader.uuid),
     };
     const near = await K.nearMatches(read, { ...asked, exclude: keys.conceptHeader });
     return {

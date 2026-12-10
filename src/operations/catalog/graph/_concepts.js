@@ -9,7 +9,8 @@
  *   ownConcepts(read)                             this instance's own concepts, each with its slug and key (Decision 4)
  *   describeConcept(read, headerKey)              a concept, as the operations answer it (Decision 11), or null
  *   conceptFacts(read, headerKey)                 a concept's nodes, with their properties and tags, for an update
- *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8)
+ *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8; by word,
+ *                                                 ADR graph-operations-first-slice/0075)
  *   supersetsOf(read, slugs)                      each firmware concept's superset, or the refusal not-installed
  *   freeD(read, name, ta)                         the first free d-tag for a name, or null (Decision 3)
  *   lock(tx)                                      the lock every concept write takes first (Decision 6)
@@ -59,6 +60,8 @@ const MEMBERSHIPS = Object.freeze({
 });
 const MAX_NONCE = 99;
 const MAX_SIMILAR = 10;
+/** How many headers the word read offers at most (ADR graph-operations-first-slice/0075 Decision 5). */
+const WORD_CANDIDATES = 200;
 const LMDB_PREFIX = 'lmdb:';
 
 /** The relationship types, as firmware names them (src/api/normalize/firmware.js), required when first called. */
@@ -582,13 +585,46 @@ async function conceptFacts(read, headerKey) {
   return { roles: roles.nodes, header, nodes };
 }
 
-// ── near matches (Decision 8) ──
+// ── near matches (Decision 8; the word match, ADR graph-operations-first-slice/0075) ──
+/** A name's words: _search.js's segments, lowercased, as graph search reads them (ADR 0075 Decision 3). */
+function wordsOf(text) {
+  return require('./_search').segments(text).map((s) => s.w);
+}
+/** Is every word a stop word? A name with no word is too: it takes no part in the word match (ADR 0075 Decision 4). */
+function onlyStopWords(words) {
+  const { STOP_WORDS } = require('./_search');
+  return words.every((w) => STOP_WORDS.has(w));
+}
+/** Is form a held in form b: a's words a run of b's, side by side and in order, one of them no stop word? */
+function heldIn(a, b) {
+  if (!a.length || a.length > b.length || onlyStopWords(a)) return false;
+  for (let i = 0; i + a.length <= b.length; i++) {
+    if (a.every((w, j) => b[i + j] === w)) return true;
+  }
+  return false;
+}
+/**
+ * shares-word (ADR 0075 Decision 3): neither name is made only of stop words, by its singular, and one of the
+ * concept's forms is held in one of the asked forms, or one of the asked forms in one of its. Each side is
+ * { singular, plural }, each a list of words.
+ */
+function sharesWord(concept, asked) {
+  if (onlyStopWords(concept.singular) || onlyStopWords(asked.singular)) return false;
+  const mine = [concept.singular, concept.plural];
+  const theirs = [asked.singular, asked.plural];
+  return mine.some((c) => theirs.some((x) => heldIn(c, x) || heldIn(x, c)));
+}
+
 /**
  * C8: the concepts close to the one asked for, by any author, with the concept itself (`exclude`) left out: another
- * author's with the asked slug (same-slug), any with the asked singular and another slug (same-name), and any whose
- * singular is the asked plural, or whose plural is the asked singular (plural-swap). → { similar, moreSimilar }
+ * author's with the asked slug (same-slug), any with the asked singular and another slug (same-name), any whose
+ * singular is the asked plural, or whose plural is the asked singular (plural-swap), and any that shares a word with
+ * the asked name (shares-word, ADR 0075). C8 reads the whole-name matches, as it always has; C8w offers the word
+ * candidates, at most `wordCandidates`, the instance's own first, and code confirms each by its words. Each entry says
+ * whether it is firmware's. → { similar, moreSimilar }
  */
-async function nearMatches(read, { singular, plural, slug, exclude = null }) {
+async function nearMatches(read, { singular, plural, slug, exclude = null, wordCandidates = WORD_CANDIDATES }) {
+  if (!Number.isInteger(wordCandidates) || wordCandidates < 1) throw new Error(`wordCandidates must be an integer of 1 or more; got ${JSON.stringify(wordCandidates)}`);
   const ta = assistant();
   const names = [...new Set([singular, plural].map((x) => String(x).toLowerCase()))];
   const slugs = [...new Set([singular, plural].map((x) => CN.toSlugName(String(x))))];
@@ -606,10 +642,29 @@ async function nearMatches(read, { singular, plural, slug, exclude = null }) {
      LIMIT 500`,
     { names, slugs },
   );
-  const keys = rows.map((r) => r.key).filter((k) => typeof k === 'string' && k !== exclude);
+  const asked = { singular: wordsOf(singular), plural: wordsOf(plural) };
+  let wordRows = [];
+  if (!onlyStopWords(asked.singular)) {
+    const { STOP_WORDS } = require('./_search');
+    const words = [...new Set([...asked.singular, ...asked.plural])].filter((w) => !STOP_WORDS.has(w));
+    // C8w (ADR 0075 Decision 5): it narrows by letters, and code confirms by words. The limit is checked above.
+    wordRows = await read(
+      `MATCH (h)
+     WHERE (h:ConceptHeader OR h:ListHeader) AND h.tapestryKey IS NOT NULL
+     OPTIONAL MATCH (h)-[:HAS_TAG]->(t:NostrEventTag)
+     WHERE t.type = 'names'
+     WITH h, t
+     WHERE size([w IN $words WHERE toLower(h.name) CONTAINS w OR toLower(t.value) CONTAINS w OR toLower(t.value1) CONTAINS w]) > 0
+     RETURN DISTINCT h.tapestryKey AS key, coalesce(h.pubkey = $ta, false) AS own
+     ORDER BY own DESC, key
+     LIMIT ${wordCandidates + 1}`,
+      { words, ta },
+    );
+  }
+  const keys = [...new Set([...rows, ...wordRows.slice(0, wordCandidates)].map((r) => r.key))].filter((k) => typeof k === 'string' && k !== exclude);
   const S = singular.toLowerCase();
   const P = plural.toLowerCase();
-  const ORDER = { 'same-slug': 0, 'same-name': 1, 'plural-swap': 2 };
+  const ORDER = { 'same-slug': 0, 'same-name': 1, 'plural-swap': 2, 'shares-word': 3 };
   const found = [];
   for (const h of await headersByKey(read, keys)) {
     const own = !!ta && h.author === ta;
@@ -619,11 +674,14 @@ async function nearMatches(read, { singular, plural, slug, exclude = null }) {
     if (!own && h.slug === slug) match = 'same-slug';
     else if (cs === S && h.slug !== slug) match = 'same-name';
     else if (cs === P || cp === S) match = 'plural-swap';
+    else if (sharesWord({ singular: wordsOf(cs), plural: wordsOf(cp) }, asked)) match = 'shares-word';
     if (!match) continue;
-    found.push({ concept: h.key, address: h.uuid, names: { singular: h.names.singular, plural: h.names.plural }, slug: h.slug, author: h.author, own, match });
+    found.push({ concept: h.key, address: h.uuid, names: { singular: h.names.singular, plural: h.names.plural }, slug: h.slug, author: h.author, own, firmware: isFirmware(h.uuid), match });
   }
-  found.sort((a, b) => ORDER[a.match] - ORDER[b.match] || String(a.address).localeCompare(String(b.address)));
-  return { similar: found.slice(0, MAX_SIMILAR), moreSimilar: found.length > MAX_SIMILAR };
+  // Among word matches the instance's own come first, so the cap drops other authors' first (ADR 0075 Decision 6).
+  const ownFirst = (a, b) => (a.match === 'shares-word' && b.match === 'shares-word' ? Number(b.own) - Number(a.own) : 0);
+  found.sort((a, b) => ORDER[a.match] - ORDER[b.match] || ownFirst(a, b) || String(a.address).localeCompare(String(b.address)));
+  return { similar: found.slice(0, MAX_SIMILAR), moreSimilar: found.length > MAX_SIMILAR || wordRows.length > wordCandidates };
 }
 
 // ── the firmware, addresses and the lock ──
@@ -831,10 +889,10 @@ const CONCEPT = Object.freeze({
 });
 const SIMILAR = Object.freeze({
   type: 'array',
-  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: another author's with the slug (same-slug, such as a shared concept), any with the name and another slug (same-name), and any whose singular is the plural asked for or whose plural is the singular (plural-swap). None stops the create`,
+  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: another author's with the slug (same-slug, such as a shared concept), any with the name and another slug (same-name), any whose singular is the plural asked for or whose plural is the singular (plural-swap), and any that shares a word with the name asked for (shares-word: its singular or plural is a run of the asked name's words, or the asked name is a run of its words, a name made only of stop words aside). Each is listed once, under the first match that applies, sorted in that order and then by address, the instance's own first among the word matches. None stops the create`,
   items: {
     type: 'object',
-    required: ['concept', 'address', 'names', 'slug', 'author', 'own', 'match'],
+    required: ['concept', 'address', 'names', 'slug', 'author', 'own', 'firmware', 'match'],
     properties: {
       concept: { type: 'string', description: "Its header's tapestryKey" },
       address: { type: 'string', nullable: true },
@@ -842,13 +900,14 @@ const SIMILAR = Object.freeze({
       slug: { type: 'string', nullable: true },
       author: { type: 'string', nullable: true, description: "Its header's author, a hex pubkey" },
       own: { type: 'boolean', description: "Whether it is this instance's own: its author is the instance's assistant" },
-      match: { type: 'string', enum: ['same-slug', 'same-name', 'plural-swap'] },
+      firmware: { type: 'boolean', description: "Whether it is firmware's own: its address is the assistant's for a concept of the active firmware. Property and schema writes refuse such a concept" },
+      match: { type: 'string', enum: ['same-slug', 'same-name', 'plural-swap', 'shares-word'] },
     },
   },
 });
 
 module.exports = {
-  ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR,
+  ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, cleanInputs, anyBadInput, createItems,
