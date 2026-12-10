@@ -13,6 +13,9 @@
  *
  *   X3 the agent creates lamp, creates it again (already-exists, nothing recorded), renames it light, and reads its
  *      history back by the header, newest first, each entry recorded as its own
+ *   X4 story graph-operations-first-slice #75 (AC7): the agent asks for property graph and reads firmware's property
+ *      as a shares-word match, firmware's; it asks for graph and reads already-exists, firmware's, with the note; the
+ *      CLI's code holds neither the match nor the note
  */
 
 const fs = require('fs');
@@ -116,6 +119,53 @@ test('X3: the agent creates lamp, creates it again, renames it light, and reads 
   const ops = h && h.success ? h.data.entries.map((e) => e.operation) : null;
   assert(show(ops) === show(['graph update-concept', 'graph create-concept']), `history for the header: the rename, then the create, newest first, and no entry for the repeat; got ${show(h)}`);
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), 'each is recorded as the agent\'s');
+});
+
+const FIRMWARE_NOTE = 'This concept is firmware\'s own. Writes to its properties or its schema are refused (firmware-concept). The CLI skill\'s section "Before you make a concept" says what to do.';
+
+/** Every file under a folder, node_modules left out. */
+function filesUnder(dir) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === 'node_modules') continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...filesUnder(p));
+    else out.push(p);
+  }
+  return out;
+}
+
+test('X4: the agent reads the shares-word match, the firmware flag and the note, and the CLI needed no change', async () => {
+  const missing = DECLS.find((f) => !fs.existsSync(f));
+  if (missing) throw new Error(`${path.relative(ROOT, missing)} does not exist yet`);
+  const owner = makeKey();
+  const admin = makeKey();
+  const seed = await C.seedConcepts();
+  const file = seed.file(tmp('concepts-agent-graph-'));
+  const inst = await startInstance(owner, admin, file);
+  const keyFile = path.join(tmp('concepts-agent-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
+
+  const made = await cli(['graph', 'create-concept', '--name', 'property graph'], env);
+  assert(made.code === 0, `the agent's create must succeed; ${said(made)}`);
+  const m = json(made.stdout);
+  const p = m && m.success ? (m.data.similar || []).find((x) => x.address === `39998:${S.TA}:property`) : null;
+  assert(m && m.data.outcome === 'created' && p && p.match === 'shares-word' && p.firmware === true, `created; firmware's property listed as shares-word, firmware: true; got ${show(m && m.data && m.data.similar)}`);
+
+  const fwc = await cli(['graph', 'create-concept', '--name', 'graph'], env);
+  assert(fwc.code === 0, `the agent's ask for graph must succeed; ${said(fwc)}`);
+  const g = json(fwc.stdout);
+  assert(g && g.success && g.data.outcome === 'already-exists' && g.data.concept.firmware === true && g.data.note === FIRMWARE_NOTE,
+    `already-exists, concept.firmware: true, and the note; got ${show(g && { outcome: g.data.outcome, firmware: g.data.concept.firmware, note: g.data.note })}`);
+
+  // The CLI's code: bin and src. The skill beside it is prose another story writes.
+  const code = ['bin', 'src'].flatMap((d) => filesUnder(path.join(ROOT, 'clients/cli', d)));
+  for (const f of code) {
+    const text = fs.readFileSync(f, 'utf8');
+    assert(!text.includes('shares-word') && !text.includes('FIRMWARE_NOTE'), `${path.relative(ROOT, f)} holds neither shares-word nor FIRMWARE_NOTE: the CLI needed no change`);
+  }
 });
 
 async function runAll() {
