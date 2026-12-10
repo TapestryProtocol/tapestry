@@ -735,7 +735,7 @@ async function supersetsOf(read, slugs) {
   const out = {};
   for (const s of slugs) {
     const row = uuids[s] ? rows.filter((r) => r.concept === uuids[s] && typeof r.superset === 'string').sort((a, b) => a.superset.localeCompare(b.superset))[0] : null;
-    if (!row) throw refusal(NOT_INSTALLED.code, `This graph has no ${s.replace(/-/g, ' ')} concept with a superset (${uuids[s] || `39998:<assistant>:${s}`}), which a new concept's nodes join: the firmware isn't installed. Install it first (POST /api/firmware/install), then try again.`);
+    if (!row) throw refusal(NOT_INSTALLED.code, `This graph has no ${s.replace(/-/g, ' ')} concept with a superset (${uuids[s] || `39998:<assistant>:${s}`}), which a new concept's nodes join: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`);
     out[s] = row.superset;
   }
   return out;
@@ -763,7 +763,7 @@ async function lock(tx) {
     `MATCH (n:${FIRMWARE_HEADER_LABELS} {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock RETURN n.tapestryKey AS key`,
     { uuid },
   ) : { rows: [] };
-  if (!rows.length) throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed${assistant() ? '' : ', and the instance has no assistant key'}. Install it first (POST /api/firmware/install), then try again.`);
+  if (!rows.length) throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed${assistant() ? '' : ', and the instance has no assistant key'}. Install it first with lifecycle seed-firmware, then try again.`);
 }
 
 /** Run the rule concept-slug-unique again, after the lock, and throw its refusal as the write path does (Decision 6). */

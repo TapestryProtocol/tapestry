@@ -77,7 +77,7 @@ function firstSetAddress() {
 /** What each shared refusal says, in words. */
 const say = {
   notInstalled() {
-    return `This graph has no set of neo4j properties that are also fields (${firstSetAddress() || `39999:<TA>:${FIRST_SET_SLUG}`}), which every mark starts from: the firmware's concept of neo4j properties isn't installed. Install the firmware first (POST /api/firmware/install), then try again.`;
+    return `This graph has no set of neo4j properties that are also fields (${firstSetAddress() || `39999:<TA>:${FIRST_SET_SLUG}`}), which every mark starts from: the firmware's concept of neo4j properties isn't installed. Install the firmware first with lifecycle seed-firmware, then try again.`;
   },
   unknownConcept(key) {
     return `No concept header has the tapestryKey ${key}. Name a concept by its header's tapestryKey: a node labelled ConceptHeader, or ListHeader for one the nostr import brought in.`;
