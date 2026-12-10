@@ -57,9 +57,11 @@ async function attempt(op, inputs, context) {
  * One write inside a transaction it is given: steps 2 to 4 above, and the answer's data with `change`. A single write
  * runs it through attempt; graph batch runs each of its steps through it, in the batch's one transaction (story
  * graph-operations-first-slice #79, ADR graph-operations-first-slice/0079 Decision 2, option C), so a step has no other
- * way to run than its own call's. `at` is the time its change entry records.
+ * way to run than its own call's. `at` is the time its change entry records. `batch`, { id, index }, is given only by
+ * graph batch: its change entry then says which batch and which step recorded it (ADR 0079 Decision 8, the owner's
+ * ruling 1). A single write gives none, and its entry is as it was.
  */
-async function writeStep(tx, op, inputs, context, at) {
+async function writeStep(tx, op, inputs, context, at, batch = null) {
   const decl = op.declaration;
   const operation = `${op.group} ${op.name}`;
   const read = (cypher, params) => tx.read(cypher, params);
@@ -75,7 +77,7 @@ async function writeStep(tx, op, inputs, context, at) {
     if (!c || !CHANGE_NAME.test(String(c.change))) throw new Error(`it answered a change with no kebab-case \`change\`: ${JSON.stringify(c)}`);
   }
   const data = out && out.data && typeof out.data === 'object' ? { ...out.data } : {};
-  data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes }) : null;
+  data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch }) : null;
   return data;
 }
 

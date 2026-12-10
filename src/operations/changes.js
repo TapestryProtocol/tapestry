@@ -11,11 +11,15 @@
  *   operation   '<group> <name>'
  *   keys        the distinct tapestryKeys its changes name (node, from, to), for history's filter by node
  *   changes     the changes, as JSON text: Neo4j holds no nested maps
+ *   batchId     for an entry graph batch recorded, the batch's id: a UUID made once for each run of the batch, so every
+ *               entry one run recorded holds the same; absent on an entry a single call recorded
+ *   batchIndex  beside batchId, the index of the step that recorded it in the batch's steps, from 0, an integer
  * and no tapestryValue, no uuid and no edge: an entry links to nothing, so it never shows among a node's neighbors.
  * No graph write may name one (catalog/graph/_nodes.js leaves them out).
  *
- * Answered, an entry is { id, at, by: { role, pubkey }, operation, changes }: the same shape from the write that
- * recorded it and from graph history.
+ * Answered, an entry is { id, at, by: { role, pubkey }, operation, changes }, with batch: { id, index } when it holds
+ * batchId: the same shape from the write that recorded it and from graph history (story graph-operations-first-slice
+ * #79, ADR graph-operations-first-slice/0079 Decision 8 and the owner's ruling 1).
  */
 
 const { refusal } = require('./refusal');
@@ -141,6 +145,15 @@ const ENTRY = Object.freeze({
     },
     operation: { type: 'string', description: "The operation that made it, as '<group> <name>'" },
     changes: { type: 'array', items: CHANGE, description: 'What changed' },
+    batch: {
+      type: 'object',
+      required: ['id', 'index'],
+      description: 'For an entry graph batch recorded, which batch and which of its steps; absent on an entry a single call recorded',
+      properties: {
+        id: { type: 'string', description: "The batch's id, a UUID made once for each run of the batch: every entry one batch recorded holds the same" },
+        index: { type: 'integer', minimum: 0, description: "The index of the step that recorded the entry in the batch's steps, from 0" },
+      },
+    },
   },
 });
 
@@ -167,35 +180,52 @@ function byOf(caller) {
 
 /**
  * Write the entry for `changes` in transaction `tx`; resolves it as answered.
+ *
+ * `batch`, { id, index }, is given only by graph batch, for each of its steps: it is stored as batchId and batchIndex
+ * and answered as batch. With none, the statement and its parameters are those of every entry before batch existed.
  * @param {{ run: Function }} tx
- * @param {{ at: string, caller: object, operation: string, changes: object[] }} what
+ * @param {{ at: string, caller: object, operation: string, changes: object[], batch?: { id: string, index: number }|null }} what
  */
-async function recordChange(tx, { at, caller, operation, changes }) {
+async function recordChange(tx, { at, caller, operation, changes, batch = null }) {
   const by = byOf(caller);
+  const params = { at, role: by.role, pubkey: by.pubkey, operation, keys: keysOf(changes), changes: JSON.stringify(changes) };
+  let inBatch = '';
+  if (batch !== null && batch !== undefined) {
+    if (!batch || typeof batch.id !== 'string' || !batch.id || !Number.isSafeInteger(batch.index) || batch.index < 0) {
+      throw new Error(`a change entry's batch is { id, index }, a text and a whole number from 0; got ${JSON.stringify(batch)}`);
+    }
+    inBatch = ', c.batchId = $batchId, c.batchIndex = $batchIndex';
+    // neo4j.int, so the driver sends an integer: a JavaScript number goes as a float.
+    Object.assign(params, { batchId: batch.id, batchIndex: require('neo4j-driver').int(batch.index) });
+  }
   const { rows } = await tx.run(
     // keyNode('c') gives the entry the shared label and its random key, as for every node a statement makes (ADR
     // graph-operations-foundation/0003 Decision 8).
     `CREATE (c:GraphChange {at: $at, byRole: $role, operation: $operation, keys: $keys, changes: $changes})
      ${keyNode('c')}
-     SET c.byPubkey = $pubkey
+     SET c.byPubkey = $pubkey${inBatch}
      RETURN c.tapestryKey AS id`,
-    { at, role: by.role, pubkey: by.pubkey, operation, keys: keysOf(changes), changes: JSON.stringify(changes) },
+    params,
   );
   if (!rows.length || typeof rows[0].id !== 'string') throw new Error('the change entry was written, but its id did not come back');
-  return { id: rows[0].id, at, by, operation, changes };
+  const entry = { id: rows[0].id, at, by, operation, changes };
+  if (inBatch) entry.batch = { id: batch.id, index: batch.index };
+  return entry;
 }
 
-/** An entry as answered, from a row of history's read. */
+/** An entry as answered, from a row of history's read; batch only when the row holds a batchId. */
 function entryOf(row) {
   let changes = [];
   try { changes = JSON.parse(row.changes); } catch { changes = []; }
-  return {
+  const entry = {
     id: row.id,
     at: row.at,
     by: { role: row.byRole, pubkey: row.byRole === 'local' ? null : (row.byPubkey || null) },
     operation: row.operation,
     changes: Array.isArray(changes) ? changes : [],
   };
+  if (typeof row.batchId === 'string') entry.batch = { id: row.batchId, index: row.batchIndex };
+  return entry;
 }
 
 /** A page's cursor: the base64url of [at, id] of the last entry on it. */
@@ -238,7 +268,8 @@ async function readHistory(read, { node = null, by = null, since = null, limit =
        AND ($local = false OR c.byRole = 'local')
        AND ($since IS NULL OR c.at >= $since)
        AND ($cursorAt IS NULL OR c.at < $cursorAt OR (c.at = $cursorAt AND c.tapestryKey < $cursorKey))
-     RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes
+     RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes,
+            c.batchId AS batchId, c.batchIndex AS batchIndex
      ORDER BY c.at DESC, c.tapestryKey DESC
      LIMIT ${limit + 1}`,
     params,
