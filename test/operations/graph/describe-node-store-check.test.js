@@ -4,18 +4,21 @@
  * test/operations.test.js.
  *   Story: engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md (AC1–AC3)
  *   ADR:   engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md
- *          (Decisions 1–3)
+ *          (Decisions 1–3, Amendment 1)
  *   Plan:  engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md
  *
  * The guard suite (the ADR template's carve-out for a story whose deliverable is a test change): Phase 4 adds
  * strayStores to test/helpers/graphOpsSuite.js and changes DN13 and DN18, and doesn't edit this file. Stack-free and
- * fast: it never runs describe-node. The end-to-end runs, E1 and E2, are in the test plan and the story's Evidence.
+ * fast: it never runs describe-node. The end-to-end runs, E1–E3, are in the test plan and the story's Evidence.
  *
- *   SC1  strayStores names every folder under a run's folder that holds a store, but the run's own lmdb; it reads names
- *        only, follows no link, and throws for a folder that isn't there
- *   SC2  a run's home folder is its own folder, so a store the run opens at its home folder's old default place is
- *        named, and the store it was given is not
- *   SC3  DN13 and DN18 each call strayStores, and describe-node's suite reads nothing from its own process's home folder
+ *   SC1  strayStores names every store under a run's folder but the run's own lmdb: each folder holding a data.mdb, and
+ *        each file pair's <name>.mdb, a store at the folder itself as '.'; it reads names only, follows no link, and
+ *        throws for a folder that isn't there
+ *   SC2  a run's home folder is its own folder, so the stores the run opens at its home folder, as a folder or as a
+ *        file pair, are named, and the store it was given is not
+ *   SC3  DN13 and DN18 each check their own run's file through assertNoStrayStores, which checks the seed's folder and
+ *        then the run's, each for an empty list, with messages that name whose run opened the store; and describe-node's
+ *        suite reads nothing from its own process's home folder
  */
 
 const fs = require('fs');
@@ -32,13 +35,19 @@ function strays(dir) {
   assert(typeof S.strayStores === 'function', 'test/helpers/graphOpsSuite.js exports strayStores(dir) (ADR test-suite-hermeticity/0004 Decision 1); it has none');
   return S.strayStores(dir);
 }
-/** A fabricated store: <dir>/<rel> holding an empty data.mdb and lock.mdb, as an LMDB store holds. */
+/** A fabricated store: <dir>/<rel> holding an empty data.mdb and lock.mdb, as an LMDB store's folder holds. */
 function fakeStore(dir, rel) {
   const p = path.join(dir, rel);
   fs.mkdirSync(p, { recursive: true });
   fs.writeFileSync(path.join(p, 'data.mdb'), '');
   fs.writeFileSync(path.join(p, 'lock.mdb'), '');
   return p;
+}
+/** A fabricated store kept as a file pair: <dir>/<rel> and <dir>/<rel>-lock, as lmdb opens a path with an extension. */
+function fakePair(dir, rel) {
+  fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+  fs.writeFileSync(path.join(dir, rel), '');
+  fs.writeFileSync(path.join(dir, `${rel}-lock`), '');
 }
 /** Every file and link under dir, with its size and modification time; links are not followed. */
 function snapshot(dir) {
@@ -54,8 +63,8 @@ function snapshot(dir) {
   return out;
 }
 
-// ── Decision 1: the helper ──
-test('SC1 [AC1, AC2, Decision 1]: strayStores names every folder under a run\'s folder that holds a store, but the run\'s own lmdb; it reads names only, follows no link, and throws for a folder that isn\'t there', () => {
+// ── Decision 1, Amendment 1.3 and 1.4: the helper ──
+test('SC1 [AC1, AC2, Decision 1, Amendment 1.3–1.4]: strayStores names every store under a run\'s folder but the run\'s own lmdb: each folder holding a data.mdb, each file pair\'s .mdb, and a store at the folder itself as \'.\'; it reads names only, follows no link, and throws for a folder that isn\'t there', () => {
   // Only the store the run was given, beside the run's other files.
   const given = tmp('store-check-given-');
   fakeStore(given, 'lmdb');
@@ -64,22 +73,35 @@ test('SC1 [AC1, AC2, Decision 1]: strayStores names every folder under a run\'s 
   const none = strays(given);
   assert(Array.isArray(none) && none.length === 0, `a folder holding only the store the run was given has no stray store; got ${show(none)}`);
 
-  // Stray stores: the home folder's old default place, the base folder's default place, and two deeper ones, one of
-  // them named lmdb. Only <dir>/lmdb is the run's own. A folder with no data.mdb is no store.
+  // Stray stores: the home folder's old default place, the base folder's default place, two deeper ones (one named
+  // lmdb), a file pair beside the first, and a file pair inside the given store's folder. Only <dir>/lmdb, as a folder
+  // store, is the run's own. A folder with no data.mdb, or with only a lock.mdb, is no store.
   const dir = tmp('store-check-strays-');
   fakeStore(dir, 'lmdb');
   for (const rel of ['.tapestry/lmdb', 'tapestry-lmdb', 'backups/one/two', 'nested/lmdb']) fakeStore(dir, rel);
+  fakePair(dir, '.tapestry/store.mdb');
+  fakePair(dir, 'lmdb/extra.mdb');
   fs.mkdirSync(path.join(dir, 'empty/.tapestry/lmdb'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'only-lock'));
+  fs.writeFileSync(path.join(dir, 'only-lock', 'lock.mdb'), '');
   fs.writeFileSync(path.join(dir, 'lmdb-notes'), 'not a store');
-  const want = ['.tapestry/lmdb', 'backups/one/two', 'nested/lmdb', 'tapestry-lmdb'];
+  const want = ['.tapestry/lmdb', '.tapestry/store.mdb', 'backups/one/two', 'lmdb/extra.mdb', 'nested/lmdb', 'tapestry-lmdb'];
   const before = snapshot(dir);
   const got = strays(dir);
-  assert(show(got) === show(want), `each stray store, as a path relative to the run's folder, sorted; got ${show(got)}, want ${show(want)}`);
+  assert(show(got) === show(want), `each stray store, as a path relative to the run's folder, sorted: a folder store by its folder, a file pair by its .mdb file; got ${show(got)}, want ${show(want)}`);
   assert(show(snapshot(dir)) === show(before), 'strayStores opens and writes nothing: every file keeps its name, size and modification time');
+
+  // A store opened at the run's folder itself is named '.', so a message has a name to give.
+  const self = tmp('store-check-self-');
+  fakeStore(self, '.');
+  fakeStore(self, 'lmdb');
+  const atSelf = strays(self);
+  assert(show(atSelf) === show(['.']), `a store at the run's folder itself is named '.'; got ${show(atSelf)}`);
 
   // A link is not followed, so a store outside the run's folder isn't reached through one.
   const outside = tmp('store-check-outside-');
   fakeStore(outside, 'elsewhere');
+  fakePair(outside, 'pair.mdb');
   const linked = tmp('store-check-linked-');
   fakeStore(linked, 'lmdb');
   fs.symlinkSync(path.join(outside, 'elsewhere'), path.join(linked, 'link-to-a-store'));
@@ -97,20 +119,22 @@ test('SC1 [AC1, AC2, Decision 1]: strayStores names every folder under a run\'s 
 });
 
 // ── Decision 3, SC2: the contract the check rests on ──
-test('SC2 [AC2, Decision 3]: a run\'s home folder is its own folder, so a store the run opens at its home folder\'s old default place is named, and the store it was given is not', () => {
+test('SC2 [AC2, Decision 3, Amendment 1.5]: a run\'s home folder is its own folder, so the stores the run opens at its home folder, as a folder or as a file pair, are named, and the store it was given is not', () => {
   const dir = tmp('store-check-run-');
   const env = S.childEnv(dir);
   assert(env.HOME === dir && env.TAPESTRY_LMDB_PATH === path.join(dir, 'lmdb') && env.BRAINSTORM_BASE_DIR === dir,
     `childEnv(dir) puts a run's home folder, its store and its base folder in its own folder; got HOME ${show(env.HOME)}, TAPESTRY_LMDB_PATH ${show(env.TAPESTRY_LMDB_PATH)}, BRAINSTORM_BASE_DIR ${show(env.BRAINSTORM_BASE_DIR)}`);
-  // A child as the suites start one opens two real stores: the one it was given, and one at its home folder's old
-  // default place ($HOME/.tapestry/lmdb, src/lib/tapestry-store.js legacyPath). This process loads no lmdb module.
+  // A child as the suites start one opens three real stores: the one it was given; one at its home folder's old default
+  // place ($HOME/.tapestry/lmdb, src/lib/tapestry-store.js legacyPath); and one at a path with an extension, which lmdb
+  // keeps as a file pair. This process loads no lmdb module.
   const lmdb = require.resolve('lmdb', { paths: [ROOT] });
   const script = `
     const os = require('os'), fs = require('fs'), path = require('path');
     const { open } = require(${JSON.stringify(lmdb)});
     const home = os.homedir();
-    for (const p of [process.env.TAPESTRY_LMDB_PATH, path.join(home, '.tapestry', 'lmdb')]) {
-      fs.mkdirSync(p, { recursive: true });
+    const folders = [process.env.TAPESTRY_LMDB_PATH, path.join(home, '.tapestry', 'lmdb')];
+    for (const p of folders) fs.mkdirSync(p, { recursive: true });
+    for (const p of [...folders, path.join(home, '.tapestry', 'pair.mdb')]) {
       const db = open({ path: p });
       db.putSync('k', { v: 1 });
       db.close();
@@ -119,15 +143,17 @@ test('SC2 [AC2, Decision 3]: a run\'s home folder is its own folder, so a store 
   const r = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env, timeout: 60000 });
   let out = null;
   try { out = JSON.parse(r.stdout); } catch { /* reported below */ }
-  assert(out, `the child opened its two stores; status ${r.status}, ${(r.stderr || '').slice(-400)}`);
+  assert(out, `the child opened its three stores; status ${r.status}, ${(r.stderr || '').slice(-400)}`);
   assert(out.home === dir, `the run's os.homedir() is its own folder; got ${show(out.home)}, want ${show(dir)}`);
-  assert(fs.existsSync(path.join(dir, 'lmdb', 'data.mdb')) && fs.existsSync(path.join(dir, '.tapestry', 'lmdb', 'data.mdb')), 'both are real LMDB stores on disk, each with its data.mdb');
+  assert(fs.existsSync(path.join(dir, 'lmdb', 'data.mdb')) && fs.existsSync(path.join(dir, '.tapestry', 'lmdb', 'data.mdb')), 'two are real LMDB stores in folders, each with its data.mdb');
+  const pairFiles = fs.readdirSync(path.join(dir, '.tapestry')).filter((n) => n.startsWith('pair')).sort();
+  assert(pairFiles.includes('pair.mdb') && !fs.statSync(path.join(dir, '.tapestry', 'pair.mdb')).isDirectory(), `lmdb keeps the third as a file pair beside the folder, pair.mdb a file; got ${show(pairFiles)}`);
   const got = strays(dir);
-  assert(show(got) === show(['.tapestry/lmdb']), `strayStores names the store at the run's home folder's old default place, and not the one the run was given; got ${show(got)}`);
+  assert(show(got) === show(['.tapestry/lmdb', '.tapestry/pair.mdb']), `strayStores names the two stores at the run's home folder, and not the one the run was given; got ${show(got)}`);
 });
 
-// ── Decision 2, SC3: DN13 and DN18 use it ──
-test('SC3 [AC1, AC2, Decision 2]: DN13 and DN18 each call strayStores, and describe-node\'s suite reads nothing from its own process\'s home folder', () => {
+// ── Decision 2, Amendment 1.1 and 1.5, SC3: DN13 and DN18 use it on the seed's folder and their own run's ──
+test('SC3 [AC1, AC2, Decision 2, Amendment 1.1 and 1.5]: DN13 and DN18 each check their own run\'s file through assertNoStrayStores, which checks the seed\'s folder and then the run\'s, each for an empty list, with messages that name whose run opened the store; and the suite reads nothing from its own process\'s home folder', () => {
   const src = fs.readFileSync(SUITE, 'utf8');
   const body = (id) => {
     const start = src.indexOf(`test('${id} `);
@@ -137,11 +163,37 @@ test('SC3 [AC1, AC2, Decision 2]: DN13 and DN18 each call strayStores, and descr
   };
   const dn13 = body('DN13');
   const dn18 = body('DN18');
-  assert(dn13.includes('graphOf(after) === graphOf(before)') && dn18.includes("copyOf('describe-node-longref-')"),
+  assert(dn13.includes('graphOf(after) === graphOf(before)') && dn18.includes('longer than any the store holds'),
     'the guard found DN13\'s and DN18\'s bodies: each holds a line of its own');
+
+  // Each test's file is its own run's, and each passes it, with the run's name, to assertNoStrayStores.
+  assert(/const \{[^}]*\bfile\b[^}]*\} = await mainRun\(\);/.test(dn13), 'DN13 takes file from await mainRun(), MAIN\'s run (Amendment 1.5)');
+  assert(dn18.includes("const file = await copyOf('describe-node-longref-');"), 'DN18 takes file from its own copyOf(\'describe-node-longref-\'), the long-ref run (Amendment 1.5)');
+  const call = (b) => (b.match(/await assertNoStrayStores\(file, ([^)\n]*)\);/) || [])[1];
+  assert(call(dn13) && /MAIN/.test(call(dn13)), `DN13 awaits assertNoStrayStores(file, <MAIN's run>) (Amendment 1.1); got ${show(call(dn13) || null)}`);
+  assert(call(dn18) && /long-ref/.test(call(dn18)), `DN18 awaits assertNoStrayStores(file, <the long-ref run>) (Amendment 1.1); got ${show(call(dn18) || null)}`);
   for (const [id, b] of [['DN13', dn13], ['DN18', dn18]]) {
-    assert(/\bstrayStores\(/.test(b), `${id} checks the folder of the run it makes with strayStores (ADR test-suite-hermeticity/0004 Decision 2); its body has no strayStores call`);
+    assert(!/strayStores\(/.test(b.replace(/assertNoStrayStores\(/g, '')), `${id} checks stores only through assertNoStrayStores, so its message names whose run opened one`);
   }
+
+  // assertNoStrayStores: the seed's folder first, then the run's, each held to an empty list, each message naming whose
+  // run opened the store.
+  const start = src.indexOf('async function assertNoStrayStores(file, who)');
+  assert(start >= 0, 'describe-node\'s suite defines async function assertNoStrayStores(file, who) (Amendment 1.1)');
+  const end = src.indexOf('\n}\n', start);
+  const fn = src.slice(start, end < 0 ? src.length : end);
+  const calls = [...fn.matchAll(/S\.strayStores\(([^;\n]*)\)/g)];
+  assert(calls.length === 2, `assertNoStrayStores calls S.strayStores twice, on the seed's folder and on the run's; got ${calls.length}`);
+  assert(fn.indexOf('await seed()') >= 0 && fn.indexOf('await seed()') < calls[0].index, 'its first S.strayStores call is on the seed\'s folder, from await seed()');
+  const runDir = fn.indexOf('path.dirname(file)', calls[0].index);
+  assert(runDir > calls[0].index && runDir <= calls[1].index + calls[1][0].length, 'its second S.strayStores call is on the run\'s folder, path.dirname(file), named after the seed\'s is checked');
+  const empties = fn.match(/\.length === 0/g) || [];
+  assert(empties.length === 2, `each list is held to empty: two .length === 0 assertions; got ${empties.length}`);
+  const seedMsg = fn.indexOf("the seed's runs opened a store");
+  const runMsg = fn.indexOf('${who} opened a store');
+  assert(seedMsg >= 0 && runMsg >= 0 && seedMsg < calls[1].index && runMsg > calls[1].index,
+    'the first message names the seed\'s runs and comes before the run is checked; the second names the run, ${who}');
+
   const home = src.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /homedir|process\.env\.HOME\b/.test(l));
   assert(home.length === 0, `describe-node's suite reads nothing from its own process's home folder; line(s) ${home.map(([n]) => n).join(', ')} still do`);
 });
