@@ -22,3 +22,14 @@ Stack-free, in story 57's suite, `test/operations/rules/check-brain.test.js`, on
 | AC12 | **CB15** the description names R4, R7, R9, each code and `no-set-concept`; the catalog's row names them and ADR 0062. **CB14** the new files make no lookup by key outside `TapestryNode` |
 
 Not covered here: a live instance. The reads, a fresh install's answer and each way on are run against a throwaway Neo4j 5.26 by hand, on a fresh install, on ADR 0061's large graph and on a ladder of sets; ADR 0062's section Measured says what that showed.
+
+## Follow-up: ADR 0062 Amendment 1 (2026-12-09)
+
+| Criterion | Tests |
+|---|---|
+| AC3 (Amendment 1) | **CB54** two intensions for one concept: `validated-many` on the concept; two links from each of two intensions: `validated-many`, its message counting 2 nodes and naming κ; two nodes for one concept, one no intension: `validated-many` on the concept and `not-an-intension` on that node; two links from one intension to one concept: nothing. Its earlier cases now expect `validated-many` where a concept has two sources: κ in "an intension that validates κ too", kettle and mug in "a node outside ν that validates two" |
+| AC7 (Amendment 1) | **CB58** `validated-many`'s way on for firmware's own concept (`firmware-concept`, "keeps a link added since", `graph delete-node`), another author's (`not-own-node`, no seed-firmware), and the instance's own (`no-schema`, `graph delete-node`, `made-elsewhere`, `graph delete-concept`, `shared-part`); R7's findings these and no more. **CB66** the firmware text's kind, `r7 validated-many firmware`, says no run takes the link out and names no `--take` |
+| AC10 (Amendment 1) | **CB11** the fingerprint holds `brain-rules-8`; cursors of `brain-rules-1` to `brain-rules-7` are `invalid-cursor` |
+| AC12 (Amendment 1) | **CB15** the description and the catalog's row name `validated-many`, and neither says a concept two intensions validate passes |
+
+Before the change to `r7.js`, CB11, CB15, CB54, CB58 and CB66 failed: no `validated-many`, the old version, the old words. The scoped gate is this suite and the rules suites AC11 names, unchanged.
