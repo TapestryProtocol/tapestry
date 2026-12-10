@@ -121,7 +121,7 @@ This is `export nostr`'s scope for a graph, plus the property trees.
 
 ## Reading a file
 
-`import file` reads a file into an instance that holds none of the file's own nodes, all or nothing (ADR firmware-from-file/0002). The body is the file's bytes, sent as `application/octet-stream`. With `dryRun` (`?dryRun=true`, or `--dryRun`), it answers what it would do and changes nothing.
+`import file` reads a file into an instance, all or nothing (ADR firmware-from-file/0002). An instance that already holds some of the file's own nodes, from an earlier version of the same tapestry, is updated: the file's version replaces its own (story firmware-from-file #3). The body is the file's bytes, sent as `application/octet-stream`. With `dryRun` (`?dryRun=true`, or `--dryRun`), it answers what it would do and changes nothing.
 
 **The order of work.** Steps 1–7 run alike for a dry run and a real one.
 1. **Parse** the body: UTF-8 JSON, `format` `tapestry-graph-file`, `formatVersion` the number 1.
@@ -129,16 +129,25 @@ This is `export nostr`'s scope for a graph, plus the property trees.
 3. **Substitute** the reader's assistant pubkey for `{{ASSISTANT_PUBKEY}}`, everywhere.
 4. **Recompute** each d-tag that has a `dParent`: its prefix, then `-hash8(<the parent's address here>)`, then its `~n`. A parent in the file is recomputed first; one outside it is only substituted. So an element lands where this instance's own code looks for it.
 5. **Rewrite** every whole address that moved, in every string (addresses, `from`/`to`, tags, JSON, placeholders, reports), and each moved node's own `d` tag.
-6. **Mint** a key for each node, and put it in each `{{KEY:<address>}}`.
-7. **Check what is here** at each address of the file (the overlap rule, below). A dry run answers here.
-8. **Write,** in one transaction: the concept lock; the same check again; the nodes (with no letter: no `id`, no `NostrEvent` label), each `integers` property as an integer, and their tags; the file's relationships; the left-out links it can restore; one change entry, `import file`. A failure anywhere rolls everything back.
-9. **After the commit,** each new node's value-store copy is derived, as a best effort (`cacheOutOfDate` counts the failures), and what landed is read back from the graph.
+6. **Key** each node: a node already here at its address keeps its key; any other gets a new one. Each `{{KEY:<address>}}` becomes that key.
+7. **Check what is here** at each address of the file (the rules below), with the records of the instance's own nodes there, the relationships among the file's nodes here, the left-out links here already, and the nodes the tapestry here brings that the file no longer holds. A dry run answers here.
+8. **Write,** in one transaction: the concept lock; the same check again (a node that arrived at an address of the file since refuses it, `already-here`); the relationships the file no longer has, removed; each own node that differs, changed to the file's version; the new nodes (with no letter: no `id`, no `NostrEvent` label), each `integers` property as an integer, and their tags; the file's relationships that are missing, made, and those here whose properties differ, given the file's; the left-out links it can restore; one change entry, `import file`. A failure anywhere rolls everything back.
+9. **After the commit,** each new or changed node's value-store copy is derived, as a best effort (`cacheOutOfDate` counts the failures), and what landed is read back from the graph.
 
 Nothing is signed or sent to any relay.
 
-**The overlap rule.** A node of the file is the instance's own when its address, once substituted, carries the instance's key.
-- **Any own node already at an address of the file** (a bare placeholder too) refuses the file `already-here` (409), naming each, up to fifty, with its key and name. Importing the same file twice, or a file back into the instance that made it, is refused.
-- **Another author's node already here** is the same signed node: no second one is made, the file's relationships and `{{KEY:…}}` links reach the one here, and it is reported `already-here-reused`.
+**What is here already.** A node of the file is the instance's own when its address, once substituted, carries the instance's key.
+- **An own node already at an address of the file** (a bare placeholder too) is changed to the file's version, keeping its key, its `created_at`, its other properties and every relationship to a node outside the file:
+  - its kept properties (the list above) become the file's, one the file doesn't list removed;
+  - its portable labels become the file's, one the file doesn't list removed;
+  - its tag nodes are deleted and the file's written, as `lifecycle seed-firmware` rewrites a node.
+
+  A node whose labels, kept properties and tags already equal the file's is left untouched and counted unchanged. A json tag's `graphContext` is local by definition and no file carries one, so it is set aside when comparing.
+- **Another author's node already here** is the same signed node: no second one is made, the file's relationships and `{{KEY:…}}` links reach the one here, it is never changed, and it is reported `already-here-reused`.
+- **Relationships between two of the file's nodes here,** at least one of them the instance's own, become exactly the file's: a missing one is added, one the file doesn't have is removed, and the rest take the file's properties. `HAS_TAG` is never touched this way. Between two of another author's nodes, a missing one is added and nothing else is changed. A relationship to a node outside the file is left alone.
+- **Nothing else is deleted.** When the file's root is here already, the nodes its tapestry brings here (the scope `export file` would take of it on this instance) that the file no longer holds are kept as they are and reported `no-longer-in-file`; deleting them is left to the person.
+
+Importing the same file twice changes nothing the second time: every own node counts unchanged, nothing is written but the change entry, and that entry counts 0 nodes added and changed and 0 relationships added and removed. A file read back into the instance that made it is the same.
 
 **The reports of an import,** each with `report`, `node` (its address here), `name` and `words`, sorted as a file's are:
 
@@ -146,14 +155,15 @@ Nothing is signed or sent to any relay.
 |---|---|
 | `link-not-restored` | A link the file reported `left-out-link` that this instance can't restore: its other end is named by a key rather than an address, or no node here holds it (`reason`). |
 | `unresolved-key-link` | Carried from the file: a `tapestry:<key>` link that names no node of the file, left as it was. |
-| `link-restored` | A link the file reported `left-out-link` whose other end this instance holds, such as a concept header's place among firmware's concept headers. It is made (`MERGE`, so an existing one isn't doubled), in its direction, with no properties. It is the one change the import makes to nodes it didn't create. |
-| `already-here-reused` | Another author's node already here, linked to and not copied (`key`). |
+| `link-restored` | A link the file reported `left-out-link` whose other end this instance holds, such as a concept header's place among firmware's concept headers. It is made (`MERGE`, so an existing one isn't doubled), in its direction, with no properties. It is the one change the import makes to nodes it didn't create or change. A link here already is neither restored nor reported. |
+| `already-here-reused` | Another author's node already here, linked to and not copied or changed (`key`). |
+| `no-longer-in-file` | A node the tapestry here brings that the file no longer holds, kept as it is (`key`). |
 | `other-author` | Another author's node, imported as it is, with its author. |
 | `encoded-key` | Carried from the file: a bech32 entity that names the exporting instance, not this one. |
 
 A link report whose node moved (step 4) also names `fileNode`, that node's address as the file writes it.
 
-**The answer:** `{ dryRun, root: { address, key, name }, counts: { nodes, relationships, nodesByLabel, relationshipsByType, linksRestored, reused }, reports, change, landed, cacheOutOfDate }`. `counts.nodes` counts the nodes made; reused nodes are in `counts.reused`. `landed` (`{ nodes, relationships, nodesByLabel, relationshipsByType }`) is read back from the graph after the commit, and doesn't count restored links. A dry run has no `change`, `landed` or `cacheOutOfDate`.
+**The answer:** `{ dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed, reports, change, landed, cacheOutOfDate }`. `counts.nodes` counts the nodes made, `changed` and `unchanged` the own nodes already here, and `relationships`, `relationshipsRemoved` and `relationshipsChanged` the relationships made, removed and given the file's properties; `nodesByLabel` and `relationshipsByType` count what is made. Reused nodes are in `counts.reused`. `changed` lists each own node the import changes: `{ address, key, name, what }`, `what` naming `labels`, `properties` and `tags` as they differ. The change entry has `nodes-added { count, nodes }`, `nodes-changed { count, nodes }`, `relationships-added { count }` and `relationships-removed { count }`, and when nonzero `relationships-changed`, `links-restored` and `nodes-reused`. `landed` (`{ nodes, relationships, nodesByLabel, relationshipsByType }`) is read back from the graph after the commit, and doesn't count restored links. A dry run has no `change`, `landed` or `cacheOutOfDate`.
 
 **When nothing is imported:**
 
@@ -166,9 +176,9 @@ A link report whose node moved (step 4) also names `fileNode`, that node's addre
 | `too-large` | 413 | the body is past 64 MiB (the file body's own limit) |
 | `wrong-content-type` | 415 | the body isn't sent as `application/octet-stream` |
 | `no-assistant-key` | 409 | the instance has no assistant pubkey |
-| `already-here` | 409 | an own node is already at an address of the file |
+| `already-here` | 409 | a node arrived at an address of the file after the import read the graph and before it wrote; import the file again |
 
-An imported node has no letter, so surfaces that read the local relay, such as the Tapestries list, don't see it; the Concepts page, which reads the graph, does. An imported firmware isn't yet seen as installed by `GET /api/firmware/install-status`, which counts letters (story firmware-from-file #3).
+An imported node has no letter, so surfaces that read the local relay, such as the Tapestries list, don't see it; the Concepts page, which reads the graph, does. An imported firmware isn't yet seen as installed by `GET /api/firmware/install-status`, which counts letters (a later story of firmware-from-file).
 
 ## Repeatable
 

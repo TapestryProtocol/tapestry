@@ -12,11 +12,16 @@
  *                                  d tag (Decision 2, step 5; Amendment 1, item 1)
  *   mintKeys(doc)                  a new tapestryKey for each node → Map(address → key) (Decision 2, step 6)
  *   substituteKeys(doc, keyOf)     each {{KEY:<address>}} as that node's key here
- *   plan(doc, { ta, existing, keyOf })  what the import does, given what the graph holds at the file's addresses and the
- *                                  far ends of its left-out links → { overlap, reused, toCreate, rels, restores, reports }
- *                                  (Decisions 5, 7 and 8)
+ *   plan(doc, here)                what the import does, given what the graph holds (file.js's look: the nodes at the
+ *                                  file's addresses and its left-out links' far ends, the own ones' records, the
+ *                                  relationships among them, the left-out links already here, and the nodes the
+ *                                  tapestry here brings that the file no longer holds) → { reused, toCreate, toChange,
+ *                                  unchanged, rels, relsRemoved, relsChanged, restores, dropped, reports } (Decisions 5,
+ *                                  7 and 8; story #3's Approach: an own node already here is changed to the file's)
+ *   recordHere(row)                an own node's labels, kept properties, integers and tags, as the graph holds them,
+ *                                  in the file's terms; differences(node, record) → what differs: labels, properties, tags
  *   answerOf(doc, plan, extra)     the answer (Decision 8)
- *   nodeRows(nodes, at), tagRows(address, tags), relRows(rels)  what file.js's statements write (Decision 6)
+ *   tagRows(address, tags), nodeGroups, updateGroups, relGroups  what file.js's statements write (Decision 6)
  *
  * It reuses export's helpers (export/_file.js): mapStrings, sortKeys, KEEP_PROPERTIES and the report order.
  */
@@ -234,20 +239,83 @@ const nameOf = (n) => {
 };
 const authorOf = (address) => String(address).split(':')[1];
 
+const relId = (from, type, to) => `${from} ${type} ${to}`;
+
+/** A file record's labels, properties, integers and tags in the terms recordHere gives: sorted, tags as written. */
+function recordOfFile(n) {
+  return {
+    labels: [...n.labels].sort(),
+    properties: X.sortKeys(n.properties || {}),
+    integers: [...(Array.isArray(n.integers) ? n.integers : [])].sort(),
+    tags: X.sortTags(X.withoutGraphContext(tagRows(n.address, n.tags).map(X.tagArray))),
+  };
+}
+
 /**
- * existing: Map(address → { key, name }) for what the graph holds at the file's addresses and its left-out links' far
- * ends. fileAddressOf: Map(address here → the node's address as the file writes it).
+ * An own node already here, from file.js's read of it ({ address, kind, labels, props: [{ k, v, int }], tags: [rows] }),
+ * as export's nodeRecord reads one: its portable labels, kept properties and their integers, and its tags with a json
+ * tag's graphContext set aside (local by definition, BIBLE §21; no file carries one).
  */
-function plan(doc, { ta, existing, fileAddressOf = new Map() }) {
-  const overlap = [];
+function recordHere(row) {
+  const { record } = X.nodeRecord({ address: row.address, kind: row.kind, labels: row.labels || [], props: row.props || [], tags: (row.tags || []).map(X.tagArray) });
+  return { labels: record.labels, properties: record.properties, integers: record.integers, tags: record.tags };
+}
+
+/** What differs between a file record and the node here: any of 'labels', 'properties' and 'tags'. */
+function differences(n, here) {
+  const want = recordOfFile(n);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const what = [];
+  if (!here || !same(want.labels, here.labels)) what.push('labels');
+  if (!here || !same(want.properties, here.properties) || !same(want.integers, here.integers)) what.push('properties');
+  if (!here || !same(want.tags, here.tags)) what.push('tags');
+  return what;
+}
+
+/**
+ * here: what file.js read of the graph —
+ *   existing       Map(address → { key, name }) for the file's addresses and its left-out links' far ends held here
+ *   records        Map(address → recordHere) for each own node of the file held here
+ *   rels           [{ from, type, to, properties, integers }] by address, the relationships among the file's nodes here
+ *   present        Set(relId) of the file's left-out links that are here already, by address
+ *   dropped        [{ address, key, name }] the nodes the tapestry here brings that the file doesn't hold
+ *   fileAddressOf  Map(address here → the node's address as the file writes it)
+ */
+function plan(doc, { ta, existing, records = new Map(), rels: relsHere = [], present = new Set(), dropped = [], fileAddressOf = new Map() }) {
   const reused = [];
   const toCreate = [];
+  const toChange = [];
+  const unchanged = [];
   for (const n of doc.nodes) {
     const held = existing.get(n.address);
     if (!held) { toCreate.push(n); continue; }
-    if (authorOf(n.address) === ta) overlap.push({ address: n.address, key: held.key, name: held.name });
-    else reused.push({ node: n, key: held.key, name: held.name });
+    if (authorOf(n.address) !== ta) { reused.push({ node: n, key: held.key, name: held.name }); continue; }
+    const what = differences(n, records.get(n.address));
+    if (what.length) toChange.push({ node: n, key: held.key, name: nameOf(n) || held.name, what });
+    else unchanged.push({ node: n, key: held.key });
   }
+  // The relationships (story #3's Approach): between two nodes held here, of which at least one is this instance's own,
+  // exactly the file's — the missing added, those the file doesn't have removed, the rest given the file's properties.
+  // Between two of another author's, a missing one is added and nothing else is touched; to a node made now, added.
+  const held = new Set([...toChange, ...unchanged, ...reused].map((x) => x.node.address));
+  const ownHeld = new Set([...toChange, ...unchanged].map((x) => x.node.address));
+  const here = new Map();
+  for (const r of relsHere) here.set(relId(r.from, r.type, r.to), r);
+  const inFile = new Set();
+  const rels = [];
+  const relsChanged = [];
+  for (const r of doc.relationships) {
+    if (!held.has(r.from) || !held.has(r.to)) { rels.push(r); continue; }
+    const id = relId(r.from, r.type, r.to);
+    if (inFile.has(id)) continue;
+    inFile.add(id);
+    const h = here.get(id);
+    if (!h) rels.push(r);
+    else if (JSON.stringify(X.sortKeys(r.properties || {})) !== JSON.stringify(X.sortKeys(h.properties || {}))
+      || JSON.stringify([...(r.integers || [])].sort()) !== JSON.stringify([...(h.integers || [])].sort())) relsChanged.push(r);
+  }
+  const relsRemoved = [...here.values()].filter((r) => !inFile.has(relId(r.from, r.type, r.to)) && (ownHeld.has(r.from) || ownHeld.has(r.to)));
+
   const made = new Set(toCreate.map((n) => n.address));
   const reports = [];
   const restores = [];
@@ -266,6 +334,8 @@ function plan(doc, { ta, existing, fileAddressOf = new Map() }) {
         : !otherHere || made.has(r.other) ? 'this instance holds no node at its other end'
           : typeof otherHere.key !== 'string' ? 'the node at its other end here has no tapestryKey (lifecycle migrate gives it one)' : null;
       const ok = !why && typeof r.type === 'string' && TYPE.test(r.type) && r.type !== 'HAS_TAG';
+      const [from, to] = link.direction === 'in' ? [r.other, r.node] : [r.node, r.other];
+      if (ok && present.has(relId(from, r.type, to))) continue; // here already: nothing to restore
       if (ok) {
         restores.push({ ...link, otherKey: otherHere.key });
         reports.push({ report: 'link-restored', ...link, words: `The link the file left out, ${describe(link)}, is restored: this instance holds its other end.` });
@@ -282,11 +352,14 @@ function plan(doc, { ta, existing, fileAddressOf = new Map() }) {
       reports.push({ report: 'other-author', node: n.address, name: nameOf(n), author: authorOf(n.address), words: 'This node is another author\'s, imported as it is in the file, with its author.' });
     }
   }
+  for (const d of dropped) {
+    reports.push({ report: 'no-longer-in-file', node: d.address, name: d.name || null, key: d.key, words: 'This tapestry, as this instance holds it, brings this node, and the file no longer does. The import keeps it as it is; delete it yourself if it should go.' });
+  }
   const sorted = [...reports].sort((a, b) => {
     const c = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
     return c(a.report, b.report) || c(String(a.node || ''), String(b.node || '')) || c(JSON.stringify(a), JSON.stringify(b));
   });
-  return { overlap, reused, toCreate, rels: doc.relationships, restores, reports: sorted };
+  return { reused, toCreate, toChange, unchanged, rels, relsRemoved, relsChanged, restores, dropped, reports: sorted };
 }
 
 function describe(link) {
@@ -295,11 +368,11 @@ function describe(link) {
   return link.direction === 'in' ? `${other} ${link.type} ${node}` : `${node} ${link.type} ${other}`;
 }
 
-/** The refusal already-here, naming up to fifty of the instance's own nodes the file would overlap. */
-function alreadyHere(overlap, { meanwhile = false } = {}) {
-  const shown = overlap.slice(0, 50).map((o) => `${o.address} (key ${o.key}${o.name ? `, "${o.name}"` : ''})`);
-  const more = overlap.length - shown.length;
-  return refusal('already-here', `${overlap.length === 1 ? 'One of this file\'s nodes is' : `${overlap.length} of this file's nodes are`} already here${meanwhile ? ', arrived since the import read the graph' : ''}, as this instance's own: ${shown.join('; ')}${more ? `; and ${more} more` : ''}. An import adds only what isn't here. ${NOTHING}`);
+/** The refusal already-here: nodes that arrived at the file's addresses after the import read the graph (up to fifty). */
+function alreadyHere(arrived) {
+  const shown = arrived.slice(0, 50).map((o) => `${o.address} (key ${o.key}${o.name ? `, "${o.name}"` : ''})`);
+  const more = arrived.length - shown.length;
+  return refusal('already-here', `${arrived.length === 1 ? 'A node' : `${arrived.length} nodes`} arrived at ${arrived.length === 1 ? 'an address' : 'addresses'} of this file after the import read the graph and before it wrote: ${shown.join('; ')}${more ? `; and ${more} more` : ''}. Import the file again to see what it would change now. ${NOTHING}`);
 }
 
 // ── what the statements write (Decision 6) ──
@@ -335,6 +408,17 @@ function nodeGroups(toCreate, keyOf, createdAt) {
   return out;
 }
 
+/** The own nodes to change, grouped by the file's labels: Map(labels joined by ':' → [{ key, uuid, props, tags }]). */
+function updateGroups(toChange, keyOf) {
+  const out = new Map();
+  for (const { node: n } of toChange) {
+    const ls = [...n.labels].sort().join(':');
+    if (!out.has(ls)) out.set(ls, []);
+    out.get(ls).push({ key: keyOf.get(n.address), uuid: n.address, props: propsOf(n), tags: tagRows(n.address, n.tags) });
+  }
+  return out;
+}
+
 /** The relationships to make, grouped by type: Map(type → [{ from, to, props }]), from and to by key. */
 function relGroups(rels, keyOf) {
   const out = new Map();
@@ -353,12 +437,19 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate }) {
     root: { address: doc.root, key: keyOf.get(doc.root) || null, name: root ? nameOf(root) : null },
     counts: {
       nodes: p.toCreate.length,
+      changed: p.toChange.length,
+      unchanged: p.unchanged.length,
       relationships: p.rels.length,
+      relationshipsRemoved: p.relsRemoved.length,
+      relationshipsChanged: p.relsChanged.length,
       nodesByLabel: tally(p.toCreate.flatMap((n) => n.labels)),
       relationshipsByType: tally(p.rels.map((r) => r.type)),
       linksRestored: p.restores.length,
       reused: p.reused.length,
     },
+    // The own nodes already here that the file changes, by address, each with its key here and what changes.
+    changed: p.toChange.map((x) => ({ address: x.node.address, key: x.key, name: x.name || null, what: x.what }))
+      .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0)),
     reports: p.reports,
   };
   if (!dryRun) Object.assign(out, { change, landed, cacheOutOfDate });
@@ -368,5 +459,5 @@ function answerOf(doc, p, { dryRun, keyOf, change, landed, cacheOutOfDate }) {
 module.exports = {
   NOTHING, ADDRESS, DERIVED, MAX_PROBLEMS,
   parseFile, validate, badRecord, substitutePubkey, recomputeAddresses, rewriteAddresses, rewriterOf, mintKeys, substituteKeys,
-  plan, alreadyHere, tagRows, nodeGroups, relGroups, answerOf, tally, sortKeys: X.sortKeys,
+  plan, recordHere, differences, alreadyHere, tagRows, nodeGroups, updateGroups, relGroups, answerOf, tally, relId, sortKeys: X.sortKeys,
 };

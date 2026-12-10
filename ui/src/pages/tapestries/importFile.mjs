@@ -1,7 +1,8 @@
 /**
  * Import from file's pure parts (story firmware-from-file #2; ADR firmware-from-file/0002 Decision 10): the route, the
- * request, and the preview's groups of reports, what won't connect first. ImportFromFile.jsx renders them; node can
- * test them.
+ * request, and the preview's groups of reports, what won't connect first; and, for a newer version of a tapestry
+ * already here (story firmware-from-file #3), the nodes it would change, as lines. ImportFromFile.jsx renders them;
+ * node can test them.
  */
 import { describeReport as describeExportReport, countRows } from './exportFile.mjs';
 
@@ -33,6 +34,7 @@ export const REPORT_GROUPS = Object.freeze([
   { report: 'already-here-reused', label: 'Nodes by another author already here (linked to, not copied)' },
   { report: 'other-author', label: 'Nodes by another author (imported, with their author)' },
   { report: 'encoded-key', label: 'Encoded keys naming the exporting instance (not rewritten)' },
+  { report: 'no-longer-in-file', label: 'Nodes of this tapestry here that the file no longer holds (kept; delete them yourself if they should go)' },
 ]);
 
 const who = (name, address) => name || address || 'a node';
@@ -47,7 +49,8 @@ export function describeReport(r) {
       const line = r.direction === 'in' ? `${other} ${r.type} ${node}` : `${node} ${r.type} ${other}`;
       return r.report === 'link-not-restored' && r.reason ? `${line} (${r.reason})` : line;
     }
-    case 'already-here-reused': return `${who(r.name, r.node)}${r.key ? ` (${r.key})` : ''}`;
+    case 'already-here-reused':
+    case 'no-longer-in-file': return `${who(r.name, r.node)}${r.key ? ` (${r.key})` : ''}`;
     default: return describeExportReport(r);
   }
 }
@@ -60,4 +63,9 @@ export function reportGroups(reports) {
   const others = [...new Set(list.map((r) => r.report).filter((k) => !known.includes(k)))]
     .map((k) => ({ report: k, label: k, items: list.filter((r) => r.report === k).map(describeReport) }));
   return [...groups, ...others].filter((g) => g.items.length > 0);
+}
+
+/** The nodes the import would change (story firmware-from-file #3), one line each: its name, key and what changes. */
+export function changedLines(changed) {
+  return (Array.isArray(changed) ? changed : []).map((c) => `${who(c.name, c.address)}${c.key ? ` (${c.key})` : ''}${Array.isArray(c.what) && c.what.length ? `: ${c.what.join(', ')}` : ''}`);
 }

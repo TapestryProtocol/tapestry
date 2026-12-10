@@ -1,9 +1,12 @@
 'use strict';
 /**
- * import file — nothing that's already here, and all or nothing. Run by test/operations.test.js.
+ * import file — what's already here, and all or nothing. Run by test/operations.test.js.
  *   Story: engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.md (AC5, AC6, AC7)
  *   ADR:   engineering-team/decisions/firmware-from-file/0002-import-a-tapestry-file.md (Decisions 2, 5, 6, 9)
  *   Plan:  engineering-team/stories/firmware-from-file/2-import-a-tapestry-file.test-plan.md
+ *   Re-aimed by story engineering-team/stories/firmware-from-file/3-import-a-newer-version.md (AC1, AC5): an own node
+ *   already here is no longer refused already-here but changed to the file's version (FO1–FO4).
+ *   file-update.test.js holds that story's own suite.
  *
  * Stack-free, as file-round-trip.test.js: world A's file of the extended "Widgets and Gadgets" dummy
  * (test/helpers/fileImportFixtures.js; generic made-up data, never the real firmware), imported into instance B
@@ -11,19 +14,21 @@
  * another transaction's node in place just after the import takes the concept lock (meanwhile), and fail one write
  * partway through the import's transaction (failWrite).
  *
- *   FO1  [AC5] the same file again into B is refused 409 already-here, naming each of B's own nodes it would overlap
- *        with its key and name; the graph is as the first import left it; a dry run of it is refused too
- *   FO2  [AC5] the file back into world A, which made it, is refused already-here, and A's graph is unchanged
- *   FO3  [AC5] B holding one own node at one of the file's addresses (its own widget header) refuses the file, naming
- *        that node, its key and name, and no other; unchanged
- *   FO4  [AC5, Decision 5] a bare placeholder at one of the file's addresses counts: refused, unchanged
+ *   FO1  [story #3 AC5] the same file again into B isn't refused: it and its dry run answer every own node unchanged,
+ *        nothing to change, and the graph is as the first import left it
+ *   FO2  [story #3 AC5] the file back into world A, which made it, isn't refused: nothing changes, and A's graph is as
+ *        it was
+ *   FO3  [story #3 AC1] B holding one own node at one of the file's addresses (its own widget header) isn't refused:
+ *        that node keeps its key and takes the file's labels and tags, and is named as changed, alone
+ *   FO4  [story #3 AC1, Decision 5] a bare placeholder at one of the file's addresses is changed the same way: it keeps
+ *        its key, and takes the file's labels and tags
  *   FO5  [AC5, AC7, Decision 5] another author's node already here (alice's cat header, B holding her cat concept) is
  *        reused: no second node, its key and properties as they were, reported already-here-reused and counted; the
  *        file's relationship to it and its {{KEY:…}} link name the node already here; its own links aren't doubled;
  *        the change entry's nodes-reused names it and nodes-added doesn't
  *   FO6  [Decision 6] a number the file doesn't name in integers is written as the driver sends it, not as an
  *        integer; a tag's value3 and value4 are written
- *   FO7  [Decision 2 step 8] a node of B's own arriving at a file address after the dry-run read and before the write
+ *   FO7  [Decision 2 step 8] a node of B's own arriving at a file address after the import's read and before the write
  *        is caught inside the transaction: already-here, and the graph holds that node and nothing of the import's
  *   FO8  [AC6] a failure at the change entry, after the nodes and relationships were written in the transaction,
  *        leaves nothing behind
@@ -129,45 +134,49 @@ function main() {
   return MAIN;
 }
 
-test('FO1 [AC5, Decision 5]: the same file again is refused already-here, naming each own node it overlaps with its key and name; nothing changes; a dry run of it is refused too', async () => {
-  const { first, again, afterFirst, afterAgain, doc, here } = await main();
+test('FO1 [story #3 AC5]: the same file again isn\'t refused: every own node is unchanged, and nothing changes', async () => {
+  const { first, again, afterFirst, afterAgain, doc } = await main();
   answered(first, 'first');
-  const body = refused(again, 'again', 409, 'already-here');
-  const said = show(body);
-  const own = doc.nodes.filter((n) => n.address.includes(P)).map((n) => here(n.address));
+  const own = doc.nodes.filter((n) => n.address.includes(P));
   assert(own.length === 31, `setup: the file holds 31 of the instance's own nodes; got ${own.length}`);
-  const unnamed = own.filter((a) => !said.includes(a));
-  assert(!unnamed.length, `the refusal names each of the ${own.length} own nodes already here (up to fifty); it misses ${show(unnamed.slice(0, 5))}`);
-  const widget = `39998:${B}:widget`;
-  assert(said.includes(I.keyAt(afterFirst, widget)) && said.includes('widget'), `it names each with its key and name: widget's header, ${I.keyAt(afterFirst, widget)}`);
-  assert(/Nothing was imported\.\s*$/.test(String(body.error)), `it ends "Nothing was imported."; got ${String(body.error).slice(-120)}`);
-  refused(again, 'again-dry', 409, 'already-here');
+  for (const id of ['again-dry', 'again']) {
+    const d = answered(again, id);
+    assert(d.counts && d.counts.nodes === 0 && d.counts.changed === 0 && d.counts.unchanged === own.length, `${id}: ${own.length} own nodes unchanged, none to make or change; got ${show(d.counts)}`);
+  }
   assert(F.sameGraph(afterFirst, afterAgain), `the graph is as the first import left it; differs: ${show(F.graphDiff(afterFirst, afterAgain))}`);
-  assert(I.importEntries(afterAgain).length === 1, 'still one import file entry, the first\'s');
+  assert(I.importEntries(afterAgain).length === 2, 'two import file entries, the first\'s and this one\'s');
 });
 
-test('FO2 [AC5]: the file back into the instance that made it is refused already-here, and its graph is unchanged', async () => {
-  const { intoA, aState, afterA, ex } = await main();
-  const body = refused(intoA, 'into-a', 409, 'already-here');
-  assert(show(body).includes(ex.ext.addr.sprocket), `it names Sprocket, already here at ${ex.ext.addr.sprocket}`);
+test('FO2 [story #3 AC5]: the file back into the instance that made it isn\'t refused, and changes nothing', async () => {
+  const { intoA, aState, afterA } = await main();
+  const d = answered(intoA, 'into-a');
+  assert(d.counts && d.counts.nodes === 0 && d.counts.changed === 0, `nothing to make or change; got ${show(d.counts)}`);
   assert(F.sameGraph(aState, afterA), `world A's graph is unchanged; differs: ${show(F.graphDiff(aState, afterA))}`);
-  assert(I.importEntries(afterA).length === 0, 'no change entry');
 });
 
-test('FO3 [AC5]: one own node already at one of the file\'s addresses refuses the file, naming that node alone', async () => {
-  const { one, oneState, afterOne, widgetKey } = await main();
-  const body = refused(one, 'one', 409, 'already-here');
-  const said = show(body);
-  assert(said.includes(`39998:${B}:widget`) && said.includes(widgetKey) && said.includes('widget'), `it names B's widget header, its key ${widgetKey} and its name; got ${said.slice(0, 600)}`);
-  assert(!said.includes(`39998:${B}:gadget`), `it names nothing that isn't here, such as gadget's header; got ${said.slice(0, 600)}`);
-  assert(F.sameGraph(oneState, afterOne), `the graph is unchanged; differs: ${show(F.graphDiff(oneState, afterOne))}`);
+test('FO3 [story #3 AC1]: one own node already at one of the file\'s addresses is changed to the file\'s version, keeping its key', async () => {
+  const { one, afterOne, widgetKey, doc } = await main();
+  const d = answered(one, 'one');
+  const widget = `39998:${B}:widget`;
+  assert(show((d.changed || []).map((x) => [x.address, x.key])) === show([[widget, widgetKey]]), `it names B's widget header, with its key, as the one node it changes; got ${show(d.changed)}`);
+  const n = I.nodeAt(afterOne, widget);
+  assert(n && n.props.tapestryKey === widgetKey && F.nodesAt(afterOne, widget).filter((x) => !x.labels.includes('NostrEventTag')).length === 1, 'the widget header is here once, with its key');
+  const rec = doc.nodes.find((x) => x.address === `39998:${P}:widget`);
+  assert(show(n.labels.filter((l) => D.KEPT_LABELS.includes(l)).sort()) === show([...rec.labels].sort()), `it has the file's labels; got ${show(n.labels)}`);
+  assert(I.tagsAt(afterOne, widget).length === rec.tags.length, `it has the file's ${rec.tags.length} tags; got ${show(I.tagsAt(afterOne, widget))}`);
+  assert(F.nodesAt(afterOne, `39998:${B}:gadget`).length >= 1, 'the rest of the file is made');
 });
 
-test('FO4 [AC5, Decision 5]: a bare placeholder at one of the file\'s addresses counts as already here', async () => {
-  const { ph, phState, afterPh } = await main();
-  const body = refused(ph, 'ph', 409, 'already-here');
-  assert(show(body).includes(`39999:${B}:gadget-superset`), `it names the placeholder's address; got ${show(body).slice(0, 500)}`);
-  assert(F.sameGraph(phState, afterPh), `the graph is unchanged; differs: ${show(F.graphDiff(phState, afterPh))}`);
+test('FO4 [story #3 AC1, Decision 5]: a bare placeholder at one of the file\'s addresses is changed the same way, keeping its key', async () => {
+  const { ph, phState, afterPh, doc } = await main();
+  const d = answered(ph, 'ph');
+  const at = `39999:${B}:gadget-superset`;
+  const key = I.keyAt(phState, at);
+  assert((d.changed || []).some((x) => x.address === at && x.key === key), `it names the placeholder, with its key, as changed; got ${show(d.changed)}`);
+  const n = I.nodeAt(afterPh, at);
+  const rec = doc.nodes.find((x) => x.address === `39999:${P}:gadget-superset`);
+  assert(n && n.props.tapestryKey === key, 'the node at its address keeps its key');
+  assert(show(n.labels.filter((l) => D.KEPT_LABELS.includes(l)).sort()) === show([...rec.labels].sort()) && I.tagsAt(afterPh, at).length === rec.tags.length, `it has the file's labels and tags; got ${show(n.labels)} and ${show(I.tagsAt(afterPh, at))}`);
 });
 
 test('FO5 [AC5, AC7, Decision 5]: another author\'s node already here is reused, not doubled, and named; the file\'s relationship and link to it reach the node already here', async () => {

@@ -29,6 +29,13 @@ const crypto = require('crypto');
  *   IM7 — Cancel closes the preview and imports nothing.                                       [AC1]
  *   IM8 — a refusal shows its message, with no Import.                                         [AC5, AC6]
  *
+ * firmware-from-file #3 (engineering-team/stories/firmware-from-file/3-import-a-newer-version.md, AC8): a newer version
+ * of a tapestry already here.
+ *   IM9  — the preview shows the nodes it would create, change and leave unchanged, and the
+ *          relationships it would add and remove, and lists each node it would change, before
+ *          the reports; then Import and Cancel.                                                [story #3 AC5, AC8]
+ *   IM10 — the same file again: the preview says nothing would change.                         [story #3 AC5, AC8]
+ *
  * IM1, IM2, IM5–IM8 FAIL against the current build (the page has no Import control). IM3 and IM4 pass today and stay as
  * the negative guards.
  */
@@ -80,7 +87,7 @@ test.describe('Import a tapestry file (firmware-from-file #2)', () => {
   };
 
   /** The route mocks; returns what the import route was sent. */
-  async function mock(page, { classification = 'owner', refuse = null } = {}) {
+  async function mock(page, { classification = 'owner', refuse = null, plan = PLAN } = {}) {
     const pubkey = classification === 'owner' ? OWNER : classification === 'admin' ? ADMIN : classification === 'unauthenticated' ? null : GUEST;
     const sent = [];
     const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -98,7 +105,7 @@ test.describe('Import a tapestry file (firmware-from-file #2)', () => {
       const url = new URL(req.url());
       sent.push({ method: req.method(), dryRun: url.searchParams.get('dryRun'), contentType: req.headers()['content-type'] || '', body: req.postDataBuffer() });
       if (refuse) return r.fulfill(json({ success: false, code: refuse.code, error: refuse.error }, refuse.status));
-      return r.fulfill(json(url.searchParams.get('dryRun') === 'true' ? PLAN : RESULT));
+      return r.fulfill(json(url.searchParams.get('dryRun') === 'true' ? plan : RESULT));
     });
     return { sent };
   }
@@ -205,5 +212,56 @@ test.describe('Import a tapestry file (firmware-from-file #2)', () => {
     await expect(page.getByText(/already holds 2 of the file's nodes/)).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: /^Import$/ })).toHaveCount(0);
     expect(sent.filter((x) => !isDry(x)).length).toBe(0);
+  });
+
+  // A newer version of the tapestry, already here (story #3): its own nodes changed, one made, one relationship gone.
+  const NEWER = {
+    success: true,
+    data: {
+      dryRun: true, root,
+      counts: { nodes: 1, changed: 2, unchanged: 5, relationships: 1, relationshipsRemoved: 1, relationshipsChanged: 0, nodesByLabel: { ListItem: 1 }, relationshipsByType: { HAS_ELEMENT: 1 }, linksRestored: 0, reused: 0 },
+      changed: [
+        { address: `39999:${TA}:gear-0a0b0c0d`, key: '1d2e3f40-0000-4000-8000-000000000002', name: 'Gear', what: ['properties', 'tags'] },
+        { address: `39998:${TA}:widget`, key: '1d2e3f40-0000-4000-8000-000000000003', name: 'widget', what: ['labels'] },
+      ],
+      reports: [
+        { report: 'no-longer-in-file', node: `39999:${TA}:pulley-5e6f7a8b`, name: 'Pulley', key: '1d2e3f40-0000-4000-8000-000000000004' },
+        { report: 'link-not-restored', node: `39999:${TA}:gear-0a0b0c0d`, name: 'Gear', direction: 'out', type: 'CITES', other: `39999:${TA}:flywheel-1a2b3c4d`, otherName: 'Flywheel', reason: 'not-here' },
+      ],
+    },
+  };
+  const SAME = {
+    success: true,
+    data: { dryRun: true, root, counts: { nodes: 0, changed: 0, unchanged: 7, relationships: 0, relationshipsRemoved: 0, relationshipsChanged: 0, nodesByLabel: {}, relationshipsByType: {}, linksRestored: 0, reused: 0 }, changed: [], reports: [] },
+  };
+
+  test('IM9: a newer version previews what it would create, change and leave unchanged, the relationships it would add and remove, and each node it would change, first', async ({ page }) => {
+    const { sent } = await mock(page, { classification: 'owner', plan: NEWER });
+    await open(page);
+    await pick(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    for (const said of [/1 to create/, /2 to change/, /5 unchanged/, /1 to add/, /1 to remove/]) await expect(dialog).toContainText(said);
+    await expect(dialog).toContainText('Gear');
+    await expect(dialog).toContainText('1d2e3f40-0000-4000-8000-000000000003'); // widget, by its key here
+    await expect(dialog).toContainText('Pulley'); // no longer in the file, kept
+    const text = await dialog.innerText();
+    const changedAt = text.search(/that the file changes/i);
+    const reportsAt = text.search(/Flywheel/);
+    expect(changedAt).toBeGreaterThanOrEqual(0);
+    expect(changedAt).toBeLessThan(reportsAt); // the changed nodes come before the reports
+    await expect(dialog.getByRole('button', { name: /^Import$/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(sent.filter((x) => !isDry(x)).length).toBe(0);
+  });
+
+  test('IM10: the same file again: the preview says nothing would change', async ({ page }) => {
+    await mock(page, { classification: 'owner', plan: SAME });
+    await open(page);
+    await pick(page);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    await expect(dialog).toContainText(/Nothing would change/);
+    await expect(dialog).toContainText(/7 unchanged/);
   });
 });

@@ -7,8 +7,8 @@
  * nothing. The call:
  *   1. the tapestry: graph, a ref resolved from the owner's point of view, refused unless it is a Tapestry; and the
  *      assistant's pubkey, refused when there is none (Decision 1);
- *   2. the scope: export nostr's for a graph (_scope.js's scopeOf), plus each concept header's property tree, the
- *      instance's own only, refused past MAX_NODES (Decision 2);
+ *   2. the scope: export nostr's for a graph (_scope.js's scopeOf), plus each concept header's property tree (its
+ *      propertyTreesOf), the instance's own only, refused past MAX_NODES (Decision 2);
  *   3. each node's labels, properties (and which are integers) and tags, refused when any value is an lmdb: pointer;
  *      the relationships among them, and the links that reach outside, reported (Decisions 3 and 4); and each derived
  *      d-tag's parent, as dParent (Amendment 2), so an importing instance can recompute it under its own key;
@@ -24,7 +24,6 @@ const { BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF } = require('../../resolve');
 const MAX_NODES = 5000;
 const MAX_REF = 1000;
 const BATCH = 500;
-const PROPERTY_DEPTH = 32; // src/operations/catalog/graph/_properties.js's MAX_DEPTH
 const CLASS_LEVELS = 6;
 const NOTHING = 'Nothing was exported.';
 /** The nodes a left-out link to is not reported: tags travel in their node, and persons and history aren't content. */
@@ -132,26 +131,6 @@ function assistantPubkey() {
   return /^[0-9a-f]{64}$/.test(lower) ? lower : null;
 }
 
-// ── the scope (Decision 2) ──
-
-/** The Property nodes that reach each concept header's primary property, within PROPERTY_DEPTH steps. */
-async function propertyTreesOf(read, keys) {
-  const R = require('./_scope').rel();
-  const out = new Set();
-  for (const part of chunks(keys, BATCH)) {
-    const rows = await read(
-      `UNWIND $keys AS k
-       MATCH (h:TapestryNode {tapestryKey: k}) WHERE h:ConceptHeader
-       MATCH (pp:TapestryNode)-[:${R.PRIMARY}]->(h)
-       MATCH (p:Property)-[:${R.MEMBER}*1..${PROPERTY_DEPTH}]->(pp)
-       RETURN DISTINCT p.tapestryKey AS key`,
-      { keys: part },
-    );
-    for (const r of rows) if (typeof r.key === 'string') out.add(r.key);
-  }
-  return [...out];
-}
-
 // ── the document (Decisions 3–6) ──
 
 const NODES = `UNWIND $keys AS k
@@ -191,7 +170,7 @@ async function documentOf(read, { D, key, ta }) {
 
   // The scope, the property trees with it, the instance's own only.
   const found = await Sc.scopeOf(read, { form: 'graph', key, own });
-  const trees = await propertyTreesOf(read, found.keys);
+  const trees = await Sc.propertyTreesOf(read, found.keys);
   const treeFacts = await Sc.factsOf(read, trees);
   const all = [...new Set([...found.keys, ...trees.filter((k) => Sc.isOwn(treeFacts.get(k), own))])];
   const facts = await Sc.factsOf(read, all);

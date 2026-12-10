@@ -1,17 +1,26 @@
 'use strict';
 /**
  * import file — a tapestry file (docs/TAPESTRY_GRAPH_FILE.md), read into this instance under its own key, all or
- * nothing (story firmware-from-file #2; ADR firmware-from-file/0002). The other half of export file.
+ * nothing (story firmware-from-file #2; ADR firmware-from-file/0002). The other half of export file. A newer version of
+ * a tapestry already here updates it (story firmware-from-file #3, whose Approach stands in for an ADR): the file's
+ * version replaces this instance's own nodes and the relationships among the file's nodes, and nothing is deleted but
+ * the tag nodes it replaces and those relationships.
  *
  * A write with a file body (Decision 1), so it runs with `run` and keeps its own transaction and change entry, as
  * lifecycle seed-firmware does. The order of work (Decision 2):
  *   1–6. read the body and parse it; validate it; this instance's pubkey for the placeholder; each derived d-tag
  *        recomputed from its dParent; every address rewritten; a key minted for each node (_file.js, pure);
  *   7.   one read of what the graph holds at the file's addresses and its left-out links' far ends: an own node there
- *        refuses the file (already-here), another author's is reused (Decision 5). A dry run answers the plan here;
- *   8.   in one transaction: the concept lock, the same read again, the nodes and their tags, the relationships, the
- *        left-out links restored where their far end is here (Decision 7), and one change entry (Decision 9);
- *   9.   after the commit, each new node's value-store copy derived, as a best effort, and what landed read back.
+ *        keeps its key and is changed to the file's version, or left unchanged when it is the file's already (story #3);
+ *        another author's is reused (Decision 5). With it, the own nodes' records, the relationships among the file's
+ *        nodes here, the left-out links here already, and the nodes the tapestry here brings that the file no longer
+ *        holds (reported no-longer-in-file, and kept). A dry run answers the plan here;
+ *   8.   in one transaction: the concept lock, the same read again (a node arrived at a file address since refuses the
+ *        file, already-here), the relationships the file no longer has removed, the changed nodes rewritten, the new
+ *        nodes and their tags, the relationships added or given the file's properties, the left-out links restored
+ *        where their far end is here (Decision 7), and one change entry (Decision 9);
+ *   9.   after the commit, each new or changed node's value-store copy derived, as a best effort, and what landed read
+ *        back.
  * Nothing is signed or sent to any relay: the nodes have no letter (BIBLE §30). MAX_NODES is read through the
  * declaration at each call, so a suite can shrink it. It requires nothing at load that opens anything (ADR
  * graph-operations-foundation/0001 Decision 10).
@@ -29,7 +38,7 @@ const UNKNOWN_VERSION = R('unknown-version', 400, 'Its formatVersion isn\'t 1');
 const BAD_RECORD = R('bad-record', 400, 'The file contradicts itself or the format: a relationship to an address it doesn\'t hold, a label or property the format doesn\'t allow, a placeholder that doesn\'t resolve, and so on. The refusal names the first ten problems, each with its node or relationship');
 const TOO_BIG = R('too-big', 413, `The file holds more than ${MAX_NODES} nodes`);
 const NO_ASSISTANT_KEY = R('no-assistant-key', 409, 'This instance has no assistant pubkey to put in the placeholder\'s place');
-const ALREADY_HERE = R('already-here', 409, 'One or more of this instance\'s own nodes is already at an address of the file, once its key is put in and derived addresses recomputed; the refusal names each, up to fifty, with its key and name');
+const ALREADY_HERE = R('already-here', 409, 'A node arrived at an address of the file after the import read the graph and before it wrote, so the keys the file\'s links were given are stale; the refusal names each, up to fifty, with its key and name. Import the file again');
 
 module.exports = {
   group: 'import',
@@ -39,7 +48,7 @@ module.exports = {
   summary: 'Import a tapestry file (what export file writes) into this instance, under its own key',
   description: [
     'The body is a tapestry file, format tapestry-graph-file version 1 (docs/TAPESTRY_GRAPH_FILE.md), sent as application/octet-stream. Its nodes and relationships are made here, all or nothing, in one transaction: {{ASSISTANT_PUBKEY}} becomes this instance\'s assistant pubkey, each element\'s, set\'s and property\'s address is recomputed over its parent\'s address here (dParent), and each tapestry:{{KEY:<address>}} names the new node\'s key. A link the file left out is restored where this instance holds its other end.',
-    'Nothing that is already here: a file with any node at an address of this instance\'s own nodes is refused (already-here), naming them. Another author\'s node already here is the same signed node, so the import links to it and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do and changes nothing.',
+    'A newer version of a tapestry already here updates it: each of this instance\'s own nodes at an address of the file keeps its key and takes the file\'s labels, kept properties and tags, and between two of the file\'s nodes here, one of them this instance\'s own, the relationships become the file\'s. A node the tapestry here brings that the file no longer holds is kept, and reported no-longer-in-file. Another author\'s node already here is the same signed node, so the import links to it, never changes it, and reports it (already-here-reused). The imported nodes have no letter: nothing is signed or sent to any relay. With dryRun, it answers what it would do — what it would make, change and leave unchanged, and the relationships it would add and remove — and changes nothing.',
     'From a shell inside the instance: `tapestry import file --dryRun < tapestry.json` previews, and `tapestry import file < tapestry.json` imports.',
   ].join('\n\n'),
   inputs: {
@@ -48,7 +57,7 @@ module.exports = {
   },
   body: { file: { contentTypes: ['application/octet-stream'], maxBytes: MAX_BYTES } },
   result: {
-    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, relationships, nodesByLabel, relationshipsByType, linksRestored, reused }, reports, change, landed, cacheOutOfDate }; a dry run has no change, landed or cacheOutOfDate',
+    description: 'What was imported, or would be: { dryRun, root: { address, key, name }, counts: { nodes, changed, unchanged, relationships, relationshipsRemoved, relationshipsChanged, nodesByLabel, relationshipsByType, linksRestored, reused }, changed: [{ address, key, name, what }], reports, change, landed, cacheOutOfDate }; counts.nodes and relationships are what is made, nodesByLabel and relationshipsByType count those; a dry run has no change, landed or cacheOutOfDate',
     schema: { type: 'object' },
   },
   refusals: [BAD_FILE, UNKNOWN_VERSION, BAD_RECORD, TOO_BIG, NO_ASSISTANT_KEY, ALREADY_HERE],
@@ -78,41 +87,54 @@ module.exports = {
     const fileAddressOf = new Map(doc.nodes.map((n, i) => [n.address, parsed.nodes[i].address]));
     const minted = F.mintKeys(doc);
 
-    // 7. What is here already.
+    // 7. What is here already: the nodes at the file's addresses (an own one is changed to the file's, another author's
+    //    reused), the own ones' records, the relationships among them, the left-out links here already, and what the
+    //    tapestry here brings that the file no longer holds (story #3). Each node held here keeps its key.
     const lookups = addressesToRead(doc);
-    const existing = await heldAt((q, p) => graph.read(q, p), lookups);
-    let p = F.plan(doc, { ta, existing, fileAddressOf });
-    if (p.overlap.length) throw F.alreadyHere(p.overlap);
-    const keyOf = keysOf(minted, p);
-    if (inputs.dryRun === true) return F.answerOf(F.substituteKeys(doc, keyOf), p, { dryRun: true, keyOf });
+    const readG = (q, params) => graph.read(q, params);
+    const existing = await heldAt(readG, lookups);
+    const keyOf = keysOf(minted, doc, existing);
+    const final = F.substituteKeys(doc, keyOf);
+    const dropped = await droppedOf(readG, final, existing);
+    let p = F.plan(final, { ta, fileAddressOf, dropped, ...await look(readG, final, existing, ta) });
+    if (inputs.dryRun === true) return F.answerOf(final, p, { dryRun: true, keyOf });
 
     // 8. One transaction.
-    const final = F.substituteKeys(doc, keyOf);
     const at = new Date().toISOString();
     const createdAt = Math.floor(Date.now() / 1000);
     const caller = context && context.caller;
-    const { change, made } = await graph.writeTransaction(async (tx) => {
+    const { change, made, changed } = await graph.writeTransaction(async (tx) => {
       // The lock every concept write takes first (Decision 2, step 8.1), as lifecycle seed-firmware takes it.
       await tx.run('MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock', { uuid: `39998:${ta}:concept-header` });
-      const now = await heldAt((q, params) => tx.read(q, params), lookups);
-      const again = F.plan(final, { ta, existing: now, fileAddressOf });
-      if (again.overlap.length) throw F.alreadyHere(again.overlap, { meanwhile: true });
-      const arrived = again.reused.filter((x) => !p.reused.some((y) => y.node.address === x.node.address));
-      if (arrived.length) throw F.alreadyHere(arrived.map((x) => ({ address: x.node.address, key: x.key, name: x.name })), { meanwhile: true });
-      p = again;
+      const readT = (q, params) => tx.read(q, params);
+      const now = await heldAt(readT, lookups);
+      // A node that arrived at a file address since the read: its key isn't the one the links were given.
+      const arrived = final.nodes.filter((n) => now.has(n.address) && !existing.has(n.address))
+        .map((n) => ({ address: n.address, key: now.get(n.address).key, name: now.get(n.address).name }));
+      if (arrived.length) throw F.alreadyHere(arrived);
+      p = F.plan(final, { ta, fileAddressOf, dropped, ...await look(readT, final, now, ta) });
+      await removeRels(tx, p.relsRemoved);
+      const changedKeys = await updateNodes(tx, F.updateGroups(p.toChange, keyOf));
       const keys = await writeNodes(tx, F.nodeGroups(p.toCreate, keyOf, createdAt));
       await writeRels(tx, F.relGroups(p.rels, keyOf), 'CREATE');
+      await writeRels(tx, F.relGroups(p.relsChanged, keyOf), 'SET');
       await writeRels(tx, restoreGroups(p.restores, keyOf), 'MERGE');
-      const changes = [{ change: 'nodes-added', count: keys.length, nodes: keys }, { change: 'relationships-added', count: p.rels.length }];
+      const changes = [
+        { change: 'nodes-added', count: keys.length, nodes: keys },
+        { change: 'nodes-changed', count: changedKeys.length, nodes: changedKeys },
+        { change: 'relationships-added', count: p.rels.length },
+        { change: 'relationships-removed', count: p.relsRemoved.length },
+      ];
+      if (p.relsChanged.length) changes.push({ change: 'relationships-changed', count: p.relsChanged.length });
       if (p.restores.length) changes.push({ change: 'links-restored', count: p.restores.length });
       if (p.reused.length) changes.push({ change: 'nodes-reused', count: p.reused.length, nodes: p.reused.map((x) => x.key) });
       const { recordChange } = require('../../changes');
-      return { change: await recordChange(tx, { at, caller, operation: 'import file', changes }), made: keys };
+      return { change: await recordChange(tx, { at, caller, operation: 'import file', changes }), made: keys, changed: changedKeys };
     });
 
-    // 9. After the commit.
-    const cacheOutOfDate = await deriveCopies(made);
-    const landed = await landedOf((q, params) => graph.read(q, params), made, p.reused.map((x) => x.key));
+    // 9. After the commit: the value-store copy of each node made or changed, and what landed.
+    const cacheOutOfDate = await deriveCopies([...made, ...changed]);
+    const landed = await landedOf(readG, made, p.reused.map((x) => x.key));
     return F.answerOf(final, p, { dryRun: false, keyOf, change, landed, cacheOutOfDate });
   },
 };
@@ -159,11 +181,83 @@ async function heldAt(read, addresses) {
   return out;
 }
 
-/** Each node's key: the one minted, or for a reused node the key of the node already here. */
-function keysOf(minted, p) {
+/** Each node's key: the key of the node already here at its address (story #3, AC2), or the one minted. */
+function keysOf(minted, doc, existing) {
   const out = new Map(minted);
-  for (const x of p.reused) out.set(x.node.address, x.key);
+  for (const n of doc.nodes) {
+    const held = existing.get(n.address);
+    if (held && typeof held.key === 'string' && held.key) out.set(n.address, held.key);
+  }
   return out;
+}
+
+const OWN_NODES = `UNWIND $addresses AS a
+  MATCH (n:NostrEvent|TapestryNode {uuid: a})
+  RETURN a AS address, n.kind AS kind, labels(n) AS labels, [p IN keys(n) | {k: p, v: n[p], int: valueType(n[p]) STARTS WITH 'INTEGER'}] AS props`;
+const OWN_TAGS = `UNWIND $addresses AS a
+  MATCH (n:NostrEvent|TapestryNode {uuid: a})-[:HAS_TAG]->(t)
+  RETURN a AS address, t.type AS type, t.value AS value, t.value1 AS value1, t.value2 AS value2, t.value3 AS value3, t.value4 AS value4`;
+const RELS_AMONG = `UNWIND $addresses AS a
+  MATCH (n:NostrEvent|TapestryNode {uuid: a})-[r]->(m)
+  WHERE type(r) <> 'HAS_TAG' AND m.uuid IN $all
+  RETURN a AS from, type(r) AS type, m.uuid AS to, [p IN keys(r) | {k: p, v: r[p], int: valueType(r[p]) STARTS WITH 'INTEGER'}] AS props`;
+const LINKS_HERE = `UNWIND $rows AS x
+  MATCH (a:NostrEvent|TapestryNode {uuid: x.from})-[r]->(b:NostrEvent|TapestryNode {uuid: x.to})
+  WHERE type(r) = x.type
+  RETURN DISTINCT x.from AS from, x.type AS type, x.to AS to`;
+
+/**
+ * What the plan needs of the graph beyond the addresses held (story #3): each own node's record, the relationships among
+ * the file's nodes held here, and the file's left-out links here already → { existing, records, rels, present }.
+ */
+async function look(read, doc, existing, ta) {
+  const F = require('./_file');
+  const X = require('../export/_file');
+  const heldAddrs = doc.nodes.map((n) => n.address).filter((a) => existing.has(a));
+  const own = heldAddrs.filter((a) => a.split(':')[1] === ta);
+  const rows = new Map();
+  for (const part of chunks(own, BATCH)) {
+    for (const r of await read(OWN_NODES, { addresses: part })) if (!rows.has(r.address)) rows.set(r.address, { ...r, tags: [] });
+    for (const t of await read(OWN_TAGS, { addresses: part })) if (rows.has(t.address)) rows.get(t.address).tags.push(t);
+  }
+  const records = new Map([...rows].map(([a, r]) => [a, F.recordHere(r)]));
+  const rels = [];
+  for (const part of chunks(heldAddrs, BATCH)) {
+    for (const r of await read(RELS_AMONG, { addresses: part, all: heldAddrs })) {
+      const { record } = X.relRecord({ type: r.type, from: r.from, to: r.to, props: r.props || [] });
+      rels.push(record);
+    }
+  }
+  const candidates = [];
+  for (const r of Array.isArray(doc.reports) ? doc.reports : []) {
+    if (!r || r.report !== 'left-out-link' || typeof r.other !== 'string' || !existing.has(r.node) || !existing.has(r.other)) continue;
+    const [from, to] = r.direction === 'in' ? [r.other, r.node] : [r.node, r.other];
+    candidates.push({ from, type: r.type, to });
+  }
+  const present = new Set();
+  for (const part of chunks(candidates, BATCH)) for (const r of await read(LINKS_HERE, { rows: part })) present.add(F.relId(r.from, r.type, r.to));
+  return { existing, records, rels, present };
+}
+
+/**
+ * The nodes the tapestry here brings that the file no longer holds (story #3, AC4): when its root is here already, the
+ * scope export file would take of it on this instance — what its graph lists and imports, their concepts' nodes and
+ * property trees — less the file's addresses → [{ address, key, name }]. They are kept, and reported.
+ */
+async function droppedOf(read, doc, existing) {
+  const root = existing.get(doc.root);
+  if (!root || typeof root.key !== 'string') return [];
+  const Sc = require('../export/_scope');
+  const own = require('../../reads').ownKeys();
+  const found = await Sc.scopeOf(read, { form: 'graph', key: root.key, own });
+  const trees = await Sc.propertyTreesOf(read, found.keys);
+  const treeFacts = await Sc.factsOf(read, trees);
+  const all = [...new Set([...found.keys, ...trees.filter((k) => Sc.isOwn(treeFacts.get(k), own))])];
+  const facts = await Sc.factsOf(read, all);
+  const inFile = new Set(doc.nodes.map((n) => n.address));
+  return all.map((k) => facts.get(k)).filter((f) => Sc.canBeLetter(f) && f.uuid && !inFile.has(f.uuid))
+    .map((f) => ({ address: f.uuid, key: f.key, name: f.name || null }))
+    .sort((a, b) => (a.address < b.address ? -1 : 1));
 }
 
 // ── the writes (Decisions 6 and 7) ──
@@ -184,24 +278,89 @@ async function writeNodes(tx, groups) {
       const made = out.length ? Number(out[0].made) : 0;
       if (made !== rows.length) throw new Error(`the nodes labelled ${labels} were not all written: ${made} of ${rows.length}`);
       keys.push(...rows.map((r) => r.key));
-      const tagged = rows.filter((r) => r.tags.length).map((r) => ({ key: r.key, tags: r.tags }));
-      const want = tagged.reduce((n, r) => n + r.tags.length, 0);
-      if (!want) continue;
-      const { rows: t } = await tx.run(
-        `UNWIND $rows AS x
-         MATCH (n:TapestryNode {tapestryKey: x.key})
-         UNWIND x.tags AS t
-         CREATE (n)-[:HAS_TAG]->(tn:NostrEventTag {uuid: t.uuid, type: t.type, value: t.value})
-         SET tn.value1 = t.value1, tn.value2 = t.value2, tn.value3 = t.value3, tn.value4 = t.value4
-         ${keyNode('tn')}
-         RETURN count(tn) AS made`,
-        { rows: tagged },
-      );
-      const tags = t.length ? Number(t[0].made) : 0;
-      if (tags !== want) throw new Error(`the tags of the nodes labelled ${labels} were not all written: ${tags} of ${want}`);
+      await writeTags(tx, rows, labels);
     }
   }
   return keys;
+}
+
+/** Each row's tags, as new tag nodes of the node at its key; a shortfall throws, which rolls back. */
+async function writeTags(tx, rows, labels) {
+  const { keyNode } = require('../../../lib/tapestry-key-cypher');
+  const tagged = rows.filter((r) => r.tags.length).map((r) => ({ key: r.key, tags: r.tags }));
+  const want = tagged.reduce((n, r) => n + r.tags.length, 0);
+  if (!want) return;
+  const { rows: t } = await tx.run(
+    `UNWIND $rows AS x
+     MATCH (n:TapestryNode {tapestryKey: x.key})
+     UNWIND x.tags AS t
+     CREATE (n)-[:HAS_TAG]->(tn:NostrEventTag {uuid: t.uuid, type: t.type, value: t.value})
+     SET tn.value1 = t.value1, tn.value2 = t.value2, tn.value3 = t.value3, tn.value4 = t.value4
+     ${keyNode('tn')}
+     RETURN count(tn) AS made`,
+    { rows: tagged },
+  );
+  const tags = t.length ? Number(t[0].made) : 0;
+  if (tags !== want) throw new Error(`the tags of the nodes labelled ${labels} were not all written: ${tags} of ${want}`);
+}
+
+/**
+ * The own nodes already here that the file changes (story #3's Approach), by label group: each kept property set to
+ * the file's (one the file doesn't list removed, as a null removes it), the file's labels set and the other portable
+ * labels removed, its key kept; then its tag nodes deleted and the file's written, as seed-firmware rewrites a node. Its
+ * created_at, its other properties and its relationships stay. → the keys changed.
+ */
+async function updateNodes(tx, groups) {
+  const { KEEP_PROPERTIES } = require('../export/_file');
+  const { LABELS } = require('../graph/_eventless');
+  const keys = [];
+  for (const [labels, all] of groups) {
+    const others = LABELS.filter((l) => !labels.split(':').includes(l));
+    for (const rows of chunks(all, BATCH)) {
+      // The labels are LABELS (validated) and the property names KEEP_PROPERTIES: only plain names reach Cypher's text.
+      const { rows: out } = await tx.run(
+        `UNWIND $rows AS x
+         MATCH (n:NostrEvent|TapestryNode {uuid: x.uuid})
+         SET ${KEEP_PROPERTIES.map((k) => `n.${k} = x.${k}`).join(', ')}, n.tapestryKey = x.key, n:TapestryNode:${labels}
+         ${others.length ? `REMOVE ${others.map((l) => `n:${l}`).join(', ')}` : ''}
+         RETURN count(n) AS made`,
+        // Every kept property named in the row (none is uuid or key), null where the file has none, so the SET removes it.
+        { rows: rows.map((r) => ({ ...Object.fromEntries(KEEP_PROPERTIES.map((k) => [k, r.props[k] === undefined ? null : r.props[k]])), uuid: r.uuid, key: r.key })) },
+      );
+      const made = out.length ? Number(out[0].made) : 0;
+      if (made !== rows.length) throw new Error(`the nodes labelled ${labels} were not all changed: ${made} of ${rows.length}`);
+      await tx.run(
+        `UNWIND $keys AS k
+         MATCH (:TapestryNode {tapestryKey: k})-[:HAS_TAG]->(t:NostrEventTag)
+         DETACH DELETE t`,
+        { keys: rows.map((r) => r.key) },
+      );
+      await writeTags(tx, rows, labels);
+      keys.push(...rows.map((r) => r.key));
+    }
+  }
+  return keys;
+}
+
+/** The relationships between two of the file's nodes here that the file no longer has, by type, by address. */
+async function removeRels(tx, rels) {
+  const byType = new Map();
+  for (const r of rels) { if (!byType.has(r.type)) byType.set(r.type, []); byType.get(r.type).push({ from: r.from, to: r.to }); }
+  for (const [type, all] of byType) {
+    for (const rows of chunks(all, BATCH)) {
+      // The type is one the graph holds, checked as the file's are before it reaches Cypher's text.
+      if (!/^[A-Z][A-Z0-9_]*$/.test(type)) throw new Error(`a relationship type that isn't a plain name: ${JSON.stringify(type)}`);
+      const { rows: out } = await tx.run(
+        `UNWIND $rows AS x
+         MATCH (a:NostrEvent|TapestryNode {uuid: x.from})-[r:\`${type}\`]->(b:NostrEvent|TapestryNode {uuid: x.to})
+         DELETE r
+         RETURN count(r) AS gone`,
+        { rows },
+      );
+      const gone = out.length ? Number(out[0].gone) : 0;
+      if (gone < rows.length) throw new Error(`the ${type} relationships were not all removed: ${gone} of ${rows.length}`);
+    }
+  }
 }
 
 /** The left-out links to restore, grouped by type, from and to by key, in their direction. */
@@ -216,22 +375,27 @@ function restoreGroups(restores, keyOf) {
   return out;
 }
 
-/** Relationships by type: CREATE for the file's, MERGE for restored links, so an existing one isn't doubled. */
+/**
+ * Relationships by type: CREATE for the file's new ones, MERGE for restored links, so an existing one isn't doubled, and
+ * SET for one here already whose properties the file changes.
+ */
 async function writeRels(tx, groups, verb) {
   for (const [type, all] of groups) {
     for (const rows of chunks(all, BATCH)) {
       // The type matched ^[A-Z][A-Z0-9_]*$ (validated), so only a plain name reaches Cypher's text.
+      const write = verb === 'SET'
+        ? `MATCH (a)-[r:\`${type}\`]->(b) SET r = x.props`
+        : `${verb} (a)-[r:\`${type}\`]->(b) ${verb === 'CREATE' ? 'SET r = x.props' : ''}`;
       const { rows: out } = await tx.run(
         `UNWIND $rows AS x
          MATCH (a:TapestryNode {tapestryKey: x.from})
          MATCH (b:TapestryNode {tapestryKey: x.to})
-         ${verb} (a)-[r:\`${type}\`]->(b)
-         ${verb === 'CREATE' ? 'SET r = x.props' : ''}
+         ${write}
          RETURN count(r) AS made`,
         { rows },
       );
       const made = out.length ? Number(out[0].made) : 0;
-      if (made !== rows.length) throw new Error(`the ${type} relationships were not all written: ${made} of ${rows.length}`);
+      if (made < rows.length) throw new Error(`the ${type} relationships were not all written: ${made} of ${rows.length}`);
     }
   }
 }

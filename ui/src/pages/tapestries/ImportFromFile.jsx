@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { sendFile, reportGroups, countRows } from './importFile.mjs';
+import { sendFile, reportGroups, countRows, changedLines } from './importFile.mjs';
 
 /**
  * Import from file (story firmware-from-file #2; ADR firmware-from-file/0002 Decision 10). The button opens the file
  * picker; the chosen file's bytes go to the import's dry run, and a dialog previews its counts and reports, what won't
  * connect first, with Import and Cancel. Import sends the same bytes again, for real, and shows what landed. A refusal
  * shows its message, with nothing to import. The page shows it to the owner and admins only; the route refuses anyone
- * else.
+ * else. A newer version of a tapestry already here (story firmware-from-file #3) previews the nodes it would make, change
+ * and leave unchanged and the relationships it would add and remove, and lists the nodes it would change first.
  */
 
 function Counts({ counts }) {
@@ -22,6 +23,30 @@ function Counts({ counts }) {
         <tbody>{countRows(counts && counts.relationshipsByType).map(([k, n]) => <tr key={k}><td>{k}</td><td>{n}</td></tr>)}</tbody>
       </table>
     </div>
+  );
+}
+
+function Changed({ changed }) {
+  const lines = changedLines(changed);
+  if (!lines.length) return null;
+  return (
+    <div>
+      <h4>Nodes already here that the file changes ({lines.length})</h4>
+      <ul>{lines.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    </div>
+  );
+}
+
+/** How many nodes the import makes, changes and leaves as they are, and the relationships it adds and removes. */
+function Summary({ counts }) {
+  const c = counts || {};
+  return (
+    <p>
+      Nodes: {c.nodes || 0} to create, {c.changed || 0} to change, {c.unchanged || 0} unchanged.
+      {' '}Relationships: {c.relationships || 0} to add, {c.relationshipsRemoved || 0} to remove
+      {c.relationshipsChanged ? `, ${c.relationshipsChanged} to update` : ''}.
+      {!c.nodes && !c.changed && !c.relationships && !c.relationshipsRemoved && !c.relationshipsChanged && !c.linksRestored ? ' Nothing would change: this instance holds this version already.' : ''}
+    </p>
   );
 }
 
@@ -92,12 +117,14 @@ export default function ImportFromFile() {
               {plan && !result && (
                 <>
                   <p>
-                    <strong>{state.name}</strong> would add {plan.counts.nodes} nodes and {plan.counts.relationships} relationships
-                    {plan.root && plan.root.name ? <> — the tapestry <strong>{plan.root.name}</strong></> : null}, under this instance&apos;s key.
+                    <strong>{state.name}</strong>
+                    {plan.root && plan.root.name ? <> — the tapestry <strong>{plan.root.name}</strong></> : null}, under this instance&apos;s key: the file&apos;s version replaces this instance&apos;s, and nothing is deleted.
                     {plan.counts.linksRestored ? ` ${plan.counts.linksRestored} links the file left out would be restored.` : ''}
-                    {plan.counts.reused ? ` ${plan.counts.reused} nodes already here would be linked to, not copied.` : ''}
+                    {plan.counts.reused ? ` ${plan.counts.reused} nodes by another author already here would be linked to, not copied or changed.` : ''}
                     {' '}Nothing has changed yet.
                   </p>
+                  <Summary counts={plan.counts} />
+                  <Changed changed={plan.changed} />
                   <Counts counts={plan.counts} />
                   <Reports reports={plan.reports} />
                 </>
@@ -111,6 +138,8 @@ export default function ImportFromFile() {
                     {result.cacheOutOfDate ? ` The cache of ${result.cacheOutOfDate} nodes could not be rebuilt; cache rebuild can.` : ''}
                     {' '}Nothing was signed or sent to any relay.
                   </p>
+                  <Summary counts={result.counts} />
+                  <Changed changed={result.changed} />
                   <Counts counts={result.landed || result.counts} />
                   <Reports reports={result.reports} />
                   <p><Link to="/tapestry/concepts">See the imported concepts on the Concepts page</Link></p>

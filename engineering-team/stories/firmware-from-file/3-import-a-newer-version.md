@@ -90,6 +90,33 @@ Story 2's overlap tests that expect `already-here` for own nodes are re-aimed to
 
 None. The rule is the operator's, 2026-12-10.
 
+## Deviations
+
+Logged by the Implementer, 2026-12-10.
+
+- **"No longer in the file" (AC4), the rule chosen.** When the file's root is already here, the import takes the scope `export file` would take of that tapestry on this instance, before writing: what its graph lists and imports, their concepts' nodes and the instance's own property trees. Every node in that scope that the file doesn't hold is kept and reported `no-longer-in-file`, with its address, key and name.
+  - When the root is new here, nothing is reported.
+  - A node someone added to the tapestry on this instance is reported the same way. It too is "in this tapestry here, not in the file", and it is kept.
+  - A node an earlier version brought that nothing in the tapestry here reaches any more isn't reported. Only the graph says what the tapestry holds; there is no record of earlier imports.
+  - To share export's reading, `propertyTreesOf` moved from `export/file.js` into `export/_scope.js`. Export's behaviour is unchanged, and its suites pass.
+- **Relationships between another author's nodes (AC3, AC6).** "Exactly the file's" applies between two of the file's nodes here when at least one of them is this instance's own. Between two of another author's nodes, a missing relationship is added, and nothing is removed or changed. Removing one would change what another author's letters say, which AC6 rules out.
+- **`graphContext` is set aside when comparing tags.** A json tag's `graphContext` is local by definition (BIBLE §21), and export strips it, so no file carries one. So a node that differs only by it counts as unchanged, and keeps it. A changed node's tags are replaced by the file's, without it, and the value-store copy is re-derived after the commit. Without this, a file read back into the instance that made it would "change" every node that had one.
+- **`already-here` now means only "arrived mid-import".** A node of this instance's own or of another author's that arrives at a file address between the import's read and its write refuses the file, since the keys its links were given would be stale. The story named another author's node; an own node arriving is refused the same way, and FO7 stays as it was. The words now say to import the file again.
+- **Left-out links already here** are neither restored nor reported. Before, each import re-`MERGE`d them and reported `link-restored`, so the same file twice would have said it restored links.
+- **Relationship properties.** A relationship here whose properties differ from the file's is set to them. It is counted in `counts.relationshipsChanged` and, when nonzero, in a `relationships-changed { count }` change entry, so that write is recorded too.
+- **Relationships are compared as a set** by start, type and end, between two nodes held here. Two copies of one relationship here are both removed, or both updated. A relationship the file lists twice between two held nodes is written once. To a node made by the import, story 2's behaviour stands.
+- **`landed`** still counts only the nodes made, as in story 2. Changed nodes are in `counts.changed` and `changed`.
+- **The answer** gains `counts.changed`, `counts.unchanged`, `counts.relationshipsRemoved` and `counts.relationshipsChanged`. It also gains `changed`, each `{ address, key, name, what }`, with `what` naming `labels`, `properties` and `tags` as they differ. `counts.relationships` and `relationshipsByType` count only the relationships made, which for a first import is all of the file's.
+- **The page** keeps story 2's tables by label and by type, which count what is made. It adds a summary line above them (nodes to create, change and leave unchanged; relationships to add and remove), and the list of changed nodes. When nothing would change, the line says so. `no-longer-in-file` is its own report group.
+- **Re-aimed story-2 tests** (`test/operations/import/file-overlap.test.js`):
+  - FO1 (the same file twice) now expects all unchanged and the graph as it was.
+  - FO2 (back into the instance that made it) now expects nothing to make or change, and the graph unchanged.
+  - FO3 (B's own widget header already here) now expects that node changed to the file's version, keeping its key, and named alone as changed.
+  - FO4 (a bare placeholder) now expects it filled, keeping its key.
+  - FO7 and the rest are unchanged.
+- **The test engine** (`test/helpers/cypherEngine.js`) can't read `x.props.k`. So the update statement sends each kept property as a field of its row, null where the file has none. Neo4j reads both forms alike.
+- **A known limit.** An own node already here with no `tapestryKey` (`lifecycle migrate` gives every node one) gets the import's new key when it changes. If it is unchanged and a new relationship reaches it, that write finds no node by key, and the whole import rolls back.
+
 ## Linked artifacts
 - ADR: none; the approach is above (lighter process, operator 2026-12-10)
 - Test plan: none separate; the tests are listed above
