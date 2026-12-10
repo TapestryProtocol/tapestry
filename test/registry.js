@@ -302,6 +302,9 @@ const suites = [
   { file: 'config-source-stderr.test.js' },
   // security-auth-exposure #11 — a config file bash can't parse never reaches a log (ADR 0006).
   { file: 'config-parse-leak.test.js' },
+  // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
+  // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
+  { file: 'one-helper-runs-cypher-shell.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },

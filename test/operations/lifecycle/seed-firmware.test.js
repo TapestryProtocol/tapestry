@@ -688,7 +688,11 @@ test('SF29 [AC7]: the internal command, with no sign-in, answers as the route do
 
 test('SF30 [AC7, regression]: what stays as it was: today\'s install module, its route POST /api/firmware/install, and its passes', () => {
   const src = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/index.js'), 'utf8');
-  assert(/app\.post\('\/api\/firmware\/install', handleFirmwareInstall\)/.test(src), 'POST /api/firmware/install is still registered');
+  // Since story graph-operations-first-slice #73 the route is registered through src/api/firmware/installRoute.js,
+  // which hands on to handleFirmwareInstall while local trust is on.
+  assert(/app\.post\('\/api\/firmware\/install', firmwareInstallRoute\)/.test(src), 'POST /api/firmware/install is still registered');
+  const route = fs.readFileSync(path.join(F.ROOT, 'src/api/firmware/installRoute.js'), 'utf8');
+  assert(/return handleFirmwareInstall\(req, res\);/.test(route), 'the route still hands on to handleFirmwareInstall');
   const inst = fs.readFileSync(path.join(F.ROOT, 'src/firmware/install.js'), 'utf8');
   assert(/module\.exports = \{ install, pass1_bootstrap, pass2_enrich, pass_communityReferences, handleFirmwareInstall \}/.test(inst), 'install.js still exports today\'s install and its passes');
   assert(/overwrite: true/.test(inst) && /signAndFinalize/.test(inst), 'today\'s install still signs, as it did');

@@ -9,7 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { runCypherShellSync } = require('../lib/cypher-shell');
 const { promisify } = require('util');
 const mkdir = promisify(fs.mkdir);
 
@@ -64,10 +64,14 @@ function log(message) {
 // Execute Cypher query and return results
 function executeCypher(query) {
   try {
-    const result = execSync(
-      `cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${query}" --format plain`,
-      { encoding: 'utf-8' }
-    );
+    // The credentials go to cypher-shell in its environment; a failure's message is the helper's fixed one (story
+    // security-auth-exposure #13).
+    const result = runCypherShellSync({
+      label: 'neo4j metrics',
+      query,
+      format: 'plain',
+      connection: { user: config.neo4jUser, password: config.neo4jPassword, address: config.neo4jUri }
+    });
     
     // Parse the result (skip header and footer)
     const lines = result.split('\n');

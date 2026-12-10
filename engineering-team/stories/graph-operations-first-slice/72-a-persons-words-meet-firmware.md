@@ -1,6 +1,6 @@
 # Story 72: Decide how a person's words meet firmware's own concepts
 
-**Status:** Done
+**Status:** Draft
 **Created:** 2026-12-09
 **Type:** Decision
 
@@ -20,11 +20,11 @@ As an agent building a person's concepts, I want to know what to do when the per
 
 The ADR answers each question with its options, what each costs, which answer holds if firmware drops its example concepts, and a recommendation:
 
-- [x] **AC1.** Whether firmware ships example concepts such as `dog`.
-- [x] **AC2.** When a person's word matches a firmware concept, whether an agent makes its own concept, extends firmware's, or asks its person.
-- [x] **AC3.** Whether `create-concept`'s `similar` list includes firmware's concepts.
-- [x] **AC4.** What a node that is an instance of two concepts must fit: one schema, both, or something else, read against what `graph list-misfits` and the rules judge today.
-- [x] **AC5.** The ADR names where each answer is written for agents to read (the CLI skill, an operation's help) and the build work each answer needs, so the stories that follow can be drafted from it.
+- [ ] **AC1.** Whether firmware ships example concepts such as `dog`.
+- [ ] **AC2.** When a person's word matches a firmware concept, whether an agent makes its own concept, extends firmware's, or asks its person.
+- [ ] **AC3.** Whether `create-concept`'s `similar` list includes firmware's concepts.
+- [ ] **AC4.** What a node that is an instance of two concepts must fit: one schema, both, or something else, read against what `graph list-misfits` and the rules judge today.
+- [ ] **AC5.** The ADR names where each answer is written for agents to read (the CLI skill, an operation's help) and the build work each answer needs, so the stories that follow can be drafted from it.
 
 ## Concepts touched
 

@@ -20,7 +20,7 @@
  *   RP1-RP3  the ports                                             [AC4]
  *   RS1-RS2  the secrets                                           [AC5]
  *   RK1-RK3  the assistant's key                                   [AC6]
- *   RC1-RC5  the constraints and indexes                           [AC7]
+ *   RC1-RC4  the constraints and indexes (RC5 retired 2026-12-10)    [AC7]
  *   RN1-RN6  the conf                                              [AC8]
  *   RE1-RE5  the server's environment and its spawn                [AC9]
  *   RU1-RU7  ready, or cleaned up                                  [AC10]
@@ -28,7 +28,7 @@
  *   RT1-RT2  status                                                [AC12]
  *   RW1-RW3  the world: docker, the server's spawn, the process table   [AC3, AC9, AC11]
  *   RDOC1-3  the doc                                               [AC13]
- *   RG1-RG2  the rest is untouched; the script names only its own  [AC15]
+ *   RG2      the script names only its own (RG1 retired 2026-12-10)  [AC15]
  */
 
 const fs = require('fs');
@@ -710,28 +710,10 @@ test('RC4: each statement runs once, alone, in order; a name SHOW leaves out is 
   assert(r.code === 1 && r.w.stderrText.includes('nostrEvent_kind'), `up stops there; got ${r.code} ${show(r.w.stderrText)}`);
 });
 
-// ── Shared: what the branch changed ────────────────────────────────────────────────────────────────────────────────
-
-function git(args) {
-  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-/** The files this branch changed against its base, or null when there is no base to diff against. */
-function changedOnBranch() {
-  let base = null;
-  for (const ref of ['origin/staging', 'origin/main']) { base = git(['merge-base', 'HEAD', ref]); if (base) break; }
-  if (!base) return null;
-  return [
-    ...(git(['diff', '--name-only', base]) || '').split(NL),
-    ...(git(['ls-files', '--others', '--exclude-standard']) || '').split(NL),
-  ].filter(Boolean);
-}
-
-test('RC5: the setup script is not changed', () => {
-  const changed = changedOnBranch();
-  if (!changed) { console.log('        (no origin/staging or origin/main to diff against)'); return 'skip'; }
-  assert(!changed.includes('setup/neo4jConstraintsAndIndexes.sh'), 'setup/neo4jConstraintsAndIndexes.sh is unchanged');
-});
+// RC5 (the setup script is not changed, by a diff against the branch's base) is retired, 2026-12-10, with RG1 and for
+// the same reason: once this story merged it judged every later branch, and would fail one that edits the setup
+// script for its own reasons. RC2 still holds the script's statements equal to the status check's list. See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch.
 
 // ── AC8: the conf ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -1467,16 +1449,11 @@ test('RDOC4: the section\'s example values are the parser\'s: an npub for --admi
 
 // ── AC15: the rest is untouched ────────────────────────────────────────────────────────────────────────────────────
 
-const UNTOUCHED_DIRS = ['src', 'bin', 'lib', 'docker', 'setup', 'firmware', 'clients'];
-const UNTOUCHED_FILES = ['Dockerfile', 'docker-compose.yml', 'docker-compose.dev.yml', 'docker-compose.override-example.yml', 'config/brainstorm.conf.template',
-  'tools/render-conf-template.js', 'docs/GRAPH_RULES.md'];
-
-test('RG1: the branch changes nothing under src/, bin/, lib/, docker/, setup/, firmware/ or clients/, nor the container\'s files', () => {
-  const changed = changedOnBranch();
-  if (!changed) { console.log('        (no origin/staging or origin/main to diff against)'); return 'skip'; }
-  const touched = changed.filter((f) => UNTOUCHED_FILES.includes(f) || UNTOUCHED_DIRS.some((d) => f.startsWith(`${d}/`)));
-  assert(touched.length === 0, `changed: ${show(touched)}`);
-});
+// RG1 (the branch changes nothing under src/, bin/, lib/, docker/, setup/, firmware/ or clients/, nor the container's
+// files, by a diff against the branch's base) is retired, 2026-12-10: once this story merged, it judged every later
+// branch, and failed the next one that touches src/ for its own reasons (graph-operations-first-slice #73's install
+// route). It was a review-time check of this story's own scope. See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch. RG2 stays.
 
 test('RG2: the script names no container but its own, no image but the two, and none of the container\'s paths', () => {
   const files = [SCRIPT, ...filesUnder(PARTS)];

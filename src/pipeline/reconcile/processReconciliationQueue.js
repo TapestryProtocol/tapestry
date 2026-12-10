@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { promisify } = require('util');
+const { runCypherShellSync } = require('../../lib/cypher-shell');
 const readdir = promisify(fs.readdir);
 const unlink = promisify(fs.unlink);
 const writeFile = promisify(fs.writeFile);
@@ -29,6 +30,10 @@ const config = {
   neo4jUser: process.env.NEO4J_USER || "neo4j",
   neo4jPassword: process.env.NEO4J_PASSWORD || "neo4jneo4j"
 };
+
+// cypher-shell gets these in its environment, never on its command line; a failed call throws the helper's fixed
+// message (story security-auth-exposure #13).
+const neo4j = () => ({ user: config.neo4jUser, password: config.neo4jPassword, address: config.neo4jUri });
 
 // Relationship types by event kind
 const relationshipTypes = {
@@ -116,7 +121,7 @@ async function processQueueFile(queueFile) {
         SET u.kind${kind}EventId = "${eventId}", u.kind${kind}CreatedAt = ${createdAt}
       `;
       
-      execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${updateQuery}"`);
+      runCypherShellSync({ label: 'reconcile event id', query: updateQuery, connection: neo4j() });
       
       await unlink(path.join(config.queueDir, queueFile));
       return;
@@ -139,7 +144,7 @@ async function processQueueFile(queueFile) {
       RETURN target.pubkey AS targetPubkey
     `;
     
-    const currentOutput = execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${getCurrentQuery}" --format plain`).toString();
+    const currentOutput = runCypherShellSync({ label: 'reconcile current targets', query: getCurrentQuery, format: 'plain', connection: neo4j() });
     
     // Parse current relationships (skip header and footer)
     const currentLines = currentOutput.split('\n');
@@ -175,7 +180,7 @@ async function processQueueFile(queueFile) {
       
       const addParams = JSON.stringify({ relationships: addRelationships });
       
-      execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${addQuery}" --param relationships='${addParams}'`);
+      runCypherShellSync({ label: 'reconcile add', query: addQuery, params: { relationships: addParams }, connection: neo4j() });
     }
     
     // Remove old relationships
@@ -186,7 +191,7 @@ async function processQueueFile(queueFile) {
         DELETE r
       `;
       
-      execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${removeQuery}"`);
+      runCypherShellSync({ label: 'reconcile remove', query: removeQuery, connection: neo4j() });
     }
     
     // Update the event ID in Neo4j
@@ -195,7 +200,7 @@ async function processQueueFile(queueFile) {
       SET u.kind${kind}EventId = "${eventId}", u.kind${kind}CreatedAt = ${createdAt}
     `;
     
-    execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${updateQuery}"`);
+    runCypherShellSync({ label: 'reconcile event id', query: updateQuery, connection: neo4j() });
     
     // Clean up
     await unlink(path.join(config.queueDir, queueFile));

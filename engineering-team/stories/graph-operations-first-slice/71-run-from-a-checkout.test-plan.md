@@ -80,6 +80,10 @@ Before L1: a marker file is made with `touch`, and `tapestry key new` makes the 
 
 The tester deletes the admin's home and the clone at the end. They are the tester's, and `down` does not know them.
 
+## Retired, 2026-12-10
+
+RG1 and RC5 are retired. Each diffed the branch against its base: RG1 refused any change under `src/`, `bin/`, `lib/`, `docker/`, `setup/`, `firmware/` or `clients/`, and RC5 any change to `setup/neo4jConstraintsAndIndexes.sh`. Once this story merged, they judged every later branch, and RG1 failed the next one that changes `src/` for its own reasons. That this story changed none of those paths was checked at review and holds in its merge. RG2 stays, and RC2 still holds the setup script's statements equal to the status check's list. See ledger `2026-12-09-branch-scope-guards-outlive-their-branch`.
+
 ## When the live run is owed again
 
 A change to `scripts/run-from-checkout.js` or a module beside it, to the example conf, to `bin/control-panel.js`'s start, or to the image tags, owes L1 to L8 and L16 again before it merges. The stack-free suite can't see Docker, Neo4j or the real server.

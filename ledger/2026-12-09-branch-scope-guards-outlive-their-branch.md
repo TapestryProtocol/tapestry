@@ -10,4 +10,6 @@ Stories graph-operations-first-slice #68 (PS16, `test/operations/paths-from-sett
 
 A check of what one branch must not touch is a review-time check, not a test that stays in the suite after the merge. Fix shape for the Tester's role: pin "this story doesn't change X" in the review (or in a test that names its own commits), never as a diff against the base in a suite that keeps running. The owner chose to retire both checks in #295 (PS16 whole; LC1 keeps its naming check), with a note in each story's test plan.
 
+**Recurred:** 2026-12-10. Story graph-operations-first-slice #71 (`test/operations/run-from-checkout.test.js`), written the day this entry opened, carried two more: RG1 (no change under `src/` and six other folders) and RC5 (no change to `setup/neo4jConstraintsAndIndexes.sh`). RG1 failed the next branch that changes `src/`. Both are retired, with `71-run-from-a-checkout.test-plan.md` § Retired. A suite that diffs against `origin/staging` is the sign to look for.
+
 **Pointer:** `engineering-team/stories/graph-operations-first-slice/68-paths-from-settings.test-plan.md` and `70-listen-host-and-local-trust.test-plan.md` (§ Retired); PR #295's first CI run, 48455894069.

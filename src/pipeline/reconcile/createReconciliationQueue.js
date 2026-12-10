@@ -12,6 +12,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 const { promisify } = require('util');
 const exec = promisify(require('child_process').exec);
+const { runCypherShellSync } = require('../../lib/cypher-shell');
 const mkdir = promisify(fs.mkdir);
 const writeFile = promisify(fs.writeFile);
 
@@ -24,6 +25,10 @@ const config = {
   neo4jUser: process.env.NEO4J_USER || "neo4j",
   neo4jPassword: process.env.NEO4J_PASSWORD || "neo4jneo4j"
 };
+
+// cypher-shell gets these in its environment, never on its command line; a failed call throws the helper's fixed
+// message (story security-auth-exposure #13).
+const neo4j = () => ({ user: config.neo4jUser, password: config.neo4jPassword, address: config.neo4jUri });
 
 // Event kinds to process
 const eventKinds = [
@@ -108,7 +113,7 @@ async function getAllPubkeys() {
       RETURN count(u) AS count
     `;
     
-    const countResult = execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${countQuery}" --format plain`).toString();
+    const countResult = runCypherShellSync({ label: 'reconcile count users', query: countQuery, format: 'plain', connection: neo4j() });
     const countLines = countResult.split('\n');
     const totalCount = parseInt(countLines[1].trim(), 10);
     
@@ -126,7 +131,7 @@ async function getAllPubkeys() {
       
       console.log(`${new Date().toISOString()}: Fetching batch of pubkeys (${skip}-${skip + batchSize})...`);
       
-      const result = execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" "${query}" --format plain`).toString();
+      const result = runCypherShellSync({ label: 'reconcile page of users', query, format: 'plain', connection: neo4j() });
       
       // Parse the result (skip header and footer)
       const lines = result.split('\n');
@@ -187,7 +192,7 @@ async function processEventKind(pubkeysFile, eventKind, relationshipType) {
     fs.writeFileSync(queryFile, neo4jQuery);
     
     // Execute the query from file
-    execSync(`cypher-shell -a "${config.neo4jUri}" -u "${config.neo4jUser}" -p "${config.neo4jPassword}" --file "${queryFile}" --format plain > "${neo4jIdsFile}"`);
+    runCypherShellSync({ label: 'reconcile event ids', file: queryFile, format: 'plain', outFile: neo4jIdsFile, connection: neo4j() });
     
     // Clean up query file
     fs.unlinkSync(queryFile);
