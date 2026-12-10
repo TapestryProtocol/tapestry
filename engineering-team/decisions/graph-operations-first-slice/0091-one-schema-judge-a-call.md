@@ -141,7 +141,9 @@ A schema read is one of `schemaOf`'s statement, from the sorting, the judging or
 
 **At `limit` 50** the saving is a tenth: 60.4 s to 53.9 s, 16,661 schema reads to 14,376. Each call stops `page-full` after one or two chunks, so most concepts meet a call's judge once anyway, and each call sorts the concepts it meets again. A judge for a call can't save what is read across calls (Decision 5).
 
-**The heap,** read after a collection before and after each pass, was 26 to 27 MB on both. A judge is dropped with its call's answer, so nothing it held is left after a pass. The heap inside a call, with the judge's compiled schemas, was not read.
+**The heap,** read after a collection before and after each pass, was 26 to 27 MB on both. A judge is dropped with its call's answer, so nothing it held is left after a pass. The heap inside a call, while the judge holds its compiled schemas, was not measured: `measure.js` reads the heap only between passes. It is bounded all the same. A call's judge holds one compiled schema and one list of fields for each usable concept the call judges, so at most one of each for every concept header in the graph, 1,157 here, and the sorting's judge already held one compiled schema for each of those before this story (Decision 4). The judge at most doubles what a call keeps, and it keeps it for at most 20 seconds and one chunk.
+
+**The base's slowest call,** 21.1 s at `limit` 200, ran past the 20-second bound and still stopped `page-full`: the bound is looked at between reads, so a call can pass it by one chunk's work (ADR 0078, The bounds).
 
 ## Out of scope
 
@@ -156,6 +158,7 @@ A schema read is one of `schemaOf`'s statement, from the sorting, the judging or
 
 1. **A third argument for `violations`.** It would carry the judge across the rules by name and let the store in `_schemas.js` go. For the rules' owner.
 2. **One judge for sorting and judging.** It halves the schema reads and compiles that remain, and changes what LW29 holds. For the owner of ADR 0078, with this ADR's Measured in hand. Until then: two judges, and LW29 as it is.
+3. **A `no-json` node of a concept unsorted in its chunk.** Older than this story; the base's code answers the same (review 91, finding 2). When a schema stops compiling inside a call, a node with no JSON whose only usable concept is that one is counted in `notJudged.noJson` and named in the chunk where the concept is unsorted, since `judgePairs` answers `no-json` before rule 7 runs and `fold` counts it. In a later chunk the concept is no longer usable, so the same node is passed over. One chunk and many chunks then give different counts. A fix changes an answer, so it is a story of its own: after the `unsort` loop, treat the entries of a concept no longer usable as `no-schema` before `fold`.
 
 ## Implementation notes
 

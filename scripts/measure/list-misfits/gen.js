@@ -11,8 +11,9 @@
  *                                                       135,936 links
  *   node scripts/measure/list-misfits/gen.js allschema  a schema node for every header that lacks one (shape B)
  *
- * Each element's section lacks description for one concept in 23 and, for the second concept, one in 31. Each run
- * prints the judged and misfit counts the copied elements should give.
+ * Each element's section lacks description for one concept in 23 and, for the second concept, one in 31. base and
+ * allschema print the judged and misfit counts the copied elements should give. Each mode runs once, on a new
+ * container, in the order above.
  */
 
 const E = require('./env');
@@ -117,7 +118,8 @@ function expected(mode) {
     await batched(schemas, SCHEMA.replace(/\$ta/g, `'${TA}'`).replace(/\$now/g, String(now)));
     console.log('schemas added', schemas.length);
   }
-  console.log('expected', mode, JSON.stringify(expected(mode === 'allschema' ? 'allschema' : 'base')));
+  // filler adds no concept, element or schema, so it changes no expected count.
+  if (mode !== 'filler') console.log('expected', mode, JSON.stringify(expected(mode)));
   console.log(await run('MATCH (n) RETURN count(n) AS nodes'), await run('MATCH ()-[r]->() RETURN count(r) AS rels'));
   await db.close();
   process.exit(0);
