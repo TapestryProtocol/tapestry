@@ -163,17 +163,26 @@ test('CC3 [AC4]: the registry check names an operation with no row, goes by grou
   assert(named.some((x) => /^lifecycle check\b/.test(x)), `it names lifecycle check, whose name is a row only in rules and cache; got ${show(named)}`);
 });
 
-// The ways a test could state a count (ADR Decision 7): a label and a bracketed number, as a pin's regex has it; "At a
-// glance" with a number after it, as a title or message says it; and "<n> operations" or "<n> graph reads/writes".
+// The ways a test could state a count (ADR Decision 7, as Amendment 1.1 has it), every one case-insensitive and allowing
+// up to two backslashes before a bracket, as a `new RegExp` string has them: an "At a glance" label and a bracketed
+// number; "At a glance" with a number after it; "counts <n> operations"; "<n> graph reads/writes" or "<n> rules
+// operations". In a file that requires the parser, also a number compared with its total, a stated count or a length.
+const LABELS = 'At a glance|Graph reads|Graph writes|Raw|Rules|Import|Export|Cache|Lifecycle';
 const PINS = [
-  /\b(At a glance|Graph reads|Graph writes|Raw|Rules|Import|Export|Cache|Lifecycle)\s*\\?\(\s*\d/,
-  /At a glance"?\s*(counts\s*|\()\s*\d/,
-  /\b\d+ (operations|graph (reads|writes)|rules operations)\b/,
+  new RegExp(String.raw`\b(${LABELS})\s*\\{0,2}\(\s*\d`, 'i'),
+  /At a glance"?\s*(counts\s*|\\{0,2}\()\s*\d/i,
+  /\bcounts\s+\d+\s+operations\b/i,
+  /\b\d+\s+(graph\s+(reads|writes)|rules\s+operations)\b/i,
+];
+const COUNTED = String.raw`(\.total|\.stated|\brows\.length|\bnames\.length|\bbullets\.length)`;
+const PARSER_PINS = [
+  new RegExp(String.raw`${COUNTED}\s*[!=]==?\s*\d`),
+  new RegExp(String.raw`\b\d+\s*[!=]==?\s*[\w.$()'"]*${COUNTED}\b`),
 ];
 
 /** Whether a line of a test file states a count; `parser` says whether the file requires test/helpers/operationsCatalog. */
 function statesACount(line, { parser = false } = {}) {
-  return PINS.some((p) => p.test(line));
+  return PINS.some((p) => p.test(line)) || (parser && PARSER_PINS.some((p) => p.test(line)));
 }
 
 test('CC4 [AC1]: no file under test/ that reads the catalog states its total or a group\'s count as a number', () => {
@@ -264,6 +273,8 @@ test('CC9 [AC1, Amendment 1.1; review findings 1 and 2]: the scan catches a coun
     ['a count in a new RegExp string', String.raw`assert(new RegExp('Graph writes \\(30\\)').test(glance));`, false],
     ['a case-insensitive regex', String.raw`assert(/at a glance \(71 operations\)/i.test(catalog));`, false],
     ['a label with a capital', 'the catalog has 30 Graph writes', false],
+    ['a lowercase label and a bracketed number', String.raw`assert(/graph writes \(30\)/i.test(glance));`, false],
+    ['"At a glance" in quotes, then a bracket in a RegExp string', String.raw`new RegExp('"At a glance" \\(71')`, false],
     ['"counts" and a number of operations', 'its heading counts 71 operations', false],
     ['"At a glance" with a number after it', '"At a glance" counts 71', false],
   ];

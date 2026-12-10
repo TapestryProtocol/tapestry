@@ -73,15 +73,26 @@ function groupSections(text) {
   return { sections, problems, lines };
 }
 
-/** Every operation row in sections 1 to 8, known by its section and name: names repeat across groups. */
+/**
+ * Every operation row in sections 1 to 8, known by its section and name: names repeat across groups. A row's first cell
+ * is a backticked name, however it is spaced. Any other table line that isn't a header (first cell `Operation`) or a
+ * separator is reported, so a row can't go uncounted unseen (ADR Amendment 1.2).
+ */
 function catalogRows(text) {
   const { sections, problems, lines } = groupSections(text);
   const rows = [];
   for (const s of sections) {
     const seen = new Set();
     for (let i = s.from; i < s.to; i++) {
-      const m = lines[i].match(/^\| `([^`]*)` \|/);
-      if (!m) continue;
+      const line = lines[i];
+      if (!line.startsWith('|')) continue;
+      const m = line.match(/^\|\s*`([^`]*)`\s*\|/);
+      if (!m) {
+        if (!/^\|\s*Operation\s*\|/.test(line) && !/^[|\-:\s]+$/.test(line)) {
+          problems.push(`§${s.section} ${s.label}, line ${i + 1}: a table line that is not an operation's row, its header or its separator: ${q(line.slice(0, 120))}`);
+        }
+        continue;
+      }
       const name = m[1];
       if (!NAME.test(name)) { problems.push(`§${s.section} ${s.label} has a row for ${q(name)}, which is not an operation name`); continue; }
       if (seen.has(name)) problems.push(`§${s.section} ${s.label} has two rows for ${name}`);
@@ -136,6 +147,7 @@ function atAGlance(text) {
       continue;
     }
     if (/^- /.test(l)) problems.push(`"At a glance" has a bullet not in the form "- **<Group> (<n>):** <names>": ${q(l.slice(0, 120))}`);
+    else problems.push(`"At a glance", line ${i + 1}: a line that is neither a bullet nor a sub-bullet: ${q(l.slice(0, 120))}`);
   }
   return { total, bullets, problems };
 }
@@ -172,6 +184,7 @@ function countProblems(text) {
 /**
  * What a suite whose story added operations checks: the counts agree (countProblems), and each of `ops` has a row in
  * the section labelled `label` ('Graph reads', 'Graph writes', 'Rules', …) and is listed in its "At a glance" bullet.
+ * Each fault is said once (ADR Amendment 1.4): an op with a row that isn't listed is already in countProblems' words.
  */
 function countedProblems(text, label, ops) {
   const problems = countProblems(text);
@@ -181,8 +194,9 @@ function countedProblems(text, label, ops) {
   if (!s) return [...problems, `the catalog has no section titled ${label}`];
   const b = G.bullets.find((x) => x.label === label);
   for (const op of ops) {
-    if (!R.rows.some((r) => r.section === s.section && r.name === op)) problems.push(`§${s.section} ${label} has no row for ${op}`);
-    if (!b || !b.names.includes(op)) problems.push(`"At a glance"'s ${label} doesn't list ${op}`);
+    const row = R.rows.some((r) => r.section === s.section && r.name === op);
+    if (!row) problems.push(`§${s.section} ${label} has no row for ${op}`);
+    if (!row && b && !b.names.includes(op)) problems.push(`"At a glance"'s ${label} doesn't list ${op}`);
   }
   return problems;
 }
