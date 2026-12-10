@@ -1,6 +1,6 @@
 # Story 91: one schema judge for each call of `graph list-misfits`
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Performance
 

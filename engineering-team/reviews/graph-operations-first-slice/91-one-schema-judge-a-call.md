@@ -127,4 +127,18 @@ Findings 2 to 7 can follow: one follow-up to file for the `no-json` node of a co
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once finding 1 is closed.
+- [x] Story `**Status:**` flipped to `Done`, once finding 1 is closed.
+
+## Fixes
+
+| Finding | Commits | What changed |
+|---|---|---|
+| 1, OJ15 against a pinned commit | `91837c8bc` | `BASE` and the `git diff` are gone. OJ15 holds that no file under `src/operations/rules/` names `sharing` or `sharedOf`, that both rules' `violations.length === 2`, and that under `src/` only `_misfits.js` calls `sharing(` and only `_schemas.js` and `_enumerations.js` call `sharedOf(`, comments left out. |
+| 2, the `no-json` node of a concept unsorted in its chunk | `91837c8bc`, `00f784645` | Not fixed here, since it changes an answer and is older than the story. ADR 0091's open question 3 records it with the review's fix; the test plan's OJ10 line says why OJ10 makes no one-chunk comparison. |
+| 3, fields changed inside a call | `91837c8bc` | OJ17: over ENUM, every `ENUMERATES` removed at the second JSON read of bot's walk. The call answers as the unchanged pass does, rule 10's findings included; the next call finds none for those fields. Fails with `enumeratedFieldsOf` ignoring the store (E1). |
+| 4, `judgeChunk` past the first row | `91837c8bc` | OJ18: gadget's walk carried on from just before Firmware No Json, so the chunk's first row has no JSON, gadget's schema broken: refused `no-schema`. Fails under M12. |
+| 5, the judging mark by stack | `91837c8bc` | A schema read is marked by where it falls in its chunk: after the JSON read and before the first fields read it is the judging's; after the page read, the sorting's; after the fields reads, `unsort`'s. No stack is read, and `Error.stackTraceLimit` is no longer set. |
+| 6, the heap inside a call | `00f784645` | Not measured; Measured says so and why it is bounded: one compiled schema and one fields list per usable concept judged, at most the graph's 1,157 headers, beside the sorting's compiled schemas that each call already held, for at most one chunk past 20 seconds. Measured also says why the base's 21.1 s call stopped `page-full`. The largest in-call `heapUsed` was not added, since no Neo4j run was made for this round. |
+| 7, the steps run once | `00f784645` | The README says each step runs once, on a new container, and how to repeat `measure.js` for a spread. `gen.js filler` prints no `expected` line. |
+
+The left notes need no change. The branch name in a merge commit is for whoever opens the pull request.
