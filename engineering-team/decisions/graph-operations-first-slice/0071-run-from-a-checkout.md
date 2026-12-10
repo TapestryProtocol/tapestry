@@ -175,6 +175,19 @@ The developer records here any part this ADR names that turned out to need anoth
 - **The migration's order.** If `lifecycle seed-firmware` on an empty graph with the migration not yet run leaves every node with its key and the migration then needs no backup, the doc can give either order. The live run tries the documented order only.
 - **The port check on Linux.** A listener on every interface may or may not block a bind to `127.0.0.1` on the same port, by platform. The check is a courtesy. The start itself is what fails.
 
+What the build changed from the text above, each with its reason:
+
+- **APOC, as built.** The Neo4j container gets `NEO4J_PLUGINS=["apoc"]` and nothing else for APOC: no copy of the jar and no `unrestricted` setting, since the container's own Neo4j runs `apoc.periodic.iterate` with an allowlist alone. The live run's `RETURN apoc.version()` settles whether the image reached for the network.
+- **Three of the template's keys are left out of the example conf.** `BRAINSTORM_NODE_BIN` is read by the container's shell scripts alone, and its value, node's own path, can sit under `/usr/local`, which AC8 forbids in the conf. `STRFRY_PLUGINS_BASE` and `STRFRY_PLUGINS_DATA` name strfry's folders, and strfry is not run. `BRAINSTORM_NEO4J_BROWSER_URL` names a port that is not published. The example adds `REDIS_HOST`, `REDIS_PORT`, `BRAINSTORM_RELAY_PUBKEY`, `BRAINSTORM_RELAY_NPUB` and `BRAINSTORM_PUBLISH_LOCAL_ONLY`, which the container gets from its entrypoint, its first-start script or its environment.
+- **The check for a container of the run's names comes after `run.json` is written.** The test plan's RF3 wants `run.json` before any call to Docker, and the check is one. So a refusal for a name already taken leaves the run folder, as any failed step does, and `down` removes it; nothing else is made by then.
+- **Redis is waited for by `PING`, not by a connection alone.** Docker Desktop's port proxy accepts a connection before Redis inside the container listens.
+- **The wait for Neo4j also stops when its container stops.** Every fifth try `up` inspects the container, so a container that dies (the live run's L19) fails the step at once instead of after three minutes.
+- **`down` and `status` refuse a `run.json` that names another folder outright.** AC11 says such a folder is not deleted; the build also stops no pid and removes no container on its word, since the record was not made for that folder.
+- **A lifecycle lock holder that fails its check keeps the folder, as the server's pid does.** `down` names it and exits 1, so `run.json` stays for the next `down`.
+- **The three ports must differ.** The same port given twice is a usage error.
+- **`SecureKeyStorage` is given its master key and kind of store.** The script deletes `RELAY_KEY_MASTER_KEY` and `RELAY_KEY_STORAGE` from its own environment as Decision 5 says, and the key's module also hands the class the file's master key and `encrypted-file`, so a caller of the module (a test) gets the same store whatever its environment holds.
+- **`status` prints one JSON object,** pretty-printed, as `up` prints one, so an agent reads both the same way.
+
 ## Consequences
 
 - A developer or an agent with Docker and a checkout gets an instance in one command and loses it in one, with no image built.

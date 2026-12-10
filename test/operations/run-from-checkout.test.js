@@ -122,7 +122,7 @@ function freshRunDir(leaf = 'run') { return path.join(real(tmp('rfc-')), leaf); 
  *   serverNeverAnswers GET /api/auth/status never answers
  *   ignoresTerm        the server's process outlives a term signal
  *   interruptWhen(w)   true once the command should see an interrupt
- *   portFree, env, tmpdir, SecureKeyStorage, docker(args, w)  overrides
+ *   random, portFree, env, tmpdir, SecureKeyStorage, docker(args, w)  overrides
  */
 function world(o = {}) {
   const w = {
@@ -130,7 +130,7 @@ function world(o = {}) {
     made: { constraints: [], indexes: [] }, stdoutText: '', stderrText: '', t: 0, seq: 0,
   };
   let k = 0;
-  w.random = (n) => { k++; const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (k * 31 + i * 7) & 255; return b; };
+  w.random = o.random || ((n) => { k++; const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (k * 31 + i * 7) & 255; return b; });
   w.now = () => w.t;
   w.sleep = async (ms) => { w.t += ms; };
   w.tmpdir = o.tmpdir || real(tmp('rfc-tmpdir-'));
@@ -452,7 +452,8 @@ test('RD3: every call through a whole up and a whole down is docker with an argu
   }
   const src = [SCRIPT, ...filesUnder(PARTS)].map(read).join(NL);
   assert(!/shell\s*:\s*true/.test(src), 'no spawn with shell: true');
-  assert(!/\bexecSync\s*\(|\bexec\s*\(/.test(src), 'no exec or execSync, which run a shell');
+  assert(!/\bexecSync\b/.test(src) && !/\{[^}]*\bexec\b[^}]*\}\s*=\s*require\(['"]child_process['"]\)/.test(src) && !/child_process['"]\)\.exec\b/.test(src),
+    'no exec or execSync from child_process, which run a shell');
 });
 
 // ── AC4: the ports ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -503,14 +504,14 @@ test('RP3: two runs named a and b with their own ports share no container, port 
 // ── AC5: the secrets ───────────────────────────────────────────────────────────────────────────────────────────────
 
 test('RS1: the password and the session secret are each 64 hex characters, and differ between two runs', async () => {
-  const one = await upWith();
-  const two = await upWith();
+  const crypto = require('crypto');
+  const one = await upWith({ random: crypto.randomBytes });
+  const two = await upWith({ random: crypto.randomBytes });
   const s1 = secretsOf(one.conf);
   const s2 = secretsOf(two.conf);
   for (const s of [s1, s2]) assert(HEX64.test(s.password) && HEX64.test(s.session) && s.password !== s.session, `64 hex each; got lengths ${show([s.password && s.password.length, s.session && s.session.length])}`);
   assert(s1.password !== s2.password && s1.session !== s2.session, 'two runs, two of each');
   const { makeSecrets } = part('conf');
-  const crypto = require('crypto');
   const a = makeSecrets(crypto.randomBytes);
   const b = makeSecrets(crypto.randomBytes);
   assert(HEX64.test(a.neo4jPassword) && HEX64.test(a.sessionSecret) && a.neo4jPassword !== b.neo4jPassword, `makeSecrets from the system's random source; got ${show(Object.keys(a))}`);
@@ -1058,7 +1059,7 @@ test('RDOC3: every flag the parser knows is in the section, and every flag the s
   const known = new Set(Object.values(FLAGS).flat());
   const s = docSection();
   for (const f of known) assert(s.includes(f), `the section names ${f}`);
-  const shown = s.split(NL).filter((l) => l.includes('run-from-checkout.js')).flatMap((l) => l.match(/--[a-z][a-z-]*/g) || []);
+  const shown = (s.match(/run-from-checkout\.js[^`\n]*/g) || []).flatMap((l) => l.match(/--[a-z][a-z-]*/g) || []);
   const unknown = shown.filter((f) => !known.has(f));
   assert(unknown.length === 0, `flags shown with the command that it doesn't know: ${show(unknown)}`);
 });

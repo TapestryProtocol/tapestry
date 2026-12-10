@@ -71,6 +71,78 @@ npm run build
 
 This outputs to `ui/dist/`, which is served by the Express server at `/kg/`.
 
+### Run an instance from a checkout
+
+This is for a test run or an agent's rehearsal that wants a throwaway instance without building the image. Brains keep running in their container, and nothing here changes how one runs. Don't keep anything in an instance from a checkout that you'd miss: `down` deletes the graph with the containers.
+
+You need Docker, node 20 or later, and `npm ci` run at the checkout's root. The command starts `neo4j:5.26` and `redis:7-alpine` in containers of its own and runs the server from the checkout with node.
+
+Make the admin's key with the external CLI, in a folder you choose, and start the instance with its npub as `--admin`:
+
+```bash
+npm ci
+CLI="$PWD/clients/cli/bin/tapestry.js"
+tapestry() { node "$CLI" "$@"; }       # or install the CLI as clients/cli/README.md says
+export TAPESTRY_HOME="$(mktemp -d)"     # the CLI's key and sign-ins, for this run only
+tapestry key new                        # prints the key's npub
+node scripts/run-from-checkout.js up --admin <npub>
+```
+
+`up` prints its progress on stderr and one line of JSON on stdout: the name, the run folder, the URL (`http://127.0.0.1:17778` unless you gave `--port`), the assistant's pubkey, the admins and the owner. The key can't live in the run folder, because `up` wants that folder empty and the key comes first.
+
+Sign in, and put the firmware in:
+
+```bash
+tapestry use http://127.0.0.1:17778
+tapestry whoami                                       # admin
+tapestry lifecycle status
+tapestry lifecycle migrate --migration tapestry-keys
+tapestry lifecycle seed-firmware
+tapestry lifecycle status                             # the firmware, seeded
+```
+
+On a fresh instance, run `lifecycle migrate --migration tapestry-keys` before the first `lifecycle seed-firmware`. The graph is empty, so the migration has no node to change and takes no backup; it adds the `tapestry_key` rule. Later, with data in the graph, it may want a backup first, and a backup can't be taken from a checkout. `up` leaves it to you because an admin runs it signed in, and its change entry names that admin.
+
+Take it down, then delete the CLI's folder yourself (`down` doesn't know it):
+
+```bash
+node scripts/run-from-checkout.js down
+rm -rf "$TAPESTRY_HOME"
+```
+
+`down` stops the server, removes the two containers with their volumes and deletes the run folder. It checks each before it acts. It stops a pid only when its command line holds this checkout's `bin/control-panel.js` and the run's id, and removes a container only when it carries the label `tapestry.run-from-checkout.run=<run id>`; anything else is left alone and named. If `run.json` is lost, `docker ps -a --filter label=tapestry.run-from-checkout.run` finds the containers. If `up` fails or is interrupted, it stops what it started and keeps the run folder with its logs for you to read; `down` then removes it. `node scripts/run-from-checkout.js status` says what is running and changes nothing.
+
+`up` takes these flags:
+
+- `--admin <npub or hex>`, required, and more than once for more admins. It takes a public key and refuses an nsec.
+- `--owner <npub or hex>`. Without it the owner is `unassigned`, as a container writes a missing owner.
+- `--name <name>`, `default` if not given: 1 to 24 characters of `a-z`, `0-9` and `-`. It names the containers, `tapestry-checkout-<name>-neo4j` and `tapestry-checkout-<name>-redis`, and the default run folder. Two runs with different names and ports run side by side.
+- `--run-dir <path>`, `tapestry-checkout-<name>` under the system's temp folder if not given. It must be empty or not exist yet, and lie outside the checkout.
+- `--port <n>`, `--bolt-port <n>` and `--redis-port <n>`: 17778, 17687 and 16379 by default, each published on `127.0.0.1` alone. `up` refuses a port that is taken before it starts anything.
+
+`down` and `status` take `--name` and `--run-dir`, for a run that `up` was given them for.
+
+The run folder holds everything the instance writes, readable by your user alone:
+
+- `run.json`: the run's id, name, folder, checkout and ports, its containers, the server's pid and command line, the assistant's pubkey, the admins and the owner. It holds no secret.
+- `brainstorm.conf`: rendered from `config/brainstorm.conf.from-checkout.example`. It holds the Neo4j password and the session secret, made for this run.
+- `neo4j.env`: the Neo4j password, handed to the container with `--env-file`.
+- `data/`: the data folder, with the settings, the key store (`secure-keys/`, where the assistant's key is), the LMDB store and the backups folder.
+- `logs/`: the logs, `server.log` among them.
+- `router/` and `home/`: where the router's config would go, and the server's `HOME` and working folder.
+
+`up` turns two settings for the server. `CONTROL_PANEL_HOST=127.0.0.1` makes it listen on loopback alone, and `TAPESTRY_LOCAL_TRUST=off` judges every request by its sign-in, since every process on the machine and every page open in its browser can reach loopback. See [CONFIGURATION.md, where the server listens and whom it trusts](./CONFIGURATION.md#where-the-server-listens-and-whom-it-trusts). The server's environment is built from `PATH`, `LANG`, the conf and the run's own settings and nothing else, so a variable in your shell can't steer it.
+
+A run from a checkout doesn't run:
+
+- strfry and the router. Every relay in the conf is `ws://127.0.0.1:9`, where nothing listens, and every publish stays on the instance.
+- Meilisearch, so a search answers as it would with Meilisearch down.
+- The task queue and its scheduled jobs.
+- The UI build. The instance serves the API and the CLI; build `ui/` as above if you want the pages.
+- `lifecycle backup` and `restore`, and any migration that needs a backup first. They call `supervisorctl`, `runuser` and `neo4j-admin`, which only the container has.
+- The scripts the server starts by the container's install path: the algorithms, the pipeline, negentropy and the customer jobs.
+- `POST /api/firmware/install`, which with local trust off answers success and installs nothing. Put firmware in with `lifecycle seed-firmware`.
+
 ## Testing
 
 First-time Playwright runs require `npx playwright install` to download the headless browser (~200MB; one-time per machine).
