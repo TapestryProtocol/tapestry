@@ -52,9 +52,11 @@ while :; do
   wait "$child"
   rc=$?
   child=""
-  # The engine exits 0 when it sees the switch off, so an off and then an on starts again within a poll. Only a
-  # failed exit backs off, 1 s doubling to 30 s; a clean one resets the wait.
-  if [ "$rc" -eq 0 ]; then backoff=1; continue; fi
+  # The engine exits 0 when it sees the switch off. A clean exit naps one poll before the switch is read again
+  # (Amendment 2.1), so a switch this loop reads as on and the engine as off starts node at most once a poll; an off
+  # and then an on starts again within a poll or two. Only a failed exit backs off, 1 s doubling to 30 s; a clean one
+  # resets the wait.
+  if [ "$rc" -eq 0 ]; then backoff=1; nap "$POLL"; continue; fi
   echo "[auto-adopt] the engine exited $rc; backing off ${backoff}s" >&2
   nap "$backoff"
   backoff=$((backoff * 2))

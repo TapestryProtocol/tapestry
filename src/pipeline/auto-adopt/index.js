@@ -20,7 +20,8 @@
  * time and calls graph adopt { item }. A dropped connection subscribes again after 1 s, rising to 15 s, and every
  * EOSE asks for a sweep, since what was stored while it wasn't listening reached no subscription.
  *
- * Sweeps (Decision 4). The first runs at once after the first EOSE (or at once when nothing is watched), then
+ * Sweeps (Decision 4). The first runs at once after the first EOSE (or at once when nothing is watched, or 5 minutes
+ * after a subscription closes before its EOSE when none is running or due, Amendment 2.2), then
  * sweepMinutes after the previous one started, or 5 minutes after one a problem ended. Never two at once. Each reads
  * the Watchlist again, re-subscribes when its headers changed, and calls graph adopt { list } for each header, sorted,
  * following `next` until the list is covered.
@@ -125,6 +126,7 @@ function start(deps) {
       onEvent: (e) => { if (sub === mine) arrive(e); },
       onEose: () => {
         if (sub !== mine) return;
+        mine.eosed = true;
         status.connected = true;
         reconnects = 0;
         if (status.problem && status.problem.code === 'relay-unreachable') status.problem = null;
@@ -136,7 +138,12 @@ function start(deps) {
         sub = null;
         status.connected = false;
         log(`the subscription closed: ${reason} (${code})`);
-        if (reason === 'connection refused') raise({ code: 'relay-unreachable', words: `this instance's own relay, ${RELAY_URL}, couldn't be reached` });
+        // A close before this subscription's EOSE, whatever its reason, stops arrivals: a problem, cleared at the next
+        // EOSE. Sweeps don't wait for an EOSE then: one is scheduled unless one is running or due (Amendment 2.2).
+        if (!mine.eosed) {
+          raise({ code: 'relay-unreachable', words: `this instance's own relay, ${RELAY_URL}, refused the subscription: ${reason}` });
+          if (!stopped && !sweepRunning && !sweepTimer) scheduleSweep(now() + Math.min(RETRY_MINUTES, sw.sweepMinutes) * MIN);
+        }
         writeStatus();
         if (stopped) return;
         reconnectTimer = timers.setTimeout(() => { reconnectTimer = null; subscribe(); }, reconnectDelay(reconnects++));
@@ -187,6 +194,10 @@ function start(deps) {
         if (answer && answer.status === 200) {
           for (const item of answer.body.data.items || []) store.addResult(record, item, { via: 'arrival', list: null, at: iso() });
           recordDirty = true;
+        } else if (answer && answer.status >= 400 && answer.status < 500 && !(answer.body && answer.body.code === 'not-set-up')) {
+          // An item adopt refuses doesn't stop the trigger: the record's problems only, as crowded (Amendment 2.3).
+          store.addProblem(record, problemOf(answer), { at: iso() });
+          recordDirty = true;
         } else {
           raise(problemOf(answer));
         }
@@ -233,6 +244,11 @@ function start(deps) {
       }
       recordDirty = true;
       if (!data.next) return null;
+      // An answer that answered no item and whose next is the inputs just sent would repeat forever (Amendment 2.5).
+      const sameAfter = data.next.after === undefined || data.next.after === null ? inputs.after === undefined : data.next.after === inputs.after;
+      if ((data.items || []).length === 0 && data.next.until === inputs.until && sameAfter) {
+        return { code: 'adopt-failed', words: `graph adopt made no progress on ${header} at second ${data.next.until}; the next sweep tries it again` };
+      }
       inputs = { list: header, until: data.next.until };
       if (data.next.after !== undefined && data.next.after !== null) inputs.after = data.next.after;
     }

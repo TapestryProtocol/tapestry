@@ -119,13 +119,20 @@ function readRecord() {
 
 /**
  * One item of graph adopt's answer, into the record. When the item's newest line (latest firstAt) has the same outcome
- * and reason, that line is updated and none is added (AC4, third bullet); otherwise a new line starts, in order.
+ * and reason, that line is updated and none is added (AC4, third bullet), as it is when the newest line is adopted and
+ * the answer is skipped already-adopted (Amendment 2.4); otherwise a new line starts, in order.
  * @param {{ via: 'arrival'|'sweep', list: string|null, at: string }} how  at is ISO text
  */
 function addResult(record, a, { via, list, at }) {
   let newest = null;
   for (const l of record.items) {
     if (l.item === a.item && (newest === null || l.firstAt > newest.firstAt)) newest = l;
+  }
+  // An already-adopted skip of an item recorded adopted repeats that line (Amendment 2.4): one line per adopted item.
+  if (newest && newest.outcome === 'adopted' && a.outcome === 'skipped' && a.reason === 'already-adopted') {
+    newest.lastTriedAt = at;
+    newest.tries += 1;
+    return record;
   }
   if (newest && newest.outcome === a.outcome && newest.reason === a.reason) {
     newest.lastTriedAt = at;
