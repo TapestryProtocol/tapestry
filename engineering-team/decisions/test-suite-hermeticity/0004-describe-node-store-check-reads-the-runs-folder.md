@@ -151,7 +151,7 @@ They stay out of the gate. Each run of describe-node's suite takes about 17 s on
 ## Out of scope
 
 - **describe-node and the store code** (story, Out of scope).
-- **Checking every child the suite starts,** such as CAPS, DN15's and the seed's. That would need `graphOpsSuite`'s temporary folders exposed to the suites, which is a change to every suite's helper.
+- **Checking every child the suite starts,** such as CAPS, DN15's and the seed's. That would need `graphOpsSuite`'s temporary folders exposed to the suites, which is a change to every suite's helper. *(Amendment 1.2 corrects this for the seed's runs: they are checked, through the seed's folder. CAPS's and DN15's children still aren't.)*
 - **The store's legacy move,** and `TAPESTRY_LMDB_LEGACY_PATH` (ADR `graph-operations-first-slice/0068` Decision 6).
 
 ## Amendment 1 (2026-12-10, at review round 1; the owner chose to fix all six findings before the pull request): the seed's folder first, true messages, file-form stores, and an end-to-end proof that isolates each run
@@ -165,7 +165,7 @@ Review round 1 (`engineering-team/reviews/test-suite-hermeticity/6-describe-node
    - `who` is the run, not the operation. MAIN's run also calls graph list-relationships, graph history and the operations list, so "describe-node opened" could be false there. DN13 passes `MAIN's run`, and DN18 `the long-ref run`, which calls only describe-node.
    - DN13's and DN18's bodies each call `await assertNoStrayStores(file, '<who>')`. Decision 2's two inline lines are replaced by that call.
 2. **Consequences, "Not covered" (blocking 2).** The seed's runs *are* checked, through the seed's folder. CAPS's child and DN15's docs child still aren't.
-3. **`strayStores` also names a store kept as a pair of files (Decision 1; non-blocking 2).** `lmdb` opens a path with an extension as two files, `<name>.mdb` and `<name>.mdb-lock`, with no folder of its own.
+3. *(Amendment 2.1 replaces this item's rule: the file-pair form is any file with an `-lock` file beside it, whatever its extension.)* **`strayStores` also names a store kept as a pair of files (Decision 1; non-blocking 2).** `lmdb` opens a path with an extension as two files, `<name>.mdb` and `<name>.mdb-lock`, with no folder of its own.
    - `strayStores` adds each file whose name ends in `.mdb`, other than `data.mdb` and `lock.mdb`, at its path relative to `dir`.
    - It adds them wherever they are, `<dir>/lmdb` included: the store the run was given is the folder form, never a file inside it.
    - A `lock.mdb` with no `data.mdb` beside it is still not a store.
@@ -175,7 +175,7 @@ Review round 1 (`engineering-team/reviews/test-suite-hermeticity/6-describe-node
    - `assertNoStrayStores` calls `S.strayStores(` on the seed's folder before the run's, and asserts each list's `length === 0`;
    - the suite still reads nothing from its own process's home folder.
 
-   It stays a source scan (Debt, in Consequences). SC1 adds the file-pair case and the `.` case. SC2 opens a real file-pair store too, so the rule is tied to what the repo's `lmdb` really writes.
+   It stays a source scan (Debt, in Consequences). SC1 adds the file-pair case and the `.` case. SC2 opens a real file-pair store too, so the rule is tied to what the repo's `lmdb` really writes. *(Amendment 2.2 moves the checks of what `assertNoStrayStores` does into SC4, which runs it.)*
 6. **The end-to-end proof isolates each run (Decision 4; blocking 1).** E1, with every child opening a store, can't tell which run made the store DN13 and DN18 see, since the seed's copy carries one into each run's folder. So E1 shows only that the old check missed every store. AC2's proof is three runs whose preload acts in one folder only:
    - **E1-main,** only in MAIN's run: DN13 alone fails, naming MAIN's run.
    - **E1-longref,** only in the long-ref run: DN18 alone fails, naming the long-ref run.
@@ -185,3 +185,30 @@ Review round 1 (`engineering-team/reviews/test-suite-hermeticity/6-describe-node
 7. **What the old check could see (Option C, and Consequences; non-blocking 4).** Option C's "The old check couldn't either" is narrowed. The old check, on a machine with a clean home folder, would have caught a child that took its home folder from the system's user record (`os.userInfo().homedir`) instead of `HOME`, since that is the developer's real one. The new check never looks there.
    - Nothing does this today: the store reads `process.env.HOME` (`src/lib/tapestry-store.js:59–63`), and `os.homedir()` reads `HOME`.
    - It is given up knowingly: looking at the developer's home folder is what made the check fail on a machine that holds a store. A run that reaches the real home folder some other way is outside what a per-run check can see.
+
+## Amendment 2 (2026-12-10, at review round 2; the owner chose to fix all five findings and the blocking one with the X-lock rule): any file pair, and a guard that runs `assertNoStrayStores`
+
+Review round 2 (the same review file, "Round 2") found one blocking thing and five non-blocking ones. The owner chose the review's first fix for the blocking one.
+
+1. **A file-pair store is any file with an `-lock` file beside it (Decision 1, Amendment 1.3; blocking R2-B1).**
+   - **Amendment 1.3 stated a false fact.** `lmdb` keeps any path with an extension as a pair of files, `<path>` and `<path>-lock`, not only one ending in `.mdb`. A probe opened real stores at `a.mdb`, `b.db` and `c.lmdb`, and each became such a pair. `strayStores` named only `a.mdb`.
+   - **The new rule:** `strayStores` names each file `X` whose folder also holds a file `X-lock`, at `X`'s path relative to `dir`, `<dir>/lmdb` included.
+   - **It replaces Amendment 1.3's `.mdb` rule.** A file ending in `.mdb` with no `-lock` beside it is not a store, and neither is an `-lock` file on its own.
+   - **Unchanged:** a folder holding `data.mdb` is a store (Decision 1), and a store at the run's folder itself is named `.` (Amendment 1.4).
+   - **The guard first:** SC1 adds file pairs with other extensions (`cache/b.db`, `c.lmdb`), an `.mdb` file with no `-lock` and an `-lock` file alone. SC2's child also opens a real store at `.tapestry/pair.db`, so the rule is tied to what the repo's `lmdb` writes for an extension other than `.mdb`.
+2. **SC4 runs `assertNoStrayStores` itself (Decision 3, Amendment 1.5; R2-N1).**
+   - **Why SC3 wasn't enough:** SC3 read the function's source, so it passed a copy whose second call read the seed's folder again, and one whose assertion ended `|| true`.
+   - **What SC4 does:** it takes the function's source from describe-node's suite and builds it with the suite's names it uses: `S`, `assert`, `path`, `fs` and a stand-in `seed` that answers a folder SC4 made. Then it runs it over five pairs of folders:
+     - both clean: it resolves;
+     - a store only in the run's folder: it rejects, the message starting with the run's name and naming the store;
+     - a store only in the seed's folder: it rejects, naming the seed's runs and the store;
+     - a file-pair store only in the run's folder: it rejects, naming that file;
+     - a store in each: it rejects, naming the seed's runs, which are checked first.
+   - **SC3 keeps only the wiring:** where each test's `file` comes from, its `assertNoStrayStores(file, <its run>)` call, that the function is defined, and that nothing reads the home folder of the suite's process. Its pins on the function's inside are dropped, since SC4 checks what the function does.
+3. **The records (R2-N2 to R2-N5):**
+   - the story's Deviations line on the two inline calls is struck, citing Amendment 1.1;
+   - "failed 0 of 3" reads "passed 0 of 3";
+   - this ADR's Out of scope is annotated as Consequences was;
+   - the test plan's AC4 row names `assertNoStrayStores`.
+
+Amendments 1 and 2 are for the owner's ratification at the next gate.
