@@ -84,7 +84,7 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 
 Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
 
-Call `graph create-concept` with the person's word, and read its answer before you write anything else:
+Call `graph create-concept` with the person's word, in the singular, and read its answer before you write anything else:
 
 - `outcome` is `already-exists` and `concept.firmware` is true. The name is firmware's own, and nothing was made.
 - `similar` has an entry whose `firmware` is true. A firmware concept is close to the name, and `match` says how: `shares-word` means the two share a word, as `pet dog` and `dog` do.
@@ -93,7 +93,7 @@ In either case, read the firmware concept with `graph describe-concept`: its des
 
 | What the person means | What you do |
 |---|---|
-| The same concept, and its schema takes what they want to say | Use firmware's, and make no second concept. Put their things under it with `graph create-element` and `graph create-set`. A refusal `made-elsewhere` names the operation that makes that kind of node |
+| The same concept, and its schema takes what they want to say | Use firmware's, and make no second concept. Put their things under it with `graph create-element` and `graph create-set`. A refusal `made-elsewhere` says what makes that kind of node |
 | The same concept, and its schema lacks a field they need | Make their own concept under a narrower name, and put its superset under firmware's superset with `graph link-set`. Tell them the name is narrower because firmware's schema is closed |
 | A kind of it | The same move: their own concept under a narrower name, its superset under firmware's |
 | Another concept that shares the word | Make their own concept under a name that differs, and link nothing |
@@ -102,23 +102,23 @@ If the first case holds and you have already made a concept for them, take it ba
 
 When the description doesn't settle whether the person means the same concept, ask them. Whichever case holds, tell the person the name you chose and why.
 
-On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmware. Never make an element or a set under either, and never link to either. Treat them as the fourth case: a person's dogs go under a concept of their own, such as `pet dog`. `tapestry lifecycle status` gives the firmware's version.
+On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmware. Never make an element or a set under either, and never link to either. Treat them as the fourth case: a person's dogs go under a concept of their own, such as `pet dog`. `tapestry lifecycle status` gives the version of the firmware installed.
 
 ## A node in more than one concept
 
 A node is an instance of every concept whose class thread reaches it. Its JSON keeps one section for each of those concepts, under the concept's key, and each section must fit its own concept's schema.
 
-`graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
+To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`. `graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
 
-1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept with no schema is refused `no-schema`: there is nothing to fit.
-2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. It adds no second link.
+1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why.
+2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description. It adds no second link.
 3. Run `graph list-misfits` again, and follow `cursor` to the last page. You are done when `misfits` is 0.
 
 So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a `pet` section beside its own.
 
-The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above. The answer's `concepts` says which those are, and whether the element fits each.
+The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false.
 
-To check one node, `graph describe-node` lists its `concepts`, each with `fits`: true, false, or null when it can't be judged. To check the whole graph, run `graph list-misfits` with no `concept`: it judges every concept in one read, and lists firmware's own nodes apart, under `firmware`.
+To check one node, `graph describe-node` lists its `concepts`, each with `fits`: true, false, or null when it can't be judged. To check the whole graph, run `graph list-misfits` with no `concept`. It names each node once, with each concept it fails, and lists firmware's own nodes apart, under `firmware`. An entry marked `no-json` has no JSON to judge and is no misfit. Follow `cursor` as above.
 
 ## Never
 

@@ -70,6 +70,8 @@
  *   HM19 every backticked span of the two sections has a row, every row's span is there; no tapestry command
  *        but lifecycle status, and no graph operation by its name alone                                    [AC5, AC6]
  *   HM20 each row holds, by its kind, against the loaded catalog or the manifest                            [AC5]
+ *   HM23 outside the two sections, no backticked `<group> <name>` but import nostr, export nostr and graph
+ *        declare-shared, which the first paragraph named before; no other test reads the rest for operations [AC5]
  *   HM21 create-concept's fourth paragraph and link-set's second point to the sections by their titles     [AC7, AC8]
  *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
  */
@@ -624,7 +626,8 @@ const CITED_FIRST = Object.freeze([
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
-  ...['link-set', 'list-misfits', 'add-to-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  { span: 'superset', kind: 'result', ops: [['graph', 'describe-concept']], path: 'superset' },
   { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
   { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
   { span: 'concept', kind: 'input', ops: [LM, ATC] },
@@ -634,7 +637,8 @@ const CITED_SECOND = Object.freeze([
   { span: 'cursor', kind: 'result', ops: [LM], path: 'cursor' },
   { span: 'misfits', kind: 'result', ops: [LM], path: 'misfits' },
   { span: 'firmware', kind: 'result', ops: [LM], path: 'firmware' },
-  { span: 'fits', kind: 'result', ops: [['graph', 'describe-node']], path: 'concepts[].fits' },
+  { span: 'fits', kind: 'result', ops: [['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts[].fits' },
+  { span: 'no-json', kind: 'enum', ops: [LM], path: 'elements[].outcome' },
   ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
 ]);
 const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);
@@ -698,7 +702,7 @@ function rowProblems(row) {
       const o = ops.find((x) => x.group === 'lifecycle' && x.name === 'status');
       if (row.span !== 'tapestry lifecycle status') out.push('the one command shown is tapestry lifecycle status');
       if (!o) out.push('the catalog declares no lifecycle status');
-      else if (!resultAt(o, 'firmware.version')) out.push("lifecycle status's result has no firmware.version");
+      else if (!resultAt(o, 'firmware.installedVersion')) out.push("lifecycle status's result has no firmware.installedVersion");
       break;
     }
     case 'example': {
@@ -735,6 +739,9 @@ test('HM15: the skill has "Before you make a concept", the title create-concept\
   const missing = steps.filter(([, i]) => i === undefined || i < 0).map(([w]) => w);
   assert(missing.length === 0, `the section holds each step; missing ${show(missing)} from ${show(section)}`);
   for (let i = 1; i < steps.length; i++) assert(steps[i][1] > steps[i - 1][1], `${steps[i - 1][0]} comes before ${steps[i][0]}; got ${show(steps)}`);
+  for (const phrase of ['You may make elements and sets under a firmware concept', "with the person's word, in the singular"]) {
+    assert(section.includes(phrase), `the section says ${show(phrase)}; got ${show(section)}`);
+  }
   const rows = section.split('\n').filter((l) => /^\|/.test(l));
   assert(rows.length === 6 && /^\|[-| ]+\|$/.test(rows[1]), `the table is a header row, its rule and four rows; got ${show(rows)}`);
   const paras = paragraphsOf(section);
@@ -742,7 +749,8 @@ test('HM15: the skill has "Before you make a concept", the title create-concept\
   assert(/^On firmware 1\.0\.0/.test(last), `the last paragraph opens "On firmware 1.0.0"; got ${show(last)}`);
   assert(last.includes(ticked('dog')) && last.includes(ticked('dog-breed')), `it names \`dog\` and \`dog-breed\`; got ${show(last)}`);
   assert(last.includes('Never make an element or a set under either, and never link to either'), `it says never to make an element or a set under either, and never to link to either; got ${show(last)}`);
-  assert(last.includes(ticked('tapestry lifecycle status')), `it says \`tapestry lifecycle status\` gives the firmware's version; got ${show(last)}`);
+  assert(last.includes('Treat them as the fourth case'), `it treats both as the fourth case; got ${show(last)}`);
+  assert(last.includes('`tapestry lifecycle status` gives the version of the firmware installed'), `it says \`tapestry lifecycle status\` gives the version of the firmware installed; got ${show(last)}`);
   const others = paras.slice(0, -1).filter((p) => p.includes(ticked('dog-breed')));
   assert(others.length === 0, `no other paragraph names \`dog-breed\`, so the last comes out alone; got ${show(others)}`);
   // The section quotes the second section's title; it must be that heading's words.
@@ -754,6 +762,7 @@ test('HM16: the first section\'s table gives four cases, each with its own move'
   const rows = sectionOf(FIRST).split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
   assert(rows.length === 4 && rows.every((r) => r.length === 2), `four rows of two cells; got ${show(rows)}`);
   const [one, two, three, four] = rows.map((r) => r[1]);
+  assert(one.includes('A refusal `made-elsewhere` says what makes that kind of node'), `the first says a refusal \`made-elsewhere\` says what makes that kind of node; got ${show(one)}`);
   assert(one.includes(ticked('graph create-element')) && one.includes(ticked('graph create-set')) && !one.includes(ticked('graph link-set')), `the first uses firmware's concept, with \`graph create-element\` and \`graph create-set\`, and no \`graph link-set\`; got ${show(one)}`);
   assert(/narrower name/.test(two) && two.includes(ticked('graph link-set')), `the second makes a concept under a narrower name, linked with \`graph link-set\`; got ${show(two)}`);
   assert(/narrower name/.test(three), `the third makes a concept under a narrower name; got ${show(three)}`);
@@ -768,15 +777,23 @@ test('HM17: the skill has "A node in more than one concept", and it gives the st
   const paras = paragraphsOf(section);
   assert(section.includes('every concept whose class thread reaches it') && section.includes('one section for each'), `it says a node is an instance of every concept whose class thread reaches it, with one section for each; got ${show(paras[0])}`);
   const link = paras.find((p) => p.includes(ticked('graph link-set')));
+  assert(link && link.startsWith("To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`."), `the link paragraph opens with how to put one concept under a broader one; got ${show(link)}`);
   assert(link && /checks no schema/.test(link) && link.includes(ticked('concepts')) && link.includes(ticked('note')), `a paragraph says \`graph link-set\` checks no schema, and names its \`concepts\` and \`note\`; got ${show(link)}`);
   const items = section.split('\n').filter((l) => /^\d+\. /.test(l));
   assert(items.length >= 2, `a numbered list of steps; got ${show(items)}`);
   assert(items[0].includes(ticked('graph list-misfits')), `the first step runs \`graph list-misfits\`; got ${show(items[0])}`);
   assert(['graph add-to-concept', 'node', 'concept', 'fields'].every((s) => items[1].includes(ticked(s))), `the second step gives each misfit its section with \`graph add-to-concept\`, \`node\`, \`concept\` and \`fields\`; got ${show(items[1])}`);
+  assert(items[0].includes("A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why."), `the first step says when \`no-schema\` is the refusal; got ${show(items[0])}`);
+  assert(items[1].includes("The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description.") && items[1].includes('It adds no second link'), `the second step says the section must fit the schema, and that it adds no second link; got ${show(items[1])}`);
+  assert(items[2] && items[2].includes('when `misfits` is 0'), `the third step is done when \`misfits\` is 0; got ${show(items[2])}`);
   const later = paras.find((p) => /made later/.test(p));
   assert(later && later.includes(ticked('graph create-element')) && later.includes(ticked('graph add-to-concept')), `one paragraph says an element made later with \`graph create-element\` needs \`graph add-to-concept\`; got ${show(later)}`);
+  assert(later.includes("for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false."), `that paragraph sends it only to the concepts it doesn't fit; got ${show(later)}`);
   const check = paras.find((p) => p.includes(ticked('graph describe-node')));
   assert(check && check.includes(ticked('fits')) && check.includes('with no `concept`') && check.includes(ticked('firmware')), `one paragraph names \`graph describe-node\` with \`fits\`, and \`graph list-misfits\` with no \`concept\` with \`firmware\`; got ${show(check)}`);
+  for (const phrase of ["null when it can't be judged", 'It names each node once, with each concept it fails, and lists firmware\'s own nodes apart, under `firmware`.', 'An entry marked `no-json` has no JSON to judge and is no misfit.', 'Follow `cursor` as above.']) {
+    assert(check.includes(phrase), `that paragraph says ${show(phrase)}; got ${show(check)}`);
+  }
 });
 
 test('HM18: the two sections come after "Answers, refusals and exit codes" and before "Never", the first before the second', () => {
@@ -803,6 +820,18 @@ test('HM19: every backticked span of the two sections has a row, every row\'s sp
     assert(bare.length === 0, `${title}: each graph operation is named \`graph <name>\`, never by its name alone; got ${show(bare)}`);
     assert(!/\brules group\b/.test(sectionOf(title)), `${title}: it doesn't say "rules group", which HM14 holds to one sentence`);
   }
+});
+
+test('HM23: outside the two sections, the skill names no operation but the three it named before', () => {
+  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared']);
+  const groups = [...new Set(loaded().ops.map((o) => o.group))];
+  let rest = skillText();
+  for (const title of [FIRST, SECOND]) rest = rest.replace(`## ${title}\n`, '').replace(sectionOf(title), '');
+  assert(!rest.includes(`## ${FIRST}`) && !rest.includes(`## ${SECOND}`), 'the rest of the skill is read without the two sections');
+  const named = spansIn(rest).filter((s) => { const m = /^(\S+) (\S+)$/.exec(s); return m && groups.includes(m[1]); });
+  const others = named.filter((s) => !OLDER.includes(s));
+  assert(others.length === 0, `outside the two sections, each \`<group> <name>\` span is one of ${show(OLDER)}; got ${show(others)}`);
+  assert(OLDER.every((s) => named.includes(s)), `the three older names are still there; got ${show(named)}`);
 });
 
 test('HM20: each row holds, by its kind, against the catalog or firmware 1.0.0\'s manifest', () => {

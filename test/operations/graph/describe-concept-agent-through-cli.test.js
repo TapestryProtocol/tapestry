@@ -99,8 +99,8 @@ function cliSources(dir = path.join(ROOT, 'clients/cli')) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const f = path.join(dir, e.name);
     // The skill is no code of the CLI's, and since ADR graph-operations-first-slice/0092 it names operations, each held to
-    // the catalog by help-matches-answers' HM19 and HM20.
-    if (e.name === 'node_modules' || f === path.join(ROOT, 'clients/cli/skill')) continue;
+    // the catalog by help-matches-answers' HM19, HM20 and HM23.
+    if (e.name === 'node_modules' || f === path.join(ROOT, 'clients/cli/skill/SKILL.md')) continue;
     if (e.isDirectory()) out.push(...cliSources(f));
     else out.push(fs.readFileSync(f, 'utf8'));
   }

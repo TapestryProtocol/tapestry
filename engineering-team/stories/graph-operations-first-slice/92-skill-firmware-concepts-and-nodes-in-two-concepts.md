@@ -41,7 +41,7 @@ As an agent with only the skill and the CLI, I want the skill to say what to do 
 An agent with only the skill and the CLI, on an instance with firmware 1.0.0:
 
 1. given "my dogs", picks a name other than `dog`, and tells its person the name and why;
-2. given "my pets" over its dogs and cats, links both concepts under `pet`, and `graph list-misfits` with no `concept` then lists no misfit among the person's nodes.
+2. given "my pets" over its dogs and cats, links both concepts under `pet`. Then `graph list-misfits` on `pet`, `pet dog` and `pet cat`, each followed to its last page, answers `misfits` 0; `graph describe-node` on each dog and the cat gives `fits` true for every concept; and `graph list-misfits` with no `concept` names none of the dogs or the cat. Until story 89 is merged, that whole-graph read also lists one core nodes graph for each concept made, a defect of `graph create-concept` that is not the skill's to explain, and it lists firmware's 22 set-link nodes as `no-json`.
 
 This is a rehearsal, run after the build. Its notes go in the review. The test plan gives it as a manual check.
 
@@ -60,7 +60,7 @@ In `clients/cli/skill/SKILL.md`, between the end of "Answers, refusals and exit 
 
 Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
 
-Call `graph create-concept` with the person's word, and read its answer before you write anything else:
+Call `graph create-concept` with the person's word, in the singular, and read its answer before you write anything else:
 
 - `outcome` is `already-exists` and `concept.firmware` is true. The name is firmware's own, and nothing was made.
 - `similar` has an entry whose `firmware` is true. A firmware concept is close to the name, and `match` says how: `shares-word` means the two share a word, as `pet dog` and `dog` do.
@@ -69,7 +69,7 @@ In either case, read the firmware concept with `graph describe-concept`: its des
 
 | What the person means | What you do |
 |---|---|
-| The same concept, and its schema takes what they want to say | Use firmware's, and make no second concept. Put their things under it with `graph create-element` and `graph create-set`. A refusal `made-elsewhere` names the operation that makes that kind of node |
+| The same concept, and its schema takes what they want to say | Use firmware's, and make no second concept. Put their things under it with `graph create-element` and `graph create-set`. A refusal `made-elsewhere` says what makes that kind of node |
 | The same concept, and its schema lacks a field they need | Make their own concept under a narrower name, and put its superset under firmware's superset with `graph link-set`. Tell them the name is narrower because firmware's schema is closed |
 | A kind of it | The same move: their own concept under a narrower name, its superset under firmware's |
 | Another concept that shares the word | Make their own concept under a name that differs, and link nothing |
@@ -78,7 +78,7 @@ If the first case holds and you have already made a concept for them, take it ba
 
 When the description doesn't settle whether the person means the same concept, ask them. Whichever case holds, tell the person the name you chose and why.
 
-On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmware. Never make an element or a set under either, and never link to either. Treat them as the fourth case: a person's dogs go under a concept of their own, such as `pet dog`. `tapestry lifecycle status` gives the firmware's version.
+On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmware. Never make an element or a set under either, and never link to either. Treat them as the fourth case: a person's dogs go under a concept of their own, such as `pet dog`. `tapestry lifecycle status` gives the version of the firmware installed.
 ```
 
 ### Section 2
@@ -88,17 +88,17 @@ On firmware 1.0.0, `dog` and `dog-breed` are examples that ship with the firmwar
 
 A node is an instance of every concept whose class thread reaches it. Its JSON keeps one section for each of those concepts, under the concept's key, and each section must fit its own concept's schema.
 
-`graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
+To put one concept under a broader one, link its superset under the broader concept's superset; `graph describe-concept` gives each as `superset`. `graph link-set` puts a set, or a concept's superset, under another parent, and checks no schema. Its answer's `concepts` names each concept the link brought the elements into, and `note` says so in words. When it names any:
 
-1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept with no schema is refused `no-schema`: there is nothing to fit.
-2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. It adds no second link.
+1. For each concept named, run `graph list-misfits` with it as `concept`. It lists the elements that don't fit, each with what is wrong. A concept whose schema is missing or can't be used is refused `no-schema`, and the refusal says why.
+2. Give each misfit its section with `graph add-to-concept`: the element as `node`, the concept as `concept`, and the section's values as `fields`. The section must fit the concept's schema, which `graph describe-concept` gives; a concept made by `graph create-concept` asks for a description. It adds no second link.
 3. Run `graph list-misfits` again, and follow `cursor` to the last page. You are done when `misfits` is 0.
 
 So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a `pet` section beside its own.
 
-The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above. The answer's `concepts` says which those are, and whether the element fits each.
+The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false.
 
-To check one node, `graph describe-node` lists its `concepts`, each with `fits`: true, false, or null when it can't be judged. To check the whole graph, run `graph list-misfits` with no `concept`: it judges every concept in one read, and lists firmware's own nodes apart, under `firmware`.
+To check one node, `graph describe-node` lists its `concepts`, each with `fits`: true, false, or null when it can't be judged. To check the whole graph, run `graph list-misfits` with no `concept`. It names each node once, with each concept it fails, and lists firmware's own nodes apart, under `firmware`. An entry marked `no-json` has no JSON to judge and is no misfit. Follow `cursor` as above.
 ```
 
 ### The two description sentences
@@ -126,9 +126,11 @@ Neither sentence is bold in the code. Both paragraphs stay under 400 words: crea
 | `dryRun` | an input of `graph delete-concept` |
 | `set`, `list`, `image`; `dog`, `dog-breed` | slugs in `firmware/versions/v1.0.0/manifest.json` |
 | link-set's `concepts`, `note` | its result, both required; `note` is null when `concepts` is empty |
-| list-misfits' `concept`, `misfits`, `cursor`, `firmware`, `no-schema` | an input, three result fields and a refusal; `misfits` counts from the first page to the end of the one answered, and `cursor` is null on the last |
+| describe-concept's `superset`, in the second section | its result |
+| `tapestry lifecycle status` gives the version of the firmware installed | lifecycle status's result, `firmware.installedVersion`; null when the install recorded none |
+| list-misfits' `concept`, `misfits`, `cursor`, `firmware`, `no-schema`, `no-json` | an input, three result fields, a refusal, and a value of `elements[].outcome`'s enum; `misfits` counts from the first page to the end of the one answered, and `cursor` is null on the last |
 | add-to-concept's `node`, `concept`, `fields` | its inputs |
-| create-element's `concepts` | its result |
+| create-element's `concepts`, `fits` | its result; `fits` is a nullable boolean on each entry |
 | describe-node's `concepts`, `fits` | its result; `fits` is a nullable boolean on each entry |
 
 ## Concepts touched
