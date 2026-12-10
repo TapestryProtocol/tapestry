@@ -1,6 +1,6 @@
 # Story 15: Delete the unused copies of scripts that pass a password
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -96,7 +96,7 @@ script that handles my Neo4j password is one the instance uses and one that gets
 - [x] **AC-4 The docs name no deleted file.** `docs/PREFERENCES_AUDIT.md` holds neither
       `src/algos/customers/calculateVerifiedFollowerCounts.sh` nor a name ending in `-deprecated`, and every relative
       link in it that points under `src/` points at a file that exists.
-- [ ] **AC-5 The test gate is as it was.** Every suite that passed on the base passes after the deletion, read with
+- [x] **AC-5 The test gate is as it was.** Every suite that passed on the base passes after the deletion, read with
       `npm run gate:status`.
 - [x] **AC-6 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
@@ -115,7 +115,8 @@ script that handles my Neo4j password is one the instance uses and one that gets
   AC-4); 7 passed, 0 failed after (2026-12-10).
 - `test/operations/lifecycle/tapestry-key-paths.test.js` passes after (20 passed).
 - AC-6: `git diff --name-only` against the base names nothing under the protected paths.
-- AC-5 waits on the registry run, read with `npm run gate:status`.
+- AC-5: the registry run, read with `npm run gate:status` (record `20261210T225252Z-58352-f4e9`), is described under story 16's AC-8:
+  every suite that passed on the base passes.
 
 ## Scripts with no caller that are kept
 

@@ -107,7 +107,7 @@ The three scripts under `src/algos/customers/follows-mutes-reports/` that set `N
 
 ### Low
 
-7. **The story names a local image** (`…/16-shell-scripts-no-password-on-a-command-line.md:199`): `kernel-spare-tapestry:34cb704c6`. A reader of this repository has no such image and can't tell what it holds.
+7. **The story names a local image** (`…/16-shell-scripts-no-password-on-a-command-line.md:199`) by its local tag. A reader of this repository has no such image and can't tell what it holds.
    **Fix:** say "the image built from the base commit", and keep the tag in the live-check notes if it is wanted.
 
 8. **The commented-out lines keep the old spelling** (`src/algos/reports/updateReportTypes.sh:59-61`). They are safe (section 4). They are also the only three hits left for a search of `-p "$NEO4J_PASSWORD"` in the scripts, and story 15 gave "the next search for `-p` finds it again" as a reason to delete files.
@@ -268,4 +268,42 @@ Also in this commit: a "Where the code differs" section in the story. With no pa
 
 ## Live check
 
-Appended by the coordinating session.
+Run by the coordinating session on 2026-12-10, in throwaway containers of an existing image built from `staging`,
+with `cypher-shell` 5.26.32 and the container's own Neo4j up with scratch credentials. No image was built. The same
+checks ran twice: once with `staging`'s `src/` and `setup/` mounted, once with this branch's. `setup/` is mounted as a
+writable copy, because the image's entry point changes the mode of its scripts at boot.
+
+The two scripts run were `setup/neo4jConstraintsAndIndexes.sh` and
+`src/algos/follows-mutes-reports/calculateFollowerCounts.sh`. While each ran, a loop read the process list every
+tenth of a second and kept every line naming `cypher-shell`.
+
+| | `staging` | this branch |
+|---|---|---|
+| setup script exit | 0 | 0 |
+| setup script: process-list lines holding the scratch password | 166 | 0 |
+| setup script: process-list lines holding `-u` or `-p` | 166 | 0 |
+| follower script exit | 0 | 0 |
+| follower script: process-list lines holding the scratch password | 64 | 0 |
+| follower script: process-list lines holding `-u` or `-p` | 64 | 0 |
+| either script's output holding the password | 0 | 0 |
+| constraints after the setup script | 8 | 8 |
+
+On the branch, each recorded `cypher-shell` line holds `-a bolt://localhost:7687` and the query. The setup script's
+log is the same on both apart from times, and ends `SUCCESS`. The image has `sudo`, and the setup script no longer
+uses it: `cypher-shell` signs in from the environment.
+
+**Same data, same result (AC-9 part 3).** In a third container, 40 users and 312 follow edges were seeded. `staging`'s
+follower script ran first, the counts were read and cleared, and the branch's script ran on the same data. The
+40 follower counts are identical, and so are the two scripts' output lines (40 users with followers, 0 without).
+
+**The `docker exec -e` form (AC-9 part 4).** From the host, `NEO4J_PASSWORD=<scratch> docker exec -e
+NEO4J_USERNAME=neo4j -e NEO4J_PASSWORD <container> cypher-shell --format plain "RETURN 1"` printed `1`. A loop read the
+host's process list during the call; 8 lines named `docker exec`, and none held the password.
+
+**No password set (open question 1).** A changed script with `NEO4J_PASSWORD` unset after the conf: with no terminal
+it fails to sign in (`The client is unauthorized due to authentication failure`) and the script runs to its end, as
+the task runner sees it. On a terminal, `cypher-shell` prints `password:` and waits; the run was ended by `timeout`.
+
+**Not covered here.** `scripts/brain-drill.sh` changed after these runs, in the review fixes; it was checked with a
+stand-in `docker` only. The two Docker-backed JavaScript test helpers and the launcher's integration test were not
+run; their form is the one part 4 ran.

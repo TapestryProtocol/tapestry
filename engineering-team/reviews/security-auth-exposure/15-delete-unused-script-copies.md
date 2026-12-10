@@ -115,4 +115,8 @@ Rerun with the reviewer's mutation driver on a copy of the fixed branch: the 14 
 
 ## Live check
 
-Appended by the coordinating session.
+Run by the coordinating session on 2026-12-10, with story 16's check (see that review). The 13 deleted files are
+not in the branch's `src/` or `setup/`, which were mounted over an existing image built from `staging`. The image
+booted, its Neo4j answered, and the setup script and the follower script both ran to exit 0, as they do with
+`staging`'s files. This shows the image runs without the 13 files on the paths exercised; it is not a search of every
+path, which the caller search in the story covers.

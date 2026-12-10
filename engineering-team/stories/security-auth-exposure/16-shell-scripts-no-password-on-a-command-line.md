@@ -1,6 +1,6 @@
 # Story 16: Shell scripts put no password on a command line
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -212,13 +212,13 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
       cases show each rule catching the spelling the old code used and passing a comment.
 - [x] **AC-7 Every script still parses.** `bash -n` exits 0 for every git-tracked `.sh` file. On the base one file
       fails, `src/manage/healthMonitor/neo4jCrashPatternDetector_broken.sh`, which story 15 deletes.
-- [ ] **AC-8 The suites that read these scripts still pass.** `test/operations/lifecycle/tapestry-key-paths.test.js`,
+- [x] **AC-8 The suites that read these scripts still pass.** `test/operations/lifecycle/tapestry-key-paths.test.js`,
       `test/reconciliation-rearchitecture.test.js`, `test/reconciliation-incremental-mode.test.js`,
       `test/graperank-shared-csv-race.test.js`, `test/tagging-edges-wiring.test.js`,
       `test/operations/run-from-checkout.test.js`, `test/verified-muters-read-api.test.js` and
       `test/verified-reporters-membership-data.test.js` pass as on the base, and so does the whole registry, read
       with `npm run gate:status`.
-- [ ] **AC-9 Seen on a running instance.** In a throwaway container of an existing image built from `staging`,
+- [x] **AC-9 Seen on a running instance.** In a throwaway container of an existing image built from `staging`,
       with this branch's `src/` mounted over
       `/usr/local/lib/node_modules/brainstorm/src` and the container's own Neo4j up with scratch credentials:
       1. one changed script that runs a query lasting more than a second is run to its end and exits as it does on
@@ -248,8 +248,11 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
   `reconciliation-incremental-mode` 16, `graperank-shared-csv-race` 13, `tagging-edges-wiring` 87,
   `run-from-checkout` 67, `verified-muters-read-api` 18, `verified-reporters-membership-data` 12, all with 0
   failed; so do story 13's suite (105) and `task-queue-neo4j-resource-class` (15). The registry run, read with
-  `npm run gate:status`, is still to come, so AC-8 stays open.
-- AC-9 is run by the coordinator in a container.
+  `npm run gate:status`, ran on the commit before the stories were set to Done (record `20261210T225252Z-58352-f4e9`): 549 of 549
+  suites ran, 10442 passed, 5 failed. The failures are `harness-lint`, which read both stories as In Progress beside
+  final reviews and is clean now, and three tests of `router-stream-limit-on-connect`, which fail the same way on the
+  base on a host whose `sed` is the BSD one. Every suite that passed on the base passes.
+- AC-9: run in containers on 2026-12-10; the evidence is in the review's "Live check" section.
 - AC-10: `git diff --name-only` against the base names nothing under the protected paths.
 - AC-11: the two helpers pass `node --check` and the suite's scan. Their suites need a running Docker stack and were
   not run.
@@ -271,10 +274,10 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
 
 ## Where the code differs
 
-- **A script run by hand on a terminal with no password set.** Before, `-p ""` made `cypher-shell` try an empty
-  password and fail at once. Now `cypher-shell` finds no password in its environment and asks for one. With no
-  terminal, as under the task runner, it fails to sign in as before. This was seen in the live check (open question
-  1).
+- **A script run by hand on a terminal with no password set.** Before, `-p ""` handed `cypher-shell` an empty
+  password on its command line. Now it finds no password in its environment, and on a terminal it prints `password:`
+  and waits. With no terminal, as under the task runner, it fails to sign in and the script runs on. Both were seen
+  in the live check (open question 1); the old behaviour on a terminal was not run.
 
 ## The sweep's known limits
 
