@@ -21,8 +21,9 @@ import AppearanceControl from './AppearanceControl';
  *   currentKey      the key of the entry for the page in view, drawn as plain text;
  *   headNote        a line at the top of the open menu, in a window under 1024 px only;
  *   showIcons       false draws every entry and the Appearance choices as words alone.
- * On every page the button carries aria-expanded, and Esc closes the open menu and puts
- * focus back on the button.
+ * On every page the button carries aria-expanded, and Esc closes the open menu. Esc puts
+ * focus back on the button when focus was inside the menu or on nothing (ADR
+ * tapestry-explorer-read/0001 Amendment 2).
  */
 export default function BrainstormUserMenu({
   user, login, logout,
@@ -48,12 +49,13 @@ export default function BrainstormUserMenu({
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  // Esc closes the open menu and puts focus back on the account button, as AppearanceControl's popover does.
+  // Esc closes the open menu (ADR tapestry-explorer-read/0001 Decision 5 and Amendment 2).
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
-      // Focus moves back only from inside the menu or from nowhere, so an Esc meant for another dialog keeps its focus.
+      // Focus moves back to the account button only from inside the menu or from nowhere. A reader who tabbed past the
+      // menu keeps their place, and an Esc meant for another dialog keeps its focus.
       const el = document.activeElement;
       const inside = !el || el === document.body || (menuRef.current && menuRef.current.contains(el));
       setOpen(false);

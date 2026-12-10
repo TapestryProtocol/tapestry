@@ -88,12 +88,20 @@ This section records the browser run that the ADR's Implementation notes ask for
 - A names read that fails: X43 with "Try again", and "Try again" reads the names again.
 - A second counts page that fails: the strip with X43 and "the counts" over the table, the 12 rows of that page at X40, and the strip's "Try again" fills them.
 - An empty graph: L16, and no counts read goes out.
-- A guest: the signed-in refusal with X24 naming the reader, no role line, and a menu without the Explorer entry. "Sign out" from that menu: X26 with "Sign in", and no account control in the bar. The run did not reach X29, a sign-out from the table; the frame's suites cover it.
+- A guest: the signed-in refusal with X24 naming the reader, no role line, and a menu without the Explorer entry. "Sign out" from that menu: X26 with "Sign in", and no account control in the bar.
 - A check that fails: X212, and its "Try again" opens the table.
 - The account menu: the owner's badge, X6 under "Searching as", the Explorer entry as plain text, Esc closing it with focus back on "Account menu" and `aria-expanded` false. Below 1024 px the web address leaves the bar and heads the open menu.
 - The black wordmark in Light and the white in Dark, and the page ground on X21.
 - On the Tapestry Dashboard the owner's menu shows the Explorer entry, and its button carries no `aria-expanded` (Amendment 1, item 3).
 - The browser console showed only the fake server's 404s for routes it does not serve, which the account menu and other shared parts of the page call.
+
+A second run on 2026-12-09, after review round 1, rebuilt the UI from this branch and used the same fake server, which could now hold the counts read open. It recorded the four items the first run left out, and X29, each in Light and in Dark:
+
+- The closed account button with no picture: a 44 px circle that holds the first letter of the reader's name and no image, named "Account menu", with `aria-expanded` false. The letter stands at 16.9:1 on the button's fill in Light and 11.35:1 in Dark. The 1 px edge stands at 5.01:1 on the white bar in Light and 6.66:1 on the bar in Dark.
+- The bars in the count cells while the counts read is pending: 186 still bars, three in each of the 62 rows, each 32 by 12 px with no animation and `aria-hidden`. No count cell held a digit or X40, and no strip showed.
+- The focus outline: Tab lands first on the account button, which draws a solid 2 px ring 2 px outside it. The ring is `rgb(114, 55, 255)` in Light, at 5.67:1 on the white bar, and `rgb(167, 139, 250)` in Dark, at 6.27:1 on the bar.
+- The one filled button: "Sign in" (X28) under X26 is the only button in the main area, 44 px high, with white text at 5.67:1 on `rgb(114, 55, 255)`, at full opacity.
+- X29: "Sign out" from the open table's account menu ends at X29 with "Sign in", on the same address, and no account control stays in the bar.
 
 `vite dev` cannot serve the CommonJS modules in `src/lib` to the browser, an older limit that `appearance.js` hits too. A production build serves them.
 
@@ -122,7 +130,7 @@ The ADR's Measured section records the counts measurement that its Implementatio
 - **`headNote`'s 1024 px cut is a `matchMedia` check in `BrainstormUserMenu`,** the cut `styles.css` uses. It runs only when a caller passes `headNote`, and it follows the window through the query's change event, so a resize while the menu is open moves the line at once.
 - **With `buttonLabel`, the account button keeps `title={displayName}` as a tooltip,** and only then hides its letter from assistive technology, so other pages keep today's button name.
 - **`AvatarMenuLink` takes `showIcon` and `current`.** The current entry is a `span` with `aria-current="page"` that keeps the `bs-usermenu-link` class.
-- **A document `keydown` listener catches Esc while the menu is open,** as `AppearanceControl`'s popover does.
+- **A document `keydown` listener catches Esc while the menu is open,** as `AppearanceControl`'s popover does. It closes the menu on every Esc. It puts focus back on the account button only when focus sits inside the menu, on the page body or nowhere, so a reader who tabbed past the menu keeps their place. ADR Amendment 2 records the condition, which Decision 5 does not give, and menu test U6 pins it.
 - **An entry with an audience the menu does not know shows to nobody,** and `destinationLinksFor`'s comment says so.
 - **The menu's text takes the design system's font shorthand tokens,** since the product's menu markup takes no type class.
 - **The open menu scrolls inside `max-height: calc(100vh - var(--top-bar-h))` and `max-width: calc(100vw - var(--space-6))`,** so "Sign out" stays in reach in a short or narrow window.
@@ -132,7 +140,9 @@ The ADR's Measured section records the counts measurement that its Implementatio
 - **The focus rule adds `.explorer .bs-usermenu :focus-visible`** to outrank the product's `.bs-appearance-option:focus-visible`, which comes later in the bundle.
 - **The disabled "My WoT" and a disabled entry take `--text-muted` at full opacity,** the guide's rule for a control the reader cannot use now.
 - **The role badge is text in the caption's size and the body color,** as the guide's menu entry asks.
-- **The token script lets a later `:root` value win in Dark over an earlier `.dark` value,** and skips only unprefixed `@keyframes` and `@font-face`. Today's stylesheets hold no such case.
+- **While a sign-in is pending, the filled "Sign in" (X28) draws at half opacity.** The mounted `Button` draws a disabled button at `opacity: 0.5` (`ds/Button.jsx:81`). The design guide lists "An opacity under 1 on a box that holds text" among the things the Explorer does not use (design guide line 668). The guide gives the filled Button no disabled look, and Decision 7 keeps `ds/` as the design system publishes it. The book's close carries the question to the product team.
+- **A failed part shows its title and "Try again" alone,** as the B34 rows draw X212 and X43 (design guide lines 2428 and 2431). The design guide's rule V15 (line 441) and the style guide's failures rule (line 69) ask for two sentences more, one on what happened and one on what to do, and the words file holds none for either. The build follows B34 (`FailurePanel.jsx:15-18`). The book's close carries the question to the product team.
+- **The token script lets a later `:root` value win in Dark over an earlier `.dark` value.** It skips every at-rule that holds no `:root` or `.dark` rule, so a type class inside an `@media` would not reach `explorer-tokens.css`. An at-rule that holds one stops the script with an error, unless it is an unprefixed `@keyframes` or `@font-face`, which the script skips whole. Today's stylesheets hold no such case.
 - **`ds/SOURCE.md` and the ledger row name the published page by version alone,** under the public-repo rule.
 - **`App.jsx` routes through `EXPLORER_PATH` from `avatarMenuLinks.js`,** as its other top-level routes take their paths, so the menu entry and the route share one value (Decision 6).
 - **`/explorer` goes last in `DESIGN_SHELL_PATH_PREFIXES` and in `ui/index.html`'s list,** since appearance-setting P2 compares the two lists in order.
