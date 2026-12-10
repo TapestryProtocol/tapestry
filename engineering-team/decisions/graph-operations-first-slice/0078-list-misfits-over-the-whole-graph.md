@@ -8,8 +8,8 @@
 ## Context
 
 1. **What was decided.** ADR 0072, Question 4, answer B: a node that is an instance of two concepts must fit each concept's schema, each in its own section, and a misfit is reported, never refused. Its open question 3 asked where that is checked over the whole graph. The epic's spec chose this read: with no concept named, `graph list-misfits` judges every concept. It adds no rule and no `scan`.
-2. **The read today.** `list-misfits.js` requires `concept` (`list-misfits.js:42`), refuses a concept whose schema can't be judged against (`list-misfits.js:123`), and hands the walk to `_misfits.js` (`_misfits.js:156`). The walk pages the concept's elements with `_walk.js`'s `pageOf` (`_walk.js:56`), 500 at a time, and judges each chunk with `judgeChunk` (`_misfits.js:136`). Its cursor's scope is `R.scopeOf([key, pov.name])` (`list-misfits.js:129`).
-3. **The judging, from story 77.** Story 77 gives `_misfits.js` an exported `judgePairs(read, pairs)` (`_misfits.js:73`), each pair `{ row, concept }`, `concept` a header's tapestryKey. It reads each node's JSON once (`nodesWithJson` over the pairs' keys, `_memberships.js:475`), runs `element-fits-schema` and `enumerated-value-allowed` over all pairs in one `findingsOf` call each, and answers one entry a pair, in the pairs' order: `{ row, concept, keptIn, outcome, findings, problem }`, or `{ row, concept, gone: true }` for a node no longer there. `outcome` is null for a pair that fits, or `misfit`, `no-json`, `unreadable-json` or `no-schema`. A `no-schema` entry has rule 7's words in `problem` and no findings, and nothing is thrown. `no-json` and `unreadable-json` are the node's, so every pair of that node has the same one. `judgeChunk` is now a wrapper that still throws `no-schema` (`_misfits.js:136`). That commit is on this story's branch, cherry-picked from story 77's. This story changes neither function.
+2. **The read today.** `list-misfits.js` requires `concept` (`list-misfits.js:42`), refuses a concept whose schema can't be judged against (`list-misfits.js:123`), and hands the walk to `_misfits.js` (`_misfits.js:157`). The walk pages the concept's elements with `_walk.js`'s `pageOf` (`_walk.js:56`), 500 at a time, and judges each chunk with `judgeChunk` (`_misfits.js:137`). Its cursor's scope is `R.scopeOf([key, pov.name])` (`list-misfits.js:129`).
+3. **The judging, from story 77.** Story 77 gives `_misfits.js` an exported `judgePairs(read, pairs)` (`_misfits.js:73`), each pair `{ row, concept }`, `concept` a header's tapestryKey. It reads each node's JSON once (`nodesWithJson` over the pairs' keys, `_memberships.js:475`), runs `element-fits-schema` and `enumerated-value-allowed` over all pairs in one `findingsOf` call each, and answers one entry a pair, in the pairs' order: `{ row, concept, keptIn, outcome, findings, problem }`, or `{ row, concept, gone: true }` for a node no longer there. `outcome` is null for a pair that fits, or `misfit`, `no-json`, `unreadable-json` or `no-schema`. A `no-schema` entry has rule 7's words in `problem` and no findings, and nothing is thrown. `no-json` and `unreadable-json` are the node's, so every pair of that node has the same one. `judgeChunk` is now a wrapper that still throws `no-schema` (`_misfits.js:137`). That commit is on this story's branch, cherry-picked from story 77's. This story changes neither function.
 4. **Where a section is kept.** `M.keptIn(facts)` reads the node's own facts and nothing of a concept (`_memberships.js:241`): another author's node, a firmware element file and a firmware concept's header are `beside`, and every other node is `json-tag`. A node has one JSON and one `tapestryOwnSections`, and every concept's section sits in the same one. So `keptIn` can't differ by concept.
 5. **What rule 7 and rule 10 read in a call.** `element-fits-schema` makes one judge a call (`element-fits-schema.js:63`), which reads and compiles each concept's schema once in that call (`_schemas.js:284`). `enumerated-value-allowed` reads each concept's enumerated fields once a call (`enumerated-value-allowed.js:38`), then judges every reference in one `UNWIND`. Neither keeps anything between calls, so a walk of many chunks reads a concept's schema once for each chunk that holds one of its nodes.
 6. **Firmware's own nodes.** `graph describe-node` marks a node `firmware` when `K.isFirmware(uuid) || K.isFirmwareNode(uuid)` (`describe-node.js:323`). `isFirmware` is true for a firmware concept's header (`_concepts.js:94`). `isFirmwareNode` is true for every node the active firmware's install leaves under this instance's assistant: headers, core nodes, elements and sets (`_concepts.js:110`, `_concepts.js:130`). With no assistant key, or a firmware folder that can't be read, its set is empty and `problems` says why.
@@ -26,6 +26,8 @@
 **The headers.** A concept is a node labelled `ConceptHeader` or `ListHeader`, as `_walk.js`'s statements take one (`_walk.js:35`, `_walk.js:83`).
 
 **The nodes.** Every node with a tapestryKey (not null, not `'{}'`) that is no change entry and that some header's class thread reaches: header, class-thread initiation, a superset, zero or more propagations, termination, the node. That is the walk `walkOf` and `conceptsOf` already make, taken over every header at once. Sets and their elements are reached through the propagations, as in the single-concept walk. Each node is walked once, in tapestryKey order, when the point of view keeps it.
+
+**The point of view picks the nodes, never the concepts.** It is applied to the nodes walked, and to `kept` and `leftOut`. Every concept whose thread reaches a node it keeps judges that node, whoever wrote the concept's header and whoever wrote the links on the thread, as a named concept is judged today whoever wrote it. With a concept named this costs nothing, since the caller picks the concept. With none, a header by an author the point of view leaves out still adds its concept to each node its thread reaches. Whether another author's letter can put a person's node under that author's superset is the import's policy, not this read's. The description says it in one sentence, and LW25 holds it: gadget's header by an author who is neither the instance's own nor scored, and each answer as before, from both points of view (review 78, finding 1).
 
 **A node's concepts.** For each chunk of nodes, `conceptsOf(read, keys, T)` names the concepts whose threads reach each node (`_walk.js:83`). It is the statement `graph search` and `graph describe-node` use, so the three reads agree on a node's concepts.
 
@@ -73,7 +75,7 @@ ORDER BY tapestryKey
 LIMIT <size>
 ```
 
-`$after` is `''` for the first chunk, never null: every key is a UUID, so none is `''`, and the range alone lets Neo4j seek the key index (Measured).
+`$after` is `''` for the first chunk, never null: no key is `''`, every text key sorts after it, and the range alone lets Neo4j seek the key index (Measured).
 
 WG0, the count across the whole graph, walks down from the headers to the same nodes, each once:
 
@@ -97,13 +99,13 @@ Whether Neo4j plans WG1 as an ordered index read that stops at the limit was che
 **The cursor.** `R.encodeCursor('graph list-misfits', scope, position)`:
 
 - `scope` is `R.scopeOf(['every-concept', pov.name])`. The first part can't be a tapestryKey, so it differs from every single-concept scope `R.scopeOf([key, pov.name])`. `R.decodeCursor` refuses a cursor whose scope differs (`reads.js:87`), so each mode refuses the other's cursor, and each point of view the other's.
-- `position` is `{ after, judged, misfits, noJson, unreadable, firmware: { judged, misfits, noJson, unreadable } }`: the last node handled, and both sets of counts so far. A new `isWholePosition` checks that shape, key for key. A single-concept position has no `firmware` key, so the shape check is a second guard.
+- `position` is `{ after, judged, misfits, noJson, unreadable, firmware: { judged, misfits, noJson, unreadable } }`: the last node handled, and both sets of counts so far. A new `isWholePosition` checks that shape, key for key. A single-concept position has no `firmware` key, so the shape check is a second guard. `after` may be any text that isn't empty. It is the last key the walk handled, and WG1 only compares it, so a node whose key isn't a UUID doesn't stop the pass (review 78, finding 10; LW17, LW33). The named walk's `isPosition` (`_misfits.js:56`) still asks for a UUID. It is older than this story and out of its scope.
 
 `stopped` takes today's three values and null. A page may hold fewer than `limit` in either list, or nothing, and still have a cursor.
 
 ### Decision 3. Firmware's own nodes
 
-**The mark.** A walked node is firmware's own when `K.isFirmware(address) || K.isFirmwareNode(address)`, the test `graph describe-node` uses (Context 6). It is a fact about the node. A person's node that fails a firmware concept's schema is the person's misfit and is listed with the person's.
+**The mark.** A walked node is firmware's own when `K.isFirmware(address) || K.isFirmwareNode(address)`, the test `graph describe-node` uses (Context 6). It is a fact about the node. Firmware's own nodes are its concepts' headers and the nodes its install definition lists. The nodes it installs for the links between its sets aren't on that list yet (open question 6), so they come in the top-level list, as `no-json` while they have no JSON; the description says so, and LW26 holds it (review 78, finding 2). A person's node that fails a firmware concept's schema is the person's misfit and is listed with the person's.
 
 **How they are reported.** The options:
 
@@ -116,7 +118,7 @@ Whether Neo4j plans WG1 as an ordered index read that stops at the limit was che
 
 **The cost of C.** A page holds up to twice `limit` nodes. A full firmware list ends a call while the other list has room, so on a fresh install, where firmware's list holds 73 nodes, a pass at `limit` 50 takes at least two calls, and at `limit` 200 one (Decision 4, Measured). Open question 1 keeps an input for an agent that wants firmware's nodes counted and unlisted.
 
-**When firmware's nodes can't be told apart.** `K.firmwareNodeAddresses().problems` is non-empty with no assistant key or an unreadable firmware folder. `isFirmwareNode` is then false for every node, and firmware's elements would sit unmarked in the other list. `firmware.problem` gives the first of those problems, and null otherwise.
+**When firmware's nodes can't be told apart.** `K.firmwareNodeAddresses().problems` is non-empty with no assistant key or an unreadable firmware folder. `isFirmwareNode` is then false for every node, and firmware's elements would sit unmarked in the other list. `firmware.problem` gives the first of those problems, and null otherwise. With no assistant key `K.isFirmware` is false too, so every node is in the top-level list, firmware's concepts' headers with the rest, and the owner's point of view keeps none of the assistant's nodes (LW27). With a folder that can't be installed, `K.isFirmware` still marks the headers, which stay under `firmware` (LW10). `firmware.problem`'s description gives both (review 78, finding 3).
 
 ### Decision 4. Its time on the largest hosted instance
 
@@ -177,11 +179,11 @@ WG2:
 MATCH (h:TapestryNode)
 WHERE (h:ConceptHeader OR h:ListHeader) AND NOT h:GraphChange
 OPTIONAL MATCH (h)<-[:IS_THE_JSON_SCHEMA_FOR]-(js:JSONSchema)
-WITH h, count(js) AS schemas
+WITH h, count(DISTINCT js) AS schemas
 RETURN count(h) AS seen, count(CASE WHEN schemas = 1 THEN 1 END) AS withSchema
 ```
 
-Its relationship type comes from `_schemas.js`, as `schemaOf` takes it (`_schemas.js:97`). `conceptsNotJudged` is what one call met, so a concept can appear on more than one page; the cursor would have to hold every key to make it a running list. `kept`, less both `judged` and both `notJudged` on the last page, is the nodes none of whose concepts could be judged against.
+Its relationship type comes from `_schemas.js`, as `schemaOf` takes it (`_schemas.js:97`). It counts schema nodes, not links, as `schemaOf` takes them by key: one schema node linked twice to its header is one (review 78, finding 12; LW32). `conceptsNotJudged` is what one call met, so a concept can appear on more than one page; the cursor would have to hold every key to make it a running list. `kept`, less both `judged` and both `notJudged` on the last page, is the nodes none of whose concepts could be judged against.
 
 **Each node named,** in either list, is today's element and two properties more:
 
@@ -282,7 +284,7 @@ Where the reads go, in shape B at `limit` 200: 10,863 reads of one concept's hea
 
 ## Implementation notes
 
-- **Story 77's commit is already here.** The commit on story 77's branch that adds `judgePairs` to `_misfits.js` is cherry-picked onto this branch, and the build starts from it. The build changes nothing in `_misfits.js`. If story 77 merges first, this branch is rebased on it and the cherry-picked commit drops out.
+- **Story 77's commit is already here.** The commit on story 77's branch that adds `judgePairs` to `_misfits.js` is cherry-picked onto this branch, and the build starts from it. The build changes nothing in `_misfits.js`. One later commit on this branch does change it, by one comment in `judgePairs` ("docs: _misfits.js's viewOf comment names the install record a view carries"): that is story 77's own commit, taken so both branches hold the same file. It moves `judgeChunk` and `walk` down a line, and the line numbers here are after it (review 78, finding 14). If story 77 merges first, this branch is rebased on it and the cherry-picked commit drops out.
 - **`src/operations/catalog/graph/_walk.js`:** add `reachedCountOf(T)` (WG0) and `reachedPageOf(T, limit)` (WG1), export them, and add them to the header's list. Nothing there changes otherwise.
 - **New `src/operations/catalog/graph/_allMisfits.js`:**
   - `conceptsCountOf()`, WG2's text;
@@ -296,7 +298,7 @@ Where the reads go, in shape B at `limit` 200: 10,863 reads of one concept's hea
     5. fold each node's entries into one: passed over when they are `gone`; `unreadable-json` or `no-json`, with that entry's `problem`, when its entries say so; `misfit` when any entry is one; else unnamed. `keptIn` is any entry's, since all of a node's entries have the same one. Its findings are the failing entries' findings, in `concepts`' order. An entry that comes back `no-schema` is handled as Decision 1 says;
     6. for each node in order: pick its list by Decision 3's test; stop `page-full` when it is named and that list holds `limit`; else count it and add it.
 
-    The bounds are looked at between chunks, as `_misfits.js:184` and `:190` do. It opens nothing when it loads.
+    The bounds are looked at between chunks, as `_misfits.js:181` and `:182` do. It opens nothing when it loads.
 - **`src/operations/catalog/graph/list-misfits.js`:**
   - `concept` not required; the summary, the description and the result as Decisions 5 and 6 give them;
   - `run` branches first: with `inputs.concept` undefined it resolves the point of view, decodes the cursor with the whole-graph scope and `isWholePosition`, runs WG0 and WG2, calls `walkAll`, and answers Decision 5's shape. With a concept it runs today's steps, unchanged;

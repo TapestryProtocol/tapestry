@@ -98,9 +98,9 @@ function reachedCountOf(T) {
 /**
  * WG1: up to `limit` of those nodes the point of view keeps after $after, by tapestryKey. Nodes are walked in key order
  * and each is kept when a thread reaches it, so Neo4j can read the tapestry_key index in order and stop at the limit
- * (ADR graph-operations-first-slice/0078 Decision 2, shape B). $after is '' for the first chunk, never null: every key
- * is a UUID, so none is '', and with `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR 0078
- * Measured).
+ * (ADR graph-operations-first-slice/0078 Decision 2, shape B). $after is '' for the first chunk, never null: no key is
+ * '' and every text key sorts after it. With `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR
+ * 0078 Measured).
  */
 function reachedPageOf(T, limit) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js reachedPageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);

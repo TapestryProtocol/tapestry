@@ -26,21 +26,23 @@
 
 const R = require('../../reads');
 const { WALK } = require('../rules/_rules');
-const { KEY_PATTERN } = require('./_nodes');
 const { types, reachedPageOf, conceptsOf } = require('./_walk');
 const W = require('./_misfits');
 
-const KEY = new RegExp(KEY_PATTERN);
 const CONCEPT_OUTCOMES = Object.freeze(['fits', 'misfit', 'no-schema', 'not-judged']);
 const COUNTS = Object.freeze(['judged', 'misfits', 'noJson', 'unreadable']);
 
-/** WG2: the concept headers, and how many have exactly one JSON schema node, its type as _schemas.js reads it (Decision 5). */
+/**
+ * WG2: the concept headers, and how many have exactly one JSON schema node, its type as _schemas.js reads it (Decision
+ * 5). Schema nodes are counted, not links, as schemaOf takes them by key: one node linked twice is one (review 78,
+ * finding 12).
+ */
 function conceptsCountOf() {
   const { relAlias } = require('../../../api/normalize/firmware');
   return `MATCH (h:TapestryNode)
      WHERE (h:ConceptHeader OR h:ListHeader) AND NOT h:GraphChange
      OPTIONAL MATCH (h)<-[:${relAlias('CORE_NODE_JSON_SCHEMA')}]-(js:JSONSchema)
-     WITH h, count(js) AS schemas
+     WITH h, count(DISTINCT js) AS schemas
      RETURN count(h) AS seen, count(CASE WHEN schemas = 1 THEN 1 END) AS withSchema`;
 }
 
@@ -50,11 +52,13 @@ const hasKeys = (p, keys) => !!p && typeof p === 'object' && !Array.isArray(p) &
 /**
  * Whether `p` is a position walkAll answered as `next`: { after, judged, misfits, noJson, unreadable, firmware:
  * { judged, misfits, noJson, unreadable } }, key for key (Decision 2). A single-concept position has no firmware, so
- * this shape check guards the cursor's scope a second time.
+ * this shape check guards the cursor's scope a second time. `after` is any text that isn't empty: it is the last key
+ * the walk handled, and WG1 only compares it, so a node whose key isn't a UUID doesn't stop the pass (review 78,
+ * finding 10).
  */
 function isWholePosition(p) {
   return hasKeys(p, ['after', ...COUNTS, 'firmware'])
-    && typeof p.after === 'string' && KEY.test(p.after)
+    && typeof p.after === 'string' && p.after.length > 0
     && COUNTS.every((c) => isCount(p[c]))
     && hasKeys(p.firmware, COUNTS) && COUNTS.every((c) => isCount(p.firmware[c]));
 }
