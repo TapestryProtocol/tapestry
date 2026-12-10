@@ -1,6 +1,6 @@
 # Story 5: Adopt automatically when an item of a watched DList arrives
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 

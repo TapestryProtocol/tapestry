@@ -213,3 +213,100 @@ The rest of the diff conforms to the ADR and Amendment 1:
 - shutdown writes nothing after `finish()`.
 
 The scoped gate is green: 27 suites, 785 passed, 0 failed, 1 skipped (G2, by design), and no `safebin:` line. AC6's live check remains a post-deploy step, as the story states.
+
+## Round 2
+
+**Reviewer:** Claude (acting as Reviewer), fresh context
+**Date:** 2026-12-09
+**Diff:** `git diff e2a52ac82...72afc3f12`, three commits since round 1:
+- `20e548706`: ADR 0005 **Amendment 2** (`0005-…md:417–431`), the chosen fix for each round-1 finding. The owner ratifies it at this gate.
+- `13ce15ce3`: 17 new tests (AS18–AS20, AE33–AE42, AW11–AW13, AR14) and the test plan's § "Review round 1". No source touched; no existing test changed.
+- `72afc3f12`: the fixes in `run.sh`, `index.js` and `store.js`, OPERATIONS.md § 12.10, and the story's Deviations (Deviation 6 corrected, two added). No test touched.
+
+**Safety.** As in round 1: no `npm test`, no curl to localhost, no docker, neither `run.sh` nor `index.js` run for real, nothing under `/var/lib/brainstorm` touched. Every node process went through `tmp/dlist-watchlist-4/safe-run.sh`, one suite per process, and no run printed a `safebin:` line. The probes ran in the session scratchpad with a temp `AUTO_ADOPT_STATE_DIR`: the wrapper with a stub `node` and `flock`, the engine and store with fake deps and a fake clock, and `net.connect` replaced by a thrower. Nothing in the repository was edited except this file.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate**, 16 suites, each in its own process through the wrapper. There is no `gate:status` line, because the gate runner wasn't used (the brief asks for one suite per process). The result is **470 passed, 3 failed, 41 skipped**, and the 3 failures are the known ones.
+  - **The five auto-adopt suites:** `auto-adopt-store` 20/0, `auto-adopt-engine` 42/0, `auto-adopt-wrapper` 13/0, `operations/lifecycle/auto-adopt` 13/0, `operations/lifecycle/auto-adopt-results` 14/0. All 17 new tests pass; AW5, AE12, AE20–AE22, AS8 and AS9 still pass, as the test plan says they would.
+  - **Standing rules:** `operations/write-path` 13/0; `test/operations.test.js` with `{ discovered: 'separately' }` 49/0.
+  - **The shared `subscription.js`:** `tagging-edges-realtime-subscription` 8/0, `-engine` 83/0, `-wrapper` 25/0.
+  - **Registry:** `stack-free-npm-test` 6/0/1. The skip is G2, by design with dead endpoints.
+  - **`router-stream-limit-on-connect`** 23/3. P1–P3 fail; they are known on this Mac and not a regression.
+  - **OPERATIONS.md readers:** `tagging-edges-wiring` 87/0 (it reads § 12.8), `operations/lifecycle/store-on-volume` 30/0, `information-for-agents` 32/0/25, `llms-txt` 12/0/15. The 40 skips are their live-link and live-route checks, which skip with dead endpoints.
+- [x] **Round 1's probes, run again against the fixed code** (results below, finding by finding).
+- [x] **harness-lint:** `harness-lint: clean (0 violations)`, with `safebin` first on PATH, before and after this section was written. `awk -f scripts/lib/review-verdict.awk` on this file: see the Verdict.
+- [ ] `npm run test:playwright`: not applicable (no UI).
+- [ ] _Lint, typecheck, build: not configured._
+
+### Round 1's findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **B1**, the wrapper's tight restart loop | **Closed** | `run.sh:59` naps `$POLL` after exit 0, as A2.1 says. Round 1's probe again (stub node exiting 0, `"on":true` with `sweepMinutes` 0, default 2 s poll): **5 starts in 10 s**, one every 2 s (round 1: 496 in 3 s). AW11 pins it (2–5 starts in 3.5 s at a 1 s poll, poll sleeps only). OPERATIONS.md:1038 says so, and AW12 pins that. The engine's exit codes are unchanged. See round-2 N1 for what each of those starts still costs. |
+| **B2**, a subscription refused before EOSE is silent and stops sweeps | **Closed** | `index.js:129` marks a subscription's EOSE; `index.js:143–146` raises `relay-unreachable` for any close before it, in words naming `ws://127.0.0.1:7777` and the reason, and schedules a sweep `min(RETRY_MINUTES, sweepMinutes)` later when none is running or due, as A2.2 says. Round 1's probe again (`filter refused (NOTICE)` at every REQ, 3 h): 721 subscribes, **3 sweeps** (12:05, 13:05, 14:05, each covered), `problem` `relay-unreachable` "… refused the subscription: filter refused (NOTICE)", next due 15:05 (round 1: 0 adopt calls, `problem: null`). The first sweep comes 5 minutes after the first close and isn't pushed back by later closes, since a timer is then due. AE33 covers all five reasons; AE34 and AE35 cover a reconnect's close and the schedule. The problem still clears only at an EOSE (`index.js:132`, `:290`). |
+| **N1**, a refused arrival raises `status.problem` | **Closed** | `index.js:197–200`: a 4xx other than `not-set-up` goes to `store.addProblem` only. The only 4xx answers an item call can get are `bad-item`, `invalid-input` and `not-set-up` (`adopt.js:26–32`; the others need a list or no inputs), so only item-caused refusals take this path. Round 1's probe again (400 `invalid-input`): `status.problem` **null**, both before and after the next sweep (round 1: `adopt-failed` until the next sweep). AE36 and AE37 pin both sides. Deviation 6 (story:93) is corrected to match. |
+| **N2**, an adopted item gets a second line every sweep | **Closed** | `store.js:131–136` collapses `skipped already-adopted` into an `adopted` newest line (tries and lastTriedAt only), as A2.4 says. Round 1's probes again: 10,000 adoptions and two sweeps give **10,000 lines** (round 1: 20,000), 4.5 MB (round 1: 10.5 MB); 12,000 adoptions and three sweeps give 12,001 lines, `dropped` 0, top 50 all adopted, the newest adoption at index 0 (round 1: churn of 4,001 a sweep, newest adoption at index 7,999). AS18 and AS19 pin it. See round-2 N2 on the amendment's wording of the cap. |
+| **N3**, the `next` loop has no bound | **Closed** | `index.js:247–251` ends the header's part with `adopt-failed` naming the header and the second when the answer answered no item and its `next` equals the `{ until, after }` just sent, as A2.5 says. That matches adopt's only no-progress return: `stopAt(s)` after a failed re-read of `from`'s second with nothing counted (`adopt.js:303–305`, `:265`). An answer that moves `mark` or `until` isn't caught, so no false stop. AE38 (a)–(c) pin it, with a guard that ends the fake list after 20 calls so the old code fails rather than hangs. |
+| **N4**, Deviations 3, 4, 5, 6 and 8 untested | **Closed** | AS20, AE39 and AR14 (Deviation 3), AE40 (4), AE41 (5), AE36 and AE37 (6), AE42 (8). They pass on the fixed code, and they pin behaviour that held before it, as A2.6 allows. Round 1's Deviation 4 and 5 probes, run again, give the same results (13:00 → 12:15; uncovered, "the sweep failed: Neo4j down", retry 12:05). |
+| **N5**, § 12.10 lacks the no-rebuild install | **Closed** | OPERATIONS.md:1038 now ends "§ 12.9's "Installing it locally" steps install `auto-adopt` without a rebuild, unchanged." I checked the claim rather than taking my own round-1 wording on trust: § 12.9's recipe (OPERATIONS.md:1007–1015) copies the whole `docker/supervisord.conf`, which holds `[program:auto-adopt]`, then runs `reread` and `update`. So it installs `auto-adopt` unchanged. AW13 pins the pointer. |
+
+### The new tests
+
+They are sound. Each failed on the round-1 code for the stated reason (the test plan quotes the failures, and its throwaway reference caught two mutants). Each passes on the fixed code, and none was changed by the fix commit. Notes:
+- **AW11** can't tell a first backoff sleep from a poll sleep, since both are `1` at a 1 s poll. The start cap (≤ 5 in 3.5 s) is what catches a tight loop, and the stub never exits non-zero, so the gap doesn't matter. No ask.
+- **AE35** checks the timing against the *first* close, which is what catches a fix that schedules afresh on every close (the plan's mutant).
+- **AE42** wraps the store's `writeStatus` through the new `wrapStore` option, and the other three `engine()` options are used only by the new tests. Existing tests' fixtures are unchanged.
+
+### The two new deviations
+
+- **A refused arrival's entry in the record's `problems` carries `adopt-failed`** (story:100): **accept.** Decision 9 (ADR:247) defines `adopt-failed` for a 500, but `problemOf` (`index.js:54–60`) has given it to every non-`not-set-up` refusal since round 1, and A2.3 leaves the record's code open. The record's `problems` already holds a code that stops nothing (`crowded`), and the status's `problem` is the field that answers "what stops it now". A distinct code would be clearer, but it would be a Decision 9 vocabulary change, and nothing breaks without it.
+- **A header's part that makes no progress ends the whole sweep** (story:101): **accept.** It is what Decision 4 already does for a 500 or `not-set-up` on any header (ADR:200–201, `index.js:277`). One consequence, shared with that existing rule: a header stuck every time keeps the headers sorted after it from being swept, retried every 5 minutes, while arrivals for them still work and the status names the stuck header. Changing that would be a change to Decision 4 as a whole, not to this fix.
+
+### Anything the fixes broke or introduced
+
+- No source outside `run.sh`, `index.js` and `store.js`. `graph adopt`, `subscription.js` and the lifecycle operations are unchanged (`git diff e2a52ac82 72afc3f12 --stat`).
+- `mine.eosed` lives on each subscription's own object, so a header change's `closeSubscription(); subscribe()` (`index.js:271–272`) starts a fresh, not-yet-EOSE'd subscription, and an old subscription's late close is ignored (`index.js:137`).
+- A close before EOSE after `finish()` can't schedule anything: `closeSubscription` clears `sub` first, so `onClose` returns at `:137`, and `:145` also checks `stopped`.
+- The `already-adopted` collapse keeps the adoption's `via`, `detail` and `rank` (AS18), which is what the line records.
+- Concept-graph integrity, secrets, debug output, house rules: unchanged from round 1. No handle, no 64-hex literal, no new tooling, no new dependency.
+
+### Findings (round 2)
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **`src/pipeline/auto-adopt/index.js:331` (`finish()`), with `:339` and `:71`: every start the wrapper makes on a switch the engine refuses still reads, prunes and rewrites the whole record, now once every poll instead of hundreds of times a second.**
+   - B1's fix bounds the rate, as A2.1 says. But `finish()` calls `flushRecord()` whatever `recordDirty` says, and the engine started on an unreadable switch reaches `finish()` at once.
+   - The probe: a 20,000-line record (13.9 MB) and a `sweepMinutes` 0 switch. The engine ends `done 0` in 100 ms, and `results.json` is rewritten (fsynced) every time. At one start per 2 s poll, that is about 7 MB/s of writes until someone fixes the file. The results read says `switch-unreadable` throughout, so it is visible. A disagreeing switch needs a hand edit or an image rolled back past a newer switch version, which is rare.
+   - **Two fixes:**
+     - **(a)** `finish()` writes the record only when `recordDirty` (`if (recordDirty) flushRecord();`). An engine that saw the switch off at start then writes only `status.json`. Prune's drops on read are persisted at the next real flush.
+     - **(b)** The engine exits non-zero when the switch reads as `unreadable` at start, so the wrapper's backoff (to 30 s) applies.
+     - **I recommend (a).** It is one line, keeps A2.1's exit-code meaning, and also saves a full rewrite on every ordinary off.
+   - **Test:** an AE test that starts the engine on an unreadable switch over an existing `results.json` and asserts the file isn't written.
+2. **ADR `0005-…md:428` (Amendment 2.4, Decision 8's corrected cap rationale): "the 20,000-line cap is reached only when 20,000 or more items were acted on within 30 days" is true only if "acted on" counts every item each sweep answers.**
+   - Every sweep answers every item of every watched DList, and each answer refreshes its line's `lastTriedAt`. So the record holds one line per item in the watched DLists, and the cap is reached when they hold 20,000 items in all, flood or not.
+   - Past that, round 1's churn comes back at the higher threshold. The probe: 2,000 adopted and 20,000 rank-skipped items, three sweeps. Lines stay 20,000, and `dropped` rises 2,000 a sweep. Each sweep drops the 2,000 skip lines refreshed least recently and re-adds them at the top, and the top 50 lines are all skips.
+   - **Asked:** word the rationale plainly when the owner ratifies Amendment 2: "the cap is reached when the watched DLists hold 20,000 items in all; past that, each sweep drops the overflow's oldest skip lines and adds them again at the top". Changing the behaviour, for example by not re-adding a line the cap took, is a later story if the owner wants it. A doc-only change.
+
+#### Harness friction
+
+1. None new.
+
+## On PASS (same commit)
+
+- [ ] Story `**Status:**` flipped to `Done`: **left to the parent session.** The brief for this round said not to flip the status and not to commit. The parent does both, in the review commit, once the owner has ratified Amendment 2 at this gate.
+- [x] Completion detection performed. The result goes to the chat, not this file.
+
+## Verdict
+
+**PASS**
+
+All seven round-1 findings are closed, each as Amendment 2 says and each confirmed by round 1's own probes run against the fixed code:
+- **B1:** 5 starts in 10 s (was 496 in 3 s).
+- **B2:** sweeps run every hour under a refused subscription, and the status names the refusal (was 0 adopt calls and `problem: null`).
+
+The 17 new tests are sound, and the two new deviations are accepted. The scoped gate is green apart from the known router-stream P1–P3: 16 suites, 470 passed, 3 failed (known), 41 skipped by design, no `safebin:` line. The two round-2 findings are non-blocking: the record rewrite on a refused start, and the wording of Decision 8's cap. AC6's live check remains a post-deploy step, as the story states.
