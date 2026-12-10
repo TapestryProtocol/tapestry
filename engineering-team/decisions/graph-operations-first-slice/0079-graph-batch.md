@@ -1,6 +1,6 @@
 # ADR 0079: `graph batch` runs each step through its own operation, in one transaction
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/79-graph-batch.md`
 **Builds on:** ADR graph-operations-foundation/0004 (the write path: Decisions 1 to 3, the change entry in Decision 5, JSON bodies in Decision 8), 0001 (one declaration, every surface), 0006 (the external CLI, Decision 6); ADR graph-operations-first-slice/0020 (`create-element`: `fields` as JSON text in Decision 1, the repeat in Decision 6, the lock in Decision 7, the guards inside `apply` in Decision 12), 0026 (Decision 6 and Amendment 2, the retry)
@@ -25,7 +25,7 @@
 - **B. A cap in the input's schema (`maxItems`).** The built-in `invalid-input` refuses it. It can't count steps given as JSON text, which is how a command line gives them.
 - **C. Caps checked by the batch, with refusals of its own (chosen).** 500 steps a call, and 5,000,000 characters for the steps as JSON text. Both are constants in `_batch.js`, stated in the description. Over either is refused 413: `too-many-steps` or `steps-too-large`. The built-in `too-large` is kept for file bodies, so the batch can't use it.
 
-Why 500: a `create-element` step is about 20 statements. At 30 to 60 ms a step on a hosted instance, 500 steps are 15 to 30 seconds, inside a 60-second proxy timeout and far inside the CLI's 300 seconds. 500 links are about 65,000 bytes of JSON, which fits one command-line argument on Linux. Why 5,000,000 characters: one `create-element` may hold JSON of 1,000,000 characters, and 500 of those would be a transaction of half a gigabyte. The builder measures both on a throwaway instance (Implementation notes), and the owner rules on the numbers (open question 2).
+Why 500: a `create-element` step is about 20 statements. At 30 to 60 ms a step on a hosted instance, 500 steps are 15 to 30 seconds, inside a 60-second proxy timeout and far inside the CLI's 300 seconds. 500 links are about 65,000 bytes of JSON, which fits one command-line argument on Linux. Why 5,000,000 characters: one `create-element` may hold JSON of 1,000,000 characters, and 500 of those would be a transaction of half a gigabyte. The owner kept both numbers, to be measured on the first large real use (the owner's ruling 2).
 
 ### Q2. How a step runs
 
@@ -50,8 +50,8 @@ B has one cost: `input` then names an input of the step's operation, such as `fi
 ### Q5. Change entries
 
 - **A. One entry for the batch,** with every step's changes. `graph history` filtered by operation would miss elements made in a batch, an entry could hold thousands of changes, and a later reader of the log would have two shapes for one kind of change.
-- **B. One entry for each step, as the single call records it (chosen).** `operation` is the step's. The same graph has the same log whichever way it was built.
-- **C. B, with a `batch` field on each entry.** The entries would no longer be what the single call leaves, and `ENTRY` in `changes.js` would gain a field every reader sees. The tie can't be added after the fact, so this is open question 1.
+- **B. One entry for each step, as the single call records it.** `operation` is the step's. The same graph has the same log whichever way it was built, but nothing on an entry says which writes were made together.
+- **C. B, with a `batch` field on each entry (chosen by the owner, ruling 1).** The entries differ from the single calls' by one optional field, and `ENTRY` in `changes.js` gains it. The tie can't be added to an entry after it is written, which is why it is made now.
 
 ### Q10. How the external CLI sends a long list
 
@@ -166,7 +166,13 @@ A step's failure, any throw other than a refusal, is the same error thrown on, w
 
 ### Decision 8. Change entries
 
-Each step's entry is written by `writeStep`, with `operation` `graph create-element` or `graph add-relationship`, the caller's `by`, and the step's changes. Nothing on an entry names the batch (open question 1).
+Each step's entry is written by `writeStep`, with `operation` `graph create-element` or `graph add-relationship`, the caller's `by`, and the step's changes, as the single call records it, and one field more: `batch: { id, index }` (the owner's ruling 1).
+
+- **`id`** is a UUID the batch's `apply` makes once, before its first step runs. Every entry one batch records holds the same id. `apply` runs inside the attempt's transaction, so a run again (Decision 10) makes a new id, and the first run's entries roll back with everything else it wrote.
+- **`index`** is the step's index in `steps`, from 0. A step that changes nothing records no entry, so a batch's entries can skip an index, and each still names its own step.
+- **Stored** on the `GraphChange` node as two plain properties, `batchId` (text) and `batchIndex` (an integer, sent as `neo4j.int`), since Neo4j holds no nested map.
+- **Answered** by `recordChange` and by `entryOf`, so the write's `change` and `graph history` give it alike. `ENTRY`'s schema declares `batch` as optional. `graph history` has no filter by batch yet.
+- **A single call** passes no batch to `writeStep`. Its entry has no `batch` key, and its statement, parameters and stored node are as they were.
 
 **`at`.** The batch takes the time when each step starts, as a single write does. When that time is no later than the step before it, it is set one millisecond later. A batch's entries then have rising `at` values, and `graph history` lists them in step order, newest first.
 
@@ -180,7 +186,7 @@ A repeat can change the graph when the graph changed in between. A step refused 
 
 ### Decision 10. The retry
 
-Nothing new. The batch is one write to `applyWrite`. A step's `EntityNotFound` leaves the batch's `apply` with its code kept (Decision 6), the first transaction rolls back, and the whole batch runs once more from the start in a new one: pass 1, then every step, with new labels and new `at` values. A second failure is thrown. The driver's own retry of a transient error, such as a deadlock, runs the batch's work again the same way. The batch keeps nothing outside its `apply`.
+Nothing new. The batch is one write to `applyWrite`. A step's `EntityNotFound` leaves the batch's `apply` with its code kept (Decision 6), the first transaction rolls back, and the whole batch runs once more from the start in a new one: pass 1, then every step, with new labels, new `at` values and a new batch id (Decision 8). A second failure is thrown. The driver's own retry of a transient error, such as a deadlock, runs the batch's work again the same way. The batch keeps nothing outside its `apply`.
 
 ### Decision 11. The step kinds, and adding one
 
@@ -231,13 +237,13 @@ A `steps.json`:
 
 - A build of 500 writes is one round trip and one transaction where it was 500 of each.
 - A batch can't skip a guard: a step has one way to run, the way its own call runs.
-- The change log reads the same whichever way a graph was built.
+- A batch's entries read as the single calls' would, with `batch` beside them, so the log says which writes were made together.
 - **Locks are held longer.** A batch holds the lock on each concept header it makes elements in until it ends. Other writes to those concepts wait up to the batch's length. The cap on steps bounds it.
 - **A refused step costs the whole call.** The steps before it ran and were rolled back. An agent mends the step named and sends the list again.
 - **`change` is always null on a batch,** which reads oddly beside every other write. The description says where the entries are.
 - **`write.js` changes.** The single write's behaviour is the same statement for statement, and W1 to W12 hold it.
 - **`refusal.js` gains one extra.** No other refusal has `step`.
-- **Debt.** The external CLI can't send a list past the command line's size in one call (open question 3).
+- **Debt.** The external CLI can't send a list past the command line's size in one call. Reading an input from a file or standard input is a follow-up for every input (the owner's ruling 4).
 - **Protected paths.** Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` changes or needs to.
 - **Firmware reinstall required?** No. No firmware file changes.
 
@@ -247,18 +253,26 @@ A `steps.json`:
 - A dry run.
 - Labels that last past one call.
 - A change to `clients/cli`.
-- A field on a change entry naming its batch.
+- A filter by batch in `graph history`.
 
-## Open questions
+## Owner's rulings (2026-12-10)
 
-1. **A batch field on change entries.** Whether each entry a batch records should hold the batch's id and the step's index. It would let a later reader see what was made together. It can't be added to old entries afterwards. Against it: the entries would differ from the single calls' by one field, and `ENTRY` would change for every reader. Decision 8 leaves it out. For the owner.
-2. **The caps.** 500 steps and 5,000,000 characters are reasoned from Context 8 and 9. Neither is measured yet. For the owner, with the builder's measurements.
-3. **Standard input in the external CLI.** Whether `tapestry graph batch` should read `steps` from standard input when the flag is left out, which lifts the command line's limit. It is a change to `clients/cli`, for after the branch now changing it lands.
-4. **The refusal's shape.** Decision 6 keeps the step's own code at the top, with `input` naming the step operation's input. The other shape nests the step's refusal under one code. For the owner, before agents depend on either.
+1. **A batch field on change entries: yes.** Each entry a batch records holds `batch: { id, index }`, a UUID made once for each run of the batch and the step's index from 0, stored as `batchId` and `batchIndex`. An entry a single call records has no `batch` key, and `graph history` answers the field as the write does, with no filter by batch for now (Decision 8).
+2. **The caps stand: 500 steps and 5,000,000 characters.** They are measured on the first large real use through a hosted instance. Raising a cap later breaks no caller and lowering one would, so they start modest.
+3. **The refusal's shape stays as built:** the step's own code, words, status, `rule` and `input`, plus `step: { index, op, as }` (Decision 6).
+4. **Standard input in the external CLI is a separate follow-up,** generic to every input (`--<input> @file`, with `@-` for standard input), and not part of this story.
+
+## Open questions, answered
+
+1. A batch field on change entries: yes, the owner's ruling 1, built in Decision 8.
+2. The caps: they stand, to be measured on the first large real use, the owner's ruling 2.
+3. Standard input in the external CLI: a follow-up for every input, outside this story, the owner's ruling 4.
+4. The refusal's shape: as built, the owner's ruling 3.
 
 ## Implementation notes
 
-- **`src/operations/write.js`:** export `writeStep(tx, op, inputs, context, at)`, the body of today's `attempt` from the guard loop to the returned data. `attempt` calls it. Keep the opening comment true.
+- **`src/operations/write.js`:** export `writeStep(tx, op, inputs, context, at, batch)`, the body of today's `attempt` from the guard loop to the returned data, `batch` given only by a batch. `attempt` calls it. Keep the opening comment true.
+- **`src/operations/changes.js`** (the owner's ruling 1): `recordChange` takes an optional `batch` and stores it; `entryOf` answers it when the row holds `batchId`; history's read returns both properties; `ENTRY` declares `batch`. No other caller of `recordChange` passes one.
 - **`src/operations/refusal.js`:** keep `step` from `extra` when it has the shape in Decision 6. Add it to the opening comment.
 - **`src/operations/catalog/graph/_batch.js`:** `KINDS`, `MAX_STEPS`, `MAX_CHARS`, `LABEL`, the refusals' declarations and words, `parseSteps`, `keyInputsOf(op)`, `checkSteps` (pass 1) and `resolve` (pass 2's references). No Cypher.
 - **`src/operations/catalog/graph/batch.js`:** the declaration and `apply`: pass 1, then for each step `resolve`, `checkInputs`, `at`, `writeStep`, the label. It requires `../../write`, `../../inputs` and `../../index` inside `apply`, never at load.
@@ -274,7 +288,7 @@ The caps are not measured yet. This build used no Neo4j 5.26: every test runs ov
 2. 250 elements with 250 links between them, in one batch.
 3. One batch of 500 elements of 10,000 characters each.
 
-Each is to record its time and the transaction's peak memory. Until then, 500 steps and 5,000,000 characters stand as reasoned from Context 8 and 9. They are to be measured on a throwaway Neo4j 5.26 with firmware installed, as the Implementation notes say, before they are final, and open question 2 waits on that.
+Each is to record its time and the transaction's peak memory. The owner ruled on 2026-12-10 that the caps stand as reasoned from Context 8 and 9, and that they are measured on the first large real use through a hosted instance (the owner's ruling 2). The runs above are what to record then.
 
 ## Amendment 1 (2026-12-10, at Implementation): the input's own schema refuses a typed entry that is neither object nor text
 

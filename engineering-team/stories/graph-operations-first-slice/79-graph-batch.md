@@ -31,7 +31,7 @@ As an admin agent or the owner building a graph, I want to send a list of elemen
 - [ ] **AC5: Labels and references.** `as` is a label: a letter, then letters, digits, `_` or `-`, at most 64 characters. In a step input that takes a tapestryKey (`concept` and `set` of `create-element`, `from` and `to` of `add-relationship`), `{ "ref": "<label>" }` names the node the earlier step with that label made, and is replaced by its tapestryKey before the step runs. A label on a `create-element` step that answers `already-exists` names the element that was there. A label twice, a label on a step that makes no node, or a label of the wrong form is refused `bad-label`. A reference to a label no earlier step has is refused `unknown-label`. Anywhere else, such as inside `fields`, an object with a `ref` key is plain data.
 - [ ] **AC6: All or nothing.** When a step is refused, the batch is refused and nothing is written: no node, no relationship and no change entry, the steps before it included. The refusal is the step's own, with its `code`, `error`, `rule` and `input` unchanged, at the status the step's operation declares for the code, plus `step: { index, op, as }`. `index` counts from 0, and `as` is null when the step has no label. A step whose inputs its operation's checker refuses is refused the same way, with the checker's `unknown-input`, `missing-input` or `invalid-input`.
 - [ ] **AC7: The batch's own refusals.** Before any graph statement: `steps-too-large` (413) for steps over 5,000,000 characters as JSON text; `bad-steps` (400) for text that doesn't parse, an entry that is no object, an empty list, a step key other than `op`, `as` and `inputs`, or `inputs` that is no object; `too-many-steps` (413) for more than 500 steps; then, step by step, `step-not-allowed`, `bad-label`, `unknown-label` and the step's own input refusals. Each of the batch's own refusals names `input: steps`, and `step` when it is about one step. Every step is checked this way before the first one runs.
-- [ ] **AC8: Change entries.** Each step that changes the graph records the entry its own call would record: `operation` is `graph create-element` or `graph add-relationship`, with the same `changes` and the same `by`. A step that changes nothing records none. The batch records no entry of its own, and its `change` is always null. Each entry's `at` is later than the entry of the step before it, so `graph history` lists a batch's entries in step order.
+- [ ] **AC8: Change entries.** Each step that changes the graph records the entry its own call would record: `operation` is `graph create-element` or `graph add-relationship`, with the same `changes` and the same `by`. Beside them, each holds `batch: { id, index }`: one UUID for the whole batch, made again when the batch runs again, and the step's index from 0. It is stored as `batchId` and `batchIndex`, and `graph history` answers it as the write does. An entry a single call records has no `batch` key. A step that changes nothing records none. The batch records no entry of its own, and its `change` is always null. Each entry's `at` is later than the entry of the step before it, so `graph history` lists a batch's entries in step order.
 - [ ] **AC9: The answer.** `{ steps, labels, counts, change }`. `steps` has one entry for each step, in order: `{ index, op, as, data }`, with `data` the answer the step's own call gives, its `change` included. `labels` maps each label to the tapestryKey it names. `counts` is `{ steps, changed, unchanged }`.
 - [ ] **AC10: Safe to repeat.** The same steps sent again change nothing and record nothing: each `create-element` answers `already-exists`, each label names the element that was there, and each `add-relationship` answers `already-there`. `counts.changed` is 0.
 - [ ] **AC11: The retry and a failure.** When a step meets `EntityNotFound`, the whole batch runs once more from the start in a new transaction, as a single write does. A step's failure fails the batch with the step named in the words, and nothing is written.
@@ -50,15 +50,15 @@ The handles use this instance's assistant pubkey (`GET /api/assistant/pubkey`).
 ## Out of scope
 
 - Any other step kind: concepts, sets, properties, updates, moves and deletes.
-- A change to `clients/cli`. Reading a long list from standard input there is a follow-up (ADR 0079, open question 3).
-- A field on a change entry that ties it to its batch (ADR 0079, open question 1).
+- A change to `clients/cli`. Reading an input from a file or standard input there is a follow-up for every input (ADR 0079, the owner's ruling 4).
+- A filter by batch in `graph history`.
 - A dry run of a batch.
 - Using one batch's label in the next. The answer's `labels` gives the keys to use.
 - Anything under `src/operations/rules/`, `src/firmware/`, `firmware/` or `docs/GRAPH_RULES.md`. This story changes none of them.
 
 ## Open questions
 
-ADR 0079 lists four for the owner: a batch field on change entries, the two caps, standard input in the external CLI, and the refusal's shape.
+None. The owner ruled on ADR 0079's four on 2026-12-10. Change entries hold a batch field, built in AC8. The two caps stand and are measured on the first large real use. The refusal's shape stays as built. Standard input in the external CLI is a follow-up for every input. The ADR's Owner's rulings section has each ruling.
 
 ## Linked artifacts
 
