@@ -4,6 +4,7 @@
  */
 
 const { exec } = require('child_process');
+const { runCypherShell } = require('../../../../lib/cypher-shell');
 const { getNeo4jConnection } = require('../../../../utils/config');
 
 /**
@@ -40,17 +41,7 @@ function handleGetInfluenceCount(req, res) {
         // Build the Cypher query
         const query = `MATCH (n:NostrUser) WHERE n.influence >= ${threshold} RETURN count(n) as userCount;`;
         
-        // Execute the query using cypher-shell
-        const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-        exec(command, (error, stdout, stderr) => {
-            if (error) {
-                console.error('Error querying Neo4j for influence count:', error);
-                return res.json({
-                    success: false,
-                    error: stderr || error.message
-                });
-            }
-            
+        runCypherShell({ label: 'count influence', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
             // Parse the result to get the count
             const match = stdout.match(/(\d+)/);
             if (match && match[1]) {
@@ -65,6 +56,12 @@ function handleGetInfluenceCount(req, res) {
                     error: 'Failed to parse user count from Neo4j response'
                 });
             }
+        }, (error) => {
+            console.error('Error querying Neo4j for influence count:', error);
+            return res.json({
+                success: false,
+                error: 'Could not count users above the influence threshold.'
+            });
         });
     });
 }

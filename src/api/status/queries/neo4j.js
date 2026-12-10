@@ -5,6 +5,10 @@
 
 const { exec } = require('child_process');
 const { getNeo4jConnection } = require('../../../utils/config');
+const { runCypherShell } = require('../../../lib/cypher-shell');
+
+// What a failed query answers: one fixed sentence (story security-auth-exposure #13).
+const QUERY_FAILED = 'Could not run a status query against Neo4j.';
 
 /**
  * Handler for getting Neo4j status information
@@ -52,14 +56,16 @@ function handleNeo4jStatus(req, res) {
                 return handler('');
             }
             
-            const command = `cypher-shell -u ${neo4jUser} -p ${neo4jPassword} "${query}"`;
-            exec(command, (error, stdout, stderr) => {
-                if (error) {
-                    neo4jStatus.error = `Error executing Neo4j query: ${stderr || error.message}`;
-                } else {
-                    handler(stdout);
-                }
-            });
+            runCypherShell({ label: 'neo4j status', query, connection: { user: neo4jUser, password: neo4jPassword } })
+                .then((stdout) => handler(stdout), () => {
+                    // The first failed query answers at once, in the shape of the full answer.
+                    neo4jStatus.error = QUERY_FAILED;
+                    res.json({
+                        success: false,
+                        status: neo4jStatus,
+                        error: neo4jStatus.error
+                    });
+                });
         };
 
         // Get user count

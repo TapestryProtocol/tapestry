@@ -133,6 +133,16 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     server listens on, and `TAPESTRY_LOCAL_TRUST=off` turns off the trust it gives loopback, so that every request is
     judged by its sign-in and the external CLI signs in as an admin with no proxy; with neither set, every container
     listens and trusts as it did (the second of three stories toward an instance run from a checkout, with 68 and 71).
+71. `stories/graph-operations-first-slice/71-run-from-a-checkout.md`: `scripts/run-from-checkout.js up` starts a throwaway
+    instance from a checkout, with plain Neo4j and Redis containers on localhost, its files in one run folder, an
+    assistant's key and the setup's constraints and indexes, and `down` removes what `up` made and nothing else; the
+    external CLI signs in to it as an admin and seeds the firmware, and `docs/DEVELOPMENT.md` says how and what it doesn't
+    run (the third of three stories toward an instance run from a checkout, with 68 and 70).
+73. `stories/graph-operations-first-slice/73-firmware-install-refuses-without-local-trust.md`: with
+    `TAPESTRY_LOCAL_TRUST=off`, `POST /api/firmware/install` refuses the owner or an admin with a 409 that names the
+    setting and points to `lifecycle seed-firmware`, where it answered success and installed nothing; both of its
+    registrations refuse, a visitor still gets the central check's 401, and with the setting unset or `on` the route is
+    as it was (answers the open question of ADR 0070).
 
 ## Key facts / guardrails
 
