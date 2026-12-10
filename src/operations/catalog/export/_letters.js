@@ -557,5 +557,5 @@ function label(e) {
 
 module.exports = {
   LEFT_OUT, REF, addressParts, classOf, prepare, targetsOf, decide, build, compare, tagKey, defaultOrder,
-  referenceReports, uncarried, label,
+  referenceReports, uncarried, nostrTypes, label,
 };

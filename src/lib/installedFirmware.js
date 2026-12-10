@@ -6,8 +6,11 @@
  * table below before the first load and for whatever the graph doesn't hold.
  *
  *   KERNEL                    the kernel table (Decision 2), frozen: { headerKind, slugs, types }
- *   await ensure(read, { now })  loads the snapshot, or loads it again when it is older than MAX_AGE_MS or after
- *                             invalidate(); read(cypher, params) answers rows. Two calls at once share one load. A load
+ *   MAX_AGE_MS                5,000: how old a snapshot may be before ensure loads again
+ *   await ensure(read, { now })  loads the snapshot, or loads it again when it is older than MAX_AGE_MS, when the clock
+ *                             reads earlier than its load, or after invalidate(); now is a number of ms or a function
+ *                             answering one (Date.now by default); read(cypher, params) answers rows. Two calls at once
+ *                             share one load, and one that waited on a load invalidate() outdated loads again. A load
  *                             that fails throws, and the snapshot it had stays (Decisions 4 and 6)
  *   invalidate()              the next ensure loads
  *   relName(slug)             the Neo4j name of a relationship type, such as IS_THE_CONCEPT_FOR for
@@ -24,7 +27,9 @@
  *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8)
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
- * with none, those whose relationshipType.slug the kernel holds. An element of anyone else's is ignored, unreported.
+ * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
+ * ignored, unreported. The getters answer from the newest snapshot this process loaded, so a long call may see firmware's
+ * answers change when another call's ensure loads (Decision 6).
  *
  * The getters run no statement. Nothing is opened when the module loads: the assistant's key, the LMDB and seed-firmware's
  * installer (for the installed-firmware graph's address) are required when first needed. It never requires the
@@ -84,10 +89,13 @@ const REL_KEYS = Object.freeze({
 
 const KERNEL_BY_SLUG = new Map(KERNEL.types.map((t) => [t.slug, t]));
 const kernelAlias = (slug) => KERNEL_BY_SLUG.get(slug).alias;
+/** The address rule (Decision 2): a firmware concept's header, under the instance's assistant `ta`, its slug the d-tag. */
+const addressOf = (ta, slug) => `${KERNEL.headerKind}:${ta}:${slug}`;
 
 // ── the snapshot ──
 
 const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Object.freeze([]), relationships: Object.freeze([]) });
+const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
 function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0 }) {
@@ -99,6 +107,7 @@ function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generatio
     aliases,
     byAlias: new Set(aliases.values()),
     list,
+    listed: list.nodes.length ? new Set(list.nodes) : NO_NODES,
     problems: deepFreeze(problems.map((p) => ({ ...p }))),
   };
 }
@@ -113,15 +122,19 @@ const current = () => snapshot || KERNEL_SNAPSHOT;
 
 // ── the reads (Decision 3) ──
 
-/** F1: every element on the relationship-type concept's class thread, with its json tag. */
-const ELEMENTS = (INIT, PROP, TERM) => `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
+/**
+ * F1: every element on the relationship-type concept's class thread, its author and its json tag. The path down the
+ * concept's sets has no bound: Neo4j uses a relationship once a path, so a loop ends it, and an element any depth down is
+ * one the reader sees (ADR Decision 3).
+ */
+const ELEMENTS = (INIT, PROP, TERM, TAG) => `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
 MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
 WITH DISTINCT e
-OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
-RETURN e.uuid AS address, t.value AS json`;
+OPTIONAL MATCH (e)-[:${TAG}]->(t:NostrEventTag {type: 'json'})
+RETURN e.uuid AS address, e.pubkey AS author, t.value AS json`;
 
 /** F2: the installed-firmware graph's json and its mark, as lifecycle/_seed.js's seeded reads them. */
-const LIST = `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
 RETURN t.value AS json, n.installed AS installed`;
 
 function assistant() {
@@ -143,17 +156,21 @@ function jsonOf(raw, { text = true } = {}) {
   return isObject(value) ? { value } : { unreadable: "its json tag isn't JSON of an object" };
 }
 
-/** One element's row → { address, slug (when its JSON names one), type?: { slug, alias, category, json }, unreadable? }. */
+/**
+ * One element's row → { address, author, slug (when its JSON names one), type?: { slug, alias, category, json },
+ * unreadable? }.
+ */
 function elementOf(row) {
   const address = typeof row.address === 'string' ? row.address : '';
+  const author = typeof row.author === 'string' ? row.author : null;
   const j = jsonOf(row.json);
-  if (j.unreadable) return { address, slug: null, unreadable: j.unreadable };
+  if (j.unreadable) return { address, author, slug: null, unreadable: j.unreadable };
   const rt = j.value.relationshipType;
-  if (!isObject(rt)) return { address, slug: null, unreadable: 'its JSON has no relationshipType section' };
+  if (!isObject(rt)) return { address, author, slug: null, unreadable: 'its JSON has no relationshipType section' };
   const slug = typeof rt.slug === 'string' ? rt.slug : null;
-  if (!slug || !TYPE.test(slug)) return { address, slug, unreadable: `its relationshipType.slug ${JSON.stringify(rt.slug)} isn't a plain name of up to 64 capitals, digits and underscores` };
-  if (typeof rt.alias !== 'string' || !TYPE.test(rt.alias)) return { address, slug, unreadable: `its relationshipType.alias ${JSON.stringify(rt.alias)} isn't a plain name of up to 64 capitals, digits and underscores, so it can't be written into a statement` };
-  return { address, slug, type: { slug, alias: rt.alias, category: rt.category === undefined ? null : rt.category, json: j.value } };
+  if (!slug || !TYPE.test(slug)) return { address, author, slug, unreadable: `its relationshipType.slug ${JSON.stringify(rt.slug)} isn't a plain name of up to 64 capitals, digits and underscores` };
+  if (typeof rt.alias !== 'string' || !TYPE.test(rt.alias)) return { address, author, slug, unreadable: `its relationshipType.alias ${JSON.stringify(rt.alias)} isn't a plain name of up to 64 capitals, digits and underscores, so it can't be written into a statement` };
+  return { address, author, slug, type: { slug, alias: rt.alias, category: rt.category === undefined ? null : rt.category, json: j.value } };
 }
 
 /**
@@ -191,10 +208,11 @@ async function load(read, at, gen) {
     });
   }
   const { installedGraphAddress } = require('../operations/catalog/lifecycle/_seed');
-  const handle = `${KERNEL.headerKind}:${ta}:relationship-type`;
+  const handle = addressOf(ta, 'relationship-type');
   const listAddress = installedGraphAddress(ta);
-  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM)), { handle });
-  const listRows = await read(LIST, { uuid: listAddress });
+  const TAG = kernelAlias('HAS_TAG');
+  const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
+  const listRows = await read(LIST(TAG), { uuid: listAddress });
   const problems = [];
   const found = listOf(listRows[0] || null, listAddress);
   if (found.problem) problems.push(found.problem);
@@ -207,7 +225,9 @@ async function load(read, at, gen) {
     const a = typeof r.address === 'string' ? r.address : '';
     if (!byAddress.has(a) || (byAddress.get(a).json == null && r.json != null)) byAddress.set(a, r);
   }
-  const isFirmware = (e) => (listed ? listed.has(e.address) : !!e.slug && KERNEL_BY_SLUG.has(e.slug));
+  // With a list, the elements it names; with none, the assistant's own for a slug the kernel holds (review round 1,
+  // finding 1: any author's letter can join the concept through its z tag).
+  const isFirmware = (e) => (listed ? listed.has(e.address) : e.author === ta && !!e.slug && KERNEL_BY_SLUG.has(e.slug));
   const bySlug = new Map();
   for (const e of [...byAddress.values()].map(elementOf).sort((x, y) => (x.address < y.address ? -1 : x.address > y.address ? 1 : 0))) {
     if (!isFirmware(e)) continue;
@@ -221,11 +241,13 @@ async function load(read, at, gen) {
 
   const types = kernelTypes();
   for (const [slug, elements] of bySlug) {
-    const used = elements[0];
-    if (elements.length > 1) {
-      problems.push({ code: 'duplicate-type', message: `Firmware has ${elements.length} relationship-type elements for ${slug}: ${elements.map((e) => e.address).join(', ')}. The one with the lowest address, ${used.address}, is used.` });
-    }
     const k = KERNEL_BY_SLUG.get(slug);
+    // With no list, one that says what the kernel says is used before a lower address (Decision 5).
+    const agrees = !listed && k ? elements.find((e) => e.type.alias === k.alias && e.type.category === k.category) : null;
+    const used = agrees || elements[0];
+    if (elements.length > 1) {
+      problems.push({ code: 'duplicate-type', message: `Firmware has ${elements.length} relationship-type elements for ${slug}: ${elements.map((e) => e.address).join(', ')}. ${agrees ? `${used.address}, which says what the kernel table says,` : `The one with the lowest address, ${used.address},`} is used.` });
+    }
     if (k && (k.alias !== used.type.alias || k.category !== used.type.category)) {
       const parts = [];
       if (k.alias !== used.type.alias) parts.push(`alias ${used.type.alias} where the kernel table has ${k.alias}`);
@@ -240,10 +262,18 @@ async function load(read, at, gen) {
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
 
+/** Whether the snapshot answers for time t: loaded since the last invalidate(), not over MAX_AGE_MS before t, nor after it. */
+const fresh = (t) => !!snapshot && snapshot.generation === generation && t >= snapshot.at && t - snapshot.at <= MAX_AGE_MS;
+
 async function ensure(read, { now } = {}) {
   const t = nowOf(now);
-  if (snapshot && snapshot.generation === generation && t - snapshot.at <= MAX_AGE_MS) return;
-  if (loading) return loading;
+  if (fresh(t)) return;
+  if (loading) {
+    await loading;
+    // invalidate() was called while that load ran, so what it read may be older than the change: load again.
+    if (snapshot && snapshot.generation !== generation) return ensure(read, { now: t });
+    return;
+  }
   const gen = generation;
   loading = (async () => {
     try {
@@ -280,9 +310,9 @@ function conceptAddress(slug) {
   if (typeof slug !== 'string' || !slug) return null;
   const ta = assistant();
   if (!ta) return null;
-  const address = `${KERNEL.headerKind}:${ta}:${slug}`;
+  const address = addressOf(ta, slug);
   if (KERNEL.slugs.includes(slug)) return address;
-  return current().list.nodes.includes(address) ? address : null;
+  return current().listed.has(address) ? address : null;
 }
 
 function installed() {
