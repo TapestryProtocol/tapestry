@@ -141,4 +141,30 @@ On a `run.json` that `up` wrote, `down` stops a pid only by its command line, re
 
 ## The live run
 
-Not done by this reviewer. The coordinating session runs the test plan's Part 2 on real containers and appends its record here. Three checks would be worth adding to it while the instance is up: `grep` for the Neo4j password and the session secret across `logs/`, `run.json`, the terminal's scrollback and `ps -ww -o command=` for the server and both `docker run` calls; an interrupt sent to `up` during the wait for Neo4j, then `docker ps -a` with the label filter; and `docker volume ls` before `up` and after `down`.
+Run by the coordinating session, by hand, as the test plan's Part 2.
+
+Machine: a Mac (Apple silicon, Docker Desktop), node 24.22.3, from a fresh clone of the branch at 437ed9de6 with `npm ci` alone. `--name a1061`, a run folder given by `--run-dir` under a temp folder. `docker ps -a` and `docker volume ls` were saved before L1 and compared after L19.
+
+| Step | Outcome |
+|---|---|
+| L1 | Pass. `up --admin <npub>` exit 0 in 11 s, one JSON line. Neither the Neo4j password nor the session secret appears in its stdout or stderr. |
+| L2 | Pass. Two labelled containers; `docker port`: `7687/tcp -> 127.0.0.1:17687`, `6379/tcp -> 127.0.0.1:16379`; 7474 not published. |
+| L3 | Pass. One listener, `127.0.0.1:17778`; a call to the machine's LAN address on that port is refused. `logs/server.log` holds "Listening on 127.0.0.1 (CONTROL_PANEL_HOST)." and "Local trust is off (TAPESTRY_LOCAL_TRUST=off): every request is judged by its sign-in." The server's command line is node, the checkout's `bin/control-panel.js` and `--run-id=<id>`; no process's command line holds the password. |
+| L4 | Pass. `GET /api/tapestry/operations` with no cookie: 401. |
+| L5 | Pass. `tapestry use http://127.0.0.1:17778`, `tapestry whoami`: role `admin`, the key's pubkey. No proxy. |
+| L6 | Pass. `lifecycle status` answers: firmware 1.0.0 carried, none installed (41 missing); `tapestry-keys` can run. |
+| L7 | Pass. `lifecycle migrate --migration tapestry-keys`: done, `backup: null`, rule `tapestry_key` added. |
+| L8 | Pass. `lifecycle seed-firmware`: 460 nodes and 936 relationships added, rules check 0 findings over 438 judged, the change entry names the admin's key, "Nothing was signed or sent to any relay." Status after: installed `all`, 41 of 41, installed by seed-firmware at 1.0.0; 3245 nodes, every one with a tapestryKey (2777 of them are the firmware events' tags). |
+| L9 | Pass. In the container: 9 constraints (the 8 of AC7 and `tapestry_key`), the 18 indexes, `apoc.version()` 5.26.35. The container's log: "Installing Plugin 'apoc' from /var/lib/neo4j/labs/apoc-*-core.jar": no download. |
+| L10 | Not passed, for a reason outside this story: `GET /api/status/neo4j-constraints` runs `cypher-shell` on the server's machine, which a run from a checkout does not have, so it answers `status: "not set up"`. L9 checks the same constraints in Neo4j itself. The doc should list this route among what a run from a checkout doesn't run. |
+| L11 | Pass. At rest: the listener and five connections, all `127.0.0.1` (one to Redis, four to Neo4j). |
+| L12 | Pass. The server's open files are under the run folder and the clone. Nothing newer than the marker in `/etc`; `~/.tapestry`, `~/.brainstorm`, `/var/lib/brainstorm`, `/var/log/brainstorm` and `/usr/local/lib/node_modules/brainstorm` absent. In the temp folder only `scarf-js-history-*.log` (written by `npm ci`) and macOS's own `.LINKS`. The clone is as `npm ci` left it. |
+| L13 | Pass. `TAPESTRY_LOCAL_TRUST=false` with the run's settings: exit 1, the one line naming the setting; nothing on the port. |
+| L14 | Pass. A second run (`--name a1061-two`, three other ports) came up in 12 s; both answered 401; its `down` removed its two containers and folder and left the first whole. |
+| L15 | Pass. `up` again on the first run's folder: refused, exit 1, nothing changed. |
+| L16 | Pass. `down` exit 0: the server stopped, both containers and their volumes removed, the folder gone, the three ports free, no labelled container, no volume beyond the ones there at the start. |
+| L17 | Pass. `down` again: "found nothing to take down", exit 1. |
+| L18 | Pass. With a listener on 17778: refused before any container, naming the port and `--port`; no run folder made. |
+| L19 | Pass, with one flaw. `docker kill` on Neo4j during the wait: `up` exit 1, both containers removed, the folder kept with its logs; `down` removed it. The failure line points to `docker logs tapestry-checkout-a1061-neo4j`, which `up` then removes, so that log is lost. |
+
+After L19, `docker ps -a` showed the same names, images and states as before L1, and no volume was added or removed. `~/.tapestry` does not exist.
