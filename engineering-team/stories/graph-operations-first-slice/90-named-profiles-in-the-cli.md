@@ -1,6 +1,6 @@
 # Story 90: Named profiles in the external CLI
 
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-12-10
 **Type:** Feature
 
