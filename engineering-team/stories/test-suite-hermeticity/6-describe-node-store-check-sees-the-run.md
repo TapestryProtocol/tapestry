@@ -69,6 +69,6 @@ None in the concept graph: this is test infrastructure. The operation under test
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
-- Test plan: (filled in after Test Design phase)
+- Test plan: `engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md`
 - Review: (filled in after Review phase)
 - Ledger: `ledger/2026-12-09-describe-node-home-lmdb-absence-check.md`

@@ -1,0 +1,111 @@
+# Test Plan: Story 6 — describe-node's store check looks at the run, not at the developer's home folder
+
+**Story:** `engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md`
+**ADR:** `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
+**Date:** 2026-12-09
+
+This story's deliverable is a test change, so the ADR template's carve-out applies. This phase writes the guard suite,
+`test/operations/graph/describe-node-store-check.test.js`. Phase 4 adds `strayStores` to
+`test/helpers/graphOpsSuite.js` and changes DN13 and DN18 in `test/operations/graph/describe-node.test.js`. Phase 4 doesn't
+touch the guard suite.
+
+## Coverage map
+
+| Criterion | Test | File | Level |
+|---|---|---|---|
+| AC2 — the check catches a store the run makes | SC1: `strayStores` names `.tapestry/lmdb`, `tapestry-lmdb`, a deeper folder and a nested `lmdb`, sorted, and not the run's own `lmdb` | `test/operations/graph/describe-node-store-check.test.js` | unit (fabricated folders) |
+| AC1 — the check opens nothing | SC1: every file under the folder keeps its name, size and modification time across `strayStores` | same | unit |
+| AC1, AC3 — no false red | SC1: a folder holding only the run's own `lmdb`, beside its other files, gives `[]` | same | unit |
+| AC2 | SC2: a child started with `childEnv(dir)` has `os.homedir() === dir`. Of the two real LMDB stores it opens, `strayStores(dir)` names the one at its home folder's `.tapestry/lmdb`, and not the one it was given | same | integration (a child process, real `lmdb`) |
+| AC1, AC2 — DN13 and DN18 use it | SC3: DN13's and DN18's bodies each call `strayStores(`, and describe-node's suite has no `homedir` and no `process.env.HOME` | same | unit (source scan) |
+| AC2, end to end | E1: describe-node's suite with each run opening a real store at its home folder's `.tapestry/lmdb` | describe-node's suite | manual, recorded in the story's Evidence |
+| AC1, end to end | E2: describe-node's suite with a home folder that already holds a real store | same | manual, recorded |
+| AC3, end to end | E3: describe-node's suite with a clean home folder, as on CI | same | manual, recorded |
+| AC4 — only the check changes | The Reviewer reads the diff of `describe-node.test.js`: only DN13's and DN18's home-folder lines are replaced, plus the `file` DN13 reads from `mainRun()`. Then the suite runs 18 of 18 under E2 and E3 | — | review |
+| AC5 — the record is closed | The Reviewer reads ledger row `2026-12-09-describe-node-home-lmdb-absence-check` | — | review |
+
+## Edge cases
+
+- [x] **A store named `lmdb` that isn't the run's own.** Only `<dir>/lmdb` is the run's. `nested/lmdb` is a stray (SC1).
+- [x] **A folder with no `data.mdb`.** `empty/.tapestry/lmdb` with nothing in it is not a store, and neither is a file named `lmdb-notes` (SC1).
+- [x] **A link out of the run's folder.** A link to a store outside, and a link to a folder holding one, are not followed (SC1).
+- [x] **A folder that isn't there.** `strayStores` throws, and the error names the folder (SC1). A check over a missing folder would prove nothing.
+- [x] **A vacuous source scan.** SC3 first checks that it found DN13's and DN18's bodies, by a line each holds of its own.
+- [x] **The suite's own process stays clean.** SC2 makes its real stores in a child, so the guard's process loads no `lmdb` module. E1's preload acts only in a process whose `TAPESTRY_LMDB_PATH` is set, which only `childEnv` sets.
+- [ ] **Runs the ADR leaves out.** CAPS's child, DN15's docs child and the seed's runs aren't checked (ADR 0004, Consequences). E1 opens a store in each of them too, so E1 shows them; they aren't asserted.
+
+## Test infrastructure
+
+- Test framework: the repo's own suite runner (`S.makeSuite`). The guard suite is found by `test/helpers/discoverSuites.js` under `test/operations/`, so it needs no registry line.
+- Concept Graph API: not used. Every suite here is stack-free.
+- Firmware state: none.
+- Fixtures: SC1's folders are fabricated with empty `data.mdb` and `lock.mdb` files. SC2's and E1/E2's stores are real, made with the repo's `lmdb`.
+
+## How to run
+
+**Never the full `npm test` on the machine whose Docker stack is a live instance.** Run the chosen suites through a safe wrapper. It puts `curl` and `docker` stubs first on `PATH`, gives a dead-conf `BRAINSTORM_CONF_PATH` and dead endpoints, and unsets `TAPESTRY_CONTAINER`. `safe-run` below is that wrapper running `node` in the worktree.
+
+```
+safe-run test/operations/graph/describe-node-store-check.test.js
+safe-run test/operations/graph/describe-node.test.js
+```
+
+**The end-to-end runs, E1–E3.** Each runs describe-node's suite through the safe wrapper, with `HOME` set to a fresh temporary folder, never the developer's, and `TAPESTRY_LMDB_PATH` unset in the suite's own process. The scripts are in the worktree's git-ignored `tmp/dn-store-check/`, and are copied to the main checkout's `tmp/` at the end:
+- `run-e.sh E1|E2|E3 <label>`;
+- `e1-preload.js`: given as `NODE_OPTIONS=--require …`. In a process whose `TAPESTRY_LMDB_PATH` is set, it opens a real store at `os.homedir()/.tapestry/lmdb`, writes one entry and closes it.
+- `make-store.js`: E2's store, `<home>/.tapestry/lmdb` with one entry.
+- `snapshot.js`: E2's before-and-after names, sizes and modification times, read with `lstat` only.
+
+| Run | Unfixed (expected, and seen at Phase 3) | Fixed (expected) |
+|---|---|---|
+| E1 | 18 of 18: the check misses five stores | DN13 and DN18 fail, each naming `.tapestry/lmdb`; the other 16 pass |
+| E2 | DN13 and DN18 fail; the store is unchanged | 18 of 18; the store is unchanged |
+| E3 | 18 of 18 | 18 of 18 |
+
+**On this machine, with the real home folder.** In Phase 4 and Phase 5, the suite also runs with the developer's own home folder. It should pass 18 of 18. The real `~/.tapestry/lmdb` is compared before and after with `snapshot.js` only, which reads with `lstat`. Nothing opens, moves or writes it.
+
+## Verification
+
+Confirmed on 2026-12-09 at commit `c16fed873` (the ADR), with the guard suite uncommitted.
+
+**The guard suite, against the unfixed code:** all three fail, each for its own reason.
+
+```
+=== operations: describe-node store check (test-suite-hermeticity #6) ===
+  FAIL  SC1 [AC1, AC2, Decision 1]: strayStores names every folder under a run's folder that holds a store, but the run's own lmdb; it reads names only, follows no link, and throws for a folder that isn't there
+        test/helpers/graphOpsSuite.js exports strayStores(dir) (ADR test-suite-hermeticity/0004 Decision 1); it has none
+  FAIL  SC2 [AC2, Decision 3]: a run's home folder is its own folder, so a store the run opens at its home folder's old default place is named, and the store it was given is not
+        test/helpers/graphOpsSuite.js exports strayStores(dir) (ADR test-suite-hermeticity/0004 Decision 1); it has none
+  FAIL  SC3 [AC1, AC2, Decision 2]: DN13 and DN18 each call strayStores, and describe-node's suite reads nothing from its own process's home folder
+        DN13 checks the folder of the run it makes with strayStores (ADR test-suite-hermeticity/0004 Decision 2); its body has no strayStores call
+
+operations: describe-node store check (test-suite-hermeticity #6): 0 passed, 3 failed, 0 skipped
+```
+
+**The guard can pass.** This check used a throwaway reference `strayStores`, injected from outside the repo with `NODE_OPTIONS=--require`, never committed.
+- **SC1 and SC2** passed against it.
+- **SC3's logic** was run over a scratch copy of describe-node's suite:
+  - unchanged, it finds both bodies, no `strayStores` call, and the home-folder reads at lines 443 and 529;
+  - with those two lines replaced by a `strayStores` assertion, it finds both calls and no home-folder read.
+
+**E1 and E2, against the unfixed suite** (each with a fresh temporary home folder):
+
+```
+== E1 unfixed  commit=c16fed873
+operations: graph describe-node: 18 passed, 0 failed, 0 skipped
+stores the preload opened: 5
+  (in the seed's folder and the main, caps, docs and longref runs' folders, each at .tapestry/lmdb)
+
+== E2 unfixed  commit=c16fed873
+  FAIL  DN18 [AC3, review finding 1]: … no store is opened outside the run's folder
+  FAIL  DN13 [AC6, Decision 9]: … no store is opened outside the run's own folder
+operations: graph describe-node: 16 passed, 2 failed, 0 skipped
+store unchanged: yes
+```
+
+So today the check misses a store each run opens (E1), and fails on a store that was already there (E2).
+
+## Deviations from the ADR
+
+- **The real store moved from SC1 to SC2.** ADR Decision 3 put "one store made by a real `lmdb` `open()`, in a child process" in SC1, and kept SC2 to `childEnv`'s contract. SC2 now makes both of its real stores in one child: the one it was given, and the one at its home folder. That ties the contract and the helper together in one case, so SC2 fails before Phase 4 too, as the ADR says it should. SC1 stays with fabricated folders, which are fast.
+- **SC1 adds three cases the ADR implies but doesn't list:** a nested `lmdb`, a folder with no `data.mdb`, and the error naming the missing folder.
