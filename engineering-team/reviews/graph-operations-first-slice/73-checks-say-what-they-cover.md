@@ -205,3 +205,67 @@ The eight findings are all small. Findings 1 to 7 are sentences that say a littl
 
 - [ ] Findings 2, 3, 6 and 7 are a few words each in files the story already edits, and are worth the same round. Findings 1, 4 and 5 change a sentence an agent reads first, so they should be ruled on before the merge. Finding 8 can go in the same round or be filed.
 - [ ] Left 1 belongs to the sweep the story's Out of scope names.
+
+## Fixes, by the builder
+
+Findings 1 to 8 are fixed, in `3aad9c5e1` (the tightened tests, failing) and `92b75142b` (the fixes). Left 1 to 6 stand as the review wrote them.
+
+1. **Derive callers.** The story's Background now names the derive engine's other callers: the owner-only routes `POST /api/tapestry-key/derive/:key` and `POST /api/tapestry-key/derive-all/:label`, and the old client publish route's brain write. It says no operation of the catalog runs the engine but `lifecycle seed-firmware`, and that an agent with only the CLI reaches none of those other callers. `_schemas.js`'s text for a node with no tapestryJson now reads: "the derive step builds it, and no operation of the catalog runs that step but lifecycle seed-firmware, on the firmware nodes it writes". The waiting note keeps "no graph operation runs that step yet". Held by SC10.
+2. **check-brain's scope.** The first paragraph says "the whole graph, a concept or one node". "What it leaves out" says the firmware rules "don't run (`cannot-run` in `notRun`, when asked for)" with a node's or a concept's `scope`. The summary is unchanged. Held by HM9. HM7 and CB15 still pass.
+3. **The catalog's row.** The `list-misfits` row now ends "can lag the graph, since no graph operation rebuilds it", as the help does, with no board id. LM21 reads the row for a board id, "cache rebuild" and "still to come", and for the sentence on `element-fits-schema`.
+4. **The skill.** The sentence now reads "Start with the checks in the rules group: each one's help says what it covers, what it leaves out, and which other check covers that." It still shows no command and names no operation. HM14 holds the new words and fails on any operation of the catalog: by its command, by a hyphenated name, or by a single-word name of the rules group other than check. The sentence uses "check" as a plain noun. SK3 passes unchanged.
+5. **R0 and R1 in rules check.** After "among them", `rules check`'s paragraph adds "and its R0 and R1 judge what tapestry-key-unique and node-has-a-concept say". HM9 asks for the clause, checks that rules check never runs the two rulebook rules and that R0 and R1 are built in check-brain's list, and still fails on any other rule named there that check-brain doesn't run.
+6. **The no-scan gloss.** `rules check`'s description glosses `no-scan` as "its rule file declares no scan". `_rules.js`'s shared `NOT_RUN` gloss had the same "can't run it yet" in `rules check`'s result schema, so it changed to the same words. HM12 fails on "can't run it yet" in any text of `rules check`, and asks the description for the new gloss.
+7. **Repeated and unglossed words.** `graph list-misfits`'s first paragraph drops "Only this concept is judged, not the element's other concepts."; "What it leaves out" says it. `rules check-brain`'s first paragraph says "some of firmware's own supersets aren't instances of the superset concept (σ)". CB15 and LM21 pass.
+8. **The tightened assertions.** They kill 15 of the review's 19 survivors (table below). The other four are B13, L12 and S11, which stand as Left 2 and Left 5, and D01, which LM21 now kills.
+   - HM11 matches the one sentence.
+   - HM9 matches "with a node's or a concept's `scope`", "(`cannot-run` in `notRun`, when asked for)" and "in `notRun` on every call". It also holds `rules check`'s sentence on `graph list-misfits` to one concept's elements, and asks `graph list-misfits`'s paragraph for "has no scan for it" and "isn't among".
+   - HM10 adds "whatever the graph holds".
+   - The `saysNothingToDo` helper in the three write suites adds "the rest of the JSON fits" and "only its graphContext stays unjudged".
+   - SC10 matches "on the firmware nodes it writes".
+   - HM12 asks `NOT_CHECKABLE.when` for `rules check-brain` and reads the skill's paragraph.
+   - HM14 is as in finding 4.
+
+| Id | Mutation | Killed by |
+|---|---|---|
+| M01 | `check`: the R0 and R1 clause out | HM9 |
+| C16 | `check`: `graph list-misfits` said to judge the whole graph | HM9 |
+| C15 | `check`: "whatever the graph holds" out | HM10 |
+| M04 | `check`: `no-scan` glossed "the check can't run it yet" again | HM12 |
+| B19 | `check-brain`: "already breaks R4" in paragraph one, with R5 still named after it | HM11 |
+| B20 | `check-brain`: "before any write of yours" out | HM11 |
+| B26 | `check-brain`: "breaks nothing, but maybe R5 after a write of yours" | HM11 |
+| B24 | `check-brain`: "or a concept's" out of the scope clause | HM9 |
+| B17 | `check-brain`: `cannot-run` to `not-asked` | HM9 |
+| B25 | `check-brain`: "so they are in `notRun` on every call" out | HM9 |
+| L08 | `list-misfits`: "`rules check` has a scan for it" | HM9 |
+| L10 | `list-misfits`: "it is among `rules check-brain`'s rules" | HM9 |
+| R05 | `_rules.js`: `rules check-brain` out of `not-checkable`'s `when` | HM12 |
+| K09 | skill: a board id in the sentence | HM12 |
+| K07 | skill: list-misfits named in words | HM14 |
+| M16 | skill: the round-one sentence back | HM14 |
+| S04 | `_schemas.js`: "the rest of the JSON fits … runs that step" out | CS3 |
+| S07 | `_schemas.js`: `lifecycle seed-firmware` said to run the step on every node | SC10 |
+| D01 | catalog: "until cache rebuild" and a board id back in the `list-misfits` row | LM21 |
+
+Each mutation ran alone against one suite, `help-matches-answers` unless the row names another. Each file was restored with `git checkout` after its run, and `git status` was clean afterwards.
+
+After the fixes, each of these suites ran alone with 0 failed and 0 skipped:
+
+| Suite | Passed |
+|---|---|
+| `help-matches-answers` | 14 |
+| `rules/check` | 11 |
+| `rules/check-not-run` | 8 |
+| `rules/repair` | 16 |
+| `rules/check-brain` | 66 |
+| `graph/list-misfits` | 25 |
+| `graph/element-schemas` | 14 |
+| `graph/create-set` | 35 |
+| `graph/create-element` | 41 |
+| `graph/add-to-concept` | 60 |
+| `graph/update-node` | 46 |
+| `word-elements-fit-the-installed-word-schema` | 9 |
+| `test/external-cli.test.js` | 53 |
+
+`~/.tapestry/lmdb` doesn't exist after any run. `scripts/harness-lint.sh` finds one violation, L1: this review's PASS is final while the story is `In progress`. It came with the review's commit, not with the fixes. Whoever moves the story on sets its status.
