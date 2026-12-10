@@ -1,6 +1,6 @@
 'use strict';
 /**
- * An admin agent builds a small graph in one call through the external CLI — run by test/operations.test.js.
+ * An admin agent builds a small graph in one call through the external CLI; run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/79-graph-batch.md (AC13)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0079-graph-batch.md (Decisions 3, 5, 6, 9 and 12)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/79-graph-batch.test-plan.md (XB1, XB2)
@@ -124,13 +124,15 @@ test('XB1: the agent builds three elements and two links in one call, two ways; 
   const home = tmp('batch-agent-home-');
   const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
 
-  const steps = [
-    { op: 'create-element', as: 'ann', inputs: { concept: k.pet, name: 'Ann', fields: { description: 'a person with dogs' } } },
-    { op: 'create-element', as: 'pip', inputs: { concept: k.beagle, name: 'Pip', fields: { description: 'a beagle' } } },
-    { op: 'create-element', as: 'bo', inputs: { concept: k.beagle, name: 'Bo', fields: { description: 'another beagle' } } },
+  // Each seeded graph has keys of its own, so each gets the list over its own keys.
+  const stepsOver = (keys) => [
+    { op: 'create-element', as: 'ann', inputs: { concept: keys.pet, name: 'Ann', fields: { description: 'a person with dogs' } } },
+    { op: 'create-element', as: 'pip', inputs: { concept: keys.beagle, name: 'Pip', fields: { description: 'a beagle' } } },
+    { op: 'create-element', as: 'bo', inputs: { concept: keys.beagle, name: 'Bo', fields: { description: 'another beagle' } } },
     { op: 'add-relationship', inputs: { from: { ref: 'ann' }, to: { ref: 'pip' }, type: 'OWNS' } },
     { op: 'add-relationship', inputs: { from: { ref: 'ann' }, to: { ref: 'bo' }, type: 'OWNS' } },
   ];
+  const steps = stepsOver(k);
   fs.writeFileSync(path.join(home, 'steps.json'), JSON.stringify(steps, null, 2));
   const made = await shell('$TAPESTRY_CLI graph batch --steps "$(cat steps.json)"', env, home);
   needDecl(made);
@@ -147,7 +149,7 @@ test('XB1: the agent builds three elements and two links in one call, two ways; 
   assert(rels.code === 0 && r && r.data.relationships.length === 2, `list-relationships on Ann shows her two links; ${said(rels)}`);
   assert(show(JSON.stringify(r.data.relationships)).includes(m.data.labels.pip) && show(JSON.stringify(r.data.relationships)).includes(m.data.labels.bo), `the links run to Pip and Bo; got ${show(ends)}`);
 
-  const each = await cli(['graph', 'batch', ...steps.flatMap((s) => ['--steps', JSON.stringify(s)])], { ...env, TAPESTRY_INSTANCE: fresh.url }, home);
+  const each = await cli(['graph', 'batch', ...stepsOver(g2.k).flatMap((s) => ['--steps', JSON.stringify(s)])], { ...env, TAPESTRY_INSTANCE: fresh.url }, home);
   assert(each.code === 0, `one --steps for each step must succeed on the fresh graph; ${said(each)}`);
   const e = json(each.stdout);
   assert(e && e.success && show(e.data.steps.map((s) => [s.index, s.op, s.as, s.data.outcome])) === show(m.data.steps.map((s) => [s.index, s.op, s.as, s.data.outcome])) && show(e.data.counts) === show(m.data.counts) && show(Object.keys(e.data.labels).sort()) === show(Object.keys(m.data.labels).sort()),

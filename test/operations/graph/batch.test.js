@@ -1,6 +1,6 @@
 'use strict';
 /**
- * graph batch — its own suite, found and run by test/operations.test.js.
+ * graph batch: its own suite, found and run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/79-graph-batch.md (AC1–AC12, AC14)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0079-graph-batch.md (Decisions 1–12, Implementation
  *          notes, Amendments)

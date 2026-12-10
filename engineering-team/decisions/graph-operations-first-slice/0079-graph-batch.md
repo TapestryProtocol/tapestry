@@ -265,3 +265,19 @@ A `steps.json`:
 - **`docs/GRAPH_OPERATIONS_CATALOG.md`:** the row is added with this ADR, as New. The build sets its Today column to Built with the route.
 - **The builder measures,** on a throwaway Neo4j 5.26 with firmware installed and no hosted instance: 500 `create-element` steps in one batch and as 500 single calls; 250 elements with 250 links between them; and a batch of 500 elements of 10,000 characters each. Each with its time and the transaction's peak memory, written into a Measured section here.
 - **Tests:** `test/operations/graph/batch.test.js` and `test/operations/graph/batch-agent-through-cli.test.js`, as the test plan lists them. `test/helpers/graphFake.js` already keeps a transaction's writes only when its work resolves.
+
+## Amendment 1 (2026-12-10, at Implementation): the input's own schema refuses a typed entry that is neither object nor text
+
+Decision 1 declares `steps` as a list of at least one entry, each an object or text, and Decision 4 gives `bad-steps` to "an entry that is neither". The operation's input check runs before `apply`, so a typed entry such as `5`, or a typed empty list, never reaches `bad-steps`. The input check refuses it as `invalid-input` naming `steps` (400). That is the smallest sound answer: keeping the schema keeps /docs and the list true about what `steps` takes.
+
+- `bad-steps` covers what the schema can't see: text that isn't JSON, text that reads as anything but a step or a list of steps (`"5"`), text holding an empty list (`"[]"`), a stray key and `inputs` that aren't an object.
+- GB21 expects `invalid-input` for a typed `5` and a typed `[]`, and `bad-steps` for the rest.
+- `bad-steps` carries `step` when it is about one entry it can point to (no object, a stray key, `inputs` of the wrong shape), and none for text that doesn't parse or an empty list.
+
+## Amendment 2 (2026-12-10, at Implementation): `step.op` and `step.as` may be null
+
+Decision 6 gives `step` as `{ index, op, as }` and says `as` is null for a step with no label. It is silent on `op` when the step gave none. `step-not-allowed` is the refusal for a missing `op` or one that isn't text, so `step.op` is null there; `step.as` is null whenever `as` is missing or isn't text (a `bad-label` for `as: 5` says null). An explicit `as: null` means no label. `refusal.js` keeps `step` only of this shape: a whole `index` from 0, and `op` and `as` each text or null.
+
+## Amendment 3 (2026-12-10, at Implementation): XB2 and GB36 read this story's commits, not a diff
+
+The test plan's XB2 and GB36 check that the build leaves `clients/cli` and the single writes' suites (`write-path`, `create-element`, `add-relationship`) as they were. A plain diff against the branch's base would fail once other work on those paths lands on the branch, which another branch changing `clients/cli` makes likely. The tests list the commits after the branch's base that touch those paths, `git log --format=%s <base>..HEAD -- <paths>`, and fail on any whose subject starts with `story 79`. They need the full history, which CI fetches.

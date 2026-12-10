@@ -1,6 +1,6 @@
 # Story 79: `graph batch` runs a list of element and relationship writes in one transaction
 
-**Status:** Draft
+**Status:** In Progress
 **Created:** 2026-12-10
 **Type:** Feature
 
