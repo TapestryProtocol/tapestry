@@ -47,10 +47,11 @@
  * fails with "ui/src/pages/explorer/ExplorerPage.jsx does not exist". No test can pass by accident: each one reads a
  * state only the page draws.
  *
- * ADDED AT REVIEW ROUND 1 (ADR Amendment 2): P36, P37 and P20's check that an empty graph sends no counts read pin
- * behaviour the build already has, so they PASS on arrival. Each fails when a scratch edit takes out what it guards:
- * X84 in the name cell, the merge by tapestryKey, the bar while the counts read is pending, the counts a later
- * page's failure keeps, or the names read's check for an empty answer before it starts the counts read.
+ * ADDED AT REVIEW ROUNDS 1 AND 2 (ADR Amendment 2): P36, P37 and P20's check that an empty graph sends no counts read
+ * pin behavior the build already has, so they PASS on arrival. Each fails when a scratch edit takes out what it
+ * guards: X84 in the name cell, the merge by tapestryKey, the bar while the counts read is pending, the counts a later
+ * page's failure keeps, the counts "Try again" keeps while it reads (round 2), or the names read's check for an empty
+ * answer before it starts the counts read.
  */
 
 const fs = require('fs');
@@ -2024,15 +2025,19 @@ test('P36: a concept with no name shows "no name of its own" (X84) alone in its 
 test('P37: a counts read that fails on a later page keeps the counts of the pages before it; the other rows hold a bar while that page is pending and read "Not counted" after, under the strip; "Try again" sends counts reads only, the rows with counts keep them meanwhile, and the rest fill (story Deviations: "A counts read that fails partway"; review round 1)', async () => {
   const [apple, dog, mammal, zebra] = ROWS4;
   const later = hold();
+  const againFirst = hold();
   const again = hold();
+  let firstCalls = 0;
   let laterCalls = 0;
-  // The first counts page answers apple and dog. The later page is held, then fails; asked again, it is held, then
-  // answers mammal and zebra. A "Try again" that starts from the first page, or from the later one, meets the same.
+  // The first counts page answers apple and dog at once. The later page is held, then fails. Asked again, each page is
+  // held: the first, so the test reads the rows before any page of "Try again" answers; then the later one, which
+  // answers mammal and zebra. A "Try again" that starts from the first page, or resumes at the later one, meets a held
+  // page either way.
   const p = await openPage({
     names: [namesAnswer(ROWS4)],
     counts: (call) => {
       const cursor = call.query.get('cursor') || '';
-      if (cursor === '') return countsAnswer([apple, dog], 'c-1', 4);
+      if (cursor === '') { firstCalls += 1; return firstCalls === 1 ? countsAnswer([apple, dog], 'c-1', 4) : againFirst; }
       if (cursor !== 'c-1') return status(400, { success: false, error: `unknown cursor ${cursor}`, code: 'invalid-cursor' });
       laterCalls += 1;
       return laterCalls === 1 ? later : again;
@@ -2059,8 +2064,10 @@ test('P37: a counts read that fails on a later page keeps the counts of the page
     await click(p, button, `"${w.X33}" on the strip`);
     tree = p.env.tree;
     want = [SHOWN.apple, SHOWN.dog, bars('mammal'), bars('zebra')];
-    assert(show(rowsWithBars(tree, w)) === show(want), `P37: while "${w.X33}" reads, apple and dog keep their counts and the others hold a bar again; want ${show(want)}, got ${show(rowsWithBars(tree, w))}`);
+    assert(firstCalls + laterCalls === 3, `P37: "${w.X33}" asks for one counts page, which the test holds; got ${firstCalls} first-page and ${laterCalls} later-page reads in all`);
+    assert(show(rowsWithBars(tree, w)) === show(want), `P37: while "${w.X33}" reads and no page of it has answered, apple and dog keep their counts and the others hold a bar again; want ${show(want)}, got ${show(rowsWithBars(tree, w))}`);
     assert(!panel(tree, 'alert', x43), 'P37: the strip leaves while the counts read again');
+    await release(p, againFirst, countsAnswer([apple, dog], 'c-1', 4));
     await release(p, again, countsAnswer([mammal, zebra], null, 4));
     tree = p.env.tree;
     want = ROWS4.map((r) => SHOWN[r.name]);

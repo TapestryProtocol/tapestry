@@ -114,7 +114,8 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | | A1: `AppearanceControl` with `showIcons` false in the `menu` and `card` forms draws no glyph and keeps the labels; with the default it draws them; the `compact` form keeps its glyphs | menu suite | component |
 | `aria-expanded` and Esc on every page | U2: the account button carries `aria-expanded` false when closed and true when open | menu suite | component |
 | | U3: Esc, pressed from the account button and from inside the open menu, closes the menu and puts focus back on the account button. The suite attaches refs in `onCommit`, before each render's effects, as React does | menu suite | component |
-| | U6 (added at review round 1, ADR Amendment 2): with the menu open and focus on an element outside it, Esc closes the menu, the account button's `aria-expanded` reads false, focus stays on that element, and nothing calls `focus()` | menu suite | component |
+| | U6 (added at review round 1, ADR Amendment 2): with the menu open and focus on a button the test renders beside the menu, Esc closes the menu, the account button's `aria-expanded` reads false, focus stays on that button, and nothing calls `focus()` | menu suite | component |
+| | U7 (added at review round 2, ADR Amendment 2): with the menu open and focus on the page body, where a press in WebKit leaves it, or on nothing, Esc closes the menu, the account button's `aria-expanded` reads false, and focus goes to the account button | menu suite | component |
 
 ### Refusal, signed in
 
@@ -178,7 +179,7 @@ Tests are named by an id and a short sentence. "Owner's page" means the gate hol
 | A count of nothing shows 0 | P14 (cont.) | page suite | component |
 | Counts that fail: "Not counted" under the strip X43 "the counts" with "Try again" | P18: a counts read that answers 500, or whose fetch rejects with a `TypeError`, fills every count cell with "Not counted" and shows "The Explorer could not read the counts." in a `role="alert"` strip with "Try again"; the strip stands before the table body's first row; the names stay; pressing it sends counts reads only (no names read, no role check), and the counts then show and the strip leaves | page suite | component |
 | | P19: a row the counts answer misses reads "Not counted" in its count cells, under the strip; the other rows show their counts | page suite | component |
-| | P37 (added at review round 1): the first counts page answers two rows and the later page is held: those two show their counts and the other rows hold a bar in each count cell, with no strip. The later page fails: the two keep their counts, the others read "Not counted", and the strip shows with "Try again". Pressing it sends counts reads only; while they read, the two keep their counts and the others hold a bar again, with no strip; then every row shows its counts and the strip leaves | page suite | component |
+| | P37 (added at review round 1): the first counts page answers two rows and the later page is held: those two show their counts and the other rows hold a bar in each count cell, with no strip. The later page fails: the two keep their counts, the others read "Not counted", and the strip shows with "Try again". Pressing it sends counts reads only. The test holds the retry's first page and its later page. While no page of the retry has answered, the two keep their counts and the others hold a bar again, with no strip; then every row shows its counts and the strip leaves (the hold on the retry's first page came at review round 2) | page suite | component |
 | Each failure in the page, no alert in the top bar | P28: in every state the tests reach, no `role="alert"` element and no alert stub stands outside the main area, and no "Show details" shows | page suite | component |
 | A graph with no concept: L16 | P20: an empty names answer shows "No concepts yet." and "The concepts of this graph will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them.", and sends no counts read (the last check added at review round 1) | page suite | component |
 | The page's structure in every state | P29: every state has exactly one main region and exactly one `h1`; the `h1` is "Whole graph" on the table, and the state's first line on X21, X212, X22, X26 and X29 | page suite | component |
@@ -292,7 +293,7 @@ The suite reads every string from the words file and retypes none.
 
 The menu suites render `BrainstormUserMenu`, `AppearanceControl` and `Header` through the harness with a fake `document` and `window`, a stubbed `fetch` that refuses any address it does not know, and stubs for `react-router-dom`, the contexts, `SetupAlert` and `TopBarAlert`.
 
-- **M1** to **M4**, **U1** to **U6**, **A1**, **H1** As in the coverage map. U6 came at review round 1.
+- **M1** to **M4**, **U1** to **U7**, **A1**, **H1** As in the coverage map. U6 came at review round 1, and U7 at review round 2.
 - The glyph rule is one definition shared with the page suite: a string holds a glyph when it matches `/[\p{So}\p{Extended_Pictographic}]/u`, or holds one of the Appearance glyphs read from `AppearanceControl.jsx`. U1 still asks each of today's entries for a pictograph.
 - The suite's fake document keeps one node per place in the tree, attaches refs in `onCommit` and runs a callback ref's cleanup on detach, as React 19 does.
 
@@ -395,17 +396,20 @@ Overall: 521 passed, 122 failed, 10 skipped across 31 suites
 
 Every failing test names the missing file, entry or line in its message. None fails on the harness: P0 passes, and the four suites that used the harness before pass unchanged.
 
-### Added at review round 1
+### Added at review rounds 1 and 2
 
-Review round 1 found five behaviours the build has and no test pins. The tests added for them pass on arrival, so each was checked by a scratch edit that takes out what it guards, run on 2026-12-09 through the gate engine with `curl` and `docker` stubbed. Each edit was undone and the file compared byte for byte.
+Review round 1 found five behaviors the build has and no test pins, and review round 2 found two more checks the round-1 tests left weak. Each new test passes on arrival, so the Tester checked each with a scratch edit that takes out what it guards. The Tester ran each edit on 2026-12-09 through the gate engine with `curl` and `docker` stubbed, against the suites the second column names, then undid it and compared the file byte for byte. Every edit failed its test.
 
 ```
-U6   Esc moves focus back to the button from anywhere        fails U6
-P36  the name cell renders row.name alone, with no X84        fails P36
-P36  mergeCounts merges by each row's place in the answer   fails P13, P14, P19, P36, P37
-P37  a row without counts reads X40 while the read is pending fails P15, P37
-P37  a failed counts page clears the counts already merged    fails P37
-P20  the names read starts the counts read for an empty graph fails P20
-LC5  the page statement sorts an empty name as a name         fails LC5, LC6, LC7, LC9, LC11, LC12, LC14, LC17
+Test  The scratch edit                                          Suites run       Failed
+U6    Esc moves focus back to the button from anywhere          menu, page       U6
+U7    Esc leaves focus on the page body or on nothing           menu, page       U7
+P36   the name cell renders row.name alone, with no X84         page, lib        P36
+P36   mergeCounts merges by each row's place in the answer      page, lib        C2, P13, P14, P19, P36, P37
+P37   a row without counts reads X40 while the read is pending  page, lib        P15, P37
+P37   a failed counts page clears the counts already merged     page, lib        P37
+P37   "Try again" clears the counts already merged              page, lib        P37
+P20   the names read starts the counts read for an empty graph  page, lib        P20
+LC5   the page statement sorts an empty name as a name          list-concepts,   LA1, LC5, LC6, LC7, LC9, LC11,
+                                                                agent-thru-cli   LC12, LC14, LC17
 ```
-

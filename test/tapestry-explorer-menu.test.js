@@ -24,8 +24,9 @@
  *
  *   M1..M4  the menu module: no imports, EXPLORER_PATH and the Explorer entry, destinationLinksFor, the module's header
  *           comment, and the three menus that render destinationLinksFor (unit and source; Decision 6)
- *   U1..U6  BrainstormUserMenu, rendered: today's default, aria-expanded, Esc, the Explorer's six props, the entry
- *           for the owner and admins, and Esc with focus outside the menu (component; Decisions 5 and 6, Amendment 2)
+ *   U1..U7  BrainstormUserMenu, rendered: today's default, aria-expanded, Esc, the Explorer's six props, the entry
+ *           for the owner and admins, Esc with focus outside the menu, and Esc with focus on the page body or on nothing
+ *           (component; Decisions 5 and 6, Amendment 2)
  *   A1      AppearanceControl's showIcons (component; Decision 5)
  *   H1      Header.jsx, the Tapestry menu: the entry for the owner and admins, and where it goes (component; Decision 6)
  *
@@ -39,8 +40,9 @@
  * first: the menu module keeps no imports, a guest sees today's four destinations and no Explorer entry, and the default
  * and compact AppearanceControl keep their glyphs.
  *
- * ADDED AT REVIEW ROUND 1 (ADR Amendment 2): U6 pins behaviour the build already has, so it PASSES on arrival. It fails
- * when the menu's Esc handler moves focus back from outside the menu, as a scratch edit that drops the condition shows.
+ * ADDED AT REVIEW ROUNDS 1 AND 2 (ADR Amendment 2): U6 and U7 pin behavior the build already has, so they PASS on
+ * arrival. U6 fails when the menu's Esc handler moves focus back from outside the menu, and U7 fails when it leaves
+ * focus on the page body or on nothing, as a scratch edit that takes out each branch of the condition shows.
  */
 
 const fs = require('fs');
@@ -601,7 +603,7 @@ function loadDefault(env, file) {
   assert(typeof d === 'function' || (d !== null && typeof d === 'object'), `${rel(file)} has no default export to render`);
   return d;
 }
-async function mountIt(file, props, seen, stage) {
+async function mountIt(file, props, seen, stage, wrap) {
   // Refs are attached in the harness's commit, before each render's effects, as React attaches them. An environment
   // mounted earlier on the same stage attaches nothing once a later one is bound.
   const env = jsxEnv({ stubs: (h) => stubMap(h, seen), onCommit: (tree) => { if (stage.dom.boundTo(env)) stage.dom.attach(tree); } });
@@ -609,7 +611,8 @@ async function mountIt(file, props, seen, stage) {
   env.stage = stage;
   stage.dom.bind(env);
   try {
-    await env.mount(env.h(Component, props));
+    const el = env.h(Component, props);
+    await env.mount(wrap ? wrap(env.h, el) : el);
   } catch (err) {
     throw new Error(`${rel(file)} threw while it rendered: ${firstLine(err)}`);
   }
@@ -989,24 +992,26 @@ test('U5: the open account menu shows "Explorer" right after "Tapestry Dashboard
 
 test('U6: Esc with focus outside the open account menu closes the menu and leaves focus where it is', async () => {
   await onStage({}, async (stage) => {
-    const env = await mountIt(USER_MENU, { user: userOf('owner', OWNER), login, logout }, newSeen(), stage);
-    // An element of the page outside the menu, such as "Try again" in a failure panel after a Tab past "Sign out": the
-    // menu closes only on a press outside it, so Tab leaves it open (ADR Amendment 2 item 1).
-    const outside = {
-      nodeType: 1, tagName: 'BUTTON', isConnected: true, textContent: 'Try again',
-      focus() { stage.doc.activeElement = outside; stage.doc.focusedOn = 'the element outside the menu'; },
-      blur() {}, contains: (o) => o === outside,
-    };
+    // A button of the page beside the menu, such as "Try again" in a failure panel, reached by a Tab past "Sign out":
+    // no handler closes the menu when focus leaves it, so Tab leaves it open (ADR Amendment 2 item 1).
+    const env = await mountIt(USER_MENU, { user: userOf('owner', OWNER), login, logout }, newSeen(), stage,
+      (h, menu) => h('div', null, menu, h('button', { type: 'button', className: 'u6-outside' }, 'Try again')));
+    const isOutside = (n) => !!n && n.type === 'button' && hasClass(n, 'u6-outside');
     const where = (el) => {
-      if (el === outside) return 'the element outside the menu';
       if (el === stage.doc.body) return 'the page';
+      if (!el) return 'nothing';
       const n = stage.dom.hostOf(el);
       if (!n) return 'an element no longer in the page';
+      if (isOutside(n)) return 'the button outside the menu';
       return isAccountButton(n) ? 'the account button' : `<${n.type}> ${show(norm(text(n)).slice(0, 40))}`;
     };
     stage.doc.activeElement = stage.doc.body;
     await openMenu(env, 'the menu, Esc with focus outside it');
-    stage.doc.activeElement = outside;
+    const outside = all(env.tree, isOutside)[0];
+    assert(outside, 'the test renders a button beside the menu');
+    stage.doc.activeElement = stage.dom.nodeOf(outside);
+    assert(stage.doc.activeElement && !stage.dom.nodeOf(all(env.tree, (n) => hasClass(n, 'bs-usermenu'))[0]).contains(stage.doc.activeElement),
+      'the button beside the menu stands outside the menu');
     stage.doc.focusedOn = undefined;
     const threw = await pressKey(env, 'Escape');
     assert(threw.length === 0, `Esc with focus outside the menu: a handler threw: ${threw.map(firstLine).join('; ')}`);
@@ -1014,10 +1019,43 @@ test('U6: Esc with focus outside the open account menu closes the menu and leave
     const btn = accountButtonOf(env.tree);
     assert(btn && ariaBool(btn.props['aria-expanded']) === false,
       `after Esc with focus outside the menu, the account button carries aria-expanded ${show(btn && btn.props['aria-expanded'])}; want false (ADR Decision 5; plan U6)`);
-    assert(stage.doc.activeElement === outside,
-      `after Esc with focus outside the menu, focus stays on that element; it moved to ${where(stage.doc.activeElement)} (ADR Amendment 2 item 1; plan U6)`);
+    assert(isOutside(stage.dom.hostOf(stage.doc.activeElement)),
+      `after Esc with focus outside the menu, focus stays on that button; it moved to ${where(stage.doc.activeElement)} (ADR Amendment 2 item 1; plan U6)`);
     assert(stage.doc.focusedOn === undefined,
-      `after Esc with focus outside the menu, nothing calls focus(); a focus() went to ${typeof stage.doc.focusedOn === 'string' ? stage.doc.focusedOn : where(stage.dom.nodeOf(stage.doc.focusedOn))} (ADR Amendment 2 item 1; plan U6)`);
+      `after Esc with focus outside the menu, nothing calls focus(); a focus() went to ${show(stage.doc.focusedOn && stage.doc.focusedOn.type)} (ADR Amendment 2 item 1; plan U6)`);
+    cleanRun(env, stage, 'the menu');
+  });
+});
+
+test('U7: Esc with focus on the page body, or on nothing, closes the open account menu and puts focus on the account button', async () => {
+  await onStage({}, async (stage) => {
+    const env = await mountIt(USER_MENU, { user: userOf('owner', OWNER), login, logout }, newSeen(), stage);
+    const where = (el) => {
+      if (el === stage.doc.body) return 'the page body';
+      if (!el) return 'nothing';
+      const n = stage.dom.hostOf(el);
+      if (!n) return 'an element no longer in the page';
+      return isAccountButton(n) ? 'the account button' : `<${n.type}> ${show(norm(text(n)).slice(0, 40))}`;
+    };
+    // A press of the account button in WebKit opens the menu and leaves focus on the page body (AppearanceControl.jsx
+    // says so of its own button); the harness's press never moves focus, as WebKit's does not.
+    for (const [from, focusOn] of [['the page body', stage.doc.body], ['nothing', null]]) {
+      stage.doc.activeElement = stage.doc.body;
+      await openMenu(env, `the menu, Esc with focus on ${from}`);
+      stage.doc.activeElement = focusOn;
+      stage.doc.focusedOn = undefined;
+      const threw = await pressKey(env, 'Escape');
+      assert(threw.length === 0, `Esc with focus on ${from}: a handler threw: ${threw.map(firstLine).join('; ')}`);
+      assert(!dropdownOf(env.tree), `Esc with focus on ${from} left the account menu open; want it closed (ADR Decision 5; plan U7)`);
+      const btn = accountButtonOf(env.tree);
+      assert(btn && ariaBool(btn.props['aria-expanded']) === false,
+        `after Esc with focus on ${from}, the account button carries aria-expanded ${show(btn && btn.props['aria-expanded'])}; want false (ADR Decision 5; plan U7)`);
+      assert(isAccountButton(stage.dom.hostOf(stage.doc.activeElement)),
+        `after Esc with focus on ${from}, focus goes to the account button; it stands on ${where(stage.doc.activeElement)} (ADR Amendment 2 item 1; plan U7)`);
+      const last = stage.doc.focusedOn;
+      assert(!last || isAccountButton(last),
+        `after Esc with focus on ${from}, the last focus() went to <${last && last.type}>; want the account button (ADR Amendment 2 item 1; plan U7)`);
+    }
     cleanRun(env, stage, 'the menu');
   });
 });
