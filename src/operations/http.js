@@ -106,6 +106,9 @@ function operationHandler(op) {
           return res.status(413).json({ success: false, error: `The body is ${declared} bytes; ${op.group} ${op.name} takes at most ${spec.maxBytes}.`, code: 'too-large' });
         }
         body = limitStream(req, spec.maxBytes, 'The body');
+        // A body nobody reads, or not yet (a graph operation loads the reader first), may still pass its limit: the
+        // stream then keeps its error for a reader, and the process doesn't stop on it.
+        body.on('error', () => {});
       } else if (op.method === 'POST' && mediaType(req.headers['content-type']) !== 'application/json') {
         const type = mediaType(req.headers['content-type']);
         return res.status(415).json({ success: false, error: `${op.group} ${op.name} takes a JSON body, sent with Content-Type: application/json, not ${type || 'no Content-Type'}. Send {} when it takes no inputs.`, code: 'wrong-content-type' });

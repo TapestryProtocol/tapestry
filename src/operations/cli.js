@@ -126,6 +126,8 @@ async function run(argv, out, err, opts, io = {}) {
       return 2;
     }
     body = limitStream(io.stdin, op.declaration.body.file.maxBytes, 'The file on standard input');
+    // As the route does: a file nobody reads may still pass its limit, and the command doesn't stop on it.
+    body.on('error', () => {});
   }
 
   const answer = await callOperation(op, flags.inputs, { via: 'cli', caller: LOCAL, body }, { source: 'cli' });
