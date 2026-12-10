@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { WORDS, FILLS, fill } from '@tapestry/explorerWords';
 import {
   NAMES, COUNTS, namesDone, cellState, sitsState, stripShows, countText, mergeCounts, mergePlacement, choiceOf, choiceCounts,
@@ -26,8 +26,9 @@ import NothingToShow from './NothingToShow';
  *
  * The view lives in the address (Decision 5): ExplorerTable draws it, and every change is written back with replace,
  * each part of the address outside the view kept. The router applies a write in a transition, so the address shows
- * it late: a write is weighed against the last one sent until the address shows that one. The first read follows the
- * address: the rows show once every read its view needs has ended.
+ * it late: a write is weighed against the last one sent until the address shows that one. The table's filter box
+ * takes the address's key, which is new for every navigation, so it can tell a late render from an address that
+ * moved. The first read follows the address: the rows show once every read its view needs has ended.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -81,6 +82,7 @@ export default function ConceptsTable({ onReadStatus }) {
   const [countsRun, setCountsRun] = useState(0);
   const [placementRun, setPlacementRun] = useState(0);
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   // Whether the rows have shown since the names were last read: until then the table follows the address's first read.
   const [opened, setOpened] = useState(false);
   // The caption's status region stands in the card from its first render and takes X85 a render later, so a screen
@@ -246,6 +248,7 @@ export default function ConceptsTable({ onReadStatus }) {
           ? <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.counts })} onTryAgain={tryStrip} />
           : null}
         wide
+        address={location.key}
       />
     );
   }

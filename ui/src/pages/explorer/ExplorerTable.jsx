@@ -31,6 +31,8 @@ import Parts from './Parts';
  *   strip        what stands between the filter row and the scroll box: the strip of a failed read, or nothing
  *   wide         true for a table whose columns need a full window: it keeps that width and scrolls sideways in its box
  *   measure      (node) => whether a clamped description overflows
+ *   address      the address's key, new for each navigation (the router's location.key). The filter box follows the
+ *                address when the key or the filter changes. Without it, the box follows each filter it has not seen
  */
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
@@ -167,25 +169,25 @@ function totalText(line, noun) {
 
 export default function ExplorerTable({
   rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
-  measure = overflows,
+  measure = overflows, address,
 }) {
   const filterId = useId();
   const filterInput = useRef(null);
   const scrollBox = useRef(null);
 
   // The filter box's own text. It takes the address's filter only when the address changes from outside.
-  const [box, setBox] = useState(() => openBox(view.filter));
-  const followed = boxFollows(box, view.filter);
+  const [box, setBox] = useState(() => openBox(view.filter, address));
+  const followed = boxFollows(box, view.filter, address);
   if (followed !== box) setBox(followed);
   const typing = box.text !== view.filter;
 
-  // While the sorted column reads, the rows stand in the order and on the page last shown. The total line names the
-  // rows the sort will show.
+  // While the sorted column reads, the rows stand in the order and on the page last shown, and `last` follows what is
+  // shown, so a filter typed and deleted meanwhile stays on page 1. The total line names the rows the sort will show.
   const column = spec.columns[view.sort];
   const waits = !!(column && column.waiting);
   const [last, setLast] = useState(view);
-  if (!waits && !sameView(last, view)) setLast(view);
   const shown = waits ? heldView(view, last) : view;
+  if (!sameView(last, shown)) setLast(shown);
   const target = arrange(rows, view, spec);
   const arranged = waits ? arrange(rows, shown, spec) : target;
   const line = totalLine(target, view);

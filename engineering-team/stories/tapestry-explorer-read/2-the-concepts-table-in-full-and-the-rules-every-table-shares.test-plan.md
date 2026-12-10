@@ -272,7 +272,7 @@ Review round 1 found two bugs that every suite passed, and asked for tests of ea
 | Non-blocking 11: the address keeps other parts | TL11; CT9 | as named | unit; page |
 | Non-blocking 11: focus after "Clear the filter" and after the last page's "Next" | CT15; CT6 | `test/tapestry-explorer-table.test.js` | page |
 
-Non-blocking 2, 3, 4, 7, 9, 10 and 12 change words, CSS or a comment, and need no test of their own. Non-blocking 11's other points, refs written during render and the clamp measured after paint, change no behavior a suite can see: the browser run checks them.
+Non-blocking 2, 3, 4, 7, 9, 10 and 12 change words, CSS or a comment, and need no test of their own. Non-blocking 11's other points, refs written during render and the clamp measured after paint, change no behavior a suite can see. *Corrected in review round 2:* no run checks them. Node has no `ResizeObserver`, and no browser script measures a first frame or a resize.
 
 **Browser checks this round adds** to the Manual checks above:
 
@@ -281,9 +281,9 @@ Non-blocking 2, 3, 4, 7, 9, 10 and 12 change words, CSS or a comment, and need n
 - a sort pressed on page 3 while the counts read is held, then the read released;
 - the scroll box at its top after "Next" from the bottom of a page;
 - focus after "Clear the filter", and after the "Next" that reaches the last page;
-- the heading terms against the body text, with descriptions and without.
+- the heading terms against the body text, in a table with descriptions. *Corrected in review round 2:* the run measured "Name", Sits under and Sets, and no table without descriptions.
 
-**The throwaway Neo4j run** takes the place of Blocking 3's missing proof. A Neo4j Community server of the version the stack runs, with its own data folder, on ports away from 7474, 7687 and 7688, holds a graph of the owner's instance's shape: 98 keyed concept headers, six of them with no superset, and the class-thread links between them. It runs both placement statements, and `graph list-concepts` with `placement` and `pov=everyone`, cold and warm, and checks the readings against `placementOf` over the same graph. The run removes the server and its data after it.
+**The throwaway Neo4j run** takes the place of Blocking 3's missing proof. A Neo4j 2026.01.4 Community server, the version ADR 0001 measured on, runs with its own data folder, on ports away from 7474, 7687 and 7688. The stack runs 5.26.10, which this run does not reach. The server holds the owner's concept structure from the Planning reads: 98 keyed concept headers, six of them with no superset, and the 39 links between supersets. A script adds set links, sets and elements of its own (ADR 0002, Measured). The run calls `graph list-concepts` with `placement` and `pov=everyone`, cold and warm, and checks the readings against `placementOf` over the same reads. The run removes the server and its data after it. *Corrected in review round 2:* this paragraph said the server ran the stack's version and held the owner's shape.
 
 **Verification, before the fix round.** On branch `claude/tapestry-explorer-read-2-d4c2b5` at `63dbb4702` with these tests on top, through the gate engine with `curl` and `docker` stubbed and every endpoint pointed at a dead port:
 
@@ -318,3 +318,5 @@ tapestry-explorer-table     17 passed, 2 failed  CT14: typed c and deleted it, t
                                                  (page 2) over an address with no page; CT19: the box reads ""
                                                  over rows filtered by "concept 002"
 ```
+
+**Verification, after the fix round.** `tapestry-explorer-table-lib` 18 passed, 0 failed; `tapestry-explorer-table` 19 passed, 0 failed; the six other Explorer suites 97 passed, 0 failed. During the fix round, a browser check found that the page opens under the key "default", and that an entry the router did not make reads "default" as well. So a new filter under an unchanged key counts as a move too, and TL12 gained that case. It failed before that fix and passes after it.

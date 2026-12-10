@@ -133,14 +133,21 @@ The run did not set the page beside the design canvas's artboards, which this se
 - On page 3, "51 to 75 of 98", a press on Sets while the counts read was held kept concept 050, 051 and 052 on screen. The total line read "Reading rows 1 to 25…", the heading read "Low to high" with `aria-sort` ascending, and the address read `?sort=sets`. "Previous" and "Next" carried `aria-disabled`, and a forced press on each changed nothing. When the read ended, the table showed page 1 sorted by Sets.
 - Scrolled 438 px down page 1, "Next" opened page 2 with the box at its top.
 - "Next" pressed with the keyboard from page 3 opened the last page and kept the focus, disabled with `aria-disabled`; Enter again opened no page. "Clear the filter" sent the focus to the filter box.
-- At 1440 px and at 760 px, "Name" stood at 52 px, as the names did with a triangle and without one. Each other heading's term started 16 px into its cell, as its body text did, and the numbers' headings ended 16 px from the cell's right edge, as the numbers did.
+- At 1440 px and at 760 px, "Name" stood at 52 px, as the names did with a triangle and without one. Sits under's term started 16 px into its cell, as its words did, and the Sets sort control ended 16 px from its cell's right edge, as the numbers did. The run measured no other heading, and no table without descriptions.
 - "Show all" carried `aria-expanded` false, and "Show less" true.
 
-Blocking 3 ran on a throwaway Neo4j of the owner's instance's shape. Both placement statements ran as written, every row matched the Planning reads, and a warm placement page took about 25 ms (ADR 0002, Measured).
+Blocking 3 ran on a throwaway Neo4j 2026.01.4, the version ADR 0001 measured on. The stack runs 5.26.10, so the staging deploy gives the statements their first run on it. The graph held the owner's concept structure from the Planning reads, with set links, sets and elements a script made up (ADR 0002, Measured). Both placement statements read back every row as the Planning reads give it. A warm call took 22 to 39 ms.
+
+**Review round 2's fixes.** A fresh build ran round 1's two browser scripts again, and both gave the same output as before. A third script checked the two state fixes on 2026-12-10:
+
+- Each key typed in the filter box gave the address a new history key: 4 distinct of 4 reads.
+- Typing "concept 01" with no delay and at 40 ms a key, "xyz" inserted after "c" and a full delete gave the same results as in round 1.
+- On page 3, "51 to 75 of 98", Sets pressed while the counts read was held, then "c" typed and deleted: the table showed page 1 in name order, the order it held, under "Reading rows 1 to 25…" and `?sort=sets`. When the read ended, it showed page 1 sorted by Sets.
+- An entry added to the history beside the page, with the table mounted, emptied the box. "concept 002" typed and deleted there left the box empty. Back to `?filter=concept 002` filled the box with "concept 002" and read "1 of 98 concepts".
 
 ## Deviations
 
-These are the build's own small calls. The places where the build departs from the ADR's text are ADR 0002's Amendments 1 and 2.
+These are the build's own small calls. ADR 0002's Amendments 1 and 2 hold the places where the build departs from its Decisions. The spec's place, below, departs from its Implementation notes.
 
 - **Three test corrections at Implementation.** The Tester owns every test change, so the owner accepts or returns these at the gate into Review. Each suite's header names its correction.
   - LC9 removed a concept by cutting its superset's link. Under Decision 1 a header with no superset is still a row, so the test now removes the header node and its relationships.
@@ -156,7 +163,8 @@ These are the build's own small calls. The places where the build departs from t
 - **The Concepts table's spec lives in `ConceptsTable.jsx`.** The ADR's Implementation notes put it in `explorerConcepts.js`. Which column still reads is page state, and the spec carries it, so the page builds the spec.
 - **Every table's first choice is `all`.** `arrange` and `totalLine` read the choice that keeps every row by that name, and the module's header says so.
 - **The heading row's stacking order is a literal 1.** The guide's stacking orders name no layer inside a card. This is a token gap, for the book's close to carry back to the product team.
-- **The scroll box keeps a row's height clear under the heading row** (`scroll-padding-top: var(--row-h)`), so a control that takes focus is never hidden under it.
+- **The scroll box keeps a row's height clear under the heading row** (`scroll-padding-top: var(--row-h)`), so the heading row never covers a control that takes focus.
+- **`ExplorerTable` takes the address's key** as an optional prop, `address`. The Concepts table passes the router's `location.key`. A table that passes none keeps round 1's rule: the box follows each filter it has not seen.
 
 ## Linked artifacts
 

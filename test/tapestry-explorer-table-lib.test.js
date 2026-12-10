@@ -442,6 +442,10 @@ test('TL12: boxFollows with the address\'s key follows the address only when the
   check('both writes in at once, the address back at the empty text under a new key', b, { text: '', sent: [] });
   b = boxFollows(b, 'a', 'k3');
   check('then Back to an entry whose filter is a (key k3): a change from outside', b, { text: 'a', sent: [] });
+  // A key the address repeats: the page opens under the key "default", and an entry the router did not make reads
+  // "default" too. A filter the box has not seen under that key is still a change from outside.
+  b = boxFollows(openBox('concept 002', 'default'), '', 'default');
+  check('the key repeats "default" over a new filter', b, { text: '', sent: [] });
   // Without a key, the rules stay TL9's.
   b = boxFollows(typeInBox(typeInBox(openBox(''), 'a'), ''), '');
   check('no key: the address at the box\'s first text keeps the texts sent', b, { text: '', sent: ['a', ''] });

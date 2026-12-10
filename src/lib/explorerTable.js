@@ -132,33 +132,40 @@ function totalLine(arranged, view) {
 }
 
 // The view a table shows while its sorted column reads (ADR tapestry-explorer-read/0002 Decision 4): the order and
-// the page of `last`, the view it last showed, so the rows already shown stay. A filter or a choice changed since
-// applies at once, on the page the view names.
+// the page of `last`, the view it showed on its last render, so the rows already shown stay. A filter or a choice
+// changed since applies at once, on the page the view names. The table keeps `last` as what it shows while it waits,
+// so a filter typed and then deleted stays on the page the view names.
 function heldView(view, last) {
   const same = view.filter === last.filter && view.choice === last.choice;
   return { ...view, sort: last.sort, dir: last.dir, page: same ? last.page : view.page };
 }
 
 /**
- * The filter box's own text (review round 1 of tapestry-explorer-read #2). The box writes the address on each
+ * The filter box's own text (review rounds 1 and 2 of tapestry-explorer-read #2). The box writes the address on each
  * keystroke, and the router applies each write in a transition: the address follows late, and may skip a write in
  * between. So the box keeps its text, and the texts it sent that the address has not shown. `boxFollows` takes the
- * address's filter each time it changes. A text the box sent keeps the box as it is, and the writes before it are in.
- * The last text it sent means every write is in. A text it never sent is a change from outside, such as Back or an
- * address opened by hand, and replaces the box's text.
+ * address each time it moves. A text the box sent keeps the box as it is, and the writes before it are in. The last
+ * text it sent means every write is in. A text it never sent is a change from outside, such as Back or an address
+ * opened by hand, and replaces the box's text.
+ *
+ * `key` is the address's own key, which the router makes new for every navigation. A render before the router applies
+ * a write shows the key and the filter the box last saw, so it keeps every text sent, even when that filter is also the
+ * box's last text. A new key showing that text ends the list. A new filter under the same key is a move too: the page
+ * opens under the key "default", and an entry the router did not make reads "default" as well. Without a key, the box
+ * follows each filter that differs from the one it last saw.
  */
-function openBox(filter) {
-  return { text: filter, seen: filter, sent: [] };
+function openBox(filter, key) {
+  return { text: filter, seen: filter, sent: [], key };
 }
 function typeInBox(box, text) {
   return { ...box, text, sent: [...box.sent, text] };
 }
-function boxFollows(box, filter) {
-  if (filter === box.seen) return box;
+function boxFollows(box, filter, key) {
+  if (filter === box.seen && (key === undefined || key === box.key)) return box;
   const last = box.sent.length - 1;
   const at = last >= 0 && box.sent[last] === filter ? last : box.sent.indexOf(filter);
-  if (at < 0) return openBox(filter);
-  return { ...box, seen: filter, sent: box.sent.slice(at + 1) };
+  if (at < 0) return openBox(filter, key);
+  return { ...box, seen: filter, key, sent: box.sent.slice(at + 1) };
 }
 
 // The page "Go to page" opens: a whole number from 1, past the last page the last page. null for anything else.
