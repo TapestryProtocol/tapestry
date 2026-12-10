@@ -1061,7 +1061,10 @@ test('LW25 [AC7, Decision 1; review 78, finding 1]: the point of view picks node
   }
 });
 
-test('LW26 [AC3, Decision 3; review 78, finding 2]: a node at an address firmware\'s install gives a set\'s relationship letter isn\'t marked firmware\'s yet (ADR 0078 open question 6): with no json tag it is named in the top-level list as no-json and counted there', async () => {
+// The install never puts a node at a set link's stand-in address: it gives the real node a random d-tag, and marks it
+// firmware's by the install record it writes on it (ADR graph-operations-first-slice/0090). So a node at the stand-in
+// address with no record is the person's, and stays in the top-level list.
+test('LW26 [AC3, Decision 3; review 78, finding 2; ADR 0090]: a node at the stand-in address firmware\'s target gives a set\'s link, with no install record, is the person\'s, since the install never puts a node there: with no json tag it is named in the top-level list as no-json and counted there', async () => {
   const { fw } = await seedRun();
   const { p, a } = await probeRun();
   assert(fw.letters.length > 0 && fw.letters.includes(p.setLinkAddress), `setup: the address is one firmware's install gives a set's relationship letter; got ${show(p.setLinkAddress)}`);
