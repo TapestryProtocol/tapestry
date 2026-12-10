@@ -152,6 +152,8 @@ Review round 2 found two things wrong with the file-pair rule. `lmdb` keeps *any
   - E1-seed and E1: DN13 and DN18 fail, naming the seed's runs.
   - E2: 18 of 18, with that store unchanged.
   - E3: 18 of 18.
+- **The scoped gate,** on the committed, clean tree at `3e67f7297`, with the same 157 suites: record `20261210T142744Z-54145-307a [dn6-r2-fixes]`, **PASS**, 2,344 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18 and `describe-node-store-check` 4 of 4; the one test more than round 1's gate is SC4. The real home folder's store was unchanged across it.
+- **`bash scripts/harness-lint.sh`** on that tree: clean.
 
 ## Linked artifacts
 
