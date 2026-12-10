@@ -106,6 +106,18 @@ async function copyOf(prefix) {
   fs.cpSync(path.dirname(file), dir, { recursive: true });
   return path.join(dir, path.basename(file));
 }
+/**
+ * No run opened a store but the one it was given: first the seed's folder, which copyOf copies into every run's, then
+ * the folder of `file`'s run, named `who` (ADR test-suite-hermeticity/0004 Decision 2, Amendment 1.1).
+ */
+async function assertNoStrayStores(file, who) {
+  const seedDir = path.dirname((await seed()).file);
+  const fromSeed = S.strayStores(seedDir);
+  assert(fromSeed.length === 0, `the seed's runs opened a store other than the one they were given (${path.join(seedDir, 'lmdb')}): ${fromSeed.join(', ')}. Every run's folder starts as a copy of the seed's, so it holds that store too`);
+  const runDir = path.dirname(file);
+  const stray = S.strayStores(runDir);
+  assert(stray.length === 0, `${who} opened a store other than the one it was given (${path.join(runDir, 'lmdb')}): ${stray.join(', ')}`);
+}
 
 // ── MAIN: every answer and refusal, the pages beside them, the command ──
 let MAIN = null;
@@ -318,9 +330,11 @@ test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the n
   const { out } = await capsRun();
   const odd = await main('odd');
   assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot']) && odd.conceptsMore === false, `oddOne: agent and bot, by name; got ${show(odd.concepts)}`);
-  assert(show(odd.concepts) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
+  // Each entry also says whether the node fits the concept (story 77, ADR 0077), which describe-node-fits.test.js holds.
+  const refs = (list) => list.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }));
+  assert(show(refs(odd.concepts)) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
   const r2 = await main('r2');
-  assert(show(r2.concepts) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
+  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
   assert(show((await main('plain')).concepts) === show([]), 'a node no class thread reaches has none');
 });
 
@@ -440,7 +454,7 @@ test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is 
   assert(codesOf(h).includes('unreadable-json') && h.partOf.some((p) => p.concept === ctx.c.bot && p.as === 'conceptHeader'), `bot's header: described, unreadable-json; got ${show(h.problems)}`);
   const e = answer(a.req('element'), 'Odd One');
   assert(e.concepts.some((c) => c.tapestryKey === ctx.c.bot) && show(codesOf(e)) === show([]), `Odd One, under a header whose JSON can't be read: described with its concepts, nothing wrong with it; got ${show(e.concepts)} ${show(e.problems)}`);
-  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s folder');
+  await assertNoStrayStores(file, 'the long-ref run');
 });
 
 // ── AC4: caps ──
@@ -521,12 +535,12 @@ test('DN12 [AC5, Decision 3]: a key no node has and a change entry\'s are unknow
 
 // ── AC6: a read ──
 test('DN13 [AC6, Decision 9]: it changes nothing, records nothing and signs nothing', async () => {
-  const { a, before, after } = await mainRun();
+  const { a, before, after, file } = await mainRun();
   await main('odd');
   assert(graphOf(after) === graphOf(before), 'the graph is as it was: every node\'s labels and properties, every link');
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry is recorded; before ${entriesIn(before).length}, after ${entriesIn(after).length}`);
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
-  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s own folder');
+  await assertNoStrayStores(file, 'MAIN\'s run');
 });
 
 test('DN14 [AC6, Decision 9]: the command answers what the route answers', async () => {

@@ -42,6 +42,27 @@
  *   LS20 a trust-pipeline card set, labelled Set but with no address, is refused not-a-set, named as a node with no
  *        address (ADR 0028 Amendment 3); nothing changes
  *   LS21 a card set as the parent is refused not-a-parent, named the same way; nothing changes
+ *   LS22 a set or parent deleted just before the link is made is refused unknown-node; nothing is recorded
+ *   LS23 a link another call made just before this one is the repeat, already-linked; nothing is recorded
+ *
+ *   Story 76 (engineering-team/stories/graph-operations-first-slice/76-link-set-names-the-concepts-a-link-brings-nodes-into.md;
+ *   ADR graph-operations-first-slice/0072 Question 4):
+ *   LS24 pet dog's superset under pet's superset names pet, by key and name, with a note that every node below the set
+ *        is now an instance of pet and must fit its schema, naming graph list-misfits; the answer fits the declared result
+ *   LS25 a link inside one concept names none, with no note: two sets of pet, a set under its own concept's superset,
+ *        and LS14's two links inside toy
+ *   LS26 already-linked names none, with no note: LS4's repeats, a repeat of LS24's link, and a repeat that raced
+ *   LS27 a link that brings several concepts names each, by name, a header with no name last with a null name; LS1's
+ *        Indoor pets names household and pet; LS2's class links name mammal
+ *   LS28 a concept that already reached the set through another path isn't named
+ *   LS29 the refused cases answer as before, with no concepts: cycle, firmware-prunes, not-a-set
+ *   LS30 the description says what a link claims and no longer that it makes one concept a kind of another; the result
+ *        declares concepts and note
+ *   LS31 the write walks up from parent and from set to read their concepts, two reads each starting from one end and
+ *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
+ *        transaction runs a fixed number of statements
+ *   LS32 a concept's name is its header's tapestryValue, else its name, else null for an empty one; two concepts of one
+ *        name are both answered, by key; names sort as conceptsOf sorts them, a capital before a lower-case letter
  */
 
 const fs = require('fs');
@@ -115,6 +136,13 @@ function main() {
         post('ls17-stranger', 'stranger', k.Kittens, k['Outdoor pets']),
         post('ls20-card-set', 'owner', k['Card set'], k.Pets),
         post('ls21-card-set-as-parent', 'owner', k['Lap cats'], k['Card set']),
+        post('ls24-pet-dog', 'owner', k['Pet dogs'], k.Pets),
+        post('ls24-pet-dog-again', 'owner', k['Pet dogs'], k.Pets),
+        post('ls25-two-sets', 'owner', k['Garden pets'], k['Outdoor pets']),
+        post('ls25-own-superset', 'owner', k['Pond pets'], k.Pets),
+        post('ls27-several', 'owner', k['Pet goats'], k['Farm animals']),
+        post('ls28-already-reached', 'owner', k.Parrots, k['Indoor pets']),
+        post('ls32-names', 'owner', k['Pet ponies'], k['Ribbon winners']),
         { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
       ],
       cli: [
@@ -455,6 +483,178 @@ test('LS23: a link another call made just before this one makes it is the repeat
   assert((after.log || []).some((e) => e.call === 'beforeRelMerge'), `the other call's link came first; got ${show((after.log || []).map((e) => e.call))}`);
   assert(x.status === 200 && x.body.data.outcome === 'already-linked' && x.body.data.change === null, `200 already-linked, with no change entry; got ${x.status} ${said(x)}`);
   assert(CT.relsBetween(after, body.parent, body.set) === 1 && S.entriesOf(after).length === S.entriesOf(s).length, `one link, and nothing recorded; got ${show([CT.relsBetween(after, body.parent, body.set), S.entriesOf(after).length])}`);
+});
+
+// ── Story 76: the concepts a link brings the nodes below a set into (ADR 0072 Question 4) ──
+/** The `concepts` an answer gives, as [name or key, …], to read in a message. */
+const conceptNames = (d) => (Array.isArray(d && d.concepts) ? d.concepts.map((c) => c && (c.name || c.concept)) : d && d.concepts);
+/** Whether answer `d` names exactly these concepts, each { concept: key, name }, in this order. */
+function namesConcepts(d, expected) {
+  return Array.isArray(d && d.concepts) && same(d.concepts, expected);
+}
+/** How a note names a node: "<name>" (<key>), or the key alone when it has no name. */
+const called = (key, n) => (n ? `"${n}" (${key})` : key);
+/** The note expected for a link of the set keyed `set` that brings `concepts`, each [key, name] (story 76, AC2). */
+function noteFor(set, concepts) {
+  const list = concepts.map(([key, n]) => called(key, n));
+  const joined = list.length === 1 ? list[0] : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  const head = `Every element of ${called(set, name(set))}, and of the sets below it, is now an instance of ${joined}`;
+  return concepts.length === 1
+    ? `${head} and must fit its schema too. If that concept has a schema, graph list-misfits --concept ${concepts[0][0]} lists the elements that don't fit it, and graph add-to-concept gives an element the section it lacks. link-set checked no schema.`
+    : `${head} and must fit each one's schema too. For each of them that has a schema, graph list-misfits --concept <its key> lists the elements that don't fit it, and graph add-to-concept gives an element the section it lacks. link-set checked no schema.`;
+}
+/** The concept entry for the header keyed `key`, named as its header is. */
+const entry = (key, n) => ({ concept: key, name: n === undefined ? name(key) : n });
+
+test('LS24: pet dog\'s superset under pet\'s superset names pet, by key and name, with a note naming graph list-misfits', () => {
+  const { k } = main();
+  const d = ok('ls24-pet-dog');
+  assert(d.outcome === 'linked', `Pet dogs, pet dog's superset, is linked under Pets, pet's superset; got ${show(d)}`);
+  assert(namesConcepts(d, [entry(k.pet, 'pet')]), `the answer names pet, by its header's key and its name; got ${show(d.concepts)}`);
+  const want = noteFor(k['Pet dogs'], [[k.pet, 'pet']]);
+  assert(d.note === want, `the note, whole: every element of Pet dogs and of the sets below it is now an instance of pet and must fit its schema; graph list-misfits on pet's key, if pet has a schema; graph add-to-concept; no schema checked. Want ${show(want)}; got ${show(d.note)}`);
+  assert(CT.elementsOf(graph(), k.pet).includes(k.Biscuit) && !CT.elementsOf(before(), k.pet).includes(k.Biscuit), "(pet's class thread now reaches Biscuit, pet dog's element, and didn't before)");
+  const list = main().a.req('list');
+  const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'link-set');
+  const Ajv = require(require.resolve('ajv', { paths: [ROOT] }));
+  const valid = new Ajv({ allErrors: true, strict: false }).compile(e.result.schema);
+  for (const id of ['ls1-link', 'ls24-pet-dog', 'ls24-pet-dog-again', 'ls25-two-sets', 'ls27-several']) {
+    assert(valid(ok(id)), `${id}'s answer fits the declared result; got ${show(valid.errors).slice(0, 600)}`);
+  }
+});
+
+test('LS25: a link inside one concept names none, with no note', () => {
+  const { k } = main();
+  for (const [id, what] of [
+    ['ls25-two-sets', 'Garden pets under Outdoor pets, two sets of pet'],
+    ['ls25-own-superset', "Pond pets, a set below Outdoor pets, straight under Pets, its own concept's superset"],
+    ['ls14-owner-shape-1', 'Jigsaws straight under Toys'],
+    ['ls14-owner-shape-2', 'Blocks under Puzzles, two sets of toy'],
+  ]) {
+    const d = ok(id);
+    assert(d.outcome === 'linked', `${id}: ${what} is linked; got ${show(d)}`);
+    assert(Array.isArray(d.concepts) && d.concepts.length === 0, `${id}: ${what} brings no concept, so concepts is empty; got ${show(conceptNames(d))}`);
+    assert(d.note === null, `${id}: with no concept, the note claims nothing new: null; got ${show(d.note)}`);
+  }
+  assert(links(k['Outdoor pets'], k['Garden pets']) === 1 && links(k.Pets, k['Pond pets']) === 1, '(both links were made)');
+});
+
+test('LS26: already-linked names none, with no note', () => {
+  for (const id of ['ls4-again', 'ls4-redundant-again', 'ls24-pet-dog-again']) {
+    const d = ok(id);
+    assert(d.outcome === 'already-linked' && d.change === null, `${id}: already-linked; got ${show(d)}`);
+    assert(Array.isArray(d.concepts) && d.concepts.length === 0 && d.note === null, `${id}: a repeat brings no concept: concepts [], note null; got ${show({ concepts: d.concepts, note: d.note })}`);
+  }
+  const { k, g } = main();
+  const body = { set: k.Kittens, parent: k['Outdoor pets'] };
+  const s = JSON.parse(JSON.stringify(g.state));
+  s.failures = { beforeRelMerge: { add: [{ type: CT.PROP, from: body.parent, to: body.set }] } };
+  const dir = tmp('link-set-raced-concepts-');
+  const file = path.join(dir, 'graph.json');
+  G.writeState(file, s);
+  const x = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'raced', method: 'POST', url: ROUTE, caller: 'owner', body }] }] }, { dir })).req('raced');
+  assert(x.status === 200 && x.body.data.outcome === 'already-linked', `(the raced repeat is already-linked; got ${x.status} ${said(x)})`);
+  assert(Array.isArray(x.body.data.concepts) && x.body.data.concepts.length === 0 && x.body.data.note === null, `a repeat that raced names none either; got ${show(x.body.data)}`);
+});
+
+test('LS27: a link that brings several concepts names each, by name, a header with no name last; LS1 and LS2 name theirs', () => {
+  const { k } = main();
+  const d = ok('ls27-several');
+  assert(d.outcome === 'linked', `Pet goats under Farm animals; got ${show(d)}`);
+  assert(namesConcepts(d, [entry(k.mammal, 'mammal'), entry(k.pet, 'pet'), entry(k.livestock, null)]),
+    `Farm animals is under Pets, Mammals and Livestock: mammal, then pet, by name, then livestock, whose header has no name, with name null; got ${show(d.concepts)}`);
+  const want = noteFor(k['Pet goats'], [[k.mammal, 'mammal'], [k.pet, 'pet'], [k.livestock, null]]);
+  assert(d.note === want, `the note, whole, for three concepts, livestock by its key alone. Want ${show(want)}; got ${show(d.note)}`);
+  assert(namesConcepts(ok('ls1-link'), [entry(k.household, 'household'), entry(k.pet, 'pet')]), `LS1: Beagles under Indoor pets, under Households and Pets, names household and pet; got ${show(ok('ls1-link').concepts)}`);
+  assert(namesConcepts(ok('ls15-admin'), [entry(k.household, 'household'), entry(k.pet, 'pet')]), `LS15: Tabbies under Indoor pets names the same two; got ${show(ok('ls15-admin').concepts)}`);
+  for (const id of ['ls2-under-a-set', 'ls2-under-a-superset']) {
+    assert(namesConcepts(ok(id), [entry(k.mammal, 'mammal')]), `${id}: a class link under Mammals' class thread names mammal; got ${show(ok(id).concepts)}`);
+  }
+});
+
+test('LS28: a concept that already reached the set through another path isn\'t named', () => {
+  const { k } = main();
+  const d = ok('ls28-already-reached');
+  assert(d.outcome === 'linked', `Parrots under Indoor pets; got ${show(d)}`);
+  assert(namesConcepts(d, [entry(k.household, 'household')]), `Parrots is already under Outdoor pets, so pet reached it before; only household is new; got ${show(d.concepts)}`);
+  assert(!d.note.includes(k.pet), `the note doesn't name pet; got ${show(d.note)}`);
+});
+
+test('LS29: the refused cases answer as before, with no concepts', () => {
+  for (const [id, status, code] of [['ls8-self', 409, 'cycle'], ['ls9-two-down', 409, 'cycle'], ['ls12-shape-1', 409, 'firmware-prunes'], ['ls13-shape-2', 409, 'firmware-prunes'], ['ls6-element', 409, 'not-a-set']]) {
+    const b = refused(id, status, code);
+    assert(b.success === false && !('concepts' in b) && !('note' in b) && !(b.data && 'concepts' in b.data), `${id}: refused ${code}, with no concepts and no note; got ${show(b)}`);
+  }
+});
+
+test('LS30: the description says what a link claims, not that it makes one concept a kind of another; the result declares concepts and note', () => {
+  const list = main().a.req('list');
+  const e = ((list.body.data && list.body.data.operations) || []).find((o) => o.group === 'graph' && o.name === 'link-set');
+  assert(e, 'graph link-set is listed');
+  const help = `${e.summary}\n${e.description}\n${e.result.description}`;
+  assert(!/kind of the other/i.test(help) && !/a kind of another/i.test(help), `the help no longer says the link makes one concept a kind of the other; got ${show(e.description)}`);
+  assert(/every instance of the one concept is an instance of the other/i.test(e.description), `the description says the link claims every instance of the one concept is an instance of the other; got ${show(e.description)}`);
+  assert(/both concepts' schemas/i.test(e.description), `and that each instance must then fit both concepts' schemas; got ${show(e.description)}`);
+  assert(e.description.includes('`concepts`') && e.description.includes('`note`') && e.description.includes('graph list-misfits'), `it names concepts, note and graph list-misfits; got ${show(e.description)}`);
+  assert(/refuses nothing for schemas/i.test(e.description), `it says link-set refuses nothing for schemas; got ${show(e.description)}`);
+  for (const words of [
+    'Every element of `set`, and of the sets below it, is now an instance of each',
+    'each `{ concept, name }`, by name and then tapestryKey',
+    '`graph list-misfits` on each concept that has a schema finds the elements that don\'t fit',
+    '`graph add-to-concept` gives an element the section it lacks',
+    'a repeat brings none',
+    'it reads no schema and nothing below `set`',
+  ]) assert(e.description.includes(words), `the description says ${show(words)}; got ${show(e.description)}`);
+  assert(!/every node below/i.test(help), `the help speaks of the elements of set and of the sets below it, not every node below it; got ${show(help)}`);
+  assert(e.result.description.includes('`concepts`') && e.result.description.includes('`note`'), `the result's description names concepts and note; got ${show(e.result.description)}`);
+  const schema = e.result.schema;
+  assert(same([...schema.required].sort(), ['change', 'concepts', 'link', 'note', 'outcome']), `the result requires link, outcome, concepts, note and change; got ${show(schema.required)}`);
+  const c = schema.properties.concepts;
+  assert(c && c.type === 'array' && c.items && same([...c.items.required].sort(), ['concept', 'name']) && c.items.properties.name.nullable === true, `concepts: a list of { concept, name }, name nullable; got ${show(c)}`);
+  assert(schema.properties.note && schema.properties.note.nullable === true, `note: a string or null; got ${show(schema.properties.note)}`);
+});
+
+// The statements one link's transaction runs, Pet dogs under Pets, as the fake logs them: the guard's reads, the two
+// ends' reads, the repeat check, the two walks up for the concepts, firmware's prune read before and after, the MERGE,
+// the rule's re-check and the change entry (19 reads, 2 writes). A new read or write in link-set's transaction changes
+// this number: account for it here, and in LS31's checks.
+const LINK_STATEMENTS = 21;
+
+test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
+  const g = CT.linkSetGraph();
+  const dir = tmp('link-set-walk-');
+  const file = g.file(dir);
+  const [set, parent] = [g.keys['Pet dogs'], g.keys.Pets];
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [{ id: 'walk', method: 'POST', url: ROUTE, caller: 'owner', body: { set, parent } }] }] }, { dir }));
+  const x = a.req('walk');
+  assert(x.status === 200 && x.body.data.outcome === 'linked', `(the link is made; got ${x.status} ${said(x)})`);
+  const log = S.readState(file).log || [];
+  const start = log.findIndex((l) => l.call === 'begin');
+  const end = log.findIndex((l, i) => i > start && (l.call === 'commit' || l.call === 'rollback'));
+  const inTx = log.slice(start + 1, end).filter((l) => l.call === 'tx.read' || l.call === 'tx.run');
+  assert(start >= 0 && log[end].call === 'commit' && inTx.length, `(the transaction's statements are logged, and it commits; got ${show(log.map((l) => l.call))})`);
+  const below = inTx.filter((l) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(l.query) || (l.rels || []).some((r) => /HAS_ELEMENT|HAS_TAG|IS_THE_JSON_SCHEMA_FOR/.test(r.rel)));
+  assert(below.length === 0, `no statement reads an element link, a tag or a schema; got ${show(below.map((l) => l.query))}`);
+  const reads = inTx.filter((l) => l.call === 'tx.read');
+  assert(reads.every((l) => l.params && Array.isArray(l.rels)), `(the fake logs each read's string parameters and its relationship patterns; got ${show(reads[0])})`);
+  const startsAt = (l, key) => Object.values(l.params).includes(key);
+  const walks = reads.filter((l) => / AS concept\b/.test(l.query) && l.rels.length && l.rels.every((r) => r.dir === 'up'));
+  assert(walks.length === 2 && walks.some((l) => startsAt(l, set)) && walks.some((l) => startsAt(l, parent)),
+    `two reads answer concepts by walking only up, one from set and one from parent; got ${show(walks.map((l) => ({ query: l.query, params: l.params, rels: l.rels })))}`);
+  const down = reads.filter((l) => startsAt(l, set) && l.rels.some((r) => r.dir !== 'up'));
+  assert(down.length === 0, `no read that starts from set walks down from it, or both ways; got ${show(down.map((l) => ({ query: l.query, rels: l.rels })))}`);
+  assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);
+});
+
+test('LS32: a concept\'s name is its header\'s tapestryValue, else its name, else null; two of one name are both answered, by key; names sort as conceptsOf sorts them', () => {
+  const { k } = main();
+  const d = ok('ls32-names');
+  assert(d.outcome === 'linked', `Pet ponies under Ribbon winners; got ${show(d)}`);
+  assert(k['judge-b'] < k['judge-a'], '(the seed: judge-b, made second, has the lower key)');
+  const want = [entry(k.fair, 'Zoo show'), entry(k['judge-b'], 'judge'), entry(k['judge-a'], 'judge'), entry(k.prize, 'rosette'), entry(k.blank, null)];
+  assert(namesConcepts(d, want), `Zoo show (a capital sorts before a lower-case letter, as conceptsOf sorts), then the two named judge by key, judge-b's first, then prize named by its tapestryValue rosette and not its name prize, then blank, whose name is empty, as null; want ${show(want)}; got ${show(d.concepts)}`);
+  const note = noteFor(k['Pet ponies'], want.map((c) => [c.concept, c.name]));
+  assert(d.note === note, `the note names all five, blank by its key alone; want ${show(note)}; got ${show(d.note)}`);
 });
 
 module.exports = { run };

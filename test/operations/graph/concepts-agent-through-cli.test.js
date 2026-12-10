@@ -13,6 +13,9 @@
  *
  *   X3 the agent creates lamp, creates it again (already-exists, nothing recorded), renames it light, and reads its
  *      history back by the header, newest first, each entry recorded as its own
+ *   X4 story graph-operations-first-slice #75 (AC7): the agent asks for property graph and reads firmware's property
+ *      as a shares-word match, firmware's; it asks for graph and reads already-exists, firmware's, with the note; the
+ *      CLI's help for create-concept is the server's declared description, which names the match and the flag
  */
 
 const fs = require('fs');
@@ -116,6 +119,42 @@ test('X3: the agent creates lamp, creates it again, renames it light, and reads 
   const ops = h && h.success ? h.data.entries.map((e) => e.operation) : null;
   assert(show(ops) === show(['graph update-concept', 'graph create-concept']), `history for the header: the rename, then the create, newest first, and no entry for the repeat; got ${show(h)}`);
   assert(h.data.entries.every((e) => e.by.role === 'admin' && e.by.pubkey === admin.pubkey), 'each is recorded as the agent\'s');
+});
+
+const FIRMWARE_NOTE = 'This concept is firmware\'s own. Writes to its properties or its schema are refused (firmware-concept). The CLI skill\'s section "Before you make a concept" says what to do.';
+
+test('X4: the agent reads the shares-word match, the firmware flag and the note, and the CLI\'s help for create-concept is the server\'s declaration', async () => {
+  const missing = DECLS.find((f) => !fs.existsSync(f));
+  if (missing) throw new Error(`${path.relative(ROOT, missing)} does not exist yet`);
+  const owner = makeKey();
+  const admin = makeKey();
+  const seed = await C.seedConcepts();
+  const file = seed.file(tmp('concepts-agent-graph-'));
+  const inst = await startInstance(owner, admin, file);
+  const keyFile = path.join(tmp('concepts-agent-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
+
+  const made = await cli(['graph', 'create-concept', '--name', 'property graph'], env);
+  assert(made.code === 0, `the agent's create must succeed; ${said(made)}`);
+  const m = json(made.stdout);
+  const p = m && m.success ? (m.data.similar || []).find((x) => x.address === `39998:${S.TA}:property`) : null;
+  assert(m && m.data.outcome === 'created' && p && p.match === 'shares-word' && p.firmware === true, `created; firmware's property listed as shares-word, firmware: true; got ${show(m && m.data && m.data.similar)}`);
+
+  const fwc = await cli(['graph', 'create-concept', '--name', 'graph'], env);
+  assert(fwc.code === 0, `the agent's ask for graph must succeed; ${said(fwc)}`);
+  const g = json(fwc.stdout);
+  assert(g && g.success && g.data.outcome === 'already-exists' && g.data.concept.firmware === true && g.data.note === FIRMWARE_NOTE,
+    `already-exists, concept.firmware: true, and the note; got ${show(g && { outcome: g.data.outcome, firmware: g.data.concept.firmware, note: g.data.note })}`);
+
+  // The CLI prints the instance's own declaration: its help for create-concept holds the description the server
+  // declares, with shares-word and the flag's sentence.
+  const help = await cli(['graph', 'create-concept', '--help'], env);
+  assert(help.code === 0, `the agent's help must answer; ${said(help)}`);
+  const decl = require(DECLS[0]);
+  assert(help.stdout.includes(decl.description), `the help holds the server's description of create-concept, whole; got ${show(help.stdout.slice(0, 400))}`);
+  for (const words of ['`shares-word`', 'Each entry, and `concept`, has `firmware`']) assert(help.stdout.includes(words), `the help names ${words}`);
 });
 
 async function runAll() {

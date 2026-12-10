@@ -145,6 +145,17 @@ const { showFulltextIndexes } = require('./fulltextFake');
 const { keyNode } = require('../../src/lib/tapestry-key-cypher');
 
 const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
+/**
+ * What a transaction's read logs beside its text (story graph-operations-first-slice #76): its parameters that are
+ * strings, and each relationship pattern in the whole statement, with the way it points ('up' for <-[…]-, 'down' for
+ * -[…]->, 'both' for -[…]-) and its text, so a test can say which key a walk starts from and which way it goes.
+ */
+function readShape(cypher, params) {
+  const strings = Object.fromEntries(Object.entries(params && typeof params === 'object' ? params : {}).filter(([, v]) => typeof v === 'string'));
+  const rels = [];
+  for (const m of String(cypher).matchAll(/(<?)-\[([^\]]*)\]-(>?)/g)) rels.push({ dir: m[1] && !m[3] ? 'up' : m[3] && !m[1] ? 'down' : 'both', rel: m[2].trim() });
+  return { params: strings, rels };
+}
 function cantRun(why, q) {
   return new Error(`the fake graph can't run this Cypher (${why}); it runs ADR graph-operations-foundation/0004's and 0005's statements only (test/helpers/graphFake.js): ${oneLine(q).slice(0, 400)}`);
 }
@@ -756,7 +767,7 @@ function fakeGraph(stateFile) {
       };
       const tx = {
         async run(cypher, params) { const e = entryOf('tx.run', cypher, params); log.push(e); first(); meanwhile(e); beforeRelMerge(e); beforeRelDelete(e); if (KIND(cypher) === 'detach') shrink(); return exec(s, cypher, params, { write: true }); },
-        async read(cypher, params) { log.push({ call: 'tx.read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200) }); first(); return exec(s, cypher, params).rows; },
+        async read(cypher, params) { log.push({ call: 'tx.read', kind: KIND(cypher), query: oneLine(cypher).slice(0, 200), ...readShape(cypher, params) }); first(); return exec(s, cypher, params).rows; },
       };
       try {
         const result = await work(tx);

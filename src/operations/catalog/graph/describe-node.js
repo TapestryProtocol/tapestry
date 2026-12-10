@@ -13,7 +13,8 @@
  *   the node                DN0 below, the node read whole, with _nodes.js's factsOf and resolve.js's kindOf; whether
  *                           the point of view counts it, reads.js's trust
  *   its fields and tags     _memberships.js's readNode, keptIn and jsonRead: the JSON the writes read (Decision 2)
- *   its concepts            _walk.js's conceptsOf, graph search's S2 (Decision 4)
+ *   its concepts            _walk.js's conceptsOf, graph search's S2 (Decision 4); whether it fits each, _misfits.js's
+ *                           judgePairs, graph list-misfits' judge (ADR graph-operations-first-slice/0077)
  *   what it is part of      _elements.js's conceptsReaching, _properties.js's conceptsOfProperty and DN2 (Decision 6)
  *   its relationships       DN1, by type each way, and _relationships.js's page statement, graph list-relationships'
  *                           first page each way (Decision 5)
@@ -32,6 +33,8 @@ const MAX_LABELS = 20;
 const MAX_SECTIONS = 100;
 const MAX_TAGS = 100;
 const MAX_CONCEPTS = 50;
+// The problems named for a concept the node doesn't fit (ADR graph-operations-first-slice/0077 Decision 2).
+const MAX_PROBLEMS = 5;
 const MAX_PART_OF = 50;
 const MAX_TYPES = 50;
 const MAX_RELATIONSHIPS = 25;
@@ -80,7 +83,18 @@ const PROBLEMS = Object.freeze({
 });
 
 const FACTS = R.NODE;
-const CONCEPT_REF = { type: 'object', required: ['tapestryKey', 'name'], properties: { tapestryKey: { type: 'string' }, name: { type: 'string', nullable: true } } };
+const CONCEPT_ENTRY = {
+  type: 'object',
+  required: ['tapestryKey', 'name', 'fits', 'problems', 'problemsMore', 'problem'],
+  properties: {
+    tapestryKey: { type: 'string', description: "The concept header's tapestryKey" },
+    name: { type: 'string', nullable: true, description: "The concept's name" },
+    fits: { type: 'boolean', nullable: true, description: "Whether the node's JSON fits the concept now, as graph list-misfits judges it: true, false, or null when it can't be judged (problem says why)" },
+    problems: { type: 'array', maxItems: MAX_PROBLEMS, items: require('./_elements').PROBLEM, description: `When it doesn't fit, the first ${MAX_PROBLEMS} problems, each the field and what is wrong, element-fits-schema's first, then enumerated-value-allowed's; each path and message cut at ${count(MAX_VALUE)} characters, which graph list-misfits gives whole; empty otherwise` },
+    problemsMore: { type: 'integer', minimum: 0, description: `How many problems there are past the first ${MAX_PROBLEMS}: graph list-misfits on the concept gives every one` },
+    problem: { type: 'string', nullable: true, description: "Why fits is null: the concept has no JSON schema to judge by, the node's JSON isn't there or can't be read, or the node went while it was read; null otherwise" },
+  },
+};
 
 module.exports = {
   group: 'graph',
@@ -91,6 +105,7 @@ module.exports = {
   description: [
     "Describes one node (`node`): its tapestryKey, or a ref graph resolve reads (a name, a slug, an address or an event id). A name two nodes share is refused ambiguous-ref with the candidates; pass the tapestryKey of the one meant. Nothing guesses. A tag's key describes its tag node; a change entry's key is refused, and graph history reads change entries.",
     `The answer holds: the node's facts, its kind, its labels and whether the point of view counts it; its JSON as the writes read it, with the letter's JSON and this instance's sections apart for a node whose sections are kept beside its author's letter; its tags other than json (${MAX_TAGS} listed); the concepts whose class thread reaches it (${MAX_CONCEPTS} listed); the concepts it is part of the structure of, as their header, superset, set, property or core node (${MAX_PART_OF} listed); its relationships counted by type each way, whatever the point of view (${MAX_TYPES} types each way), and the first ${MAX_RELATIONSHIPS} each way that the point of view keeps, tags left out, as graph list-relationships lists them; and where it came from and where it was sent: its author, its letter, the firmware record it carries, the relays export nostr sent its letter to, and the newest ${MAX_CHANGES} change entries that name it.`,
+    `Each concept listed says whether the node fits it now (\`fits\`), judged as graph list-misfits judges the concept's elements, so the two agree: the node's JSON as the writes read it (with this instance's sections laid over a letter kept beside), never the derived cache; the rules element-fits-schema (problems only about graphContext set aside) and enumerated-value-allowed (from the owner's point of view, whatever pov is). A node is an instance of every concept whose class thread reaches it, so after graph link-set brings it into a concept it must fit that concept's schema too, in its own section. When it doesn't fit, \`problems\` gives the first ${MAX_PROBLEMS}, each the field and what is wrong, and \`problemsMore\` counts the rest; each path and message is cut at ${count(MAX_VALUE)} characters. graph list-misfits on the concept lists every problem whole, and graph add-to-concept gives a node a section it lacks. A node the point of view leaves out is judged all the same, and graph list-misfits names it only with pov=everyone. JSON too large for fields to answer is judged whole. \`fits\` is null, with \`problem\` saying why, when the concept has no JSON schema to judge by or the node's JSON isn't there or can't be read; the read refuses nothing for it.`,
     "Read from a point of view: the owner's by default, or everyone's (`pov=everyone`). The node itself is described whoever wrote it, and node.counts says whether the point of view counts it; the point of view decides which relationships are listed. The counts by type count every relationship, whatever the point of view.",
     `What is wrong with the node, or worth knowing before writing to it, comes back in problems, each { code, message }: ${Object.entries(PROBLEMS).map(([c, w]) => `${c}, ${w}`).join('; ')}.`,
     'graph list-relationships pages every relationship; graph history pages every change entry that names the node; graph walk goes further out.',
@@ -157,7 +172,7 @@ module.exports = {
           },
         },
         tagsMore: { type: 'boolean', description: 'Whether it has more tags than are listed: graph list-relationships with type HAS_TAG lists every tag node' },
-        concepts: { type: 'array', items: CONCEPT_REF, description: `The concepts whose class thread reaches it, by name, up to ${MAX_CONCEPTS}` },
+        concepts: { type: 'array', items: CONCEPT_ENTRY, description: `The concepts whose class thread reaches it, by name, up to ${MAX_CONCEPTS}, each with whether the node fits it` },
         conceptsMore: { type: 'boolean', description: 'Whether more concepts reach it than are listed: graph walk from it by HAS_ELEMENT, IS_A_SUPERSET_OF and IS_THE_CONCEPT_FOR, direction in, reaches them' },
         partOf: {
           type: 'array',
@@ -265,6 +280,7 @@ module.exports = {
   MAX_SECTIONS,
   MAX_TAGS,
   MAX_CONCEPTS,
+  MAX_PROBLEMS,
   MAX_PART_OF,
   MAX_TYPES,
   MAX_RELATIONSHIPS,
@@ -414,20 +430,39 @@ async function fieldsPart(read, key, facts, label, report, D) {
   return { fields: out, tags: listed };
 }
 
-/** The concepts whose class thread reaches the node (_walk.js's conceptsOf, Decision 4) → { list, more, counted }. */
+/**
+ * The concepts whose class thread reaches the node (_walk.js's conceptsOf, Decision 4), each with whether the node fits
+ * it, judged by _misfits.js's judgePairs as graph list-misfits judges (ADR graph-operations-first-slice/0077) →
+ * { list, more, counted }.
+ */
 async function conceptsPart(read, key, D) {
   const { conceptsOf } = require('./_walk');
   const { RESERVED_KEYS } = require('./_elements');
   const K = require('./_concepts');
   const all = (await conceptsOf(read, [key])).get(key) || [];
-  const list = all.slice(0, D.MAX_CONCEPTS);
+  const listed = all.slice(0, D.MAX_CONCEPTS);
   // Whether a concept the rule node-has-a-concept counts reaches it: one keyed other than word and graphContext.
-  let counted = all.length > list.length;
-  if (!counted && list.length) {
-    const oKeys = new Map((await K.headersByKey(read, list.map((c) => c.tapestryKey))).map((h) => [h.key, h.oKey]));
-    counted = list.some((c) => !RESERVED_KEYS.includes(oKeys.get(c.tapestryKey)));
+  let counted = all.length > listed.length;
+  if (!counted && listed.length) {
+    const oKeys = new Map((await K.headersByKey(read, listed.map((c) => c.tapestryKey))).map((h) => [h.key, h.oKey]));
+    counted = listed.some((c) => !RESERVED_KEYS.includes(oKeys.get(c.tapestryKey)));
   }
-  return { list, more: all.length > list.length, counted };
+  const judged = listed.length ? await require('./_misfits').judgePairs(read, listed.map((c) => ({ row: { tapestryKey: key }, concept: c.tapestryKey }))) : [];
+  const list = listed.map((c, i) => ({ ...c, ...verdictOf(judged[i], D) }));
+  return { list, more: all.length > listed.length, counted };
+}
+
+/** One judgePairs entry as a concept's verdict: { fits, problems, problemsMore, problem } (ADR 0077 Decision 2). */
+function verdictOf(e, D) {
+  if (e.gone) return { fits: null, problems: [], problemsMore: 0, problem: 'The node went while it was read, so it was not judged.' };
+  if (e.outcome === null) return { fits: true, problems: [], problemsMore: 0, problem: null };
+  if (e.outcome !== 'misfit') return { fits: null, problems: [], problemsMore: 0, problem: e.problem };
+  const all = e.findings.flatMap((f) => f.problems.map((p) => ({ path: p.path, message: p.message })));
+  // What one problem holds is cut, as the read cuts a tag's value (ADR 0066 review finding 2): an enum's every value
+  // can be in a message, and a key can be any length. graph list-misfits gives them whole.
+  const cut = (x) => String(x).slice(0, D.MAX_VALUE);
+  const shown = all.slice(0, D.MAX_PROBLEMS).map((p) => ({ path: cut(p.path), message: cut(p.message) }));
+  return { fits: false, problems: shown, problemsMore: Math.max(0, all.length - D.MAX_PROBLEMS), problem: null };
 }
 
 /**

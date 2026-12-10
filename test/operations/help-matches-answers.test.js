@@ -38,11 +38,12 @@
  *        element-fits-schema and the whole graph                                                         [AC1]
  *   HM9  rules check's names each rule coverageOf leaves in notRun, by count and why, and rules check-brain beside
  *        those check-brain runs, with R0 and R1 beside the two rules they judge under other names, and no rule that
- *        runs; it says graph list-misfits judges one concept's elements; check-brain's names each rule of its list
- *        not built, in notRun on every call, no built one as not built, that its firmware rules judge the whole
- *        graph only, so a node's or a concept's scope runs only the kept entries, and that element-fits-schema
- *        isn't among them; list-misfits's says one concept, that rules check has no scan for element-fits-schema
- *        and that it isn't among rules check-brain's, and names enumerated-value-allowed with rules check-brain [AC1]
+ *        runs; it says graph list-misfits judges one concept or, with none, the whole graph; check-brain's names
+ *        each rule of its list not built, in notRun on every call, no built one as not built, that its firmware
+ *        rules judge the whole graph only, so a node's or a concept's scope runs only the kept entries, and that
+ *        element-fits-schema isn't among them; list-misfits's says it runs only its two rules, names
+ *        enumerated-value-allowed with rules check-brain, and says neither check judges element-fits-schema, which
+ *        it judges over the whole graph with no concept                                                    [AC1]
  *   HM10 rules check's and check-brain's description and result `complete` say complete is false on every instance
  *        today, whatever the graph holds, and why; true only while some rule never runs                   [AC2]
  *   HM11 rules check-brain's first paragraph says, in one sentence, that a fresh install of firmware v1.0.0 already
@@ -415,7 +416,9 @@ test('HM8: rules check, rules check-brain and graph list-misfits each name the o
     const paras = o.description.split('\n\n');
     assert(/^What it leaves out\b/.test(paras[1] || ''), `${label(o)}'s second paragraph begins "What it leaves out" (story 88, Choice 2); got ${show(paras.map((p) => p.slice(0, 40)))}`);
     assert(holdsWord(paras[1], 'element-fits-schema') && /whole graph/.test(paras[1]), `${label(o)}'s "What it leaves out" names element-fits-schema and the whole graph; got ${show(paras[1])}`);
-    assert(/[Nn]o operation judges (element-fits-schema|it) over the whole graph yet/.test(paras[1]), `${label(o)}'s "What it leaves out" says no operation judges element-fits-schema over the whole graph yet; got ${show(paras[1])}`);
+    // Since graph list-misfits judges every concept when no concept is named, each says that is where element-fits-schema
+    // is judged over the whole graph, and none says no operation does it yet.
+    assert(/with no `concept`/.test(paras[1]) && !/whole graph yet/.test(paras[1]), `${label(o)}'s "What it leaves out" says graph list-misfits with no \`concept\` judges element-fits-schema over the whole graph, and not that nothing does yet; got ${show(paras[1])}`);
   }
 });
 
@@ -452,7 +455,7 @@ test('HM9: each check\'s "What it leaves out" names what it never runs, as the c
   const notByBrain = never.filter((r) => !brainRuns.includes(r) && !(r in UNDER) && holdsWord(brainSentence, r));
   assert(notByBrain.length === 0, `that sentence names no rule check-brain doesn't run; got ${show(notByBrain)}`);
   const misfitsSentence = sentencesOf(check).find((x) => x.includes('`graph list-misfits`'));
-  assert(misfitsSentence && /over one concept's elements/.test(misfitsSentence) && !/whole graph/.test(misfitsSentence), `the sentence naming \`graph list-misfits\` says it judges one concept's elements, not the whole graph; got ${show(misfitsSentence)}`);
+  assert(misfitsSentence && /over one concept's elements or, with no `concept`, over the whole graph/.test(misfitsSentence), `the sentence naming \`graph list-misfits\` says it judges one concept's elements or, with no concept, the whole graph; got ${show(misfitsSentence)}`);
 
   // rules check-brain: R10 and R11 not built, its firmware rules the whole graph only, element-fits-schema not among them.
   const brain = leavesOut(opOf('rules', 'check-brain'));
@@ -469,10 +472,12 @@ test('HM9: each check\'s "What it leaves out" names what it never runs, as the c
   assert(/\(`cannot-run` in `notRun`, when asked for\)/.test(brain), `it says the firmware rules are \`cannot-run\` over such a scope only when asked for (review round 1, finding 2); got ${show(brain)}`);
   assert(!rules.some((r) => r.name === 'element-fits-schema') && /element-fits-schema[^.]*isn't among the/.test(brain), `it says element-fits-schema isn't among its rules, as its list has it; got ${show(brain)}`);
 
-  // graph list-misfits: one concept, and check-brain runs enumerated-value-allowed over the whole graph.
+  // graph list-misfits: only its two rules; check-brain and rules check run the rest, and neither judges
+  // element-fits-schema, which this read judges over the whole graph with no concept.
   const misfits = leavesOut(opOf('graph', 'list-misfits'));
-  assert(misfits && /one concept/.test(misfits), `graph list-misfits's "What it leaves out" says one concept; got ${show(misfits)}`);
-  assert(sentencesOf(misfits).some((x) => x.includes('`rules check` has no scan for it') && x.includes("it isn't among `rules check-brain`'s rules")), `it says \`rules check\` has no scan for element-fits-schema and that it isn't among \`rules check-brain\`'s rules; got ${show(misfits)}`);
+  assert(misfits && /runs only element-fits-schema and enumerated-value-allowed/.test(misfits), `graph list-misfits's "What it leaves out" says it runs only its two rules; got ${show(misfits)}`);
+  assert(sentencesOf(misfits).some((x) => x.includes('`rules check` runs the old rulebook')), `it says \`rules check\` runs the old rulebook's rules; got ${show(misfits)}`);
+  assert(sentencesOf(misfits).some((x) => /^Neither judges element-fits-schema/.test(x) && /with no `concept`/.test(x) && /whole graph/.test(x)), `it says neither check judges element-fits-schema, and this read does over the whole graph with no concept; got ${show(misfits)}`);
   assert(brainRuns.includes('enumerated-value-allowed'), 'check-brain runs enumerated-value-allowed');
   assert(sentencesOf(misfits).some((x) => x.includes('`rules check-brain`') && holdsWord(x, 'enumerated-value-allowed') && /whole graph/.test(x)), `a sentence says \`rules check-brain\` runs enumerated-value-allowed over the whole graph; got ${show(misfits)}`);
 });

@@ -40,6 +40,8 @@ const appearanceCore = fileURLToPath(new URL('../src/lib/appearance.js', import.
 const explorerGateCore = fileURLToPath(new URL('../src/lib/explorerGate.js', import.meta.url))
 const explorerConceptsCore = fileURLToPath(new URL('../src/lib/explorerConcepts.js', import.meta.url))
 const explorerWordsCore = fileURLToPath(new URL('../src/lib/explorerWords.js', import.meta.url))
+// The rules every Explorer table shares (ADR tapestry-explorer-read/0002 Decision 4). Same cross-boundary CJS treatment.
+const explorerTableCore = fileURLToPath(new URL('../src/lib/explorerTable.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -57,13 +59,14 @@ export default defineConfig({
       '@tapestry/explorerGate': explorerGateCore,
       '@tapestry/explorerConcepts': explorerConceptsCore,
       '@tapestry/explorerWords': explorerWordsCore,
+      '@tapestry/explorerTable': explorerTableCore,
     },
   },
   build: {
     outDir: '../dist',
     emptyOutDir: true,
     commonjsOptions: {
-      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /node_modules/],
+      include: [/src\/lib\/event-tagging/, /src\/lib\/broadcastOutcome/, /src\/lib\/identification-tags/, /src\/lib\/conceptHeaderEdit/, /src\/lib\/conceptHeaderCopy/, /src\/lib\/relay-list/, /src\/lib\/assistant-profile-items/, /src\/lib\/appearance/, /src\/lib\/explorerGate/, /src\/lib\/explorerConcepts/, /src\/lib\/explorerWords/, /src\/lib\/explorerTable/, /node_modules/],
     },
   },
   server: {

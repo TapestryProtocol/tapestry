@@ -51,3 +51,7 @@ There is no ADR: nothing here changes what an operation reads, writes or answers
 ## Linked artifacts
 - Test plan: `engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.test-plan.md`
 - Models: story 67 (`67-help-matches-answers.md`), story 66 (`66-describe-a-node.md`)
+
+## Amendment 1: staging judged the whole graph first
+
+Before this story merged, staging gained story 78, by which `graph list-misfits` with no `concept` judges every concept over the whole graph. AC1's "no operation judges element-fits-schema over the whole graph yet" stopped being true. Each check's "What it leaves out" now says instead that `graph list-misfits` judges element-fits-schema over one concept's elements or, with no `concept`, over the whole graph, and `graph list-misfits`'s says it runs only its two rules and that neither rules check judges element-fits-schema. HM8, HM9 and LM21 hold the new words and fail on "whole graph yet". The rest of the story is as written.

@@ -71,6 +71,29 @@ function childEnv(dir) {
   return env;
 }
 
+/**
+ * Every LMDB store under a run's folder but the one childEnv gives it, the folder <dir>/lmdb, relative to dir, at any
+ * depth, sorted: each folder that holds a data.mdb ('.' for dir itself), and each file X with a file X-lock beside it,
+ * the pair lmdb keeps for a path with an extension, whatever the extension. A run's home folder is dir too, so the
+ * store's old default place, $HOME/.tapestry/lmdb, is one of those looked at. It lists names only, follows no link, and
+ * throws for a dir that isn't there (ADR test-suite-hermeticity/0004 Decision 1, Amendments 1.4 and 2.1).
+ */
+function strayStores(dir) {
+  const found = [];
+  const walk = (folder) => {
+    const entries = fs.readdirSync(folder, { withFileTypes: true });
+    const rel = path.relative(dir, folder);
+    if (rel !== 'lmdb' && entries.some((e) => e.isFile() && e.name === 'data.mdb')) found.push(rel || '.');
+    const files = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
+    for (const e of entries) {
+      if (e.isFile() && files.has(`${e.name}-lock`)) found.push(path.join(rel, e.name));
+      if (e.isDirectory()) walk(path.join(folder, e.name));
+    }
+  };
+  walk(dir);
+  return found.sort();
+}
+
 /** Run the harness on `spec` in a child process; { child, data, dir }. */
 function runHarness(spec, { dir = tmp('graph-ops-'), env = null } = {}) {
   const specFile = path.join(dir, 'spec.json');
@@ -195,5 +218,5 @@ function makeSuite(title) {
 
 module.exports = {
   ROOT, NL, OWNER, ADMIN, STRANGER, TA, HANDLE, DEAD,
-  tmp, assert, show, childEnv, runHarness, answered, seedGraph, relsOf, entriesOf, readState, makeSuite,
+  tmp, assert, show, childEnv, strayStores, runHarness, answered, seedGraph, relsOf, entriesOf, readState, makeSuite,
 };

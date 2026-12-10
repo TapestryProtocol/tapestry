@@ -107,6 +107,14 @@ A second run on 2026-12-09, after review round 1, rebuilt the UI from this branc
 
 The ADR's Measured section records the counts measurement that its Implementation notes ask for. A warm counts page of 50 rows answered within its 2 s bound.
 
+**On staging and production (2026-12-10).**
+- **Staging.** TapestryProtocol/tapestry#298 merged at 05:00:30 UTC as `17d586a51`. Deploy run 48476228364 succeeded in 1 min 53 s. The smoke test passed signed out, and `/explorer` showed the sign-in prompt.
+- **Production.**
+  - The promotion, TapestryProtocol/tapestry#314, was cut at `02d5821c8`, staging's head after story 2's staging record. Its bundle held 22 merged PRs: this story's #298, story 2's #309 and #310, and 19 more.
+  - It merged at 19:25:47 UTC as `acac0c9bd`, with `--match-head-commit`, after a safe verdict on the first check (19:25:44). Deploy run 48628039814 succeeded in 1 min 44 s.
+  - The smoke test was clean on all five tiers, signed out. Production served the bundle staging had served, and its API docs list `graph list-concepts`. The list answered 401 to a signed-out caller, and `/explorer/concepts` showed the sign-in prompt with no console error.
+- **Not yet:** no one has opened the Explorer as the owner or an admin on staging or production.
+
 ## Deviations
 
 - **The cursor's position is `[name, tapestryKey]`,** and Cypher lowercases the name with `toLower($afterName)`. The statement takes `$afterName` and `$afterKey` as parameters, both null on the first page, so the cursor never enters its text. Only the checked `limit` does, as C1 asks.

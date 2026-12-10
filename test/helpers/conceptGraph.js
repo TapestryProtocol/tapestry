@@ -18,7 +18,11 @@
  *       nostr relay/nostr relays, another author's (OTHER); recipe/recipes, the owner's own key's.
  *   - twelve headers named widget, each by another author, header only (more near matches than the cap);
  *   - a node that isn't a concept at 39998:<TA>:held, and 100 at 39998:<TA>:crowded and crowded~1 to crowded~99.
- * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …),
+ *   - with opts.words (story graph-operations-first-slice #75, the shares-word match), also: living will/living wills,
+ *     sale/sales, bird bath/bird baths and coffee house/coffee houses, each this instance's own; a header named of,
+ *     another author's (OTHER), header only; and twelve headers named bird feeder, each by another author, header only.
+ * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …; with
+ * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders),
  * beagleNodes the beagle's eight by role, rover, and supersets (each firmware concept's superset by slug).
  *
  * Readers over a state: node(state, key), byUuid(state, uuid), tags(state, key) in the order made, json(state, key),
@@ -117,7 +121,7 @@ function setTag(b, node, type, value, value1) {
   if (value1 !== undefined) t.props.value1 = value1;
 }
 
-async function seedConcepts({ without = [] } = {}) {
+async function seedConcepts({ without = [], words = false } = {}) {
   const b = builder();
   const keys = { supersets: {} };
   for (const [slug, singular, pluralName] of FIRMWARE) {
@@ -159,6 +163,19 @@ async function seedConcepts({ without = [] } = {}) {
   for (let i = 0; i < 12; i++) {
     const author = (i.toString(16).padStart(2, '0') + 'f').repeat(22).slice(0, 64);
     keys.widgets.push((await concept(b, { name: 'widget', plural: 'widgets', author, headerOnly: true })).header.props.tapestryKey);
+  }
+
+  if (words) {
+    keys.livingWill = (await concept(b, { name: 'living will', plural: 'living wills' })).header.props.tapestryKey;
+    keys.sale = (await concept(b, { name: 'sale', plural: 'sales' })).header.props.tapestryKey;
+    keys.of = (await concept(b, { name: 'of', plural: 'ofs', author: OTHER, headerOnly: true })).header.props.tapestryKey;
+    keys.birdBath = (await concept(b, { name: 'bird bath', plural: 'bird baths' })).header.props.tapestryKey;
+    keys.birdFeeders = [];
+    for (let i = 0; i < 12; i++) {
+      const author = (i.toString(16).padStart(2, '0') + 'b').repeat(22).slice(0, 64);
+      keys.birdFeeders.push((await concept(b, { name: 'bird feeder', plural: 'bird feeders', author, headerOnly: true })).header.props.tapestryKey);
+    }
+    keys.coffeeHouse = (await concept(b, { name: 'coffee house', plural: 'coffee houses' })).header.props.tapestryKey;
   }
 
   b.add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: `39998:${TA}:held`, name: 'not a concept', id: hex('held'), tapestryKey: key() });

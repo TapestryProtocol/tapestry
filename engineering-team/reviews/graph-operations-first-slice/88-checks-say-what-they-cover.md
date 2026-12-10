@@ -269,3 +269,7 @@ After the fixes, each of these suites ran alone with 0 failed and 0 skipped:
 | `test/external-cli.test.js` | 53 |
 
 `~/.tapestry/lmdb` doesn't exist after any run. `scripts/harness-lint.sh` finds one violation, L1: this review's PASS is final while the story is `In progress`. It came with the review's commit, not with the fixes. Whoever moves the story on sets its status.
+
+## After staging moved
+
+Merging staging brought story 78, by which `graph list-misfits` with no `concept` judges every concept over the whole graph, and three conflicts: `list-misfits.js`, its suite and the catalog's row. The coordinator took staging's text for each and laid this story's changes over it: the derived cache "can lag the graph, since no graph operation rebuilds it" in place of "until cache rebuild", and a "What it leaves out" paragraph, second, saying the read runs only its two rules, which checks run the others, and that neither judges element-fits-schema, which this read does over the whole graph with no `concept`. `rules check`'s and `rules check-brain`'s sentences naming `graph list-misfits` now say it judges one concept's elements or, with no `concept`, the whole graph, and no longer say no operation judges element-fits-schema over the whole graph yet. HM8, HM9 and LM21 changed with them (story Amendment 1). Run after the merge: help-matches-answers 14/14, list-misfits 25/25, list-misfits-whole-graph 33/33, rules check 11/11, check-brain 66/66, lint clean, and the full suite (see the PR). No second read of these words was made.

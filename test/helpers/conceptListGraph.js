@@ -2,7 +2,9 @@
 /**
  * The graph the graph list-concepts suites seed for test/helpers/graphFake.js (story tapestry-explorer-read #1, ADR
  * tapestry-explorer-read/0001 Decision 1; the test plan's seed table), built by hand as elementsGraph.js is, with
- * ASCII names only. It is shaped as the class thread is (BIBLE §6): a header points to its superset
+ * ASCII names only. Story tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002 Decision 1; its test plan, "The
+ * seeds") makes every keyed concept header a row, those with no superset included (NO_SUPERSET), and gives some rows a
+ * description (DESCRIPTIONS). It is shaped as the class thread is (BIBLE §6): a header points to its superset
  * (IS_THE_CONCEPT_FOR), a superset or a set to the sets below it (IS_A_SUPERSET_OF), a superset or a set to its
  * elements (HAS_ELEMENT); a primary property points to its header (IS_THE_PRIMARY_PROPERTY_FOR), and a property to
  * the property above it (IS_A_PROPERTY_OF). Every node carries TapestryNode and a tapestryKey unless it says otherwise.
@@ -50,17 +52,27 @@
  *            as written ranks them); two named zebra (fixed keys, the higher made first); one named zzz whose
  *            tapestryValue is Banana; three with no name (fixed keys, the higher made first), which come last: two with no name
  *            property, and one whose name is the empty string, which the read answers as no name.
- * Not rows (NOT_ROWS): bare (a header with no superset), not-a-superset (its class thread starts at a node labelled
- * Set alone), no-key (a header with no tapestryKey), brace-key (a header keyed '{}') and lone-superset (a superset no
- * header points to). `bulk` adds that many rows named "item 001" and on, each a superset alone, for paging.
+ * Rows with no superset (NO_SUPERSET; story #2): bare (the assistant's, signed), bare by lo (the low peer's, so the
+ *            owner's point of view leaves it out), bare made here (no signed record), bare with property (a primary
+ *            property with one property under it, so its properties count is 2: ADR 0002 Decision 1 counts every row
+ *            by the same walks), not-a-superset (its class thread starts at a node labelled Set alone, which is no
+ *            superset), and dog by lo (the low peer's, named dog, so two rows share the name dog). Each counts 0 sets
+ *            and 0 elements.
+ * Descriptions (DESCRIPTIONS; story #2, ADR 0002 Decision 1: the description tag, else the json tag's
+ *            conceptHeader.description, else null, an empty string as null): dog has a description tag; mammal a json
+ *            tag alone; cabin both, and the tag wins; twin an empty description tag and a json description, which
+ *            wins; cat an empty description tag alone (null); loop a json description that is empty (null); bare a
+ *            description tag. Every other row's description is null; json twice's json tags hold no conceptHeader.
+ * Not rows (NOT_ROWS): no-key (a header with no tapestryKey), brace-key (a header keyed '{}') and lone-superset (a
+ * superset no header points to). `bulk` adds that many rows named "item 001" and on, each a superset alone, for paging.
  *
  * The NostrUser nodes: hi 0.2, lo 0.01, noscore (no influence), the admin 0.01 and the owner 1.
  *
  * seedConcepts(opts) → { state, keys, addresses, rows, expected(pov), file(dir) }. keys maps each named node to its
  * tapestryKey, addresses each named node to its uuid; rows holds, for each header that must be a row, { id,
  * tapestryKey, name (as the read answers it), address, author, own, kept (from the owner's point of view), signed
- * (whether its header carries a signed record) }; expected(pov) is the rows the point of view keeps, in Decision 1's
- * order.
+ * (whether its header carries a signed record), superset (whether it has one), description (as the read answers it) };
+ * expected(pov) is the rows the point of view keeps, in Decision 1's order.
  */
 
 const path = require('path');
@@ -90,12 +102,29 @@ const COUNTS = Object.freeze({
   twin: { sets: 2, properties: 0, everyone: [3, 0], owner: [3, 0] },
   cat: { sets: 1, properties: 0, everyone: [1, 0], owner: [1, 0] },
   loop: { sets: 4, properties: 0, everyone: [1, 0], owner: [1, 0] },
+  // Story #2: the rows with no superset. Each walk starts at a superset, so none counts a set or an element.
+  bare: { sets: 0, properties: 0, everyone: [0, 0], owner: [0, 0] },
+  'bare-by-lo': { sets: 0, properties: 0, everyone: [0, 0], owner: [0, 0] },
+  'bare-made-here': { sets: 0, properties: 0, everyone: [0, 0], owner: [0, 0] },
+  'bare-with-property': { sets: 0, properties: 2, everyone: [0, 0], owner: [0, 0] },
+  'not-a-superset': { sets: 0, properties: 0, everyone: [0, 0], owner: [0, 0] },
+  'dog-by-lo': { sets: 0, properties: 0, everyone: [0, 0], owner: [0, 0] },
 });
 const PLAIN = Object.freeze({ sets: 1, properties: 0, elements: 0, leftOut: 0 });
 
-const NOT_ROWS = Object.freeze(['bare', 'not-a-superset', 'no-key', 'brace-key', 'lone-superset']);
-/** The rows whose header carries no signed record: dog, made here with no event; the header with no author; ladder. */
-const UNSIGNED = Object.freeze(['dog', 'by-nobody', 'ladder']);
+const NOT_ROWS = Object.freeze(['no-key', 'brace-key', 'lone-superset']);
+/** Story #2: the rows whose header has no superset. */
+const NO_SUPERSET = Object.freeze(['bare', 'bare-by-lo', 'bare-made-here', 'bare-with-property', 'not-a-superset', 'dog-by-lo']);
+/** Story #2: the description each row answers, by the rule above; every row not here answers null. */
+const DESCRIPTIONS = Object.freeze({
+  dog: 'A domesticated canine.',
+  mammal: 'An animal that nurses its young.',
+  cabin: 'From the description tag.',
+  twin: 'From the json, after an empty description tag.',
+  bare: 'A header with no superset in this graph.',
+});
+/** The rows whose header carries no signed record: dog, made here with no event; the header with no author; ladder; bare made here (story #2). */
+const UNSIGNED = Object.freeze(['dog', 'by-nobody', 'ladder', 'bare-made-here']);
 /** The rows of UNSIGNED whose header is a placeholder: the NostrEvent label, no id and no created_at. */
 const PLACEHOLDERS = Object.freeze(['ladder']);
 /** The created_at every header with an author carries, signed or not, but a placeholder (a fixed time: no reader orders or filters by it). */
@@ -171,11 +200,8 @@ function seedConcepts({ bulk = 0, owner = S.OWNER, admin = S.ADMIN, ta = S.TA } 
   const kept = (a) => a === null || own.includes(a) || a === PEERS.hi;
 
   /** A concept that must be a row: its header and one superset, by the header's author unless `supersetBy` names another. */
-  function concept(id, opts = {}) {
-    const author = opts.author === undefined ? ta : opts.author;
-    const h = header(id, { ...opts, author });
-    const sup = superset(`${id}-superset`, opts.supersetBy || author || ta);
-    link(h, 'IS_THE_CONCEPT_FOR', sup);
+  /** A row: the header made, pushed with what the read answers for it. */
+  function pushRow(id, h, author, superset) {
     const raw = h.props.tapestryValue !== undefined ? h.props.tapestryValue : h.props.name;
     rows.push({
       id,
@@ -186,9 +212,27 @@ function seedConcepts({ bulk = 0, owner = S.OWNER, admin = S.ADMIN, ta = S.TA } 
       own: author === null || own.includes(author),
       kept: kept(author),
       signed: h.labels.includes('NostrEvent') && typeof h.props.id === 'string' && h.props.created_at !== undefined,
+      superset,
+      description: Object.prototype.hasOwnProperty.call(DESCRIPTIONS, id) ? DESCRIPTIONS[id] : null,
     });
+  }
+  function concept(id, opts = {}) {
+    const author = opts.author === undefined ? ta : opts.author;
+    const h = header(id, { ...opts, author });
+    const sup = superset(`${id}-superset`, opts.supersetBy || author || ta);
+    link(h, 'IS_THE_CONCEPT_FOR', sup);
+    pushRow(id, h, author, true);
     return { h, sup };
   }
+  /** Story #2: a header with no superset, a row like any other (ADR tapestry-explorer-read/0002 Decision 1). */
+  function lone(id, opts = {}) {
+    const author = opts.author === undefined ? ta : opts.author;
+    const h = header(id, { ...opts, author });
+    pushRow(id, h, author, false);
+    return h;
+  }
+  /** A tag node on a header, as the import makes one: { type, value }. */
+  const tag = (h, type, value) => link(h, 'HAS_TAG', add(null, ['NostrEventTag'], { type, value }));
 
   // ── dog, made here: its header carries no signed record ──
   const dog = concept('dog', { signed: false });
@@ -297,9 +341,30 @@ function seedConcepts({ bulk = 0, owner = S.OWNER, admin = S.ADMIN, ta = S.TA } 
     link(jsonTwice.h, 'HAS_TAG', add(null, ['NostrEventTag'], { type: 'json', value }));
   }
 
+  // ── story #2: rows with no superset ──
+  const bare = lone('bare');
+  lone('bare-by-lo', { name: 'bare by lo', author: PEERS.lo });
+  lone('bare-made-here', { name: 'bare made here', signed: false });
+  const withProperty = lone('bare-with-property', { name: 'bare with property' });
+  const lonePrimary = prop('bare-primary-property');
+  primary(lonePrimary, withProperty);
+  member(prop('bare-property'), lonePrimary);
+  link(lone('not-a-superset'), 'IS_THE_CONCEPT_FOR', set('not-a-superset-target'));
+  lone('dog-by-lo', { name: 'dog', author: PEERS.lo });
+
+  // ── story #2: descriptions (DESCRIPTIONS) ──
+  const conceptHeaderJson = (description) => JSON.stringify({ conceptHeader: { description } });
+  tag(dog.h, 'description', DESCRIPTIONS.dog);
+  tag(mammal.h, 'json', conceptHeaderJson(DESCRIPTIONS.mammal));
+  tag(cabin.h, 'description', DESCRIPTIONS.cabin);
+  tag(cabin.h, 'json', conceptHeaderJson('From the json, which the description tag outranks.'));
+  tag(twin.h, 'description', '');
+  tag(twin.h, 'json', conceptHeaderJson(DESCRIPTIONS.twin));
+  tag(cat.h, 'description', '');
+  tag(loop.h, 'json', conceptHeaderJson(''));
+  tag(bare, 'description', DESCRIPTIONS.bare);
+
   // ── not rows ──
-  header('bare');
-  link(header('not-a-superset'), 'IS_THE_CONCEPT_FOR', set('not-a-superset-target'));
   link(header('no-key', { key: null }), 'IS_THE_CONCEPT_FOR', superset('no-key-superset'));
   link(header('brace-key', { key: '{}' }), 'IS_THE_CONCEPT_FOR', superset('brace-key-superset'));
   superset('lone-superset');
@@ -351,4 +416,4 @@ function seedConcepts({ bulk = 0, owner = S.OWNER, admin = S.ADMIN, ta = S.TA } 
   };
 }
 
-module.exports = { seedConcepts, countsOf, byOrder, COUNTS, PLAIN, KEYS, NOT_ROWS, UNSIGNED, PLACEHOLDERS, PEERS };
+module.exports = { seedConcepts, countsOf, byOrder, COUNTS, PLAIN, KEYS, NOT_ROWS, NO_SUPERSET, DESCRIPTIONS, UNSIGNED, PLACEHOLDERS, PEERS };
