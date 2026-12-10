@@ -13,7 +13,7 @@ const path = require('path');
 const firmware = require('../normalize/firmware');
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
-const { handleFirmwareInstall } = require('../../firmware/install');
+const { firmwareInstallRoute } = require('./installRoute');
 const { createReadyHandler } = require('./ready');
 
 const FIRMWARE_VERSIONS_DIR = path.resolve(__dirname, '../../../firmware/versions');
@@ -230,7 +230,7 @@ function registerFirmwareApiRoutes(app) {
   app.get('/api/firmware/install-status', handleInstallStatus);
   app.get('/api/ready', createReadyHandler(readInstallState));
   app.get('/api/firmware/concept/:slug', handleConcept);
-  app.post('/api/firmware/install', handleFirmwareInstall);
+  app.post('/api/firmware/install', firmwareInstallRoute);
 }
 
 // readInstallState is also lifecycle status's firmware part (ADR graph-operations-foundation/0001 Decision 11).

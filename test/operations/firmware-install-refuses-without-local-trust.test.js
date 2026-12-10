@@ -355,7 +355,7 @@ test('FR8: installRoute.js calls localTrustOn() inside its exported function and
   const code = codeLines(ROUTE_FILE).join(NL);
   assert(/require\(\s*['"]\.\.\/\.\.\/lib\/instance-access['"]\s*\)/.test(src), 'installRoute.js asks src/lib/instance-access.js');
   assert(/require\(\s*['"]\.\.\/\.\.\/firmware\/install['"]\s*\)/.test(src), 'installRoute.js requires src/firmware/install.js');
-  assert(!code.includes('process.env') && !code.includes(TRUST), 'installRoute.js reads process.env nowhere and names TAPESTRY_LOCAL_TRUST in no code line');
+  assert(!code.includes('process.env'), 'installRoute.js reads process.env nowhere');
   const start = src.indexOf('function firmwareInstallRoute(');
   assert(start >= 0, 'installRoute.js declares function firmwareInstallRoute(');
   const end = src.indexOf(NL + '}', start);

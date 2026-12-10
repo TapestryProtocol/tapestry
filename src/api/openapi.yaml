@@ -3449,7 +3449,9 @@ paths:
       description: >-
         Two-pass process that bootstraps all concepts and elements, then enriches JSON Schemas. Long-running (up to 10
         minutes). Owner, admin or a direct-local caller only (src/middleware/routeAccess.js); 401 when not signed in,
-        403 for any other signed-in person.
+        403 for any other signed-in person. With TAPESTRY_LOCAL_TRUST=off the owner and an admin are answered 409 and
+        nothing is installed, since the install writes through calls the server makes to itself, which it accepts only
+        while local trust is on; lifecycle seed-firmware puts firmware in instead.
       requestBody:
         content:
           application/json:
@@ -3463,6 +3465,24 @@ paths:
           description: Not signed in
         '403':
           description: Signed in, but not the owner or an admin
+        '409':
+          description: >-
+            Local trust is off here (TAPESTRY_LOCAL_TRUST=off), so the install can't run; nothing was installed (code
+            local-trust-off). Given to the owner or an admin, for every body, a dry run included. Put firmware in with
+            lifecycle seed-firmware.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  code:
+                    type: string
+                    example: local-trust-off
+                  error:
+                    type: string
         '200':
           description: Installation log
           content:
