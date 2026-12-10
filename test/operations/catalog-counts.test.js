@@ -23,6 +23,7 @@
  *   CC12 countedProblems says each fault once                                              [AC5, Amendment 1.4]
  *   CC13 the heading's form, assert calls, a destructured total; pins tied to the parser   [AC1, Amendment 2.1-2.3]
  *   CC14 tables as GFM reads them                                                          [AC2, Amendment 2.4]
+ *   CC15 a pipe line outside a table, or in a code fence, is reported, never counted       [AC2, Amendment 3.1]
  */
 
 const fs = require('fs');
@@ -432,6 +433,29 @@ test('CC14 [AC2, Amendment 2.4; round 2, finding 4]: a table is read as GFM read
     const p = C.countProblems(copy);
     const re = new RegExp(`^§1 Graph reads, line \\d+: a table line that is not an operation's row, its header or its separator: ${quoted.replace(/[|.]/g, '\\$&')}`);
     assert(p.some((x) => re.test(x)), `${what} is reported with its section and line; got ${show(p)}`);
+  }
+});
+
+// ── review round 3's finding 1 (ADR Amendment 3) ──────────────────────────────────────────────────────────────────
+
+test('CC15 [AC2, Amendment 3.1; round 3, finding 1]: a pipe line outside a table, after its blank line or inside a code fence, is reported and never counted', () => {
+  const lines = TEXT.split('\n');
+  const walk = lines.findIndex((l) => /^\| `walk` \|/.test(l));
+  const end = lines.findIndex((l, i) => i > walk && !l.trim());
+  assert(walk > 0 && end > walk, 'fixture: §1 has walk\'s row and a blank line after its table');
+  const outside = 'a line that starts with "\\|" outside a table, which GFM renders as no row';
+  for (const [what, insert, stray, reported] of [
+    ['a row after the table\'s blank line', ['', '| `zz-stray` | after the table |', ''], 'zz-stray', ['"| `zz-stray`']],
+    ['a table inside a code fence', ['', '```', '| Operation | Note |', '|---|---|', '| `zz-fenced` | an example |', '```', ''], 'zz-fenced', ['"| Operation |', '"|---|---|"', '"| `zz-fenced`']],
+  ]) {
+    const copy = lines.map((l, i) => (i === end ? insert.join('\n') : l)).join('\n');
+    assert(copy !== TEXT, `fixture: the copy with ${what} differs`);
+    assert(!C.catalogRows(copy).rows.some((r) => r.name === stray), `${what}: ${stray} is not counted as a row`);
+    const p = C.countProblems(copy);
+    for (const start of reported) {
+      const re = new RegExp(`^§1 Graph reads, line \\d+: ${outside}: ${start.replace(/[|.`]/g, '\\$&')}`);
+      assert(p.some((x) => re.test(x)), `${what}: ${show(start)} is reported as outside a table; got ${show(p)}`);
+    }
   }
 });
 

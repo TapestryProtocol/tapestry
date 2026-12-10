@@ -31,6 +31,7 @@ Phase 4 edits the six suites and the catalog, and may not touch either file.
 | AC5 (Amendment 1.4) | CC12: `countedProblems` says each fault once, and names the suite's own operation when its row is missing | same | unit |
 | AC1 (Amendment 2.1–2.3) | CC13: the scan catches the heading's `(<n> operations)`, `assert.equal`/`strictEqual` with a count, a destructured `total`, `!==` and `==`, the bullets' and names' lengths, and patterns 2 and 3 in any case; in a file that uses the parser it leaves an operation's own answer, an emptiness check and the parser's problems alone | same | unit |
 | AC2 (Amendment 2.4) | CC14: a row with no leading pipe, or indented up to three spaces, counts; an unquoted name, a prose line inside a table and a header whose first cell isn't `Operation` are reported | same | unit |
+| AC2 (Amendment 3.1) | CC15: a row-shaped line after a table's blank line, and a table inside a code fence, are reported as outside a table and not counted | same | unit |
 | AC4 — planned rows still count | CC1: `orient`, `class-thread-path`, `raw cypher` and `lifecycle wipe` are rows nothing registers, and the stated total equals all the rows | same | unit |
 
 The six suites keep their own tests, DS14, EN29, MF15, LM23, CB15 and AD40, with their literals replaced in Phase 4 (ADR Decision 8). Each then calls `countedProblems`, which CC7 holds to failing on a broken copy.
@@ -61,6 +62,26 @@ The parser also differs from the ADR's implementation notes in three ways, all r
 - It exports `CATALOG`, the catalog's path.
 
 Review round 1 replaced the third pattern and made patterns 1 to 4 case-insensitive (ADR Amendment 1.1). Review round 2 added a sixth pattern, the heading's own `(<n> operations)`, and tied the parser pins to the parser's results; those pins are case-sensitive, as JavaScript names are (ADR Amendment 2.1–2.2). CC9 and CC13 judge each sample in a file's context: a parser-using file's first lines (`PREAMBLE`) come before it, and `pinsIn(text)` scans the whole text, as CC4 does each file.
+
+### What CC4 can't see (ADR Amendment 3.2)
+
+CC4 reads source text a line at a time. It guards how tests are written. CC1, which holds the real catalog's stated counts to its rows, is what catches a wrong merge. These are its known limits, and none of them occurs in `test/` on 2026-12-09.
+
+- **It misses a pin that is:**
+  - a count kept under another name (`const n = G.total`, `const { total: n } = …`);
+  - a second declarator in one `const`;
+  - a variable assigned rather than declared;
+  - a loop variable bound on its own line;
+  - a filtered length (`R.rows.filter(…).length === 30`);
+  - a parser call split across lines.
+- **It could flag a line that is no pin**, in a file that uses the parser:
+  - a name bound in one test is bound in every test of the file, so a graph fake's `rows.length === 0` elsewhere would be flagged;
+  - a line that names a bound variable and compares an unrelated `.total`;
+  - a one-letter bound name inside a string.
+
+  Pattern 6 would also flag a bracketed count in a comment, `(500 operations)`.
+
+A pattern changes when it misfires on a real line, or misses one, not to close these in advance.
 
 ## Test infrastructure
 
