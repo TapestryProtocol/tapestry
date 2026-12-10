@@ -191,7 +191,7 @@ At Test Design a throwaway route table, kept in the worktree's ignored `tmp/` an
 
 ## Left to review
 
-- Whether the bold concept names in "Under which concepts" are links. Decision 9 links them in the Concepts table. Neither the ADR nor B6 says so for this card, and the story's Q3 reads "Concept names ... are links now". No test asks for a link there or forbids one. The suites test that the set names stand as plain text.
+- Whether the bold concept names in "Under which concepts" are links. Decision 9 links them in the Concepts table. Neither the ADR nor B6 says so for this card, and the story's Q3 reads "Concept names ... are links now". No test asks for a link there or forbids one. The suites test that the set names stand as plain text. *Settled in review round 1:* they are links, by Q3 (Blocking 1). CC7 and CG8 test them.
 - The top bar during the page read. `ExplorerFrame` holds it for every child route, and story 1's page suite tests the frame.
 
 ## Manual checks
@@ -268,3 +268,45 @@ Overall: 186 passed, 95 failed, 1 skipped across 17 suites
 ```
 
 Every failing test names the missing part in its message. No output line came from a stub.
+
+## Review round 1 additions
+
+Review round 1 found two places where the build contradicts the story's own words, and seven smaller ones. The owner ruled at the round 1 gate (2026-12-10): fix every finding. For Blocking 2 that ruling settles the conflict between this plan and the criterion "Addresses" in the criterion's favor, so CC5's 400 case changes side.
+
+**Names this round fixes.**
+
+- `underLines(placement, name, WORDS, wordKey)` gains a fourth argument, the placement answer's `word`. Each bold part that names another concept carries `key`: a chain step's tapestryKey, or `wordKey` for each bold "word" of X97. This concept's own name carries none, nor does X88's "word" (the word's own page), nor a name or a key the read could not give. A plain part carries none, as in `sitsUnderParts`.
+- `pageOutcome(400, body)` is `not-found` when `body.code` is `invalid-input` and `body.input` is `concept`. Every other 400 stays `failed`.
+- An Overview card's title is an `h2` in the class `h4`. While its read runs, the card holds its title, then a status region holding X85's fourth form for its fill (`under`, `tapestries`), then three bars hidden from assistive technology.
+- While the page read runs, the main area holds the status region with X85 "Reading this concept…", one bar for the title outside any card, and a mounted card (the design system's Card) with three bars.
+- Each caption above arrives in its status region one render after the region, as the tables' captions do.
+- A table cell that holds a button carries the class `explorer-cell-control`. A cell with no button carries none.
+- The page suite's `open()` records, for each render, the words of every status region (`p.statuses`). `heldBack(p, caption)` reads that record.
+
+| Finding | Tests | File | Level |
+|---|---|---|---|
+| Blocking 1: the names in "Under which concepts" are text | CC7; CG8, its links and a press on "word" | `test/tapestry-explorer-concept-lib.test.js`; `test/tapestry-explorer-concept.test.js` | unit; page |
+| Blocking 2: a malformed key reads as a failed read | CC5, corrected; CG3, with the keys `dog` and `12345` | as above | unit; page |
+| Non-blocking 1: the Overview cards against the Mounted card | CG8 and CG9: the title's class, the caption over three bars, the caption a render later | `test/tapestry-explorer-concept.test.js` | page |
+| Non-blocking 2: the page's reading state | CG10: the caption a render later, the title bar, the card of three bars | as above | page |
+| Non-blocking 3: a row with the more button stands 69 px high | CG16 | as above | page |
+| Non-blocking 7: the chunk loop past one chunk | LT15 | `test/operations/graph/list-tapestries.test.js` | operation |
+
+The page suite's fake answers a key outside its own form (`tk-…`) with 400 `invalid-input` on `concept`, as the server's key pattern does.
+
+Non-blocking 4 (the K3 sentence's width), 5 (a stale description) and 6 (an `OPEN.md` row) change CSS, words or the ledger, and need no test of their own. The node suites render no CSS, so the measures behind Non-blocking 1 to 4 go to the browser run: the cards' `--space-6` padding, the bars of 320, 240 and 96 px, 12 px apart, the title bar of 320 by 16 px, a row with the more button at 49 px, and the sentence no wider than `--container-prose`.
+
+LT15 passes before the fix round: the loop reads correctly, and the test closes a gap in coverage.
+
+**Verification, before the fix round.** On branch `feat/tapestry-explorer-read-3` at `1fe123f9e` with these tests on top, through the safe wrapper (`curl` and `docker` stubbed first on `PATH`, every endpoint pointed at a dead port):
+
+```
+tapestry-explorer-concept-lib 12 passed, 2 failed  CC5: pageOutcome(400, invalid-input on concept) is "failed";
+                                                   CC7: no key on any bold part of underLines
+tapestry-explorer-concept     11 passed, 5 failed  CG3: the key dog reads X43 "could not read this concept";
+                                                   CG8: no link in the card, the title in the class body;
+                                                   CG9: the title in the class body; CG10: the caption stands in
+                                                   the first render; CG16: the cell with the button lacks
+                                                   explorer-cell-control
+list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the chunk loop
+```

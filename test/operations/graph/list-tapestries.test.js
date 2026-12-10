@@ -24,6 +24,8 @@
  *   LT12 the command graph list-tapestries prints the route's body, refusals included
  *   LT13 one source: list-tapestries.js takes jsonOf and listed from ../export/_scope, which exports them
  *   LT14 the catalog: a §1 row, "At a glance" counts it among the graph reads
+ *   LT15 with lists, a node more tapestries list than one chunk of the walk holds: pages of 200 give every one once,
+ *        in key order (review round 1, Non-blocking 7: the chunk loop past one chunk)
  */
 
 const fs = require('fs');
@@ -327,6 +329,41 @@ test('LT14: the catalog: §1 has a list-tapestries row citing ADR tapestry-explo
   }
   const counted = OC.countedProblems(catalog, 'Graph reads', ['list-tapestries']);
   assert(counted.length === 0, `"At a glance" counts list-tapestries among the graph reads; ${counted.join('; ')}`);
+});
+
+/**
+ * The seed with `n` more tapestries by the assistant under the firmware concept tapestry, each listing dog, written as
+ * conceptPageGraph.js writes a tapestry: an element held by the tapestry superset, its JSON in a json tag. Gives the
+ * state's file and the keys of every tapestry that lists dog.
+ */
+function widened(n) {
+  const seed = seedPage();
+  const s = seed.state;
+  const sup = s.nodes.find((x) => x.props.uuid === `39999:${S.TA}:tapestry-superset`);
+  assert(sup, 'the seed holds the firmware concept tapestry\'s superset');
+  const json = JSON.stringify({ tapestry: { slug: 'wide' }, graph: { nodes: [{ uuid: seed.addresses.dog, slug: 'dog' }] } });
+  const added = [];
+  for (let i = 0; i < n; i++) {
+    const key = crypto.randomUUID();
+    const t = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { kind: 39999, uuid: `39999:${S.TA}:wide-${i}`, name: `wide ${i}`, pubkey: S.TA, tapestryKey: key } };
+    const tag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { type: 'json', value: json, tapestryKey: crypto.randomUUID() } };
+    s.nodes.push(t, tag);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: sup.eid, to: t.eid, props: {} });
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: t.eid, to: tag.eid, props: {} });
+    added.push(key);
+  }
+  const listers = [...seed.expected.lists.dog.everyone.map((id) => seed.keys[id]), ...added].sort();
+  return { file: seed.file(tmp('list-tapestries-wide-')), listers, dog: seed.keys.dog };
+}
+
+test('LT15: with lists, a node that 207 tapestries list, past one chunk of 200 in the walk: pages of 200, followed to the end, give each once, in key order, with unread counting the whole walk on each page', () => {
+  needDecl();
+  const { file, listers, dog } = widened(205);
+  const pages = follow(file, { wide: { lists: dog, pov: 'everyone', limit: 200 } }).wide;
+  const got = pages.flatMap((p) => p.tapestries.map((t) => t.tapestryKey));
+  assert(pages.length === 2 && pages[0].tapestries.length === 200 && pages[1].tapestries.length === 7, `two pages, of 200 and 7 rows; got ${show(pages.map((p) => p.tapestries.length))}`);
+  assert(same(got, listers), `the pages give the ${listers.length} tapestries that list dog once each, in key order (${ADR} Decision 4: "the read reads the walk in chunks until it has them"); got ${got.length} row(s), ${new Set(got).size} distinct, ${same([...got].sort(), got) ? 'in' : 'out of'} key order`);
+  assert(pages.every((p) => p.unread === 2 && p.lists === dog), `each page counts the whole walk's unread JSON, 2, and names the node; got ${show(pages.map((p) => [p.unread, p.lists]))}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

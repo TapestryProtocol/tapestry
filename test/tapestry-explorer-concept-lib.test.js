@@ -20,9 +20,12 @@
  *   CC2     namesLine: X93's second string, or the half of it the header holds, or null
  *   CC3     underLines: X96 for each step, then X97 for outside and under-none, X88 for is-word
  *   CC4     moreWords: the first two names, then X82
- *   CC5     pageOutcome: the four outcomes of Decision 7, a refusal for the gate, and a failure
+ *   CC5     pageOutcome: the four outcomes of Decision 7, a refusal for the gate, and a failure; a malformed key
+ *           (400 invalid-input on concept) is not-found (review round 1, Blocking 2)
  *   CC6     byName: names A to Z without case, then as written, then tapestryKey, a row with no name last
  *   CS1     sitsUnderParts gives each bold concept name its tapestryKey, and the bold "word" the answer's word
+ *   CC7     underLines gives each bold name of another concept its tapestryKey, and the bold "word" of X97 the
+ *           answer's word; this concept's name and X88's "word" carry none (review round 1, Blocking 1)
  */
 
 const fs = require('fs');
@@ -341,7 +344,7 @@ test('CC4: moreWords(names, WORDS): none is empty; one or two names joined by a 
   assert(wrong.length === 0, `CC4: ${wrong.join('; ')} (${ADR} Decision 8: "the first two names in the read's order, joined by a comma and a space, then X82 when more stand")`);
 });
 
-test('CC5: pageOutcome(status, body): a row with hasSuperset is concept, one without no-superset; 404 unknown-node is not-found; 409 not-a-concept other-kind; 401 and 403 refused; anything else failed', () => {
+test('CC5: pageOutcome(status, body): a row with hasSuperset is concept, one without no-superset; 404 unknown-node and 400 invalid-input on concept are not-found; 409 not-a-concept other-kind; 401 and 403 refused; anything else failed', () => {
   const C = lib('CC5', 'explorerConcept', 'pageOutcome');
   const ok = (row) => ({ success: true, data: { concepts: row ? [row] : [], cursor: null } });
   const cases = [
@@ -353,7 +356,12 @@ test('CC5: pageOutcome(status, body): a row with hasSuperset is concept, one wit
     [403, { success: false, code: 'not-allowed' }, 'refused'],
     [500, null, 'failed'],
     [404, null, 'failed'],
-    [400, { success: false, code: 'invalid-input' }, 'failed'],
+    // A key that is no tapestryKey at all: the read refuses it before any lookup (corrected in review round 1; the
+    // owner ruled for the criterion "Addresses" at the round 1 gate).
+    [400, { success: false, code: 'invalid-input', input: 'concept', error: 'x' }, 'not-found'],
+    [400, { success: false, code: 'invalid-input', input: 'pov', error: 'x' }, 'failed'],
+    [400, { success: false, code: 'invalid-input', error: 'x' }, 'failed'],
+    [400, { success: false, code: 'unknown-input', input: 'concept', error: 'x' }, 'failed'],
     [200, ok(null), 'failed'],
     [200, null, 'failed'],
     [0, null, 'failed'],
@@ -365,6 +373,42 @@ test('CC5: pageOutcome(status, body): a row with hasSuperset is concept, one wit
     if (got !== want) wrong.push(`pageOutcome(${status}, ${show(body)}) is ${show(got)}, want ${show(want)}`);
   }
   assert(wrong.length === 0, `CC5: ${wrong.join('; ')} (${ADR} Decision 7; ${PLAN})`);
+});
+
+test('CC7: underLines(placement, name, WORDS, wordKey) gives each bold name of another concept its step\'s tapestryKey as key, and the bold "word" of X97 the word\'s key; this concept\'s name, X88\'s "word" and a name or key the read could not give carry none; a plain part carries none', () => {
+  const C = lib('CC7', 'explorerConcept', 'underLines');
+  const { WORDS } = lib('CC7', 'explorerWords');
+  const W = 'wkey-0000';
+  const node = (tapestryKey, name) => ({ tapestryKey, name });
+  const step = (sup, set) => ({ superset: node('s', sup), set: node('t', set) });
+  const x84 = words('X84')[0];
+  // Each case: the bold parts of every line, in order, as [text, key], a part with no key as [text].
+  const cases = [
+    ['custom nip, outside', { reading: 'outside', chain: [node('w', 'written content')], steps: [step('cn', 'wc')] }, 'custom nip',
+      [['custom nip'], ['written content', 'w'], ['custom nip'], ['word', W], ['word', W]]],
+    ['json schema, two steps to the word', { reading: 'reaches-word', chain: [node('v', 'validation tool'), node(W, 'word')], steps: [step('js', 'vt'), step('vt', 'ws')] }, 'json schema',
+      [['json schema'], ['validation tool', 'v'], ['validation tool', 'v'], ['word', W]]],
+    ['dog, under none', { reading: 'under-none', chain: [], steps: [] }, 'dog', [['dog'], ['word', W], ['word', W]]],
+    ['the word', { reading: 'is-word', chain: [], steps: [] }, 'word', [['word']]],
+    ['no superset', { reading: 'no-superset', chain: [], steps: [] }, 'bare', []],
+    ['a step with no name, then one with no key', { reading: 'outside', chain: [node('p', null), node(null, 'keyless')], steps: [step('a', 'b'), step('c', 'd')] }, 'custom nip',
+      [['custom nip'], [x84], [x84], ['keyless'], ['custom nip'], ['word', W], ['word', W]]],
+  ];
+  const wrong = [];
+  const boldOf = (lines) => lines.flat().filter((p) => p && p.bold === true && p.text !== '').map((p) => (p.key === undefined || p.key === null ? [p.text] : [p.text, p.key]));
+  for (const [what, placement, name, want] of cases) {
+    let got;
+    try { got = C.underLines(placement, name, WORDS, W); } catch (err) { wrong.push(`${what}: threw ${err.message}`); continue; }
+    if (!Array.isArray(got)) { wrong.push(`${what}: not a list of lines: ${show(got)}`); continue; }
+    const bold = boldOf(got);
+    if (!same(bold, want)) wrong.push(`${what}: bold parts want ${show(want)}, got ${show(bold)}`);
+    const keyed = got.flat().filter((p) => p && p.bold !== true && p.key !== undefined && p.key !== null);
+    if (keyed.length) wrong.push(`${what}: a plain part carries a key: ${show(keyed)}`);
+  }
+  let none;
+  try { none = C.underLines({ reading: 'under-none', chain: [], steps: [] }, 'dog', WORDS, null); } catch (err) { none = `threw ${err.message}`; }
+  if (!Array.isArray(none) || boldOf(none).some((b) => b.length > 1)) wrong.push(`with no word key, the bold "word" carries no key; got ${show(none)}`);
+  assert(wrong.length === 0, `CC7: ${wrong.join('; ')} (story, planning call Q3: "Concept names, the counts of sets and elements, and the tabs are links now"; review round 1, Blocking 1)`);
 });
 
 test('CC6: byName(rows) gives a new list by name A to Z without case, then as written, then by tapestryKey, a row with no name last, and leaves its input as it was', () => {

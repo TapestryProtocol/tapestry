@@ -32,16 +32,21 @@
  *   CG2  addresses: a tab press pushes and Back returns; the page read runs once across tabs; each tab's address opens
  *        it again; an unknown tab redirects to Overview with replace; Back from a concept returns to the Concepts
  *        table with its view, read again
- *   CG3  a key that names no node: X49, X50 with the key, "Go to Concepts"; no tab, no other read
+ *   CG3  a key that names no node, and a key that is no tapestryKey at all (review round 1, Blocking 2): X49, X50
+ *        with the key, "Go to Concepts"; no tab, no other read
  *   CG4  a header with no superset: its name (X84 without one), X100, "Go to Concepts"; no tab, no other read
  *   CG5  a node of another kind: the resolve read, the node's name (X84 without one), "Go to Concepts"; its failure
  *        X43 "this concept" with Try again, which repeats the resolve read alone
  *   CG6  Names and Description (X93); no Description row without one; a long one clamps with X70; X84 as a title
  *   CG7  the three counts (X94, W6, a comma); sets and elements link to their tabs, properties plain; a count equals
  *        its table's total; a still bar while they read; X40 under the strip X43 "the counts", Try again alone
- *   CG8  "Under which concepts" (X95): X96 lines, bold concept names, plain set names; X97; X88; skeleton; failure
- *   CG9  "Tapestries that list this concept" (X98): A to Z without case, plain text, every page; empty line; failure
- *   CG10 the page read: X85 "Reading this concept…" and no other read while it runs; X43 with Try again
+ *   CG8  "Under which concepts" (X95): X96 lines, bold concept names, plain set names; each bold name of another
+ *        concept a link to its Overview, the bold "word" of X97 too (review round 1, Blocking 1); X97; X88; the title
+ *        in h4; while it reads the caption X85 over three bars; failure
+ *   CG9  "Tapestries that list this concept" (X98): A to Z without case, plain text, every page; empty line; the
+ *        title in h4; while it reads the caption X85 over three bars; failure
+ *   CG10 the page read: X85 "Reading this concept…", a bar for the title and a card of three bars, and no other read
+ *        while it runs; X43 with Try again
  *   CG11 every read's query, pov=everyone, GET; a 401 or 403 from any read goes to the gate
  *   CG12 Elements (B7): X102's headings, "Directly in these sets" with X82 and X70, the sort by its words, the filter box
  *        X79, the totals, 1,408 rows over 57 pages with "Go to page", X107 and X108, no choice row, the caption X85
@@ -50,6 +55,12 @@
  *        the filter box X79, paging, every page of the read, the caption X85, X43 with Try again
  *   CG14 each table's view in the address with replace; opening the address again shows the same rows
  *   CG15 the files the ADR names, and ExplorerPage rendering <Outlet> with its context and a key
+ *   CG16 a table cell that holds a button carries explorer-cell-control, and no other cell does (review round 1,
+ *        Non-blocking 3)
+ *
+ * Review round 1 added the malformed key to CG3, the links and the reading state to CG8, the reading state to CG9 and
+ * CG10, and CG16. p.statuses records each render's status regions, so a test can see a caption arrive a render after
+ * its region (B34).
  *
  * EXPECTED NOW (pre-implementation): every test FAILS. ui/src/pages/explorer/explorerRoutes.jsx does not exist, so each
  * rendering test fails at open() and names it; CG15 names each missing file. No test is a guard that passes now.
@@ -152,6 +163,21 @@ const moreWords = (list) => {
   if (ns.length <= 2) return ns.join(', ');
   return `${ns.slice(0, 2).join(', ')} ${fill(w.X82, { n: ns.length - 2 })}`;
 };
+/** The links of "Under which concepts", in the lines' order, as [words, href]: each step of the chain as the concept
+ *  above (B) and, from the second line, as the concept below (A); then the two bold "word"s of X97 after an outside
+ *  chain or alone. This concept's name and X88's "word" link nowhere (review round 1, Blocking 1; the lib suite's CC7). */
+function underLinks(placement) {
+  const out = [];
+  const chain = placement.chain || [];
+  if (placement.reading === 'reaches-word' || placement.reading === 'outside') {
+    chain.forEach((step, i) => {
+      if (i > 0) out.push([chain[i - 1].name, conceptPath(chain[i - 1].tapestryKey)]);
+      out.push([step.name, conceptPath(step.tapestryKey)]);
+    });
+  }
+  if (placement.reading === 'outside' || placement.reading === 'under-none') out.push(['word', conceptPath(WORD_KEY)], ['word', conceptPath(WORD_KEY)]);
+  return out;
+}
 /** The lines of "Under which concepts", with ** around each bold part (ADR Decision 10, the lib suite's CC3). */
 function underExpected(placement, name) {
   const w = W();
@@ -282,6 +308,9 @@ function defaultAnswer(G, call, caps) {
   switch (call.kind) {
     case 'page': case 'counts': case 'placement': {
       const k = q.get('concept');
+      // A key outside the fake's form (tk-…) is no tapestryKey at all: the read refuses it before any lookup, as the
+      // server's key pattern does (src/operations/inputs.js).
+      if (!/^tk-/.test(String(k))) return refused(400, 'invalid-input', `'concept' must match pattern "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$".`, 'concept');
       if (!c && G.others.has(k)) return refused(409, 'not-a-concept', `The node with the tapestryKey ${k} is not a concept header.`, 'concept');
       if (!c) return refused(404, 'unknown-node', `No node of this graph has the tapestryKey ${k}, which concept names.`, 'concept');
       const row = rowOf(c);
@@ -612,7 +641,7 @@ function stubMap(h, ref) {
  */
 async function open(o = {}) {
   assert(fs.existsSync(ROUTES), `ui/src/pages/explorer/explorerRoutes.jsx does not exist yet, so there are no routes to open (${ADR} Decision 5: "The inner route table")`);
-  const p = { status: [], router: makeRouter(o.at || CONCEPTS), handlerErrors: [] };
+  const p = { status: [], statuses: [], router: makeRouter(o.at || CONCEPTS), handlerErrors: [] };
   p.G = o.graph || makeGraph();
   p.f = makeFetch(p.G, o.answers || {}, o.caps || {});
   const { win, doc } = fakeWindow(p.f.fetch);
@@ -620,7 +649,7 @@ async function open(o = {}) {
   try {
     const ref = { router: p.router, unmatched: [] };
     p.ref = ref;
-    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: attachRefs });
+    p.env = jsxEnv({ stubs: (h) => stubMap(h, ref), onCommit: (tree) => { attachRefs(tree); p.statuses.push(statusTexts(tree)); } });
     ref.React = p.env.React;
     let mod;
     try { mod = p.env.load(ROUTES); } catch (err) { throw new Error(`explorerRoutes.jsx did not load in the render harness: ${firstLine(err.message)}`); }
@@ -732,6 +761,21 @@ function hiddenBars(scope) {
   })(scope, false);
   return out;
 }
+/** The words of each status region of a tree, in order. */
+const statusTexts = (tree) => all(tree, (x) => !!x && typeof x === 'object' && !!x.props && x.props.role === 'status').map((x) => flat(text(x)));
+/** Whether `caption` first stood in a status region a render after that region stood empty, so a screen reader hears
+ *  it (B34; the tables do the same, ElementsTable.jsx). */
+function heldBack(p, caption) {
+  const i = p.statuses.findIndex((s) => s.includes(caption));
+  if (i < 1) return false;
+  const before = p.statuses[i - 1];
+  return before.length === p.statuses[i].length && !before.includes(caption) && before.includes('');
+}
+/** A card's title element: the heading whose words are `title`. */
+const titleIn = (scope, title) => visibleAll(scope, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title)[0] || null;
+const hasClass = (x, name) => !!x && new RegExp(`(^|\\s)${name}(\\s|$)`).test(String(x.props.className || ''));
+const cardsIn = (scope) => all(scope, (x) => !!x && typeof x === 'object' && !!x.props && x.props['data-ds'] === 'Card');
+
 /** The alert that reads `sentence`, and its Try again. */
 function failure(tree, sentence) {
   const alerts = visibleAll(tree, (x) => x.props.role === 'alert' && flat(vtext(x)).includes(sentence));
@@ -893,18 +937,21 @@ function wayBack(p) {
 }
 const noMore = (p) => ['counts', 'placement', 'tapestries', 'elements', 'sets'].filter((k) => reads(p, k).length);
 
-test('CG3: a key that names no node shows X49 as its title, X50 with the key and the link "Go to Concepts" (X51), which opens the Concepts table; no tab and no other read', async () => {
+test('CG3: a key that names no node, and a key that is no tapestryKey at all, show X49 as the title, X50 with the key as written and the link "Go to Concepts" (X51), which opens the Concepts table; no tab, no X43 and no other read', async () => {
   const w = W();
-  for (const tab of ['overview', 'elements']) {
-    await withPage({ at: conceptPath(key('missing'), tab) }, async (p) => {
+  // tk-missing names no node (404 unknown-node). dog and 12345 are no tapestryKey (400 invalid-input on concept): the
+  // story's criterion "Addresses" and the guide's B24 give them the not-found state too (review round 1, Blocking 2).
+  for (const [k, tab] of [[key('missing'), 'overview'], [key('missing'), 'elements'], ['dog', 'overview'], ['12345', 'sets']]) {
+    await withPage({ at: conceptPath(k, tab) }, async (p) => {
       const tree = p.env.tree;
-      assert(show(h1s(tree)) === show([w.X49]), `CG3 (${tab}): the title reads X49; got ${show(h1s(tree))}`);
-      assert(hasText(tree, fill(w.X50, { tapestryKey: key('missing') })), `CG3 (${tab}): the line reads X50 with the key: "${fill(w.X50, { tapestryKey: key('missing') })}"`);
-      assert(!tabsNav(tree) && noMore(p).length === 0 && reads(p, 'resolve').length === 0, `CG3 (${tab}): no tabs, and no read past the page read; got ${show(noMore(p))}`);
+      assert(show(h1s(tree)) === show([w.X49]), `CG3 (${k}, ${tab}): the title reads X49; got ${show(h1s(tree))}`);
+      assert(hasText(tree, fill(w.X50, { tapestryKey: k })), `CG3 (${k}, ${tab}): the line reads X50 with the key: "${fill(w.X50, { tapestryKey: k })}"`);
+      assert(!failure(tree, fill(w.X43, { name: w.thisConcept })).alert && !buttonNamed(tree, w.X33), `CG3 (${k}, ${tab}): no X43 and no "${w.X33}" (story, "Addresses"; design guide, B24)`);
+      assert(!tabsNav(tree) && noMore(p).length === 0 && reads(p, 'resolve').length === 0, `CG3 (${k}, ${tab}): no tabs, and no read past the page read; got ${show(noMore(p))}`);
       const a = wayBack(p);
-      assert(a, `CG3 (${tab}): the link "${w.X51[2]}" (X51) opens ${CONCEPTS}`);
+      assert(a, `CG3 (${k}, ${tab}): the link "${w.X51[2]}" (X51) opens ${CONCEPTS}`);
       await press(p, a, `"${w.X51[2]}"`);
-      assert(p.router.location().pathname === CONCEPTS && h1s(p.env.tree)[0] === w.K1title, `CG3 (${tab}): the link opens the Concepts table; at ${p.router.location().pathname}`);
+      assert(p.router.location().pathname === CONCEPTS && h1s(p.env.tree)[0] === w.K1title, `CG3 (${k}, ${tab}): the link opens the Concepts table; at ${p.router.location().pathname}`);
     });
   }
 });
@@ -1015,7 +1062,7 @@ test('CG7: the three counts read X94 or W6, thousands with a comma; "{n} sets" a
   });
 });
 
-test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept names bold and the set names plain text; X97 for this concept after an outside chain or alone; X88 on the word\'s page; skeleton lines while it reads; X43 with Try again, which repeats the placement read alone', async () => {
+test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept names bold and the set names plain text; each bold name of another concept is a link to its Overview, and the bold "word" of X97 too; X97 for this concept after an outside chain or alone; X88 on the word\'s page; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats the placement read alone', async () => {
   const w = W();
   for (const slug of ['json-schema', 'custom-nip', 'dog', 'word']) {
     await withPage({ at: conceptPath(key(slug)) }, async (p) => {
@@ -1035,14 +1082,30 @@ test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept n
       const setNames = (c.placement.steps || []).flatMap((s) => [s.superset.name, s.set.name]);
       const linked = linksIn(card).map((a) => flat(vtext(a))).filter((t) => setNames.includes(t));
       if (linked.length) wrong.push(`set names stand as plain text until queue story 12; linked ${show(linked)}`);
+      // Review round 1, Blocking 1: each bold name of another concept opens its page, in the lines' order; this
+      // concept's own name and X88's "word" stay text.
+      const links = linksIn(card).map((a) => [flat(vtext(a)), a.props.href]);
+      const wantLinks = underLinks(c.placement);
+      if (show(links) !== show(wantLinks)) wrong.push(`the links want ${show(wantLinks)}, got ${show(links)} (story, planning call Q3)`);
+      const t = titleIn(card, w.X95);
+      if (!t || t.type !== 'h2' || !hasClass(t, 'h4')) wrong.push(`the title is an h2 in the class h4 (design guide, Mounted card); got ${t ? `${t.type}.${t.props.className}` : 'none'}`);
       assert(sameQuery(reads(p, 'placement')[0], { concept: key(slug), placement: 'true', pov: 'everyone' }), `CG8 (${slug}): the placement read is list-concepts?concept=<key>&placement=true&pov=everyone`);
       assert(wrong.length === 0, `CG8 (${slug}): ${wrong.join('; ')} (story, "Under which concepts"; ${ADR} Decision 10)`);
     });
   }
+  await withPage({ at: conceptPath(key('json-schema')) }, async (p) => {
+    const card = cardOf(p.env.tree, w.X95);
+    const word = card && linksIn(card).filter((a) => flat(vtext(a)) === 'word').pop();
+    assert(word, 'CG8 (json-schema): the bold "word" of its second line is a link');
+    await press(p, word, '"word"');
+    assert(p.router.location().pathname === conceptPath(WORD_KEY) && show(h1s(p.env.tree)) === show(['word']), `CG8: the link opens the word's Overview; at ${p.router.location().pathname}, titled ${show(h1s(p.env.tree))}`);
+  });
   const held = hold();
   await withPage({ at: conceptPath(key('custom-nip')), answers: { placement: held } }, async (p) => {
     const card = cardOf(p.env.tree, w.X95);
-    assert(card && hiddenBars(card).length >= 1 && strings(card).every((s) => s === w.X95), `CG8: while it reads, the card holds its title over skeleton lines hidden from assistive technology; got ${show(card && strings(card))}`);
+    const caption = fill(w.X85[3], { name: w.under });
+    assert(card && show(strings(card)) === show([w.X95, caption]) && hiddenBars(card).length === 3, `CG8: while it reads, the card holds its title, then the caption "${caption}" (X85) over three skeleton bars hidden from assistive technology (design guide, Mounted card; review round 1, Non-blocking 1); got ${show(card && strings(card))} over ${card ? hiddenBars(card).length : 0} bar(s)`);
+    assert(heldBack(p, caption), `CG8: the caption arrives in its status region a render after the region, so a screen reader hears it (B34); the regions read ${show(p.statuses.slice(-4))}`);
     held.release(null);
     await calm(p);
   });
@@ -1056,7 +1119,7 @@ test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept n
   });
 });
 
-test('CG9: "Tapestries that list this concept" (X98) names each tapestry that lists the concept, A to Z without case, as plain text, after reading every page; X98\'s empty line with none; skeleton lines while it reads; X43 with Try again, which repeats that read alone', async () => {
+test('CG9: "Tapestries that list this concept" (X98) names each tapestry that lists the concept, A to Z without case, as plain text, after reading every page; X98\'s empty line with none; its title in h4; while it reads, the caption X85 over three bars; X43 with Try again, which repeats that read alone', async () => {
   const w = W();
   for (const [slug, want] of [['nested', ['alpha', 'Beta', 'Zeta']], ['json-schema', ['firmware', 'validation']], ['dog', [w.X98[1]]]]) {
     await withPage({ at: conceptPath(key(slug)), caps: { tapestries: 1 } }, async (p) => {
@@ -1065,6 +1128,8 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
       const got = strings(card).filter((s) => s !== w.X98[0]);
       assert(show(got) === show(want), `CG9 (${slug}): the card reads ${show(want)}; got ${show(got)} (story, "Tapestries that list this concept"; ${ADR} Decision 6)`);
       assert(linksIn(card).length === 0, `CG9 (${slug}): each name stands as plain text until queue story 12`);
+      const t = titleIn(card, w.X98[0]);
+      assert(t && t.type === 'h2' && hasClass(t, 'h4'), `CG9 (${slug}): the title is an h2 in the class h4 (design guide, Mounted card; review round 1, Non-blocking 1); got ${t ? `${t.type}.${t.props.className}` : 'none'}`);
       const rs = reads(p, 'tapestries');
       const pages = Math.max(1, slug === 'nested' ? 3 : slug === 'json-schema' ? 2 : 1);
       assert(rs.length === pages && rs.every((c) => sameQuery(c, { lists: key(slug), pov: 'everyone', limit: '200' })), `CG9 (${slug}): ${pages} read(s) of list-tapestries?lists=<key>&pov=everyone&limit=200, one a page; got ${show(rs.map((c) => c.url))}`);
@@ -1074,7 +1139,9 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
   const held = hold();
   await withPage({ at: conceptPath(key('nested')), answers: { tapestries: held } }, async (p) => {
     const card = cardOf(p.env.tree, w.X98[0]);
-    assert(card && hiddenBars(card).length >= 1 && strings(card).every((s) => s === w.X98[0]), `CG9: while it reads, the card holds its title over skeleton lines; got ${show(card && strings(card))}`);
+    const caption = fill(w.X85[3], { name: w.tapestries });
+    assert(card && show(strings(card)) === show([w.X98[0], caption]) && hiddenBars(card).length === 3, `CG9: while it reads, the card holds its title, then the caption "${caption}" (X85) over three skeleton bars (design guide, Mounted card; review round 1, Non-blocking 1); got ${show(card && strings(card))} over ${card ? hiddenBars(card).length : 0} bar(s)`);
+    assert(heldBack(p, caption), `CG9: the caption arrives in its status region a render after the region (B34); the regions read ${show(p.statuses.slice(-4))}`);
     held.release(null);
     await calm(p);
   });
@@ -1092,17 +1159,22 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
 
 // ── CG10 and CG11: the page read, the queries and the gate ───────────────────────────────────────────────────────
 
-test('CG10: while the page read runs, the main area reads "Reading this concept…" (X85) and no other read starts; a failed page read reads X43 for "this concept" with Try again, which repeats it', async () => {
+test('CG10: while the page read runs, the main area reads "Reading this concept…" (X85) a render after its region, over a bar for the title and a card of three bars, and no other read starts; a failed page read reads X43 for "this concept" with Try again, which repeats it', async () => {
   const w = W();
   const reading = fill(w.X85[3], { name: w.thisConcept });
   const held = hold();
   await withPage({ at: conceptPath(key('dog'), 'elements'), answers: { page: held } }, async (p) => {
     assert(hasText(p.env.tree, reading), `CG10: while the page read runs, "${reading}" (X85)`);
+    assert(heldBack(p, reading), `CG10: the caption arrives in its status region a render after the region, as the tables' captions do (B34; review round 1, Non-blocking 2); the regions read ${show(p.statuses.slice(0, 3))}`);
+    const cards = cardsIn(p.env.tree);
+    const titleBars = hiddenBars(p.env.tree).filter((b) => !cards.some((c) => contains(c, b)));
+    assert(cards.length === 1 && hiddenBars(cards[0]).length === 3 && titleBars.length === 1, `CG10: the main area holds one bar for the title on the page ground and a mounted card with three bars (design guide, Page frame; review round 1, Non-blocking 2); got ${titleBars.length} bar(s) outside a card, and ${cards.length} card(s) of ${show(cards.map((c) => hiddenBars(c).length))} bar(s)`);
     assert(!tabsNav(p.env.tree) && !h1s(p.env.tree).includes('dog'), 'CG10: no head and no tabs yet');
     assert(noMore(p).length === 0, `CG10: the page read runs first, and no other read starts until it answers (${ADR} Decision 6); got ${show(noMore(p))}`);
     held.release(null);
     await calm(p);
     assert(show(h1s(p.env.tree)) === show(['dog']) && reads(p, 'elements').length === 1 && !hasText(p.env.tree, reading), 'CG10: once it answers, the head, the tabs and the tab\'s read follow');
+    assert(cardsIn(p.env.tree).every((c) => hiddenBars(c).length !== 3 || flat(vtext(c)) !== ''), 'CG10: and the reading card goes');
   });
   await withPage({ at: conceptPath(key('dog')), answers: { page: [R500, null] } }, async (p) => {
     const sentence = fill(w.X43, { name: w.thisConcept });
@@ -1323,6 +1395,34 @@ test('CG15: the files ADR Decision 5 and the Implementation notes name exist; Ex
 });
 
 // ── runner ──
+test('CG16: a table cell that holds a button carries the class explorer-cell-control, so the Table card\'s control padding keeps its row at 48 px, open or closed; a cell with no button carries none', async () => {
+  const w = W();
+  const lead = w.X82.split('{n}')[0];
+  for (const tab of ['elements', 'sets']) {
+    await withPage({ at: conceptPath(key('nested'), tab) }, async (p) => {
+      const check = (when) => {
+        const rows = bodyRows(p.env.tree);
+        const wrong = [];
+        let withButton = 0;
+        for (const r of rows) {
+          for (const c of r.cells.filter(isDataCell)) {
+            const has = buttonsIn(c).length > 0;
+            if (has) withButton++;
+            if (has !== hasClass(c, 'explorer-cell-control')) wrong.push(`${r.name}: a cell ${has ? 'with a button lacks' : 'with no button carries'} explorer-cell-control (${show(r.text)})`);
+          }
+        }
+        assert(rows.length > 0 && withButton > 0, `CG16 (${tab}, ${when}): a row's cell holds a button; ${rows.length} row(s), ${withButton} such cell(s)`);
+        assert(wrong.length === 0, `CG16 (${tab}, ${when}): ${wrong.join('; ')} (design guide, Table card rule 4; review round 1, Non-blocking 3)`);
+      };
+      check('closed');
+      const more = buttonsIn(p.env.tree).find((b) => flat(vtext(b)).startsWith(lead));
+      assert(more, `CG16 (${tab}): a button reads "${w.X82}"`);
+      await press(p, more, `"${flat(vtext(more))}"`);
+      check('open');
+    });
+  }
+});
+
 async function run() {
   let pass = 0;
   let fail = 0;
