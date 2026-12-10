@@ -322,6 +322,14 @@ Cold is the first call after a restart of the server, which empties its page cac
 
 The warm calls took 22 to 39 ms, under the Consequences' 500 ms, so the figures need no new decision. A cold call took 784 to 817 ms, and its two placement statements took under 180 ms of it.
 
+**On staging (2026-12-10, after the story's merge).** The staging instance ran the merge commit `feb992621` on Neo4j 5.26.10, the stack's version. On the owner's yes, one read-only SSH session called `graph list-concepts` through the container's loopback, with `placement`, `pov=everyone` and a limit of 200. It answered 200 twice, in 0.10 s and 0.09 s over HTTP inside the container, for 57 concepts with no cursor. Every row held a reading and a chain that agree:
+
+- 1 is-word, the concept word itself; 28 reaches-word, 19 of them in one step and 9 in two; 21 under-none; 7 no-superset; and no outside;
+- every reaches-word chain ends at the concept word, and no chain names a concept twice or the row's own concept;
+- the choices read 57, 29, 21 and 7.
+
+So both statements run on 5.26.10 and give answers of the shape the Planning reads gave. The check read the answer alone: it did not rebuild staging's graph to compare each chain.
+
 ## Out of scope
 
 - Server-side sorting, filtering and paging, and the strip X35 at work: the Nodes table, queue story 14.

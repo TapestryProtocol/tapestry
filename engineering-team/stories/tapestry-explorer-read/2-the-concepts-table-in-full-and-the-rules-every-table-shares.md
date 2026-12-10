@@ -145,6 +145,16 @@ Blocking 3 ran on a throwaway Neo4j 2026.01.4, the version ADR 0001 measured on.
 - On page 3, "51 to 75 of 98", Sets pressed while the counts read was held, then "c" typed and deleted: the table showed page 1 in name order, the order it held, under "Reading rows 1 to 25…" and `?sort=sets`. When the read ended, it showed page 1 sorted by Sets.
 - An entry added to the history beside the page, with the table mounted, emptied the box. "concept 002" typed and deleted there left the box empty. Back to `?filter=concept 002` filled the box with "concept 002" and read "1 of 98 concepts".
 
+**On staging (2026-12-10).** The story merged into staging, and its deploy took 1 min 38 s. The smoke test passed signed out:
+
+- staging served a new bundle that holds X87's choices, X77 and the filter box's key;
+- the served API docs list `placement`, its readings and the description's two added clauses;
+- the list answered 401 to a signed-out caller, as `owner-and-admins` asks;
+- `/explorer/concepts` showed the sign-in prompt with no console error;
+- the neighboring pages and reads answered as before.
+
+On the owner's yes, a read-only SSH session ran `graph list-concepts` with `placement` on staging's Neo4j 5.26.10: 57 concepts, every reading and chain consistent (ADR 0002, Measured, "On staging"). No one has opened the table there as the owner or an admin yet.
+
 ## Deviations
 
 These are the build's own small calls. ADR 0002's Amendments 1 and 2 hold the places where the build departs from its Decisions. The spec's place, below, departs from its Implementation notes.
