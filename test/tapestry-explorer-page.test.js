@@ -52,6 +52,15 @@
  * guards: X84 in the name cell, the merge by tapestryKey, the bar while the counts read is pending, the counts a later
  * page's failure keeps, the counts "Try again" keeps while it reads (round 2), or the names read's check for an empty
  * answer before it starts the counts read.
+ *
+ * CHANGED BY STORY tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002; its test plan, "Story 1's suites"): the
+ * table gains a fifth column, "Sits under", and a third read, the placement read (placement=true), beside the counts.
+ * So W().X86 holds all five headings; the fake answers the placement read with every row the names read gave, each
+ * placed under no other concept, so each row's fifth cell reads X91; SHOWN and the rows P15, P18, P19 and P37 expect
+ * carry that cell; namesReads leaves the placement read out; the column headers and P12's order read each heading's
+ * term outside its sort button. test/tapestry-explorer-table.test.js tests the rest of story #2's table.
+ * Until story #2's table is built, P12, P13, P15, P17, P18, P19, P32, P34, P35, P36 and P37 fail, each on the missing
+ * fifth column. Every other test passes as before.
  */
 
 const fs = require('fs');
@@ -133,7 +142,9 @@ function W() {
     X26: words('X26')[0], X27: words('X27')[0], X28: words('X28')[0], X29: words('X29')[0],
     X33: words('X33')[0], SHOW_DETAILS: words('X33')[1],
     X40: words('X40')[0], X43: words('X43')[0], X84: words('X84')[0], X85,
-    X86: words('X86').slice(0, 4),
+    X86: words('X86'),
+    // Story #2: the fifth cell of a row the fake places under no other concept, its bold marks taken out.
+    X91: words('X91')[0].split('**').join(''),
     L16: { title: words('L16')[0], body: words('L16')[1] },
     FILLS: {
       concepts: X85.slice('Reading '.length, -1), // "the concepts of this graph": X85's first string, as the story ties them
@@ -258,7 +269,9 @@ const ROWS = [
 ];
 const ZEBRA = { key: 'tk-zebra', name: 'zebra', author: AUTHOR_A, own: false, counts: { sets: 1, properties: 0, elements: 2 } };
 const ROWS4 = [...ROWS, ZEBRA];
-const SHOWN = { apple: ['apple', '1', '2', '3'], dog: ['dog', '1', '2', '3'], mammal: ['mammal', '5', '0', '6'], zebra: ['zebra', '1', '0', '2'] };
+// Story #2: each row's fifth cell, "Sits under", reads X91, since the fake places every row under no other concept.
+const SITS = W().X91;
+const SHOWN = { apple: ['apple', '1', '2', '3', SITS], dog: ['dog', '1', '2', '3', SITS], mammal: ['mammal', '5', '0', '6', SITS], zebra: ['zebra', '1', '0', '2', SITS] };
 
 /** A row as R.NODE answers it. */
 const node = (r) => ({ tapestryKey: r.key, name: r.name, address: `39998:${r.author}:${r.name}`, author: r.author, own: r.own });
@@ -270,12 +283,33 @@ function countsAnswer(rows, cursor = null, kept = rows.length) {
   return { success: true, data: { pov: { ...POV_EVERYONE }, kept, leftOut: 0, counted: true, concepts: rows.map((r) => ({ ...node(r), counts: { ...r.counts, leftOut: 0 } })), cursor } };
 }
 
+/**
+ * Story #2's placement read (ADR tapestry-explorer-read/0002 Decision 3): by default it answers, in one page, every row
+ * the names read has answered so far, each placed under no other concept.
+ */
+function placementAnswer(served) {
+  const concepts = [...served.values()].map((c) => ({ ...c, placement: { reading: 'under-none', chain: [] } }));
+  return { success: true, data: { pov: { ...POV_EVERYONE }, kept: concepts.length, leftOut: 0, counted: false, concepts, cursor: null } };
+}
 function routesFor(o) {
-  const names = seq(o.names || [namesAnswer(ROWS)]);
+  const namesQueue = seq(o.names || [namesAnswer(ROWS)]);
+  const served = new Map();
+  // Every row a names answer gives, kept for the placement read's default answer. A held answer stays held, so makeFetch
+  // still drops it when its read is aborted.
+  const record = (a) => {
+    const rows = a && a.success && a.data && Array.isArray(a.data.concepts) ? a.data.concepts : [];
+    for (const c of rows) served.set(c.tapestryKey, c);
+    return a;
+  };
+  const names = (call) => {
+    const a = namesQueue(call);
+    return a && a.__hold ? { ...a, promise: a.promise.then(record) } : record(a);
+  };
+  const placement = seq(o.placement || [() => placementAnswer(served)]);
   const counts = seq(o.counts || [countsAnswer(ROWS)]);
   return {
     [CHECK]: seq(o.check || [ROLE.owner]),
-    [LIST]: (call) => (call.query.get('counts') === 'true' ? counts(call) : names(call)),
+    [LIST]: (call) => (call.query.get('placement') === 'true' ? placement(call) : call.query.get('counts') === 'true' ? counts(call) : names(call)),
     // The product's own account menu reads these three (ui/src/components/BrainstormUserMenu.jsx).
     '/api/user-prefs': () => ({ success: true, preferences: { rankAuthor: DELEGATE } }),
     '/api/grapevine/preferences': () => ({ success: true, preferences: { povPubkey: HOUSE } }),
@@ -695,9 +729,11 @@ function cardAround(tree, n) {
 const isDataCell = (n) => (n.type === 'td' && !n.props.role) || n.props.role === 'cell' || n.props.role === 'gridcell';
 /** The column headers: the cells of visible rows that hold no data cell. */
 function columnHeaders(scope) {
+  // Story #2: each heading holds its term, then its sort button; the header is the term, outside the button.
+  const term = (x) => (typeof x === 'string' ? x : isHidden(x) || x.type === 'button' || x.props.role === 'button' ? '' : (x.children || []).map(term).join(''));
   return visibleAll(scope, isRow)
     .filter((r) => all(r, isDataCell).length === 0 && all(r, isCell).length > 0)
-    .flatMap((r) => all(r, isCell).map((c) => vtext(c).trim()));
+    .flatMap((r) => all(r, isCell).map((c) => term(c).replace(/\s+/g, ' ').trim()));
 }
 /** Visible rows that hold a data cell, with their cells (hidden cells kept, so positions hold). */
 function dataRows(scope) {
@@ -709,7 +745,8 @@ const rowNamed = (tree, name) => dataRows(mainOf(tree) || tree).find((r) => r.ce
 
 const checks = (p) => p.f.calls.filter((c) => c.path === CHECK).length;
 const listCalls = (p) => p.f.calls.filter((c) => c.path === LIST);
-const namesReads = (p) => listCalls(p).filter((c) => c.query.get('counts') !== 'true');
+// Story #2: the placement read (placement=true) is neither the names read nor the counts read.
+const namesReads = (p) => listCalls(p).filter((c) => c.query.get('counts') !== 'true' && c.query.get('placement') !== 'true');
 const countsReads = (p) => listCalls(p).filter((c) => c.query.get('counts') === 'true');
 const callsTo = (p, pth) => p.f.calls.filter((c) => c.path === pth).length;
 
@@ -1297,11 +1334,12 @@ test('P12: the owner\'s page opens on the Concepts table at /explorer/concepts; 
     // Each text's place is its first string inside the innermost element that reads it, so inline markup inside a text
     // (the kind word set semibold, design guide: "Kind line ... with the kind word at 600") does not move or hide it.
     const order = visibleStrings(main);
-    const pos = [w.K1.kind, w.K1.title, w.CP1, ...w.X86, ROWS[0].name].map((s) => placeOf(main, order, s).first);
+    // Story #2: a heading's term stands beside its sort button, so its place is the first visible string that reads it.
+    const pos = [w.K1.kind, w.K1.title, w.CP1, ...w.X86, ROWS[0].name].map((s) => (w.X86.includes(s) ? order.findIndex((l) => l.text === s) : placeOf(main, order, s).first));
     assert(pos.every((v, i) => v >= 0 && (i === 0 || v > pos[i - 1])), `P12: the main area reads, in order, ${show([w.K1.kind, w.K1.title, w.CP1, ...w.X86, 'the rows'])} (story, The Concepts table; P1 and B5); positions ${show(pos)} in ${show(t)}`);
     const afterTitle = order[placeOf(main, order, w.K1.title).last + 1];
     assert(placeOf(main, order, w.CP1).first === placeOf(main, order, w.K1.title).last + 1, `P12: no sentence stands under "${w.K1.title}" (K1: none); after it comes ${show(afterTitle && afterTitle.text)}`);
-    assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, the first four); got ${show(columnHeaders(main))}`);
+    assert(show(columnHeaders(main)) === show(w.X86), `P12: the table's column headers are ${show(w.X86)} (X86, all five since story #2); got ${show(columnHeaders(main))}`);
     const card = tableCard(tree);
     assert(card, `P12: the table stands in one card under the page head: an element inside the main region, holding the table, and holding neither the h1 "${w.K1.title}" nor the kind line (story, "then one card"); the main region holds ${all(main, (n) => n.type === 'table' || n.props.role === 'table').length} table(s)`);
     assert(hasText(card.node, w.CP1), `P12: that one card holds both CP1 ${show(w.CP1)} and the table (story: "one card: the caption ... (CP1), and a table"; design guide, Table card: its head holds the caption); the card (${card.path}) reads ${show(tokens(card.node).slice(0, 6))}`);
@@ -1385,8 +1423,8 @@ test('P15: while the counts read is held, the names show and no count cell holds
     const problems = [];
     for (const r of rows) {
       const name = vtext(r.cells[0]).trim();
-      if (r.cells.length !== 4) { problems.push(`${name}: four cells; got ${r.cells.length}`); continue; }
-      for (const c of r.cells.slice(1)) {
+      if (r.cells.length !== 5) { problems.push(`${name}: five cells (story #2 adds "Sits under"); got ${r.cells.length}`); continue; }
+      for (const c of r.cells.slice(1, 4)) {
         const all_ = text(c);
         if (/\d/.test(all_) || all_.includes(w.X40)) problems.push(`${name}: a count cell holds no digit and no "${w.X40}" while the counts read; got ${show(all_)}`);
         const inside = all(c, (n) => n !== c).length;
@@ -1547,7 +1585,7 @@ test('P18: a counts read that answers 500 or fails on the network fills every co
       const w = W();
       const x43 = fill(w.X43, { name: w.FILLS.counts });
       let tree = p.env.tree;
-      const want = ROWS.map((r) => [r.name, w.X40, w.X40, w.X40]);
+      const want = ROWS.map((r) => [r.name, w.X40, w.X40, w.X40, SITS]);
       assert(show(rowsText(tree)) === show(want), `P18 (${what}): each count cell reads "${w.X40}" (X40) and the names stay; want ${show(want)}, got ${show(rowsText(tree))}`);
       const strip = panel(tree, 'alert', x43);
       assert(strip, `P18 (${what}): a role="alert" strip reads ${show(x43)} (X43 with B34's "the counts"); main reads ${show(tokens(mainOf(tree) || tree))}`);
@@ -1573,7 +1611,7 @@ test('P19: a row the counts answer misses reads "Not counted" in its count cells
   try {
     const w = W();
     const tree = p.env.tree;
-    const want = [SHOWN.apple, ['dog', w.X40, w.X40, w.X40], SHOWN.mammal];
+    const want = [SHOWN.apple, ['dog', w.X40, w.X40, w.X40, SITS], SHOWN.mammal];
     assert(show(rowsText(tree)) === show(want), `P19: the row the counts answer misses reads "${w.X40}" and the others show their counts; want ${show(want)}, got ${show(rowsText(tree))}`);
     const x43 = fill(w.X43, { name: w.FILLS.counts });
     const strip = panel(tree, 'alert', x43);
@@ -2004,7 +2042,7 @@ function holdsBar(c, w) {
 }
 /** Each row's cells as the reader meets them: a count cell that holds a bar reads "bar". */
 function rowsWithBars(tree, w) {
-  return dataRows(mainOf(tree) || tree).map((r) => r.cells.map((c, i) => (i > 0 && holdsBar(c, w) ? 'bar' : vtext(c).trim())))
+  return dataRows(mainOf(tree) || tree).map((r) => r.cells.map((c, i) => (i > 0 && i < 4 && holdsBar(c, w) ? 'bar' : vtext(c).trim())))
     .filter((cells) => cells.some(Boolean));
 }
 
@@ -2046,8 +2084,8 @@ test('P37: a counts read that fails on a later page keeps the counts of the page
   try {
     const w = W();
     const x43 = fill(w.X43, { name: w.FILLS.counts });
-    const bars = (name) => [name, 'bar', 'bar', 'bar'];
-    const notCounted = (name) => [name, w.X40, w.X40, w.X40];
+    const bars = (name) => [name, 'bar', 'bar', 'bar', SITS];
+    const notCounted = (name) => [name, w.X40, w.X40, w.X40, SITS];
     let tree = p.env.tree;
     let want = [SHOWN.apple, SHOWN.dog, bars('mammal'), bars('zebra')];
     assert(show(rowsWithBars(tree, w)) === show(want), `P37: while the later page is pending, the rows the first page answered show their counts and the others hold a bar in each count cell; want ${show(want)}, got ${show(rowsWithBars(tree, w))}`);

@@ -107,5 +107,5 @@ On 2026-12-10 the Product Owner read the owner's instance with read-only calls, 
 ## Linked artifacts
 
 - ADR: [engineering-team/decisions/tapestry-explorer-read/0002-every-concept-header-with-its-placement-and-the-table-rules-in-the-page.md](../../decisions/tapestry-explorer-read/0002-every-concept-header-with-its-placement-and-the-table-rules-in-the-page.md) (accepted 2026-12-10)
-- Test plan: (filled in after Test Design phase)
+- Test plan: [engineering-team/stories/tapestry-explorer-read/2-the-concepts-table-in-full-and-the-rules-every-table-shares.test-plan.md](2-the-concepts-table-in-full-and-the-rules-every-table-shares.test-plan.md)
 - Review: (filled in after Review phase)

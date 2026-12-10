@@ -18,6 +18,9 @@
  * The suite reads every expected string from the words file and retypes none. Where a test needs the ellipsis it reads
  * it from the file or builds it with String.fromCharCode, and compares by code point.
  *
+ * Story tapestry-explorer-read #2 changes W1 (its test plan, "Story 1's suites"): WORDS.X40 holds both strings of X40 and
+ * WORDS.X86 all five headings. test/tapestry-explorer-table-lib.test.js tests the rest of story #2's words.
+ *
  * EXPECTED NOW (pre-implementation): every test FAILS. L1, W1 to W4, C1 and C2 fail because src/lib/explorerGate.js,
  * explorerWords.js and explorerConcepts.js do not exist yet; W5 fails because destinationLinks in
  * ui/src/config/avatarMenuLinks.js holds no entry keyed `explorer`. No test here is a guard that passes now.
@@ -137,9 +140,11 @@ function expectedWords() {
   const out = {
     K1: { kind: words('K1', 'Kind line')[0], title: words('K1', 'Title')[0] },
     X33: words('X33')[0],
-    X40: words('X40')[0],
+    // Story #2 (ADR tapestry-explorer-read/0002 Decision 7; its test plan): X40 holds both its strings, "Not counted"
+    // and "Not read", and X86 all five headings.
+    X40: words('X40'),
     X85: words('X85')[0],
-    X86: words('X86').slice(0, 4),
+    X86: words('X86'),
     L16: { title: words('L16')[0], body: words('L16')[1] },
   };
   for (const id of single) out[id] = id === 'CP1' ? words('CP1', 'Caption')[0] : words(id)[0];
