@@ -154,6 +154,9 @@ module.exports = {
     const relays = await relaysOf(inputs.relays);
     const graph = require('../../graph');
     const read = (cypher, params) => graph.read(cypher, params);
+    // Firmware's relationship names and the graph concept's address, from the graph (story graph-operations-first-slice
+    // #80, ADR graph-operations-first-slice/0080 Decision 9).
+    await require('../../../lib/installedFirmware').ensure(read);
     const key = form === 'everything' ? null : await refOf(read, form, inputs[form]);
     if (form === 'graph' && !(await require('./_scope').isGraphElement(read, key))) {
       throw refusal(NOT_A_GRAPH.code, `The graph ${quote(inputs.graph)} names ${key}, which isn't a graph element: the class thread of this instance's graph concept doesn't reach it, and its JSON holds no graph object. Pass a concept graph, a Tapestry or a selection saved as a graph, or export the node itself with node. Nothing was signed or sent.`, { input: 'graph' });

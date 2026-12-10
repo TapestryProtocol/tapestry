@@ -1,0 +1,141 @@
+'use strict';
+/**
+ * The files that may still read the firmware's files: its own suite, run by test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.md (AC7)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0080-read-installed-firmware-from-the-graph.md (Decision 10)
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.test-plan.md
+ *
+ * A file requires the files module, src/api/normalize/firmware.js, when its text matches normalize/firmware['"], or it is
+ * under src/api/normalize/ and requires ./firmware (ADR graph-operations-first-slice/0043's implementation notes). The
+ * files that do are exactly LISTED. Each story that moves a reader onto src/lib/installedFirmware.js takes its file off
+ * the list in the same pull request; the list ends at the install, the rules generator and seed-firmware's source.
+ *
+ *   FL1  the requirers under src/ are exactly LISTED, both ways, each difference named
+ *   FL2  the rule itself, over throwaway folders: a listed file with its require taken out fails, naming it; a new file
+ *        that requires the module fails, naming it
+ *   FL3  (review round 1, finding 14) a file that reads the firmware's folder itself, through TAPESTRY_FIRMWARE_DIR or a
+ *        path to firmware/active or firmware/versions, is the files module or on the list; a new one fails, naming it
+ */
+
+const fs = require('fs');
+const path = require('path');
+const S = require('../helpers/graphOpsSuite');
+
+const { ROOT, assert, show, tmp } = S;
+const { test, run } = S.makeSuite('operations: the files that may read the firmware\'s files');
+
+const G = 'src/operations/catalog/graph';
+const LISTED = Object.freeze([
+  'src/api/adoption/index.js',
+  'src/api/audit/index.js',
+  'src/api/concept/pullClassThread.js',
+  'src/api/firmware/index.js',
+  'src/api/normalize/index.js',
+  'src/api/normalize/nodes.js',
+  'src/api/normalize/relationships.js',
+  'src/api/property/index.js',
+  'src/firmware/element-sync.js',
+  'src/firmware/graph-rules.js',
+  'src/firmware/install.js',
+  `${G}/_allMisfits.js`,
+  `${G}/_concepts.js`,
+  `${G}/_elements.js`,
+  `${G}/_fields.js`,
+  `${G}/_memberships.js`,
+  `${G}/_schemas.js`,
+  `${G}/_sets.js`,
+  `${G}/_walk.js`,
+  `${G}/create-set.js`,
+  'src/operations/catalog/lifecycle/seed-firmware.js',
+  'src/operations/catalog/rules/_rules.js',
+  'src/operations/catalog/rules/list-rules.js',
+  'src/operations/rules/relationship-type-allowed.js',
+]);
+
+/** Every *.js under `dir`, as paths relative to `root`, with '/' between parts. */
+function jsUnder(root, dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p); } else if (e.name.endsWith('.js')) out.push(path.relative(root, p).split(path.sep).join('/'));
+    }
+  };
+  walk(path.join(root, dir));
+  return out.sort();
+}
+
+/** The files under <root>/src that require the files module, by the two patterns. */
+function requirers(root) {
+  return jsUnder(root, 'src').filter((rel) => {
+    const text = fs.readFileSync(path.join(root, rel), 'utf8');
+    if (/normalize\/firmware['"]/.test(text)) return true;
+    return rel.startsWith('src/api/normalize/') && /require\(['"]\.\/firmware['"]\)/.test(text);
+  });
+}
+
+const FILES_MODULE = 'src/api/normalize/firmware.js';
+/** The files under <root>/src that read the firmware's folder themselves. */
+function folderReaders(root) {
+  return jsUnder(root, 'src').filter((rel) => /TAPESTRY_FIRMWARE_DIR|\.\.\/firmware\/(active|versions)\b/.test(fs.readFileSync(path.join(root, rel), 'utf8')));
+}
+/** Each folder reader that is neither the files module nor on the list: → problems, each naming a file. */
+function compareFolderReaders(root, listed = LISTED) {
+  const ok = new Set([FILES_MODULE, ...listed]);
+  return folderReaders(root).filter((f) => !ok.has(f)).map((f) => `${f} reads the firmware's folder itself and isn't on the list: read the installed firmware through src/lib/installedFirmware.js`);
+}
+
+/** The comparison: → the problems, each naming a file. */
+function compare(root, listed = LISTED) {
+  const found = new Set(requirers(root));
+  const want = new Set(listed);
+  const problems = [];
+  for (const f of [...found].sort()) if (!want.has(f)) problems.push(`${f} requires the files module and isn't on the list: read the installed firmware through src/lib/installedFirmware.js`);
+  for (const f of [...want].sort()) if (!found.has(f)) problems.push(`${f} is on the list and no longer requires the files module: take it off the list`);
+  return problems;
+}
+
+test('FL1 [AC7; Decision 10]: the files under src/ that require the files module are exactly the 24 listed', () => {
+  assert(LISTED.length === 24, `the list holds 24 files; got ${LISTED.length}`);
+  const problems = compare(ROOT);
+  assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
+});
+
+test('FL2 [AC7; Decision 10]: the rule names a listed file that stopped requiring the module, and a new file that requires it', () => {
+  const root = tmp('firmware-files-readers-');
+  const copyFile = (rel, text) => {
+    const to = path.join(root, rel);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, text === undefined ? fs.readFileSync(path.join(ROOT, rel), 'utf8') : text);
+  };
+  for (const rel of LISTED) copyFile(rel);
+  assert(compare(root).length === 0, `the copy matches the list; got ${show(compare(root))}`);
+  const target = 'src/operations/catalog/rules/list-rules.js';
+  const text = fs.readFileSync(path.join(ROOT, target), 'utf8');
+  copyFile(target, text.split('\n').filter((l) => !/normalize\/firmware['"]/.test(l)).join('\n'));
+  const p1 = compare(root);
+  assert(p1.length === 1 && p1[0].startsWith(target), `a listed file with its require taken out fails, naming it; got ${show(p1)}`);
+  copyFile(target);
+  const stray = 'src/operations/catalog/graph/a-new-reader.js';
+  copyFile(stray, "'use strict';\nconst firmware = require('../../../api/normalize/firmware');\nmodule.exports = { firmware };\n");
+  const local = 'src/api/normalize/another.js';
+  copyFile(local, "'use strict';\nconst firmware = require('./firmware');\nmodule.exports = { firmware };\n");
+  const p2 = compare(root);
+  assert(p2.length === 2 && p2.some((p) => p.startsWith(stray)) && p2.some((p) => p.startsWith(local)), `a new requirer fails, naming it; got ${show(p2)}`);
+});
+
+test('FL3 [AC7; Decision 10; review round 1, finding 14]: a file that reads the firmware\'s folder itself is the files module or on the list', () => {
+  const now = compareFolderReaders(ROOT);
+  assert(now.length === 0, `every reader of the folder is allowed:\n        ${now.join('\n        ')}`);
+  assert(folderReaders(ROOT).includes(FILES_MODULE), `the files module is found by the pattern; got ${show(folderReaders(ROOT))}`);
+  const root = tmp('firmware-folder-readers-');
+  const write = (rel, text) => { const to = path.join(root, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); };
+  write('src/operations/catalog/graph/reads-the-folder.js', "'use strict';\nmodule.exports = () => process.env.TAPESTRY_FIRMWARE_DIR;\n");
+  write('src/operations/catalog/graph/reads-active.js', "'use strict';\nmodule.exports = require('path').resolve(__dirname, '../../../../firmware/active');\n");
+  const p = compareFolderReaders(root);
+  assert(p.length === 2 && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-the-folder.js')) && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-active.js')), `a new reader of the folder fails, naming it; got ${show(p)}`);
+});
+
+if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
+
+module.exports = { run };
