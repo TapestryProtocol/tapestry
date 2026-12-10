@@ -4,8 +4,10 @@
  * and what no check covers yet — its own suite, run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/67-help-matches-answers.md (AC1, AC2, AC4, AC5, AC6)
  *          engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.md (AC1 to AC7)
+ *          engineering-team/stories/graph-operations-first-slice/92-skill-firmware-concepts-and-nodes-in-two-concepts.md (AC1 to AC10)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/67-help-matches-answers.test-plan.md
  *          engineering-team/stories/graph-operations-first-slice/88-checks-say-what-they-cover.test-plan.md
+ *          engineering-team/stories/graph-operations-first-slice/92-skill-firmware-concepts-and-nodes-in-two-concepts.test-plan.md
  *
  * Stack-free and in no process but a child's: one child, with every service endpoint dead and HOME its own folder,
  * loads the repo's catalog as the routes load it, and builds the concept graph create-concept makes for one name
@@ -56,6 +58,20 @@
  *   HM14 the skill has one sentence naming the rules group: no one operation says whether the graph is sound, so
  *        start with the checks there, whose help says what each covers, leaves out, and which other check
  *        covers that; it names no operation of the catalog and shows no `tapestry rules` command          [AC6]
+ *
+ * Story 92 (ADR graph-operations-first-slice/0092; firmware 1.0.0's slugs read from its manifest):
+ *   HM15 the skill has one heading "Before you make a concept", the title create-concept's FIRMWARE_NOTE cites; it
+ *        holds firmware-concept, create-concept, already-exists with concept.firmware, similar, describe-concept, the
+ *        table, delete-concept, ask and the name you chose and why, in that order; its last paragraph is firmware
+ *        1.0.0's, and no other names dog-breed; it quotes the second section's title                    [AC1, AC2]
+ *   HM16 the table's four cases, each with its own move                                                    [AC1]
+ *   HM17 the skill has one heading "A node in more than one concept", with the steps after a link in order  [AC3]
+ *   HM18 the two headings sit after "Answers, refusals and exit codes" and before "Never", in order         [AC4]
+ *   HM19 every backticked span of the two sections has a row, every row's span is there; no tapestry command
+ *        but lifecycle status, and no graph operation by its name alone                                    [AC5, AC6]
+ *   HM20 each row holds, by its kind, against the loaded catalog or the manifest                            [AC5]
+ *   HM21 create-concept's fourth paragraph and link-set's second point to the sections by their titles     [AC7, AC8]
+ *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
  */
 
 const fs = require('fs');
@@ -557,6 +573,268 @@ test('HM14: the skill says no one operation says whether the graph is sound, and
   assert(!/tapestry rules\b/.test(skill) && !/`rules /.test(skill), 'the skill shows no tapestry rules command');
   const section = skill.split('## Find and call an operation')[1].split('\n## ')[0];
   assert(section.includes(para), `the sentence is in "Find and call an operation"; got ${show(section)}`);
+});
+
+// Story 92: the skill says what to do when a person's word meets a firmware concept, and when a node is in two concepts.
+// Each backticked span of its two sections has a row that says what the span must be, and each row holds against the
+// loaded catalog or firmware 1.0.0's manifest (ADR graph-operations-first-slice/0092 Decision 2).
+
+const FIRST = 'Before you make a concept';
+const SECOND = 'A node in more than one concept';
+const MANIFEST = path.join(ROOT, 'firmware/versions/v1.0.0/manifest.json');
+const slugsOf = () => JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).concepts.map((c) => c.slug);
+const skillText = () => fs.readFileSync(SKILL, 'utf8');
+/** The skill's headings: each line that begins `## `, the marker left off. */
+const headingsOf = () => skillText().split(/\r?\n/).filter((l) => /^## /.test(l)).map((l) => l.slice(3));
+/** The skill's text from the line `## <title>` to the next line that begins `## `, the heading left off. */
+function sectionOf(title) {
+  const lines = skillText().split(/\r?\n/);
+  const at = lines.map((l, i) => (l === `## ${title}` ? i : -1)).filter((i) => i >= 0);
+  assert(at.length === 1, `the skill has one heading \`## ${title}\`; found ${at.length}`);
+  const rest = lines.slice(at[0] + 1);
+  const end = rest.findIndex((l) => /^## /.test(l));
+  return (end < 0 ? rest : rest.slice(0, end)).join('\n').trim();
+}
+/** Each span between single backticks, as test/external-cli.test.js's shownCommands reads them. */
+const spansIn = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
+const paragraphsOf = (text) => text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const ticked = (s) => `\`${s}\``;
+
+const CC = ['graph', 'create-concept'];
+const LM = ['graph', 'list-misfits'];
+const ATC = ['graph', 'add-to-concept'];
+/** "Before you make a concept": each span, and what it must be. */
+const CITED_FIRST = Object.freeze([
+  ...['create-concept', 'describe-concept', 'create-element', 'create-set', 'link-set', 'delete-concept'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['set', 'list', 'image', 'dog', 'dog-breed'].map((s) => ({ span: s, kind: 'slug' })),
+  { span: 'firmware-concept', kind: 'refusal', ops: [['graph', 'add-property'], ['graph', 'set-schema'], ['graph', 'update-concept']] },
+  { span: 'outcome', kind: 'result', ops: [CC], path: 'outcome' },
+  { span: 'already-exists', kind: 'enum', ops: [CC], path: 'outcome' },
+  { span: 'concept.firmware', kind: 'result', ops: [CC], path: 'concept.firmware', required: true },
+  { span: 'similar', kind: 'result', ops: [CC], path: 'similar' },
+  { span: 'firmware', kind: 'result', ops: [CC], path: 'similar[].firmware', required: true },
+  { span: 'match', kind: 'result', ops: [CC], path: 'similar[].match', required: true },
+  { span: 'shares-word', kind: 'enum', ops: [CC], path: 'similar[].match' },
+  { span: 'schema', kind: 'result', ops: [['graph', 'describe-concept']], path: 'schema' },
+  { span: 'properties', kind: 'result', ops: [['graph', 'describe-concept']], path: 'properties' },
+  { span: 'made-elsewhere', kind: 'refusal', ops: [['graph', 'create-element']] },
+  { span: 'dryRun', kind: 'input', ops: [['graph', 'delete-concept']] },
+  { span: 'pet dog', kind: 'example' },
+  { span: 'tapestry lifecycle status', kind: 'cli' },
+]);
+/** "A node in more than one concept": each span, and what it must be. */
+const CITED_SECOND = Object.freeze([
+  ...['link-set', 'list-misfits', 'add-to-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
+  { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
+  { span: 'concept', kind: 'input', ops: [LM, ATC] },
+  { span: 'no-schema', kind: 'refusal', ops: [LM] },
+  { span: 'node', kind: 'input', ops: [ATC] },
+  { span: 'fields', kind: 'input', ops: [ATC] },
+  { span: 'cursor', kind: 'result', ops: [LM], path: 'cursor' },
+  { span: 'misfits', kind: 'result', ops: [LM], path: 'misfits' },
+  { span: 'firmware', kind: 'result', ops: [LM], path: 'firmware' },
+  { span: 'fits', kind: 'result', ops: [['graph', 'describe-node']], path: 'concepts[].fits' },
+  ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
+]);
+const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);
+/** The example names the sections may use (story 92, AC10). */
+const EXAMPLES = Object.freeze(['pet', 'pet dog', 'pet cat']);
+
+/**
+ * The schema at a path of an operation's result → { schema, parent, key }, or null when a step isn't there. A path is
+ * keys joined by dots; `[]` after a key steps into its list's items.
+ */
+function resultAt(o, at) {
+  let s = o.result && o.result.schema;
+  let parent = null;
+  let key = null;
+  for (const step of at.split('.')) {
+    const list = step.endsWith('[]');
+    key = list ? step.slice(0, -2) : step;
+    if (!s || !s.properties || !s.properties[key]) return null;
+    parent = s;
+    s = s.properties[key];
+    if (list) { if (!s.items) return null; s = s.items; }
+  }
+  return { schema: s, parent, key };
+}
+/** Why a row doesn't hold → [reason, …], empty when it holds. */
+function rowProblems(row) {
+  const { ops } = loaded();
+  const out = [];
+  const each = (row.ops || []).map(([g, n]) => [`${g} ${n}`, ops.find((x) => x.group === g && x.name === n)]);
+  for (const [l, o] of each) if (!o) out.push(`the catalog declares no ${l}`);
+  if (out.length) return out;
+  switch (row.kind) {
+    case 'op': {
+      const [g, n] = row.span.split(' ');
+      if (!ops.some((x) => x.group === g && x.name === n)) out.push('no such operation');
+      break;
+    }
+    case 'input':
+      for (const [l, o] of each) if (!(o.inputs || {})[row.span]) out.push(`${l} takes no input ${row.span}`);
+      break;
+    case 'refusal':
+      for (const [l, o] of each) if (!(o.refusals || []).some((r) => r.code === row.span)) out.push(`${l} has no refusal ${row.span}`);
+      break;
+    case 'result':
+      for (const [l, o] of each) {
+        const at = resultAt(o, row.path);
+        if (!at) out.push(`${l}'s result has no ${row.path}`);
+        else if (row.required && !(at.parent.required || []).includes(at.key)) out.push(`${l}'s result doesn't require ${row.path}`);
+      }
+      break;
+    case 'enum':
+      for (const [l, o] of each) {
+        const at = resultAt(o, row.path);
+        if (!at || !Array.isArray(at.schema.enum) || !at.schema.enum.includes(row.span)) out.push(`${l}'s result ${row.path} has no ${row.span} in its enum`);
+      }
+      break;
+    case 'slug':
+      if (!slugsOf().includes(row.span)) out.push('firmware 1.0.0 has no concept with this slug');
+      break;
+    case 'cli': {
+      const o = ops.find((x) => x.group === 'lifecycle' && x.name === 'status');
+      if (row.span !== 'tapestry lifecycle status') out.push('the one command shown is tapestry lifecycle status');
+      if (!o) out.push('the catalog declares no lifecycle status');
+      else if (!resultAt(o, 'firmware.version')) out.push("lifecycle status's result has no firmware.version");
+      break;
+    }
+    case 'example': {
+      if (ops.some((x) => `${x.group} ${x.name}` === row.span)) out.push('an example is an operation');
+      if (slugsOf().includes(row.span)) out.push('an example is a firmware 1.0.0 slug');
+      if (ops.some((x) => (x.refusals || []).some((r) => r.code === row.span))) out.push('an example is a refusal code');
+      break;
+    }
+    default:
+      out.push(`no kind ${row.kind}`);
+  }
+  return out;
+}
+
+test('HM15: the skill has "Before you make a concept", the title create-concept\'s note cites, in the order the story gives', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/create-concept.js'), 'utf8');
+  const line = source.split(/\r?\n/).find((l) => /^const FIRMWARE_NOTE\s*=/.test(l)) || '';
+  const cited = /section "([^"]+)"/.exec(line);
+  assert(cited, `create-concept.js sets FIRMWARE_NOTE on one line that cites a section; got ${show(line)}`);
+  assert(cited[1] === FIRST, `the note cites "${FIRST}"; got ${show(cited[1])}`);
+  assert(skillText().split(/\r?\n/).filter((l) => l === `## ${cited[1]}`).length === 1, `the skill has one line \`## ${cited[1]}\``);
+  const section = sectionOf(cited[1]);
+  const steps = [
+    ['`firmware-concept`', section.indexOf(ticked('firmware-concept'))],
+    ['`graph create-concept`', section.indexOf(ticked('graph create-concept'))],
+    ['`already-exists` with `concept.firmware`', section.split('\n').map((l, i, ls) => (l.includes(ticked('already-exists')) && l.includes(ticked('concept.firmware')) ? ls.slice(0, i).join('\n').length : -1)).find((i) => i >= 0)],
+    ['`similar`', section.indexOf(ticked('similar'))],
+    ['`graph describe-concept`', section.indexOf(ticked('graph describe-concept'))],
+    ['a table', section.search(/^\|/m)],
+    ['`graph delete-concept`', section.indexOf(ticked('graph delete-concept'))],
+    ['a sentence with "ask"', section.search(/\bask\b/)],
+    ['"the name you chose and why"', section.indexOf('the name you chose and why')],
+  ];
+  const missing = steps.filter(([, i]) => i === undefined || i < 0).map(([w]) => w);
+  assert(missing.length === 0, `the section holds each step; missing ${show(missing)} from ${show(section)}`);
+  for (let i = 1; i < steps.length; i++) assert(steps[i][1] > steps[i - 1][1], `${steps[i - 1][0]} comes before ${steps[i][0]}; got ${show(steps)}`);
+  const rows = section.split('\n').filter((l) => /^\|/.test(l));
+  assert(rows.length === 6 && /^\|[-| ]+\|$/.test(rows[1]), `the table is a header row, its rule and four rows; got ${show(rows)}`);
+  const paras = paragraphsOf(section);
+  const last = paras[paras.length - 1];
+  assert(/^On firmware 1\.0\.0/.test(last), `the last paragraph opens "On firmware 1.0.0"; got ${show(last)}`);
+  assert(last.includes(ticked('dog')) && last.includes(ticked('dog-breed')), `it names \`dog\` and \`dog-breed\`; got ${show(last)}`);
+  assert(last.includes('Never make an element or a set under either, and never link to either'), `it says never to make an element or a set under either, and never to link to either; got ${show(last)}`);
+  assert(last.includes(ticked('tapestry lifecycle status')), `it says \`tapestry lifecycle status\` gives the firmware's version; got ${show(last)}`);
+  const others = paras.slice(0, -1).filter((p) => p.includes(ticked('dog-breed')));
+  assert(others.length === 0, `no other paragraph names \`dog-breed\`, so the last comes out alone; got ${show(others)}`);
+  // The section quotes the second section's title; it must be that heading's words.
+  const quoted = /the section "([^"]+)"/.exec(section);
+  assert(quoted && quoted[1] === SECOND && headingsOf().includes(quoted[1]), `the section quotes "${SECOND}", a heading of the skill; got ${show(quoted && quoted[1])}`);
+});
+
+test('HM16: the first section\'s table gives four cases, each with its own move', () => {
+  const rows = sectionOf(FIRST).split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+  assert(rows.length === 4 && rows.every((r) => r.length === 2), `four rows of two cells; got ${show(rows)}`);
+  const [one, two, three, four] = rows.map((r) => r[1]);
+  assert(one.includes(ticked('graph create-element')) && one.includes(ticked('graph create-set')) && !one.includes(ticked('graph link-set')), `the first uses firmware's concept, with \`graph create-element\` and \`graph create-set\`, and no \`graph link-set\`; got ${show(one)}`);
+  assert(/narrower name/.test(two) && two.includes(ticked('graph link-set')), `the second makes a concept under a narrower name, linked with \`graph link-set\`; got ${show(two)}`);
+  assert(/narrower name/.test(three), `the third makes a concept under a narrower name; got ${show(three)}`);
+  const ops = loaded().ops.map(label);
+  assert(/link nothing/.test(four) && !spansIn(four).some((s) => ops.includes(s)), `the fourth says "link nothing" and names no operation; got ${show(four)}`);
+  const firsts = rows.map((r) => r[0]);
+  assert(new Set(firsts).size === 4, `each case is its own; got ${show(firsts)}`);
+});
+
+test('HM17: the skill has "A node in more than one concept", and it gives the steps after a link in order', () => {
+  const section = sectionOf(SECOND);
+  const paras = paragraphsOf(section);
+  assert(section.includes('every concept whose class thread reaches it') && section.includes('one section for each'), `it says a node is an instance of every concept whose class thread reaches it, with one section for each; got ${show(paras[0])}`);
+  const link = paras.find((p) => p.includes(ticked('graph link-set')));
+  assert(link && /checks no schema/.test(link) && link.includes(ticked('concepts')) && link.includes(ticked('note')), `a paragraph says \`graph link-set\` checks no schema, and names its \`concepts\` and \`note\`; got ${show(link)}`);
+  const items = section.split('\n').filter((l) => /^\d+\. /.test(l));
+  assert(items.length >= 2, `a numbered list of steps; got ${show(items)}`);
+  assert(items[0].includes(ticked('graph list-misfits')), `the first step runs \`graph list-misfits\`; got ${show(items[0])}`);
+  assert(['graph add-to-concept', 'node', 'concept', 'fields'].every((s) => items[1].includes(ticked(s))), `the second step gives each misfit its section with \`graph add-to-concept\`, \`node\`, \`concept\` and \`fields\`; got ${show(items[1])}`);
+  const later = paras.find((p) => /made later/.test(p));
+  assert(later && later.includes(ticked('graph create-element')) && later.includes(ticked('graph add-to-concept')), `one paragraph says an element made later with \`graph create-element\` needs \`graph add-to-concept\`; got ${show(later)}`);
+  const check = paras.find((p) => p.includes(ticked('graph describe-node')));
+  assert(check && check.includes(ticked('fits')) && check.includes('with no `concept`') && check.includes(ticked('firmware')), `one paragraph names \`graph describe-node\` with \`fits\`, and \`graph list-misfits\` with no \`concept\` with \`firmware\`; got ${show(check)}`);
+});
+
+test('HM18: the two sections come after "Answers, refusals and exit codes" and before "Never", the first before the second', () => {
+  const heads = headingsOf();
+  const at = heads.indexOf('Answers, refusals and exit codes');
+  assert(at >= 0, `the skill has "Answers, refusals and exit codes"; got ${show(heads)}`);
+  const want = ['Answers, refusals and exit codes', FIRST, SECOND, 'Never'];
+  assert(show(heads.slice(at, at + 4)) === show(want), `the headings run ${show(want)}, with none between; got ${show(heads.slice(at))}`);
+});
+
+test('HM19: every backticked span of the two sections has a row, every row\'s span is there, and operations are named `<group> <operation>`', () => {
+  const graphNames = loaded().ops.filter((o) => o.group === 'graph').map((o) => o.name);
+  for (const [title, rows] of SECTIONS) {
+    const spans = [...new Set(spansIn(sectionOf(title)))];
+    const names = rows.map((r) => r.span);
+    assert(new Set(names).size === names.length, `${title}: one row for each span; got ${show(names)}`);
+    const noRow = spans.filter((s) => !names.includes(s));
+    assert(noRow.length === 0, `${title}: each span has a row in its table; no row for ${show(noRow)}`);
+    const gone = names.filter((s) => !spans.includes(s));
+    assert(gone.length === 0, `${title}: each row's span is in the section; not there ${show(gone)}`);
+    const commands = spans.filter((s) => /^tapestry(\s|$)/.test(s) && s !== 'tapestry lifecycle status');
+    assert(commands.length === 0, `${title}: no span is a tapestry command but \`tapestry lifecycle status\`; got ${show(commands)}`);
+    const bare = spans.filter((s) => graphNames.includes(s));
+    assert(bare.length === 0, `${title}: each graph operation is named \`graph <name>\`, never by its name alone; got ${show(bare)}`);
+    assert(!/\brules group\b/.test(sectionOf(title)), `${title}: it doesn't say "rules group", which HM14 holds to one sentence`);
+  }
+});
+
+test('HM20: each row holds, by its kind, against the catalog or firmware 1.0.0\'s manifest', () => {
+  const bad = [];
+  for (const [title, rows] of SECTIONS) for (const row of rows) for (const why of rowProblems(row)) bad.push(`${title}: \`${row.span}\` (${row.kind}): ${why}`);
+  assert(bad.length === 0, `each span is what its row says; not so: ${show(bad)}`);
+});
+
+test('HM21: create-concept\'s and link-set\'s help point to the skill\'s sections by their titles', () => {
+  const cc = opOf('graph', 'create-concept').description.split('\n\n');
+  assert(cc.length === 4, `create-concept's description has four paragraphs; got ${cc.length}`);
+  const ccRun = `Each entry, and \`concept\`, has \`firmware\`: whether it is firmware's own. When one is firmware's, the CLI skill's section "${FIRST}" says what to do. None of them stops the create.`;
+  assert(cc[3].includes(ccRun), `its fourth paragraph says ${show(ccRun)}; got ${show(cc[3])}`);
+  const ls = opOf('graph', 'link-set').description.split('\n\n');
+  assert(ls.length === 3, `link-set's description has three paragraphs; got ${ls.length}`);
+  const lsRun = `\`graph add-to-concept\` gives an element the section it lacks. The CLI skill's section "${SECOND}" gives the steps in order. A link inside one concept`;
+  assert(ls[1].includes(lsRun), `its second paragraph says ${show(lsRun)}; got ${show(ls[1])}`);
+  const heads = headingsOf();
+  for (const [where, text] of [['create-concept', cc[3]], ['link-set', ls[1]]]) {
+    const quoted = [...text.matchAll(/the CLI skill's section "([^"]+)"/gi)].map((m) => m[1]);
+    assert(quoted.length === 1 && heads.includes(quoted[0]), `${where}'s paragraph quotes one title, a heading of the skill; got ${show(quoted)}`);
+  }
+});
+
+test('HM22: neither section names a board id or something still to come, and its examples are pet, pet dog and pet cat', () => {
+  for (const [title, rows] of SECTIONS) {
+    const text = sectionOf(title);
+    const bad = text.match(/\b[A-Z]\d+\.\d+|\byet\b|\bsoon\b|\bwill be\b|\bnot built\b/gi);
+    assert(!bad, `${title}: no board id, "yet", "soon", "will be" or "not built"; got ${show(bad)}`);
+    const others = rows.filter((r) => r.kind === 'example' && !EXAMPLES.includes(r.span)).map((r) => r.span);
+    assert(others.length === 0, `${title}: each example is one of ${show(EXAMPLES)}; got ${show(others)}`);
+  }
 });
 
 module.exports = { run };
