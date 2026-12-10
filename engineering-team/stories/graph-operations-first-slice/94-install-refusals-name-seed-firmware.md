@@ -40,7 +40,7 @@ As a person or an agent who calls a graph operation on an instance with no firmw
 - [ ] **AC1: The graph operations' advice names seed-firmware.** Of the eleven sentences under `src/operations/catalog/graph/` in the table above, in the ten outside `_fields.js`, `Install it first (POST /api/firmware/install), then try again.` becomes `Install it first with lifecycle seed-firmware, then try again.` In `_fields.js`, `Install the firmware first (POST /api/firmware/install), then try again.` becomes `Install the firmware first with lifecycle seed-firmware, then try again.` The rest of each sentence is as it was, character for character: what it says is missing, the addresses it names, and `Nothing changed.` where it ends with it.
 - [ ] **AC2: Each sentence is held by running it.** For each of the eleven sentences, a test reaches the refusal by calling the operation (or the helper that throws it) with the graph or key it reports missing, and checks that the message contains the AC1 sentence and does not contain `/api/firmware/install`. `_removal.js`'s builder is reached through both of its callers, and `create-set.js`'s through both of its causes. A test that reads the source does not count for this criterion.
 - [ ] **AC3: No graph operation sends a caller to the route.** A sweep over every `.js` file under `src/operations/catalog/graph/` finds no `/api/firmware/install`, so a refusal added later can't bring the route back.
-- [ ] **AC4: The class-thread refusal is left as it is.** `src/api/concept/pullClassThread.js` keeps its sentence (Decisions). The story says why.
+- [ ] **AC4: The class-thread refusal says what the route needs.** In `src/api/concept/pullClassThread.js`, `Run firmware install first (POST /api/firmware/install) to wire the #11 anchor before invoking Phase B.` becomes `Run firmware install first (POST /api/firmware/install), which needs TAPESTRY_LOCAL_TRUST on, to wire the #11 anchor before invoking Phase B; lifecycle seed-firmware doesn't fetch the community Superset.` What comes before it, the status 400 and the body's shape are as they were. A test holds the sentence to these words.
 - [ ] **AC5: Nothing else changes.** No refusal code, status or declared `when` changes. No suite's existing assertion is loosened. Nothing under `src/firmware/`, `src/operations/rules/` or `firmware/` changes, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Decisions
@@ -49,7 +49,7 @@ As a person or an agent who calls a graph operation on an instance with no firmw
 
 **Change the advice, not the diagnosis.** Seven of the sentences fire because the instance has no assistant key, and they call that "the firmware isn't installed". Seed-firmware refuses `no-assistant` on such an instance, as the route fails on it, so for those sentences the new advice leads to a second refusal, as the old one did. Saying what makes an assistant key is a change to what each refusal reports, and is left to a follow-up.
 
-**The class-thread refusal keeps the route.** It fires when the community superset a class-thread pull starts from (`39999:<curator>:<slug>-superset`) isn't in the graph. Only the route makes that node: `src/firmware/install.js` fetches it from the community reference's relay hints. Seed-firmware's source, `src/firmware/target.js`, reads no relay; for a community reference it writes the header's `b` pointer and its `REFERENCES` claim, and no superset. So a sentence naming seed-firmware there would send the caller to an install that doesn't make what is missing.
+**The class-thread refusal keeps the route, and says what it needs.** This one differs from the task, which asks every one of these refusals to name seed-firmware as the way in. It fires when the community superset a class-thread pull starts from (`39999:<curator>:<slug>-superset`) isn't in the graph. Only the route makes that node: `src/firmware/install.js` (lines 1197 to 1233 on `staging`) fetches it from the community reference's relay hints, publishes it and labels it `Superset`, and wires its `IS_A_SUPERSET_OF` link after. Seed-firmware's source, `src/firmware/target.js`, asks no graph, relay or key, as its header says. For a community reference it writes the header's `b` pointer and its `REFERENCES` claim (lines 478 to 492), and no superset. So a sentence sending the caller to seed-firmware would send them to an install that doesn't make what is missing. Left as it was, the sentence would send a caller on an instance with local trust off to a 409, with nothing in it to say why. So it keeps the route, says the route needs `TAPESTRY_LOCAL_TRUST` on, and says seed-firmware doesn't fetch the community superset. That is true with local trust on or off.
 
 **A Decisions section, no ADR.** No route, code, status or earlier decision changes.
 
@@ -58,8 +58,12 @@ As a person or an agent who calls a graph operation on an instance with no firmw
 - Retiring the HTTP route. Another task may.
 - What each refusal says is missing. The refusals that fire on "no assistant key" call it "the firmware isn't installed", and neither the route nor seed-firmware makes an assistant key: seed-firmware refuses `no-assistant` itself. Saying so is a change to each refusal's diagnosis, not its advice.
 - The refusal codes, statuses and the `when` text of each operation's declared refusals.
-- A way to wire a class thread's community superset with local trust off.
 - `AGENTS.md` §6 and other docs that show the route as the way to reinstall firmware.
+
+## Follow-up
+
+- **Seed-firmware and the community superset.** Seed-firmware can't wire the community superset a class-thread pull starts from, so with local trust off nothing can. A follow-up could have it fetch and write that node, or give the class-thread pull another way to its anchor.
+- **The assistant key.** The refusals that fire on "no assistant key" could say what makes one, instead of sending the caller to an install that refuses too.
 
 ## Linked artifacts
 
