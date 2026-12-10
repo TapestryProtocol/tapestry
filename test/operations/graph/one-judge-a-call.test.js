@@ -7,8 +7,10 @@
  *
  * Stack-free. Each run is a child process over test/helpers/graphFake.js's reader, as list-misfits-whole-graph.test.js's
  * LW8 run is, with a `read` that logs three kinds of statement before passing it on:
- *   a schema read  holds (js:JSONSchema) and jt.value AS json (_schemas.js's schemaOf), by params.key, marked judging
- *                  when rule 7 (element-fits-schema) is on the stack, else other (the walk's sorting, or unsort);
+ *   a schema read  holds (js:JSONSchema) and jt.value AS json (_schemas.js's schemaOf), by params.key, marked by
+ *                  where it falls in its chunk: judging between the chunk's JSON read and its first fields read, which
+ *                  is where rule 7 runs; else other (the walk's sorting, after the chunk's page read, or unsort, after
+ *                  rule 10's fields reads);
  *   a fields read  starts as _enumerations.js's FIELDS does, by params.concept;
  *   a JSON read    starts UNWIND $keys AS key and holds n.tapestryOwnSections AS own, one for each chunk.
  * Sch.judge is replaced by one that calls the real one and keeps the distinct judges it answers. Chunks are made small
@@ -31,8 +33,12 @@
  *   OJ12 graph describe-node reads each listed concept's schema and fields once a call, as before
  *   OJ13 Sch.sharing and Sch.judge: one judge for the function sharing made, a new one for any other read
  *   OJ14 enumeratedFieldsOf over a shared read reads once; both rules answer over it as over a plain read
- *   OJ15 nothing under src/operations/rules/ changes, and neither rule names sharing or sharedOf
+ *   OJ15 no rule names sharing or sharedOf, each rule's violations takes two arguments, and only _misfits.js calls
+ *        sharing
  *   OJ16 the walks' stops, and one judge a call that stops early and carries on
+ *   OJ17 a concept's enumerated fields changed in the middle of a call: the call keeps the fields it read, the next
+ *        call reads the new ones
+ *   OJ18 a named concept's walk is refused no-schema when its chunk's first row has no JSON and the rest are judged
  */
 
 const fs = require('fs');
@@ -45,8 +51,6 @@ const EG = require('../../helpers/enumerationGraph');
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph list-misfits, one schema judge a call');
 
-/** The commit story 91 was built on: OJ15 holds that nothing under src/operations/rules/ differs from it. */
-const BASE = 'a4a87eed4d8786c9e38f8e54440bde0b7107fc51';
 const RULES = path.join(ROOT, 'src/operations/rules');
 const TWO = { read: 2, items: 20000, ms: 1e9 };
 const ONE = { read: 500, items: 20000, ms: 1e9 };
@@ -79,7 +83,6 @@ function childRun(prefix, from, body) {
 const ROOT = ${JSON.stringify(ROOT)};
 const FILE = ${JSON.stringify(file)};
 const out = {};
-Error.stackTraceLimit = 200;
 (async () => {
   try {
     const G = require(ROOT + '/test/helpers/graphFake.js');
@@ -92,12 +95,17 @@ Error.stackTraceLimit = 200;
     const isSchemaRead = (c) => c.includes('(js:JSONSchema)') && c.includes('jt.value AS json');
     const isFieldsRead = (c) => c.startsWith('MATCH (h:TapestryNode {tapestryKey: $concept})<-[:') && c.includes('(pp:Property)') && c.includes('AS superset');
     const isJsonRead = (c) => c.startsWith('UNWIND $keys AS key') && c.includes('n.tapestryOwnSections AS own');
+    const isPageRead = (c) => c.includes('ORDER BY tapestryKey');
     const log = [];
+    // Where the walk is in its chunk: sort after the page read, judge after the JSON read (rule 7 runs there), after
+    // once rule 10 has read fields (unsort's reads come then).
+    let phase = 'sort';
     const logging = (raw) => async (cypher, params) => {
       const c = String(cypher);
-      if (isSchemaRead(c)) log.push(['schema', params && params.key, String(new Error().stack).includes('element-fits-schema') ? 'judging' : 'other']);
-      else if (isFieldsRead(c)) log.push(['fields', params && params.concept]);
-      else if (isJsonRead(c)) log.push(['json']);
+      if (isSchemaRead(c)) log.push(['schema', params && params.key, phase === 'judge' ? 'judging' : 'other']);
+      else if (isFieldsRead(c)) { log.push(['fields', params && params.concept]); phase = 'after'; }
+      else if (isJsonRead(c)) { log.push(['json']); phase = 'judge'; }
+      else if (isPageRead(c)) phase = 'sort';
       return raw(cypher, params);
     };
     let st = G.readState(FILE);
@@ -312,6 +320,26 @@ function enumChild() {
       }));
       return { plain, shared: shared.value, log: shared.log };
     });
+    // OJ17, last, since it swaps the state: bot's walk with every ENUMERATES gone at its second JSON read.
+    await part('midFields', async () => {
+      const fresh = (n, change) => {
+        st = G.readState(FILE);
+        const raw = G.readerOver(st);
+        let seen = 0;
+        const changed = { at: null };
+        read = logging(async (c, p) => {
+          if (change && isJsonRead(String(c)) && ++seen === n) { change(st); changed.at = n; }
+          return raw(c, p);
+        });
+        return changed;
+      };
+      fresh(0, null);
+      const base = await passOne(read, pov, bot, { bounds: ${JSON.stringify(TWO)} });
+      const changed = fresh(2, (s) => { s.rels = s.rels.filter((r) => r.type !== 'ENUMERATES'); });
+      const during = await passOne(read, pov, bot, { bounds: ${JSON.stringify(TWO)} });
+      const next = await passOne(read, pov, bot, { bounds: ${JSON.stringify(TWO)} });
+      return { base, during, next, changed: changed.at };
+    });
     `);
     return { out, ctx };
   })();
@@ -378,6 +406,16 @@ function changeChild() {
       const r = await A.walkAll(read, { pov, limit: 200, from: null }, { bounds: ${JSON.stringify(TWO)} });
       const l = log.slice();
       return { answer: shapeAll(r), log: l, changed: changed.at };
+    });
+    // OJ18: gadget's walk from just before Firmware No Json, so the chunk's first row has no JSON.
+    await part('noJsonFirst', async () => {
+      fresh(0, null);
+      const from = { after: k.fwFits, judged: 0, misfits: 0, noJson: 0, unreadable: 0 };
+      const plain = shapeOne(await W.walk(read, { concept: k.gadget, pov, limit: 200, from }, { bounds: ${JSON.stringify(ONE)} }));
+      setSchema(st, () => BROKEN);
+      let broken;
+      try { broken = { value: shapeOne(await W.walk(read, { concept: k.gadget, pov, limit: 200, from }, { bounds: ${JSON.stringify(ONE)} })) }; } catch (e) { broken = { threw: true, code: e && e.code, message: String(e && e.message) }; }
+      return { plain, broken };
     });
     `);
   })();
@@ -589,14 +627,21 @@ test('OJ14 [AC7, Decision 1]: enumeratedFieldsOf over a plain read reads each ti
   assert(show(tally(r.log, 'schema')) === show({ [bot]: 1 }) && show(tally(r.log, 'fields')) === show({ [bot]: 1 }), `one schema read and one fields read in all; got ${show([tally(r.log, 'schema'), tally(r.log, 'fields')])}`);
 });
 
-test('OJ15 [AC7]: nothing under src/operations/rules/ differs from the base, and neither rule names sharing or sharedOf', () => {
-  const d = spawnSync('git', ['diff', '--stat', BASE, '--', 'src/operations/rules/'], { cwd: ROOT, encoding: 'utf8' });
-  assert(d.status === 0, `git diff against ${BASE.slice(0, 9)} runs (a full history is needed); got ${d.status} ${String(d.stderr).slice(0, 300)}`);
-  assert(d.stdout.trim() === '', `nothing under src/operations/rules/ changed; got ${d.stdout.trim()}`);
+test('OJ15 [AC7, Decision 1]: no file under src/operations/rules/ names sharing or sharedOf; each rule\'s violations takes two arguments; under src/, only _misfits.js calls sharing, and only _schemas.js and _enumerations.js call sharedOf', () => {
+  const files = require('../../helpers/discoverSuites').filesUnder(RULES).filter((f) => f.endsWith('.js'));
+  assert(files.length > 2, `setup: the rules' folder holds the rules; got ${files.length} files`);
+  const naming = files.filter((f) => /\bsharing\b|\bsharedOf\b/.test(fs.readFileSync(f, 'utf8')));
+  assert(naming.length === 0, `no rule names sharing or sharedOf; got ${show(naming.map((f) => path.relative(ROOT, f)))}`);
   for (const name of ['element-fits-schema.js', 'enumerated-value-allowed.js']) {
-    const src = fs.readFileSync(path.join(RULES, name), 'utf8');
-    assert(!/\bsharing\b|\bsharedOf\b/.test(src), `${name} names neither sharing nor sharedOf`);
+    const rule = require(path.join(RULES, name));
+    assert(typeof rule.violations === 'function' && rule.violations.length === 2, `${name}'s violations takes (items, read); got ${rule.violations && rule.violations.length} arguments`);
   }
+  // The code of each file under src/, its comments left out.
+  const code = (f) => fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const src = require('../../helpers/discoverSuites').filesUnder(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js'));
+  const calling = (word) => src.filter((f) => new RegExp(`(?<!function )\\b${word}\\(`).test(code(f))).map((f) => path.basename(f)).sort();
+  assert(show(calling('sharing')) === show(['_misfits.js']), `only _misfits.js calls sharing (ADR 0091 Decision 1); got ${show(calling('sharing'))}`);
+  assert(show(calling('sharedOf')) === show(['_enumerations.js', '_schemas.js']), `only _schemas.js and _enumerations.js call sharedOf; got ${show(calling('sharedOf'))}`);
 });
 
 // ── AC8 ──
@@ -612,6 +657,26 @@ test('OJ16 [AC8, Decision 4]: with items 3 every call but the last stops item-li
     assert(c.answer.stopped === 'time-limit' && jsonReads(c.log) === 3, `${what}: time-limit after three chunks; got ${c.answer.stopped}, ${jsonReads(c.log)} JSON reads`);
     assert(c.judges === most, `${what}: ${most} judge(s) in the call; got ${c.judges}`);
   }
+});
+
+// ── AC5, review 91's findings 3 and 4 ──
+test('OJ17 [AC5, Decision 3]: bot\'s walk with every ENUMERATES gone at its second JSON read: the call judges by the fields it read first and answers as before; the next call reads the change and names no value for them', async () => {
+  const { out } = await enumChild();
+  const m = got(out, 'midFields');
+  assert(m.changed === 2, `setup: the links went at the second JSON read; got ${show(m.changed)}`);
+  const base = m.base[0].answer;
+  const tenOf = (a) => a.page.flatMap((e) => e.findings).filter((f) => f.rule === 'enumerated-value-allowed');
+  assert(jsonReads(m.base[0].log) >= 3 && tenOf(base).length > 1, `setup: bot is walked in three chunks or more, and rule 10 finds values; got ${jsonReads(m.base[0].log)} JSON reads, ${tenOf(base).length} findings`);
+  assert(show(m.during[0].answer) === show(base), `the call answers as it did before the change; got ${tenOf(m.during[0].answer).length} of rule 10's findings for ${tenOf(base).length}`);
+  assert(tenOf(m.next[0].answer).length === 0, `the next call finds no value for a field no link enumerates now; got ${tenOf(m.next[0].answer).length}`);
+});
+
+test('OJ18 [AC5]: gadget\'s walk whose chunk starts at a node with no JSON, its schema broken: refused no-schema, found past the first row', async () => {
+  const { k } = await seedRun();
+  const x = got(await changeChild(), 'noJsonFirst');
+  const first = x.plain.page[0];
+  assert(first && first.tapestryKey === k.fwNoJson && first.outcome === 'no-json' && x.plain.judged > 0, `setup: the chunk's first row is Firmware No Json, and nodes after it are judged; got ${show(first).slice(0, 300)}, judged ${x.plain.judged}`);
+  assert(x.broken && x.broken.threw && x.broken.code === 'no-schema', `the walk is refused no-schema; got ${show(x.broken).slice(0, 400)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
