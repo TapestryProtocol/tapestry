@@ -161,7 +161,20 @@ const CREDENTIAL_FLAG = /(^|[\s"'(=;])(-[up]|--username|--password)/;
 const PASSWORD_TYPE_FLAG = /(^|[\s"'(])(-p|--?[A-Za-z0-9_-]*(?:pass|sec|token)[A-Za-z0-9_-]*)(?:=|\s+)["']?\$\{?([A-Za-z_][A-Za-z0-9_]*)/gi;
 const PAIR = /[^\s:'"=({]:\$\{?([A-Za-z_][A-Za-z0-9_]*)/g;
 const INITIAL_PASSWORD = /set-initial-password\s+["']?\$/;
-const INLINE = { node: ['-e', '--eval'], bash: ['-c'], sh: ['-c'], python3: ['-c'] };
+/** The programs that run text given as an argument, and the flag that gives it; eval runs every word after it. */
+const SHELL_TEXT = (f) => /^-[A-Za-z]*c$/.test(f); // -c, and -c joined to other options (bash -lc)
+const INLINE = {
+  node: (f) => ['-e', '--eval', '-p', '--print'].includes(f),
+  bash: SHELL_TEXT, sh: SHELL_TEXT, zsh: SHELL_TEXT, dash: SHELL_TEXT, ksh: SHELL_TEXT,
+  su: (f) => f === '-c' || f === '--command',
+  runuser: (f) => f === '-c' || f === '--command',
+  python: (f) => f === '-c', python2: (f) => f === '-c', python3: (f) => f === '-c',
+  perl: (f) => f === '-e' || f === '-E',
+  ruby: (f) => f === '-e',
+};
+const inlineFlag = (prog) => (Object.prototype.hasOwnProperty.call(INLINE, prog) ? INLINE[prog] : (/^python3?\.\d+$/.test(prog) ? INLINE.python : null));
+/** The words that start no program of their own: their NAME=value arguments are assignments, not arguments. */
+const DECLARES = new Set(['export', 'local', 'declare', 'typeset', 'readonly']);
 
 /**
  * Lines allowed by their text, each with its reason. Out of this story's scope and queued (story 16, Out of scope).
@@ -178,7 +191,7 @@ const ALLOWED = {
 
 /** The sweep's findings over files [{ rel, src }]: { rule: ['rel:line why'] } with allowances applied, and each allowance's uses. */
 function sweep(files) {
-  const found = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+  const found = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
   const used = new Map();
   const allowed = (rel, rule, text) => {
     const hit = (ALLOWED[rel] || []).find((a) => a.rule === rule && a.text.test(text));
@@ -196,21 +209,42 @@ function sweep(files) {
       for (const m of t.matchAll(PAIR)) if (SECRET_VAR(m[1])) flag(3, rel, l.n, t, `$${m[1]} in a user:password pair`);
       if (INITIAL_PASSWORD.test(t)) flag(5, rel, l.n, t, 'set-initial-password with an expansion');
     }
-    // Rule 4: a secret expanded, unescaped, in double-quoted program text, over as many lines as the text runs.
     for (const cmd of reader.simpleCommands(src, lexed)) {
       const w = cmd.words;
-      for (let k = 0; k < w.length - 2; k++) {
-        const prog = path.basename(w[k].v.replace(/["']/g, ''));
-        if (!INLINE[prog]) continue;
-        let j = k + 1;
-        while (j < w.length && /^-/.test(w[j].v) && !INLINE[prog].includes(w[j].v)) j++;
-        if (!w[j] || !INLINE[prog].includes(w[j].v) || !w[j + 1]) continue;
-        const text = w[j + 1].v;
-        if (!text.startsWith('"')) continue;
-        for (const m of text.matchAll(/(\\*)\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
-          if (m[1].length % 2 === 1 || !SECRET_VAR(m[2])) continue;
-          const n = src.slice(0, w[j + 1].s + m.index).split('\n').length;
-          flag(4, rel, n, m[0], `$${m[2]} in the text given to ${prog} ${w[j].v}`);
+      // Rule 4: a secret expanded, unescaped, in double-quoted program text, over as many lines as the text runs.
+      for (let k = 0; k < w.length - 1; k++) {
+        const prog = reader.nameOf(w[k]);
+        const texts = [];
+        if (prog === 'eval' && k === programStart(w)) {
+          for (let j = k + 1; j < w.length; j++) texts.push({ word: w[j], via: 'eval' });
+        } else {
+          const isFlag = inlineFlag(prog);
+          if (!isFlag) continue;
+          const j = w.findIndex((x, i) => i > k && isFlag(x.v));
+          if (j < 0 || !w[j + 1]) continue;
+          texts.push({ word: w[j + 1], via: `${prog} ${w[j].v}` });
+        }
+        for (const { word, via } of texts) {
+          if (!word.v.startsWith('"')) continue;
+          for (const m of word.v.matchAll(/(\\*)\$\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+            if (m[1].length % 2 === 1 || !SECRET_VAR(m[2])) continue;
+            const n = src.slice(0, word.s + m.index).split('\n').length;
+            flag(4, rel, n, m[0], `${m[2]} in the text given to ${via}`);
+          }
+        }
+      }
+      // Rule 7: a NAME=value argument that hands another program a secret (env, sudo, docker run -e NAME=…).
+      const start = programStart(w);
+      if (start < w.length && !DECLARES.has(reader.nameOf(w[start]))) {
+        for (let j = start + 1; j < w.length; j++) {
+          const m = /^([A-Za-z_][A-Za-z0-9_]*)=([\s\S]*)$/.exec(w[j].v);
+          if (!m) continue;
+          const expanded = expansions(m[2]);
+          if (!expanded.length) continue;
+          const secret = SECRET_VAR(m[1]) ? m[1] : expanded.find((x) => x && SECRET_VAR(x));
+          if (!secret) continue;
+          const n = src.slice(0, w[j].s).split('\n').length;
+          flag(7, rel, n, w[j].v, `${m[1]}=… with an expansion given to ${reader.nameOf(w[start])} as an argument (${secret})`);
         }
       }
     }
@@ -225,10 +259,28 @@ function sweep(files) {
   return { found, used };
 }
 
+/** The index of a command's program: the first word after its leading assignments. */
+function programStart(words) {
+  let k = 0;
+  while (k < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[k].v)) k++;
+  return k;
+}
+
+/**
+ * The expansions in a word, single-quoted text and escaped dollars left out: each variable's name, or '' for a $( ).
+ */
+function expansions(word) {
+  const out = [];
+  const text = word.replace(/'[^']*'/g, "''");
+  for (const m of text.matchAll(/(\\*)\$(?:\{?([A-Za-z_][A-Za-z0-9_]*)|(\())/g)) if (m[1].length % 2 === 0) out.push(m[2] || '');
+  return out;
+}
+
+/** docker exec with -e NEO4J_USERNAME (with or without a value) and -e NEO4J_PASSWORD with no value: the ADR's form. */
 const dockerExecWithEnv = (cmd) => {
   const v = cmd.words.map((w) => w.v);
-  const e = (name) => v.some((x, i) => x === '-e' && new RegExp(`^${name}(=|$)`).test((v[i + 1] || '').replace(/["']/g, '')));
-  return v.includes('exec') && e('NEO4J_USERNAME') && e('NEO4J_PASSWORD');
+  const e = (re) => v.some((x, i) => x === '-e' && re.test((v[i + 1] || '').replace(/["']/g, '')));
+  return v.includes('exec') && e(/^NEO4J_USERNAME(=|$)/) && e(/^NEO4J_PASSWORD$/);
 };
 
 /** Whether an export names each credential, on a line of code before line `before`; and the last such line. */
@@ -340,7 +392,8 @@ function collectBefore() {
   try {
     const scripts = {};
     for (const rel of SCRIPTS) {
-      scripts[rel] = {};
+      const { src, lexed } = readShell(rel);
+      scripts[rel] = { commands: reader.cypherShellCommands(src, lexed).filter((c) => c.kind !== 'docker').map((c) => ({ line: c.line, source: reader.commandSource(src, c.cmd) })) };
       for (const variant of ['conf', ...(DEFAULTS.includes(rel) ? ['noConf'] : [])]) {
         const run = runScript(rel, variant, PLAIN_MARKER);
         scripts[rel][variant] = run.sites.map((s) => {
@@ -353,7 +406,7 @@ function collectBefore() {
     }
     const setup = read(SETUP);
     return {
-      recorded: 'against the scripts before story security-auth-exposure #16, by collectBefore() in test/no-password-on-a-shell-command-line.test.js',
+      recorded: 'against the scripts before story security-auth-exposure #16, by collectBefore() in test/no-password-on-a-shell-command-line.test.js; commands holds each cypher-shell command as written',
       setupCypherCommand: setup.split('CYPHER_COMMAND="')[1].split('\n"')[0],
       scripts,
     };
@@ -459,6 +512,35 @@ for (const rel of SCRIPTS) {
     assert(problems.length === 0, list(problems));
   });
 }
+
+/** A command's source with continuation lines joined and runs of spaces made one. */
+const flat = (s) => s.replace(/[ \t]*\\\n[ \t]*/g, ' ').replace(/[ \t]+/g, ' ').trim();
+/** A command's source as written before, with -u and -p and their values taken out. */
+const CREDENTIAL_PAIR = / (?:-u|-p|--username|--password)(?:=| )(?:\\"[^"]*\\"|"[^"]*"|'[^']*'|[^\s"';)]+)(?=[\s;)]|$)/g;
+function expectedSource(rel, was) {
+  let want = flat(was).replace(CREDENTIAL_PAIR, '');
+  if (rel === SETUP) want = want.replace(/^sudo /, '');
+  // The setup script's fallbacks gave -p neo4j; they now set the password in front of the command.
+  if (/ -p neo4j(?=\s)/.test(flat(was))) want = `NEO4J_PASSWORD=neo4j ${want}`;
+  return want;
+}
+
+test('AC-3 each cypher-shell command is the command written before with -u and -p taken out, and nothing else changed', () => {
+  const problems = [];
+  for (const rel of SCRIPTS) {
+    const was = before().scripts[rel].commands;
+    if (!was) { problems.push(`${rel}: the fixture has no commands; regenerate it from the base with --collect-before`); continue; }
+    const { src, lexed } = readShell(rel);
+    const now = reader.cypherShellCommands(src, lexed).filter((c) => c.kind !== 'docker');
+    if (now.length !== was.length) { problems.push(`${rel}: ${now.length} commands, ${was.length} before`); continue; }
+    now.forEach((c, k) => {
+      const got = flat(reader.commandSource(src, c.cmd));
+      const want = expectedSource(rel, was[k].source);
+      if (got !== want) problems.push(`${rel}:${c.line}\n          now:      ${show(got)}\n          expected: ${show(want)}`);
+    });
+  }
+  assert(problems.length === 0, list(problems));
+});
 
 test('AC-3 the scripts that give themselves a default password are the eight the story names, and with no conf they hand cypher-shell neo4j', () => {
   const defaulting = SCRIPTS.filter((rel) => /NEO4J_PASSWORD="?(\$\{NEO4J_PASSWORD:-)?neo4j/.test(read(rel)));
@@ -596,6 +678,8 @@ for (const rel of PROGRAMS) {
     assert(fromEnv.driver.password === MARKER && fromEnv.driver.user === CONF_USER && fromEnv.driver.uri === URI, `with NEO4J_PASSWORD and no flag the driver got ${show({ ...fromEnv.driver, password: fromEnv.driver.password === MARKER ? '<env>' : fromEnv.driver.password })}`);
     const fromFlag = runProgram(rel, [`--neo4jUri=${URI}`, `--neo4jUser=${CONF_USER}`, `--neo4jPassword=${FLAG_MARKER}`], { NEO4J_PASSWORD: MARKER });
     assert(fromFlag.driver && fromFlag.driver.password === FLAG_MARKER, `with the flag the driver got ${show(fromFlag.driver && (fromFlag.driver.password === MARKER ? '<env>' : fromFlag.driver.password))}`);
+    assert(!fromEnv.output.includes(CORE), 'with NEO4J_PASSWORD the program printed the password before it signed in');
+    assert(!fromFlag.output.includes(CORE), 'with --neo4jPassword the program printed a password before it signed in');
   });
   test(`AC-5 ${name} --help prints no password`, () => {
     for (const args of [['--help'], [`--neo4jPassword=${FLAG_MARKER}`, '--help']]) {
@@ -625,6 +709,11 @@ test('AC-6 no secret-named variable is expanded into inline program text', () =>
 
 test('AC-6 set-initial-password is given no expansion', () => {
   const f = swept().found[5];
+  assert(f.length === 0, list(f));
+});
+
+test('AC-6 no secret is handed to another program as a NAME=value argument', () => {
+  const f = swept().found[7];
   assert(f.length === 0, list(f));
 });
 
@@ -662,6 +751,30 @@ test('AC-6 each rule catches the spelling the old code used', () => {
     [3, 'curl "http://admin:${ADMIN_PW}@localhost/"'],
     [4, 'node -e "\nconst p = \'${NEO4J_PASSWORD}\';\nconsole.log(p);\n"'],
     [4, 'python3 -c "print(\'$SECRET_KEY\')"'],
+    [4, 'python -c "print(\'$NEO4J_PASSWORD\')"'],
+    [4, 'su neo4j -c "NEO4J_PASSWORD=$NEO4J_PASSWORD cypher-shell \'RETURN 1\'"'],
+    [4, 'runuser -u neo4j -c "x=$NEO4J_PASSWORD"'],
+    [4, 'bash -lc "echo $DB_PASS"'],
+    [4, 'zsh -c "echo $DB_PASS"'],
+    [4, 'perl -e "print \'$NEO4J_PASSWORD\'"'],
+    [4, 'ruby -e "puts \'$NEO4J_PASSWORD\'"'],
+    [4, 'eval "curl -H \'X-Key: $API_TOKEN\' http://x"'],
+    [7, 'docker exec -e NEO4J_USERNAME=neo4j -e NEO4J_PASSWORD="$PW" "$C" cypher-shell --format plain "$1"'],
+    [6, 'docker exec -e NEO4J_USERNAME=neo4j -e NEO4J_PASSWORD="$PW" "$C" cypher-shell --format plain "$1"'],
+    [7, 'env NEO4J_PASSWORD="$OTHER_PASSWORD" cypher-shell "$Q"'],
+    [7, 'sudo NEO4J_PASSWORD="$NEO4J_PASSWORD" cypher-shell "$Q"'],
+    [7, 'docker run -e NEO4J_AUTH="neo4j/$NEO4J_PASSWORD" neo4j:5'],
+    [7, 'docker run --rm -d --name "$S" \\\n  -e NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}" \\\n  "$IMAGE" >/dev/null'],
+    [7, 'make deploy DB_PASSWORD=$(cat /run/secret)'],
+    [6, '/usr/bin/cypher-shell "$Q"'],
+    [6, '"$NEO4J_HOME/bin/cypher-shell" "$Q"'],
+    [6, 'nohup cypher-shell "$Q" > /dev/null 2>&1 &'],
+    [6, 'exec cypher-shell "$Q"'],
+    [6, 'env NEO4J_URI="$NEO4J_URI" cypher-shell "$Q"'],
+    [6, 'command cypher-shell "$Q"'],
+    [6, 'sudo -u neo4j cypher-shell "$Q"'],
+    [6, 'nice -n 10 cypher-shell "$Q"'],
+    [6, 'timeout -s KILL 30 cypher-shell "$Q"'],
     [5, 'neo4j-admin dbms set-initial-password "$NEO4J_PASSWORD"'],
     [6, 'cypher-shell -a "$NEO4J_URI" "$CYPHER1"'],
     [6, 'cypher-shell "$Q"\nexport NEO4J_USERNAME="$NEO4J_USER"\nexport NEO4J_PASSWORD'],
@@ -681,6 +794,13 @@ test('AC-6 each rule catches the spelling the old code used', () => {
     'NEO4J_PASSWORD=${NEO4J_PASSWORD:-neo4j}',
     'node -e "console.log(process.env.NEO4J_PASSWORD, \\"\\$NEO4J_PASSWORD\\")"',
     "node -e 'console.log(\"$NEO4J_PASSWORD\")'",
+    'NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}" docker run --rm -d -e NEO4J_PASSWORD -e DOMAIN_NAME=localhost "$IMAGE"',
+    'export NEO4J_PASSWORD="$NEW_PASSWORD"\nlocal PW="$NEO4J_PASSWORD"\ndeclare -x DB_PASS="$X"\nreadonly TOKEN="$Y"',
+    "docker run -e NEO4J_AUTH='neo4j/$NEO4J_PASSWORD' -e NEO4J_URI=\"$NEO4J_URI\" -e LOG_DIR=\"$BRAINSTORM_LOG_DIR\" img",
+    'env NEO4J_URI="$NEO4J_URI" HOME=/tmp node x.js',
+    `${EXPORTS}if command -v cypher-shell > /dev/null; then echo ok; fi`,
+    'command -v cypher-shell > /dev/null || exit 1',
+    'su neo4j -c "cypher-shell \'RETURN 1\'"',
   ];
   for (const src of good) {
     const f = one(src);

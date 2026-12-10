@@ -186,8 +186,9 @@ const SEPARATORS = new Set(['nl', ';', ';;', ';&', ';;&', '&&', '||', '|', '|&',
 const RESERVED = new Set(['if', 'then', 'else', 'elif', 'fi', 'do', 'done', 'while', 'until', 'case', 'esac', '{', '}', '!', 'time', 'function']);
 
 /**
- * Every simple command in the source, per group: { words: [token], group, line }. Redirections and their targets are
- * left out of words; a reserved word in command position is not a word of the command.
+ * Every simple command in the source, per group: { words: [token], group, line, s, e }. Redirections and their targets
+ * are left out of words; a reserved word in command position is not a word of the command. s and e span the command's
+ * source from its first word to its last word or redirection target.
  */
 function simpleCommands(src, lexed) {
   const { tokens } = lexed || lex(src);
@@ -198,14 +199,15 @@ function simpleCommands(src, lexed) {
   for (const [group, list] of byGroup) {
     let cur = [];
     let skip = false;
-    const flush = () => { if (cur.length) cmds.push({ words: cur, group, line: lineOf(cur[0].s) }); cur = []; };
+    let end = 0;
+    const flush = () => { if (cur.length) cmds.push({ words: cur, group, line: lineOf(cur[0].s), s: cur[0].s, e: Math.max(end, cur[cur.length - 1].e) }); cur = []; end = 0; };
     for (const t of list) {
       if (t.t === 'heredoc' || t.t === 'fd') continue;
       if (t.t === 'op') {
         if (SEPARATORS.has(t.v)) { flush(); skip = false; } else skip = true; // a redirection: its target is next
         continue;
       }
-      if (skip) { skip = false; continue; }
+      if (skip) { skip = false; if (cur.length) end = t.e; continue; }
       if (cur.length === 0 && RESERVED.has(t.v)) continue;
       cur.push(t);
     }
@@ -215,15 +217,42 @@ function simpleCommands(src, lexed) {
 }
 
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
-/** The command's words after leading assignments, timeout (with its duration) and sudo: [program, ...args]. */
+/** A word's name as a program: quotes dropped and any directory taken off (/usr/bin/cypher-shell is cypher-shell). */
+const nameOf = (word) => word.v.replace(/["']/g, '').split('/').pop();
+
+/**
+ * The wrappers stepped over in front of a program, each with the options that take a value. timeout's duration is
+ * stepped over after its options; env and sudo's NAME=value words are stepped over too.
+ */
+const WRAPPERS = {
+  sudo: { valued: ['-u', '-g', '-U', '-C', '-D', '-R', '-T', '-p', '-h'], assignments: true },
+  env: { valued: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'], assignments: true },
+  timeout: { valued: ['-s', '-k', '--signal', '--kill-after'], operand: true },
+  nice: { valued: ['-n', '--adjustment'] },
+  nohup: { valued: [] },
+  exec: { valued: ['-a'] },
+  command: { valued: [] },
+};
+
+/**
+ * The command's words after leading assignments and the wrappers in front of the program (sudo, env, timeout with its
+ * duration, nice, nohup, exec, command): [program, ...args]. Empty for command -v and command -V, which run nothing.
+ */
 function programOf(words) {
   let k = 0;
   while (k < words.length && ASSIGNMENT.test(words[k].v)) k++;
   for (;;) {
-    const w = words[k] && words[k].v;
-    if (w === 'sudo') { k++; continue; }
-    if (w === 'timeout') { k++; while (words[k] && /^-/.test(words[k].v)) k++; k++; continue; }
-    break;
+    const w = words[k] && nameOf(words[k]);
+    const wrapper = Object.prototype.hasOwnProperty.call(WRAPPERS, w) ? WRAPPERS[w] : null;
+    if (!wrapper) break;
+    k++;
+    while (words[k] && /^-/.test(words[k].v)) {
+      const opt = words[k].v;
+      if (w === 'command' && /^-[vV]$/.test(opt)) return [];
+      k += wrapper.valued.includes(opt) ? 2 : 1;
+    }
+    if (wrapper.assignments) while (words[k] && ASSIGNMENT.test(words[k].v)) k++;
+    if (wrapper.operand) k++;
   }
   return words.slice(k);
 }
@@ -240,10 +269,11 @@ function cypherShellCommands(src, lexed) {
   for (const cmd of simpleCommands(src, lexed)) {
     const prog = programOf(cmd.words);
     if (!prog.length) continue;
-    const at = cmd.words.find((w) => w.v === 'cypher-shell');
-    if (prog[0].v === 'cypher-shell') out.push({ cmd, kind: 'direct', line: cmd.line, at: prog[0] });
-    else if (prog[0].v === 'docker' && at) out.push({ cmd, kind: 'docker', line: src.slice(0, at.s).split('\n').length, at });
-    else if (/^(bash|sh)$/.test(prog[0].v) && prog[1] && prog[1].v === '-c' && prog[2] && RUNS_IN_TEXT.test(prog[2].v)) {
+    const at = cmd.words.find((w) => nameOf(w) === 'cypher-shell');
+    const name = nameOf(prog[0]);
+    if (name === 'cypher-shell') out.push({ cmd, kind: 'direct', line: cmd.line, at: prog[0] });
+    else if (name === 'docker' && at) out.push({ cmd, kind: 'docker', line: src.slice(0, at.s).split('\n').length, at });
+    else if (/^(bash|sh)$/.test(name) && prog[1] && prog[1].v === '-c' && prog[2] && RUNS_IN_TEXT.test(prog[2].v)) {
       const off = prog[2].v.search(/cypher-shell/);
       out.push({ cmd, kind: 'inline', line: src.slice(0, prog[2].s + off).split('\n').length, at: prog[2] });
     }
@@ -253,6 +283,9 @@ function cypherShellCommands(src, lexed) {
 
 /** The command's text without its redirections: its words' source joined by spaces. */
 const commandText = (src, cmd) => cmd.words.map((w) => src.slice(w.s, w.e)).join(' ');
+
+/** The command's source as written, redirections included, from its first word to its last word or target. */
+const commandSource = (src, cmd) => src.slice(cmd.s, cmd.e);
 
 /**
  * Top-level statements: { s, e, text, line, isFunction } split at a newline, ; or & outside any compound command and
@@ -297,4 +330,4 @@ function topLevelStatements(src, lexed) {
   return out;
 }
 
-module.exports = { lex, blankComments, codeLines, simpleCommands, programOf, cypherShellCommands, commandText, topLevelStatements };
+module.exports = { lex, blankComments, codeLines, simpleCommands, nameOf, programOf, cypherShellCommands, commandText, commandSource, topLevelStatements };

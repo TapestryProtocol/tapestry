@@ -1,8 +1,34 @@
 {
-  "recorded": "against the scripts before story security-auth-exposure #16, by collectBefore() in test/no-password-on-a-shell-command-line.test.js",
+  "recorded": "against the scripts before story security-auth-exposure #16, by collectBefore() in test/no-password-on-a-shell-command-line.test.js; commands holds each cypher-shell command as written",
   "setupCypherCommand": "\nCREATE CONSTRAINT nostrEvent_id IF NOT EXISTS FOR (n:NostrEvent) REQUIRE n.id IS UNIQUE;\nCREATE CONSTRAINT nostrEvent_uuid IF NOT EXISTS FOR (n:NostrEvent) REQUIRE n.uuid IS UNIQUE;\nCREATE INDEX nostrEvent_kind IF NOT EXISTS FOR (n:NostrEvent) ON (n.kind);\n\nCREATE CONSTRAINT nostrEventTag_uuid IF NOT EXISTS FOR (n:NostrEventTag) REQUIRE n.uuid IS UNIQUE;\n\nCREATE CONSTRAINT nostrUser_pubkey IF NOT EXISTS FOR (n:NostrUser) REQUIRE n.pubkey IS UNIQUE;\nCREATE INDEX nostrUser_hops IF NOT EXISTS FOR (n:NostrUser) ON (n.hops);\nCREATE INDEX nostrUser_personalizedPageRank IF NOT EXISTS FOR (n:NostrUser) ON (n.personalizedPageRank);\n\nCREATE INDEX nostrUser_influence IF NOT EXISTS FOR (n:NostrUser) ON (n.influence);\n\nCREATE INDEX nostrUser_verifiedFollowerCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedFollowerCount);\nCREATE INDEX nostrUser_verifiedMuterCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedMuterCount);\nCREATE INDEX nostrUser_verifiedReporterCount IF NOT EXISTS FOR (n:NostrUser) ON (n.verifiedReporterCount);\n\nCREATE INDEX nostrUser_followerInput IF NOT EXISTS FOR (n:NostrUser) ON (n.followerInput);\n\nCREATE CONSTRAINT SetOfNostrUserWotMetricsCards_observee_pubkey IF NOT EXISTS FOR (n:SetOfNostrUserWotMetricsCards) REQUIRE n.observee_pubkey IS UNIQUE;\nCREATE CONSTRAINT nostrUserWotMetricsCard_unique_combination_1 IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) REQUIRE (n.customer_id, n.observee_pubkey) IS UNIQUE;\nCREATE CONSTRAINT nostrUserWotMetricsCard_unique_combination_2 IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) REQUIRE (n.observer_pubkey, n.observee_pubkey) IS UNIQUE;\nCREATE INDEX nostrUserWotMetricsCard_customer_id IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id);\nCREATE INDEX nostrUserWotMetricsCard_observer_pubkey IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.observer_pubkey);\nCREATE INDEX nostrUserWotMetricsCard_observee_pubkey IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.observee_pubkey);\n\nCREATE INDEX nostrUserWotMetricsCard_hops IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.hops);\nCREATE INDEX nostrUserWotMetricsCard_personalizedPageRank IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.personalizedPageRank);\nCREATE INDEX nostrUserWotMetricsCard_influence IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.influence);\n\nCREATE INDEX nostrUserWotMetricsCard_verifiedFollowerCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedFollowerCount);\nCREATE INDEX nostrUserWotMetricsCard_verifiedMuterCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedMuterCount);\nCREATE INDEX nostrUserWotMetricsCard_verifiedReporterCount IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.verifiedReporterCount);\n\nCREATE INDEX nostrUserWotMetricsCard_followerInput IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.followerInput);\n\nCREATE CONSTRAINT tags_address IF NOT EXISTS FOR ()-[r:TAGS]-() REQUIRE r.address IS UNIQUE;",
   "scripts": {
     "setup/neo4jConstraintsAndIndexes.sh": {
+      "commands": [
+        {
+          "line": 94,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_COMMAND\" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1"
+        },
+        {
+          "line": 110,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p neo4j \"$CYPHER_COMMAND\" >> ${BRAINSTORM_LOG_DIR}/neo4jConstraintsAndIndexes.log 2>&1"
+        },
+        {
+          "line": 134,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$SHOW_CONSTRAINTS\" > /tmp/neo4j_constraints.txt 2>&1"
+        },
+        {
+          "line": 139,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p neo4j \"$SHOW_CONSTRAINTS\" > /tmp/neo4j_constraints.txt 2>&1"
+        },
+        {
+          "line": 156,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$SHOW_INDEXES\" > /tmp/neo4j_indexes.txt 2>&1"
+        },
+        {
+          "line": 157,
+          "source": "sudo cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p neo4j \"$SHOW_INDEXES\" > /tmp/neo4j_indexes.txt 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 94,
@@ -129,6 +155,24 @@
       ]
     },
     "src/algos/calculateHops.sh": {
+      "commands": [
+        {
+          "line": 47,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 61,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        },
+        {
+          "line": 74,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\""
+        },
+        {
+          "line": 95,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\""
+        }
+      ],
       "conf": [
         {
           "line": 47,
@@ -173,6 +217,20 @@
       ]
     },
     "src/algos/calculateHopsFrontier.sh": {
+      "commands": [
+        {
+          "line": 49,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"MATCH (u:NostrUser) CALL { WITH u SET u.hops = 999 } IN TRANSACTIONS OF 50000 ROWS\""
+        },
+        {
+          "line": 64,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"MATCH (u:NostrUser {pubkey:'$BRAINSTORM_OWNER_PUBKEY'}) SET u.hops = 0\""
+        },
+        {
+          "line": 79,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\n        MATCH (u:NostrUser {hops: $currentHop})-[:FOLLOWS]->(f:NostrUser {hops: 999})\n        CALL { WITH f SET f.hops = $nextHop } IN TRANSACTIONS OF 50000 ROWS\n        RETURN count(f) AS updated\n    \""
+        }
+      ],
       "conf": [
         {
           "line": 49,
@@ -207,6 +265,32 @@
       ]
     },
     "src/algos/calculateHopsGDS.sh": {
+      "commands": [
+        {
+          "line": 51,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"CALL gds.graph.drop('$GDS_GRAPH_NAME', false) YIELD graphName RETURN graphName\" 2>/dev/null"
+        },
+        {
+          "line": 65,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\n    MATCH (source:NostrUser)-[r:FOLLOWS]->(target:NostrUser)\n    RETURN gds.graph.project(\n        '$GDS_GRAPH_NAME',\n        source,\n        target\n    )\n\""
+        },
+        {
+          "line": 85,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"MATCH (u:NostrUser) CALL { WITH u SET u.hops = 999 } IN TRANSACTIONS OF 50000 ROWS\""
+        },
+        {
+          "line": 100,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\n    MATCH (source:NostrUser {pubkey: '$BRAINSTORM_OWNER_PUBKEY'})\n    CALL gds.bfs.stream('$GDS_GRAPH_NAME', {\n        sourceNode: source\n    })\n    YIELD path\n    WITH [n IN nodes(path) | n] AS pathNodes\n    WITH pathNodes, last(pathNodes) AS targetNode, size(pathNodes) - 1 AS hopDistance\n    CALL { WITH targetNode, hopDistance SET targetNode.hops = hopDistance }\n    IN TRANSACTIONS OF 50000 ROWS\n    RETURN count(*) AS nodesUpdated, max(hopDistance) AS maxHopReached\n\""
+        },
+        {
+          "line": 131,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"MATCH (u:NostrUser {pubkey:'$BRAINSTORM_OWNER_PUBKEY'}) SET u.hops = 0\""
+        },
+        {
+          "line": 142,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"CALL gds.graph.drop('$GDS_GRAPH_NAME') YIELD graphName RETURN graphName\""
+        }
+      ],
       "conf": [
         {
           "line": 51,
@@ -271,6 +355,20 @@
       ]
     },
     "src/algos/calculatePersonalizedPageRank.sh": {
+      "commands": [
+        {
+          "line": 71,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 116,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        },
+        {
+          "line": 156,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\""
+        }
+      ],
       "conf": [
         {
           "line": 71,
@@ -305,6 +403,24 @@
       ]
     },
     "src/algos/customers/calculateHops.sh": {
+      "commands": [
+        {
+          "line": 77,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 78,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        },
+        {
+          "line": 79,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\""
+        },
+        {
+          "line": 123,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\""
+        }
+      ],
       "conf": [
         {
           "line": 77,
@@ -349,6 +465,12 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateFollowerInputs.sh": {
+      "commands": [
+        {
+          "line": 149,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 149,
@@ -375,6 +497,12 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateMuterInputs.sh": {
+      "commands": [
+        {
+          "line": 95,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 95,
@@ -401,6 +529,12 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateReporterInputs.sh": {
+      "commands": [
+        {
+          "line": 95,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 95,
@@ -427,6 +561,16 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateVerifiedFollowerCounts.sh": {
+      "commands": [
+        {
+          "line": 105,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 137,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 105,
@@ -451,6 +595,16 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateVerifiedMuterCounts.sh": {
+      "commands": [
+        {
+          "line": 97,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 129,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 97,
@@ -475,6 +629,16 @@
       ]
     },
     "src/algos/customers/follows-mutes-reports/calculateVerifiedReporterCounts.sh": {
+      "commands": [
+        {
+          "line": 97,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 129,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 97,
@@ -499,6 +663,12 @@
       ]
     },
     "src/algos/customers/personalizedGrapeRank/debugApocStall.sh": {
+      "commands": [
+        {
+          "line": 21,
+          "source": "timeout 30s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$query\" 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 21,
@@ -513,6 +683,28 @@
       ]
     },
     "src/algos/customers/personalizedGrapeRank/recoverApocStall.sh": {
+      "commands": [
+        {
+          "line": 21,
+          "source": "timeout 30s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$query\" 2>&1"
+        },
+        {
+          "line": 30,
+          "source": "timeout 30s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"CALL dbms.listTransactions() YIELD transactionId, currentQuery, elapsedTimeMillis WHERE currentQuery CONTAINS 'apoc.periodic.iterate' AND elapsedTimeMillis > 300000 RETURN transactionId\" --format plain 2>/dev/null"
+        },
+        {
+          "line": 41,
+          "source": "timeout 30s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"CALL dbms.killTransaction('$tx_id')\" 2>&1"
+        },
+        {
+          "line": 107,
+          "source": "timeout 30s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"SHOW INDEXES YIELD name, labelsOrTypes, properties WHERE 'NostrUserWotMetricsCard' IN labelsOrTypes AND 'customer_id' IN properties AND 'observee_pubkey' IN properties RETURN count(*) as indexCount\" --format plain 2>/dev/null"
+        },
+        {
+          "line": 111,
+          "source": "timeout 60s cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"CREATE INDEX NostrUserWotMetricsCard_customer_observee IF NOT EXISTS FOR (n:NostrUserWotMetricsCard) ON (n.customer_id, n.observee_pubkey)\" 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 21,
@@ -571,6 +763,28 @@
       ]
     },
     "src/algos/customers/personalizedPageRank.sh": {
+      "commands": [
+        {
+          "line": 99,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\" > /dev/null 2>&1"
+        },
+        {
+          "line": 129,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\" > /dev/null 2>&1"
+        },
+        {
+          "line": 153,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\" > /dev/null 2>&1"
+        },
+        {
+          "line": 169,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER4\" > /dev/null 2>&1"
+        },
+        {
+          "line": 185,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER5\" > /dev/null 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 99,
@@ -625,6 +839,12 @@
       ]
     },
     "src/algos/exportWhitelist.sh": {
+      "commands": [
+        {
+          "line": 85,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 85,
@@ -639,6 +859,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateFollowerCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -663,6 +893,24 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateFollowerMuterReporterInputs.sh": {
+      "commands": [
+        {
+          "line": 66,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY1\""
+        },
+        {
+          "line": 72,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY2\""
+        },
+        {
+          "line": 78,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY3\""
+        },
+        {
+          "line": 84,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY4\""
+        }
+      ],
       "conf": [
         {
           "line": 66,
@@ -749,6 +997,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateFollowingCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -773,6 +1031,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateMuterCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -797,6 +1065,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateMutingCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -821,6 +1099,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateReporterCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -845,6 +1133,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateReportingCounts.sh": {
+      "commands": [
+        {
+          "line": 27,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 27,
@@ -869,6 +1167,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateVerifiedFollowerCounts.sh": {
+      "commands": [
+        {
+          "line": 33,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 39,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 33,
@@ -893,6 +1201,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateVerifiedMuterCounts.sh": {
+      "commands": [
+        {
+          "line": 31,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 37,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 31,
@@ -917,6 +1235,16 @@
       ]
     },
     "src/algos/follows-mutes-reports/calculateVerifiedReporterCounts.sh": {
+      "commands": [
+        {
+          "line": 31,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        },
+        {
+          "line": 37,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        }
+      ],
       "conf": [
         {
           "line": 31,
@@ -941,6 +1269,24 @@
       ]
     },
     "src/algos/importedGrapeRankEngine/calculatePersonalizedGrapeRank.sh": {
+      "commands": [
+        {
+          "line": 49,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER0\" > $TEMP_DIR/ratees.csv"
+        },
+        {
+          "line": 50,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\" > $TEMP_DIR/follows.csv"
+        },
+        {
+          "line": 51,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\" > $TEMP_DIR/mutes.csv"
+        },
+        {
+          "line": 52,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER3\" > $TEMP_DIR/reports.csv"
+        }
+      ],
       "conf": [
         {
           "line": 49,
@@ -985,6 +1331,32 @@
       ]
     },
     "src/algos/personalizedBlacklist/calculatePersonalizedBlacklist.sh": {
+      "commands": [
+        {
+          "line": 110,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY1\""
+        },
+        {
+          "line": 116,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY2\""
+        },
+        {
+          "line": 122,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY3\""
+        },
+        {
+          "line": 128,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY4\""
+        },
+        {
+          "line": 134,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$CALCULATE_INPUTS_QUERY5\""
+        },
+        {
+          "line": 141,
+          "source": "cypher-shell -u \"$NEO4J_USERNAME\" -p \"$NEO4J_PASSWORD\" --format plain \"$GET_BLACKLISTED_QUERY\""
+        }
+      ],
       "conf": [
         {
           "line": 110,
@@ -1111,6 +1483,12 @@
       ]
     },
     "src/algos/personalizedGrapeRank/ensureRawDataCsv.sh": {
+      "commands": [
+        {
+          "line": 96,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$query\" > \"${target}.partial\""
+        }
+      ],
       "conf": [
         {
           "line": 96,
@@ -1125,6 +1503,12 @@
       ]
     },
     "src/algos/personalizedPageRankForApi.sh": {
+      "commands": [
+        {
+          "line": 50,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER0\""
+        }
+      ],
       "conf": [
         {
           "line": 50,
@@ -1139,6 +1523,20 @@
       ]
     },
     "src/algos/projectFollowsGraphIntoMemory.sh": {
+      "commands": [
+        {
+          "line": 29,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER0\""
+        },
+        {
+          "line": 48,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER2\""
+        },
+        {
+          "line": 63,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 29,
@@ -1173,6 +1571,20 @@
       ]
     },
     "src/algos/reports/calculateReportScores.sh": {
+      "commands": [
+        {
+          "line": 78,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\nMATCH (a:NostrUser)-[r:REPORTS {report_type: '$reportType'}]->(u:NostrUser)\nWITH u, SUM(a.influence) AS influenceTotal, COUNT(r) AS totalReportCount\nSET u.nip56_${safeReportType}_grapeRankScore = influenceTotal, u.nip56_${safeReportType}_reportCount = totalReportCount\nRETURN COUNT(u) AS numReportedUsers\""
+        },
+        {
+          "line": 87,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\nMATCH (a:NostrUser)-[r:REPORTS {report_type: '$reportType'}]->(u:NostrUser)\nWHERE a.influence > 0.1\nWITH u, COUNT(r) AS verifiedReportCount\nSET u.nip56_${safeReportType}_verifiedReportCount = verifiedReportCount\nRETURN COUNT(u) AS numReportedUsers\""
+        },
+        {
+          "line": 179,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$cypherCommand\""
+        }
+      ],
       "conf": [
         {
           "line": 78,
@@ -1207,6 +1619,12 @@
       ]
     },
     "src/algos/reports/updateReportTypes.sh": {
+      "commands": [
+        {
+          "line": 20,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 20,
@@ -1221,6 +1639,12 @@
       ]
     },
     "src/cns/addMetricsCards.sh": {
+      "commands": [
+        {
+          "line": 63,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 63,
@@ -1235,6 +1659,12 @@
       ]
     },
     "src/cns/addSetsOfMetricsCards.sh": {
+      "commands": [
+        {
+          "line": 40,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER1\""
+        }
+      ],
       "conf": [
         {
           "line": 40,
@@ -1249,6 +1679,12 @@
       ]
     },
     "src/cns/prepareNeo4jForCustomerData.sh": {
+      "commands": [
+        {
+          "line": 95,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"\nMERGE (n:NostrUser {pubkey: '$CUSTOMER_PUBKEY'})\nFOREACH (_ IN CASE WHEN NOT n:TapestryNode OR n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN [1] ELSE [] END |\n  SET n:TapestryNode,\n      n.tapestryKey = CASE WHEN n.tapestryKey IS NULL OR n.tapestryKey = '{}' THEN randomUUID() ELSE n.tapestryKey END)\nMERGE (n)-[:WOT_METRICS_CARDS]->(s:Set:SetOfNostrUserWotMetricsCards)\nSET s.observee_pubkey = n.pubkey\nFOREACH (_ IN CASE WHEN NOT s:TapestryNode OR s.tapestryKey IS NULL OR s.tapestryKey = '{}' THEN [1] ELSE [] END |\n  SET s:TapestryNode,\n      s.tapestryKey = CASE WHEN s.tapestryKey IS NULL OR s.tapestryKey = '{}' THEN randomUUID() ELSE s.tapestryKey END)\nRETURN count(s) AS created\n\""
+        }
+      ],
       "conf": [
         {
           "line": 95,
@@ -1263,6 +1699,24 @@
       ]
     },
     "src/manage/concept-graph/batchTransfer.sh": {
+      "commands": [
+        {
+          "line": 37,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand1_conceptGraph\" > /dev/null"
+        },
+        {
+          "line": 38,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand2_conceptGraph\" > /dev/null"
+        },
+        {
+          "line": 56,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$command3\" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1"
+        },
+        {
+          "line": 57,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$command4\" >> ${BRAINSTORM_LOG_DIR}/conceptGraphBatchTransfer.log 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 37,
@@ -1309,6 +1763,12 @@
       ]
     },
     "src/manage/concept-graph/setup.sh": {
+      "commands": [
+        {
+          "line": 158,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_COMMAND\" >> ${BRAINSTORM_LOG_DIR}/conceptGraphSetup.log 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 158,
@@ -1335,6 +1795,12 @@
       ]
     },
     "src/manage/healthMonitor/neo4jCrashPatternDetector.sh": {
+      "commands": [
+        {
+          "line": 639,
+          "source": "cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" \"CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis WHERE elapsedTimeMillis > 300000 RETURN count(*) as longRunning\" 2>/dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 639,
@@ -1347,6 +1813,20 @@
       ]
     },
     "src/manage/healthMonitor/neo4jStabilityMonitor.sh": {
+      "commands": [
+        {
+          "line": 123,
+          "source": "timeout 30 cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" \"SHOW INDEXES\" > /tmp/neo4j_indexes.txt 2>/dev/null"
+        },
+        {
+          "line": 134,
+          "source": "timeout 30 cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" \"SHOW CONSTRAINTS\" > /tmp/neo4j_constraints.txt 2>/dev/null"
+        },
+        {
+          "line": 212,
+          "source": "timeout 10 cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" \"RETURN 1 as test\" 2>/dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 123,
@@ -1375,6 +1855,24 @@
       ]
     },
     "src/manage/monitor/neo4jPerformanceMonitor.sh": {
+      "commands": [
+        {
+          "line": 115,
+          "source": "timeout $timeout bash -c \"\n        start_time=\\$(date +%s.%N)\n        cypher-shell -u neo4j -p \\\"$NEO4J_PASSWORD\\\" 'RETURN 1 as test;' > /dev/null 2>&1\n        end_time=\\$(date +%s.%N)\n        echo \\\"scale=3; \\$end_time - \\$start_time\\\" | bc > '$response_time_file'\n    \""
+        },
+        {
+          "line": 158,
+          "source": "cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" --format plain \"\n        CALL dbms.queryJmx('java.lang:type=Memory') YIELD attributes\n        WITH attributes.HeapMemoryUsage.value.properties as heap\n        RETURN \n            heap.used as heapUsed,\n            heap.max as heapMax,\n            heap.committed as heapCommitted;\n    \" 2>/dev/null > \"$metrics_file\""
+        },
+        {
+          "line": 190,
+          "source": "cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" --format plain \"\n        CALL dbms.listQueries() YIELD query, elapsedTimeMillis, status\n        WHERE elapsedTimeMillis > 5000\n        RETURN count(*) as longRunningQueries, avg(elapsedTimeMillis) as avgElapsedTime;\n    \" 2>/dev/null > \"$query_file\""
+        },
+        {
+          "line": 216,
+          "source": "cypher-shell -u neo4j -p \"$NEO4J_PASSWORD\" --format plain \"\n        CALL dbms.listTransactions() YIELD transactionId, elapsedTimeMillis, status\n        RETURN count(*) as activeTransactions, \n               sum(CASE WHEN elapsedTimeMillis > 30000 THEN 1 ELSE 0 END) as longTransactions;\n    \" 2>/dev/null > \"$tx_file\""
+        }
+      ],
       "conf": [
         {
           "line": 115,
@@ -1457,6 +1955,12 @@
       ]
     },
     "src/manage/nostrUsers/processNpubsOneBlock.sh": {
+      "commands": [
+        {
+          "line": 112,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n    \"MATCH (u:NostrUser) WHERE u.npub IS NOT NULL AND u.pubkey IS NOT NULL AND u.hops < 100 RETURN count(u) as total\" \\\n    --format plain 2>/dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 112,
@@ -1473,6 +1977,16 @@
       ]
     },
     "src/manage/nostrUsers/processNpubsUpToMaxNumBlocks.sh": {
+      "commands": [
+        {
+          "line": 50,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n        \"$count_query\" 2>/dev/null"
+        },
+        {
+          "line": 65,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \\\n        \"$count_query\" 2>/dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 50,
@@ -1497,6 +2011,12 @@
       ]
     },
     "src/manage/nostrUsers/queryMissingNpubs.sh": {
+      "commands": [
+        {
+          "line": 79,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_QUERY\" 2>&1"
+        }
+      ],
       "conf": [
         {
           "line": 79,
@@ -1511,6 +2031,16 @@
       ]
     },
     "src/manage/nostrUsers/updateNpubsInNeo4j.sh": {
+      "commands": [
+        {
+          "line": 153,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_QUERY\" 2>&1"
+        },
+        {
+          "line": 217,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$VERIFICATION_QUERY\" 2>/dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 153,
@@ -1535,6 +2065,12 @@
       ]
     },
     "src/pipeline/batch/processNostrEvents.sh": {
+      "commands": [
+        {
+          "line": 86,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -f /var/lib/neo4j/import/${RELATIONSHIP_TYPE}CypherCommand.cypher"
+        }
+      ],
       "conf": [
         {
           "line": 86,
@@ -1550,6 +2086,32 @@
       ]
     },
     "src/pipeline/batch/transfer.sh": {
+      "commands": [
+        {
+          "line": 30,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand1_follows\" > /dev/null"
+        },
+        {
+          "line": 33,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand2_follows\" > /dev/null"
+        },
+        {
+          "line": 49,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand1_mutes\" > /dev/null"
+        },
+        {
+          "line": 52,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 68,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand1_reports\" > /dev/null"
+        },
+        {
+          "line": 71,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$SCRIPT_DIR/apocCypherCommand2_reports\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 30,
@@ -1620,6 +2182,44 @@
       ]
     },
     "src/pipeline/reconciliation/reconcileAll.sh": {
+      "commands": [
+        {
+          "line": 79,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" --format plain \\\n        \"MATCH ()-[r:${rel}]->() RETURN count(r) AS c;\" 2>/dev/null"
+        },
+        {
+          "line": 117,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 119,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 121,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 137,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 139,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports\" > /dev/null"
+        },
+        {
+          "line": 189,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 191,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 193,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 79,
@@ -1724,6 +2324,40 @@
       ]
     },
     "src/pipeline/reconciliation/reconcileAuthor.sh": {
+      "commands": [
+        {
+          "line": 109,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 111,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 113,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 127,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 129,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports\" > /dev/null"
+        },
+        {
+          "line": 143,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 145,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 147,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 109,
@@ -1816,6 +2450,48 @@
       ]
     },
     "src/pipeline/reconciliation/reconcileNetwork.sh": {
+      "commands": [
+        {
+          "line": 105,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" --format plain \\\n        \"MATCH ()-[r:${rel}]->() RETURN count(r) AS c;\" 2>/dev/null"
+        },
+        {
+          "line": 138,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" --format plain \\\n  \"MATCH (u:NostrUser) WHERE ${PRED} RETURN u.pubkey AS pubkey;\" 2>/dev/null"
+        },
+        {
+          "line": 174,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 176,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 178,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 194,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 196,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports\" > /dev/null"
+        },
+        {
+          "line": 212,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 214,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 216,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 105,
@@ -1932,6 +2608,44 @@
       ]
     },
     "src/pipeline/reconciliation/reconcileRecent.sh": {
+      "commands": [
+        {
+          "line": 97,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" --format plain \\\n        \"MATCH ()-[r:${rel}]->() RETURN count(r) AS c;\" 2>/dev/null"
+        },
+        {
+          "line": 183,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 185,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 187,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 205,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 207,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports\" > /dev/null"
+        },
+        {
+          "line": 225,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 227,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 229,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 97,
@@ -2036,6 +2750,44 @@
       ]
     },
     "src/pipeline/reconciliation/reconciliation.sh": {
+      "commands": [
+        {
+          "line": 159,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" --format plain \\\n        \"MATCH ()-[r:${rel}]->() RETURN count(r) AS c;\" 2>/dev/null"
+        },
+        {
+          "line": 280,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 282,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_mutesToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 284,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_mutes\" > /dev/null"
+        },
+        {
+          "line": 310,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_reportsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 312,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_reports\" > /dev/null"
+        },
+        {
+          "line": 338,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToAddToNeo4j\" > /dev/null"
+        },
+        {
+          "line": 340,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand1_followsToDeleteFromNeo4j\" > /dev/null"
+        },
+        {
+          "line": 342,
+          "source": "cypher-shell -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" -a \"$NEO4J_URI\" -f \"$BASE_DIR/apocCypherCommands/apocCypherCommand2_follows\" > /dev/null"
+        }
+      ],
       "conf": [
         {
           "line": 159,
@@ -2140,6 +2892,12 @@
       ]
     },
     "src/pipeline/stream/content/updateNeo4jForOneContentEvent.sh": {
+      "commands": [
+        {
+          "line": 35,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_UPDATE_META\""
+        }
+      ],
       "conf": [
         {
           "line": 35,
@@ -2154,6 +2912,16 @@
       ]
     },
     "src/pipeline/stream/wot/updateNostrRelationships.sh": {
+      "commands": [
+        {
+          "line": 54,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" \"$CYPHER_GET_CURRENT\" --format plain > \"$current_relationships_file\""
+        },
+        {
+          "line": 149,
+          "source": "cypher-shell -a \"$NEO4J_URI\" -u \"$NEO4J_USER\" -p \"$NEO4J_PASSWORD\" < \"$cypher_script\""
+        }
+      ],
       "conf": [
         {
           "line": 54,

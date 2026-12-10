@@ -45,6 +45,13 @@ tree with `git ls-files` and `fs`. It runs no script.
       `src/cns/addMetricsCards.sh`, `src/manage/healthMonitor/neo4jCrashPatternDetector.sh`,
       `src/pipeline/stream/wot/updateNostrRelationships.sh`.
 
+## Known limits
+
+- **A copy restored under a new name passes this suite.** The suite looks for the 13 paths and names, so a copy put
+  back as, say, `src/cns/addMetricsCards_old.sh` is not one of them. Story 16's suite catches it: the file runs
+  `cypher-shell` and is not one of that story's 54 scripts, and if it passes a password on the command line its sweep
+  fails too. Neither suite covers the other's ground, so dropping one does not leave its cases to the other.
+
 ## Test infrastructure
 
 - **Stack-free.** No Neo4j, no strfry, no network.
