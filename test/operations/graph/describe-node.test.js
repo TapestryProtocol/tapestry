@@ -440,7 +440,8 @@ test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is 
   assert(codesOf(h).includes('unreadable-json') && h.partOf.some((p) => p.concept === ctx.c.bot && p.as === 'conceptHeader'), `bot's header: described, unreadable-json; got ${show(h.problems)}`);
   const e = answer(a.req('element'), 'Odd One');
   assert(e.concepts.some((c) => c.tapestryKey === ctx.c.bot) && show(codesOf(e)) === show([]), `Odd One, under a header whose JSON can't be read: described with its concepts, nothing wrong with it; got ${show(e.concepts)} ${show(e.problems)}`);
-  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s folder');
+  const stray = S.strayStores(path.dirname(file));
+  assert(stray.length === 0, `describe-node opened a store other than the one the run was given (${path.join(path.dirname(file), 'lmdb')}): ${stray.join(', ')}`);
 });
 
 // ── AC4: caps ──
@@ -521,12 +522,13 @@ test('DN12 [AC5, Decision 3]: a key no node has and a change entry\'s are unknow
 
 // ── AC6: a read ──
 test('DN13 [AC6, Decision 9]: it changes nothing, records nothing and signs nothing', async () => {
-  const { a, before, after } = await mainRun();
+  const { a, before, after, file } = await mainRun();
   await main('odd');
   assert(graphOf(after) === graphOf(before), 'the graph is as it was: every node\'s labels and properties, every link');
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry is recorded; before ${entriesIn(before).length}, after ${entriesIn(after).length}`);
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signs, publishes or reads a key; the spy saw ${show(a.spy)}`);
-  assert(!fs.existsSync(path.join(require('os').homedir(), '.tapestry', 'lmdb')), 'no store is opened outside the run\'s own folder');
+  const stray = S.strayStores(path.dirname(file));
+  assert(stray.length === 0, `describe-node opened a store other than the one the run was given (${path.join(path.dirname(file), 'lmdb')}): ${stray.join(', ')}`);
 });
 
 test('DN14 [AC6, Decision 9]: the command answers what the route answers', async () => {

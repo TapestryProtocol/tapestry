@@ -3,8 +3,12 @@
 **Id:** 2026-12-09-describe-node-home-lmdb-absence-check
 **Type:** meta
 **Opened:** 2026-12-09 (story test-suite-hermeticity #5's scoped gate)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-09. Fixed in story `test-suite-hermeticity` #6 (ADR `test-suite-hermeticity/0004`).
+- **The cause was wider than this row says.** Each run of describe-node is a child process that `childEnv(dir)` starts with `HOME` set to the run's own folder. So the check, which read the home folder of the suite's own process, looked where no run could reach. It failed on a machine that already held a store there. On CI it passed whatever the run did: a probe that made every run open a store in its own home folder left the suite at 18 of 18.
+- **Neither fix shape below would have done.** Comparing the home folder before and after still looks where no run reaches. Pointing `HOME` at a folder of the suite's own changes nothing for the children, which have their own.
+- **The fix:** `strayStores(dir)` in `test/helpers/graphOpsSuite.js` lists every LMDB store under a run's folder but `<dir>/lmdb`. DN13 and DN18 now require it to be empty for the run each makes, and the suite no longer reads its own process's home folder.
+- **The guard:** `test/operations/graph/describe-node-store-check.test.js`. The end-to-end runs are in the story's Evidence. With a store already in the home folder, the suite passes 18 of 18 and the store is unchanged. With every run opening a store in its own home folder, DN13 and DN18 fail and name it.
 
 `test/operations/graph/describe-node.test.js` DN13 (`:529`) and DN18 (`:443`) end with this assertion:
 

@@ -66,6 +66,11 @@ None in the concept graph: this is test infrastructure. The operation under test
 
 - None that block. Whether the check also guards the developer's real home folder, and how, is the Architect's call, within AC1.
 
+## Deviations
+
+- **The real store moved from SC1 to SC2,** at Test Design. The test plan's "Deviations from the ADR" says why.
+- **DN13 and DN18 each call `S.strayStores` in their own bodies,** with the same two lines, rather than through a helper local to the suite. SC3 looks for the call in each body, and a local wrapper named, say, `noStrayStores(` wouldn't match it.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
