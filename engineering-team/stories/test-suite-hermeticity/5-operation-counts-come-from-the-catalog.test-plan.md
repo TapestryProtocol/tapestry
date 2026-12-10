@@ -73,7 +73,7 @@ CC4 reads source text a line at a time. It guards how tests are written. CC1, wh
   - a variable assigned rather than declared;
   - a loop variable bound on its own line;
   - a filtered length (`R.rows.filter(…).length === 30`);
-  - a parser call split across lines.
+  - a parser call split across lines, or holding a comma inside an assert call (`assert.strictEqual(OC.atAGlance(c, true).total, 71)`).
 - **It could flag a line that is no pin**, in a file that uses the parser:
   - a name bound in one test is bound in every test of the file, so a graph fake's `rows.length === 0` elsewhere would be flagged;
   - a line that names a bound variable and compares an unrelated `.total`;
