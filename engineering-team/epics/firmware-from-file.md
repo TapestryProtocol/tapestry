@@ -27,7 +27,11 @@ Firmware in the repo means a firmware change ships only with new code. The team 
     - `firmwareElements()` in `src/operations/catalog/graph/_elements.js:436` builds each firmware element's address as `39999:<TA>:<childDTag(name, 39998:<TA>:<slug>)>`, under the instance's own key.
     - `firmwareElementOf` (`:465`) and the firmware pass in `_memberships.js` (`:237`, `:531`) rely on it.
     - An exported element's d-tag ends in a hash computed under the exporting key, so after the key swap imported firmware elements won't match. The import must recompute each element's d-tag under the local key, and its address and every reference to it with it.
-- **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This needs the installed check to read the graph (Loom A10.47, David's).
+- **A fresh clone installs from the file:** the instance reports firmware installed and its firmware concepts resolve. This story makes the readiness check read the graph itself. David has stepped off Loom A10.47, which held this, and the work moved here (aburra16 on PR #270, 2026-12-10).
+    - **What counts today:** `readInstallState` (`src/api/firmware/index.js`), `GET /api/ready`, `GET /api/firmware/install-status` and the Firmware Explorer count only firmware headers labelled `NostrEvent`. An instance whose firmware came from an import has none.
+    - **Why it breaks:** the launcher (`deploy/launcher/backends/compose.js`) never calls it ready, and `tools/firmware-on-boot.sh` would run the normal install over it.
+    - **The fix:** count the node at each firmware address whatever its label, reusing `firmwareHeadersIn` (`src/operations/catalog/graph/_concepts.js`), as `lifecycle status` already does. Narrow the check to the twelve concepts in `FIRMWARE_SLUGS`, so it doesn't depend on which firmware version is loaded.
+    - **Optional:** the import could write the `installed-firmware` record node (`seeded()` in `src/operations/catalog/lifecycle/_seed.js`), so status names the version. Without it, status reports firmware installed with no version.
 - **Import from a URL,** such as an S3 object.
 
 ## Key facts / guardrails
