@@ -320,7 +320,7 @@ function start(deps) {
   const heartbeatTimer = timers.setInterval(() => writeStatus(), HEARTBEAT_MS);
   const recordTimer = timers.setInterval(() => { if (recordDirty) flushRecord(); }, RECORD_FLUSH_MS);
 
-  /** Off (Decision 1): close the subscription, write the record and the status, and end with 0. */
+  /** Off (Decision 1): close the subscription, write the record if it changed and the status, and end with 0. */
   function finish() {
     if (stopped) return;
     stopped = true;
@@ -328,7 +328,7 @@ function start(deps) {
     if (sweepTimer) { timers.clearTimeout(sweepTimer); sweepTimer = null; }
     closeSubscription();
     nextDueMs = null;
-    flushRecord();
+    if (recordDirty) flushRecord(); // only when a line or a problem changed since the last write (Amendment 3.1)
     writeStatus();
     log('the switch is off: stopped');
     resolveDone(0);
