@@ -23,15 +23,20 @@
  *   IF5a the graph's alias or category wins over the kernel's, reported differs-from-kernel
  *   IF5b a firmware element whose alias can't be written, whose JSON doesn't parse, or whose LMDB entry is gone: left
  *        out, the kernel's answers, unreadable-type
- *   IF5c two firmware elements with one slug: the lower address is used, duplicate-type
+ *   IF5c two firmware elements with one slug: the lower address is used, duplicate-type; with no list, the one that says
+ *        what the kernel says, even at a higher address
  *   IF5d an alias of 65 characters is left out; one of 64 is used
+ *   IF5e with no list, an element another key signed is never firmware's, its address below the assistant's or above
+ *   IF5f a slug that isn't a plain name; a missing category; an alias a nostr type shares; a nostr alias unlike its slug
  *   IF10 installed() from seed-firmware's list: version, at, the nodes less the references, the relationships
+ *   IF10a conceptAddress answers a header outside the kernel the list names, null without the list
  *   IF11 not a list: no node, no mark, no installedFirmware section (no report); a mark and JSON that doesn't parse
  *        (unreadable-list)
  *   IF12 the list's JSON offloaded to the LMDB is read through it; its entry missing is IF11's last case
  *   IF12a the reader answers a list exactly when _seed.js's seeded does, with the same version, over every state above
  *        and the state seed-firmware leaves after it installs firmware/active on an empty graph
  *   IF13 freshness: five seconds, invalidate(), one load for two calls, no statement from a getter, a failed load
+ *   IF13b now as a function, exactly 5,000 ms, a clock set back, a load after a failed one, invalidate() during a load
  *   IF14 the reader, required and run in a child with an empty firmware folder, loads neither the files module nor
  *        anything under src/firmware/, and its source names neither
  *   IH1  the helper leaves sixteen headers, sixteen supersets, fourteen elements and, with list, the installed graph;

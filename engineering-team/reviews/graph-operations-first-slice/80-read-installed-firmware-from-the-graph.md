@@ -209,3 +209,51 @@ The rest is sound. The reader requires nothing of the firmware's files, its mark
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done` and its criteria ticked. Left to the developer after the fixes; this review changed no file but itself.
+
+## Review round 1
+
+The developer's answer to each finding, in three commits: the failing tests, the code fixes and the documents.
+
+**The verdict above, CHANGES_REQUESTED, stands until the next round's review.**
+
+(`scripts/lib/review-verdict.awk` reads the last verdict word on a heading or bold line, and this file's "On PASS" heading read as PASS.)
+
+1. **Done.** F1 returns `e.pubkey AS author`. With no list, or a list that can't be read, an element is firmware's when the assistant signed it and the kernel holds its slug. ADR Decision 3, its Options line and AC3 say so. Tests: IF5e (no list; a `CLASS_THREAD_TERMINATION` element with alias `EVIL` by another key, its address once below the assistant's and once above; `HAS_ELEMENT` answers and `problems()` is empty) and IR7 (the reviewer's probe: a letter from a key whose pubkey sorts below the assistant's is imported and joined to the concept, then a second child imports an element letter and its `z` claim is recorded as `HAS_ELEMENT`, with nothing written as `EVIL`). The helper's `extra` takes an `author`.
+2. **Done, all text.** ADR Context 4, Decision 9, Consequences ("Yes, one"; the files module answers eleven types and the reader fourteen) and Out of scope ("apart from the report above"); the story's Background and AC6; the test plan's IR3 (names `REFERENCES` with `HAS_TAG` and `AUTHORS`, and says it was reported before this story) and the note that IR1, IR3 and IR4 compare two runs of this code with different folders.
+3. **Done.** With no list, of several elements for one kernel slug, one whose alias and category are the kernel's is used, and `duplicate-type` still names them all. Decision 5 says so. Test: IF5c's second case, the differing `WROTE` element at the lower address `a-authors`.
+4. **Done.** Each child with the folder empty also runs `graph create-concept`, and the test requires its 500 to name the manifest (IR1, IR4, IR5, IR7).
+5. **Done.** The load's `try`/`finally` stays and IF13b holds the load after a failed one. An `ensure` that waited on a load during which `invalidate()` was called loads again. A `now` earlier than the snapshot's load is stale. IF13b also gives `now` as a function and loads at exactly 5,000 ms (still fresh, as "older than" in Decision 6 says). Decision 6 accepts that the getters read the process's newest snapshot.
+6. **Accepted, text and test.** ADR Decisions 4 and 9 and AC6 say "after its input checks, before its first read of the graph and before any firmware answer is used". IR6 requires the call before `refOf(` in export and before `_relay').open(` in import.
+7. **Accepted, text.** The test plan's account of the reader's suite is the suite's header: one child process a test.
+8. **Accepted, text and test.** The test plan's helper section and ADR Decision 10 list the options (`types`, `change`, `extra` with `d` and `author`, `inSet`, `list` with `references`, `relationships` and `nodes`, `offload`). `extra[].json` is gone. IF10 reads the list's JSON from the state and requires the reference in `graph.nodes`.
+9. **Done.** One `addressOf(ta, slug)` beside the table, used by `conceptAddress` and the load. Decision 1's table gains `MAX_AGE_MS`, `KERNEL`'s three keys and `now` as a number or a function; Decision 2 names `KERNEL.headerKind` and `addressOf`.
+10. **Accepted, text.** The path stays unbounded; Decision 3 says why. F1 and F2 take `HAS_TAG`'s name from the kernel table. `PROFILE` was not run, since no stack was started; the ADR's "Not checked" list says so.
+11. **Done.** IF12a gains an offloaded list whose LMDB entry is the JSON's text. IF11's last case also changes the assistant's `CLASS_THREAD_TERMINATION` alias and requires it used.
+12. **Done.** IF10a: a list naming `39998:<TA>:dog-breed` answers that address, null for `cat`, and null with no list. The snapshot keeps the list's nodes in a `Set`.
+13. **Done.** IF5 requires each type's `word.slug` and `relationshipType.name`. Decision 1 says a kernel entry has only `relationshipType`, with no `word`.
+14. **Done.** The ADR's cost line gives 409,030 characters (460 nodes, 936 relationships). IF5f holds one listed element each for a slug that fails the pattern, a missing category, an alias a `nostr` type shares, and a `nostr` type whose alias differs from its slug (`nostrTypes()` is exported for it). FL3 adds the second pattern: a file under `src/` that names `TAPESTRY_FIRMWARE_DIR` or a path to `firmware/active` or `firmware/versions` is the files module or on the list. The story stays In progress.
+
+**Mutations rerun.** The 18 that survived, against the new tests, one at a time, each file put back and `git status` checked: 14 killed, 4 survived.
+
+| Id | Result | First test to fail |
+|---|---|---|
+| H6 | killed | IR4 |
+| T1 | killed | IR1 |
+| R2 | killed | IF13b |
+| R39 | killed | IF13b |
+| R45 | killed | IF13b |
+| H3 | killed | IF10 |
+| R19 | killed | IF12a |
+| R42 | killed | IF11 |
+| R34 | killed | IF10a |
+| R43 | killed | IF5 |
+| R8 | killed | IF5f |
+| R46 | killed | IF5f |
+| I2 | killed | IF5f |
+| E2 | killed | IF5f |
+| R15 | survived | |
+| R16 | survived | |
+| R30 | survived | |
+| I4 | survived | |
+
+The four survivors are those of "Left" item 2, which change nothing a caller sees.
