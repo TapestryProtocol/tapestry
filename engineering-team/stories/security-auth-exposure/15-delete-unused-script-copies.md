@@ -42,15 +42,16 @@ For each file, every git-tracked file that is not Markdown was searched for the 
 path (2026-12-10, on `staging`). That covers the JavaScript that starts scripts (`exec`, `execSync`, `spawn`), the
 task registry (`src/manage/taskQueue/taskRegistry.json`), the unit files under `systemd/`, `docker/supervisord.conf`,
 the Dockerfile, the entrypoint, and every other shell script. The repository holds no crontab file. No script is
-started by a loop over a directory's `*.sh` files; the one `find … -name "*.sh"` in the tree
-(`setup/configure-sudo-privileges.sh`) only sets the execute bit.
+started by a loop over a directory's `*.sh` files. Three places take in `*.sh` files by pattern, and each only sets
+the execute bit: a `find … -name "*.sh"` in `setup/configure-sudo-privileges.sh`, another at `Dockerfile:120`, and the
+`chmod +x` globs at `setup/install-pipeline.sh:18,29,35,59`.
 
 What the search found:
 
 - **Ten files: no mention outside Markdown.** The nine named `_backup_`, `-backup`, `-deprecated` or `_broken`, and
   `initializeRawDataCsv.sh`.
 - **`initializeRawDataCsv.sh`.** The review of `community-reference` story 12 called it orphan dead code and
-  recommended deleting it. `ensureRawDataCsv.sh` does its job and is sourced by four scripts.
+  recommended deleting it. `ensureRawDataCsv.sh` does its job and is sourced by five scripts.
 - **The three `src/algos/customers/calculateVerified…Counts.sh`.** Their names are shared with live scripts, so the
   search was by path. The task registry and `src/algos/customers/follows-mutes-reports/processFollowsMutesReports.sh`
   start only the versions under `customers/follows-mutes-reports/`. The owner-side
@@ -58,8 +59,8 @@ What the search found:
   `src/algos/follows-mutes-reports/`. Nothing names the path `src/algos/customers/calculateVerified…`.
 - **One near miss.** `src/api/algos/verifiedFollowers/commands/generate.js` starts
   `src/algos/calculateVerifiedFollowerCounts.sh`, a path that does not exist today. It is no caller of the deleted
-  files, and this story does not change it. It is queued in `stories/_intake.md` as a broken command when this
-  story reaches review.
+  files, and this story does not change it. It is queued in `engineering-team/stories/_intake.md` as a broken
+  command.
 - **One test knows the copies by a pattern.** `test/operations/lifecycle/tapestry-key-paths.test.js`
   skips files whose names match a "copy" pattern. With the files gone the pattern matches fewer files and the test
   passes as before.
@@ -106,7 +107,7 @@ script that handles my Neo4j password is one the instance uses and one that gets
   `../src/algos/personalizedGrapeRank/personalizedGrapeRank.sh` and
   `../src/concept-graph/deprecated-parameters/defaults.json`, neither of which exists on the base. They are not among
   the 13, so this story leaves them as they are. The suite allows each by its path and fails if one is repaired or
-  removed. Repairing them is queued in `stories/_intake.md` when this story reaches review.
+  removed. Repairing them is queued in `engineering-team/stories/_intake.md`.
 
 ## Test evidence
 
@@ -145,7 +146,7 @@ None. No concept, event kind, tag or firmware file is read or written differentl
   `src/algos/customers/processAllActiveCustomers_copy.sh`, `src/algos/customers/processAllActiveCustomers_deprecated.sh`,
   `setup/brainstorm-node-wrapper_backup-works.sh`, `setup/setup-nginx-deprecated.sh`, and the `.bak` and `.backup`
   copies of `createReconciliationQueue.js`. None of the shell copies starts `cypher-shell`, so none puts a password
-  on a command line. Deleting them is tidying, queued in `stories/_intake.md` when this story reaches review. The two `createReconciliationQueue.js`
+  on a command line. Deleting them is tidying, queued in `engineering-team/stories/_intake.md`. The two `createReconciliationQueue.js`
   copies do hold `-p` lines; they are not code that Node or bash can be asked to run by name, story 13's scan skips
   them by extension, and they are queued with the rest.
 - **The seven kept scripts** above.

@@ -98,6 +98,21 @@ The story, the test plan, the test and the commit message hold no person's name,
 - The whole registry (AC-5).
 - A running instance. Nothing here needs one: the story deletes files that no code starts.
 
+## Fixes
+
+Made on 2026-12-10. The suite still reports 7 passed, 0 failed; the findings were all documents.
+
+The documents are in the commit that holds this file. The test-plan note for finding 3 went in with story 16's test commit, `5aa58c451`.
+
+Rerun with the reviewer's mutation driver on a copy of the fixed branch: the 14 mutations give the same result, 12 killed and D04 and D12 surviving, now written down as known limits. D02 is still killed by story 16's suite.
+
+| Finding | Change | Commit | Test |
+|---|---|---|---|
+| 1 | The story names the three places that take in `*.sh` by pattern: `setup/configure-sudo-privileges.sh`, `Dockerfile:120` and `setup/install-pipeline.sh:18,29,35,59`. It also says five scripts source `ensureRawDataCsv.sh`. | this commit | none |
+| 2 | The test plan's "Known limits" lists a deleted copy started by `"$SCRIPT_DIR/<name>"` from inside `src/algos/customers/` (D04) and a name built from parts (D12). | this commit | none |
+| 3 | The test plan's "Known limits" says a copy restored under a new name is caught by story 16's suite only. | `5aa58c451` | none |
+| 4 | `engineering-team/stories/_intake.md` gains entries for `generate.js` starting a missing script, the two broken links in `docs/PREFERENCES_AUDIT.md`, and the other backup copies. The story's references point at that file. | this commit | none |
+
 ## Live check
 
 Appended by the coordinating session.

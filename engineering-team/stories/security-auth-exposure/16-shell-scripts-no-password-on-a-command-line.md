@@ -109,7 +109,7 @@ ADR 0009 records the choices: an export in each script over a shared file or a w
   (`calculateFollowerInputs.sh`, `calculateMuterInputs.sh` and `calculateReporterInputs.sh` under
   `src/algos/customers/follows-mutes-reports/`). Their export is `export NEO4J_USERNAME="$NEO4J_USER"`, placed
   after that assignment, so `cypher-shell` gets the user it got before.
-- `src/algos/personalizedGrapeRank/ensureRawDataCsv.sh` is sourced by four other scripts. Its export runs in the
+- `src/algos/personalizedGrapeRank/ensureRawDataCsv.sh` is sourced by five other scripts. Its export runs in the
   shell that sources it, which is where its functions run `cypher-shell`.
 - **The performance monitor's `bash -c` line** becomes `cypher-shell 'RETURN 1 as test;'` inside the same text.
   The exported names reach it through `timeout` and `bash`, and the text of the command holds no password.
@@ -175,13 +175,17 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
       environment's password equals the value `-p` carried, the arguments hold neither value nor either flag, and
       the remaining arguments equal the arguments before the change with `-u`, `-p` and their values taken out.
       The password in these runs is a marker made for the run, so it can't be mistaken for the user `neo4j`.
+      Each `cypher-shell` command's source, redirections included, equals the command written on the base with
+      `-u`, `-p` and their values taken out; in the setup script `sudo` is also gone and each fallback has
+      `NEO4J_PASSWORD=neo4j` in front.
 - [x] **AC-4 The setup script.** No line of `setup/neo4jConstraintsAndIndexes.sh` runs `cypher-shell` through
       `sudo`. Its three fallback lines give the stand-in `NEO4J_PASSWORD=neo4j` in its environment and nothing of
       it in its arguments, while the three first-attempt lines give the stored password. The `CYPHER_COMMAND="…"`
       block is the same text as on the base.
 - [x] **AC-5 The reconcile scripts.** No line of the five scripts holds `--neo4jPassword`. Each of the four Node
       programs, started with `NEO4J_PASSWORD` set and no `--neo4jPassword`, signs in with that value; started with
-      the flag, it signs in with the flag's value; and `--help` prints neither.
+      the flag, it signs in with the flag's value; nothing either run prints before it signs in holds the password;
+      and `--help` prints neither.
 - [x] **AC-6 The pattern can't come back.** The sweep reads every git-tracked `.sh` file, joins lines that end in
       `\`, leaves out comments, and fails on each of these:
       1. a `cypher-shell` line with `-u`, `--username`, `-p` or `--password` (AC-1);
@@ -189,12 +193,21 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
          `token`) followed, after a space or `=`, by an expansion of a variable whose name holds `PASS`, `PW`,
          `SECRET`, `NSEC`, `PRIVKEY` or `TOKEN`;
       3. for any program, such a variable expanded inside a `user:password` pair (`…:$VAR` in an argument or a URL);
-      4. such a variable expanded, unescaped, inside the double-quoted program text given to `node -e`, `bash -c`,
-         `sh -c` or `python3 -c`, over as many lines as the text runs;
+      4. such a variable expanded, unescaped, inside the double-quoted program text given to `node -e` or `-p`,
+         `bash`, `sh`, `zsh`, `dash` or `ksh` with `-c` (alone or joined to other options, as in `-lc`), `su -c`,
+         `runuser -c`, `python`, `python2` or `python3 -c`, `perl -e`, `ruby -e`, or `eval`, over as many lines as
+         the text runs;
       5. `set-initial-password` followed by an expansion;
       6. a script that runs `cypher-shell` with no `export` of `NEO4J_USERNAME` and of `NEO4J_PASSWORD` before its
          first such line (AC-2), unless the line starts the program through `docker exec` with `-e NEO4J_USERNAME`
-         and `-e NEO4J_PASSWORD`.
+         and `-e NEO4J_PASSWORD`, the second with no value. A command runs `cypher-shell` when its program, after
+         any leading assignments and the wrappers `sudo`, `env`, `timeout`, `nice`, `nohup`, `exec` and
+         `command`, is `cypher-shell` by name or by a path that ends in `/cypher-shell`;
+      7. for any program, an argument of the form `NAME=value` whose value holds an unescaped expansion, where
+         `NAME` or the expanded variable is secret-named (`env NEO4J_PASSWORD="$X" …`, `sudo NEO4J_PASSWORD=… …`,
+         `docker run -e NEO4J_PASSWORD="$X"`, `docker run -e NEO4J_AUTH="neo4j/$NEO4J_PASSWORD"`). Assignments in
+         front of a command and the arguments of `export`, `local`, `declare`, `typeset` and `readonly` are not
+         arguments of a program and pass.
       The lines under Out of scope are allowed by their text, each with its reason beside it in the suite. Control
       cases show each rule catching the spelling the old code used and passing a comment.
 - [x] **AC-7 Every script still parses.** `bash -n` exits 0 for every git-tracked `.sh` file. On the base one file
@@ -205,8 +218,8 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
       `test/operations/run-from-checkout.test.js`, `test/verified-muters-read-api.test.js` and
       `test/verified-reporters-membership-data.test.js` pass as on the base, and so does the whole registry, read
       with `npm run gate:status`.
-- [ ] **AC-9 Seen on a running instance.** In a throwaway container of the existing image
-      `kernel-spare-tapestry:34cb704c6`, with this branch's `src/` mounted over
+- [ ] **AC-9 Seen on a running instance.** In a throwaway container of an existing image built from `staging`,
+      with this branch's `src/` mounted over
       `/usr/local/lib/node_modules/brainstorm/src` and the container's own Neo4j up with scratch credentials:
       1. one changed script that runs a query lasting more than a second is run to its end and exits as it does on
          the unchanged image (the builder names the script; `src/algos/calculateHops.sh` is a candidate);
@@ -227,9 +240,10 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
 
 ## Test evidence
 
-- `node test/no-password-on-a-shell-command-line.test.js`: 12 passed, 74 failed before the change (story 15 not yet
-  in); 86 passed, 0 failed after (2026-12-10). The plan's "How the written suite differs" says how AC-3 reaches each
-  script's lines: every one of the 165 is run.
+- `node test/no-password-on-a-shell-command-line.test.js`: 12 passed, 76 failed on the base (story 15 not yet in);
+  88 passed, 0 failed after (2026-12-10). The plan's "How AC-3 reaches each script's lines" says how the suite
+  reaches them: every one of the 165 is run. The suite as first written had 86 tests; the review added the source
+  comparison and rule 7, and widened rules 4 and 6.
 - AC-8: the eight named suites pass after the change: `tapestry-key-paths` 20, `reconciliation-rearchitecture` 15,
   `reconciliation-incremental-mode` 16, `graperank-shared-csv-race` 13, `tagging-edges-wiring` 87,
   `run-from-checkout` 67, `verified-muters-read-api` 18, `verified-reporters-membership-data` 12, all with 0
@@ -246,7 +260,7 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
   first two attempts (the schema commands, then `SHOW CONSTRAINTS`) are plain commands, so a failure ends the script
   before the line that would try the default password. Only the `SHOW INDEXES` pair, joined with `||`, reaches its
   fallback. This story keeps each line doing what it does today and repairs nothing. Queued in
-  `stories/_intake.md` when this story reaches review.
+  `engineering-team/stories/_intake.md`.
 - **The 18 lines with no `-a`** reach Neo4j through the conf's exported `NEO4J_URI`, or `cypher-shell`'s default
   address when the conf sets none. That is unchanged.
 - **The performance monitor sources `/etc/brainstorm/brainstorm.conf`**, a path the installer does not write, then a
@@ -254,30 +268,42 @@ git-tracked `.sh` file. Its rules are under AC-6 and its limits under "The sweep
 - **`NEO4J_USERNAME` is now in the environment of everything a script starts.** `NEO4J_PASSWORD` already was, from
   the conf. The only code in the tree that reads `NEO4J_USERNAME` is `src/lib/cypher-shell.js`, which sets it for
   its own child.
-- **A script run with no password at all.** Before, `-p ""` made `cypher-shell` try an empty password and fail.
-  Now `cypher-shell` finds no password in its environment. Off a terminal it fails as before. On a terminal it may
-  ask for one. Open question 1.
+
+## Where the code differs
+
+- **A script run by hand on a terminal with no password set.** Before, `-p ""` made `cypher-shell` try an empty
+  password and fail at once. Now `cypher-shell` finds no password in its environment and asks for one. With no
+  terminal, as under the task runner, it fails to sign in as before. This was seen in the live check (open question
+  1).
 
 ## The sweep's known limits
 
-The sweep reads each file as lines of text. It joins a line that ends in `\` to the next, drops whole-line comments,
-and drops a trailing comment that starts with whitespace and `#` outside quotes. It reads the text of a here-document
-as code. It runs no script. Rule 6 reads position in the file and does not follow `source`.
+The sweep reads each file as lines of text and as simple commands. It joins a line that ends in `\` to the next,
+drops whole-line comments, and drops a trailing comment that starts with whitespace and `#` outside quotes. It reads
+the text of a here-document as code. It runs no script. Rule 6 reads position in the file and does not follow
+`source`. AC-3's source comparison covers the 54 scripts only.
 
 What it does not catch:
 
 - a secret passed as a plain argument with no password-type flag before it, such as `node sign.js header "$SECRET"`
-  (the two launcher test lines under Out of scope are of this kind and are named there);
-- a secret in a variable whose name does not say so;
+  or `curl -H "Authorization: Bearer $API_TOKEN"` (the two launcher test lines under Out of scope are of this kind
+  and are named there);
+- a secret in a variable whose name does not say so, in a script outside the 54;
 - the program's name or a flag built from parts at run time, or held in a variable (`$CYPHER …`);
 - a command assembled in a variable over several lines and run later with `eval` or `$cmd`;
-- inline program text given in single quotes that reads a secret some other way, or given to an interpreter the
-  rule does not name;
+- inline program text given in single quotes that reads a secret some other way, text given to an interpreter
+  rule 4 does not name, and a command sent to another host as `ssh host "…"`;
+- `cypher-shell` started inside the text of `su -c` or `runuser -c` with no export before it: rule 4 sees a secret
+  in that text, but rule 6 counts only `bash -c` and `sh -c` text as running `cypher-shell`;
+- long flags cut short on a `cypher-shell` line (`--user`, `--pass`): rule 1 does not match them. In the 54
+  scripts AC-3 still fails on them. Whether `cypher-shell` accepts the short forms was not checked;
+- a password read into the name after the export, as `read -r NEO4J_PASSWORD < file`;
+- a second conf sourced after the export that sets the names;
 - a script with `cypher-shell` lines whose export sits in a file it sources (none today; such a script would fail
   rule 6 and need an allowance);
-- a script that unsets or reassigns the names inside a function after the export;
-- files that are not `.sh`: the Dockerfile, unit files, `supervisord.conf`, Markdown that tells an operator what to
-  type, and the JavaScript story 13's scan does not read (`test/`, `scripts/`, `deploy/`).
+- files that are not `.sh`: the Dockerfile, unit files, `supervisord.conf`, executables with no `.sh` ending,
+  Markdown that tells an operator what to type, and the JavaScript story 13's scan does not read (`test/`,
+  `scripts/`, `deploy/`).
 
 ## Concepts touched
 
@@ -285,8 +311,8 @@ None. No concept, event kind, tag or firmware file is read or written differentl
 
 ## Out of scope
 
-Each line below is allowed by its text in the sweep and queued in `stories/_intake.md` when this story reaches
-review.
+Each line below is allowed by its text in the sweep, or is of a kind the sweep does not read, and is queued in
+`engineering-team/stories/_intake.md`.
 
 - **`docker/entrypoint.sh`, three places.** `neo4j-admin dbms set-initial-password "$NEO4J_PASSWORD"` takes the
   password as an argument, and two `node -e "…"` commands hold `${NEO4J_PASSWORD}`
@@ -306,6 +332,8 @@ review.
   It clones another repository and runs that clone's installer, so a change to this repository's installer can't
   take effect there. The likely fix is retiring that legacy update path, which is a separate decision. Story 13's
   scan keeps its allowance for that line by its text, for the same reason.
+- **Markdown that teaches the old command.** `BIBLE.md:1543`, `OPERATIONS.md:578` and `docs/DEVELOPMENT.md:246`
+  tell an operator to type `cypher-shell -u neo4j -p <password>`. The sweep reads no Markdown.
 - **Moving the scripts' queries to the Bolt driver.** As in story 13.
 - **Repairing the setup script's fallback**, and the performance monitor's conf path.
 - **The seven scripts nothing calls** (story 15 lists them). They are fixed here like the rest and stay.
@@ -313,10 +341,9 @@ review.
 
 ## Open questions
 
-1. **An empty or missing password on a terminal.** The builder runs one changed script by hand in the AC-9
-   container with `NEO4J_PASSWORD` unset and notes whether `cypher-shell` asks for a password or fails. If it asks,
-   the story records it under "Where the code stands"; the scripts' task-queue runs have no terminal and are not
-   affected.
+1. **An empty or missing password on a terminal.** Answered by the live check: on a terminal `cypher-shell` asks
+   for a password. Recorded under "Where the code differs". The scripts' task-queue runs have no terminal and are
+   not affected.
 2. **`-a "$NEO4J_URI"` beside an exported `NEO4J_URI`.** The scripts run this way today, so it is expected to
    work. AC-9 confirms it on the image's `cypher-shell`.
 3. **`docker exec -e NAME` on the launcher's test host.** The form is Docker's documented one. AC-9 part 4 checks

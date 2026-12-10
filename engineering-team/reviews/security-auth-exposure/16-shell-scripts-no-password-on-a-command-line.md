@@ -242,6 +242,30 @@ Of the 19 survivors: one is no change in behaviour (N09); six are limits the sto
 | P08 | a new script runs docker run -e NEO4J_AUTH="neo4j/$NEO4J_PASSWORD" | survived |  |
 | P09 | a new script runs curl -H "Authorization: Bearer $API_TOKEN" | survived |  |
 
+## Fixes
+
+Made on 2026-12-10, test first where a test applies. The suite now reports 88 passed, 0 failed. On the base it reports 12 passed, 76 failed; with the new tests in and before the code fix, 87 passed, 1 failed (rule 7 on `scripts/brain-drill.sh:70`).
+
+The tests are in `5aa58c451`, the code in `020e76467`, and the documents in the commit that holds this file. The fixture was made again from the base with `--collect-before`; its run records are unchanged and it now holds each command's source.
+
+Rerun on a copy of the fixed branch with the reviewer's mutation driver: of this story's 81 mutations, 73 are killed and 8 survive (M58, M59, M61, N04, N05, N06, N09, P09: limits the story lists, and a comment). Newly killed: M41, M43, M51, M52, M55, N01, P02, P04, P05, P06, P08.
+
+| Finding | Change | Commit | Test |
+|---|---|---|---|
+| 1 | `scripts/brain-drill.sh` sets `NEO4J_PASSWORD="${NEO4J_PASSWORD:-drill-scratch-pass}"` in front of `docker run` and passes `-e NEO4J_PASSWORD` with no value. A stand-in `docker` got the same value in its environment and none in its arguments, with the shell's `NEO4J_PASSWORD` unset and set. The story lists the script as inventory item 5 and fix part 6. The drill itself was not run (it needs Docker). | `5aa58c451` (test, failing), `020e76467` (fix) | `AC-6 no secret is handed to another program as a NAME=value argument` |
+| 2 | (a) The `docker exec` form in rule 6 needs `-e NEO4J_PASSWORD` with nothing after the name. (b) Rule 7: an argument `NAME=value` after the program, whose value holds an unescaped expansion (a variable or `$( )`), fails when `NAME` or the variable is secret-named. Leading assignments and the arguments of `export`, `local`, `declare`, `typeset` and `readonly` pass. Over the tree it flagged `scripts/brain-drill.sh:70` only. | `5aa58c451` | the rule 7 test; control cases for M43 (rules 6 and 7), P02, P04, P08, the drill line and `make … DB_PASSWORD=$(…)`; pass cases for the fixed drill line, `export`/`local`/`declare -x`/`readonly`, a single-quoted value and `env` with plain names |
+| 3 | Rule 4 also covers `python`, `python2`, `python3.N`, `perl -e`/`-E`, `ruby -e`, `su -c`, `runuser -c`, `zsh`/`dash`/`ksh -c`, `-c` joined to other options (`bash -lc`), `node -p`, and every word after `eval`. The flag may come after other words (`su neo4j -c`). `ssh host "…"` is listed under the known limits. | `5aa58c451` | control cases for M55, P05 and each new interpreter in `AC-6 each rule catches the spelling the old code used` |
+| 4 | `shellReader.programOf` compares the program word's basename, quotes dropped, and steps over `sudo` (with its options and `NAME=value` words), `env` (likewise), `timeout` (options and duration), `nice`, `nohup`, `exec` and `command`. `command -v` and `command -V` run nothing. The 54 scripts and 165 commands are unchanged. | `5aa58c451` | control cases for P06, `"$NEO4J_HOME/bin/cypher-shell"`, `nohup`, `exec`, `env`, `command`, `sudo -u`, `nice -n`, `timeout -s`; pass cases for `command -v cypher-shell` |
+| 5 | `collectBefore()` records each command's source, redirections included (`shellReader.commandSource`, from the command's first word to its last word or redirection target). A new test checks each command's source equals the base's with `-u`, `-p` and their values taken out, and in the setup script `sudo` gone and `NEO4J_PASSWORD=neo4j` in front of each fallback; `\` line joins and runs of spaces are made one first. | `5aa58c451` | `AC-3 each cypher-shell command is the command written before with -u and -p taken out, and nothing else changed` (kills M51, M52, N01) |
+| 6 | The sign-in test searches both runs' output for the password. | `5aa58c451` | `AC-5 <program> signs in with NEO4J_PASSWORD when no flag is given, and with the flag when one is` (kills M41) |
+| 7 | AC-9 names "an existing image built from `staging`" in place of the local tag. | this commit | none |
+| 8 | The three commented-out lines in `src/algos/reports/updateReportTypes.sh` drop `-u` and `-p`, like the live ones. | `020e76467` | none: a comment runs nothing, and a search for `-p "$NEO4J_PASSWORD"` in the scripts now finds no line |
+| 9 | The known limits drop the wrong bullet (a reassignment inside a function is caught) and add `read -r NEO4J_PASSWORD < file`, a second conf sourced after the export, `ssh host "…"`, `cypher-shell` inside `su -c` text with no export, long flags cut short, plain arguments such as `curl -H "…$API_TOKEN"`, and executables with no `.sh` ending. AC-3, AC-5 and AC-6 say what the suite now checks. | this commit | none |
+| 10 | The test plan's "How AC-3 reaches each script's lines" and "Test infrastructure" describe the suite as written; the conf's user is `csi-conf-user`; five scripts source `ensureRawDataCsv.sh` (in the story too); `bash -n` covers 200 files after story 15 (213 on the base, one failing). | this commit | none |
+| 11 | `engineering-team/stories/_intake.md` gains entries for the setup script's fallback, `docker/entrypoint.sh`, `setup/create_nostr_identity.sh`, the launcher test scripts, the performance monitor's conf path, `bin/update.js`, a scan of JavaScript under `test/`, `scripts/` and `deploy/` and of files that are not `.sh`, and the three Markdown files that teach `cypher-shell -u neo4j -p <password>`. The story's "Out of scope" names the Markdown files. | this commit | none |
+
+Also in this commit: a "Where the code differs" section in the story. With no password set and a script run by hand on a terminal, `cypher-shell` now asks for a password where `-p ""` failed at once; with no terminal, as under the task runner, it fails to sign in as before. This was seen in the live check, and open question 1 says so.
+
 ## Live check
 
 Appended by the coordinating session.

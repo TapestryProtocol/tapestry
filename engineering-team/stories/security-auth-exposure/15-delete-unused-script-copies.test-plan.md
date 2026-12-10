@@ -50,7 +50,13 @@ tree with `git ls-files` and `fs`. It runs no script.
 - **A copy restored under a new name passes this suite.** The suite looks for the 13 paths and names, so a copy put
   back as, say, `src/cns/addMetricsCards_old.sh` is not one of them. Story 16's suite catches it: the file runs
   `cypher-shell` and is not one of that story's 54 scripts, and if it passes a password on the command line its sweep
-  fails too. Neither suite covers the other's ground, so dropping one does not leave its cases to the other.
+  fails too. So the case is covered only while both suites run.
+- **A deleted copy started by a path the search does not look for.** The three files whose names live files share
+  are searched by `customers/<name>` only, so a script inside `src/algos/customers/` that starts one as
+  `"$SCRIPT_DIR/calculateVerifiedFollowerCounts.sh"` passes.
+- **A name built from parts**, such as `SUFFIX=-deprecated` and then `calculateReportScores$SUFFIX.sh`, passes.
+- In both of the last two cases AC-1 still fails if the deleted file comes back under its own name. What slips
+  through is a call to a file that is not there.
 
 ## Test infrastructure
 

@@ -21,18 +21,20 @@ unchanged scripts.
 | AC-2 | `AC-2 no line after the export assigns either name, except in front of a command` | scan |
 | AC-2 | `AC-2 the 54 scripts are the scripts that run cypher-shell, and integration.sh is the one that runs it through docker exec` | scan |
 | AC-3 | `AC-3 <script>: cypher-shell gets the user and password in its environment and the same arguments without -u and -p` (one case per script, 54) | real process |
+| AC-3 | `AC-3 each cypher-shell command is the command written before with -u and -p taken out, and nothing else changed` | scan (fixture) |
 | AC-3 | `AC-3 the performance monitor's bash -c text holds no password, and the cypher-shell inside it gets both names` | real process |
 | AC-3 | `AC-3 ensureRawDataCsv.sh, sourced by another script, gives its functions' cypher-shell both names` | real process |
 | AC-4 | `AC-4 the setup script runs cypher-shell without sudo` | scan |
 | AC-4 | `AC-4 the setup script's first attempts get the stored password and its fallbacks get neo4j, in the environment only` | real process |
 | AC-4 | `AC-4 the setup script's CYPHER_COMMAND block is the base's text` | scan (fixture) |
 | AC-5 | `AC-5 no reconcile script passes --neo4jPassword` | scan |
-| AC-5 | `AC-5 <program> signs in with NEO4J_PASSWORD when no flag is given, and with the flag when one is` (one case per program, 4) | real process |
+| AC-5 | `AC-5 <program> signs in with NEO4J_PASSWORD when no flag is given, and with the flag when one is` (one case per program, 4; each also searches what the program printed) | real process |
 | AC-5 | `AC-5 <program> --help prints no password` (4) | real process |
 | AC-6 rule 2 | `AC-6 no program is given a secret-named variable after a password-type flag` | scan |
 | AC-6 rule 3 | `AC-6 no secret-named variable sits in a user:password pair` | scan |
 | AC-6 rule 4 | `AC-6 no secret-named variable is expanded into inline program text` | scan |
 | AC-6 rule 5 | `AC-6 set-initial-password is given no expansion` | scan |
+| AC-6 rule 7 | `AC-6 no secret is handed to another program as a NAME=value argument` | scan |
 | AC-6 | `AC-6 each allowed line is still in its file, and each allowance is used` | scan |
 | AC-6 | `AC-6 each rule catches the spelling the old code used` (one control per rule, with the old lines as cases) | scan (control) |
 | AC-6 | `AC-6 the sweep passes comments, joins continuation lines and reads to the end of each file` | scan (control) |
@@ -45,32 +47,46 @@ unchanged scripts.
 
 ## How AC-3 reaches each script's lines
 
-A script can't be run whole without Neo4j, strfry, a customer directory or a queue. The suite runs each script in
-bash with these stand-ins, so the script's own text decides what `cypher-shell` receives:
+A script can't be run whole without Neo4j, strfry, a customer directory, queue files or a second conf, and a failure
+in any of those would hide the lines under test. So the suite runs part of each script's own text, and reads the
+rest.
 
-- **A temp conf.** `source /etc/brainstorm.conf` and the other fixed paths can't be redirected by a variable in
-  these scripts, so the suite runs each script from a copy in a temp directory in which those `source` paths are
-  rewritten to temp files. The rewrite is a fixed list of path replacements, applied to the copy only, and the test
-  fails if a replacement matches nothing. The temp conf exports a marker password, the user `neo4j` and a made-up
-  `NEO4J_URI`.
-- **A `PATH` of stand-ins.** `cypher-shell`, `sudo`, `timeout`, `node`, `strfry`, `neo4j` and the other programs a
-  script starts are small scripts first on `PATH`. The `cypher-shell` stand-in appends one JSON
-  line per call to a file: its arguments, and the `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_URI` and
-  `NEO4J_ADDRESS` of its environment. It prints an answer the script can parse (a header line and `0`). `sudo` and
-  `timeout` record that they were used and run the rest of their arguments. `sudo` first clears every `NEO4J_` name
-  from the environment, as the real one does by default.
-- **Stub logging.** `structuredLogging.sh` and `launchChildTask.sh` are sourced from a temp copy whose functions do
-  nothing.
-- **Arguments.** Each script gets the arguments it needs to pass its own checks (a pubkey of 64 hex characters, a
-  customer id, a customer name) and temp files where it reads one.
+- **The program it runs.** `test/helpers/shellReader.js` splits each script the way bash does: quotes, `$(…)`,
+  here-documents, comments, simple commands and top-level statements. For each of the 54 scripts the suite builds
+  one bash program from the script's text:
+  - the top-level statements, outside any function, before the first `cypher-shell` line that source
+    `brainstorm.conf`, assign `NEO4J_USER`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` or `NEO4J_URI`, export a `NEO4J_`
+    name, or set and use a variable holding the conf's path (`CONFIG_FILE=…`);
+  - then every `cypher-shell` command in file order, with its wrappers (`timeout`, `sudo`, an assignment in front,
+    `bash -c`) and without its redirections, each marked with its site number.
+  Because the credential section stops at the first `cypher-shell` line, an export placed after it, inside a
+  function or inside an `if` is not run, and the case fails.
+- **A temp conf.** `/etc/brainstorm.conf` and `/etc/brainstorm/brainstorm.conf` are replaced by a temp file in that
+  program. A statement that names `brainstorm.conf` at another path fails the run. The conf sets a marker password,
+  the user `csi-conf-user` (so the three scripts that set `NEO4J_USERNAME="neo4j"` and the three monitors can be
+  told apart from the conf's user), the address `neo4j://csi-host:7687` and a log directory.
+- **Three variants.** Every script runs with a conf that exports and with a conf of plain assignments; the eight
+  scripts with a default also run with no conf.
+- **Three stand-ins**, from `test/helpers/shellCredentialStandIns.js`, first on `PATH`: `cypher-shell`, `timeout`
+  and `sudo`, all bash. Each writes one record per call: its program and site, its arguments, and the
+  `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_URI` and `NEO4J_ADDRESS` of its environment, NUL-separated. `timeout`
+  steps over its options and duration and runs the rest. `sudo` unsets every `NEO4J_` name first, as the real one
+  does by default, and runs the rest. Nothing else in a script runs, so no other stand-in, stub logging or script
+  argument is needed.
+- **The comparison.** Each run is compared with `test/fixtures/no-password-on-a-shell-command-line/before.json`,
+  made by `node test/no-password-on-a-shell-command-line.test.js --collect-before` on a checkout of the base. For each
+  site the fixture holds the `-u` and `-p` values and the other arguments, with the run's values written as
+  `<PASSWORD>`, `<CONF_USER>` and `<URI>`. The environment's user and password must equal those values, and the
+  arguments must equal the rest.
+- **What the runs can't see, and the source comparison.** Variables a script sets at run time (the queries, loop
+  variables, function arguments) are empty in both runs, and redirections are left out. So the fixture also holds
+  each command's source as written on the base, redirections included, and a separate test checks that each
+  command's source now equals it with `-u`, `-p` and their values taken out (and, in the setup script, `sudo` gone
+  and the fallback's assignment in front). Runs of spaces and `\` line joins are made one before the comparison.
+- **`ensureRawDataCsv.sh`** runs whole: a copy with three paths replaced (the conf, `graperank.conf` and its tmp
+  folder) is sourced by a parent shell whose conf does not export, and the parent calls `_ensure_csv_run_init`.
 
-A script counts as covered when every `cypher-shell` line the scan finds in its source has at least one recorded
-call. Where a line can't be reached this way (a branch that needs real data), the case compares that line in the
-source with the base's line with `-u`, `-p` and their values removed, and the plan's "How the written suite differs"
-names the script and the line.
-
-The "before" fixture is made the same way from the unchanged scripts: the arguments each line handed over, and the
-values of its `-u` and `-p`.
+All 165 lines are reached; no script is moved to "read in the source".
 
 ## Edge cases
 
@@ -102,17 +118,24 @@ values of its `-u` and `-p`.
 - [x] **The file list.** The sweep takes its files from `git ls-files '*.sh'` and fails if the list is empty or
       holds fewer than 150 names.
 - [ ] **`bash -n` and bash versions.** The check runs with the `bash` on `PATH`. All tracked scripts but the one
-      story 15 deletes pass under bash 3.2 and under the image's bash. Checked under bash 3.2 (the only bash on the builder's host,
-      213 files, 0 failures); the image's bash waits on the container check.
+      story 15 deletes pass under bash 3.2 and under the image's bash. Checked under bash 3.2, the only bash on the
+      builder's host: 200 files after story 15, 0 failures (on the base, 213 files and one failure). The image's
+      bash waits on the container check.
+- [x] **A secret handed over as `NAME=value`.** `docker exec -e NEO4J_PASSWORD="$PW"`, `env NEO4J_PASSWORD="$X"`,
+      `sudo NEO4J_PASSWORD="$X"` and `docker run -e NEO4J_AUTH="neo4j/$NEO4J_PASSWORD"` fail rule 7; the same names
+      as assignments in front of a command, or after `export` or `local`, pass.
+- [x] **`cypher-shell` started by a path or through a wrapper.** `/usr/bin/cypher-shell`, `"$NEO4J_HOME/bin/cypher-shell"`
+      and `cypher-shell` behind `nohup`, `exec`, `env`, `command`, `sudo -u`, `nice -n` and `timeout -s` count as
+      running it; `command -v cypher-shell` does not.
 
 ## Test infrastructure
 
 - **Stack-free.** No Neo4j, no strfry, no Docker, no network. The real-process cases start `bash` and `node` on
-  temp files.
-- **Capture.** Each real-process case collects the stand-ins' record file, the script's stdout and stderr, and any
-  log file under the temp log directory, and searches all of them for the marker.
-- **Time limits.** Each script run has a limit of a few seconds. `sleep` on the stand-in `PATH` returns at once.
-- **The scan** reads files with `fs`; it runs no code from them.
+  temp files under the system's temp folder, removed after the run.
+- **The marker.** The password in the runs is random per run and holds a space, a `$`, both quotes, `;`, `|` and
+  `&`. The arguments of every recorded program, and each run's stdout and stderr, are searched for it.
+- **Time limits.** Each bash and node run has a limit of 20 seconds.
+- **The scan** reads files with `fs` and takes its file list from `git ls-files`; it runs no code from them.
 - Registered in `test/registry.js` after story 15's suite.
 
 ## How to run
@@ -123,33 +146,20 @@ node test/no-password-on-a-shell-command-line.test.js
 
 ## How the written suite differs
 
-- **AC-3 runs each script's credential section and its `cypher-shell` commands, not the whole script** (AC-3's own
-  wording, and open question 4). Running 54 scripts whole needs a stand-in for every program they start, a customer
-  directory, queue files and a second conf for many of them, and a failure in any of those hides the lines under
-  test. Instead `test/helpers/shellReader.js` reads each script the way bash splits it, and the suite builds one bash
-  program per script from the script's own text:
-  - the top-level statements before the first `cypher-shell` line that source `brainstorm.conf`, assign
-    `NEO4J_USER`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` or `NEO4J_URI`, export a `NEO4J_` name, or set and source a
-    variable holding the conf's path (`CONFIG_FILE=…`), with `/etc/brainstorm.conf` and `/etc/brainstorm/brainstorm.conf`
-    replaced by the temp conf (a statement that names `brainstorm.conf` at another path fails the run);
-  - then every `cypher-shell` command in file order, with its wrappers (`timeout`, `sudo`, an assignment in front,
-    `bash -c`) and without its redirections, each marked with its site number.
-  Variables a script sets at run time (the queries, loop variables, function arguments) are empty in the runs before
-  and after alike, so the arguments are compared on the same footing. All 165 lines are reached; no script is moved
-  to "read in the source". Because the credential section is cut at the first `cypher-shell` line, an export placed
-  after it is not run and the case fails.
-- **`ensureRawDataCsv.sh` sourced** runs whole: a copy with three paths replaced (the conf, `graperank.conf` and its
-  tmp folder) is sourced by a parent shell whose conf does not export, and the parent calls `_ensure_csv_run_init`.
-- **Stand-ins.** Only `cypher-shell`, `timeout` and `sudo` are needed, since nothing else of a script runs. The
-  stand-ins are bash. Stub logging and script arguments are not needed for the same reason.
-- **Variants.** Every script runs with an exporting conf and with a conf of plain assignments; the eight with a
-  default also run with no conf. The fixture holds the before runs with an exporting conf and with no conf.
+- **AC-3 runs part of each script, not the whole script** (AC-3's own wording, and open question 4). The plan as
+  first written ran a copy of each whole script with stand-ins for `node`, `strfry`, `neo4j` and `sleep`, stub
+  logging and script arguments. The suite runs each script's credential section and its `cypher-shell` commands
+  instead, as "How AC-3 reaches each script's lines" says, and compares each command's source with the base's.
 - **AC-6 rule 2** treats `$PWD` and `$OLDPWD` as not secret-named: they hold `PW` and are the working directory.
   Rule 2 matches a flag followed by a space or `=`, as the story says; `-p"$X"` joined is a limit of rule 2 (rule 1
   catches it on a `cypher-shell` line).
 - **Allowances for rule 4** are matched against the expansion's text (`${NEO4J_PASSWORD}`,
   `$BRAINSTORM_RELAY_PRIVKEY`, `$BRAINSTORM_RELAY_NSEC`) in the named file.
 - **AC-11** (the two JavaScript test helpers) was added with the story's part 5.
+- **Added at review:** the source comparison, rule 7, the wider list of interpreters in rule 4, the wrappers and
+  paths that count as starting `cypher-shell`, the bare-name `-e NEO4J_PASSWORD` in rule 6's `docker exec` form,
+  and the search of the four programs' output in AC-5. The fixture was made again from the base for the source
+  comparison; its run records are unchanged.
 
 ## Verification
 
@@ -160,4 +170,8 @@ node test/no-password-on-a-shell-command-line.test.js
   the tree. Passing: the CYPHER_COMMAND block, `--help` for the four programs (their default is `''`), rules 3 and
   5, the allowances, both control cases and `node --check` for the two helpers.
 - **After the change** (2026-12-10, story 15 in): 86 passed, 0 failed.
+- **The review's additions** (2026-12-10). On the base: 12 passed, 76 failed. With the tests added and before the
+  drill script's fix: 87 passed, 1 failed, rule 7 on `scripts/brain-drill.sh:70`. After: 88 passed, 0 failed. Of
+  the review's 81 mutations of this story's code, 73 are now caught and 8 pass: the limits the story lists, and a
+  commented-out line.
 - **The container check of AC-9** is run by the coordinator.

@@ -3148,3 +3148,121 @@ call.
 - whether the app should make a tapestry through `graph create-element` instead of building the letter itself.
 
 **Classification:** bug, Standard; all phases. It changes the letter the app signs. Not on Loom.
+
+## 2026-12-10 — The setup script's default-password fallback is partly unreachable (bug)
+
+**Raw request:** none as such. Found while building `security-auth-exposure` #16, which left it as it was.
+
+**What was found:** `setup/neo4jConstraintsAndIndexes.sh` runs under `set -e`. Its first two attempts (the schema commands, then `SHOW CONSTRAINTS`) are plain commands, so a failure ends the script before the line that would try the default password. Only the `SHOW INDEXES` pair, joined with `||`, reaches its fallback.
+
+**Likely shape.** Decide whether the fallback should exist at all. If it should, each first attempt needs `||` or an `if`; if not, the three fallback lines go.
+
+**Classification:** bug, Standard; all phases.
+
+## 2026-12-10 — `docker/entrypoint.sh` puts the Neo4j password on a command line at container start (security)
+
+**Raw request:** none as such. Left out of `security-auth-exposure` #16, which allows these lines by their text in its sweep.
+
+**What was found:** three places, each run once at container start:
+
+- `neo4j-admin dbms set-initial-password "$NEO4J_PASSWORD"` (line 246) takes the password as an argument;
+- two `node -e "…"` commands (around lines 330 and 341) hold `${NEO4J_PASSWORD}` in their program text, one of them inside a Cypher statement that changes the password.
+
+**Likely shape.** The fix changes how a new instance gets its first password, so it needs its own decision and a boot test in a built image. The `node -e` text can read `process.env.NEO4J_PASSWORD` and pass the Cypher password as a parameter. When it is fixed, the sweep's two allowances for this file go.
+
+**Classification:** security, Standard; all phases.
+
+## 2026-12-10 — `setup/create_nostr_identity.sh` puts the assistant's private key in `node -e` text (security)
+
+**Raw request:** none as such. Left out of `security-auth-exposure` #16, which allows the line by its text in its sweep.
+
+**What was found:** one `node -e "…"` command (lines 126-127) holds `$BRAINSTORM_RELAY_PRIVKEY` and `$BRAINSTORM_RELAY_NSEC` in its program text, so both are arguments of `node` while it runs. It runs once at first start.
+
+**Likely shape.** Read both from the environment inside the Node text. The key storage owns this secret, so its owner decides. When it is fixed, the sweep's allowance for this file goes.
+
+**Classification:** security, Standard; all phases.
+
+## 2026-12-10 — The launcher's test scripts put a signing secret and a password on a command line (security, test code)
+
+**Raw request:** none as such. Named in `security-auth-exposure` #16's "Out of scope".
+
+**What was found:**
+
+- `deploy/launcher/test/integration.sh:107` and `deploy/launcher/test/security.sh:18` pass a test signing secret as a plain argument: `docker exec edge-launcher node sign.js header "$SECRET" …`.
+- `deploy/launcher/test/integration.sh:223` writes a brain's password into a `sed` expression.
+
+They run on a test host against brains made for the test. The sweep's rules do not match plain arguments.
+
+**Likely shape.** `sign.js` reads the secret from its environment, passed with `docker exec -e NAME`; the `.env` edit uses a form that keeps the value off the command line.
+
+**Classification:** security, Lightweight; test code only.
+
+## 2026-12-10 — The performance monitor reads its conf from a path the installer does not write (bug)
+
+**Raw request:** none as such. Found while building `security-auth-exposure` #16, which left it as it was.
+
+**What was found:** `src/manage/monitor/neo4jPerformanceMonitor.sh:10-12` sources `/etc/brainstorm/brainstorm.conf`, then `config/brainstorm.conf` under the module folder. The installer writes `/etc/brainstorm.conf`. Where neither of the first two exists the monitor runs with the defaults it gives itself, the password `neo4j` among them.
+
+**Likely shape.** Read `/etc/brainstorm.conf` as the other scripts do, and check which instances have the other two files.
+
+**Classification:** bug, Standard; all phases.
+
+## 2026-12-10 — `bin/update.js` passes the Neo4j password to the installer on a command line (security)
+
+**Raw request:** none as such. Named in `security-auth-exposure` #16's "Out of scope"; story 13's scan allows the line by its text.
+
+**What was found:** `bin/update.js:233-234` adds `--neo4jPassword=<value>` to the installer's command. It clones another repository and runs that clone's installer, so a change to this repository's installer can't take effect there.
+
+**Likely shape.** Retire the legacy update path, which is a decision of its own. Failing that, the clone's installer has to accept the password from its environment first.
+
+**Classification:** security, Standard; all phases.
+
+## 2026-12-10 — No scan keeps a password off the command line in JavaScript under `test/`, `scripts/` and `deploy/`, or in files that are not `.sh` (security, tests)
+
+**Raw request:** none as such. The review of `security-auth-exposure` #16 showed the gap: a new JavaScript test helper that runs `docker exec … cypher-shell -u neo4j -p <pw>` passes every suite.
+
+**What was found:** story 13's scan reads JavaScript under `src/`, `lib/` and `bin/`; story 16's sweep reads git-tracked `.sh` files. Neither reads JavaScript under `test/`, `scripts/` or `deploy/`, `docker/supervisord.conf`, unit files, the Dockerfile, or executables with no `.sh` ending. Story 16 fixed the two JavaScript test helpers that had such lines by hand.
+
+**Likely shape.** Widen story 13's scan to those folders, and add the other file kinds to one of the two scans.
+
+**Classification:** security, Standard; tests only.
+
+## 2026-12-10 — Three docs tell an operator to type `cypher-shell -u neo4j -p <password>` (docs)
+
+**Raw request:** none as such. Found by the review of `security-auth-exposure` #16, whose sweep reads no Markdown.
+
+**What was found:** `BIBLE.md:1543`, `OPERATIONS.md:578` and `docs/DEVELOPMENT.md:246` give a command with the password as an argument. An operator who copies one puts the password in the process list and the shell history.
+
+**Likely shape.** Rewrite each as `docker exec -e NEO4J_USERNAME=neo4j -e NEO4J_PASSWORD …` with the value set in front, or as a command run inside the container, where the conf's export already holds it.
+
+**Classification:** docs, Lightweight.
+
+## 2026-12-10 — `verifiedFollowers generate` starts a script that does not exist (bug)
+
+**Raw request:** none as such. Found by the caller search of `security-auth-exposure` #15.
+
+**What was found:** `src/api/algos/verifiedFollowers/commands/generate.js:21` starts `src/algos/calculateVerifiedFollowerCounts.sh`. No file has that path, on the base of story 15 or after it. The live scripts are under `src/algos/follows-mutes-reports/` and `src/algos/customers/follows-mutes-reports/`.
+
+**Likely shape.** Point the command at the owner-side script, or retire the endpoint if nothing calls it.
+
+**Classification:** bug, Standard; all phases.
+
+## 2026-12-10 — Two links in `docs/PREFERENCES_AUDIT.md` point at files that do not exist (docs)
+
+**Raw request:** none as such. Found by `security-auth-exposure` #15, whose suite allows both links by their path.
+
+**What was found:** the audit links to `../src/algos/personalizedGrapeRank/personalizedGrapeRank.sh` (the script has another name now) and to `../src/concept-graph/deprecated-parameters/defaults.json` (a file the audit itself records deleting).
+
+**Likely shape.** Repoint the first and unlink the second. Story 15's suite fails when either is repaired, so its two allowances go in the same change.
+
+**Classification:** docs, Lightweight.
+
+## 2026-12-10 — Delete the other backup copies of scripts (tidying)
+
+**Raw request:** none as such. Listed in `security-auth-exposure` #15's "Out of scope".
+
+**What was found:** `src/manage/processAllTasks_backup.sh`, `src/manage/healthMonitor/taskWatchdog_backup.sh`, `src/manage/monitor/monitor_deprecated.sh`, `src/manage/negentropySync/syncWoT_broken.sh`, `src/pipeline/stream/wot/processWotQueue-backup.sh`, `src/algos/customers/processAllActiveCustomers_copy.sh`, `src/algos/customers/processAllActiveCustomers_deprecated.sh`, `setup/brainstorm-node-wrapper_backup-works.sh`, `setup/setup-nginx-deprecated.sh`, and the `.bak` and `.backup` copies of `createReconciliationQueue.js`. None of the shell copies runs `cypher-shell`. The two `createReconciliationQueue.js` copies hold `-p` lines; story 13's scan skips them by extension.
+
+**Likely shape.** The same caller search as story 15, then delete what nothing starts.
+
+**Classification:** chore, Lightweight.
