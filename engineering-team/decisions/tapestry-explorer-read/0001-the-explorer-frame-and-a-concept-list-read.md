@@ -274,7 +274,39 @@ The build found four places where the built page departs from this ADR's text. T
 1. **The table card is the design system's `Card`.** Decision 7 lists the table card among the hand-built pieces, and its Mounted pieces bullet says the page mounts `Card`. This story has no other card, and the test plan's S6 asks a page file to import `ds/Card`. So the table card's outer element is `Card` from `ds/`, as published, with the class `explorer-table-card`. The page passes it no `interactive`, so the card shows no hover. Its own values (the large radius, the hairline edge, the card ground and the small shadow) are the values the guide gives the table card. Everything inside the card stays hand-built in `explorer.css`: CP1, the status caption, the skeleton, the failure panel, the block for nothing to show, the strip and the table. Decision 7's list of hand-built pieces now opens with "the table card's contents".
 2. **A concept with no name shows X84 in its name cell.** Decision 1 answers such a concept last, with a null name. The words file gives a node with no name a worked-out name (W7) and the caption X84, and W7 holds no worked-out name for a concept header. So the row header shows X84, "no name of its own", alone, in the caption's type. X84 joins Decision 8's list. A worked-out name for a concept header is a gap in the words file, and the book's close carries it back to the product team.
 3. **`aria-expanded` and Esc reach the pages that mount `BrainstormUserMenu`.** Decision 5 and Consequences say "on every page". The product has two more account menus, the one inside `BrainstormSearch.jsx` and the Tapestry `Header.jsx` (Context). This story changes only which entries they show (Decision 6), and their buttons stay as they are. Decision 5's last paragraph and its line in Consequences now read "On every page that mounts `BrainstormUserMenu`". The same behavior for the other two menus is later work.
-4. **The counts measurement has not run at this commit.** It needs a throwaway `neo4j:5.26` container on the implementer's machine, and that waits on the owner's yes. Until it runs, the 2 s bound in Consequences stands unchecked, and the counts limit stays at 50. The figures, or the fallback taken without them, go into the Measured section before Review closes.
+4. **The counts measurement ran on a Neo4j installed on the implementer's machine.** The Implementation notes name a throwaway `neo4j:5.26` container. Docker on that machine could not create one, so the owner chose the machine's own Neo4j 2026.01.4 Community. The Measured section below holds the figures. A warm page answers within the 2 s bound, so no fallback applies, and the counts limit stays at 50.
+
+## Measured
+
+The runs took place on 2026-12-09 on the implementer's machine, an Apple silicon desktop, under Neo4j 2026.01.4 Community with its own data folder and HTTP off. As in ADR graph-operations-first-slice/0065's container, bolt listened on 127.0.0.1 only, auth was off, the heap held 768 MB and the page cache 384 MB. It carried the setup's constraints and indexes (`setup/neo4jConstraintsAndIndexes.sh`) and the tapestry-keys migration's rule `tapestry_key` and index `tapestry_node_uuid`. The implementer removed the server and its data after the runs.
+
+A script wrote the graph by Cypher, with the labels, relationship types and properties the three walks and the row statement read. The graph holds 92 concepts, each with a superset, 0 to 3 sets, 1 to 9 property nodes and a JSON schema. cat holds 202,000 elements, placed as ADR 0065 placed its 202,000: 150,000 under the superset, 2,000 more there by an author with no score, 30,000 in a set and 20,000 in a set under that one. Each element has a json tag node. mammal's superset holds cat's, and animal's holds mammal's, so their walks reach 202,500 and 202,800 elements. The other 89 hold 1 to 2,790 elements of their own. The runs used two sizes of the NostrUser index. First it held 855 entries, the count on the owner's instance on 2026-12-08. Then it held 250,000, the size of an instance that holds a web of trust. With 855 NostrUsers the graph held 529,117 nodes and 528,180 links; with 250,000, it held 778,262 nodes and the same links.
+
+A second script ran `graph list-concepts`' own `run` with `counts`, `pov=everyone` and a limit of 50, and timed each statement the page sends through `graph.read`. A page sends 152 statements: the total, the page, and three walks for each of its 50 rows. The first page by name holds animal, cat and mammal. Every run answered cat 202,000, mammal 202,500 and animal 202,800 elements. Cold is the first run after a restart of the server, which empties its page cache, its query plans and its JIT; the machine's file cache stays. In a cold page, of the three walks that reach 200,000 elements, only animal's runs cold, since mammal's and cat's run on what it loaded. The other 47 rows' walks to elements run cold too.
+
+| The page, in ms | 855 NostrUsers | 250,000 NostrUsers |
+|---|---|---|
+| Cold | 3,158 | 2,914 |
+| Warm, three runs | 1,507 · 1,452 · 1,443 | 1,763 · 1,666 · 1,641 |
+| Warm third run: walks to elements | 1,318 | 1,512 |
+| of which animal · mammal · cat | 402 · 400 · 398 | 461 · 460 · 456 |
+| of which the other 47 rows | 117 | 135 |
+| Warm third run: walks to sets · to properties | 65 · 53 | 67 · 56 |
+| Warm third run: the total and the page statements | 5 | 5 |
+
+The cold page at 855 NostrUsers spent 2,200 ms on the walks to elements (animal 1,129, mammal 401, cat 417, the other 47 rows 254), 238 on the walks to sets, 179 on the walks to properties, 298 on the total and 238 on the page statement.
+
+The walks timed apart, at 855 NostrUsers:
+
+| Walks | Cold, ms | Warm, three runs, ms | Database hits |
+|---|---|---|---|
+| cat's walk to elements, alone | 2,029 | | 1,010,029 |
+| The walks to elements of animal, mammal and cat | | 1,318 · 1,230 · 1,205 | animal's: 1,014,068 |
+| The 100 walks to sets and to properties of the first page | 667 (sets 420, properties 241) | 118 · 93 · 82 | cat's: sets 22, properties 47 |
+
+ADR 0065 counted 1,010,046 database hits for its count over the same 202,000 elements, from the owner's point of view, which kept 200,000. This run counted 1,010,029 from everyone's, so the two graphs walk alike.
+
+**What the figures settle.** A warm page answers within 2 s at both sizes of the NostrUser index, so no fallback applies and the counts limit stays at 50. The walks to elements take nine tenths of a warm page. Each concept whose class thread reaches 200,000 elements costs about 400 ms at 855 NostrUsers and 460 ms at 250,000. At 250,000 NostrUsers the page has 237 to 359 ms to spare, so a page that holds one more such concept crosses the bound. A cold page crosses it at both sizes. The bound covers a warm page. The figures come from Neo4j 2026.01.4 on one desktop. The runs measured neither Neo4j 5.26, which production runs (5.26.10, installed in the `tapestry` image), nor a server's hardware.
 
 ## Out of scope
 

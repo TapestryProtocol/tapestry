@@ -97,6 +97,8 @@ This section records the browser run that the ADR's Implementation notes ask for
 
 `vite dev` cannot serve the CommonJS modules in `src/lib` to the browser, an older limit that `appearance.js` hits too. A production build serves them.
 
+The ADR's Measured section records the counts measurement that its Implementation notes ask for. A warm counts page of 50 rows answered within its 2 s bound.
+
 ## Deviations
 
 - **The cursor's position is `[name, tapestryKey]`,** and Cypher lowercases the name with `toLower($afterName)`. The statement takes `$afterName` and `$afterKey` as parameters, both null on the first page, so the cursor never enters its text. Only the checked `limit` does, as C1 asks.
