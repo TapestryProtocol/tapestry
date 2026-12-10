@@ -92,7 +92,24 @@ Without a stack, on 2026-12-10, in this branch's checkout:
 - `buildTarget` over `firmware/active` (v1.0.0) with a made-up assistant key: no problems, 460 nodes, 22 with a `letter`, each with role `relationshipLetter`, `json: null`, a `z` tag naming `relationship`'s header, and `relationshipType` `IS_A_SUPERSET_OF`; 22 distinct triples; both ends of each at a target address; 22 `HAS_ELEMENT` links from `relationship`'s superset, one to each. The only other target nodes with no JSON are the 22 sets.
 - `test/operations/lifecycle/seed-firmware-target.test.js:102` and `:287` hold the count and the 22 links; `seed-firmware.test.js:281-284` holds that a run leaves one such node for each set.
 
-Not measured here: a pass of `graph list-misfits` over a fresh install on Neo4j. The build repeats ADR 0078's fresh-install pass on a throwaway `neo4j:5.26` and records `firmware.judged`, `firmware.misfits`, `firmware.notJudged.noJson`, the top-level `notJudged.noJson`, and the calls a pass takes at `limit` 50 and 200.
+**On the build, 2026-12-10**, stack-free, as ADR 0089 measured: in the suites' own harness (`test/helpers/seedFirmwareFixtures.js`'s `runSeed`, the real catalog over the cypher engine), firmware v1.0.0 from `firmware/active` installed by `lifecycle seed-firmware` on an empty graph, then `graph list-misfits` with no concept from the owner's point of view, and `graph describe-node` of one set-link node. The same run was made on the story's tests commit, before the build, and on the build. Nothing here ran against Neo4j.
+
+| | Before the build | With the build |
+|---|---|---|
+| top level: `judged` / `misfits` | 1 / 0 | 1 / 0 |
+| top level: `notJudged.noJson`, and its entries | 22, 22 | 0, 0 |
+| `firmware.judged` / `firmware.misfits` | 416 / 51 | 416 / 51 |
+| `firmware.notJudged.noJson` | 22 | 44 |
+| firmware's list: entries (`no-json` among them) | 73 (22) | 95 (44) |
+| nodes whose name holds `IS_A_SUPERSET_OF`: top level / under `firmware` | 22 / 0 | 0 / 22 |
+| calls a pass takes at `limit` 200 / 50 | 1 / 2 | 1 / 2 |
+| `graph describe-node` of one: `node.firmware`, `provenance.origin` | false, `made-here` | true, `firmware` |
+
+At `limit` 50 the first call stops `page-full` on firmware's list both times, and the two calls name what the one call at 200 names, to the same totals. The top level's one judged node with no misfit is the installed-firmware graph node, which no address mark takes. The figures match Consequences: the 22 set-link nodes moved to firmware's list, and the person's list lost them.
+
+In the suite, `graph list-misfits` with no concept over LINKS (the whole-misfits seed with the 22 and their look-alikes) makes 42 reads before the build and 42 with it (FL11).
+
+Not measured here: the same pass on Neo4j 5.26, which AC12 names. The figures above come from the harness, as ADR 0089's did, and ADR 0078's Neo4j figures for firmware's own nodes (416, 51, 22) match the harness's before the build.
 
 ## Out of scope
 

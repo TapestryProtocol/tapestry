@@ -8,6 +8,8 @@ Stack-free. One new suite found by `test/operations.test.js`: `test/operations/g
 
 Whether `graphFake.js` answers `e.cameFrom` and `e.installed` in WG1 as written was not checked. It answers both in DN0 today (`describeNodeGraph.js:125-129`, `describe-node.test.js:391`). If WG1 needs a line in the fake, the test designer adds it and says so here.
 
+**As built.** WG1's two columns needed no line in the fake. FL4's firmware A (a copy of `firmware/active`) has 22 set files, and its run leaves 22 nodes with a `relationshipType` tag. FL11's count is 42 reads, taken on the tests commit before the build. FL9 sets aside the node's tag nodes' keys as well as its own key and address, since each of the two nodes has tag nodes of its own. FL10 fails before the build on its `isFirmwareOwn` half alone, since that function doesn't exist yet; its `isFirmwareNode` half passes. FL14 holds the task-id patterns; it holds no pattern for a person's name, which would put names in the suite.
+
 ## The graphs
 
 **LINKS, from `test/helpers/wholeMisfitsGraph.js`'s SEED**, in the child that holds the run's assistant key and firmware folder, as SEED's firmware nodes are added. A new builder there, `addSetLinks`, adds:
