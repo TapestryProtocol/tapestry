@@ -20,7 +20,7 @@
  *   RP1-RP3  the ports                                             [AC4]
  *   RS1-RS2  the secrets                                           [AC5]
  *   RK1-RK3  the assistant's key                                   [AC6]
- *   RC1-RC5  the constraints and indexes                           [AC7]
+ *   RC1-RC4  the constraints and indexes (RC5 retired 2026-12-10)    [AC7]
  *   RN1-RN6  the conf                                              [AC8]
  *   RE1-RE5  the server's environment and its spawn                [AC9]
  *   RU1-RU7  ready, or cleaned up                                  [AC10]
@@ -710,28 +710,10 @@ test('RC4: each statement runs once, alone, in order; a name SHOW leaves out is 
   assert(r.code === 1 && r.w.stderrText.includes('nostrEvent_kind'), `up stops there; got ${r.code} ${show(r.w.stderrText)}`);
 });
 
-// ── Shared: what the branch changed ────────────────────────────────────────────────────────────────────────────────
-
-function git(args) {
-  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-}
-/** The files this branch changed against its base, or null when there is no base to diff against. */
-function changedOnBranch() {
-  let base = null;
-  for (const ref of ['origin/staging', 'origin/main']) { base = git(['merge-base', 'HEAD', ref]); if (base) break; }
-  if (!base) return null;
-  return [
-    ...(git(['diff', '--name-only', base]) || '').split(NL),
-    ...(git(['ls-files', '--others', '--exclude-standard']) || '').split(NL),
-  ].filter(Boolean);
-}
-
-test('RC5: the setup script is not changed', () => {
-  const changed = changedOnBranch();
-  if (!changed) { console.log('        (no origin/staging or origin/main to diff against)'); return 'skip'; }
-  assert(!changed.includes('setup/neo4jConstraintsAndIndexes.sh'), 'setup/neo4jConstraintsAndIndexes.sh is unchanged');
-});
+// RC5 (the setup script is not changed, by a diff against the branch's base) is retired, 2026-12-10, with RG1 and for
+// the same reason: once this story merged it judged every later branch, and would fail one that edits the setup
+// script for its own reasons. RC2 still holds the script's statements equal to the status check's list. See ledger
+// 2026-12-09-branch-scope-guards-outlive-their-branch.
 
 // ── AC8: the conf ──────────────────────────────────────────────────────────────────────────────────────────────────
 
