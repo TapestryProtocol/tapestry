@@ -78,13 +78,14 @@ const RESULT_SCHEMA = {
     firmware: part('The firmware this instance carries, how much of it is in the graph and which install put it there, and what lifecycle seed-firmware last installed.', {
       version: { type: 'string', description: "The version of the firmware the instance carries (its active manifest's)" },
       // Story graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decision 3: a concept is in the graph
-      // when a node is at its header's address, with a letter or without one, so either install counts.
-      installed: { type: 'string', enum: ['all', 'some', 'none'], description: "Whether all, some or none of the firmware's concepts are in the graph: a concept is when a node is at its header's address (39998:<assistant>:<slug>), with a letter or without one, so either install counts, today's install or lifecycle seed-firmware. 'all' with `installedVersion` equal to `version` leaves nothing to install or update; when they differ, lifecycle seed-firmware updates it to `version`. A write also needs each concept's superset, which this doesn't check" },
+      // when a node is at its header's address, labelled NostrEvent or not, so either install counts.
+      installed: { type: 'string', enum: ['all', 'some', 'none'], description: "Whether all, some or none of the firmware's concepts are in the graph: a concept is when a node is at its header's address (39998:<assistant>:<slug>), labelled NostrEvent or not, so either install counts, today's install or lifecycle seed-firmware. 'all' with `installedVersion` equal to `version` leaves nothing to install or update; when they differ, lifecycle seed-firmware updates it to `version`. A write also needs each concept's superset, which this doesn't check" },
       conceptsInGraph: count("How many of the firmware's concepts have a node at their header's address, from either install"),
       concepts: count('How many concepts the firmware has'),
       missing: { type: 'array', items: { type: 'string' }, description: "The slugs of the firmware's concepts with no node at their header's address" },
-      withLetters: count("How many of the concepts in the graph have a header a letter backs (NostrEvent): what GET /api/ready and GET /api/firmware/install-status count"),
-      installedBy: { type: 'string', nullable: true, enum: ['seed-firmware', 'install', null], description: "Which install put the concepts there: 'seed-firmware' when its installed-firmware graph is there (`seeded`), whichever install wrote the headers first, else 'install' (today's install, which signs a letter for each header) when any header has a letter; null when no concept is in the graph, or neither install's record is" },
+      // The name stays (ADR graph-operations-first-slice/0069 Amendment 2): it counts the label, not the letters.
+      withLetters: count("How many of the concepts in the graph have a header labelled NostrEvent, the label today's install gives the events it imports; a letter that export nostr signs doesn't add that label. That label is what GET /api/ready and GET /api/firmware/install-status count"),
+      installedBy: { type: 'string', nullable: true, enum: ['seed-firmware', 'install', null], description: "Which install put the concepts there: 'seed-firmware' when its installed-firmware graph is there (`seeded`), whichever install wrote the headers first, else 'install' (today's install, whose headers it imports as signed events labelled NostrEvent) when any header has that label; null when no concept is in the graph, or neither install's record is" },
       installedVersion: { type: 'string', nullable: true, description: "The version that install recorded: `seeded.version` for seed-firmware; null for today's install, which records no version in the graph (`version` is the one the instance carries), and when nothing is installed" },
       // Story graph-operations-first-slice #37, ADR graph-operations-first-slice/0037 Decision 12.
       seeded: {
@@ -171,7 +172,7 @@ function firmwareSentence({ installed, present, total, missing, carried, install
     ? `put there by lifecycle seed-firmware${seeded && seeded.at ? ` at ${seeded.at}` : ''}`
     : installedBy === 'install'
       ? `put there by today's install, which records no version in the graph; this instance carries ${carried}`
-      : `with neither install's record in the graph (no letter, and no installed-firmware graph); this instance carries ${carried}`;
+      : `with neither install's record in the graph (no header labelled NostrEvent, and no installed-firmware graph); this instance carries ${carried}`;
   const named = missing.slice(0, MISSING_NAMED).join(', ');
   const more = missing.length > MISSING_NAMED ? `, and ${missing.length - MISSING_NAMED} more` : '';
   const missingWords = installed === 'some' ? `; missing: ${named}${more}` : '';
@@ -192,7 +193,7 @@ const status = {
   access: 'owner-and-admins',
   summary: 'The last backup, the firmware version, the migrations applied, and how fresh the cache is',
   description: [
-    'Four parts, each saying plainly what it knows. **backup**: the most recent backup the instance holds, how many it holds, the last backup or restore run, and one that was interrupted. **firmware**: the version the instance carries; whether all, some or none of its concepts are in the graph, each counted when a node is at its header\'s address, so either install counts (`installed: \'all\'` with `installedVersion` equal to `version` leaves nothing to install or update, and when they differ lifecycle seed-firmware updates it); how many of those a letter backs (`withLetters`, what `GET /api/ready` counts); which install put them there (`installedBy`) and the version it recorded (`installedVersion`, null for today\'s install, which records none); and what lifecycle seed-firmware last installed (`seeded`: the version, when, by whom, from what, and how many of its nodes were edited since; null when it has installed nothing). **migrations**: the whole graph\'s tapestryKeys and whether the uniqueness rule is in place, then each migration lifecycle migrate can run, whether the graph has it, and its last run — who ran it, when, and the backup taken before it. **cache**: how many nodes have a cached Tapestry JSON, and how many do not.',
+    'Four parts, each saying plainly what it knows. **backup**: the most recent backup the instance holds, how many it holds, the last backup or restore run, and one that was interrupted. **firmware**: the version the instance carries; whether all, some or none of its concepts are in the graph, each counted when a node is at its header\'s address, so either install counts (`installed: \'all\'` with `installedVersion` equal to `version` leaves nothing to install or update, and when they differ lifecycle seed-firmware updates it); how many of those have a header labelled `NostrEvent` (`withLetters`, what `GET /api/ready` counts; a letter export nostr signs doesn\'t add the label); which install put them there (`installedBy`) and the version it recorded (`installedVersion`, null for today\'s install, which records none); and what lifecycle seed-firmware last installed (`seeded`: the version, when, by whom, from what, and how many of its nodes were edited since; null when it has installed nothing). **migrations**: the whole graph\'s tapestryKeys and whether the uniqueness rule is in place, then each migration lifecycle migrate can run, whether the graph has it, and its last run — who ran it, when, and the backup taken before it. **cache**: how many nodes have a cached Tapestry JSON, and how many do not.',
     'A part that cannot be read answers `known: false` with its `problem`, and the others still answer. Status changes nothing.',
   ].join('\n\n'),
   inputs: {},
@@ -223,7 +224,7 @@ const status = {
       const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
       const graph = require('../../graph');
       const read = (cypher, params) => graph.read(cypher, params);
-      // Each concept counts when a node is at its header's address, with a letter or without one: the writes' guard's
+      // Each concept counts when a node is at its header's address, labelled NostrEvent or not: the writes' guard's
       // label match (story graph-operations-first-slice #69, ADR graph-operations-first-slice/0069 Decisions 1 to 3).
       // The list of concepts and the version carried still come from readInstallState (Decision 2).
       const slugs = [...new Set([...(s.installed || []), ...(s.missing || [])])];
@@ -238,9 +239,12 @@ const status = {
       const installedBy = installed === 'none' ? null : seeded ? 'seed-firmware' : withLetters.length ? 'install' : null;
       const installedVersion = installedBy === 'seed-firmware' ? (seeded.version || null) : null;
       const words = [firmwareSentence({ installed, present: present.length, total: s.totalCount, missing, carried: s.activeVersion, installedBy, installedVersion, seeded, assistant: !!ta })];
-      const unsigned = present.length - withLetters.length;
-      if (unsigned > 0) {
-        words.push(`${unsigned} of the concepts in the graph ${unsigned === 1 ? 'has' : 'have'} no letter yet, so GET /api/ready, GET /api/firmware/install-status and the Firmware Explorer page still count ${unsigned === 1 ? 'it' : 'them'} missing until ${unsigned === 1 ? 'it is' : 'they are'} signed.`);
+      // Headers with no NostrEvent label, signed or not: export nostr's letter doesn't add the label (ADR
+      // graph-operations-first-slice/0069 Amendment 2), so the readers that count it go on counting them missing.
+      const unlabelled = present.length - withLetters.length;
+      if (unlabelled > 0) {
+        const one = unlabelled === 1;
+        words.push(`${unlabelled} of the concepts in the graph ${one ? 'has' : 'have'} no NostrEvent label, so GET /api/ready, GET /api/firmware/install-status and the Firmware Explorer page count ${one ? 'it' : 'them'} missing, whether or not export nostr has signed ${one ? 'it' : 'them'}, until those readers count the node at each address as status does.`);
       }
       if (!seeded) words.push('Nothing has been installed by lifecycle seed-firmware yet.');
       // The first sentence already says when, if seed-firmware is the install it names (review round 1, finding 5).
