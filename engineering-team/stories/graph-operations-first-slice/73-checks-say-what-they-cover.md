@@ -1,6 +1,6 @@
 # Story 73: Each check's help says what it covers, and what no check covers yet
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Fix (help texts, two answer texts and one refusal's words)
 
