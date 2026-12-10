@@ -75,7 +75,8 @@ async function judgePairs(read, pairs) {
   const N = require('./_nodes');
   const Sch = require('./_schemas');
   const nodes = await M.nodesWithJson(read, pairs.map((p) => p.row.tapestryKey));
-  // Each node's JSON, read once: { keptIn, json } or { keptIn, outcome, problem } for one that can't be judged.
+  // Each node's JSON, read once: { keptIn, json, record } (record, the install record's sections it carries), or
+  // { keptIn, outcome, problem } for one that can't be judged.
   const views = new Map();
   const viewOf = (key) => {
     if (views.has(key)) return views.get(key);
