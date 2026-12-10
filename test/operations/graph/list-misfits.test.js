@@ -48,7 +48,7 @@
  *   LM18 it changes nothing, records nothing and signs nothing
  *   LM19 the command answers what the route answers, with no sign-in
  *   LM20 it is listed for an admin, with its inputs and refusals, and has its /docs entry
- *   LM21 its summary and description say what it judges, from which point of view, and what is left to A10.31
+ *   LM21 its summary and description say what it judges, from which point of view, and where the whole graph is judged
  *   LM22 every answer validates against the declared result; its findings are tolerate's items
  *   LM23 the rulebook's rules 7 and 10, firmware's copies of them, the catalog (its row and "At a glance") and BIBLE §10
  *        name it
@@ -89,7 +89,8 @@ const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const ELEMENT_KEYS = [...NODE_KEYS, 'findings', 'keptIn', 'outcome', 'problem'].sort();
 const ANSWER_KEYS = ['concept', 'cursor', 'elements', 'judged', 'kept', 'leftOut', 'misfits', 'notJudged', 'pov', 'stopped'];
 const NOTHING_CHANGED = /Nothing changed\.?\s*$/;
-const SUMMARY = "A concept's elements that don't fit it now, by its schema or by the values its enumerated fields allow, each with its problems, from a point of view";
+// ADR graph-operations-first-slice/0078 Decision 6: the summary says what a call with no concept judges too.
+const SUMMARY = "The nodes that don't fit their concepts now, by a concept's schema or by the values its enumerated fields allow, each with its problems, from a point of view: one concept's elements, or with no concept every concept's, firmware's own nodes apart";
 
 function needDecl() {
   if (!fs.existsSync(DECL)) throw new Error('src/operations/catalog/graph/list-misfits.js does not exist yet (ADR dlist-watchlist/0003 Decision 1)');
@@ -213,7 +214,6 @@ function mainRun() {
       list('r-bad-key', { concept: 'not a key' }),
       list('r-limit-0', { concept: k.gadget, limit: 0 }),
       list('r-limit-201', { concept: k.gadget, limit: 201 }),
-      list('r-missing', {}),
       list('r-input', { concept: k.gadget, set: k.commonSet }),
       list('r-cursor', { concept: k.gadget, cursor: 'garbage' }),
       list('r-cursor-read', { concept: k.gadget, cursor: cursorOf('graph list-elements', scopeOf([k.gadget, 'owner']), position) }),
@@ -615,7 +615,8 @@ test('LM14 [AC4, Decisions 1, 5 and 6]: a pov, an input or a cursor this read ca
   refused(a.req('r-bad-key'), 'r-bad-key', 400, 'invalid-input', 'concept');
   refused(a.req('r-limit-0'), 'r-limit-0', 400, 'invalid-input', 'limit');
   refused(a.req('r-limit-201'), 'r-limit-201', 400, 'invalid-input', 'limit');
-  refused(a.req('r-missing'), 'r-missing', 400, 'missing-input', 'concept');
+  // A call with no concept judges the whole graph now (ADR graph-operations-first-slice/0078): its own suite,
+  // list-misfits-whole-graph.test.js, holds what it answers.
   refused(a.req('r-input'), 'r-input', 400, 'unknown-input', 'set');
   for (const id of ['r-cursor', 'r-cursor-read', 'r-cursor-list', 'r-cursor-shape']) refused(a.req(id), id, 400, 'invalid-cursor', 'cursor');
   const { otherPov } = await pagesRun();
@@ -706,9 +707,11 @@ test('LM20 [AC5, Decisions 1 and 5]: it is listed for an admin, with its inputs 
   assert(e, `graph list-misfits is listed for an admin; problems: ${show(listed.body.data && listed.body.data.problems)}`);
   assert(e.kind === 'read' && e.method === 'GET' && e.access === 'owner-and-admins' && e.route === ROUTE && e.command === 'tapestry graph list-misfits', `a GET read for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route, command: e.command })}`);
   assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'cursor', 'limit', 'pov']), `its inputs: concept, pov, limit and cursor, and no set or direct (Decision 1); got ${show(Object.keys(e.inputs))}`);
-  assert(e.inputs.concept.required === true, `concept is required; got ${show(e.inputs.concept)}`);
+  assert(e.inputs.concept.required !== true, `concept isn't required: with none, every concept is judged (ADR graph-operations-first-slice/0078 Decision 6); got ${show(e.inputs.concept)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['unknown-node:404', 'not-a-concept:409', 'no-schema:409', 'unknown-pov:400', 'invalid-cursor:400', 'missing-input:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+  // No input is required now, so the catalog lists no missing-input for it (ADR graph-operations-first-slice/0078 Decision 6).
+  assert(!codes.includes('missing-input:400'), `with no input required, missing-input isn't among its refusals; got ${show(codes)}`);
+  for (const c of ['unknown-node:404', 'not-a-concept:409', 'no-schema:409', 'unknown-pov:400', 'invalid-cursor:400', 'unknown-input:400', 'invalid-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   const child = spawnSync(process.execPath, ['-e', `
@@ -721,15 +724,15 @@ test('LM20 [AC5, Decisions 1 and 5]: it is listed for an admin, with its inputs 
   const docs = line ? JSON.parse(line) : null;
   assert(docs && show(docs.methods) === show(['get']), `/docs has GET ${ROUTE}; got ${String(line).slice(0, 300)} ${(child.stderr || '').slice(-300)}`);
   assert(show(docs.names) === show(['concept', 'cursor', 'limit', 'pov']), `/docs gives its four query parameters; got ${show(docs.names)}`);
-  assert(/A10\.31/.test(docs.text) && /enumerated-value-allowed/.test(docs.text), '/docs says what it leaves to A10.31 and which rules it judges');
+  assert(/enumerated-value-allowed/.test(docs.text), '/docs says which rules it judges');
 });
 
-test('LM21 [AC5, Decision 9]: its summary and description say what it judges, from which point of view, and what is left to A10.31; nothing says "rule 10"', () => {
+test('LM21 [AC5, Decision 9]: its summary and description say what it judges, from which point of view, and that rules check has no scan for it; nothing says "rule 10"', () => {
   needDecl();
   delete require.cache[require.resolve(DECL)];
   const decl = require(DECL);
   assert(decl.group === 'graph' && decl.name === 'list-misfits' && decl.kind === 'read' && decl.access === 'owner-and-admins', `graph list-misfits, a read for the owner and admins; got ${show({ group: decl.group, name: decl.name, kind: decl.kind, access: decl.access })}`);
-  assert(decl.summary === SUMMARY, `its summary is Decision 9's; got ${show(decl.summary)}`);
+  assert(decl.summary === SUMMARY, `its summary is ADR graph-operations-first-slice/0078 Decision 6's; got ${show(decl.summary)}`);
   const text = [].concat(decl.description).join(' ');
   for (const [part, why] of [
     [RULE7, 'the schema rule it judges'],
@@ -742,8 +745,7 @@ test('LM21 [AC5, Decision 9]: its summary and description say what it judges, fr
     ['unreadable-json', 'what unreadable-json means'],
     ['20,000', 'the item bound'],
     ['20 seconds', 'the time bound'],
-    ['rules check', 'that the whole graph is rules check\'s'],
-    ['A10.31', 'still to come, as A10.31'],
+    ['rules check', 'that rules check has no scan for either rule, so this read is where they are run over the graph'],
   ]) assert(text.includes(part), `the description, which /docs and the listing are made from, mentions ${part}: ${why} (Decision 9); got ${show(text.slice(0, 900))}`);
   assert(/\bcache\b/i.test(text), 'it says the derived cache is not what it judges (Decision 3)');
   const published = [decl.summary, text, show(decl.inputs), show(decl.result)].join(' ');
