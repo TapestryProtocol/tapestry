@@ -349,3 +349,68 @@ The owner ratified all seven as recommended at the Architecture gate, on 2026-12
 7. **The switch and the record aren't in a backup,** so a restore onto another instance starts with the trigger off. I recommend this.
 
 The Product Owner's four details (within a minute; hourly by default, changeable; at least 30 days, one line per repeated skip; the first sweep at once) are met as Decision 6, Decisions 4 and 10, Decision 8 and Decision 4 state them.
+
+## Amendment 1 (Test Design, 2026-12-09): the points the tests had to pin
+
+> **Added in Test Design, for the owner to ratify at that gate.** The Decisions above are unchanged. The ADR's status stays as it was.
+
+Writing the tests found these points this ADR left open. Each is settled here as the tests now pin it. Test ids are in the test plan, `engineering-team/stories/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.test-plan.md`.
+
+1. **The engine's seam** (Implementation notes; AE1, AE2, AE25).
+   - `index.js` exports `start`, `main` and `defaultDeps`.
+   - `start(deps)` returns `{ done }`, or a promise that is `done`. `done` settles with 0 once the engine has ended after seeing the switch off.
+   - The engine never calls `process.exit`. `main()` does, after `lockHeld(8)`.
+   - Started with the switch already off, the engine ends within 2 s and adopts nothing.
+2. **What each of `deps` is** (AE3–AE28).
+   - `subscribe({ url, subscriptionId, filters, onEvent, onEose, onClose })` → `{ close() }`: `subscription.js`'s contract, with the new `subscriptionId`.
+   - `adopt(inputs)` → a promise of `{ status, body }`, as `callOperation` answers, with `runAfterAnswer` already run.
+   - `readWatchlist()` → a promise of `{ missing, watchlist }`. `missing` is `setUp`'s list. `watchlist` is `watchlistOf`'s map, or null when something is missing.
+   - `now()` → milliseconds.
+   - `timers` is `{ setTimeout, clearTimeout, setInterval, clearInterval }`, with Node's signatures. The engine waits only through these and reads the time only through `now`.
+   - `store` is `store.js`. The engine reaches the three files only through it.
+   - `log(line)`.
+   - The arrival lane calls `adopt` with exactly `{ item }`. A sweep calls it with exactly `{ list }`, then `{ list, until }` or `{ list, until, after }`. It never passes `dryRun`.
+3. **`defaultDeps()`** (AE29, AE30). Its `adopt` calls `findOperation('graph', 'adopt')`, `callOperation` and `runAfterAnswer` from `src/operations/index.js`'s exports. Its `readWatchlist` calls `setUp` and `watchlistOf` from `_adopt.js`'s exports. That way a suite that swaps those exports reaches them. With anything missing, `watchlistOf` isn't called.
+4. **`store.js`'s signatures** (AS1–AS17).
+   - `canonicalSwitch(switch)` → text.
+   - `parseSwitch(text)` → the switch, or null for text that isn't one.
+   - `readSwitch()` → the switch. Missing or unreadable reads as off, `sweepMinutes` 60, `onSince` null.
+   - `writeSwitch(switch)`.
+   - `readRecord()` → `{ version: 1, items: [], problems: [], dropped: 0 }` when there is no file.
+   - `addResult(record, answerItem, { via, list, at })` and `addProblem(record, { code, words }, { at })` each return the record. `at` is ISO text.
+   - `prune(record, now)` takes `now` in milliseconds and returns the record.
+   - `readStatus()` → null when there is no file. `writeStatus(status)`.
+   - A line's `change` is the answer's `change.id`.
+   - "That item's newest line" (Decision 8) is the item's line with the latest `firstAt`.
+   - A tie in `firstAt` is ordered by `item`, ascending. The results read's cursor uses the same order.
+   - The cap drops the oldest by `lastTriedAt`, skipped lines first. Only lines dropped by the cap count in `dropped`. Lines older than 30 days go without counting.
+5. **Which problem is which** (AE19, AE20, AR8).
+   - `relay-unreachable` is raised in two cases:
+     - the subscription closes with `connection refused`;
+     - `adopt` answers 500 with words saying its own relay couldn't be reached. The engine tells these apart by adopt's error text ("couldn't be reached").
+   - Any other 500 is `adopt-failed`. Its words hold adopt's error.
+   - `relay-unreachable` clears at the next EOSE. A sweep that ends with no problem clears the rest.
+   - `switch-unreadable` (Decision 2) is the results read's `problem` when `switch.json` can't be read. The switch then reads as off, so `not-running` doesn't apply.
+6. **The wrapper's seams** (AW1–AW9), as tagging-edges' wrapper has them:
+   - `BRAINSTORM_CONF`, default `/etc/brainstorm.conf`;
+   - `AUTO_ADOPT_POLL_SECONDS`, default 2;
+   - `node`, `flock` and `sleep` by their bare names, found through PATH;
+   - `index.js` found beside `run.sh`;
+   - `<dir>` made 0700.
+
+   A second wrapper on the same folder never starts node. What it does instead (wait and exit, as tagging-edges' does) is the Implementer's choice.
+7. **An empty Watchlist** (Decision 3 "the status says why"; AE17). There is no subscription. A sweep runs at once and calls nothing. The status says `watching: []` and `connected: false`. No `problem` code is pinned for it.
+8. **When the next sweep is due** (Decision 4; AE9, AE18, AE27).
+   - After a covered sweep, `nextSweepDueAt` is exactly that sweep's `startedAt` plus `sweepMinutes`.
+   - After a sweep a problem ended, the next is due `min(5, sweepMinutes)` minutes after that sweep finished.
+9. **The status's counts** (AE26, AE27).
+   - `connected` is true after the subscription's EOSE and false after its `onClose`.
+   - `queued` counts the refs waiting, not the one being judged.
+   - `lastArrivalAt` is when `adopt` answered an arrival.
+10. **The operations' words** (AA12, AR13). Each description must say, in words the tests match:
+    - `lifecycle auto-adopt`: graph adopt; the owner's Watchlist and rank; arrivals; sweeps; that the program sees a change within about "2 s"; that turning it on starts the "first sweep … at once"; that it starts off; and `auto-adopt-results`.
+    - `lifecycle auto-adopt-results`: graph adopt; the Watchlist and rank; arrivals; sweeps; "30 days"; "newest first"; that a repeated skip shows once; and how to turn the trigger on and off.
+11. **The results answer while off or unseen** (AR2, AR6, AR7).
+    - `running` is false when there is no `status.json`.
+    - `not-running` is the problem only while the switch is on.
+    - The record stays readable while off.
