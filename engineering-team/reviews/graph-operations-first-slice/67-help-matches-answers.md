@@ -279,3 +279,31 @@ Finding 1 is fixed: the refusal names `name`, `fields` or no input as the descri
 ## On PASS
 
 - [x] Story `**Status:**` flipped to `Done`. Findings 1 to 9 are fixed and read again by a second reviewer. The pull request's CI is still to come.
+
+## Left 7 to 9, by the builder
+
+`6db32223c` adds the failing tests, `978d9d4ea` fixes Left 7 and `e6abd29ff` fixes Left 8. Left 9 needed no change to the code, only the CE61 case in `6db32223c`. The verdict after the second read stands, and the story stays `Done`.
+
+- **Left 7.** `_schemas.js` keeps a note beside each problem in a `WeakMap`, never inside it: ajv's keyword and the field the problem names, so `<key>.name` for a `name` the section doesn't take. `checkElements` hands these notes to `inputOf` as a second argument, one per problem in the problems' order. No other operation passes `inputOf`, so no other answer or refusal changes, and a problem is still `{ path, message }`. `create-element`'s `inputOf` gives no input when the section doesn't take `name` or `slug`, since every element's section holds both. For every other problem, it reads the place from the field the problem names. A `required` field is then `<key>.<field>` where it was `<key>`, which is still the fields'. The description, AC3, the second choice and the test plan's AC3 row each say so in the same words. CE61 makes three more concepts, each with its schema put in its JSON schema node as CE61's first two are: `prb`, whose section doesn't take a name (no input), `prs`, whose section doesn't take a slug (no input), and `obj` (Left 9). gizmo's section no longer takes fields it doesn't list, and a field `fields` gave that it doesn't take names `fields`. CE61 also checks that `problemOf` gives `path` and `message` alone, with `path` the section's for a field not taken. CE60 asks the description for the new sentence.
+- **Left 8.** HM1's floor is 80 of today's 100 lists, and HM2's is 24 of today's 32 shapes. Each still fails a walk that reads nothing (L8a, L8b below).
+- **Left 9.** `obj`'s schema asks the name to be an object, and the refusal names `name`, as the code reads a problem at the section's name. A problem below `<key>.name` can't arise: the name in the JSON is always text, since `fields` may only repeat it (`bad-fields`), and ajv finds nothing below a string. So the `startsWith` half of the name's test is held by no case, and L9a survives.
+
+`create-element` 41 passed, `help-matches-answers` 7, `add-to-concept` 60, `add-to-concept-tolerate` 19, `update-node` 46, `update-node-shared` 13, `update-node-beside` 27, `create-set` 35 and `element-fits-schema` 11. Each ran alone with 0 failed and 0 skipped. `node test/operations.test.js` ran once in full: 2,042 passed, 0 failed, 20 skipped. CE61 grew new assertions, not new tests, so the count is the same as before. `scripts/harness-lint.sh` is clean, and `~/.tapestry/lmdb` doesn't exist after any run.
+
+13 mutations, one at a time, each file restored by `git checkout` after its run:
+
+| Id | Mutation | Killed by |
+|---|---|---|
+| L7a | `inputOf`'s test for a section that doesn't take name or slug taken out | CE61 |
+| L7b | `inputOf` reads each problem's `path` and ignores the notes | CE61 |
+| L7c | `throwFindings` passes `inputOf` no notes | CE61 |
+| L7d | `problemOf` keeps no note | CE61 |
+| L7e | the test looks for `name` alone, not `slug` | CE61 |
+| L7f | every field the section doesn't take names no input | CE60 and CE61 |
+| L7g | every problem at `name` or `slug` names no input, whatever its keyword | CE61 |
+| L7h | the field put inside the problem, as `field` | CE61 |
+| L7i | the description's new sentence taken out | CE60 |
+| L9a | a problem below `<key>.name` is no longer the name's | survived, as no such problem can arise |
+| L9b | a `type` problem at the name names no input | CE61 |
+| L8a | HM1 reads no list | HM1 |
+| L8b | HM2 reads no shape | HM2 |
