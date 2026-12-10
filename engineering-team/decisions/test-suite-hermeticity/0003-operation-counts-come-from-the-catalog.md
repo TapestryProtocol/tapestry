@@ -278,6 +278,8 @@ Review round 3 (the same review file, "Round 3") found three non-blocking things
 
 This round's failing test (CC15) and its fix are the Tester's, as before. No suite of the six changes, and neither does the catalog.
 
+The owner ratified Amendment 3 at the merge check's gate (2026-12-09), choosing to open the pull request.
+
 ## Amendment 4 (2026-12-09, at the merge with staging; for the owner's ratification at the next gate): a seventh pin, AA13
 
 While this story was in review, staging gained dlist-watchlist #5, which added lifecycle `auto-adopt` and `auto-adopt-results`. It raised the six suites' literal counts from 68 to 70, and its new suite pinned the same numbers: `test/operations/lifecycle/auto-adopt.test.js` AA13, "At a glance (70 operations)" and "Lifecycle (8)". Merging staging into this branch (commit `5bc45e2b3`) is the case this story exists for: two branches that each add operations.
@@ -287,3 +289,5 @@ While this story was in review, staging gained dlist-watchlist #5, which added l
 3. **Its broken copies are checked by hand, as the six's are.** AA13 must pass on the real catalog, and fail with `auto-adopt`'s row removed, with its name dropped, and on a merged miscount. CC7's guarded list stays the six's. `countedProblems` is the same call, and CC7 already holds it to failing on broken copies of every kind.
 
 Where this ADR and its test plan say "the six suites", the conversion now covers seven: the six and AA13.
+
+The owner ratified Amendment 4 at the merge check's gate (2026-12-09), choosing to open the pull request.
