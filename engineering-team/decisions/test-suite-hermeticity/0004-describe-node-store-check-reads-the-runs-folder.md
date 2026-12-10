@@ -124,7 +124,7 @@ They stay out of the gate. Each run of describe-node's suite takes about 17 s on
 - **The developer's store is never read,** not even to check whether it exists.
 - **Other suites can use `strayStores`.** Any suite that runs `runHarness` in a folder of its own can ask the same question. None is changed here.
 - **Not covered:** CAPS's child (`describe-node.test.js:229`), DN15's docs child (`:559`) and the seed's runs aren't checked. The old check meant to cover the two runs DN13 and DN18 make, and this keeps that scope. *(Amendment 1.2 corrects this: the seed's runs are checked, through the seed's folder.)*
-- **Debt:** SC3 reads source text, so renaming DN13 or DN18 means updating the guard. Its message says which test it looked for.
+- **Debt:** SC3 reads source text, so renaming DN13 or DN18 means updating the guard. Its message says which test it looked for. *(Amendment 3.2 adds: SC4 builds `assertNoStrayStores` with a fixed set of the suite's names, so an edit that uses another name means adding it to that set. SC4's message says so.)*
 - **Firmware reinstall required?** No. No concept changes, and nothing under `src/` changes.
 
 ## Implementation notes
@@ -212,3 +212,17 @@ Review round 2 (the same review file, "Round 2") found one blocking thing and fi
    - the test plan's AC4 row names `assertNoStrayStores`.
 
 Amendments 1 and 2 are for the owner's ratification at the next gate.
+
+## Amendment 3 (2026-12-10, at review round 3, which passed with three non-blocking findings; the owner chose to fix them before the pull request): DN18's check after its run, and SC4's set of names said out loud
+
+1. **SC3 requires DN18's check to come after its own run (Decision 2, Amendment 1.5; R3-N1).**
+   - **The gap:** SC3 checked that DN18 calls `await assertNoStrayStores(file, …)`, but not where. Moved above DN18's `runOn(file, …)`, the call checks the folder before the run can open anything, and the guard still passed 4 of 4.
+   - **The pin:** in DN18's body, the call must come after the last `runOn(file`.
+   - **DN13 needs no pin:** its `file` comes from `await mainRun()`, whose run has finished before the line that reads it.
+2. **SC4 says which names it hands the function (Amendment 2.2; R3-N2).**
+   - **The set:** SC4 builds `assertNoStrayStores` with a named set of the suite's names: `S`, `assert`, `path`, `fs` and the stand-in `seed`.
+   - **The message:** if the function throws a `ReferenceError`, SC4 fails with a message that names that set and says to add the missing name to it, if the suite defines it.
+   - **The coupling stays,** and Consequences' Debt line records it.
+3. **The story's probe line names what each probe opened (R3-N3).**
+
+Amendments 1 to 3 are for the owner's ratification at the next gate.
