@@ -101,4 +101,4 @@ The Product Owner filled in these details, for the owner to change or confirm at
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0005-auto-adopt-program-calls-graph-adopt.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.md`
