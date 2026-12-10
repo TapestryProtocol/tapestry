@@ -318,9 +318,11 @@ test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the n
   const { out } = await capsRun();
   const odd = await main('odd');
   assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot']) && odd.conceptsMore === false, `oddOne: agent and bot, by name; got ${show(odd.concepts)}`);
-  assert(show(odd.concepts) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
+  // Each entry also says whether the node fits the concept (story 77, ADR 0077), which describe-node-fits.test.js holds.
+  const refs = (list) => list.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }));
+  assert(show(refs(odd.concepts)) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
   const r2 = await main('r2');
-  assert(show(r2.concepts) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
+  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
   assert(show((await main('plain')).concepts) === show([]), 'a node no class thread reaches has none');
 });
 

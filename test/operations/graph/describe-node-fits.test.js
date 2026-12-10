@@ -20,7 +20,7 @@
  *
  *   DF1  every concept entry has exactly the six fields, each verdict with the fields it implies; every answer validates
  *   DF2  more than five problems: five listed, problemsMore the rest, the five being list-misfits' first five
- *   DF3  Rex: pet fits false with a problem at pet, pet dog fits true; after add-to-concept both fit
+ *   DF3  Rex: pet fits false, its pet section required, pet dog fits true; after add-to-concept both fit
  *   DF4  Rex: list-misfits names him on pet with the same problems, passes him over on pet dog; after, names him on neither
  *   DF5  MISFITS: every node and concept, describe-node's verdict is list-misfits' verdict, with the same problems
  *   DF6  ENUM: the same, with rule 10's misfits; Grok One's rule 7 problem before its rule 10 one
@@ -303,14 +303,15 @@ test('DF2 [AC1, Decision 2]: gizmo, with seven problems: five listed, problemsMo
 });
 
 // ── AC2 ──
-test('DF3 [AC2]: Rex, in pet dog, linked under pet with no pet section: pet fits false with a problem at pet, pet dog fits true; after add-to-concept both fit', async () => {
+test('DF3 [AC2]: Rex, in pet dog, linked under pet with no pet section: pet fits false, its pet section required, pet dog fits true; after add-to-concept both fit', async () => {
   const { before, after, k, petDog } = await petRun();
   const d = ok(before.req('rex'), 'rex');
   assert(show(d.concepts.map((c) => c.tapestryKey).sort()) === show([k.pet, petDog].sort()), `Rex's concepts are pet and pet dog; got ${show(d.concepts)}`);
   const pet = entryOf(d, k.pet);
   const dog = entryOf(d, petDog);
   assert(pet.fits === false, `pet: fits false; got ${show(pet)}`);
-  assert(pet.problems.some((p) => p.path === 'pet' && /required/.test(p.message)), `pet: a problem says its pet section is required; got ${show(pet.problems)}`);
+  // A section missing at the top is a problem with the JSON as a whole, as the element writes name one.
+  assert(pet.problems.some((p) => p.path === "the element's JSON" && /`pet` is required/.test(p.message)), `pet: a problem says its pet section is required; got ${show(pet.problems)}`);
   assert(dog.fits === true && dog.problems.length === 0, `pet dog: fits true; got ${show(dog)}`);
   const a = ok(after.req('rex-after'), 'rex-after');
   assert(entryOf(a, k.pet).fits === true && entryOf(a, petDog).fits === true, `after add-to-concept gives the pet section, both fit; got ${show(a.concepts)}`);
