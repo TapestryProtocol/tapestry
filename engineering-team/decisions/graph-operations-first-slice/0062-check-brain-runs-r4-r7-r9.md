@@ -1,6 +1,6 @@
 # ADR 0062: `rules check-brain` runs R4, R7 and R9
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-10, with Amendment 1)
 **Date:** 2026-12-08
 **Amended:** 2026-12-09, Amendment 1: R7 holds each concept to exactly one intension, with a new code, `validated-many`; the cursor goes to `brain-rules-8`.
 **Story:** `engineering-team/stories/graph-operations-first-slice/62-check-brain-runs-r4-r7-r9.md`
