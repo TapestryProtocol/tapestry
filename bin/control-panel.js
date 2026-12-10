@@ -43,6 +43,7 @@ const cors = require('cors');
 const WebSocket = require('ws');
 const { useWebSocketImplementation } = require('nostr-tools/pool');
 const { authMiddleware } = require('../src/middleware/auth');
+const { listenArgs, problems, bootLines } = require('../src/lib/instance-access');
 require('websocket-polyfill');
 
 useWebSocketImplementation(WebSocket);
@@ -104,6 +105,14 @@ function getNeo4jConnection() {
     user: getConfigFromFile('NEO4J_USER', 'neo4j'),
     password: getConfigFromFile('NEO4J_PASSWORD')
   };
+}
+
+// The listen host and local trust (ADR graph-operations-first-slice/0070 Decision 4): a value the server doesn't know
+// stops it here, before anything listens. The line names the setting, never the value.
+const accessProblems = problems();
+if (accessProblems.length) {
+  for (const line of accessProblems) console.error(line);
+  process.exit(1);
 }
 
 // Create Express app
@@ -433,13 +442,15 @@ app.use(authMiddleware);
     httpsServer.on('error', (err) => {
       console.error('HTTPS server error:', err);
     });
-    httpsServer.listen(port, () => {
+    httpsServer.listen(...listenArgs(port), () => {
       console.log(`Brainstorm Control Panel running on HTTPS port ${port}`);
+      for (const line of bootLines()) console.log(line);
     });
   } else {
     const httpServer = http.createServer(app);
-    httpServer.listen(port, () => {
+    httpServer.listen(...listenArgs(port), () => {
       console.log(`Brainstorm Control Panel running on HTTP port ${port}`);
+      for (const line of bootLines()) console.log(line);
     });
   }
 })().catch(err => {
