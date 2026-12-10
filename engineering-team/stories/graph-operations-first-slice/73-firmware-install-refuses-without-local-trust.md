@@ -1,6 +1,6 @@
 # Story 73: The firmware install route refuses while local trust is off
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Fix
 
@@ -29,14 +29,14 @@ As the owner or an admin of an instance run with local trust off, when I ask for
 
 ## Acceptance criteria
 
-- [ ] **AC1: With local trust off, the route refuses.** With `TAPESTRY_LOCAL_TRUST=off`, a `POST /api/firmware/install` that passed the central check is answered 409 with the body `{ success: false, code: 'local-trust-off', error }`. `handleFirmwareInstall` is not called, `createInternalBridge` is not called, and no request is handed to the app. The answer is the same for every body, a dry run and a single pass included.
-- [ ] **AC2: The message.** `error` reads: `Firmware was not installed. This route installs through calls the server makes to itself, which it accepts only while local trust is on, and local trust is off here (TAPESTRY_LOCAL_TRUST=off). Put firmware in with lifecycle seed-firmware instead. Nothing changed.` It names the setting and `lifecycle seed-firmware`. It holds nothing read from the environment, the conf or the request.
-- [ ] **AC3: Both registrations refuse.** The route registered by `registerNormalizeRoutes` and the one registered by `registerFirmwareApiRoutes` are the same function, exported by one new module under `src/api/firmware/`. Neither file passes `handleFirmwareInstall` to `app.post` itself. The answer of AC1 holds for each registration taken alone, so it doesn't depend on which `src/api/index.js` registers first.
-- [ ] **AC4: With local trust on, the route is today's.** With `TAPESTRY_LOCAL_TRUST` unset, empty, `on`, or any value `localTrustOn()` answers true for, the route calls `handleFirmwareInstall(req, res)` once with the request and response it was given, returns what it returns, and writes nothing to the response itself. The setting is read on each request, as the central check reads it.
-- [ ] **AC5: A visitor learns nothing new.** The refusal is made in the route's handler position, after the central check. With local trust off, a request with no session is answered 401 `Sign in as the owner or an admin to do this.`, and a signed-in key that is neither the owner nor an admin 403, each by the central check, with a body that names neither the setting nor `seed-firmware`. Only the owner and an admin receive the 409. `src/middleware/auth.js` and `src/middleware/routeAccess.js` don't change.
-- [ ] **AC6: The API description says so.** `src/api/openapi.yaml` lists the 409 for `POST /api/firmware/install`, with its code and when it is given.
-- [ ] **AC7: The docs say what the route does.** The `TAPESTRY_LOCAL_TRUST` row of `docs/CONFIGURATION.md` and the list of what a run from a checkout doesn't run in `docs/DEVELOPMENT.md` say that the route refuses with local trust off and point to `lifecycle seed-firmware`. Neither says the route answers success.
-- [ ] **AC8: The protected paths are untouched.** Nothing under `src/firmware/`, `src/operations/rules/` or `firmware/` changes, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`. No file of the container's start changes, and none sets `TAPESTRY_LOCAL_TRUST`.
+- [x] **AC1: With local trust off, the route refuses.** With `TAPESTRY_LOCAL_TRUST=off`, a `POST /api/firmware/install` that passed the central check is answered 409 with the body `{ success: false, code: 'local-trust-off', error }`. `handleFirmwareInstall` is not called, `createInternalBridge` is not called, and no request is handed to the app. The answer is the same for every body, a dry run and a single pass included.
+- [x] **AC2: The message.** `error` reads: `Firmware was not installed. This route installs through calls the server makes to itself, which it accepts only while local trust is on, and local trust is off here (TAPESTRY_LOCAL_TRUST=off). Put firmware in with lifecycle seed-firmware instead. Nothing changed.` It names the setting and `lifecycle seed-firmware`. It holds nothing read from the environment, the conf or the request.
+- [x] **AC3: Both registrations refuse.** The route registered by `registerNormalizeRoutes` and the one registered by `registerFirmwareApiRoutes` are the same function, exported by one new module under `src/api/firmware/`. Neither file passes `handleFirmwareInstall` to `app.post` itself. The answer of AC1 holds for each registration taken alone, so it doesn't depend on which `src/api/index.js` registers first.
+- [x] **AC4: With local trust on, the route is today's.** With `TAPESTRY_LOCAL_TRUST` unset, empty, `on`, or any value `localTrustOn()` answers true for, the route calls `handleFirmwareInstall(req, res)` once with the request and response it was given, returns what it returns, and writes nothing to the response itself. The setting is read on each request, as the central check reads it.
+- [x] **AC5: A visitor learns nothing new.** The refusal is made in the route's handler position, after the central check. With local trust off, a request with no session is answered 401 `Sign in as the owner or an admin to do this.`, and a signed-in key that is neither the owner nor an admin 403, each by the central check, with a body that names neither the setting nor `seed-firmware`. Only the owner and an admin receive the 409. `src/middleware/auth.js` and `src/middleware/routeAccess.js` don't change.
+- [x] **AC6: The API description says so.** `src/api/openapi.yaml` lists the 409 for `POST /api/firmware/install`, with its code and when it is given.
+- [x] **AC7: The docs say what the route does.** The `TAPESTRY_LOCAL_TRUST` row of `docs/CONFIGURATION.md` and the list of what a run from a checkout doesn't run in `docs/DEVELOPMENT.md` say that the route refuses with local trust off and point to `lifecycle seed-firmware`. Neither says the route answers success.
+- [x] **AC8: The protected paths are untouched.** Nothing under `src/firmware/`, `src/operations/rules/` or `firmware/` changes, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`. No file of the container's start changes, and none sets `TAPESTRY_LOCAL_TRUST`.
 
 ## Decisions
 
@@ -60,6 +60,10 @@ As the owner or an admin of an instance run with local trust off, when I ask for
 - The refusals under `src/operations/catalog/graph/` that say `Install it first (POST /api/firmware/install)`. With local trust off that advice now leads to a 409 whose message names `lifecycle seed-firmware`.
 - The Firmware Explorer page. It shows the refusal's text in its error line as it shows any other failure.
 - Making a container's scheduled jobs and firmware on boot sign in, so that a container could run with local trust off.
+
+## Follow-up
+
+- **The refusals that send a person to the route.** The refusals under `src/operations/catalog/graph/` (`_properties.js`, `_elements.js`, `_concepts.js`, `_memberships.js`, `_removal.js`, `_fields.js`, `create-set.js`, `update-node.js`, `delete-node.js`) and the one in `src/api/concept/pullClassThread.js` say "Install it first (POST /api/firmware/install)". With local trust off that advice now leads to this story's 409, whose sentence names `lifecycle seed-firmware`, so a person gets there in two steps. A follow-up story could have those refusals name `lifecycle seed-firmware` too. That changes each refusal's text and the suites that pin it, so this story leaves it.
 
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0070-listen-host-and-local-trust.md` (its open question, answered 2026-12-10)
