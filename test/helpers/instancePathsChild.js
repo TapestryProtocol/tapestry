@@ -86,13 +86,18 @@ const NAMES = ['access', 'appendFile', 'chmod', 'copyFile', 'cp', 'createReadStr
   'mkdir', 'mkdtemp', 'open', 'opendir', 'readdir', 'readFile', 'readlink', 'realpath', 'rename', 'rm', 'rmdir', 'stat', 'symlink',
   'link', 'truncate', 'unlink', 'utimes', 'writeFile', 'watch', 'watchFile'];
 
+// Files a dependency reads to learn the platform, not a place the server keeps anything: node-gyp-build tests
+// /etc/alpine-release on Linux to tell musl from glibc when a native module loads. They pass through, unrecorded,
+// so the record is the same on every platform.
+const PLATFORM_PROBES = new Set(['/etc/alpine-release']);
+
 /** Record the paths of one call; the first blocked one, or null. */
 function note(base, args) {
   const n = TWO_PATHS.has(base) ? 2 : 1;
   let blocked = null;
   for (let i = 0; i < n; i++) {
     const p = asPath(args[i]);
-    if (p === null) continue;
+    if (p === null || PLATFORM_PROBES.has(p)) continue;
     const b = isBlocked(p);
     // open with a write flag is a write.
     const write = WRITES.has(base) || (base === 'open' && typeof args[1] === 'string' && /[wa+]/.test(args[1]));
