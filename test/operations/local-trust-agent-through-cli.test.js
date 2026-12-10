@@ -161,7 +161,7 @@ test('LX1: with TAPESTRY_LOCAL_TRUST=off and no header added, an admin\'s CLI si
 
 test('LX2: the same server with the setting unset answers whoami with local, which it does only for a request with no forwarding header', async () => {
   // The CLI signs in before its first call when it keeps no sign-in for the instance (clients/cli/src/signin.js,
-  // authed), so this server is asked a sign-in too; AC7 says it is asked none. The answer `local` is what shows
+  // authed), so this server is asked a sign-in too, as AC7 says. The answer `local` is what shows
   // that nothing added the header: the rule stamps a request that carries a session as local when it has none. ADR
   // 0070, "Where the code and the design may differ", records this.
   const owner = makeKey();

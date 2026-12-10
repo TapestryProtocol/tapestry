@@ -15,6 +15,7 @@
  *   LH1-LH3  the listen host                                                     [AC1]
  *   LT1-LT3  the trust setting, read on each request                             [AC2]
  *   LT4-LT5  with the setting unset or any value but `off`, today's answers      [AC3]
+ *   LT4b     the same for signed-in requests from loopback, rule on and off       [AC3, AC4]
  *   LT6-LT9  with `off`, no request is local                                      [AC4]
  *   LB1-LB2  a value the server doesn't know stops the start                      [AC5]
  *   LB3-LB4  both logged at start                                                 [AC6]
@@ -167,7 +168,7 @@ test('LH1: listenHost() is null unset and empty, the value as given otherwise; l
     assert(listenHost() === null, `empty: null; got ${show(listenHost())}`);
     assert(show(listenArgs(7778)) === show([7778]), `empty: [7778]; got ${show(listenArgs(7778))}`);
   });
-  for (const h of ['127.0.0.1', '::1', 'localhost', 'brain.example.test', ' 127.0.0.1']) {
+  for (const h of ['127.0.0.1', '::1', 'localhost', 'brain.example.test', 'Brain.Example.Test', ' 127.0.0.1', '   ']) {
     await withEnv({ [HOST]: h }, () => {
       assert(listenHost() === h, `${show(h)}: as given; got ${show(listenHost())}`);
       assert(show(listenArgs(7778)) === show([7778, h]), `${show(h)}: [7778, host]; got ${show(listenArgs(7778))}`);
@@ -316,6 +317,78 @@ test('LT5: a path outside /api/ passes unstamped in every row, for every value, 
   assert(wrong.length === 0, `outside /api/ must pass unstamped:${NL}        ${wrong.slice(0, 12).join(`${NL}        `)}`);
 });
 
+// The customer-or-owner quirk's routes (CUSTOMER_OR_OWNER_ROUTES in auth.js), each public in the table.
+const QUIRK = Object.freeze({
+  quirkQuery: ['POST', '/api/neo4j/query'],
+  quirkCustomers: ['GET', '/api/get-customers'],
+  quirkCustomer: ['GET', '/api/get-customer'],
+});
+const QUIRK_REFUSED = refused(403, 'Proper authentication required. Only the system owner or a customer can perform this action.');
+const SIGNED = Object.freeze({ owner: OWNER, admin: ADMIN, stranger: STRANGER });
+// With `off`, the answer for each signed-in caller from loopback, written out from the middleware before the change
+// for a request that came through nginx (the same session with a forwarding header).
+const SIGNED_OFF = Object.freeze({
+  owner: { public: PASS, signedIn: PASS, ownerSide: PASS, ownerOnly: PASS, unmatched: PASS, quirkQuery: PASS, quirkCustomers: PASS, quirkCustomer: PASS },
+  admin: {
+    public: PASS, signedIn: PASS, ownerSide: PASS, ownerOnly: refused(403, 'Only the owner can do this.'), unmatched: PASS,
+    quirkQuery: PASS, quirkCustomers: PASS, quirkCustomer: PASS,
+  },
+  stranger: {
+    public: PASS, signedIn: PASS, ownerSide: refused(403, 'Only the owner or an admin can do this.'),
+    ownerOnly: refused(403, 'Only the owner can do this.'), unmatched: refused(403, 'Only the owner or an admin can do this.'),
+    quirkQuery: QUIRK_REFUSED, quirkCustomers: QUIRK_REFUSED, quirkCustomer: QUIRK_REFUSED,
+  },
+});
+
+/**
+ * Run fn with CustomerManager answering "no such customer" from memory, counting each time it is asked. The real one
+ * makes /var/lib/brainstorm/customers on its first use; auth.js holds the class, so its prototype is the seam.
+ */
+async function withNoCustomers(fn) {
+  const CustomerManager = require(path.join(ROOT, 'src/utils/customerManager.js'));
+  const proto = CustomerManager.prototype;
+  const saved = { initialize: proto.initialize, getCustomer: proto.getCustomer };
+  const asked = { count: 0 };
+  proto.initialize = async function initialize() {};
+  proto.getCustomer = async function getCustomer() { asked.count += 1; return null; };
+  try { return await fn(asked); } finally { Object.assign(proto, saved); }
+}
+
+test('LT4b: a signed-in request from loopback with no header is local for every value but `off`, on every route and the three quirk routes; with `off` it is judged by its key', async () => {
+  const routes = { ...ROUTE, ...QUIRK };
+  const wrong = [];
+  await withNoCustomers(async (asked) => {
+    for (const v of TODAY) {
+      await withEnv({ [TRUST]: v }, async () => {
+        for (const peer of LOOPBACK) {
+          for (const [who, key] of Object.entries(SIGNED)) {
+            for (const name of Object.keys(routes)) {
+              const got = answer(await judge({ peer, sess: session(key), route: routes[name] }));
+              if (show(got) !== show(LOCAL)) wrong.push(`${label(v)} / ${peer} / ${who} / ${name}: want local, got ${show(got)}`);
+            }
+          }
+        }
+      });
+    }
+    if (asked.count !== 0) wrong.push(`with the rule on, the customer check is never reached from loopback; it was asked ${asked.count} times`);
+    await withEnv({ [TRUST]: 'off' }, async () => {
+      for (const peer of LOOPBACK) {
+        for (const [who, key] of Object.entries(SIGNED)) {
+          for (const name of Object.keys(routes)) {
+            const got = answer(await judge({ peer, sess: session(key), route: routes[name] }));
+            const want = SIGNED_OFF[who][name];
+            if (show(got) !== show(want)) wrong.push(`off / ${peer} / ${who} / ${name}: want ${show(want)}, got ${show(got)}`);
+            // The same session through nginx answers the same: with `off` the peer decides nothing in the central check.
+            const proxied = answer(await judge({ peer, headers: HEADERS['X-Forwarded-For'], sess: session(key), route: routes[name] }));
+            if (show(proxied) !== show(want)) wrong.push(`off / ${peer} via X-Forwarded-For / ${who} / ${name}: want ${show(want)}, got ${show(proxied)}`);
+          }
+        }
+      }
+    });
+  });
+  assert(wrong.length === 0, `${wrong.length} signed-in answers are wrong:${NL}        ${wrong.slice(0, 12).join(`${NL}        `)}`);
+});
+
 // ── AC4: with `off`, no request is local ───────────────────────────────────────────────────────────────────────────────
 
 test('LT6: with `off`, each loopback peer with no header and no session is a visitor on every route', async () => {
@@ -432,7 +505,7 @@ test('LB1: problems() is [] unset, empty, `on` and `off`; any other value is one
     await withEnv({ [TRUST]: v }, () => assert(show(problems()) === '[]', `${label(v)}: no problem; got ${show(problems())}`));
   }
   const long = `x${'Q7'.repeat(99)}z`;
-  for (const v of ['OFF', 'false', '0', 'off ', ' on', 'secret-pasted-here', long]) {
+  for (const v of ['OFF', 'true', 'false', '0', 'off ', ' on', 'secret-pasted-here', long]) {
     await withEnv({ [TRUST]: v }, () => {
       const p = problems();
       assert(Array.isArray(p) && p.length === 1 && typeof p[0] === 'string' && !p[0].includes(NL), `${label(v)}: one line; got ${show(p)}`);
@@ -444,17 +517,30 @@ test('LB1: problems() is [] unset, empty, `on` and `off`; any other value is one
   await withEnv({ [TRUST]: 'false' }, () => assert(problems()[0] === 'TAPESTRY_LOCAL_TRUST must be "on" or "off" (unset means on). The server did not start.', `the line of ADR Decision 4; got ${show(problems()[0])}`));
 });
 
-test('LB2: bin/control-panel.js asks problems() and exits 1 after its configuration is loaded and before either listen', () => {
+// The check at start, whole (ADR 0070 Decision 4): on stderr, exit 1, and the app made only after it.
+const START_CHECK = [
+  'const accessProblems = problems();',
+  'if (accessProblems.length) {',
+  '  for (const line of accessProblems) console.error(line);',
+  '  process.exit(1);',
+  '}',
+  '',
+  '// Create Express app',
+  'const app = express();',
+  'const port = process.env.CONTROL_PANEL_PORT || 7778;',
+].join(NL);
+
+test('LB2: bin/control-panel.js asks problems() and exits 1 after its configuration is loaded, where it reads the port, before either listen', () => {
   const src = read(ENTRY);
   const config = src.indexOf("require('../lib/config')");
-  const ask = src.indexOf('problems()');
-  const exit = ask >= 0 ? src.indexOf('process.exit(1)', ask) : -1;
+  const at = src.indexOf(START_CHECK);
   const listens = [src.indexOf('httpsServer.listen('), src.indexOf('httpServer.listen(')];
   assert(config >= 0, "require('../lib/config') is still there");
-  assert(ask > config, 'problems() is asked after the configuration is loaded');
-  assert(exit > ask && exit - ask < 400, 'process.exit(1) follows the check');
-  assert(listens.every((l) => l > exit), 'both come before either .listen(');
+  assert(at >= 0, `the check reads, whole, right above the app and the port:${NL}${START_CHECK}`);
+  assert(at > config, 'problems() is asked after the configuration is loaded');
+  assert(listens.every((l) => l > at), 'the check comes before either .listen(');
   assert((src.match(/problems\(\)/g) || []).length === 1, 'asked once');
+  assert((src.match(/accessProblems/g) || []).length === 3, 'accessProblems is read nowhere else');
 });
 
 // ── AC6: both logged at start ──────────────────────────────────────────────────────────────────────────────────────────
@@ -494,17 +580,21 @@ test('LB3: bootLines() is two lines for each of the four pairs, in the ADR\'s wo
   }
 });
 
-test('LB4: bin/control-panel.js logs bootLines() inside each listen callback, after today\'s running-on line, kept as written', () => {
+/** Each listen call with its callback, whole: today's running-on line, then the two boot lines, and nothing else. */
+const LISTEN_CALL = (server, proto) => [
+  `    ${server}.listen(...listenArgs(port), () => {`,
+  `      console.log(\`Brainstorm Control Panel running on ${proto} port \${port}\`);`,
+  '      for (const line of bootLines()) console.log(line);',
+  '    });',
+].join(NL);
+
+test('LB4: bin/control-panel.js logs bootLines() inside each listen callback, after today\'s running-on line, kept as written, and nothing else', () => {
   const src = read(ENTRY);
-  for (const [s, line] of [['httpsServer', 'running on HTTPS port ${port}'], ['httpServer', 'running on HTTP port ${port}']]) {
-    const at = src.indexOf(`${s}.listen(`);
-    assert(at >= 0, `${s}.listen( is there`);
-    const end = src.indexOf('});', at);
-    const callback = src.slice(at, end);
-    assert(callback.includes(`Brainstorm Control Panel ${line}`), `the ${s} callback still logs \`Brainstorm Control Panel ${line}\``);
-    assert(callback.includes('bootLines()'), `the ${s} callback logs bootLines()`);
-    assert(callback.indexOf('bootLines()') > callback.indexOf(line), `the ${s} callback logs bootLines() after the running-on line`);
+  for (const [s, proto] of [['httpsServer', 'HTTPS'], ['httpServer', 'HTTP']]) {
+    const want = LISTEN_CALL(s, proto);
+    assert(src.split(want).length === 2, `the ${s} listen call and its callback read, whole, once:${NL}${want}`);
   }
+  assert((src.match(/bootLines\(\)/g) || []).length === 2, 'bootLines() is logged in the two callbacks and nowhere else');
 });
 
 // ── AC8: what leaned on the rule is listed ─────────────────────────────────────────────────────────────────────────────
@@ -538,7 +628,16 @@ test('LD1: lifecycle seed-firmware and status, and each file under src/operation
   }
 });
 
-/** Files under src/ that read req.localTrusted in code (comments and the middleware's own stamp left out). */
+/**
+ * Files under src/ that read the stamp in code, whatever the request is named: `x.localTrusted` or `x?.localTrusted`
+ * that isn't assigned, `x['localTrusted']`, and a destructuring `{ localTrusted } =`. Comments, the middleware's own
+ * stamp and an object built with `localTrusted: true` are left out.
+ */
+const STAMP_READS = [
+  /[\w$)\]]\s*\??\.\s*localTrusted\b(?!\s*=(?!=))/,
+  /\[\s*['"`]localTrusted['"`]\s*\](?!\s*=(?!=))/,
+  /\{[^{}]*\blocalTrusted\b[^{}:]*\}\s*=(?!=)/,
+];
 function readersOfLocalTrusted() {
   const out = new Set();
   for (const f of filesUnder(path.join(ROOT, 'src'))) {
@@ -546,7 +645,7 @@ function readersOfLocalTrusted() {
     for (const line of read(f).split(NL)) {
       const t = line.trim();
       if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) continue;
-      if (/\breq(?:\s*&&\s*req)?\.localTrusted\b(?!\s*=(?!=))/.test(t)) { out.add(rel(f)); break; }
+      if (STAMP_READS.some((re) => re.test(t))) { out.add(rel(f)); break; }
     }
   }
   return [...out].sort();
@@ -592,11 +691,41 @@ function readersTheAdrNames() {
   return [...out].sort();
 }
 
-test('LD2: every file under src/ that reads req.localTrusted is named in the ADR\'s Decision 5, and the ADR names none that doesn\'t', () => {
+// The files under src/ that name the peer's address or a forwarding header in code: the central check, the firmware
+// bridge's request (which sets them) and isLoopbackRequest, which ADR 0070 Decision 5 names. A new one fails LD2.
+const PEER_READERS = ['src/api/trustedList/index.js', 'src/firmware/install.js', 'src/middleware/auth.js'];
+
+// remoteAddress, req.ip or req.ips, or a forwarding header read by name (`h['x-forwarded-for']`, `req.get('x-real-ip')`).
+const PEER_READS = /remoteAddress|\breq\.ips?\b|\[\s*['"`]x-(?:forwarded-for|real-ip)['"`]\s*\]|\.(?:get|header)\(\s*['"`]x-(?:forwarded-for|real-ip)/i;
+
+function readersOfThePeer() {
+  const out = new Set();
+  for (const f of filesUnder(path.join(ROOT, 'src'))) {
+    if (!f.endsWith('.js')) continue;
+    for (const line of read(f).split(NL)) {
+      const t = line.trim();
+      if (t.startsWith('*') || t.startsWith('//') || t.startsWith('/*')) continue;
+      if (PEER_READS.test(t)) { out.add(rel(f)); break; }
+    }
+  }
+  return [...out].sort();
+}
+
+test('LD2: every file under src/ that reads req.localTrusted is named in the ADR\'s Decision 5, and the ADR names none that doesn\'t; so is the other loopback check', () => {
+  // A reader is found whatever it names the request (`request.localTrusted`, `r?.localTrusted`, a destructuring).
+  const probe = ['if (request.localTrusted) next();', 'const ok = r?.localTrusted;', "if (q['localTrusted']) x();", 'const { localTrusted } = req;'];
+  for (const line of probe) assert(STAMP_READS.some((re) => re.test(line)), `the search finds ${show(line)}`);
+  for (const line of ['req.localTrusted = true;', 'const req = { body, localTrusted: true, params: {}, query: {} };']) {
+    assert(!STAMP_READS.some((re) => re.test(line)), `the search leaves out ${show(line)}`);
+  }
   const found = readersOfLocalTrusted();
   assert(show(found) === show(READERS), `the readers under src/ are the suite's list; found ${show(found)}`);
   const named = readersTheAdrNames();
   assert(show(named) === show(READERS), `the ADR's table names exactly these; it names ${show(named)}`);
+  const peer = readersOfThePeer();
+  assert(show(peer) === show(PEER_READERS), `the files under src/ that name the peer's address or a forwarding header are the suite's list; found ${show(peer)}`);
+  const adr = read(ADR);
+  assert(adr.includes('`isLoopbackRequest` in `src/api/trustedList/index.js`'), 'the ADR names isLoopbackRequest in src/api/trustedList/index.js');
 });
 
 test('LD3: docs/CONFIGURATION.md names both settings, their values, what unset means, and what `off` is for', () => {
@@ -616,6 +745,9 @@ test('LD3: docs/CONFIGURATION.md names both settings, their values, what unset m
 
 const CONTAINER_DIRS = ['docker', 'setup'];
 const CONTAINER_FILES = ['Dockerfile', 'docker-compose.yml', 'config/brainstorm.conf.template'];
+// Every file a container or a deployed host reads its environment from: none may name either setting.
+const NAMING_DIRS = [...CONTAINER_DIRS, 'systemd', 'deploy'];
+const NAMING_FILES = [...CONTAINER_FILES, 'docker-compose.dev.yml', 'docker-compose.override-example.yml'];
 const UNTOUCHED_DIRS = [...CONTAINER_DIRS, 'src/operations/rules', 'src/firmware', 'firmware'];
 const UNTOUCHED_FILES = [...CONTAINER_FILES, 'docs/GRAPH_RULES.md', 'src/operations/catalog/lifecycle/_seed.js'];
 
@@ -637,11 +769,12 @@ test('LC1: nothing changed under the container\'s files, the rules, firmware or 
   } else {
     console.log('        (no origin/staging or origin/main to diff against: only the names are checked)');
   }
+  for (const d of NAMING_DIRS) assert(filesUnder(path.join(ROOT, d)).length > 0, `${d}/ is there to read`);
+  for (const f of NAMING_FILES) assert(fs.existsSync(path.join(ROOT, f)), `${f} is there to read`);
   const files = [
-    ...CONTAINER_DIRS.flatMap((d) => filesUnder(path.join(ROOT, d))),
-    ...CONTAINER_FILES.map((f) => path.join(ROOT, f)).filter((f) => fs.existsSync(f)),
+    ...NAMING_DIRS.flatMap((d) => filesUnder(path.join(ROOT, d))),
+    ...NAMING_FILES.map((f) => path.join(ROOT, f)),
   ];
-  assert(files.length > 0, 'the container\'s files are there');
   const naming = files.filter((f) => { const t = read(f); return t.includes(HOST) || t.includes(TRUST); }).map(rel);
   assert(naming.length === 0, `no container file names ${HOST} or ${TRUST}; these do: ${show(naming)}`);
 });
