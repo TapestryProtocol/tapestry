@@ -483,6 +483,11 @@ const suites = [
   { file: 'tapestry-explorer-menu.test.js' },
   { file: 'tapestry-explorer-page.test.js' },
   { file: 'tapestry-explorer-wiring.test.js' },
+  // tapestry-explorer-read #2 (ADR tapestry-explorer-read/0002): the rules every Explorer table shares, as a pure
+  // module, and the Concepts table in full, rendered in Node through test/helpers/jsxRender.js. The operation's new
+  // input placement has its own suite under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-table-lib.test.js' },
+  { file: 'tapestry-explorer-table.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

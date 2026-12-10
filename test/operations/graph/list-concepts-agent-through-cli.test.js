@@ -21,6 +21,10 @@
  *
  * EXPECTED NOW: LA1 fails at its first step, which checks that src/operations/catalog/graph/list-concepts.js exists
  * (ADR Decision 1), before any server starts. It is no guard.
+ *
+ * Story tapestry-explorer-read #2 adds six rows with no superset to test/helpers/conceptListGraph.js's seed (ADR
+ * tapestry-explorer-read/0002 Decision 1). LA1 counts the seed's rows, so until the read answers every concept header
+ * it fails on the count: 24 kept where the seed now holds 30.
  */
 
 const fs = require('fs');

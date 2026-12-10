@@ -1,0 +1,310 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { WORDS, fill, parts } from '@tapestry/explorerWords';
+import {
+  PAGE_SIZE, FILTER_FROM, GO_TO_FROM, arrange, totalLine, heldView, goToPage, openBox, typeInBox, boxFollows,
+} from '@tapestry/explorerTable';
+import { Button } from './ds/Button';
+import Parts from './Parts';
+
+/**
+ * A table card's filter row, scroll box and foot, as every Explorer table shares them (design guide B4 and the Table
+ * card; story tapestry-explorer-read/2, ADR tapestry-explorer-read/0002 Decisions 4 and 6). The rules run in
+ * src/lib/explorerTable.js; this piece draws them.
+ *
+ * The table holds every row in the page, in name order. `view` is the view the address names, and `onView(next)`
+ * writes the next view back. The address follows each write late, so the filter box keeps its own text, and every
+ * write carries it (openBox in explorerTable.js). A sort whose column still reads keeps the order and the page shown,
+ * under X77, until the read ends (heldView). The clamp of an open description is measured before it paints, and again
+ * when it changes size: `measure(node)` says whether the clamped text overflows, by its scrollHeight against its
+ * clientHeight unless a caller passes its own.
+ *
+ * Props:
+ *   rows         every row, in name order
+ *   view, onView the view and how to change it
+ *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns }
+ *   columns      the columns in order: { key, term, numeric, oneLine, width, cell(row) }. The first is the name column; its cell
+ *                is the row's header, and holds the disclosure triangle and the description
+ *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read)
+ *   filterLabel  the filter box's visible label
+ *   noun         { one, many, thing, things }: the total line's L20 forms, and X73's and X80's nouns
+ *   rowKey(row), rowName(row), describe(row)  a row's key, its name as words, and its description or null
+ *   strip        what stands between the filter row and the scroll box: the strip of a failed read, or nothing
+ *   wide         true for a table whose columns need a full window: it keeps that width and scrolls sideways in its box
+ *   measure      (node) => whether a clamped description overflows
+ *   address      the address's key, new for each navigation (the router's location.key). The filter box follows the
+ *                address when the key or the filter changes. A table whose view lives in the address passes it. Without
+ *                it, the box follows each filter it has not seen, and keeps the texts it sent when the address leaves
+ *                one and comes back to the box's first text
+ */
+
+const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
+const countText = (n) => n.toLocaleString('en-US');
+
+/** A choice's words with its count: the number, a still bar while it reads, or nothing when it could not be read. */
+function ChoiceButton({ choice, pressed, onPress }) {
+  const at = choice.template.indexOf('{n}');
+  const before = at < 0 ? choice.template : choice.template.slice(0, at);
+  const after = at < 0 ? '' : choice.template.slice(at + 3);
+  const { count } = choice;
+  const usable = typeof count === 'number' && count > 0;
+  return (
+    <button
+      type="button"
+      className="explorer-choice body-small"
+      aria-pressed={pressed}
+      disabled={!usable}
+      onClick={usable ? onPress : undefined}
+    >
+      <Parts of={parts(before)} />
+      {typeof count === 'number' && <span className="explorer-choice-count">{countText(count)}</span>}
+      {count === 'pending' && <span className="explorer-bar explorer-bar-choice" aria-hidden="true" />}
+      <Parts of={parts(after)} />
+    </button>
+  );
+}
+
+/** The sort button's visible words: its state (X78), "Sort" on a column that is not sorted. */
+function sortState(column, view) {
+  if (view.sort !== column.key) return null;
+  if (column.numeric) return view.dir === 'desc' ? WORDS.X78[4] : WORDS.X78[3];
+  return view.dir === 'desc' ? WORDS.X78[2] : WORDS.X78[1];
+}
+
+function Heading({ column, view, onSort, inset }) {
+  const state = sortState(column, view);
+  const label = state ? fill(WORDS.AN3[1], { column: column.term, state }) : fill(WORDS.AN3[0], { column: column.term });
+  const sorted = state ? (view.dir === 'desc' ? 'descending' : 'ascending') : undefined;
+  const classes = ['caption', column.numeric ? 'explorer-num' : '', inset ? 'explorer-inset' : ''].filter(Boolean).join(' ');
+  return (
+    <th scope="col" className={classes} style={{ width: column.width }} aria-sort={sorted}>
+      <span className="explorer-heading">
+        <span className="explorer-term">{column.term}</span>
+        <button type="button" className="explorer-text-control explorer-sort body-small" aria-label={label} onClick={onSort}>
+          {state || WORDS.X78[0]}
+        </button>
+      </span>
+    </th>
+  );
+}
+
+/** The name cell: the triangle where the row has a description, the name, and the description while open. */
+function NameCell({ row, column, name, description, anyDescribed, measure }) {
+  const [open, setOpen] = useState(false);
+  const [full, setFull] = useState(false);
+  const [long, setLong] = useState(false);
+  const text = useRef(null);
+  useLayoutEffect(() => {
+    if (!open || full) return undefined;
+    const node = text.current;
+    setLong(measure(node));
+    if (!node || typeof ResizeObserver !== 'function') return undefined;
+    const watch = new ResizeObserver(() => setLong(measure(node)));
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [open, full, description, measure]);
+  return (
+    <th scope="row" className="body-small explorer-name">
+      <span className="explorer-name-line">
+        {description !== null && (
+          <button
+            type="button"
+            className="explorer-triangle"
+            aria-expanded={open}
+            aria-label={fill(WORDS.AN2[open ? 1 : 0], { name })}
+            onClick={() => { setOpen(!open); setFull(false); }}
+          >
+            <span className={open ? 'explorer-triangle-shape explorer-triangle-open' : 'explorer-triangle-shape'} aria-hidden="true" />
+          </button>
+        )}
+        {description === null && anyDescribed && <span className="explorer-triangle-space" aria-hidden="true" />}
+        <span>{column.cell(row)}</span>
+      </span>
+      {open && (
+        <span className="explorer-description-box">
+          <span ref={text} className={full ? 'explorer-description' : 'explorer-description explorer-clamp'}>{description}</span>
+          {long && (
+            <button type="button" className="explorer-text-control explorer-show-all body-small" aria-expanded={full} onClick={() => setFull(!full)}>
+              {full ? WORDS.X70[1] : WORDS.X70[0]}
+            </button>
+          )}
+        </span>
+      )}
+    </th>
+  );
+}
+
+/** "Go to page": a whole number from 1, on Enter. Any other entry opens no page. */
+function GoToPage({ pages, onPage }) {
+  const id = useId();
+  const [entry, setEntry] = useState('');
+  const onKeyDown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const target = e.currentTarget || e.target;
+    const page = goToPage(target && typeof target.value === 'string' ? target.value : entry, pages);
+    if (page !== null) onPage(page);
+  };
+  return (
+    <span className="explorer-go-to">
+      <label htmlFor={id} className="body-small">{WORDS.X76}</label>
+      <input
+        id={id}
+        className="explorer-input body-small"
+        inputMode="numeric"
+        value={entry}
+        onChange={(e) => setEntry(e.target.value)}
+        onKeyDown={onKeyDown}
+      />
+    </span>
+  );
+}
+
+const sameView = (a, b) => a.filter === b.filter && a.choice === b.choice && a.sort === b.sort && a.dir === b.dir && a.page === b.page;
+
+/** The total line's words, its figures with a comma for thousands. */
+function totalText(line, noun) {
+  const values = Object.fromEntries(Object.entries(line.values).map(([k, v]) => [k, countText(v)]));
+  if (line.id === 'L20') return line.values.n === 1 ? noun.one : fill(noun.many, values);
+  if (line.id === 'X73') return fill(WORDS.X73, { ...values, things: noun.things });
+  return fill(WORDS[line.id], values);
+}
+
+export default function ExplorerTable({
+  rows, view, onView, spec, columns, choices = null, filterLabel, noun, rowKey, rowName, describe, strip = null, wide = false,
+  measure = overflows, address,
+}) {
+  const filterId = useId();
+  const filterInput = useRef(null);
+  const scrollBox = useRef(null);
+
+  // The filter box's own text. It takes the address's filter only when the address changes from outside.
+  const [box, setBox] = useState(() => openBox(view.filter, address));
+  const followed = boxFollows(box, view.filter, address);
+  if (followed !== box) setBox(followed);
+  const typing = box.text !== view.filter;
+
+  // While the sorted column reads, the rows stand in the order and on the page last shown, and `last` follows what is
+  // shown, so a filter typed and deleted meanwhile stays on page 1. The total line names the rows the sort will show.
+  const column = spec.columns[view.sort];
+  const waits = !!(column && column.waiting);
+  const [last, setLast] = useState(view);
+  const shown = waits ? heldView(view, last) : view;
+  if (!sameView(last, shown)) setLast(shown);
+  const target = arrange(rows, view, spec);
+  const arranged = waits ? arrange(rows, shown, spec) : target;
+  const line = totalLine(target, view);
+  const anyDescribed = rows.some((row) => describe(row) !== null);
+
+  // Every change carries the box's text, which the address may not show yet.
+  const change = (next) => onView({ ...view, filter: box.text, ...next });
+  const sortBy = (key) => change(view.sort === key ? { dir: view.dir === 'desc' ? 'asc' : 'desc', page: 1 } : { sort: key, dir: 'asc', page: 1 });
+  const type = (text) => {
+    setBox((b) => typeInBox(b, text));
+    change({ filter: text, page: 1 });
+  };
+  const clear = () => {
+    type('');
+    if (filterInput.current) filterInput.current.focus();
+  };
+
+  // A page past the end shows the last page, and the address says so. Nothing is written back while the sort waits,
+  // or while the address has not caught up with the box.
+  useEffect(() => {
+    if (!waits && !typing && target.page !== view.page) onView({ ...view, page: target.page });
+  }, [waits, typing, target.page, view, onView]);
+
+  // Another page, order, filter or choice opens at the top of the box.
+  const place = [shown.filter, shown.choice, shown.sort, shown.dir, arranged.page].join(String.fromCharCode(10));
+  useEffect(() => {
+    if (scrollBox.current) scrollBox.current.scrollTop = 0;
+  }, [place]);
+
+  const prevOff = waits || arranged.page <= 1;
+  const nextOff = waits || arranged.page >= arranged.pages;
+
+  return (
+    <>
+      <div className="explorer-filter-row">
+        {rows.length >= FILTER_FROM && (
+          <span className="explorer-filter">
+            <label htmlFor={filterId} className="body-small">{filterLabel}</label>
+            <input
+              id={filterId}
+              ref={filterInput}
+              className="explorer-input body-small"
+              value={box.text}
+              onChange={(e) => type(e.target.value)}
+            />
+          </span>
+        )}
+        <span className="explorer-spacer" />
+        {choices && (
+          <span className="explorer-choices">
+            {choices.map((c) => (
+              <ChoiceButton key={c.key} choice={c} pressed={view.choice === c.key} onPress={() => change({ choice: c.key, page: 1 })} />
+            ))}
+          </span>
+        )}
+      </div>
+      {strip}
+      {arranged.matched === 0 ? (
+        view.filter ? (
+          <div className="explorer-nothing">
+            <p className="body-small">{fill(WORDS.X80, { thing: noun.thing, text: view.filter })}</p>
+            <span>
+              <Button variant="secondary" onClick={clear}>{WORDS.B34}</Button>
+            </span>
+          </div>
+        ) : null
+      ) : (
+        <>
+          <div ref={scrollBox} className="explorer-scroll">
+            <table className={['explorer-table', anyDescribed && 'explorer-table-described', wide && 'explorer-table-wide'].filter(Boolean).join(' ')}>
+              <thead>
+                <tr>
+                  {columns.map((c, i) => (
+                    <Heading key={c.key} column={c} view={view} inset={i === 0 && anyDescribed} onSort={() => sortBy(c.key)} />
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {arranged.rows.map((row) => (
+                  <tr key={rowKey(row)}>
+                    <NameCell row={row} column={columns[0]} name={rowName(row)} description={describe(row)} anyDescribed={anyDescribed} measure={measure} />
+                    {columns.slice(1).map((c) => (
+                      <td key={c.key} className={['body-small', c.numeric && 'explorer-count', c.oneLine && 'explorer-one-line'].filter(Boolean).join(' ')}>{c.cell(row)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="explorer-foot">
+            <p className="body-small explorer-total">{line ? totalText(line, noun) : null}</p>
+            {rows.length > PAGE_SIZE && (
+              <span className="explorer-pager">
+                <button
+                  type="button"
+                  className="explorer-text-control body-small"
+                  aria-disabled={prevOff}
+                  onClick={prevOff ? undefined : () => change({ page: arranged.page - 1 })}
+                >
+                  {WORDS.X71[0]}
+                </button>
+                <button
+                  type="button"
+                  className="explorer-text-control body-small"
+                  aria-disabled={nextOff}
+                  onClick={nextOff ? undefined : () => change({ page: arranged.page + 1 })}
+                >
+                  {WORDS.X71[1]}
+                </button>
+                {arranged.pages >= GO_TO_FROM && <GoToPage pages={arranged.pages} onPage={(page) => change({ page })} />}
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}

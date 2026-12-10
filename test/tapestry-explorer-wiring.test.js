@@ -46,6 +46,8 @@
  * declares none of the three aliases; /explorer is in no pre-render family; ui/src/pages/explorer/ and
  * src/lib/explorer*.js do not exist; no ledger row names ui/src/pages/explorer/ds/; S7 has no page and no words module
  * to read. No test is a guard that passes now.
+ * Story tapestry-explorer-read #2 adds explorerTable to S2's aliases, so S2 fails until ui/vite.config.js declares
+ * @tapestry/explorerTable and its CommonJS include covers it (ADR tapestry-explorer-read/0002 Implementation notes).
  * Inside S3, three checks hold today and must keep holding: /explorerx and /tapestry/explorer get no family, and
  * ui/src/styles.css paints the design family's ground in Light and in Dark. S3 still fails now, on /explorer.
  */
@@ -69,6 +71,9 @@ const LEDGER = path.join(ROOT, 'ledger');
 
 const ADR = 'ADR tapestry-explorer-read/0001';
 const PURE_MODULES = ['explorerGate', 'explorerConcepts', 'explorerWords'];
+// Story tapestry-explorer-read #2 adds src/lib/explorerTable.js, aliased like the three (ADR tapestry-explorer-read/0002
+// Implementation notes; its test plan, "Story 1's suites"). Only S2 names it, so no other test here waits on it.
+const ALIASED_MODULES = [...PURE_MODULES, 'explorerTable'];
 const EXPLORER_PATH_VALUE = '/explorer/concepts';
 const ADDRESSES = ['/api/auth/user-classification', '/api/tapestry/graph/list-concepts'];
 const DS_PIECES = ['Button', 'Card', 'Wordmark'];
@@ -305,7 +310,7 @@ test('S1: App.jsx routes /explorer/concepts to <ExplorerPage /> at top level, ou
 // S2: the aliases
 // =================================================================================================================
 
-test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts and explorerWords, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
+test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts, explorerWords and explorerTable, each resolving ../src/lib/<name>.js, and its CommonJS include covers each', () => {
   const sf = parse(VITE);
   const decls = new Map();
   walk(sf, (n) => { if (ts().isVariableDeclaration(n) && ts().isIdentifier(n.name) && n.initializer) decls.set(n.name.text, n.initializer); });
@@ -318,7 +323,7 @@ test('S2: vite.config.js declares @tapestry/explorerGate, explorerConcepts and e
     return new RegExp(m[1], m[2]);
   });
   const wrong = [];
-  for (const name of PURE_MODULES) {
+  for (const name of ALIASED_MODULES) {
     const key = `@tapestry/${name}`;
     const alias = prop(aliasObjects[0], key);
     if (!alias) { wrong.push(`no alias '${key}'`); } else {
