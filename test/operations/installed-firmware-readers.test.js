@@ -1,6 +1,6 @@
 'use strict';
 /**
- * import nostr and export nostr on the installed-firmware reader — its own suite, run by test/operations.test.js.
+ * import nostr and export nostr on the installed-firmware reader: its own suite, run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.md (AC6)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0080-read-installed-firmware-from-the-graph.md (Decision 9)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.test-plan.md
@@ -42,14 +42,14 @@ const folder = (which) => ({ TAPESTRY_FIRMWARE_DIR: which === 'empty' ? empty() 
 
 /** An answer without what differs between two runs of the same call: times, ids, signatures, keys and change entries. */
 const VARYING = new Set(['at', 'created_at', 'createdAt', 'id', 'sig', 'change', 'changes', 'entry', 'tapestryKey', 'ms', 'took', 'elapsedMs', 'startedAt', 'finishedAt']);
-function steady(x) {
-  if (Array.isArray(x)) return x.map(steady);
-  if (x && typeof x === 'object') return Object.fromEntries(Object.keys(x).sort().filter((k) => !VARYING.has(k)).map((k) => [k, steady(x[k])]));
+function steady(x, more = []) {
+  if (Array.isArray(x)) return x.map((v) => steady(v, more));
+  if (x && typeof x === 'object') return Object.fromEntries(Object.keys(x).sort().filter((k) => !VARYING.has(k) && !more.includes(k)).map((k) => [k, steady(x[k], more)]));
   return x;
 }
-const same = (a, b) => JSON.stringify(steady(a)) === JSON.stringify(steady(b));
-const firstDiff = (a, b) => {
-  const x = JSON.stringify(steady(a)); const y = JSON.stringify(steady(b));
+const same = (a, b, more = []) => JSON.stringify(steady(a, more)) === JSON.stringify(steady(b, more));
+const firstDiff = (a, b, more = []) => {
+  const x = JSON.stringify(steady(a, more)); const y = JSON.stringify(steady(b, more));
   let i = 0; while (i < x.length && x[i] === y[i]) i += 1;
   return `…${x.slice(Math.max(0, i - 120), i + 200)} against …${y.slice(Math.max(0, i - 120), i + 200)}`;
 };
@@ -168,7 +168,8 @@ test('IR4 [AC6; Decision 9]: import nostr, the folder empty, records IS_A_SUPERS
   for (const type of ['HAS_TAG', 'CITES']) assert(!recorded(m.emptyRun, type), `${type} is not recorded`);
   const outcomes = (d) => (d.events || []).map((e) => `${e.ref} ${e.outcome}`).sort();
   assert(JSON.stringify(outcomes(a)) === JSON.stringify(outcomes(b)) && JSON.stringify(a.counts) === JSON.stringify(b.counts), `the answers are the same: ${show([outcomes(a), outcomes(b)])}`);
-  assert(same(a, b), `and whole, keys aside: ${firstDiff(a, b)}`);
+  // Each run makes its own nodes, so an event's node (its new tapestryKey) differs between them.
+  assert(same(a, b, ['node']), `and whole, keys aside: ${firstDiff(a, b, ['node'])}`);
 });
 
 test('IR5 [AC6; Decisions 3, 9]: both operations follow the graph: a listed ANNOTATES is recorded and isn\'t without its element; REFERENCES in another category is reported uncarried', async () => {

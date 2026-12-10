@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The files that may still read the firmware's files — its own suite, run by test/operations.test.js.
+ * The files that may still read the firmware's files: its own suite, run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.md (AC7)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0080-read-installed-firmware-from-the-graph.md (Decision 10)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/80-read-installed-firmware-from-the-graph.test-plan.md

@@ -449,18 +449,17 @@ async function referenceReports(read, items, { own, sent }) {
   return out;
 }
 
-let NOSTR = null;
-/** The relationship types of firmware's nostr category, which a letter's tags make themselves (Amendment 1, item 1). */
+/**
+ * The relationship types of firmware's nostr category, which a letter's tags make themselves (Amendment 1, item 1): from
+ * the installed-firmware reader's snapshot at each call (story graph-operations-first-slice #80, ADR 0080 Decision 9).
+ */
 function nostrTypes() {
-  if (NOSTR) return NOSTR;
-  const firmware = require('../../../api/normalize/firmware');
   const out = new Set();
-  for (const data of Object.values(firmware.allRelationshipTypes() || {})) {
+  for (const data of Object.values(require('../../../lib/installedFirmware').relationshipTypes())) {
     const rt = data && data.relationshipType;
     if (rt && rt.category === 'nostr' && typeof rt.alias === 'string') out.add(rt.alias);
   }
-  NOSTR = out;
-  return NOSTR;
+  return out;
 }
 
 const RELS_AMONG = `UNWIND $from AS k
