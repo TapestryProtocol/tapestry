@@ -24,7 +24,7 @@ So every local gate on such a machine goes red for a reason that has nothing to 
 **2. They can't see a store the run makes.** The suite runs describe-node in a child process, and that child's home folder is the run's own temporary folder, not the developer's. The checks look at the developer's.
 - Probe, 2026-12-09: the suite was run with an empty home folder, as on CI, and every child process it started was made to create `.tapestry/lmdb` in its own home folder. Five such stores were made. The suite passed 18 of 18.
 
-So on CI, where the home folder is clean, the checks pass whatever describe-node does with a store. They protect nothing, and they fail where they shouldn't.
+So on CI, where the home folder is clean, the checks pass whatever describe-node does with a store in its own home folder. They protect almost nothing, and they fail where they shouldn't. *(Review round 1: the one case they could catch is a child that found the developer's home folder some way other than `HOME`, such as the system's user record. Nothing does that today; ADR 0004 Amendment 1.7.)*
 
 **Who it hurts:**
 - **Anyone who runs the gate on a machine that once ran Tapestry outside Docker:** two red tests on every run.
@@ -90,7 +90,7 @@ None ran the full `npm test`.
 
   | Run | Before the fix (`c16fed873`) | After the fix |
   |---|---|---|
-  | E1, every run opens a store at its home folder's `.tapestry/lmdb` | 18 of 18: five stores, none seen | 16 passed. DN13 and DN18 fail, each with `describe-node opened a store other than the one the run was given (<run>/lmdb): .tapestry/lmdb`, naming its own run's folder |
+  | E1, every run opens a store at its home folder's `.tapestry/lmdb` | 18 of 18: five stores, none seen | 16 passed. DN13 and DN18 fail, each with `describe-node opened a store other than the one the run was given (<run>/lmdb): .tapestry/lmdb`, naming its own run's folder. *(Review round 1, blocking 1: this doesn't show which run made the store, since every run's folder starts as a copy of the seed's. See the next section.)* |
   | E2, the home folder already holds a store | 16 passed, DN13 and DN18 failed; the store unchanged | 18 of 18; the store unchanged |
   | E3, a clean home folder, as on CI | 18 of 18 | 18 of 18 |
 
@@ -102,6 +102,27 @@ None ran the full `npm test`.
 - **`bash scripts/harness-lint.sh`** on the committed tree: clean.
 
 The scripts and logs are in the main checkout's `tmp/dn-store-check/` (git ignores it).
+
+### Review round 1's fixes (2026-12-10)
+
+Review round 1 found that `copyOf` copies the seed's folder into every run's folder before the run. So E1 couldn't tell which run made the store DN13 and DN18 saw, and their message could blame describe-node for a store the seed's graph writes left. ADR 0004 Amendment 1 sets the fixes. The owner chose to fix all six findings before the pull request.
+
+- **The guard first:** `3cb6378ed` failed 0 of 3, each for its new reason:
+  - SC1 and SC2: no file-pair store named. SC2 also shows that the repo's `lmdb` really writes `pair.mdb` as a file.
+  - SC3: no `assertNoStrayStores` call.
+- **Then the fix,** `92de63445`: the guard passes 3 of 3. describe-node passes 18 of 18 with the developer's real home folder, whose store's files kept their names, sizes and modification times.
+- **The end-to-end runs at `92de63445`,** each with a fresh temporary home folder. Each E1 run opens a real store at `.tapestry/lmdb` in the folders it names, and nowhere else:
+
+  | Run | Stores opened | Result |
+  |---|---|---|
+  | E1-main (AC2) | MAIN's run's folder only | 17 passed. DN13 alone fails: `MAIN's run opened a store other than the one it was given (<main>/lmdb): .tapestry/lmdb` |
+  | E1-longref (AC2) | the long-ref run's folder only | 17 passed. DN18 alone fails: `the long-ref run opened a store other than the one it was given (<longref>/lmdb): .tapestry/lmdb` |
+  | E1-seed | the seed's folder only | 16 passed. DN13 and DN18 fail: `the seed's runs opened a store other than the one they were given (<seed>/lmdb): .tapestry/lmdb. Every run's folder starts as a copy of the seed's, so it holds that store too` |
+  | E1 | all five folders | 16 passed. DN13 and DN18 fail, naming the seed's runs, which are checked first |
+  | E2 (AC1) | none; the home folder already holds one | 18 of 18; that store unchanged |
+  | E3 (AC3) | none; a clean home folder | 18 of 18 |
+
+  At round 1, before these fixes (`ebeb6789d`), the reviewer's E1-seed run failed DN13 and DN18 with "describe-node opened a store…". That message was false.
 
 ## Linked artifacts
 

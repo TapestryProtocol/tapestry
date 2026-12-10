@@ -13,12 +13,12 @@ touch the guard suite.
 
 | Criterion | Test | File | Level |
 |---|---|---|---|
-| AC2 — the check catches a store the run makes | SC1: `strayStores` names `.tapestry/lmdb`, `tapestry-lmdb`, a deeper folder and a nested `lmdb`, sorted, and not the run's own `lmdb` | `test/operations/graph/describe-node-store-check.test.js` | unit (fabricated folders) |
+| AC2 — the check catches a store the run makes | SC1: `strayStores` names `.tapestry/lmdb`, `tapestry-lmdb`, a deeper folder and a nested `lmdb`, sorted, and not the run's own `lmdb`. Since Amendment 1, also a file pair's `.mdb` (one inside the run's own `lmdb` included), and a store at the folder itself as `.` | `test/operations/graph/describe-node-store-check.test.js` | unit (fabricated folders) |
 | AC1 — the check opens nothing | SC1: every file under the folder keeps its name, size and modification time across `strayStores` | same | unit |
 | AC1, AC3 — no false red | SC1: a folder holding only the run's own `lmdb`, beside its other files, gives `[]` | same | unit |
-| AC2 | SC2: a child started with `childEnv(dir)` has `os.homedir() === dir`. Of the two real LMDB stores it opens, `strayStores(dir)` names the one at its home folder's `.tapestry/lmdb`, and not the one it was given | same | integration (a child process, real `lmdb`) |
-| AC1, AC2 — DN13 and DN18 use it | SC3: DN13's and DN18's bodies each call `strayStores(`, and describe-node's suite has no `homedir` and no `process.env.HOME` | same | unit (source scan) |
-| AC2, end to end | E1: describe-node's suite with each run opening a real store at its home folder's `.tapestry/lmdb` | describe-node's suite | manual, recorded in the story's Evidence |
+| AC2 | SC2: a child started with `childEnv(dir)` has `os.homedir() === dir`. Of the real LMDB stores it opens, `strayStores(dir)` names the one at its home folder's `.tapestry/lmdb` and, since Amendment 1, a file pair at `.tapestry/pair.mdb`, and not the one it was given | same | integration (a child process, real `lmdb`) |
+| AC1, AC2 — DN13 and DN18 use it | SC3, since Amendment 1: DN13 takes `file` from `await mainRun()` and DN18 from its long-ref `copyOf`, and each awaits `assertNoStrayStores(file, <its run>)`. That function checks the seed's folder, then `path.dirname(file)`, each for `length === 0`, with messages naming the seed's runs and `${who}`. The suite has no `homedir` and no `process.env.HOME` | same | unit (source scan) |
+| AC2, end to end | E1-main and E1-longref (Amendment 1.6): a real store opened at `.tapestry/lmdb` in MAIN's run's folder only, then in the long-ref run's only. E1-seed: in the seed's only, for the message. E1 (every run) shows only that the old check missed every store | describe-node's suite | manual, recorded in the story's Evidence |
 | AC1, end to end | E2: describe-node's suite with a home folder that already holds a real store | same | manual, recorded |
 | AC3, end to end | E3: describe-node's suite with a clean home folder, as on CI | same | manual, recorded |
 | AC4 — only the check changes | The Reviewer reads the diff of `describe-node.test.js`: only DN13's and DN18's home-folder lines are replaced, plus the `file` DN13 reads from `mainRun()`. Then the suite runs 18 of 18 under E2 and E3 | — | review |
@@ -32,7 +32,8 @@ touch the guard suite.
 - [x] **A folder that isn't there.** `strayStores` throws, and the error names the folder (SC1). A check over a missing folder would prove nothing.
 - [x] **A vacuous source scan.** SC3 first checks that it found DN13's and DN18's bodies, by a line each holds of its own.
 - [x] **The suite's own process stays clean.** SC2 makes its real stores in a child, so the guard's process loads no `lmdb` module. E1's preload acts only in a process whose `TAPESTRY_LMDB_PATH` is set, which only `childEnv` sets.
-- [ ] **Runs the ADR leaves out.** CAPS's child, DN15's docs child and the seed's runs aren't checked (ADR 0004, Consequences). E1 opens a store in each of them too, so E1 shows them; they aren't asserted.
+- [ ] **Runs the ADR leaves out.** CAPS's child and DN15's docs child aren't checked (ADR 0004, Consequences). E1 opens a store in each of them too, so E1 shows them; they aren't asserted.
+- [x] **The seed's runs** are checked, through the seed's folder, which `copyOf` copies into every run's (Amendment 1.1–1.2). A store found there fails DN13 and DN18 with a message naming the seed's runs (E1-seed).
 
 ## Test infrastructure
 
@@ -51,14 +52,17 @@ safe-run test/operations/graph/describe-node.test.js
 ```
 
 **The end-to-end runs, E1–E3.** Each runs describe-node's suite through the safe wrapper, with `HOME` set to a fresh temporary folder, never the developer's, and `TAPESTRY_LMDB_PATH` unset in the suite's own process. The scripts are in the worktree's git-ignored `tmp/dn-store-check/`, and are copied to the main checkout's `tmp/` at the end:
-- `run-e.sh E1|E2|E3 <label>`;
+- `run-e.sh E1|E1-seed|E1-main|E1-longref|E2|E3 <label>`. The three E1 variants give the preload a pattern its run's folder name must match (`E1_ONLY`);
 - `e1-preload.js`: given as `NODE_OPTIONS=--require …`. In a process whose `TAPESTRY_LMDB_PATH` is set, it opens a real store at `os.homedir()/.tapestry/lmdb`, writes one entry and closes it.
 - `make-store.js`: E2's store, `<home>/.tapestry/lmdb` with one entry.
 - `snapshot.js`: E2's before-and-after names, sizes and modification times, read with `lstat` only.
 
 | Run | Unfixed (expected, and seen at Phase 3) | Fixed (expected) |
 |---|---|---|
-| E1 | 18 of 18: the check misses five stores | DN13 and DN18 fail, each naming `.tapestry/lmdb`; the other 16 pass |
+| E1 | 18 of 18: the check misses five stores | DN13 and DN18 fail, each naming `.tapestry/lmdb`; the other 16 pass. Since Amendment 1 they name the seed's runs, which are checked first |
+| E1-main | — | DN13 alone fails, naming MAIN's run |
+| E1-longref | — | DN18 alone fails, naming the long-ref run |
+| E1-seed | — | DN13 and DN18 fail, naming the seed's runs |
 | E2 | DN13 and DN18 fail; the store is unchanged | 18 of 18; the store is unchanged |
 | E3 | 18 of 18 | 18 of 18 |
 
@@ -109,3 +113,21 @@ So today the check misses a store each run opens (E1), and fails on a store that
 
 - **The real store moved from SC1 to SC2.** ADR Decision 3 put "one store made by a real `lmdb` `open()`, in a child process" in SC1, and kept SC2 to `childEnv`'s contract. SC2 now makes both of its real stores in one child: the one it was given, and the one at its home folder. That ties the contract and the helper together in one case, so SC2 fails before Phase 4 too, as the ADR says it should. SC1 stays with fabricated folders, which are fast.
 - **SC1 adds three cases the ADR implies but doesn't list:** a nested `lmdb`, a folder with no `data.mdb`, and the error naming the missing folder.
+
+## Review round 1 (ADR 0004 Amendment 1, 2026-12-10)
+
+Review round 1 found that `copyOf` copies the seed's folder into every run's. E1 couldn't isolate a run, and the message could blame describe-node for a store the seed's runs left. The guard changed first:
+- **SC1:** a file pair, `.tapestry/store.mdb` and `lmdb/extra.mdb` each with its `-lock`; a `lock.mdb` alone, which is no store; and a store at the folder itself, named `.`.
+- **SC2:** the child opens a third real store at `.tapestry/pair.mdb`, which `lmdb` keeps as a file pair. `strayStores` must name it beside `.tapestry/lmdb`.
+- **SC3:** pins each test's `file`, the `assertNoStrayStores(file, <its run>)` call, the seed's folder checked before the run's, two `length === 0` assertions, and the two messages.
+
+**Against round 1's code** (`3cb6378ed`), all three failed for the new reasons:
+
+```
+  FAIL  SC1 … got [".tapestry/lmdb","backups/one/two","nested/lmdb","tapestry-lmdb"], want [".tapestry/lmdb",".tapestry/store.mdb","backups/…
+  FAIL  SC2 … strayStores names the two stores at the run's home folder, and not the one the run was given; got [".tapestry/lmdb"]
+  FAIL  SC3 … DN13 awaits assertNoStrayStores(file, <MAIN's run>) (Amendment 1.1); got null
+operations: describe-node store check (test-suite-hermeticity #6): 0 passed, 3 failed, 0 skipped
+```
+
+**After the Implementer's fixes** (`92de63445`): 3 of 3. The end-to-end runs are in the story's Evidence, under "Review round 1's fixes".
