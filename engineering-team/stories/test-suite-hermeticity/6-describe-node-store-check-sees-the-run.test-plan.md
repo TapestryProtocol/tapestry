@@ -178,3 +178,4 @@ The code already does what the new pins ask, so the guard passes 4 of 4 as soon 
 | M6: DN18's `await assertNoStrayStores(file, …)` moved above its `runOn(file, …)` | SC3 fails: "DN18 checks for stray stores after its own run, runOn(file, …), not before it (Amendment 3.1)". It passed 4 of 4 at round 3 |
 | M9: a valid edit; the run's message uses `show(stray)` | SC4 fails: "assertNoStrayStores used a name SC4 doesn't hand it (show is not defined). SC4 hands it only S, assert, path, fs, seed: if describe-node's suite defines that name, add it to SC4's HANDED (Amendment 3.2)" |
 | M1 to M4, as at round 2 | SC4 fails each, as before |
+| M10, at round 4: the run's `const runDir` read before its line | SC4 fails with the function's own message, "Cannot access 'runDir' before initialization", since round 4 relabels only a `ReferenceError` ending "is not defined" (R4-N2) |

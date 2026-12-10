@@ -169,10 +169,16 @@ Review round 3 passed, with three non-blocking findings. The owner chose to fix 
 - **The scoped gate,** on the committed, clean tree at `768b2349e`, with the same 157 suites: record `20261210T171051Z-86170-4fe1 [dn6-r3-fixes]`, **PASS**, 2,344 passed, 0 failed, 20 skipped (the same four live suites). `describe-node` passed 18 of 18 and `describe-node-store-check` 4 of 4. The real home folder's store was unchanged across it.
 - **`bash scripts/harness-lint.sh`** on that tree: clean.
 
+### Review round 4's nits (2026-12-10)
 
+Round 4 passed, with two non-blocking findings. The owner chose to fix them before the pull request.
+- **R4-N1:** this story's "Linked artifacts" heading had slipped to the end of the file, so it is moved back above its links.
+- **R4-N2:** SC4 now relabels only a `ReferenceError` that ends "is not defined". Any other, such as a `const` read before its line, fails SC4 with the function's own message.
+- **Checked by:** the guard, 4 of 4, and the mutants of the test plan's "Review round 3", each still caught. A new one, M10, moves the run's `const runDir` below its use; it fails SC4 with "Cannot access 'runDir' before initialization", unrelabelled.
+
+## Linked artifacts
 
 - ADR: `engineering-team/decisions/test-suite-hermeticity/0004-describe-node-store-check-reads-the-runs-folder.md`
 - Test plan: `engineering-team/stories/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.test-plan.md`
 - Review: `engineering-team/reviews/test-suite-hermeticity/6-describe-node-store-check-sees-the-run.md`
 - Ledger: `ledger/2026-12-09-describe-node-home-lmdb-absence-check.md`
-## Linked artifacts

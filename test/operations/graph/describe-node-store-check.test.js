@@ -213,7 +213,9 @@ test('SC4 [AC1, AC2, Decision 2, Amendments 1.1, 2.2 and 3.2]: assertNoStrayStor
   const built = new Function(...Object.keys(HANDED), `${src.slice(start, end + 2)}\nreturn assertNoStrayStores;`)(...Object.values(HANDED));
   const check = async (...args) => {
     try { return await built(...args); } catch (e) {
-      if (e instanceof ReferenceError) {
+      // Only a name it doesn't have; a ReferenceError of another kind, such as a const read before its line, is the
+      // function's own and fails SC4 as it stands.
+      if (e instanceof ReferenceError && / is not defined$/.test(e.message)) {
         throw Object.assign(new Error(`assertNoStrayStores used a name SC4 doesn't hand it (${e.message}). SC4 hands it only ${Object.keys(HANDED).join(', ')}: if describe-node's suite defines that name, add it to SC4's HANDED (Amendment 3.2)`), { sc4: true });
       }
       throw e;
