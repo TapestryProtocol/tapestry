@@ -18,6 +18,10 @@
  *   PATCH   batches run with the clock held still, writeStep wrapped to record its calls, and three failures set off
  *           by a preload: EntityNotFound once or always, a plain throw, and a change entry that can't be written
  *   NI      with no assistant key; ENUM over test/helpers/enumerationGraph.js's linked seed
+ *   ROUND1  (review round 1) the graph seam's writeTransaction run again on an error the driver would retry, as
+ *           session.executeWrite does, and create-element's apply set by a preload to throw a deadlock once, throw a
+ *           client error, answer a key that is no key, answer no element, or answer a change name that isn't kebab-case
+ *   ACCESS  (review round 1) add-relationship's declaration set to owner-only by a preload
  *
  *   GB1  declared once: the loader, the list, the command's help, /docs; 401, 403 and 415 write nothing
  *   GB2  the same steps given four ways, and through the command two ways, answer alike; no inputs is missing-input
@@ -40,6 +44,11 @@
  *   GB32 EntityNotFound once: one clean run; GB33 twice: failed; GB34 any other throw isn't tried again; GB35 the entry
  *   GB36 the single writes' suites are this story's to leave alone; GB37 step only on a batch's refusal, of its shape
  *   GB38 the words, and the catalog's row
+ * Review round 1:
+ *   GB39 a step's failure is the error it threw, the step named in its words; GB40 the driver's retry runs the batch
+ *   again; GB41 a step is checked as a JSON body; GB42 pass 2's check; GB43 the caller's text cut in a refusal;
+ *   GB44 stepRefusals' two statuses and a labelled step that answers no key; GB45 a kind's access at run time;
+ *   GB46 a step's change name is checked
  */
 
 const fs = require('fs');
@@ -244,6 +253,9 @@ function singles() {
       single('s-ck-unknown', 'create-element', { concept: k.beagle, name: 'Colour', fields: { description: 'x' }, color: 'red' }),
       single('s-ck-missing', 'create-element', { concept: k.beagle, fields: { description: 'x' } }),
       single('s-ck-invalid', 'add-relationship', { from: k.rover, to: k.lucky, type: 'has space' }),
+      single('s-ty-name5', 'create-element', { concept: k.beagle, name: 5, fields: { description: 'x' } }),
+      single('s-ty-from-list', 'add-relationship', { from: [k.rover], to: k.lucky, type: 'OWNS' }),
+      single('s-bk', 'add-relationship', { from: 'not-a-key', to: k.lucky, type: 'OWNS' }),
       single('s-solo', 'create-element', { concept: k.beagle, name: 'Solo', fields: { description: 'one alone' } }),
       single('s-link', 'add-relationship', { from: k.lucky, to: k.rover, type: 'OWNS' }),
       single('s-pippin', 'create-element', { concept: k.beagle, name: 'Pippin', fields: { description: 'a beagle in a batch' } }),
@@ -315,6 +327,11 @@ function refRun() {
 // ── CAPS ──
 const CAP_STEPS = 3;
 const CAP_CHARS = 2000;
+// GB43: the caller's text, each longer than the cut and short enough to pass the shrunk size cap.
+const CUT = 80;
+const LONG_OP = `graph-${'z'.repeat(394)}`;
+const LONG_AS = `a${'b'.repeat(399)}`;
+const LONG_KEY = `k${'e'.repeat(399)}`;
 let CAPS = null;
 function capsRun() {
   if (CAPS) return CAPS;
@@ -373,6 +390,15 @@ B.MAX_CHARS = ${CAP_CHARS};`);
       batch('ck-unknown', [pup('Before'), ce({ concept: k.beagle, name: 'Colour', fields: { description: 'x' }, color: 'red' })]),
       batch('ck-missing', [pup('Before'), ce({ concept: k.beagle, fields: { description: 'x' } })]),
       batch('ck-invalid', [pup('Before'), ar({ from: k.rover, to: k.lucky, type: 'has space' })]),
+      // GB41 (review round 1): a typed value of the wrong type and a list of one, the bad step second
+      batch('ty-name5', [pup('Before'), ce({ concept: k.beagle, name: 5, fields: { description: 'x' } })]),
+      batch('ty-from-list', [pup('Before'), ar({ from: [k.rover], to: k.lucky, type: 'OWNS' })]),
+      // GB43 (review round 1): the caller's text past the cut
+      batch('cut-op', [pup('Before'), { op: LONG_OP, inputs: {} }]),
+      batch('cut-op-object', [pup('Before'), { op: { kind: LONG_OP }, inputs: {} }]),
+      batch('cut-as', [pup('Long As', LONG_AS)]),
+      batch('cut-key', [pup('Before'), { ...pup('Keyed'), [LONG_KEY]: 1 }]),
+      batch('cut-ref', [ar({ from: ref(LONG_AS), to: k.lucky, type: 'OWNS' })]),
       // GB20's last sentence, last: it writes
       batch('at-cap', [pup('Cap A'), pup('Cap B'), pup('Cap C')]),
     ], { preload: [pre] });
@@ -398,6 +424,15 @@ class Still extends Real {
 }
 global.Date = Still;
 const notFound = () => Object.assign(new Error('Unable to load NODE: deleted meanwhile (the suite\\'s preload)'), { code: 'Neo.ClientError.Statement.EntityNotFound' });
+const I = require(path.join(ROOT, 'src/operations/inputs.js'));
+// Review round 1 (GB7): each object the checker answered, so a writeStep call can say whether its inputs are one.
+const answered = new WeakSet();
+const checkInputs = I.checkInputs;
+I.checkInputs = function wrappedCheck(...args) {
+  const r = checkInputs.apply(this, args);
+  if (r && r.ok && r.inputs && typeof r.inputs === 'object') answered.add(r.inputs);
+  return r;
+};
 const W = require(path.join(ROOT, 'src/operations/write.js'));
 const { findOperation } = require(path.join(ROOT, 'src/operations/index.js'));
 if (typeof W.writeStep !== 'function') throw new Error('write.js exports no writeStep');
@@ -409,7 +444,7 @@ let next = 1;
 const step = W.writeStep;
 W.writeStep = async function wrapped(tx, op, inputs, context, at) {
   if (!ids.has(tx)) ids.set(tx, next++);
-  calls.push({ tx: ids.get(tx), group: op.group, name: op.name, loaded: findOperation(op.group, op.name) === op, inputs: JSON.parse(JSON.stringify(inputs)), at });
+  calls.push({ tx: ids.get(tx), group: op.group, name: op.name, loaded: findOperation(op.group, op.name) === op, checked: answered.has(inputs), inputs: JSON.parse(JSON.stringify(inputs)), at });
   let t = tx;
   if (inputs && inputs.name === 'Entry Fails') {
     t = {
@@ -446,6 +481,77 @@ AR.apply = async function (inputs, ctx) {
     return { a, file, before, k };
   })();
   return PATCH;
+}
+
+// ── ROUND1 (review round 1) ──
+let ROUND1 = null;
+function round1Run() {
+  if (ROUND1) return ROUND1;
+  ROUND1 = (async () => {
+    const { k } = await base();
+    const file = await copyOfBase('batch-round1-');
+    const before = S.readState(file);
+    const pre = preloadFile(path.dirname(file), `const core = require(require.resolve('neo4j-driver-core', { paths: [ROOT] }));
+const { Neo4jError, isRetriableError } = core;
+globalThis.__opsRuns = globalThis.__opsRuns || {};
+const failed = [];
+globalThis.__opsRuns.failedWork = failed;
+// The seam's writeTransaction, run again as session.executeWrite runs its work again: while the error is one the
+// driver's own isRetriableError takes, a few times. The harness sets the fake in after this preload, through the setter.
+const seam = require(path.join(ROOT, 'src/operations/graph.js'));
+let inner = seam.writeTransaction;
+async function retrying(work) {
+  for (let tries = 0; ; tries += 1) {
+    try { return await inner(work); } catch (e) {
+      failed.push({ neo4jError: e instanceof Neo4jError, retriable: isRetriableError(e), code: e && e.code, message: String(e && e.message) });
+      if (tries < 3 && isRetriableError(e)) continue;
+      throw e;
+    }
+  }
+}
+Object.defineProperty(seam, 'writeTransaction', { configurable: true, enumerable: true, get: () => retrying, set: (fn) => { inner = fn; } });
+const CE = require(path.join(ROOT, 'src/operations/catalog/graph/create-element.js'));
+const ceApply = CE.apply;
+let deadlocked = false;
+CE.apply = async function (inputs, ctx) {
+  if (inputs.name === 'Deadlock Once' && !deadlocked) { deadlocked = true; throw new Neo4jError('a deadlock (the suite\\'s preload)', 'Neo.TransientError.Transaction.DeadlockDetected'); }
+  if (inputs.name === 'Client Fails') throw new Neo4jError('a client error (the suite\\'s preload)', 'Neo.ClientError.Statement.ArgumentError');
+  const out = await ceApply.call(this, inputs, ctx);
+  if (inputs.name === 'Bad Key') return { ...out, data: { ...out.data, element: { ...out.data.element, tapestryKey: 'not-a-key' } } };
+  if (inputs.name === 'No Key') { const data = { ...out.data }; delete data.element; return { ...out, data }; }
+  if (inputs.name === 'Bad Change') return { ...out, changes: out.changes.map((c) => ({ ...c, change: 'Bad Name' })) };
+  return out;
+};`);
+    const pup = (name, as) => ce({ concept: k.beagle, name, fields: { description: 'x' } }, as);
+    const a = runOn(file, [
+      batch('dl', [pup('Deadlock A'), pup('Deadlock Once')]),
+      batch('nr', [pup('Client A'), pup('Client Fails')]),
+      batch('bk', [pup('Bad Key', 'bk'), ar({ from: ref('bk'), to: k.lucky, type: 'OWNS' })]),
+      batch('nk', [pup('No Key', 'nk')]),
+      batch('bc', [pup('Change A'), pup('Bad Change')]),
+    ], { preload: [pre] });
+    return { a, file, before, k };
+  })();
+  return ROUND1;
+}
+
+// ── ACCESS (review round 1) ──
+let ACCESS = null;
+function accessRun() {
+  if (ACCESS) return ACCESS;
+  ACCESS = (async () => {
+    const { k } = await base();
+    const file = await copyOfBase('batch-access-');
+    const before = S.readState(file);
+    const pre = preloadFile(path.dirname(file), `require(path.join(ROOT, 'src/operations/catalog/graph/add-relationship.js')).access = 'owner-only';`);
+    const pup = (name, as) => ce({ concept: k.beagle, name, fields: { description: 'x' } }, as);
+    const a = runOn(file, [
+      batch('acc-link', [pup('Access A'), ar({ from: k.rover, to: k.lucky, type: 'OWNS' })]),
+      batch('acc-element', [pup('Access B')]),
+    ], { preload: [pre] });
+    return { a, file, before, k };
+  })();
+  return ACCESS;
 }
 
 /** A refusal answer: its status, code and step; returns the body. */
@@ -596,6 +702,8 @@ test('GB7: writeStep runs each step, in order, with the loaded operation, the in
   assert(mine.length === 4, `four calls in the batch's one transaction; got ${show(mine)}`);
   mine.forEach((c, i) => {
     assert(c.group === 'graph' && c.name === want[i][0] && c.loaded === true && same(c.inputs, want[i][1]), `call ${i}: ${want[i][0]}, the loaded operation, inputs ${show(want[i][1])}; got ${show(c)}`);
+    // Review round 1, finding 4: the very object the step's checker answered in pass 2, not the inputs before it.
+    assert(c.checked === true, `call ${i}: its inputs are the object the checker answered; got ${show(c)}`);
   });
 });
 
@@ -976,6 +1084,127 @@ test('GB38: the words, and the catalog\'s row', () => {
   const nextSection = cat.findIndex((l, i) => i > writes && /^## /.test(l));
   const row = cat.slice(writes, nextSection).find((l) => l.startsWith('| `batch` |')) || '';
   assert(row && /Built: `POST \/api\/tapestry\/graph\/batch`/.test(row), `a row for batch under Graph writes, built at its route; got ${show(row.slice(-200))}`);
+});
+
+// ── review round 1 ──
+
+test('GB39: a step\'s failure is the error it threw: its class, code and retriable kept, the step named at the front of its words', () => {
+  needBatch();
+  const B = need(HELPERS, 'ADR 0079 Decision 6');
+  const { Neo4jError, isRetriableError } = require(require.resolve('neo4j-driver-core', { paths: [ROOT] }));
+  const step = { index: 2, op: 'add-relationship', as: null };
+  const deadlock = new Neo4jError('Deadlock found while trying to lock', 'Neo.TransientError.Transaction.DeadlockDetected');
+  assert(isRetriableError(deadlock), 'the driver retries a deadlock');
+  const out = B.onStep(deadlock, step);
+  assert(out === deadlock, `the same object is thrown on; got ${show(out && { name: out.name, message: out.message })}`);
+  assert(out instanceof Neo4jError && isRetriableError(out) && out.retriable === true && out.code === 'Neo.TransientError.Transaction.DeadlockDetected',
+    `still a retriable Neo4jError with its code; got ${show({ name: out.name, code: out.code, retriable: out.retriable })}`);
+  assert(out.message === 'step 2 (add-relationship): Deadlock found while trying to lock', `the step at the front of its words; got ${show(out.message)}`);
+  const client = new Neo4jError('Bad argument', 'Neo.ClientError.Statement.ArgumentError');
+  const c = B.onStep(client, step);
+  assert(c === client && !isRetriableError(c) && /^step 2 \(add-relationship\): Bad argument$/.test(c.message), `a client error stays itself and unretried; got ${show({ message: c.message, retriable: c.retriable })}`);
+  const gone = Object.assign(new Error('Unable to load NODE'), { code: 'Neo.ClientError.Statement.EntityNotFound' });
+  assert(B.onStep(gone, step) === gone && gone.code === 'Neo.ClientError.Statement.EntityNotFound', 'a plain error with a code is the same error, its code kept');
+  const odd = B.onStep('not an error', step);
+  assert(odd instanceof Error && odd.message === 'step 2 (add-relationship): not an error', `a throw that is no Error becomes one naming the step; got ${show(odd && odd.message)}`);
+  const r = B.onStep(require(REFUSAL).refusal('undeclared-type', 'words', { rule: 'relationship-type-allowed' }), step);
+  assert(r.code === 'undeclared-type' && same(r.extra.step, step) && r.extra.rule === 'relationship-type-allowed', 'a refusal is still the step\'s, with step');
+});
+
+test('GB40: a step\'s transient error runs the whole batch again, as the driver does, and it succeeds; a client error answers 500, the step named, run once', async () => {
+  needBatch();
+  const { a, file } = await round1Run();
+  const fails = a.runs.failedWork || [];
+  const x = a.req('dl');
+  assert(x.status === 200 && show(x.body.data.steps.map((st) => st.data.outcome)) === show(['created', 'created']), `the batch run again succeeds; got ${x.status} ${show(x.body).slice(0, 400)}`);
+  const s = S.readState(file);
+  for (const n of ['Deadlock A', 'Deadlock Once']) assert(named(s, n).length === 1, `${n} once; got ${named(s, n).length}`);
+  const dl = fails.filter((f) => /a deadlock/.test(f.message));
+  assert(dl.length === 1 && dl[0].neo4jError && dl[0].retriable && dl[0].code === 'Neo.TransientError.Transaction.DeadlockDetected' && /^step 1 \(create-element\): a deadlock/.test(dl[0].message),
+    `the deadlock left the batch's work as a retriable Neo4jError naming step 1, once; got ${show(dl)}`);
+  const nr = a.req('nr');
+  assert(nr.status === 500 && nr.body.code === 'failed' && /step 1 \(create-element\): a client error/.test(nr.body.error), `500 failed, the step named; got ${nr.status} ${show(nr.body)}`);
+  const cl = fails.filter((f) => /a client error/.test(f.message));
+  assert(cl.length === 1 && cl[0].neo4jError && !cl[0].retriable && cl[0].code === 'Neo.ClientError.Statement.ArgumentError', `run once, still the client error; got ${show(cl)}`);
+  assert(!named(s, 'Client A').length && !named(s, 'Client Fails').length, 'nothing of the failed batch written');
+});
+
+test('GB41: a step is checked as a JSON body, as the single call\'s route checks it: name 5 and a from of one key in a list are invalid-input', async () => {
+  needBatch();
+  const { a } = await capsRun();
+  const { a: sa } = await singles();
+  for (const [id, op, input] of [['ty-name5', 'create-element', 'name'], ['ty-from-list', 'add-relationship', 'from']]) {
+    const b = refusedWith(a.req(id), 400, 'invalid-input', { index: 1, op, as: null });
+    const s1 = sa.req(`s-${id}`);
+    assert(s1.status === 400 && s1.body.code === 'invalid-input' && s1.body.input === input, `the single call refuses it; got ${s1.status} ${show(s1.body)}`);
+    assert(b.input === input && b.error === s1.body.error, `${id}: input ${input} and the single call's words; batch ${show(b)}, single ${show(s1.body)}`);
+  }
+  // GB23 holds that each of these opened no statement; here, that nothing of them was made.
+  const after = S.readState((await capsRun()).file);
+  assert(!named(after, '5').length && !named(after, 'Before').length, 'nothing written');
+});
+
+test('GB42: pass 2 checks each step again once its references are keys: a made key that is no key is invalid-input, with step; nothing written', async () => {
+  needBatch();
+  const { a, file } = await round1Run();
+  const { a: sa } = await singles();
+  const b = refusedWith(a.req('bk'), 400, 'invalid-input', { index: 1, op: 'add-relationship', as: null });
+  assert(b.input === 'from' && b.error === sa.req('s-bk').body.error, `from, with the single call's words; batch ${show(b)}, single ${show(sa.req('s-bk').body)}`);
+  assert(!named(S.readState(file), 'Bad Key').length, 'nothing written');
+});
+
+test('GB43: a refusal gives an op, a label, a key or a reference the caller sent cut to 80 characters', async () => {
+  needBatch();
+  const { a } = await capsRun();
+  const cut = (t) => `${t.slice(0, CUT)}…`;
+  const op = refusedWith(a.req('cut-op'), 400, 'step-not-allowed', { index: 1, op: cut(LONG_OP), as: null });
+  assert(op.error.includes(JSON.stringify(cut(LONG_OP))) && !op.error.includes(LONG_OP.slice(0, CUT + 1)) && op.error.length < 300, `the op cut in the words; got ${show(op.error)}`);
+  const obj = refusedWith(a.req('cut-op-object'), 400, 'step-not-allowed', { index: 1, op: null, as: null });
+  assert(obj.error.length < 300, `an op that is no text, cut as JSON text; got ${show(obj.error)}`);
+  const as = refusedWith(a.req('cut-as'), 400, 'bad-label', { index: 0, op: 'create-element', as: cut(LONG_AS) });
+  assert(as.error.includes(JSON.stringify(cut(LONG_AS))) && as.error.length < 300, `the label cut in the words; got ${show(as.error)}`);
+  const key = refusedWith(a.req('cut-key'), 400, 'bad-steps', { index: 1, op: 'create-element', as: null });
+  assert(key.error.includes(JSON.stringify(cut(LONG_KEY))) && key.error.length < 300, `the stray key cut in the words; got ${show(key.error)}`);
+  const r = refusedWith(a.req('cut-ref'), 400, 'unknown-label', { index: 0, op: 'add-relationship', as: null });
+  assert(r.error.includes(JSON.stringify(cut(LONG_AS))) && r.error.length < 300, `the reference's label cut in the words; got ${show(r.error)}`);
+  assert(/80 characters/.test(require(BATCH).description), 'the description says so');
+});
+
+test('GB44: stepRefusals throws on one code at two statuses, naming it; a labelled step that answers no key fails, the step named, nothing written', async () => {
+  needBatch();
+  const B = need(HELPERS, 'ADR 0079 Decision 1');
+  const kind = (status, when) => ({ declaration: { refusals: [{ code: 'x-shared', status, when }] }, made: null });
+  let threw = null;
+  try { B.stepRefusals({ one: kind(400, 'one'), two: kind(409, 'two') }); } catch (e) { threw = e; }
+  assert(threw && /x-shared/.test(threw.message) && /400/.test(threw.message) && /409/.test(threw.message), `two statuses for one code throw, naming it; got ${show(threw && threw.message)}`);
+  const merged = B.stepRefusals({ one: kind(400, 'when one'), two: kind(400, 'when two') });
+  assert(merged.length === 1 && merged[0].status === 400 && /one/.test(merged[0].when) && /two/.test(merged[0].when), `one status: one entry naming both; got ${show(merged)}`);
+  assert(same(B.stepRefusals(), B.stepRefusals(B.KINDS)), 'with no table, the kinds\'');
+  const { a, file } = await round1Run();
+  const x = a.req('nk');
+  assert(x.status === 500 && x.body.code === 'failed' && /step 0 \(create-element\)/.test(x.body.error) && /no key/.test(x.body.error) && /nk/.test(x.body.error), `500 failed, step 0 and its label named; got ${x.status} ${show(x.body)}`);
+  assert(!named(S.readState(file), 'No Key').length, 'nothing written');
+});
+
+test('GB45: a step kind whose loaded access isn\'t the batch\'s fails any batch with a step of it, naming both; nothing written', async () => {
+  needBatch();
+  const { a, file } = await accessRun();
+  const x = a.req('acc-link');
+  assert(x.status === 500 && x.body.code === 'failed' && /step 1 \(add-relationship\)/.test(x.body.error) && /owner-only/.test(x.body.error) && /owner-and-admins/.test(x.body.error),
+    `500 failed, the step and both accesses named; got ${x.status} ${show(x.body)}`);
+  const s = S.readState(file);
+  assert(!named(s, 'Access A').length, 'nothing written');
+  const y = a.req('acc-element');
+  assert(y.status === 200 && named(s, 'Access B').length === 1, `a batch with no step of that kind still runs; got ${y.status} ${show(y.body).slice(0, 300)}`);
+});
+
+test('GB46: a step whose apply answers a change name that isn\'t kebab-case fails, the step named; nothing written (the review\'s Left 1)', async () => {
+  needBatch();
+  const { a, file } = await round1Run();
+  const x = a.req('bc');
+  assert(x.status === 500 && x.body.code === 'failed' && /step 1 \(create-element\)/.test(x.body.error) && /kebab-case/.test(x.body.error), `500 failed, the step named; got ${x.status} ${show(x.body)}`);
+  const s = S.readState(file);
+  assert(!named(s, 'Change A').length && !named(s, 'Bad Change').length, 'nothing written');
 });
 
 // ── NI and ENUM ──
