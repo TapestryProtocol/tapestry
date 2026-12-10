@@ -1,0 +1,131 @@
+# Review: Story 2, The Concepts table in full, and the rules every table shares (round 1)
+
+**Reviewer:** Claude (acting as Reviewer)
+**Date:** 2026-12-10
+**Diff:** `git diff 94cd45b98..HEAD` on branch `claude/tapestry-explorer-read-2-d4c2b5`, HEAD `d04c79bd8`. `94cd45b98` is the merge base with `origin/staging`. The story (`2edfa42cf`) and the ADR (`ed9d624fd`) passed their gates, and `19d614302` merged `origin/staging` in. Two commits are under review:
+- `abed281de`: the test plan and the failing tests. Two new suites (`test/tapestry-explorer-table-lib.test.js`, `test/tapestry-explorer-table.test.js`), one new operations suite (`test/operations/graph/list-concepts-placement.test.js`), the seed helper `test/helpers/conceptPlacementGraph.js`, the extended `test/helpers/conceptListGraph.js`, edits to story 1's suites, and two lines in `test/registry.js`.
+- `d04c79bd8`: the implementation. `graph list-concepts` with `_conceptParts.js`'s placement read, the catalog row, `src/lib/explorerTable.js`, the new words and states, `ExplorerTable.jsx`, `Parts.jsx`, the rewritten `ConceptsTable.jsx`, `explorer.css`, `ui/vite.config.js`, the story's Evidence and Deviations, ADR Amendment 1, and three test corrections.
+
+**Against:**
+- story [`2-the-concepts-table-in-full-and-the-rules-every-table-shares.md`](../../stories/tapestry-explorer-read/2-the-concepts-table-in-full-and-the-rules-every-table-shares.md): its eight acceptance criteria, the Product Owner's calls, its Evidence and its Deviations;
+- ADR [`tapestry-explorer-read/0002`](../../decisions/tapestry-explorer-read/0002-every-concept-header-with-its-placement-and-the-table-rules-in-the-page.md): Decisions 1 to 7, the Consequences, the Implementation notes, and Amendment 1, which the owner ratified at the gate into Review on 2026-12-10;
+- test plan [`2-…test-plan.md`](../../stories/tapestry-explorer-read/2-the-concepts-table-in-full-and-the-rules-every-table-shares.test-plan.md);
+- the product guides the story binds: `product-team/guides/tapestry-explorer-design-guide.md` and `tapestry-explorer-design-words.md`.
+
+**Safety.** This machine's `tapestry` container is a live private instance, so I ran no full `npm test`. Every test process went through the wrapper `tmp/explorer-2/safe-run.sh`: stub `curl` and `docker` first on `PATH`, a conf file whose Neo4j address is a closed port, every endpoint variable on a dead port, and `TAPESTRY_CONTAINER` unset. The browser checks ran headless against a fake server on this machine. No step read or wrote any instance.
+
+**Method.** The Implementer and the Reviewer are the same session here, so two independent reviewers read the diff with no word of the Implementer's view: one on the server read and the shared modules, one on the page. Each read files only and ran nothing. They reported 21 findings. I checked each against the cited lines, and I ran the blocking ones and the scroll position in a browser. Every blocking finding below reproduced. The 21 become the 3 blocking and 12 non-blocking findings below: several small ones share an item, the server reviewer's open check figures are confirmed under Spec adherence, and the triangle's `transparent` edges stay as the usual way to draw a CSS triangle.
+
+## Quality gates (run by reviewer, not trusted)
+
+- [~] **Scoped gate, run `20261210T161922Z-14973-31dd`.** `npm run gate:status -- --label explorer-2-review` reads: `20261210T161922Z-14973-31dd [explorer-2-review] started 2026-12-10T16:19:22.498Z on d04c79bd — FAIL, exit 1, 3034 passed, 2 failed, 29 skipped, 190/190 suites; failed: operations/graph/describe-node`.
+  - **The list** comes from the diff by story 1's method (`tmp/explorer-2/review/derive.js`, gitignored; ledger row `2026-11-21-scoped-gate-lists-built-by-hand`): CI's operations entries, the suites that scan every test file or ledger row, every suite the story added or changed, and every registered suite whose source names a changed file or a name the change touched. That gives 37 registered suites, plus `tapestry-explorer-gate` by hand. `operations.test.js` runs its files as suites of their own, so 190 ran.
+  - **The two failures** are describe-node's DN13 and DN18, which fail on this machine because `~/.tapestry/lmdb` exists. The story touches neither the operation nor its suite. With an empty `HOME`, run `20261210T162144Z-81575-2d77` passes describe-node 18 of 18.
+  - **The story's own suites:** `operations/graph/list-concepts` 20/0/0, `list-concepts-placement` 14/0/0, `list-concepts-agent-through-cli` 1/0/0, `tapestry-explorer-table-lib` 14/0/0, `-table` 18/0/0, `-page` 37/0/0, `-lib` 8/0/0, `-wiring` 11/0/0, `-tokens` 9/0/0, `-gate` 19/0/0, `-menu` 13/0/0 (passed, failed, skipped). No skip falls in them.
+  - **The stubs** printed no refusal.
+- [ ] **Full `npm test`:** not run here, for the reason under Safety. CI's `stack-free` check runs the whole gate on the pull request.
+- [x] **harness-lint:** `harness-lint: clean (0 violations)`.
+- [x] **Build.** `npx vite build` of HEAD in `ui/` succeeds. The UI's packages came from `npm ci` against the unchanged `ui/package-lock.json`, in the gitignored `ui/node_modules`.
+- [~] **Browser run.** I rebuilt HEAD and reran the Implementer's scripted run (`browser-check.js`, headless Chromium through Playwright, a fake server). Its results match the story's Evidence line for line. That run fills the filter box at once and presses a sort only from page 1, so it misses Blocking 1 and Blocking 2, which a second run of mine shows (below).
+- [ ] _Lint not configured; skipped._
+- [ ] _Typecheck not configured; skipped._
+
+## Spec adherence
+
+- [x] **"Sits under".** CT1 and TC3 check the heading, the five readings and the bold names. LP4, LP6 and LP12 check the chain rule on the seed, ties and loops included.
+- [x] **Concept headers with no superset.** LP1, LP2, LC3 and CT2 check every keyed header as one row, any author, 0, 0 and 0 with X92, and two rows for a shared name.
+- [x] **Filter choices.** CT3, TC2 and TL5 check the four choices, their counts over the whole table, "All" pressed, `aria-pressed` and a choice of 0 disabled.
+- [~] **The description and sorting.** CT4 and CT5 check AN2, `aria-expanded`, "Show all" and "Show less", X78, AN3 and `aria-sort`. A sort pressed while its column reads keeps the rows shown only from page 1 (Blocking 2).
+- [x] **The total line and paging.** CT6, CT7, TL7 and TL8 check L20, X72, X75, Previous and Next, and "Go to page".
+- [~] **The filter box and the address.** CT8, CT9 and TL3 to TL5 check the filter and the address both ways. Typing in the box drops keystrokes in a browser (Blocking 1).
+- [x] **What every table shares.** CT16 and CT17 check the inert row, the sticky heading row and the scroll box. The browser run shows 48 px rows plus the line, tabular figures, and the table scrolling sideways in its box at 760 px (Amendment 1, item 3).
+- [~] **Designed states.** CT10 and CT12 to CT15 check the bars, "Not read" under the strip, its "Try again", the absent count, X77 and X80 with "Clear the filter". The browser run shows each in Light and in Dark. "A table that already shows rows keeps them while … a sort … runs" fails from any page but the first (Blocking 2).
+- [x] **The check figures.** The owner's instance does not run this read. The ADR lets review confirm the figures from the reads of the story's Planning evidence, so I ran the shipped `placementOf`, `choiceCounts`, `sitsUnderText` and `arrange` over the reads saved at Planning, 2026-12-10. They give:
+  - 98 rows with 98 distinct keys;
+  - the readings 1 is-word, 26 reaches-word, 13 outside, 52 under-none and 6 no-superset;
+  - the choices 98, 27, 65 and 6;
+  - tapestry: "Under graph, then word"; draft nip: "Under custom nip, then written content. Outside the concept word", with custom nip, written content and word in bold;
+  - the six shared names on rows 36 and 37, 40 and 41, 43 and 44, and 76 to 81, so page 2, "26 to 50 of 98", holds the first three pairs.
+
+  These figures rest on the shipped JavaScript over the saved reads. The two Cypher statements that gather those reads have run only on the test fake (Blocking 3).
+- [x] **No behavior beyond the story,** except what the ADR, Amendment 1 and the Deviations record.
+
+## ADR adherence
+
+- [x] **Files match the Implementation notes,** with one move the Deviations leave out (Non-blocking 2). `routeAccess.js`, `openapi.yaml`, `/summaries` and AGENTS.md are untouched.
+- [x] **Layering.** The rules sit in plain CommonJS under `src/lib` behind `@tapestry/explorerTable`, with the alias and the `commonjsOptions.include` entry in `ui/vite.config.js`.
+- [x] **No new dependency.** `package.json`, `package-lock.json`, `ui/package.json` and `ui/package-lock.json` are unchanged.
+- [x] **Decision 1.** `rowsOf()` matches every keyed `ConceptHeader` or `ListHeader` once, with no match on the class thread. The description comes from `headersByKey`, null for an empty one. The scope is `[counts, placement, pov.name]`.
+- [~] **Decision 2.** `placementOf` (`_conceptParts.js:149`) follows the chain rule: breadth first, parents in name order, the word first, else the first top, else the last concept reached. The concept word is `firmwareUuid('word')`, with no key in the code. No input reaches a statement's text. The statements walk no element. The statements are unproven on Neo4j, and no placement page was timed (Blocking 3).
+- [~] **Decision 4.** The shared module and piece hold B4's rules, but the sort that waits breaks "keeps the rows already shown" (Blocking 2).
+- [x] **Decision 5.** The keys, the values, the order and `replace` match. An unreadable value opens at its default. A choice of 0 named by the address opens "All".
+- [x] **Decisions 6 and 7.** The triangle, the clamp with its `measure` prop, the heading row and the words match. Every new string matches `tapestry-explorer-design-words.md` byte for byte.
+- [x] **Amendment 1.** Its three items describe the code as built.
+
+## Concept-graph integrity
+
+- [x] Handles appear only as the read already gave them, `39998:<author>:<slug>`.
+- [x] No concept definition changed, so no firmware reinstall.
+- [x] Nothing re-reads BIBLE.md or firmware JSON for a concept.
+
+## Things tests can't catch
+
+- [x] No secrets, no person's name, no host and no 64-hex key in the diff.
+- [x] No debug logging and no commented-out code.
+- [~] Error paths: each read drops a late answer, and an unmount mid-read drops all of them. A controlled input fed through the router fails (Blocking 1).
+- [~] Races: the three reads keep their own run counters. A sort pressed mid-read changes the page (Blocking 2).
+- [x] Security: the one value that enters Cypher text is the checked integer `limit`.
+
+## House rules check
+
+- [x] Concept Graph API authority respected.
+- [x] No new lint, typecheck or build tooling.
+
+## Product-guide adherence
+
+- [x] Copy matches the words file verbatim.
+- [~] Tokens and designed states: one stacking order is a literal (Non-blocking 10), and the heading row's padding misaligns the terms (Non-blocking 9).
+
+## Findings
+
+### Blocking
+
+1. **`ui/src/pages/explorer/ExplorerTable.jsx:188` with `ui/src/pages/explorer/ConceptsTable.jsx:168`: the filter box drops keystrokes and moves the caret.** The input's `value` is `view.filter`, read from the address, and each keystroke writes the address through `setParams(…, { replace: true })`. The app mounts `RouterProvider` (`ui/src/App.jsx:629`), and react-router 7.13.1 applies a navigation's state in `React.startTransition` (`ui/node_modules/react-router/dist/development/chunk-LFPYN7LY.mjs:6377`). React does not update a controlled input set in a transition in step with typing. In a browser against the fake server (`review-blockers.js`, headless Chromium):
+   - typing "concept 01" with no delay between keys left "n01" in the box and `?filter=n01` in the address;
+   - typing at 40 ms a key, then moving the caret after "c" and typing "x", gave "cxoncept 01" with the caret at the end, and the next "yz" landed at the end: "cxoncept 01yz".
+
+   The node suites cannot see this: `test/helpers/jsxRender.js` is not React and applies an address write at once. The criterion "Typing in it lists only the rows whose name holds the typed text" fails for any reader who types at speed.
+   **Asked change:** `ExplorerTable` keeps the filter text in its own state, updates the address from it, and takes a new value from `view.filter` only when the address changes from outside (a pasted address, "Clear the filter"). Fix it in `ExplorerTable`, since every later table mounts it. Record a browser check in the story's Evidence: typing at full speed, and an insertion mid-text that keeps the caret.
+
+2. **`ui/src/pages/explorer/ExplorerTable.jsx:165-166, 177`: a sort pressed while its column reads replaces the rows shown with page 1.** `sortBy` writes `page: 1`. While the column reads, `shown` keeps the settled sort and direction from `settled.current` but takes the new page. In the browser, on page 3 ("51 to 75 of 98"), a press on Sets while the counts read ran changed the rows from concept 050, 051, 052… to bare, concept 001, concept 002… in name order, under "Reading rows 1 to 25…". ADR Decision 4 says such a press "keeps the rows already shown", and the criterion "Designed states" says "A table that already shows rows keeps them while a read for the next page, a sort or a filter runs." CT14 presses the sort from page 1 alone, where both behaviors show the same rows. It also tries "Next" only when enabled and never checks "Previous" (`test/tapestry-explorer-table.test.js:883`).
+   **Asked change:** while the sorted column reads, the table shows the rows of the page and order it showed before the press, and the page clamp at `:173` writes nothing back from that held state. Then the table opens page 1 of the new order. The Tester adds a CT14 case from page 2 that asserts the rows stay, X77, and "Previous" and "Next" both disabled.
+
+3. **`src/operations/catalog/graph/_conceptParts.js:65-77`: the two placement statements have never run on Neo4j, and no placement page was timed.** They run only through `test/helpers/pathCypherFake.js`, which takes a subset of Cypher. The links statement walks `<-[:IS_A_SUPERSET_OF*0..]-` with no bound from every superset, and both use aliases (`from`, `to`) used nowhere else in `src/`. The ADR's Consequences set the condition "if a warm placement page takes more than 500 ms at implementation, the Implementer brings the figures back". The story's Evidence holds no timing, and its browser run never reached a database. A statement Neo4j refuses would turn every "Sits under" cell to "Not read" and disable three of the four choices on every instance.
+   **Asked change:** run both statements, and a warm `graph list-concepts` page with `placement` and `pov=everyone`, on a throwaway Neo4j with a graph of the owner's instance's shape (98 headers, 39 links), as ADR 0001's Measured run did, and record the plan and the time in an ADR 0002 Measured section. Running a database on this machine needs the owner's yes. If the owner prefers, the run takes place on staging after the merge and before any promotion, and the story's Evidence says so now.
+
+### Non-blocking
+
+1. **`src/lib/explorerConcepts.js:104-106`: a chain step with no name has no test.** The Deviations add it (X84 in plain text), and the "Sits under" sort reads those words. TC3 builds chains of named steps only. Optional: a TC3 case with a nameless step in a reaches-word chain and in an outside chain, checking `sitsUnderParts` and `sitsUnderText`.
+2. **`ui/src/pages/explorer/ConceptsTable.jsx:171`: the Concepts table's `spec` lives in the page.** The ADR's Implementation notes put it in `explorerConcepts.js`. The move is sound, since the spec reads which column still reads, but the Deviations do not record it. Optional: one line in the Deviations.
+3. **`src/lib/explorerTable.js:77, 114`: `arrange` and `totalLine` compare the choice with the literal `'all'`,** while `readView` and `viewParams` take the default from `spec.choices[0]`. A later table with other choices would filter wrongly. Optional: use `spec.choices[0]` throughout, or say in the module's header that the first choice is `all`.
+4. **`src/operations/catalog/graph/list-concepts.js:133`: the description leaves out two parts of the chain rule.** It omits the last tie-break by tapestryKey, and the case where the walk meets only loops, which ADR Decision 2 gives as "the path to the last concept it reached". Agents read this text through `--help`. Optional: both clauses.
+5. **`test/tapestry-explorer-table.test.js` (CT4): no test covers the 44 px space or the heading inset.** Removing `ExplorerTable.jsx:105` or the inset class fails nothing. Optional: assert the space on a row with no description beside a described one, and neither space nor inset in a table with no description.
+6. **`ui/src/pages/explorer/ExplorerTable.jsx:214`: the scroll box keeps its scroll position across pages.** In the browser, scrolled to the bottom of page 1 (438 px), "Next" opened page 2 still 438 px down, so the reader lands mid-page. Optional, and cheap beside Blocking 2: scroll the box to its top when the page, sort, filter or choice changes.
+7. **`ui/src/pages/explorer/explorer.css:305-308`: the sticky heading row can cover the focused control** when a reader tabs backwards through the box (WCAG 2.2, 2.4.11). Reasoned from the code, not seen. Optional: `scroll-padding-top` of the heading row's height on the box.
+8. **`ui/src/pages/explorer/ExplorerTable.jsx:112`: "Show all" and "Show less" carry no `aria-expanded`,** and the total line at `:236` is no status region, so X77 is not announced. Optional: `aria-expanded={full}` now; the status region with story 28's B35 rules.
+9. **`ui/src/pages/explorer/explorer.css:322, 333`: the heading row's padding misaligns the terms.** A heading term starts 8 px into its cell and body text 16 px (Table card, rule 4). With descriptions, "Name" stands at 48 px and the names at 52 px (rule 7). Optional: align by the cell's padding plus the control's width.
+10. **`ui/src/pages/explorer/explorer.css:321`: `z-index: 1` is a literal stacking order.** Design call 78 gives stacking orders their own tokens. Optional: an Explorer token, or a note in the guide's token gaps.
+11. **Smaller React and focus points.**
+    - Two refs are written during render (`ConceptsTable.jsx:156`, `ExplorerTable.jsx:165`). Both latch one way, so a double render gives the same result.
+    - The clamp is measured in `useEffect` (`ExplorerTable.jsx:88-90`). The first frame paints without "Show all", and a resize does not measure again.
+    - Focus drops to the page when "Next" disables on the last page or "Clear the filter" leaves.
+    - The address write rebuilds the whole query (`ConceptsTable.jsx:164, 168`), which drops parameters outside the table's view. Stories 20 and 22 add some.
+12. **Stale words.** `explorer.css:435` says the filter row is 60 px high, which Amendment 1, item 2 changed. The story's Deviations say each suite's header names its correction, and the table suite names CT8's inline at `test/tapestry-explorer-table.test.js:718`.
+
+### Harness friction
+
+1. **The node suites cannot see React's or the router's runtime behavior, and the browser run filled the filter box at once.** Both blocking UI findings live in that gap. A new ledger row records it: OPEN.md row `2026-12-10-node-suites-miss-react-transitions`.
+
+## Verdict
+
+**CHANGES_REQUESTED.** Three blocking findings: the filter box drops keystrokes (1), a waiting sort replaces the rows shown (2), and the placement statements are unproven on Neo4j (3). The first two reproduce in a browser. The third needs a run, or the owner's call on where it runs. Everything else matches the story, the ADR and Amendment 1, and every check figure holds on the Planning reads.
