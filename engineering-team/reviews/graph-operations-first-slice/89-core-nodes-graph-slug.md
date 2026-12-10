@@ -161,6 +161,18 @@ Before the story is Done:
 
 Findings 5, 6 and 7 are three small changes to the suite. They can follow.
 
+## Fixes
+
+| Finding | What it became | Where |
+|---|---|---|
+| 1 | CS7 runs `handleNormalizeSkeleton` for a concept that lacks its core nodes graph, and `handleNormalizeJson` over a core nodes graph that holds the slug, from their source in the suite's sandbox. Each signed JSON's `coreNodesGraph.slug` equals `word.slug` and `core-nodes-graph-for-the-concept-of-coffee-houses`, the section holds three keys, and the JSON fits firmware's schema. The source-text check is gone. N19, N20 and N10 each fail CS7 now. | `24e60ff72` |
+| 2 | The repository keeps no release notes. `seed-firmware`'s row in `docs/GRAPH_OPERATIONS_CATALOG.md` now says what an operator sees: 41 `changed` on the next run where install records exist, then `unchanged`; on an old install, 41 `kept` with `noRecord` until `takeAll` or `take`. Decision 5 names that row in place of a release note. | the commit after `24e60ff72` |
+| 3 | Decision 5 gives an unedited old install's figures, 7 kept today and 412 `unchanged` / 48 `kept` with the story, and labels SF22's 410 and 50 as that fixture's. | the same commit |
+| 4 | The Implementation notes say that CC2 and ST2 compare the json tag as text, so the key goes first in the builder and in `handleCreateConcept`. | the same commit |
+| 5 | CS1's install-target arguments use `d` `coffee-shop` beside `coreD` `coffee-house`, and a description; CS3 checks the constituents against that header. | `24e60ff72` |
+| 6 | CS8 compares the version with the fresh install's answer. | `24e60ff72` |
+| 7 | CS6 holds both signed versions' sections to slug, description and constituents. The sandbox stays in the suite: giving `todaysCreateConcept.js` an option to return every version would edit an existing test helper, which AC9 rules out. It now also runs the two other handlers. | `24e60ff72` |
+
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once findings 1 to 4 are closed.
+- [x] Story `**Status:**` flipped to `Done`, once findings 1 to 4 are closed.

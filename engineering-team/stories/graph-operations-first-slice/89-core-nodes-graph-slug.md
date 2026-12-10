@@ -1,6 +1,6 @@
 # Story 89: A core nodes graph holds the slug its concept's schema requires
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Bug
 
