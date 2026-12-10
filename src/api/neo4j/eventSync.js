@@ -8,26 +8,25 @@
  *   Body: { uuid } — update/import an event in Neo4j from strfry
  */
 const { exec } = require('child_process');
-const { getConfigFromFile } = require('../../utils/config');
 const { classifyBValue } = require('../../lib/bValueForms');
 const { keyNode } = require('../../lib/tapestry-key-cypher');
+const { runCypherShell, CypherShellError } = require('../../lib/cypher-shell');
 
-const NEO4J_USER = getConfigFromFile('NEO4J_USER', 'neo4j');
-const NEO4J_PASSWORD = getConfigFromFile('NEO4J_PASSWORD', '');
+// What a route answers when cypher-shell fails: one fixed sentence (story security-auth-exposure #13). The
+// helper reads NEO4J_USER and NEO4J_PASSWORD from the conf for each call and gives them to cypher-shell in its
+// environment.
+const CHECK_FAILED = 'Could not read the event from Neo4j.';
+const UPDATE_FAILED = 'Could not update the event in Neo4j.';
+const UUIDS_FAILED = 'Could not read event uuids from Neo4j.';
+const answerFor = (error, fixed) => (error instanceof CypherShellError ? fixed : error.message);
 
 /**
- * Run a Cypher query and return parsed rows.
+ * Run a Cypher query and return parsed rows. The query goes to cypher-shell's stdin on one line.
  */
 function runCypher(query) {
-  return new Promise((resolve, reject) => {
-    const oneLine = query.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
-    const escaped = oneLine.replace(/'/g, "'\\''");
-    const cmd = `echo '${escaped}' | cypher-shell -u ${NEO4J_USER} -p ${NEO4J_PASSWORD} --format plain 2>/dev/null`;
-    exec(cmd, { timeout: 15000 }, (error, stdout) => {
-      if (error) return reject(error);
-      resolve(parseCSV(stdout.trim()));
-    });
-  });
+  const oneLine = query.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+  return runCypherShell({ label: 'event read', input: `${oneLine}\n`, format: 'plain', timeout: 15000 })
+    .then((stdout) => parseCSV(stdout.trim()));
 }
 
 function parseCSV(raw) {
@@ -145,7 +144,7 @@ async function handleEventCheck(req, res) {
     });
   } catch (error) {
     console.error('Event check error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: answerFor(error, CHECK_FAILED) });
   }
 }
 
@@ -371,22 +370,12 @@ function buildPruneCypher(event, { derivedEdges = false } = {}) {
 }
 
 /**
- * Execute Cypher statements via stdin pipe.
+ * Execute Cypher statements via stdin. Resolves with cypher-shell's stdout; rejects with a CypherShellError, whose
+ * message is fixed and holds no command, stderr or secret.
  */
 function executeCypher(statements) {
-  return new Promise((resolve, reject) => {
-    const content = statements.map(s => s.trim().replace(/;*$/, '') + ';').join('\n') + '\n';
-    const child = exec(
-      `cypher-shell -u ${NEO4J_USER} -p ${NEO4J_PASSWORD}`,
-      { timeout: 30000 },
-      (error, stdout, stderr) => {
-        if (error) return reject(new Error(`cypher-shell: ${error.message}\n${stderr}`));
-        resolve(stdout);
-      }
-    );
-    child.stdin.write(content);
-    child.stdin.end();
-  });
+  const content = statements.map(s => s.trim().replace(/;*$/, '') + ';').join('\n') + '\n';
+  return runCypherShell({ label: 'event import', input: content, timeout: 30000 });
 }
 
 /**
@@ -442,7 +431,7 @@ async function handleEventUpdate(req, res) {
     });
   } catch (error) {
     console.error('Event update error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: answerFor(error, UPDATE_FAILED) });
   }
 }
 
@@ -458,7 +447,7 @@ async function handleEventUuids(req, res) {
     res.json({ success: true, uuids });
   } catch (error) {
     console.error('Event uuids error:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: answerFor(error, UUIDS_FAILED) });
   }
 }
 

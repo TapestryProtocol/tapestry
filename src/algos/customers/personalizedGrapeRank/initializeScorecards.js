@@ -14,6 +14,11 @@ const path = require('path');
 const readline = require('readline');
 const { execSync } = require('child_process');
 const { emitTaskEvent } = require('../../../utils/structuredLogging');
+const { runCypherShellSync } = require('../../../lib/cypher-shell');
+
+// cypher-shell gets the credentials in its environment, never on its command line; a failed call throws the helper's
+// fixed message (story security-auth-exposure #13).
+const connectionOf = (neo4jConfig) => ({ user: neo4jConfig.username, password: neo4jConfig.password, address: neo4jConfig.uri });
 
 // Extract CUSTOMER_PUBKEY, CUSTOMER_ID, CUSTOMER_NAME, and optional WARM_START flag
 const CUSTOMER_PUBKEY = process.argv[2];
@@ -67,13 +72,14 @@ function checkOwnerReachable(customerPubkey, ownerPubkey, maxHops) {
   // shortestPath with a length cap is cheap even on large graphs.
   const cypher = `MATCH p = shortestPath((c:NostrUser {pubkey: '${customerPubkey}'})-[:FOLLOWS*..${maxHops}]->(o:NostrUser {pubkey: '${ownerPubkey}'})) RETURN length(p) AS hops`;
 
-  const command = `cypher-shell -a "${neo4jConfig.uri}" -u "${neo4jConfig.username}" -p "${neo4jConfig.password}" "${cypher}" --format plain`;
-
   try {
-    const output = execSync(command, {
-      encoding: 'utf8',
+    const output = runCypherShellSync({
+      label: 'owner reachable',
+      query: cypher,
+      format: 'plain',
       timeout: 30000,
-      maxBuffer: 1 * 1024 * 1024
+      maxBuffer: 1 * 1024 * 1024,
+      connection: connectionOf(neo4jConfig)
     });
     const lines = output.trim().split('\n');
     // Expect header line + 0 or 1 data line
@@ -100,13 +106,14 @@ function loadOwnerScorecards() {
 
   const cypher = `MATCH (u:NostrUser) WHERE u.influence IS NOT NULL RETURN u.pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input`;
 
-  const command = `cypher-shell -a "${neo4jConfig.uri}" -u "${neo4jConfig.username}" -p "${neo4jConfig.password}" "${cypher}" --format plain`;
-
   // maxBuffer: 500 MB handles ~2.5M rows; default 1 MB truncates at ~5k rows.
-  const output = execSync(command, {
-    encoding: 'utf8',
+  const output = runCypherShellSync({
+    label: 'owner scores',
+    query: cypher,
+    format: 'plain',
     timeout: 300000,
-    maxBuffer: 500 * 1024 * 1024
+    maxBuffer: 500 * 1024 * 1024,
+    connection: connectionOf(neo4jConfig)
   });
 
   const scorecards = {};
@@ -172,14 +179,15 @@ function loadScorecardsFromNeo4j(customerId) {
 
   const cypher = `MATCH (u:NostrUserWotMetricsCard {customer_id: ${customerId}}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input`;
 
-  const command = `cypher-shell -a "${neo4jConfig.uri}" -u "${neo4jConfig.username}" -p "${neo4jConfig.password}" "${cypher}" --format plain`;
-
   // maxBuffer: 500 MB handles ~2.5M rows; default 1 MB truncates at ~5k rows.
   // timeout: 5 minutes to accommodate large customers.
-  const output = execSync(command, {
-    encoding: 'utf8',
+  const output = runCypherShellSync({
+    label: 'customer scores',
+    query: cypher,
+    format: 'plain',
     timeout: 300000,
-    maxBuffer: 500 * 1024 * 1024
+    maxBuffer: 500 * 1024 * 1024,
+    connection: connectionOf(neo4jConfig)
   });
 
   const scorecards = {};
