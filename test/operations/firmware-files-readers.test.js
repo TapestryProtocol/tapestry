@@ -37,6 +37,7 @@ const LISTED = Object.freeze([
   'src/firmware/element-sync.js',
   'src/firmware/graph-rules.js',
   'src/firmware/install.js',
+  `${G}/_allMisfits.js`,
   `${G}/_concepts.js`,
   `${G}/_elements.js`,
   `${G}/_fields.js`,
@@ -94,8 +95,8 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10]: the files under src/ that require the files module are exactly the 23 listed', () => {
-  assert(LISTED.length === 23, `the list holds 23 files; got ${LISTED.length}`);
+test('FL1 [AC7; Decision 10]: the files under src/ that require the files module are exactly the 24 listed', () => {
+  assert(LISTED.length === 24, `the list holds 24 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });

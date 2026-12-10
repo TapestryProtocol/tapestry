@@ -107,7 +107,7 @@ The installed-firmware graph's address is taken from `_seed.js`'s exported `inst
 
 **Leaks this story doesn't close.** Each holds the same assumption outside the table, and stays as it is here:
 
-- `src/api/normalize/firmware.js`'s `conceptUuid`, and its 23 remaining callers, until each moves;
+- `src/api/normalize/firmware.js`'s `conceptUuid`, and its 24 remaining callers, until each moves;
 - `src/firmware/install.js`, `src/firmware/target.js` and `lifecycle/_seed.js`, which build firmware addresses for the install;
 - the core-node d-tags (`<slug>-superset`, `<slug>-schema` and the rest) in `handleCreateConcept` and `_concepts.js`;
 - the element d-tags of `src/lib/dtag.js`, which hash the concept's address;
@@ -200,7 +200,7 @@ A test runs the reader and `_seed.js`'s `seeded(read, ta)` over the same states 
 
 ### Decision 10. A list of the files that may require the files module, and a helper that seeds firmware without them
 
-**The list.** `test/operations/firmware-files-readers.test.js` finds every file under `src/` that requires `normalize/firmware`, or `./firmware` from within `src/api/normalize/`, by the two patterns of ADR 0043's implementation notes, and compares them with a list written in the test. After this story the list has 23 files: today's 26 less `import/_letters.js`, `export/_letters.js` and `export/_scope.js`. A file that requires the module and isn't listed fails the test, and so does a listed file that no longer requires it, so each later story shortens the list in the same pull request. It ends at the files of Context 3. A second pattern finds a file that reads the folder itself, through `TAPESTRY_FIRMWARE_DIR` or a path to `firmware/active` or `firmware/versions`; such a file is the files module or on the list.
+**The list.** `test/operations/firmware-files-readers.test.js` finds every file under `src/` that requires `normalize/firmware`, or `./firmware` from within `src/api/normalize/`, by the two patterns of ADR 0043's implementation notes, and compares them with a list written in the test. After this story the list has 24 files: the 27 on `staging` less `import/_letters.js`, `export/_letters.js` and `export/_scope.js`. The 27th, `graph/_allMisfits.js`, reached `staging` while this story was in review, and the test caught it on the rebase. A file that requires the module and isn't listed fails the test, and so does a listed file that no longer requires it, so each later story shortens the list in the same pull request. It ends at the files of Context 3. A second pattern finds a file that reads the folder itself, through `TAPESTRY_FIRMWARE_DIR` or a path to `firmware/active` or `firmware/versions`; such a file is the files module or on the list.
 
 **The helper.** `test/helpers/installedFirmwareGraph.js` adds a firmware to a state in `graphFake.js`'s shape, which `cypherEngine.js` shares:
 
@@ -228,7 +228,7 @@ The helper reads nothing under `firmware/` and requires nothing under `src/`. It
 
 ## Out of scope
 
-- The other 23 readers, and the files module's own exports.
+- The other 24 readers, and the files module's own exports.
 - Showing `problems()` in `lifecycle status`.
 - A list for today's install or for a file import.
 - Any change to what `import nostr` or `export nostr` accept or answer, apart from the report above.
