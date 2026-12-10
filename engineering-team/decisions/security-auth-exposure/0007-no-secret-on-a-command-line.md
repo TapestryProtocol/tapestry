@@ -1,6 +1,6 @@
 # ADR 0007: One helper starts `cypher-shell`, with the password in the child's environment and no shell
 
-**Status:** Proposed (waits on the owner at the Architecture gate)
+**Status:** Accepted (owner, Architecture gate, 2026-12-10)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/security-auth-exposure/13-one-helper-runs-cypher-shell.md`
 **Builds on:** nothing in ADRs 0001 to 0006 is superseded. Story 9 to 11's rule (a log names a setting and never

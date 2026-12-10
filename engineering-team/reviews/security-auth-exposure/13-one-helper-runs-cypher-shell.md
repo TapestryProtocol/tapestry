@@ -5,7 +5,7 @@
 **Diff:** `git diff origin/staging...HEAD` on the story's branch as it stood at review, before the fixes: 28 files.
 **Story:** `engineering-team/stories/security-auth-exposure/13-one-helper-runs-cypher-shell.md`
 **Test plan:** `engineering-team/stories/security-auth-exposure/13-one-helper-runs-cypher-shell.test-plan.md`
-**ADR:** `engineering-team/decisions/security-auth-exposure/0007-no-secret-on-a-command-line.md` (Proposed)
+**ADR:** `engineering-team/decisions/security-auth-exposure/0007-no-secret-on-a-command-line.md` (Accepted 2026-12-10)
 **Book:** none yet
 
 ## Verdict
