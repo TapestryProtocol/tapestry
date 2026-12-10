@@ -55,21 +55,27 @@
 In `src/operations/index.js`, after `checkInputs` passes and inside the `try` that turns a throw into the operation's failure:
 
 ```
-if (READS_FIRMWARE.has(op.group)) {
-  const graph = require('./graph');
-  await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
-}
+if (READS_FIRMWARE.has(op.group)) await loadReader(op);
 ```
 
-`READS_FIRMWARE` is `graph`, `rules`, `import` and `export`, a frozen set beside `callOperation`.
+`READS_FIRMWARE` is `graph`, `rules`, `import` and `export`, a frozen set beside `callOperation`. `loadReader(op)` calls the reader's `ensure` with `graph.read`, and catches what it throws (review round 1):
+
+```
+try {
+  await require('../lib/installedFirmware').ensure((cypher, params) => graph.read(cypher, params));
+} catch (err) {
+  console.warn(`[installed firmware] ${op.group} ${op.name}: the load failed (...); ...`);
+}
+```
 
 - **After the inputs are checked,** so a call refused for its inputs reads nothing, as ADR 0080 has it for the two operations.
 - **Outside any transaction.** The load is a read of its own. A write's rules and statements then take names from a snapshot loaded before its transaction opened.
 - **The lifecycle group is left out.** Its operations answer when Neo4j can't be reached. `lifecycle seed-firmware` and `lifecycle status` call some graph helpers; with no load in their process they get the kernel's names, which is what they get today on firmware 1.0.0. The story that moves status decides whether it loads.
-- **A load that fails** throws, and `callOperation` answers the operation's 500 `failed`, as it does when the operation's own first read fails.
+- **Callers outside `callOperation` never load.** `src/lib/derivers/schema-verdicts.js` calls `_fields.js` and `_schemas.js`, and it is reached from `src/lib/tapestry-derive.js` and from routes that don't go through `callOperation`. There the helpers get the kernel's names until an operation in the same process has loaded, and after that the last snapshot loaded, however old. On firmware 1.0.0 both are the names the files gave.
+- **A load that fails doesn't fail the operation** (review round 1, findings 2 and 3). The reader's `ensure` still throws, as ADR 0080 has it, and keeps the snapshot it had. It also records the failure: `problems()` answers `load-failed`, after the last good load's problems, until a load succeeds. `loadReader` logs one line naming the operation, and the operation goes on with the snapshot it had, or the kernel table before any load. Its own reads then meet the graph as they did before this story, so its answer is the same. As first built, a failed load failed the operation with a 500, and four operations that refuse their inputs inside `run`, before any read, changed their answer over a dead Neo4j: `export nostr` (`no-scope`), `import nostr` (`no-source`), `graph adopt` (`no-source`) and `graph list-elements` (`concept-or-set`). They answer those 400s again. With Neo4j up, the four still pay for a load they don't use.
 - **At most two reads every five seconds per process,** whatever the number of operations (ADR 0080 Decision 6).
 - **`import nostr` and `export nostr` keep their own `ensure`.** It runs no statement on a fresh snapshot, and story 80's tests hold it.
-- **`write.js`, `http.js` and `cli.js` are not edited.**
+- **`write.js` is not edited. `http.js` and `cli.js` each gain one line** (review round 1, finding 4): a no-op `error` listener on the file body they make. A graph operation now waits for the load before it reads its body, and a body nobody reads may pass its limit meanwhile, or at any time. With the listener the stream keeps its error for whoever reads it (`for await` and `pipeline` both throw it), and the process doesn't stop on an error nobody listens for. No operation of the four groups declares a file body today; the only one, `lifecycle upload-backup`, never loads.
 
 ### Decision 2. Names and code-named addresses come from the reader
 
@@ -122,7 +128,7 @@ Four graph files stay, and a test holds why. In each, the files module is requir
 ### Decision 5. The fakes run the load, and the harness keeps it out of their logs
 
 - **`graphFake.js`** answers F1 and F2. `readDeclared` gains the columns `uuid` and `pubkey`. F2 is run by the path reader or by a shape of its own, whichever is smaller. Over any state, the fake's rows for both equal `cypherEngine.js`'s.
-- **`operationsHarness.js`** replaces the reader's `ensure`, once the graph fake is installed, with one that calls the real `ensure` with a read that runs the fake over the same state without adding to its statement log and without taking an injected failure. So a suite that counts an operation's statements, or makes its first read fail, sees what it saw before. `spec.firmwareLoad: 'through-graph'` leaves `ensure` as it is, for the test that shows `callOperation` passes `graph.read`.
+- **`operationsHarness.js`** replaces the reader's `ensure`, before its scenarios run, with one that calls the real `ensure` with a read that runs the installed graph fake over the same state without adding to its statement log and without taking an injected failure. With no fake installed that read answers no rows, so the fixture catalogs' graph operations load the kernel's answers and never reach Neo4j. So a suite that counts an operation's statements, or makes its first read fail, sees what it saw before. `spec.firmwareLoad: 'through-graph'` leaves `ensure` as it is, for the test that shows `callOperation` passes `graph.read`.
 - A state with no relationship-type concept and no list loads the kernel's answers, so no seed has to change.
 
 ### Decision 6. Graph suites get firmware without the folder from the helper, where they can
@@ -135,11 +141,13 @@ Four graph files stay, and a test holds why. In each, the files module is requir
 
 - **Enables:** every graph operation, rule and brain rule builds its statements from the installed firmware's names. The four reads that touch nothing else run with no firmware folder. The next story moves what firmware made without touching names again.
 - **Costs:**
-  - Two reads at most every five seconds in each process that runs graph, rules, import or export operations. F2 returns about 100 KB on a seeded instance.
+  - Two reads at most every five seconds in each process that runs graph, rules, import or export operations. F2 returns the installed list's json, which story 80 measured at 409,030 characters on a seeded instance, about 409 KB.
+  - A command run inside the instance is a process of its own, so every `tapestry graph`, `rules`, `import` or `export` command pays F1 and F2 once, before its operation runs.
+  - Over a dead Neo4j each call tries the load again, since a failed load isn't kept as fresh; the probe's tries failed in about 1 ms.
   - `_concepts.js` holds two lookups of a firmware address until the next story, one on the reader and one on the files.
   - The harness changes the reader's `ensure` under test, so a statement log no longer shows the load. One test runs it unchanged.
 - **Firmware reinstall required?** No.
-- **Changes an answer?** Not on firmware 1.0.0. Decision 2 names the two cases off it.
+- **Changes an answer?** Not on firmware 1.0.0, with Neo4j up or down. Decision 2 names the two cases off it. The reader's `problems()` gains `load-failed`, and a failed load logs a line.
 - **Not done here, said plainly:** the graph group as a whole doesn't yet pass with no firmware folder. Any operation that reaches `isFirmware` or the four helpers of Decision 3 still reads the files.
 - **Not checked, for the build:**
   - whether `graphFake.js`'s path reader runs F2 as it is;

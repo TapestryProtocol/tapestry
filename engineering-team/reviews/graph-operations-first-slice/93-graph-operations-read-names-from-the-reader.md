@@ -89,3 +89,35 @@ The code does what the story and the six decisions say, and Decision 3 holds by 
 ## After the fixes
 
 - [ ] Findings 1 to 8 settled, story `**Status:**` set to `Done` and its criteria ticked in the same commit.
+
+## Review round 1
+
+The developer's answer to each finding, in three commits: the failing tests (`55ecd7d7a`), the code fixes (`ab20cbca2`) and the documents. The verdict above stands until the next round's review, and the story's status is left for it.
+
+1. **Done, test.** GN7a runs the two refused walks alone with `firmwareLoad: 'through-graph'`: both 400, `ensureCalls` 0, an empty log.
+2. **Done, code and tests, in the direction the coordinator set.** A failed load no longer fails the operation. The reader's `ensure` still throws, as ADR 0080 has it, and now records the failure: `problems()` answers `load-failed` after the last good load's problems until a load succeeds. `callOperation`'s `loadReader` catches it, logs one line naming the operation, and the operation goes on with the snapshot it had, or the kernel table. GN8a (every read failing: the walk's own 500, the record and the log line), GN8b (only F1 failing, through the Cypher fake's new `failures.failReads`: the walk answers as with no failure, with the record and the log line) and GN8c (in process: the record follows the last load's problems, the answers stay, a good load clears it).
+3. **Done, by finding 2's change, and a test.** The four operations answer their 400s over a dead Neo4j again. GN13 pins `graph list-elements` (`concept-or-set`) and `export nostr` (`no-scope`). Decision 1 names the four, says what the first build answered, and that with Neo4j up they still pay for the load.
+4. **Done, code and test.** `loadReader` holds nothing. `http.js` and `cli.js` each put one lasting no-op `error` listener on the file body they make; the command gets one too, since its body waits for the load the same way. F9: a fixture operation that throws before reading its body, sent 8,000 bytes over a 1,024-byte limit on the route and on the command, with the load failing; `file-write` past its limit still answers 413; calls after them answer; the harness runs to the end. Decision 1 says why, and that no operation of the four groups declares a file body today.
+5. **Done, test.** GN10 also renames `CLASS_THREAD_TERMINATION` to `HOLDS` and requires `_sets.js`'s `aliases()` and `_walk.js`'s map to name it after the load, with two `differs-from-kernel`.
+6. **Done, text.** Decision 1 names `schema-verdicts.js` and its callers outside `callOperation`, which answer the kernel's names or the process's last snapshot.
+7. **Done, test.** GN14: `graph create-set` with F1 and F2 in the log before its transaction's `begin`; `rules list-rules` with F1 and F2 first; `export nostr` with F1 and F2 its only statements. Export has no read operation, so its one write stands in for the read the finding asked for.
+8. **Done, text.** The cost line gives 409,030 characters, about 409 KB, and Decision 1's costs add a command's own load per run and the retry per call over a dead Neo4j.
+
+Also in the documents: Decision 5 says the harness replaces `ensure` before its scenarios run and answers no rows with no fake installed, as built; the test plan names L6 (L5 was taken) and F9.
+
+**Mutations rerun.** One at a time, each file put back with `git checkout` and `git status` checked clean after the last.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| A5 | the failed load swallowed with no log line | killed | GN8a |
+| A5b | the reader records no failure | killed | GN8a |
+| A5c | a good load never clears the record | killed | GN8c |
+| A6 | the load above `checkInputs` | killed | GN7a |
+| A12 | a failed load fails the operation, as first built | killed | GN8a |
+| L1 | no listener on the route's body | killed | F2 (the harness stops) |
+| L2 | no listener on the command's body | killed | F9 |
+| S1 | `_sets.js`'s `aliases()` hard-coded | killed | GN10 |
+| W1 | `_walk.js`'s map hard-coded | killed | GN10 |
+
+A9 and X1 mutated the hold in `loadReader`, which is gone; L1 and L2 replace them. H3, T1 and T2 (Left 4) were not rerun.
+

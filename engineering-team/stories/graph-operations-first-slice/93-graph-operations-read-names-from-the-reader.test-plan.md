@@ -21,7 +21,7 @@ The reader is `src/lib/installedFirmware.js`. The files module is `src/api/norma
 | AC1 | GN1, GN2, GN9 |
 | AC2 | GN3, GN4, GN9 |
 | AC3 | GN5, GN6, and the graph and rules suites unchanged |
-| AC4 | GN7, GN8, L5 |
+| AC4 | GN7, GN7a, GN8, GN8a, GN8b, GN8c, GN13, GN14, L6, F9 |
 | AC5 | GF1, GF2, GN8 |
 | AC6 | GN10 |
 | AC7 | GN11, GN12 |
@@ -50,8 +50,17 @@ The graph group's and the rules group's existing suites run unchanged and pass. 
 
 - **GN7** Through the harness on the Cypher engine, with `spec.firmwareLoad: 'through-graph'` and the fake's statement log on, over `seedWalk()` plus `seedFirmware(state)`: one `graph walk` request. The log's first two statements are the reader's F1 (it names `relationship-type` in its parameters and returns `address`, `author`, `json`) and F2 (its `uuid` parameter is `39999:<TA>:installed-firmware`), before any statement of the walk. A second request in the same run adds neither. A `graph walk` refused `missing-input` or `invalid-input` logs no statement at all.
 - **GN8** The same run with `firmwareLoad` left out: the log holds the walk's statements and neither F1 nor F2, and the answer is the same. A scenario that makes the graph's first read fail still fails the walk's first read, with the walk's own 500, since the load took no failure.
-- **GN8a** With `firmwareLoad: 'through-graph'` and the first read made to fail: the walk answers 500 with code `failed`, and no statement of the walk ran.
-- **L5**, in `test/operations.test.js`: `lifecycle status` over the harness's dead Neo4j answers 200 as before, and the reader's `problems()` afterwards is empty in that child (nothing loaded). Read from the source too: `callOperation` names `READS_FIRMWARE`, and the set holds exactly `graph`, `rules`, `import`, `export`.
+- **GN7a** (review round 1, finding 1) The two refused walks of GN7 in a run of their own, with `firmwareLoad: 'through-graph'`: both 400, the reader's `ensure` never called, and the log empty. In GN7's run a load by the refused walk would leave the log looking the same, since the good walks then find the snapshot fresh.
+- **GN8a** (rewritten in review round 1, findings 2 and 3) With `firmwareLoad: 'through-graph'` and every read failing: the load fails, `problems()` holds one `load-failed`, a log line says `graph walk`'s load failed, and the walk goes on to fail at its own first read, with its own 500 naming the unreachable graph.
+- **GN8b** (review round 1, finding 2) With `firmwareLoad: 'through-graph'` and only the first read failing (the Cypher fake's `failures.failReads: { times: 1 }`), so F1 fails and the walk's reads answer: the walk answers 200, the whole answer equal to GN8's with no failure; the log holds the walk's statements and no F2; `problems()` holds one `load-failed` whose message has the read's error; the log line is there. A load whose failure is swallowed in silence fails here.
+- **GN8c** (review round 1, finding 2) In process: after a good load that finds a differing alias, a load whose read throws still throws, `problems()` is that load's `differs-from-kernel` followed by `load-failed` with the error in its message, and `rel()` keeps the loaded name. The next good load leaves `differs-from-kernel` alone.
+- **GN13** (review round 1, finding 3) Over a graph that fails every read, with `firmwareLoad: 'through-graph'`: `graph list-elements` with neither input answers 400 `concept-or-set`, and `export nostr` with `{}` answers 400 `no-scope`, as before the load was added. Each call tried the load, `problems()` says it failed, and the log line names `graph list-elements`.
+- **GN14** (review round 1, finding 7) With `firmwareLoad: 'through-graph'`: `graph create-set` over `createSetGraph.js`'s seed plus `seedFirmware` makes its set, and F1 and F2 are in the log before the transaction's `begin`, with one load and no `load-failed`. `rules list-rules` over the walk seed answers 200 with F1 and F2 first in the log. `export nostr` with `{}` answers 400 `no-scope` with F1 and F2 the only statements. Export has no read operation, so its one write stands in.
+- **L6**, in `test/operations.test.js` (named L6, since L5 was taken): `lifecycle status` over the harness's dead Neo4j answers 200 as before, and the reader's `problems()` afterwards is empty in that child (nothing loaded). Read from the source too: `callOperation` names `READS_FIRMWARE`, and the set holds exactly `graph`, `rules`, `import`, `export`.
+
+## A file body while the load runs
+
+- **F9**, in `test/operations.test.js` (review round 1, finding 4): a fixture catalog with `graph body-unread`, which takes a file body of at most 1,024 bytes and throws before it reads it, over a graph that fails every read, with `firmwareLoad: 'through-graph'`. Sent 8,000 bytes chunked, `body-unread` answers its own 500, and `file-write` (limit 4,096) answers 413 `too-large`, since it reads its body; a `file-read` after them answers 200. The command `graph body-unread` with 8,000 bytes on standard input fails with its own error, and a `file-read` command after it exits 0. The harness runs to the end, and `problems()` says the load failed. Without the listener on the route's or the command's body, the body's refusal has no listener and the harness stops.
 
 ## The fakes run the load
 
@@ -62,7 +71,7 @@ In `test/operations/graph-fake.test.js`:
 
 ## Follows the graph
 
-- **GN10** In process, on the Cypher engine's read over `seedFirmware(state, { change: { CORE_NODE_JSON_SCHEMA: { alias: 'HOLDS_THE_SCHEMA_FOR' } } })`: before `ensure`, `K.rel().SCHEMA` is `IS_THE_JSON_SCHEMA_FOR`. After it, `K.rel().SCHEMA`, `_fields.js`'s `SCHEMA` and `_schemas.js`'s name are `HOLDS_THE_SCHEMA_FOR`; the statement `_allMisfits.js` builds contains `HOLDS_THE_SCHEMA_FOR` and not `IS_THE_JSON_SCHEMA_FOR`; the reader's `problems()` has one `differs-from-kernel` naming `CORE_NODE_JSON_SCHEMA`.
+- **GN10** In process, on the Cypher engine's read over `seedFirmware(state, { change: { CORE_NODE_JSON_SCHEMA: { alias: 'HOLDS_THE_SCHEMA_FOR' }, CLASS_THREAD_TERMINATION: { alias: 'HOLDS' } } })`: before `ensure`, `K.rel().SCHEMA` is `IS_THE_JSON_SCHEMA_FOR`. After it, `K.rel().SCHEMA`, `_fields.js`'s `SCHEMA` and `_schemas.js`'s name are `HOLDS_THE_SCHEMA_FOR`; the statement `_allMisfits.js` builds contains `HOLDS_THE_SCHEMA_FOR` and not `IS_THE_JSON_SCHEMA_FOR`; `_sets.js`'s `aliases()` and `_walk.js`'s map have `TERM` `HOLDS` and the kernel's `INIT` and `PROP` (review round 1, finding 5); the reader's `problems()` has a `differs-from-kernel` for each of the two.
 
 ## No firmware folder
 
