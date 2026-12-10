@@ -83,6 +83,21 @@ The Product Owner filled in these details, for the owner to change or confirm at
 - **AC4:** at least 30 days of results, and one line for an item skipped again for the same reason.
 - **AC5:** the first sweep runs as soon as the trigger is turned on.
 
+## Deviations
+
+- **`lifecycle auto-adopt-results` requires `reads.js` when it loads, not inside `run`.** Decision 10 says both operations require `store.js` and `reads.js` inside `run` (L4). The read's inputs and its refusal are `reads.js`'s shared `LIMIT_INPUT`, `CURSOR_INPUT` and `INVALID_CURSOR`, which every paged read takes from it when it loads. `reads.js` opens nothing at load (it requires only `refusal.js`), so L4 holds; `store.js` is required inside `run`, as the ADR says.
+- **`_autoAdopt.js` holds what the two operations share:** the switch's answer fields and the one lazy `require` of `store.js`.
+- **A `switch.json` whose `sweepMinutes` is outside 5 to 1440 isn't a switch.** `parseSwitch` answers null for it, so it reads as off and the results read says `switch-unreadable`. `lifecycle auto-adopt` can't write such a file, and a value of 0 would make the engine sweep without pause.
+- **A new `sweepMinutes` moves the sweep already due.** Decision 4 times the next sweep from the previous one's start. When the engine's switch poll sees a new value, it re-times the sweep already scheduled after a covered sweep to that sweep's start plus the new minutes, rather than waiting for the old interval once more. A retry after a problem keeps its time.
+- **A problem the ADR doesn't name is `adopt-failed`.** When something other than an answer ends a sweep (the Watchlist read throws because Neo4j is down, for example), the sweep ends uncovered with `adopt-failed` and the words "the sweep failed: …", and the next is due 5 minutes later. An arrival whose adopt call throws is recorded the same way. A failed Watchlist read at start leads to a sweep at once, which then records the problem.
+- **A refused arrival is a problem, not a line.** An item call that `graph adopt` refuses (a 409 `not-set-up`, a 400 `bad-item`) or fails (a 500) answers no item, so it raises the status's `problem` and adds to the record's `problems`, worded as adopt worded it. A line is added only for an item adopt answered.
+- **An adopt call in flight when the switch goes off isn't waited for.** The engine closes the subscription, writes the record and the status, and ends at once, as Decision 1 lists. A call still running when the process exits is committed or rolled back whole by Neo4j (Decision 1); its line can be missing from the record, and its change entry is in graph history either way.
+- **Status writes for arrivals are coalesced.** Queuing or dropping a ref writes `status.json` on the next timer turn, so a burst of events, a flood included, writes it once rather than once per event. Every other change writes it at once.
+- **The results answer's `dropped` is the status's.** Decision 10's answer has one `dropped`, among the status's fields: arrivals not queued since the program started. The record's own `dropped`, the lines the 20,000-line cap took, stays in `results.json` and isn't answered.
+- **An empty Watchlist raises no problem.** Amendment 1.7 leaves the code open; the status says `watching: []` and the results read shows it so.
+- **A second wrapper on the same folder waits 30 s and exits 75,** as tagging-edges' wrapper does (Amendment 1.6 leaves this to the Implementer). supervisord starts it again, and it never starts node while the first holds the lock.
+- **OPERATIONS.md's section is § 12.10,** beside the tagging-edges real-time path's § 12.9.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/dlist-watchlist/0005-auto-adopt-program-calls-graph-adopt.md`
 - Test plan: `engineering-team/stories/dlist-watchlist/5-adopt-automatically-when-an-item-arrives.test-plan.md`
