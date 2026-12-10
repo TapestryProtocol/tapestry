@@ -1,6 +1,6 @@
 # Story 70: The server listens on the host its settings name, and local trust is a setting
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Feature
 
