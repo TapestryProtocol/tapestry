@@ -1,6 +1,6 @@
 # Story 6: describe-node's store check looks at the run, not at the developer's home folder
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-09
 **Type:** Bug
 

@@ -274,3 +274,154 @@ Both round-1 blocking findings are fixed and proved:
 - the gate, the guard, E1 to E3 and the real-home run all pass or fail as the records say.
 
 One blocking finding remains, R2-B1. It is new in round 2, from the response to round 1's Non-blocking 2: Amendment 1.3, which the owner is being asked to ratify, states a false fact about how lmdb names a file-form store, and the helper sees only one extension of it. Either fix is small. The five non-blocking findings are wording and one guard gap.
+
+---
+
+## Round 3
+
+**Date:** 2026-12-10
+**Diff:** `git diff 19011f020..HEAD` (HEAD `948a51853`). Five commits since round 2:
+- `b9a262bb3`, ADR 0004 Amendment 2. The owner ratifies Amendments 1 and 2 at this gate;
+- `12add0017`, the guard's new cases, committed failing;
+- `8e6b36c37`, the `strayStores` fix;
+- `3e67f7297` and `948a51853`, the records.
+
+### Quality gates (run by reviewer, not trusted)
+
+The same wrapper as rounds 1 and 2.
+
+- [x] **The scoped gate** on HEAD, with the same 157 suites:
+  `20261210T143540Z-29423-f980 [dn6-review3] started 2026-12-10T14:35:40.308Z on 948a5185 — PASS, exit 0, 2344 passed, 0 failed, 20 skipped, 157/157 suites`
+  - `describe-node` passed 18 of 18, and `describe-node-store-check` 4 of 4. The one test more than in round 2 is SC4.
+  - The Implementer's cited record reads back the same: `20261210T142744Z-54145-307a [dn6-r2-fixes] … on 3e67f729 — PASS, exit 0, 2344 passed, 0 failed, 20 skipped, 157/157 suites`.
+- [x] **The guard at HEAD:** 4 of 4.
+- [x] **The guard committed failing.** I extracted `test/` and `src/` at `12add0017`, whose helper and describe-node suite are round 2's, byte for byte. The guard gave 1 passed, 3 failed: SC1, SC2 and SC4 failed, each with the message the test plan quotes, and SC3 passed.
+- [x] **describe-node with the real home folder:** 18 of 18.
+  - I took `lstat` snapshots of `~/.tapestry/lmdb` before this round, after the suite, and after the gate.
+  - All are the same as round 1's first snapshot.
+- [x] **`run-e.sh` under the label `review3`,** each with a fresh temporary home folder:
+  - E1: DN13 and DN18 fail, naming the seed's runs;
+  - E1-seed: the same;
+  - E1-main: DN13 alone fails, naming MAIN's run;
+  - E1-longref: DN18 alone fails, naming the long-ref run;
+  - E2: 18 of 18, with the store unchanged;
+  - E3: 18 of 18.
+- [x] **The lmdb probe** (below) and **my own mutants** of describe-node's suite (below), all on scratch copies and in temporary folders.
+- [x] **`bash scripts/harness-lint.sh`** at `948a51853`: `harness-lint: clean (0 violations)`.
+- [ ] **The whole registry** is not run here. CI's stack-free job runs it on the pull request.
+
+### The carve-out
+
+- Only `12add0017`, the Test Design commit, touches the guard suite.
+- `8e6b36c37` touches only `test/helpers/graphOpsSuite.js`.
+- No `test/` or `src/` file changes after `8e6b36c37`.
+
+### Does the X-lock rule claim no more than it does?
+
+Yes. The rule (`graphOpsSuite.js:87–89`) names each file `X` whose folder also holds a file `X-lock`. I probed it with the repo's `lmdb`, in temporary folders:
+
+| Store opened | Files lmdb wrote | `strayStores` |
+|---|---|---|
+| `a.mdb`, `b.db`, `c.lmdb`, `d.json` | each `X` and `X-lock` | names all four |
+| `e`, no extension, with `noSubdir: true` | `e` and `e-lock` | names it |
+| `f.db` as a folder (`noSubdir: false`) | `f.db/data.mdb`, `f.db/lock.mdb` | names it, by the `data.mdb` rule |
+| `g.db`, its `-lock` deleted, then opened read-only | `g.db-lock` made again | names it |
+
+- **The comment** (`:76–77`) says "each file X with a file X-lock beside it, the pair lmdb keeps for a path with an extension, whatever the extension". That holds, and the rule also catches the no-extension file form, which the comment doesn't claim.
+- **No form escapes.** The repo's `lmdb` has no option that skips the lock file: its flag list (`dist/index.cjs:2915–2928`) has no `MDB_NOLOCK`. So every store it can write in a run's folder leaves either a `data.mdb` or an `X-lock`.
+- **The only miss** is a file-form store whose lock file was deleted and never reopened. That isn't a store lmdb keeps.
+- **The other wording checks out:**
+  - Amendment 2.1: "`<path>` and `<path>-lock`, whatever the extension";
+  - the ledger row's "as a folder or as a file pair, whatever its extension";
+  - the test plan's new edge cases.
+
+### Is SC4's `new Function` sound, and does it catch the mutations?
+
+**What SC4 does** (`describe-node-store-check.test.js:195–249`):
+- It reads describe-node's suite as text and slices out `assertNoStrayStores`, from its header to the first line that is only `}`.
+- It builds the function with `new Function`, handing it `S`, `assert`, `path`, `fs` and a stand-in `seed`.
+- It runs the function over five pairs of seed and run folders.
+
+**Why that's sound:**
+- **What runs is the function's own code,** so any change to its body is tested by what it does, not by how it reads.
+- **The names it is given are the ones the suite gives it.** `S` is the same helper module, `assert` is `S.assert`, and `path` and `fs` are the core modules. The stand-in `seed` answers `{ file }`, the shape the real `seed()` answers, from a folder SC4 made.
+- **It fails closed.** A name SC4 doesn't hand over throws a `ReferenceError`, so the first case, "it resolves", fails (Non-blocking R3-N2).
+- **Strict mode:** the built function runs in sloppy mode, and the suite in strict mode. The only gap is a stray undeclared assignment, which SC4 would accept but DN13 and DN18 would then throw on. That is a loud failure, not a silent pass.
+- **Security:** it evaluates the repo's own source in the test process. No outside input reaches it.
+
+**The boundary:** SC4 tests the function as written. It can't tell whether the suite binds those names to other objects, for example a suite-level `assert` that does nothing. Nothing like that is plausible here, and SC3 still pins the call sites.
+
+**My mutants.** Each edits a scratch copy of HEAD's describe-node suite, with HEAD's guard run over it. They are my own, not the ones in the coordinator's folder.
+
+| Mutant | Guard |
+|---|---|
+| M0, unchanged | 4 of 4 |
+| M1, the run's check reads `seedDir` again (round 2's M1) | **SC4 fails**: "a store only in the run's folder: it rejects; it resolved" |
+| M2, `\|\| true` on the run's assertion (round 2's M2) | **SC4 fails**, the same |
+| M3, `\|\| true` on the seed's assertion | **SC4 fails**: "a store only in the seed's folder: … it resolved" |
+| M4, the run's folder checked before the seed's | **SC4 fails**: "a store in each: … got 'the guard's own run opened…'" |
+| M5, DN13 passes a fresh folder's file (round 2's M3) | **SC3 fails** |
+| M6, DN18's call moved above its own `runOn` | **4 of 4, not caught** (Non-blocking R3-N1) |
+| M7, the function returns at once | **SC4 fails** |
+| M8, DN13 drops `await` | **SC3 fails** |
+| M9, a valid edit: the message uses `show(stray)` | **SC4 fails**: "it rejected: \"show is not defined\"" (Non-blocking R3-N2) |
+
+**M6 under E1-longref's conditions:**
+- With M6, describe-node's suite passes 18 of 18 while the long-ref run opens a stray store, since DN18 checks before the run starts.
+- Unmutated, the same run fails DN18, naming the long-ref run.
+
+So round 2's N1 mutations are all caught, and so are two more that empty the check. One wiring mutant isn't.
+
+### Round 2's findings, checked
+
+| Round 2 | What landed | Now |
+|---|---|---|
+| **R2-B1,** the false `.mdb` claim | The X-lock rule (Amendment 2.1, `graphOpsSuite.js:87–89`). SC1 adds `.db` and `.lmdb` pairs, an `.mdb` with no `-lock` and an `-lock` alone. SC2 opens a real `pair.db`. The comment, the ledger row and the test plan say "whatever the extension" | **Resolved** (probe above) |
+| **R2-N1,** SC3 let the run's check be emptied | SC4 runs the function (Amendment 2.2). SC3 keeps only the wiring | **Resolved** (M1 to M4 and M7 above). R3-N1 is a separate wiring gap, present since round 1 |
+| **R2-N2,** the stale Deviations line | Struck, citing Amendment 1.1 (story `:72`) | **Resolved** |
+| **R2-N3,** "failed 0 of 3" | "passed 0 of 3, each failing for its new reason" (story `:110`) | **Resolved** |
+| **R2-N4,** the ADR's Out of scope | Annotated as Consequences was (`0004-…md:154`) | **Resolved** |
+| **R2-N5,** the test plan's AC4 row | Names `assertNoStrayStores` (`…test-plan.md:24`) | **Resolved** |
+
+**Records checked true:**
+- Amendment 2, items 1 to 3;
+- the story's round-2 Evidence: the guard's 1 of 4, then 4 of 4; the E rows; the gate record; the real-home run;
+- the test plan's "Review round 2" section and its four-mutation table, which my M1 to M4 reproduce.
+
+**For the owner's ratification:** I found nothing false in Amendments 1 and 2 as they stand, after Amendment 2's corrections to 1.3 and 1.5.
+
+### Findings (round 3)
+
+#### Blocking
+None.
+
+#### Non-blocking
+
+1. **R3-N1 — Nothing pins where DN18's check sits** (`describe-node-store-check.test.js:180–182`). SC3 checks that DN18 calls `await assertNoStrayStores(file, …)`, but not that the call comes after DN18's own `runOn(file, …)` (`describe-node.test.js:450`, `:455`).
+   - Moved above the run, the guard passes 4 of 4, and the store the long-ref run opens goes unseen (M6).
+   - DN13 isn't exposed, since `mainRun()` has finished its run before DN13 checks.
+   - The gap was there in rounds 1 and 2 too.
+   - Optional: SC3 requires DN18's call to come after its `runOn(file`.
+2. **R3-N2 — SC4's list of names is a new coupling,** and the records don't say so (`describe-node-store-check.test.js:205`; ADR Consequences "Debt", `0004-…md:127`).
+   - A valid edit of `assertNoStrayStores` that uses another name from the suite, such as `show` or `tmp`, fails SC4 with "it rejected: \"show is not defined\"" (M9). That points at the function, not at SC4's list.
+   - Optional: a Debt line for it, or have SC4 say "add the name to SC4's list" when the function throws a `ReferenceError`.
+3. **R3-N3 — "The four-extension probe: now names `a.mdb`, `b.db` and `c.lmdb`"** (story `:142`) lists three of the four. The probe also opens `d.json`, which `strayStores` now names too. Optional: name all four.
+
+#### Harness friction
+1. None.
+
+### Verdict (round 3)
+**PASS**
+
+Every round-2 finding is resolved, and nothing blocks:
+- **The X-lock rule** sees every store form the repo's `lmdb` can write, and its wording claims no more than that.
+- **SC4** runs the real function and catches every way of emptying the check that round 2 found, plus two more.
+- **The end-to-end runs** isolate each run and name it.
+- **The real store** in the home folder is untouched.
+- **The scoped gate** passes.
+
+The three non-blocking findings are one guard gap that has been there since round 1, one undocumented coupling, and one incomplete list in the Evidence.
+
+## On PASS (same commit)
+- [ ] Story `**Status:**` flipped to `Done`: left to the main session, at the coordinator's instruction.
+- [x] Completion detection: reported in the chat, not here.
