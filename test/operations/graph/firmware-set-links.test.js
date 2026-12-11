@@ -1,10 +1,10 @@
 'use strict';
 /**
  * The nodes for firmware's set links are firmware's own — its own suite, found and run by test/operations.test.js.
- *   Story: engineering-team/stories/graph-operations-first-slice/90-firmware-set-links-are-firmwares.md (AC1–AC12)
- *   ADR:   engineering-team/decisions/graph-operations-first-slice/0090-firmware-set-links-are-firmwares.md (Decisions
+ *   Story: engineering-team/stories/graph-operations-first-slice/95-firmware-set-links-are-firmwares.md (AC1–AC12)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0095-firmware-set-links-are-firmwares.md (Decisions
  *          1–6, Implementation notes)
- *   Plan:  engineering-team/stories/graph-operations-first-slice/90-firmware-set-links-are-firmwares.test-plan.md
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/95-firmware-set-links-are-firmwares.test-plan.md
  *
  * Stack-free: the real catalog over test/helpers/graphFake.js, called in children that hold the run's assistant key and
  * firmware folder (graphOpsSuite's childEnv), as list-misfits-whole-graph.test.js calls it. Each child counts the reads
@@ -30,8 +30,8 @@
  *   FL13 isFirmwareNode answers as the address list does, for every address (guard)
  *   FL14 the words the declarations give agents
  *   FL15 nothing changes under the paths the story keeps
- *   FL16 a record longer than graph describe-node answers marks nothing (review 90, finding 7)
- *   FL17 over INSTALLED, graph list-misfits gives the fresh install's figures, worked out from the target (review 90,
+ *   FL16 a record longer than graph describe-node answers marks nothing (review 95, finding 7)
+ *   FL17 over INSTALLED, graph list-misfits gives the fresh install's figures, worked out from the target (review 95,
  *        finding 3)
  */
 
@@ -57,7 +57,7 @@ const SET_FILE = /^concepts\/[^/]+\/sets\/[^/]+\.json$/;
 const DN0_TODAY = 'MATCH (n:TapestryNode {tapestryKey: $key}) WHERE NOT n:GraphChange\n  RETURN n, n:ConceptHeader OR n:ListHeader AS isHeader, n:Superset AS isSuperset, n:Set AS isSet,\n         n.id AS id, n.kind AS kind, n.created_at AS createdAt, n.sentTo AS sentTo, n.sentIds AS sentIds,\n         n.cameFrom AS cameFrom, n.installed AS installed';
 /**
  * The look-alikes the owner's point of view keeps: theirs is another author's, so only everyone's keeps it. oldSet,
- * recordOnly and bigRecord are review 90's findings 1 and 7.
+ * recordOnly and bigRecord are review 95's findings 1 and 7.
  */
 const OWN_ALIKES = ['alike', 'halfInstalled', 'halfCameFrom', 'otherFile', 'elementFile', 'badRecord', 'badRecord2', 'oldSet', 'recordOnly', 'bigRecord'];
 const ALIKES = [...OWN_ALIKES, 'theirs'];
@@ -306,7 +306,7 @@ function nokeyRun() {
 /**
  * LINKS with firmware's nodes not to be told apart for want of the firmware (AC7): `prelude` points the firmware
  * folder somewhere else, or makes the target throw. Each answers the call, letterFiles' size, graph describe-node of
- * the first of the 22, and of set's header, a firmware concept's (review 90, finding 5).
+ * the first of the 22, and of set's header, a firmware concept's (review 95, finding 5).
  */
 const FOLDERS = {};
 function folderRun(name, prelude, env = {}) {
@@ -408,7 +408,7 @@ test('FL2 [AC1; Decision 3]: isFirmwareSetLink holds for a relationship letter b
   for (const [id, r] of Object.entries(out.fl2)) assert(r.value === true, `${id}: true; got ${show(r)}`);
 });
 
-test('FL3 [AC1; Decision 3; review 90, findings 1, 6 and 7]: isFirmwareSetLink is false for anything short of a relationship letter, the record, the file and the author, or for a record longer than MAX_RECORD, and neither it nor isFirmwareOwn throws', async () => {
+test('FL3 [AC1; Decision 3; review 95, findings 1, 6 and 7]: isFirmwareSetLink is false for anything short of a relationship letter, the record, the file and the author, or for a record longer than MAX_RECORD, and neither it nor isFirmwareOwn throws', async () => {
   const out = await kRun();
   assert(out.has.setLink === 'function', `_concepts.js exports isFirmwareSetLink; got ${show(out.has)}`);
   assert(out.maxRecord === 10000, `MAX_RECORD is graph describe-node's, 10,000; got ${show(out.maxRecord)}`);
@@ -538,7 +538,7 @@ test('FL11 [AC6; Decision 5]: the records cost the walk no read: the call over L
 });
 
 // ── AC7 ──
-test('FL12 [AC7; review 90, findings 4 and 5] (guard): with no assistant key, firmware.problem says so, the 22 are in the top-level list and nothing is under firmware; with the firmware folder empty, missing, holding a file that isn\'t JSON, or a target that throws, firmware.problem says why, letterFiles is empty and the 22 are in the top-level list; graph describe-node of one answers firmware false in each, and of a firmware concept\'s header firmware true', async () => {
+test('FL12 [AC7; review 95, findings 4 and 5] (guard): with no assistant key, firmware.problem says so, the 22 are in the top-level list and nothing is under firmware; with the firmware folder empty, missing, holding a file that isn\'t JSON, or a target that throws, firmware.problem says why, letterFiles is empty and the 22 are in the top-level list; graph describe-node of one answers firmware false in each, and of a firmware concept\'s header firmware true', async () => {
   const { L } = await linksRun();
   const nokey = await nokeyRun();
   assert(nokey.ta === null, `setup: no assistant key; got ${show(nokey.ta)}`);
@@ -597,8 +597,8 @@ test('FL15 [AC11]: against the branch\'s base, nothing changes under src/operati
   return undefined;
 });
 
-// ── Review 90 ──
-test('FL16 [AC1, AC3; review 90, finding 7]: a set link\'s node whose installed record is longer than graph describe-node answers isn\'t marked: describe-node answers firmware false, provenance.installed null and record-too-large, and the walk lists it at the top level', async () => {
+// ── Review 95 ──
+test('FL16 [AC1, AC3; review 95, finding 7]: a set link\'s node whose installed record is longer than graph describe-node answers isn\'t marked: describe-node answers firmware false, provenance.installed null and record-too-large, and the walk lists it at the top level', async () => {
   const { L } = await linksRun();
   const { out } = await mainRun();
   const d = described(out.describe.bigRecord, 'bigRecord');
@@ -607,7 +607,7 @@ test('FL16 [AC1, AC3; review 90, finding 7]: a set link\'s node whose installed 
   assert(byKey(w.elements, L.bigRecord) && !byKey(w.firmware.elements, L.bigRecord), 'the walk lists it at the top level');
 });
 
-test('FL17 [AC2, AC12; review 90, finding 3]: over INSTALLED, graph list-misfits with no concept lists no node with no JSON at the top level; firmware.notJudged.noJson is the target\'s nodes with no JSON, the sets and their links; firmware\'s list names its misfits and those; each link\'s node is under firmware', async () => {
+test('FL17 [AC2, AC12; review 95, finding 3]: over INSTALLED, graph list-misfits with no concept lists no node with no JSON at the top level; firmware.notJudged.noJson is the target\'s nodes with no JSON, the sets and their links; firmware\'s list names its misfits and those; each link\'s node is under firmware', async () => {
   const r = await installedRun();
   const d = r.list;
   assert(d && Array.isArray(d.elements) && d.firmware, `the call answers; got ${show(d).slice(0, 400)}`);

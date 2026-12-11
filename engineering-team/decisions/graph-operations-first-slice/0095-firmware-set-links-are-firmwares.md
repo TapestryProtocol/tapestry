@@ -1,8 +1,8 @@
-# ADR 0090: A set-link node is firmware's own by its install record
+# ADR 0095: A set-link node is firmware's own by its install record
 
 **Status:** Proposed
 **Date:** 2026-12-10
-**Story:** `engineering-team/stories/graph-operations-first-slice/90-firmware-set-links-are-firmwares.md`
+**Story:** `engineering-team/stories/graph-operations-first-slice/95-firmware-set-links-are-firmwares.md`
 **Builds on:** ADR graph-operations-first-slice/0078 (Decision 3, Measured, open question 6), 0066 (how `graph describe-node` marks firmware's nodes), 0054 (Decision 5, `firmwareNodeAddresses`), 0037 (the install record, Decisions 4, 6, 7 and 9, Amendment 3), 0069 (Amendment 2, what an install by import must write), 0043 (firmware leaves the repo)
 
 ## Context
@@ -147,4 +147,4 @@ The pass takes as long with the three columns as without, within the runs' sprea
 - **`src/operations/catalog/graph/_allMisfits.js`:** `isFirmwareOwn` at `:125` takes the row; `:199` passes it. The header comment's sentence on the mark changes with it.
 - **`src/operations/catalog/graph/describe-node.js`:** calls `K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed, relationshipLetter })` after its fields are read, `relationshipLetter` being `row.isSet !== true` and the node having each of `K.LETTER_TAGS` among the tags `fieldsPart` reads.
 - **`test/helpers/wholeMisfitsGraph.js`:** a builder for a set-link node as the install leaves it: a random d-tag, the target's tags for one set-link node, the assistant as author, `cameFrom` and `installed` set as `test/helpers/describeNodeGraph.js:125-129` sets them on word's header.
-- **ADR 0078** says the links' nodes aren't firmware's yet. Once this ADR is accepted, the story adds an Amendment section to ADR 0078 that points here and says its Decision 3's mark now takes these nodes, and marks its open question 6 answered by ADR 0090. Its text above the amendment stays.
+- **ADR 0078** says the links' nodes aren't firmware's yet. Once this ADR is accepted, the story adds an Amendment section to ADR 0078 that points here and says its Decision 3's mark now takes these nodes, and marks its open question 6 answered by ADR 0095. Its text above the amendment stays.

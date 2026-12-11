@@ -1,7 +1,7 @@
-# Test Plan: Story 90, the nodes for firmware's set links are firmware's own
+# Test Plan: Story 95, the nodes for firmware's set links are firmware's own
 
-**Story:** `engineering-team/stories/graph-operations-first-slice/90-firmware-set-links-are-firmwares.md`
-**ADR:** `engineering-team/decisions/graph-operations-first-slice/0090-firmware-set-links-are-firmwares.md`
+**Story:** `engineering-team/stories/graph-operations-first-slice/95-firmware-set-links-are-firmwares.md`
+**ADR:** `engineering-team/decisions/graph-operations-first-slice/0095-firmware-set-links-are-firmwares.md`
 **Date:** 2026-12-10
 
 Stack-free. One new suite found by `test/operations.test.js`: `test/operations/graph/firmware-set-links.test.js`, which also runs alone with `node`. It runs the real catalog through the harness (`test/helpers/graphOpsSuite.js`) over `test/helpers/graphFake.js`. One existing suite changes: `list-misfits-whole-graph.test.js` (LW26's words).
@@ -50,7 +50,7 @@ Each row says what the test holds and why it fails before the build. A test mark
 | AC1, AC3 | **FL16** (added after the review, finding 7) bigRecord: `graph describe-node` answers `firmware: false`, `provenance.installed: null` and `record-too-large`, and the walk lists it at the top level. |
 | AC2, AC12 | **FL17** (added after the review, finding 3) over INSTALLED, `graph list-misfits` with no concept: no `no-json` node at the top level, `firmware.notJudged.noJson` the target's nodes with no JSON (twice its set count), firmware's list its misfits and those in one call, each link's node under `firmware`. |
 | AC12 | By hand; see below. |
-| AC13 | By the reviewer: ADR 0078 has an Amendment section that points to ADR 0090, its open question 6 is marked answered by it, and `git diff` shows no line above the amendment changed but that mark. |
+| AC13 | By the reviewer: ADR 0078 has an Amendment section that points to ADR 0095, its open question 6 is marked answered by it, and `git diff` shows no line above the amendment changed but that mark. |
 
 ## Mutation targets for the review
 
@@ -71,6 +71,6 @@ Each row says what the test holds and why it fails before the build. A test mark
 
 ## Not covered here
 
-A live instance. The fresh-install figures were measured in the suites' harness and FL17 holds them; an install on Neo4j needs the tapestry image, which isn't built for this story. WG1 with and without its new columns was timed on a throwaway stock Neo4j 5.26 over a synthetic graph (ADR 0090, Measured).
+A live instance. The fresh-install figures were measured in the suites' harness and FL17 holds them; an install on Neo4j needs the tapestry image, which isn't built for this story. WG1 with and without its new columns was timed on a throwaway stock Neo4j 5.26 over a synthetic graph (ADR 0095, Measured).
 
-An instance installed before seed-firmware wrote records, where these nodes carry none and stay unmarked (ADR 0090, Consequences). The brain rules' way on for one. Whether a write refuses one.
+An instance installed before seed-firmware wrote records, where these nodes carry none and stay unmarked (ADR 0095, Consequences). The brain rules' way on for one. Whether a write refuses one.

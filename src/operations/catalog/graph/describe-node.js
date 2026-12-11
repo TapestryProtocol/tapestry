@@ -339,7 +339,7 @@ async function describe(read, key, pov, D) {
   const labels = [...facts.labels].sort(byKey);
 
   const { fields, tags, letterTags } = await fieldsPart(read, key, facts, label, report, D);
-  // A set link's node is firmware's by its shape and its install record (ADR graph-operations-first-slice/0090).
+  // A set link's node is firmware's by its shape and its install record (ADR graph-operations-first-slice/0095).
   const firmware = K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed, relationshipLetter: row.isSet !== true && letterTags });
   const concepts = await conceptsPart(read, key, D);
   const partOf = await partOfPart(read, key, kind, facts, label, report, D);

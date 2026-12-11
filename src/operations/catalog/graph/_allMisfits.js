@@ -20,7 +20,7 @@
  * conceptsNotJudged; the rest are usable. The pairs of usable concepts are judged by _misfits.js's judgePairs, which
  * reads each node's JSON once and runs both rules; this module judges nothing itself. Firmware's own nodes, marked as
  * graph describe-node marks them (K.isFirmwareOwn, by the node's address and, for the node of one of firmware's set
- * links, its install record: ADR graph-operations-first-slice/0090), go in their own list with their own counts
+ * links, its install record: ADR graph-operations-first-slice/0095), go in their own list with their own counts
  * (Decision 3).
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
@@ -121,7 +121,7 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
   const firmwarePage = [];
 
   // Firmware's own nodes, marked as graph describe-node marks one (K.isFirmwareOwn: its address, or for a set link's
-  // node its shape and install record, WG1's relationshipLetter, cameFrom and installed; ADR 0090), the sets worked out once a call: with no assistant
+  // node its shape and install record, WG1's relationshipLetter, cameFrom and installed; ADR 0095), the sets worked out once a call: with no assistant
   // key or an unreadable firmware folder they are empty, and the first problem is answered (Decision 3).
   const firmwareNodes = K.firmwareNodeAddresses();
   const isFirmwareOwn = (row) => (typeof row.address === 'string' && !!row.address && (K.isFirmware(row.address) || firmwareNodes.addresses.has(row.address)))

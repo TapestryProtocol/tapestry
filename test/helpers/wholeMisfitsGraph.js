@@ -42,7 +42,7 @@
  *   and a second IS_THE_JSON_SCHEMA_FOR link from gadget's one JSON schema node to its header
  *   → their keys, with setLinkAddress.
  * firmwareSetLinks() and addSetLinks(state, keys, links) add the nodes lifecycle seed-firmware leaves for firmware's
- * set links, with their install record, and their look-alikes (story graph-operations-first-slice #90; each function's
+ * set links, with their install record, and their look-alikes (story graph-operations-first-slice #95; each function's
  * comment says what it adds).
  */
 
@@ -174,7 +174,7 @@ function addProbes(state, k, fw) {
 
 /**
  * What firmware's install target holds for its sets' links in this run's environment, in a child (story
- * graph-operations-first-slice #90) → { version, source, links, setFiles, elementFile, problems }: links are the
+ * graph-operations-first-slice #95) → { version, source, links, setFiles, elementFile, problems }: links are the
  * target's nodes that have a letter, each { address (the stand-in), name, tags, file, cameFrom }; elementFile the file of
  * one of firmware's elements.
  */
@@ -196,7 +196,7 @@ function firmwareSetLinks() {
 /**
  * The nodes lifecycle seed-firmware leaves for firmware's set links, and their look-alikes, each an element of gadget's
  * superset, the concept the seed judges with a schema, so that one with no json tag is named no-json (story
- * graph-operations-first-slice #90; its test plan, "The graphs"). `fl` is firmwareSetLinks()'s answer.
+ * graph-operations-first-slice #95; its test plan, "The graphs"). `fl` is firmwareSetLinks()'s answer.
  *   links         one for each of the target's set links: at a random d-tag, the target's name and tags but d, the
  *                 assistant as author, no json tag, cameFrom and installed as the install writes them
  *   alike         as the first, at another random d-tag, with neither property

@@ -102,7 +102,7 @@ function isFirmware(uuid) {
 }
 
 // ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5;
-// story #90, ADR graph-operations-first-slice/0090 Decisions 1 and 3) ──
+//  #95, ADR graph-operations-first-slice/0095 Decisions 1 and 3) ──
 //   firmwareNodeAddresses()                          the addresses of the nodes the install target lists, and the files of
 //                                                    its set links
 //   isFirmwareNode(address)                          an address of that list
@@ -166,7 +166,7 @@ function recordPart(v) {
   try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
 }
 /**
- * Is this the node firmware installed for one of its set links (ADR 0090 Decision 1)? It is a relationship letter, as
+ * Is this the node firmware installed for one of its set links (ADR 0095 Decision 1)? It is a relationship letter, as
  * the install target builds one (relationshipLetter: not labelled Set, and holding each of LETTER_TAGS); its author is
  * the instance's assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads
  * one; and its cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). So a set

@@ -97,7 +97,7 @@ function reachedCountOf(T) {
 
 /**
  * Whether node variable `v` is a relationship letter as the install target builds one, for a node with an installed
- * record: not labelled Set, and holding each of LETTER_TAGS (ADR graph-operations-first-slice/0090 Decision 1).
+ * record: not labelled Set, and holding each of LETTER_TAGS (ADR graph-operations-first-slice/0095 Decision 1).
  */
 function letterColumn(v) {
   const { LETTER_TAGS } = require('./_concepts');
@@ -113,7 +113,7 @@ function letterColumn(v) {
  * '' and every text key sorts after it. With `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR
  * 0078 Measured). Each row carries the node's install record, cameFrom and installed, and whether it is a relationship
  * letter (not a Set, and holding each of _concepts.js's LETTER_TAGS), by which a node firmware installed for one of its
- * set links is firmware's own (ADR graph-operations-first-slice/0090 Decision 5). The tags are looked at only for a node
+ * set links is firmware's own (ADR graph-operations-first-slice/0095 Decision 5). The tags are looked at only for a node
  * with an installed record, so the other nodes cost two property reads each.
  */
 function reachedPageOf(T, limit) {
