@@ -74,6 +74,22 @@ test('IM1 [AC1; Decision 1]: listed: two statements, the lookups from the list, 
   expect(a[18], LIST, 'listAddress()');
   expect(a[19], null, 'unlisted()');
   assert(!r.problems.some((x) => x.code === 'firmware-unlisted'), `no firmware-unlisted problem; got ${show(r.problems)}`);
+
+  // Review round 1, finding 8 (Decision 1 as amended): in listed, the list alone says which concepts are firmware's, a
+  // kernel concept's header too; a relationship listed by its slug meets a caller's name (R22); direction counts (R25).
+  const { state: bare } = await H.fwNoList();
+  const row = (from, type, to) => ({ nodeFrom: { slug: from }, relationshipType: { slug: type }, nodeTo: { slug: to } });
+  const small = H.withList(bare, { nodes: [at.H_DOG, at.S_DOG, at.WORKING, at.ROVER], relationships: [row(at.S_DOG, 'CLASS_THREAD_TERMINATION', at.ROVER), row(at.S_DOG, 'IS_A_SUPERSET_OF', at.WORKING)] });
+  const q = ask(small, [
+    ['firmwareState'], ['isFirmwareConcept', `39998:${TA}:word`], ['isFirmwareNode', `39998:${TA}:word`], ['isFirmwareConcept', at.H_DOG],
+    ['madeRelationship', 'HAS_ELEMENT', at.S_DOG, at.ROVER], ['madeRelationship', 'CLASS_THREAD_TERMINATION', at.S_DOG, at.ROVER],
+    ['madeInto', 'HAS_ELEMENT', at.ROVER], ['madeInto', 'CLASS_THREAD_TERMINATION', at.ROVER],
+    ['madeRelationship', 'HAS_ELEMENT', at.ROVER, at.S_DOG], ['madeRelationship', 'IS_A_SUPERSET_OF', at.WORKING, at.S_DOG],
+    ['madeRelationship', 'IS_A_SUPERSET_OF', at.S_DOG, at.WORKING],
+  ]);
+  expect(q.answers.slice(0, 4), ['listed', false, false, true], 'a list naming dog alone: listed; word, a kernel concept it doesn\'t name, isn\'t firmware\'s; dog is');
+  expect(q.answers.slice(4, 8), [true, true, [at.S_DOG], [at.S_DOG]], 'a relationship listed as CLASS_THREAD_TERMINATION, asked by its name and its slug');
+  expect(q.answers.slice(8, 11), [false, false, true], 'the relationships turned round aren\'t firmware\'s; S_DOG→WORKING is');
 });
 
 test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F3 third; every address under the assistant is firmware\'s; unlisted() and problems() say why', async () => {
@@ -83,11 +99,12 @@ test('IM2 [AC1, AC5; Decisions 1 and 5]: unlisted: F3 third; every address under
     ['isFirmwareConcept', at.H_TOY], ['isFirmwareConcept', `39998:${PEER}:toy`], ['isFirmwareConcept', `39998:${TA}:`],
     ['isFirmwareNode', at.REX], ['isFirmwareNode', `30023:${TA}:x`], ['isFirmwareNode', `39999:${PEER}:x`], ['isFirmwareNode', ''],
     ['madeRelationship', 'IS_A_SUPERSET_OF', at.S_DOG, at.MY_DOGS], ['madeRelationship', 'IS_A_SUPERSET_OF', at.S_DOG, `39999:${PEER}:x`],
-    ['madeInto', 'HAS_ELEMENT', at.ROVER], ['unlisted'],
+    ['madeInto', 'HAS_ELEMENT', at.ROVER], ['unlisted'], ['isFirmwareConcept', at.S_DOG], ['isFirmwareConcept', at.REX],
   ];
   const r = ask(state, p);
   const a = r.answers;
   expect(a[0], 'unlisted', 'firmwareState()');
+  expect(a.slice(12, 14), [false, false], 'isFirmwareConcept of a set and an element under the assistant: only a header is a concept (R10)');
   assert(r.statements.length === 3 && r.statements[2].cypher === F3, `three statements, the third F3; got ${show(r.statements.map((s) => s.cypher.slice(0, 70)))}`);
   expect(r.statements[2].params.uuids, KERNEL_HEADERS, "F3's uuids, the sixteen in KERNEL.slugs' order");
   expect(a.slice(1, 4), [true, false, false], 'isFirmwareConcept of H_TOY, a peer\'s, an empty d-tag');
@@ -103,15 +120,17 @@ test('IM3 [AC1; Decision 1]: none: three statements; the kernel\'s sixteen conce
   const r = ask(H.empty(), [
     ['firmwareState'], ['isFirmwareConcept', `39998:${TA}:word`], ['isFirmwareConcept', at.H_DOG], ['isFirmwareNode', at.ROVER],
     ['madeRelationship', 'HAS_ELEMENT', at.S_DOG, at.ROVER], ['unlisted'],
+    // Review round 1, finding 8 (Decision 1 as amended): a kernel concept's header address is firmware's node too.
+    ['isFirmwareNode', `39998:${TA}:word`], ['isFirmwareNode', `39999:${TA}:word-superset`], ['isFirmwareConcept', `39999:${TA}:word`],
   ]);
   assert(r.statements.length === 3, `three statements; got ${r.statements.length}`);
-  expect(r.answers, ['none', true, false, false, false, null], 'the answers');
+  expect(r.answers, ['none', true, false, false, false, null, true, false, false], 'the answers');
 });
 
 test('IM4 [AC1, AC5; Decision 5]: unread: every address under the assistant is firmware\'s, R_MSG, and problems() is empty', () => {
   const at = H.A;
-  const r = ask(H.empty(), [['firmwareState'], ['isFirmwareNode', at.REX], ['isFirmwareConcept', at.H_TOY], ['unlisted']], { load: false });
-  expect(r.answers, ['unread', true, true, { code: 'firmware-unlisted', message: R_MSG }], 'the answers');
+  const r = ask(H.empty(), [['firmwareState'], ['isFirmwareNode', at.REX], ['isFirmwareConcept', at.H_TOY], ['unlisted'], ['isFirmwareConcept', at.REX]], { load: false });
+  expect(r.answers, ['unread', true, true, { code: 'firmware-unlisted', message: R_MSG }, false], 'the answers');
   expect(r.problems, [], 'problems()');
 });
 

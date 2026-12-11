@@ -15,6 +15,11 @@
  *   IR6      local trust off: 409 local-trust-off; neither stand-in called
  *   IR7      seed-firmware's after functions run once, after the response
  *   IR8      requiring the route alone doesn't load src/operations/index.js
+ *   IR9      the route reads dryRun, pass1 and pass2 as the install does: any spelling the install takes for a dry run or
+ *            a single pass writes no list (review round 1, finding 4)
+ *   IR10     a callOperation that throws: 500 list-not-written, with its words (finding 11)
+ *   IR11     the real route over the real operations module and seed-firmware, the graph faked, only the install stood
+ *            in for: the list is written (finding 11)
  */
 
 const path = require('path');
@@ -89,6 +94,63 @@ test('IR7 [AC7]: seed-firmware\'s after functions run once, after the response',
   const runs = r.order.filter((x) => x === 'after0').length;
   assert(runs === 1, `the after function ran once; got ${runs} (${show(r.order)})`);
   assert(r.order.indexOf('after0') > r.order.lastIndexOf('json'), `it ran after json; got ${show(r.order)}`);
+  // Review round 1, finding 11 (IR9): after the response has finished, not at once.
+  assert(r.order.indexOf('after0') > r.order.indexOf('finish') && r.order.includes('finish'), `it ran after the response finished; got ${show(r.order)}`);
+});
+
+test('IR9 [AC7; review finding 4]: the route reads dryRun, pass1 and pass2 as the install does: what the install runs as a dry run or one pass writes no list; what it runs in full writes one', () => {
+  const SPELLINGS = [
+    [{ dryRun: 1 }, /dry run/], [{ dryRun: 'true' }, /dry run/], [{ dryRun: 'false' }, /dry run/], [{ dryRun: {} }, /dry run/],
+    [{ pass2: 0 }, /pass/], [{ pass1: null }, /pass/], [{ pass2: '' }, /pass/], [{ pass1: false, pass2: false }, /pass/],
+  ];
+  const r = child({ cases: SPELLINGS.map(([body]) => ({ body, install: INSTALL_OK, seed: SEED({ key: 'c1' }) })) }).results;
+  SPELLINGS.forEach(([body, why], i) => {
+    const x = r[i];
+    assert(x.status === 200 && x.json && x.json.list && x.json.list.state === 'not-run' && why.test(String(x.json.list.why)), `${show(body)}: list not-run, why matching ${why}; got ${x.status} ${show(x.json)}`);
+    assert(x.calls.length === 0, `${show(body)}: seed-firmware isn't called; got ${x.calls.length}`);
+  });
+  const FULL = [{ dryRun: 0 }, { dryRun: null }, { dryRun: '' }, { pass1: 1, pass2: 'yes' }, { pass1: undefined }];
+  const f = child({ cases: FULL.map((body) => ({ body, install: INSTALL_OK, seed: SEED({ key: 'c1' }) })) }).results;
+  FULL.forEach((body, i) => {
+    assert(f[i].json && f[i].json.list && f[i].json.list.state === 'written' && f[i].calls.length === 1, `${show(body)}: a full install, list written; got ${f[i].status} ${show(f[i].json)}`);
+  });
+});
+
+test('IR10 [AC7; review finding 11]: a callOperation that throws: 500 list-not-written, with its words and the install\'s answer; nothing thrown', () => {
+  const r = one({ install: INSTALL_OK, seed: { throw: 'MARKED-SEED-THROW' } });
+  const b = r.json || {};
+  assert(!r.threw, `the route throws nothing; got ${show(r.threw)}`);
+  assert(r.status === 500 && b.code === 'list-not-written' && String(b.error).includes('MARKED-SEED-THROW') && same(b.install, { success: true, created: 3 }), `500 list-not-written with the words; got ${r.status} ${show(b)}`);
+  assert(r.jsonCalls === 1, `the response's json was called once; got ${r.jsonCalls}`);
+});
+
+test('IR11 [AC7; Decision 7; review finding 11]: the real route over the real operations module and seed-firmware, the graph faked, the install alone stood in for: 200, list written; a second install, list unchanged', async () => {
+  const fs = require('fs');
+  const H = require('../helpers/firmwareListGraph');
+  const SF = require('../helpers/seedFirmwareFixtures');
+  const dir = S.tmp('install-list-real-');
+  const pre = path.join(dir, 'install-route.js');
+  fs.writeFileSync(pre, [
+    "'use strict';",
+    "const path = require('path');",
+    "const Module = require('module');",
+    `const ROOT = ${show(ROOT)};`,
+    "const file = require.resolve(path.join(ROOT, 'src/firmware/install'));",
+    "const m = new Module(file, module); m.filename = file; m.loaded = true;",
+    "m.exports = { handleFirmwareInstall: async (req, res) => res.json({ success: true, created: 0 }) };",
+    "require.cache[file] = m;",
+    "const http = require(path.join(ROOT, 'src/operations/http.js'));",
+    "const register = http.registerOperationRoutes;",
+    "http.registerOperationRoutes = (app, ...rest) => { app.post('/api/firmware/install', require(path.join(ROOT, 'src/api/firmware/installRoute.js')).firmwareInstallRoute); return register(app, ...rest); };",
+  ].join('\n'));
+  const install = (id) => ({ id, method: 'POST', url: '/api/firmware/install', caller: 'owner', body: {} });
+  const a = H.opsRun({ state: await SF.todayState(), firmwareList: false, firmwareFolder: SF.copyFirmware(), preload: [pre], label: 'install-list-real-', requests: [install('ir11'), install('ir11-again')] });
+  const r = a.req('ir11');
+  const b = r.body || {};
+  assert(r.status === 200 && b.success === true && b.created === 0 && b.list && b.list.state === 'written' && b.list.version === '1.0.0' && b.list.change, `200, the install's answer, list written for 1.0.0; got ${r.status} ${show(b).slice(0, 600)}`);
+  assert(H.LIST && a.state().nodes.some((n) => n.props && n.props.uuid === H.LIST && !n.labels.includes('NostrEventTag')), 'the graph holds the list after');
+  const again = a.req('ir11-again');
+  assert(again.status === 200 && again.body.list && again.body.list.state === 'unchanged', `a second install: list unchanged; got ${again.status} ${show(again.body).slice(0, 400)}`);
 });
 
 test('IR8 [AC7]: requiring the route alone leaves src/operations/index.js unloaded', () => {

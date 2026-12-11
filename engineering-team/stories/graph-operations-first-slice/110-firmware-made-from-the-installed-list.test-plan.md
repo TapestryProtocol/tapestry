@@ -23,12 +23,13 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 | `test/helpers/graphFake.js`, `test/helpers/cypherEngine.js` | changed | both answer F3 |
 | `test/helpers/operationsHarness.js` | changed | `spec.firmwareList` |
 | `test/operations/installed-firmware-made.test.js` | new | IM1 to IM8, FK1 |
-| `test/operations/graph/firmware-from-list.test.js` | new | FH1 to FH7, OP1 to OP11, GT1 to GT7, HD1 to HD3 |
-| `test/operations/firmware-install-leaves-a-list.test.js` | new | IR1 to IR8 |
-| `test/operations/lifecycle/migrate.test.js`, `migrate-job.test.js` | changed | MG1 to MG11 |
+| `test/operations/graph/firmware-from-list.test.js` | new | FH1 to FH7, OP1 to OP11, GT1 to GT7, HD1 to HD7 |
+| `test/operations/graph/firmware-guards-over-today.test.js` | new | FG1 to FG3 |
+| `test/operations/firmware-install-leaves-a-list.test.js` | new | IR1 to IR11 |
+| `test/operations/lifecycle/migrate.test.js`, `migrate-job.test.js` | changed | MG1 to MG11; MG11 to MG14 in `migrate-job.test.js` |
 | `test/operations/lifecycle/seed-firmware.test.js` | changed | SF1 to SF3, SL1, SL2 |
 | `test/operations/firmware-files-readers.test.js` | changed | FL1 at 16, FL4, FL6 |
-| `test/brains-launcher-repo.test.js` | changed | BT1 to BT4; F1 to F10 count install calls apart from migration calls |
+| `test/brains-launcher-repo.test.js` | changed | BT1 to BT6; F1 to F10 count install calls apart from migration calls |
 | the suites under "Re-aimed" | changed | their firmware cases name a list |
 
 ## Names used below
@@ -142,6 +143,7 @@ Each case loads the reader in a child over a state through the Cypher fake, as `
 - **IM6 (a list that names no header).** Over FW-NOLIST plus `listAlone({ nodes: [ROVER] })`'s node: `basis()` is `'kernel'`, F3 runs, and `firmwareState()` is `'unlisted'`. Over `listAlone({ nodes: [ROVER] })` alone: `'none'`.
 - **IM7 (what stays).** Over FW: `basis()` is `'list'`; `concepts()` holds 17 entries, the sixteen kernel slugs and `dog`; `installed().relationships` holds no entry to GUARD from WORKING and none to FIDO; `installed().version` is `'1.0.0'`.
 - **IM8 (a first load that fails).** With a read that throws: `ensure` rejects; `firmwareState()` is `'unread'`; `problems()` holds one entry, code `load-failed`.
+- **Review round 1, finding 8.** IM1 also runs over FW-NOLIST with a list naming H_DOG, S_DOG, WORKING and ROVER, and two relationships: S_DOG to ROVER listed as `CLASS_THREAD_TERMINATION`, and S_DOG to WORKING as `IS_A_SUPERSET_OF`. The state is `'listed'`. `isFirmwareConcept` and `isFirmwareNode` of `39998:<TA>:word`, a kernel header the list doesn't name, are false, and `isFirmwareConcept(H_DOG)` is true. `madeRelationship` of S_DOG to ROVER is true asked as `HAS_ELEMENT` and as `CLASS_THREAD_TERMINATION`, and `madeInto` of ROVER answers `[S_DOG]` both ways. Turned round, ROVER to S_DOG and WORKING to S_DOG, both are false. IM2 adds `isFirmwareConcept(S_DOG)` and `isFirmwareConcept(REX)`, both false. IM3 adds `isFirmwareNode('39998:<TA>:word')` true, and `isFirmwareNode('39999:<TA>:word-superset')` and `isFirmwareConcept('39999:<TA>:word')` false. IM4 adds `isFirmwareConcept(REX)` false.
 - **FK1 (the fakes).** `graphFake.js` and `cypherEngine.js` answer F3 with the same rows over FW (one row, `uuid` a kernel address), FW-NOLIST (one row) and EMPTY (none).
 
 ## The helpers: `test/operations/graph/firmware-from-list.test.js`
@@ -214,11 +216,23 @@ Runs over FW-NOLIST, no folder, `spec.firmwareList: false`. `G_ERR` is `U_MSG + 
 - **GT6.** `import nostr` with no source answers its own 400 `no-source`. `lifecycle status` answers 200.
 - **GT7.** `src/operations/write.js` doesn't hold the text `firmware-unlisted`, and `git diff` against the merge base lists no change to it.
 
+## Over today's install with a list: FG cases, in `firmware-guards-over-today.test.js`
+
+Review round 1, findings 1, 2 and 7. The owner calls over HTTP through the harness, with no firmware folder.
+
+- **FG1.** Over SEEDED-OVER-TODAY with a concept `gadget` of the owner's, each of the 88 elements of firmware 1.0.0 is also an element of gadget's superset, wired in the state. `remove-from-concept` from its firmware concept refuses all 88: 76 `firmware-membership`, each naming the list, and 12 `made-elsewhere`, as the base does. No membership goes.
+- **FG2.** As today's install wires them, a curator's superset at `39999:<curator>:<d>-superset` for each community reference, linked from the referring concept's superset; and gadget's superset linked to the first. `unlink-set` refuses each of the five or more firmware links `firmware-link`, naming the list, and they stay; gadget's own link goes. Unread, one is refused `firmware-link` in the may-be words with R_MSG.
+- **FG3.** Over FW, unread: `remove-from-concept` of ROVER from dog answers `firmware-membership`, and `unlink-set` of WORKING from S_DOG answers `firmware-link`. Each error says the node may be firmware's own, holds R_MSG, ends `Nothing changed.` and names no list. `link-set` of HERDING under S_DOG answers `firmware-prunes`. Nothing changes.
+
 ## The harness default: HD cases
 
 - **HD1.** A spec with no `firmwareList` over `graphOpsSuite.seedGraph()`'s state (a kernel header, no list): after the harness starts, the state holds an installed-firmware graph at LIST naming the relationship-type header and superset, and a graph write answers as it did before this story.
 - **HD2.** `firmwareList: false` over the same state: no node at LIST, and a graph write answers `firmware-unlisted`.
 - **HD3.** `firmwareList: { version: '9.9.9', nodes: [X] }`: the reader answers `installed().version` `'9.9.9'` and `isFirmwareNode(X)` true. Over a state with no kernel header and no `firmwareList`, nothing is added.
+- **HD4.** Over FW-NOLIST, kept: the default list names each of the fourteen relationship-type elements under the assistant. Not kept, after a read: no node at LIST, and the state equals the seed.
+- **HD5.** `firmwareList: false` with `keepFirmwareList: true`: no node at LIST after the run, and describe-node takes a node under the assistant for firmware's.
+- **HD6.** Over TODAY, carried, a seed-firmware run rewrites the default list: after the run the state still holds seed-firmware's list for 1.0.0.
+- **HD7.** `test/helpers/externalCliServer.js`, started over `seedGraph()`'s state, adds a list; with `firmwareList: false` it adds none.
 
 ## The install route: `test/operations/firmware-install-leaves-a-list.test.js`
 
@@ -232,6 +246,10 @@ Runs `src/api/firmware/installRoute.js` in a child, as `test/helpers/firmwareIns
 - **IR6.** With `TAPESTRY_LOCAL_TRUST=off`: 409 `local-trust-off`, as `firmware-install-refuses-without-local-trust.test.js` has it; neither stand-in was called.
 - **IR7.** Seed-firmware's answer carries `after: [fn]`: `fn` ran exactly once, after the response's `json`.
 - **IR8.** Requiring `installRoute.js` alone leaves `src/operations/index.js` out of `require.cache` (run without that stand-in).
+- **IR7, review round 1.** The stand-in response records `finish` when it emits it, and `fn` runs after it.
+- **IR9.** The route reads `dryRun`, `pass1` and `pass2` as `handleFirmwareInstall` does. Bodies `{ dryRun: 1 }`, `{ dryRun: 'true' }`, `{ dryRun: 'false' }` and `{ dryRun: {} }` answer `not-run` matching `/dry run/`. Bodies `{ pass2: 0 }`, `{ pass1: null }`, `{ pass2: '' }` and `{ pass1: false, pass2: false }` answer `not-run` matching `/pass/`. In each case `callOperation` isn't called. Bodies `{ dryRun: 0 }`, `{ dryRun: null }`, `{ dryRun: '' }`, `{ pass1: 1, pass2: 'yes' }` and `{ pass1: undefined }` write the list.
+- **IR10.** `callOperation` throws `MARKED-SEED-THROW`: the route throws nothing and answers 500 `list-not-written`, its error holding the words and `install` the install's answer; `json` is called once.
+- **IR11.** The real route, the real operations module and the real seed-firmware, over TODAY through the harness, carried, with no list. A preload stands in for `src/firmware/install.js` alone and mounts the route. The install answers 200 with `list.state` `'written'` for 1.0.0, and the graph holds LIST after. A second install answers `list.state` `'unchanged'`.
 
 ## The migration: MG cases
 
@@ -253,13 +271,19 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 - **MG8.** The job over FW-NOLIST with no folder: the record's outcome is a failure whose error matches `/carries no firmware files/` and `/nothing was changed/i`; no backup was taken; the state equals the seed; the lock is released.
 - **MG9.** The job over TODAY, carried, with a node of the owner's at LIST that lacks seed-firmware's mark: a backup is taken; the record fails with seed-firmware's `address-held` words; no list is written; the lock is released.
 - **MG10.** `runMigrateJob` calls `apply` with a fourth argument deep-equal to `{ runId, by, byRole }` of its request. The existing cases of both older migrations pass unchanged.
-- **MG11.** `lifecycle status` over FW-NOLIST lists three migrations; the third is `{ name: 'installed-firmware-list', applied: false, requires: ['tapestry-keys'] }` with its other keys. Over FW it is applied.
+- **MG7, review round 1.** The answer's `note` is `Wrote the installed-firmware list (<LIST>) for firmware 1.0.0, through seed-firmware: ` followed by `report.note`.
+- **MG11 (`migrate-job.test.js`).** In a child, the reader loads over FW-NOLIST (`'unlisted'`); a moment later the plan runs over FW and answers applied, `details.state` `'listed'`.
+- **MG12.** `apply` given the full plan over FW (`'listed'`) throws nothing and calls no operation. Its report is `{ version: '1.0.0', list: LIST, change: null, ... }`, and `describe` gives `The installed-firmware list (<LIST>) for firmware 1.0.0 was already there; nothing was changed.`
+- **MG13.** With `callOperation` stood in for, answering one function in `after`: that function runs once, before `apply` answers.
+- **MG14.** Two runs over MG9's graph, both failing with seed-firmware's refusal: the fake records one backup, and both run records name it.
+- **MG11 (`migrate.test.js`).** `lifecycle status` over FW-NOLIST lists three migrations; the third is `{ name: 'installed-firmware-list', applied: false, requires: ['tapestry-keys'] }` with its other keys. Over FW it is applied.
 
 ## Seed-firmware: SF and SL cases, in `seed-firmware.test.js`
 
 - **SF1.** With the lifecycle lock held by run `r1`, op `migrate`: `callOperation(seedFirmware, {}, { via: 'job', caller: { role: 'local', pubkey: null }, heldLock: 'r1' })` over EMPTY, carried, answers 200, and the lock is still held by `r1` after. The same call without `heldLock` answers 409 `busy`.
+- **SF1, review round 1.** `heldLock` naming another run than the lock's answers 409 `busy`, and the lock is still the run's.
 - **SF2.** Over HTTP, a body `{ heldLock: 'r1' }` answers 400 `unknown-input`, and the held lock still refuses the call `busy` without that key.
-- **SF3.** One run over EMPTY, carried, in a fresh child, with the statement log kept: after the transaction's commit and before the first statement of the rules check, the log holds F1 and F2. `rulesCheck` in the answer equals what `seed-firmware-rules.test.js` expects today.
+- **SF3.** One run over EMPTY, carried, in a fresh child, with the statement log kept, a graph read just before it, so the reader's snapshot is under five seconds old when the run commits: after the transaction's commit and before the first statement of the rules check, the log holds F1 and F2. `rulesCheck` in the answer equals what `seed-firmware-rules.test.js` expects today.
 - **SL1.** Over SEEDED-OVER-TODAY, with the reader loaded: every node that isn't labelled `Set`, is signed by `TA`, and has the tags `nodeFrom`, `nodeTo` and `relationshipType` answers `isFirmwareNode(address)` true. Their count equals `F.targetLetters(F.oracle()).length` and is above 0.
 - **SL2.** Over SEEDED-OVER-TODAY, no folder: `K.isFirmware` is true for each of the 41 addresses of `concepts()`; `K.firmwareNodeAddresses().addresses.size` equals `installed().nodes.size`; and `graph unlink-set` answers 409 `firmware-link` for every `IS_A_SUPERSET_OF` entry of `installed().relationships` whose two ends are in the graph, with no link gone after. A set of the owner's is put above each listed set first, since the `last-parent` guard runs before the firmware check.
 
@@ -273,14 +297,16 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 
 That suite already runs `tools/firmware-on-boot.sh` for real, with a stand-in `curl` first on `PATH` that answers from files and logs each call (F1 to F10). The stand-in now logs a POST's body as well, and tells the install route from the migrate route by the URL. F1 to F10 count install calls alone, as before.
 
-- **BT1.** Firmware already installed, marker matching (F1's case): no install call, and exactly one POST to `/api/tapestry/lifecycle/migrate` with the body `{"migration":"installed-firmware-list"}` and `Content-Type: application/json`. Exit 0.
-- **BT2.** A fresh instance (F2's case): the install call comes first, the migration call after it, once. Exit 0, marker written.
+- **BT1.** Firmware already installed, marker matching (F1's case): no install call, and exactly two POSTs to `/api/tapestry/lifecycle/migrate` with `Content-Type: application/json`, the bodies `{"migration":"tapestry-keys","wait":600}` and then `{"migration":"installed-firmware-list","wait":600}`. Exit 0.
+- **BT2.** A fresh instance (F2's case): the install call comes first, the two migration calls after it, once each. Exit 0, marker written.
 - **BT3.** The migration answers `{"success":false,"code":"busy"}`, or nothing: exit 0, the marker as before, and stdout holds a line saying the migration failed. With `{"success":true,"data":{"state":"already-applied"}}`, stdout names `already-applied`.
 - **BT4.** An install that never finishes (F9's case, three tries): no migration call; exit non-zero as before.
+- **BT5.** The install answers the route's real 500 `list-not-written` body, taken from `installRoute.js` in a child, which holds the install's own `"success":true`: no marker, and the install is tried again.
+- **BT6.** `tapestry-keys` answers `running`; installed-firmware-list answers `busy` twice, then `done`: the script asks again after each `busy`, and logs `done`. Busy throughout: it stops after `FIRMWARE_ON_BOOT_MIGRATE_TRIES` and logs the failure, exit 0. Another refusal isn't asked again.
 
 ## The rule file's message, WT1
 
-- **WT1.** `src/operations/rules/word-types-hold-concept-keys.js` doesn't hold `Mend the firmware folder` or `Firmware's definition can't be read`. Against the merge base, its diff changes one line, the `return` of the branch that reads `firmware.problems`.
+- **WT1.** `src/operations/rules/word-types-hold-concept-keys.js` doesn't hold `Mend the firmware folder` or `Firmware's definition can't be read`. Against the merge base, its diff changes one line, the `return` of the branch that reads `firmware.problems`, and that line is `return { why: firmware.problems[0].replace(/\.$/, ''), wayOn: 'Repair again once the problem is mended.' };`.
 
 ## Re-aimed
 

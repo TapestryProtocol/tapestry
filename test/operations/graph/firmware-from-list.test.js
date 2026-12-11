@@ -16,6 +16,8 @@
  *   OP1-OP11 each refusal over a list, naming it and no file; the owner's own node, link or membership left alone
  *   GT1-GT7  a write of the graph or rules group is refused firmware-unlisted while firmware has no list; reads go on
  *   HD1-HD3  the harness gives a state with a kernel header a list unless the spec says otherwise
+ *   HD4-HD7  the list it gave is taken back after the run unless kept or changed; external CLI servers give one too (review
+ *            finding 13)
  */
 
 const fs = require('fs');
@@ -170,6 +172,9 @@ test('WT1 [the owner\'s ruling 4]: the rule word-types-hold-concept-keys prints 
   const minus = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
   const plus = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++'));
   assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && /^\+\s*return /.test(plus[0]), `one line changes, the return of the firmware.problems branch; got ${show({ minus, plus })}`);
+  // Review round 1, finding 9: the line itself, why and wayOn, wayOn a full sentence.
+  const LINE = "+    return { why: firmware.problems[0].replace(/\\.$/, ''), wayOn: 'Repair again once the problem is mended.' };";
+  assert(plus[0] === LINE, `the changed line is ${show(LINE)}; got ${show(plus[0])}`);
 });
 
 // ── the operations over a list ──
@@ -475,6 +480,88 @@ test('HD3 [Decision 11]: firmwareList as an object is that list; a state with no
   const bare = S.seedGraph({ noConcept: true });
   const b = H.opsRun({ state: bare.state, keepFirmwareList: true, label: 'firmware-list-hd3b-', requests: [] });
   assert(!nodeAt(b.state(), LIST), 'a state with no kernel header gains no list');
+});
+
+// Review round 1, finding 13: the default list's departures, each pinned.
+const rtElements = (st) => {
+  const byEid = new Map(st.nodes.map((n) => [n.eid, n]));
+  const sup = nodeAt(st, `39999:${TA}:relationship-type-superset`);
+  const out = [];
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || seen.has(n.eid)) return;
+    seen.add(n.eid);
+    for (const r of st.rels.filter((x) => x.from === n.eid)) {
+      const to = byEid.get(r.to);
+      if (r.type === 'IS_A_SUPERSET_OF') walk(to);
+      if (r.type === 'HAS_ELEMENT' && to && to.props.pubkey === TA && typeof to.props.uuid === 'string') out.push(to.props.uuid);
+    }
+  };
+  walk(sup);
+  return out;
+};
+const plain = (st) => ({ n: st.nodes, r: st.rels });
+
+test('HD4 [Decision 11; review finding 13]: the default list names the relationship types\' elements, and is taken back after a run that left it as added: the state then equals the seed', async () => {
+  const { state, keys: k } = await noList();
+  const elements = rtElements(state);
+  assert(elements.length === 14, `the seed holds the fourteen relationship-type elements under the assistant; got ${elements.length}`);
+  const kept = H.opsRun({ state, keepFirmwareList: true, label: 'firmware-list-hd4k-', requests: [get('hd4k', 'describe-node', { node: k.ROVER })] });
+  const named = JSON.parse(jsonTagOf(kept.state(), LIST)).graph.nodes.map((n) => n.slug);
+  const missing = elements.filter((e) => !named.includes(e));
+  assert(!missing.length, `the default list names each relationship-type element; it lacks ${show(missing)}`);
+  const a = H.opsRun({ state, label: 'firmware-list-hd4-', requests: [get('hd4', 'describe-node', { node: k.ROVER })] });
+  ok(a, 'hd4');
+  assert(!nodeAt(a.state(), LIST), 'the list is taken back after the run');
+  assert(same(plain(a.state()), plain(state)), 'the state after equals the seed');
+});
+
+test('HD5 [Decision 11; review finding 13]: firmwareList false adds no list at any point, kept or not', () => {
+  const g = S.seedGraph();
+  const a = H.opsRun({ state: g.state, firmwareList: false, keepFirmwareList: true, label: 'firmware-list-hd5-', requests: [get('hd5', 'describe-node', { node: g.keys.A })] });
+  assert(!nodeAt(a.state(), LIST), 'no node at the list\'s address');
+  const d = ok(a, 'hd5');
+  assert(d.node.firmware === true, `with no list, a node under the assistant is taken for firmware's; got ${show(d.node.firmware)}`);
+});
+
+test('HD6 [Decision 11; review finding 13]: a list an operation changed is kept after the run', () => {
+  const F = require('../../helpers/seedFirmwareFixtures');
+  return F.todayState().then((state) => {
+    const a = H.opsRun({ state, firmwareFolder: F.copyFirmware(), label: 'firmware-list-hd6-', requests: [{ id: 'hd6', method: 'POST', url: '/api/tapestry/lifecycle/seed-firmware', caller: 'owner', body: {} }] });
+    ok(a, 'hd6');
+    const list = nodeAt(a.state(), LIST);
+    assert(list, 'the list seed-firmware wrote over the default one is still there after the run');
+    const json = JSON.parse(jsonTagOf(a.state(), LIST));
+    assert(json.installedFirmware && json.installedFirmware.version === '1.0.0' && json.graph.nodes.length > 100, `it is seed-firmware's list for 1.0.0; got ${show(json.installedFirmware)} naming ${json.graph.nodes.length}`);
+  });
+});
+
+test('HD7 [Decision 11; review finding 13]: the external CLI suites\' server gives a state with a kernel header a list, and none with firmwareList false', async () => {
+  const { spawn } = require('child_process');
+  const CG = require('../../helpers/graphFake');
+  const one = async (firmwareList) => {
+    const dir = S.tmp('firmware-list-hd7-');
+    const stateFile = path.join(dir, 'graph.json');
+    CG.writeState(stateFile, { ...JSON.parse(JSON.stringify(S.seedGraph().state)), log: [], failures: {} });
+    const specFile = path.join(dir, 'spec.json');
+    const recordFile = path.join(dir, 'requests.jsonl');
+    fs.writeFileSync(recordFile, '');
+    fs.writeFileSync(specFile, JSON.stringify({ root: ROOT, catalogDir: path.join(ROOT, 'src/operations/catalog'), recordFile, graphFakeState: stateFile, ...(firmwareList === undefined ? {} : { firmwareList }) }));
+    const proc = spawn(process.execPath, [path.join(ROOT, 'test/helpers/externalCliServer.js'), specFile], { cwd: ROOT, env: S.childEnv(dir), stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      await new Promise((resolve, reject) => {
+        let out = '';
+        let err = '';
+        const timer = setTimeout(() => reject(new Error(`the server didn't start within 30 s: ${err.slice(-400)}`)), 30000);
+        proc.stdout.on('data', (d) => { out += d; if (out.includes('externalCliServer-ready ')) { clearTimeout(timer); resolve(); } });
+        proc.stderr.on('data', (d) => { err += d; });
+        proc.on('exit', (code) => { clearTimeout(timer); reject(new Error(`the server exited ${code}: ${err.slice(-600)}`)); });
+      });
+    } finally { proc.kill(); }
+    return CG.readState(stateFile);
+  };
+  assert(nodeAt(await one(), LIST), 'with no firmwareList, the state gains the list');
+  assert(!nodeAt(await one(false), LIST), 'with firmwareList false, it gains none');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

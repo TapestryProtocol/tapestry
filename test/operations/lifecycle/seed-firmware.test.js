@@ -957,6 +957,7 @@ const H = require('../../helpers/firmwareListGraph');
 
 /** seed-firmware called in a child through callOperation, the graph and the lifecycle system faked, run `runId` holding the lock. */
 function seedInChild({ heldLock }) {
+  // heldLock true gives the lock's own run id; a string gives that id, another run's.
   const dir = S.tmp('seed-firmware-held-');
   const env = { ...S.childEnv(dir), TAPESTRY_FIRMWARE_DIR: firmwareA() };
   const runId = LF.newId();
@@ -980,7 +981,7 @@ function seedInChild({ heldLock }) {
     `Object.assign(system, R('test/helpers/lifecycleFakes.js').fakeSystem(${show(lifecycleFile)}));`,
     `const { findOperation, callOperation } = R('src/operations/index.js');`,
     `const op = findOperation('lifecycle', 'seed-firmware');`,
-    `const ctx = { via: 'job', caller: { role: 'local', pubkey: null }${heldLock ? `, heldLock: ${show(runId)}` : ''} };`,
+    `const ctx = { via: 'job', caller: { role: 'local', pubkey: null }${heldLock ? `, heldLock: ${show(typeof heldLock === 'string' ? heldLock : runId)}` : ''} };`,
     `callOperation(op, {}, ctx, { source: 'body' }).then((a) => {`,
     `  const lock = R('src/operations/catalog/lifecycle/_store.js').inspectLock();`,
     `  process.stdout.write('RESULT:' + JSON.stringify({ status: a.status, code: a.body && a.body.code, error: a.body && a.body.error, lock: lock && lock.runId }) + '\\n');`,
@@ -1001,6 +1002,10 @@ test('SF1-110 [AC8; Decision 8]: with the lock held by a migration\'s run, seed-
   assert(held.lock === held.runId, `the lock is still the run's after; got ${show(held.lock)}`);
   const plain = seedInChild({ heldLock: false });
   assert(plain.status === 409 && plain.code === 'busy', `without heldLock: 409 busy; got ${show(plain).slice(0, 500)}`);
+  // Review round 1, finding 10: a heldLock naming another run than the lock's is refused busy, and the lock stays.
+  const other = seedInChild({ heldLock: LF.newId() });
+  assert(other.status === 409 && other.code === 'busy', `with another run's id: 409 busy; got ${show(other).slice(0, 500)}`);
+  assert(other.lock === other.runId, `the lock is still the run's; got ${show(other.lock)}`);
 });
 
 test('SF2-110 [AC8]: over HTTP, a body with heldLock is refused unknown-input, and a held lock still answers busy', () => {
@@ -1011,7 +1016,7 @@ test('SF2-110 [AC8]: over HTTP, a body with heldLock is refused unknown-input, a
   F.refused(a, 'sf2-plain', 409, 'busy');
 });
 
-test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware loads the reader (F1, then F2) before the rules check reads', () => {
+test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware loads the reader (F1, then F2) before the rules check reads, though a read loaded it just before', () => {
   F.needDecl();
   const dir = S.tmp('seed-firmware-reload-');
   const graphFile = path.join(dir, 'graph.json');
@@ -1022,8 +1027,12 @@ test('SF3-110 [AC4; Decision 9]: after its transaction commits, seed-firmware lo
   const lifecycleFile = path.join(dir, 'lifecycle.json');
   LF.newFakeState(lifecycleFile, {});
   const env = { ...S.childEnv(dir), TAPESTRY_FIRMWARE_DIR: firmwareA() };
-  const r = S.runHarness({ firmwareLoad: 'through-graph', firmwareList: false, scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests: [F.seed('sf3', 'owner')] }] }, { dir, env });
+  // Review round 1, finding 10: a graph read just before the run loads the reader, so the snapshot is fresh when the
+  // run commits; the reload after the commit still reads.
+  const before = { id: 'sf3-read', method: 'GET', url: `/api/tapestry/graph/describe-node?node=${encodeURIComponent(`39998:${TA}:word`)}`, caller: 'owner' };
+  const r = S.runHarness({ firmwareLoad: 'through-graph', firmwareList: false, scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests: [before, F.seed('sf3', 'owner')] }] }, { dir, env });
   const a = S.answered(r);
+  assert([200, 404].includes(a.req('sf3-read').status), `the read before gets past its inputs; got ${a.req('sf3-read').status} ${show(a.req('sf3-read').body).slice(0, 300)}`);
   const d = F.data(a, 'sf3');
   const log = JSON.parse(fs.readFileSync(graphFile, 'utf8')).log || [];
   // The install's commit is the first of a transaction that wrote; the rules check runs in a transaction of its own after.

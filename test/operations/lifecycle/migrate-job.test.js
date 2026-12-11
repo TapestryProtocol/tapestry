@@ -268,6 +268,9 @@ test('MG7 [AC8; Decision 8]: the job over today\'s install, carried: a backup, t
   assert(lockFree(a), 'the lifecycle lock is released');
   const again = a.req('mg7-again');
   assert(again.status === 200 && again.body.data.state === 'already-applied', `a second run is already applied; got ${again.status} ${show(again.body).slice(0, 300)}`);
+  // Review round 1, finding 12 (G15): the note's words.
+  const note = `Wrote the installed-firmware list (${a.keyed.swap(H.LIST)}) for firmware 1.0.0, through seed-firmware: ${rep.note}`;
+  assert(typeof rep.note === 'string' && rep.note.length > 0 && d.note === note, `the note is ${show(note).slice(0, 300)}; got ${show(d.note).slice(0, 300)}`);
 });
 
 test('MG8 [AC8]: the job over firmware with no list and no folder fails, carrying no firmware files; nothing changed, no backup', async () => {
@@ -317,6 +320,78 @@ test('MG10 [AC8; Decision 8]: runMigrateJob gives apply a fourth argument, { run
   const line = String(r.stdout || '').split(NL).find((l) => l.startsWith('RESULT:'));
   const out = line ? JSON.parse(line.slice(7)) : null;
   assert(out && JSON.stringify(out.seen) === JSON.stringify({ runId, by: 'p1', byRole: 'owner' }), `apply's fourth argument is { runId, by, byRole }; got ${show(out)} ${String(r.stderr).slice(-300)}`);
+});
+
+// ── review round 1, findings 5 and 12 ──
+
+test('MG11 [AC8; review finding 12 (G10)]: the plan reads the graph afresh though the reader loaded a moment before: loaded over no list, planned over a list, applied', async () => {
+  const { state: listed } = await H.fw();
+  const { state: unlisted } = await H.fwNoList();
+  const out = H.inChild((ctx, first) => (async () => {
+    const later = ctx.state;
+    ctx.state = first;
+    await ctx.R.ensure(ctx.read);
+    const before = ctx.R.firmwareState();
+    ctx.state = later;
+    const m = ctx.req('src/operations/catalog/lifecycle/_migrations.js').byName('installed-firmware-list');
+    const plan = await m.plan({ cypher: (q, p) => ctx.read(q, p) });
+    return { before, plan };
+  })(), { state: listed, args: unlisted });
+  assert(out.before === 'unlisted', `the reader first loads unlisted; got ${show(out.before)}`);
+  assert(out.plan.applied === true && out.plan.details.state === 'listed', `the plan, a moment later over the list, is applied and listed; got ${show(out.plan)}`);
+});
+
+test('MG12 [AC8; review finding 12]: apply given a plan that finds the list already there (something wrote it during the backup) answers so, runs no seed-firmware and throws nothing', async () => {
+  const { state } = await H.fw();
+  const out = H.inChild((ctx) => (async () => {
+    const M = ctx.req('src/operations/catalog/lifecycle/_migrations.js');
+    const m = M.byName('installed-firmware-list');
+    const ops = ctx.req('src/operations/index.js');
+    let called = 0;
+    const real = ops.callOperation;
+    ops.callOperation = (...a) => { called += 1; return real(...a); };
+    const system = { cypher: (q, p) => ctx.read(q, p) };
+    const plan = await m.plan(system, { full: true });
+    let report = null;
+    let threw = null;
+    try { report = await m.apply(plan, system, () => {}, { runId: 'r1', by: null, byRole: 'owner' }); } catch (e) { threw = e.message; }
+    return { plan, report, threw, called, note: report && !threw ? m.describe(report) : null };
+  })(), { state });
+  assert(!out.threw, `apply throws nothing; got ${show(out.threw)}`);
+  assert(out.called === 0, `seed-firmware isn't called; got ${out.called}`);
+  assert(out.report && out.report.version === '1.0.0' && out.report.list === H.LIST && out.report.change === null, `the report names the list and its version, no change; got ${show(out.report)}`);
+  assert(out.note === `The installed-firmware list (${H.LIST}) for firmware 1.0.0 was already there; nothing was changed.`, `the note says it was there already; got ${show(out.note)}`);
+});
+
+test('MG13 [AC8; review finding 12 (G11)]: apply runs seed-firmware\'s work after its answer, once, before it answers itself', async () => {
+  const { state } = await H.fwNoList();
+  const out = H.inChild((ctx) => (async () => {
+    const order = [];
+    const ops = ctx.req('src/operations/index.js');
+    ops.findOperation = () => ({ group: 'lifecycle', name: 'seed-firmware' });
+    ops.callOperation = async () => ({ status: 200, body: { success: true, data: { version: '1.0.0', counts: {}, relationships: {}, change: { id: 'c' }, note: 'n' } }, after: [() => { order.push('after'); }] });
+    const M = ctx.req('src/operations/catalog/lifecycle/_migrations.js');
+    const m = M.byName('installed-firmware-list');
+    await m.apply({ applied: false, needsBackup: true, changes: { list: true }, details: { state: 'unlisted', carried: '1.0.0' } }, { cypher: (q, p) => ctx.read(q, p) }, () => {}, { runId: 'r1' });
+    order.push('answered');
+    return order;
+  })(), { state });
+  assert(JSON.stringify(out) === JSON.stringify(['after', 'answered']), `the after work ran once, before apply answered; got ${show(out)}`);
+});
+
+test('MG14 [AC8; review finding 5; Decision 8]: a migration that fails after its backup takes no second backup on the next run while that backup is kept: one backup for two failed runs', async () => {
+  const s = JSON.parse(JSON.stringify(await SF.todayState()));
+  const word = { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] };
+  const n = SF.addNode(s, ['ListItem'], { uuid: SF.installedGraphAddress(), kind: 39999, pubkey: SF.TA, name: 'installed firmware', created_at: 1700000000 });
+  SF.addTagNodes(s, n, [['d', 'installed-firmware'], ['name', 'installed firmware'], ['json', JSON.stringify({ word, graph: { nodes: [], relationships: [], imports: [] } })]]);
+  const k = await rekeyed(s, 'mg14-keys-');
+  const a = H.opsRun({ state: k.state, env: k.env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg14-', requests: [migrate('mg14-1'), migrate('mg14-2')] });
+  for (const id of ['mg14-1', 'mg14-2']) assert(a.req(id).status >= 400, `${id} fails with seed-firmware's refusal; got ${a.req(id).status} ${show(a.req(id).body).slice(0, 300)}`);
+  assert(dumps(a) === 1, `one backup for the two runs; got ${dumps(a)}`);
+  const runs = fs.readdirSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.runs')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.runs', f), 'utf8'))).filter((r) => r.op === 'migrate');
+  const backups = [...new Set(runs.map((r) => r.backup).filter(Boolean))];
+  assert(runs.length === 2 && backups.length === 1, `both runs name the one backup; got ${show(runs.map((r) => ({ backup: r.backup, outcome: r.outcome })))}`);
+  assert(lockFree(a), 'the lifecycle lock is released');
 });
 
 module.exports = { run: () => S.run() };

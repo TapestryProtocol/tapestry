@@ -8,10 +8,11 @@
  *
  * stdin: { cases: [{ trust?, body?, install: { status?, body, async? }, seed?: { status, body, after? } }], alone? }
  *   install  what the stand-in install answers through the response it is given (status left out: none set)
- *   seed     callOperation's answer; after: the number of functions in its `after`, each recording when it ran
+ *   seed     callOperation's answer; after: the number of functions in its `after`, each recording when it ran;
+ *            throw: callOperation throws an error with these words instead
  *   alone    require installRoute.js, with the install's stand-in alone, then report whether src/operations/index.js was loaded
  * stdout: one line `@@RESULT@@<json>` with { results: [{ status, json, jsonCalls, installCalls, findCalls, calls,
- * afterRan, order }] } or { indexLoaded }.
+ * afterRan, order }] } or { indexLoaded }. order records 'finish' when the response emits its finish event.
  */
 
 const path = require('path');
@@ -59,6 +60,7 @@ async function main() {
       record.order.push('seed');
       record.calls.push({ marker: op === MARKER, raw, via: context && context.via, role: context && context.caller && context.caller.role, opts });
       const s = record.c.seed || { status: 500, body: { success: false, error: 'no seed answer given' } };
+      if (s.throw) throw new Error(s.throw);
       const after = [];
       for (let k = 0; k < (s.after || 0); k++) after.push(() => { record.order.push(`after${k}`); });
       return { status: s.status, body: s.body, after };
@@ -79,7 +81,7 @@ async function main() {
     const res = {
       statusCode: 200, body: null, headersSent: false, writableEnded: false,
       status(code) { this.statusCode = code; return this; },
-      json(o) { jsonCalls += 1; record.order.push('json'); this.body = o; this.headersSent = true; this.writableEnded = true; setImmediate(() => { (this._finish || []).forEach((f) => f()); finish(); }); return this; },
+      json(o) { jsonCalls += 1; record.order.push('json'); this.body = o; this.headersSent = true; this.writableEnded = true; setImmediate(() => { record.order.push('finish'); (this._finish || []).forEach((f) => f()); finish(); }); return this; },
       on(ev, f) { if (ev === 'finish' || ev === 'close') (this._finish = this._finish || []).push(f); return this; },
       once(ev, f) { return this.on(ev, f); },
     };
