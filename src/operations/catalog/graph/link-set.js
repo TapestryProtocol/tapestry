@@ -46,11 +46,14 @@ async function prunesMessage(read, setNode, parentNode, links) {
   return `${S.describe(setNode)} under ${S.describe(parentNode)} would ${what.join(', and ')}. A firmware reinstall takes out a direct link from a firmware concept's superset to a set that is also below it through another set, so the link wouldn't last; the set's elements belong to that concept either way. Nothing changed. Firmware's own class threads change through lifecycle seed-firmware (A10.37).`;
 }
 
-/** What firmware-prunes says of a loop through a superset the prune covers (ADR 0102 Decision 6). */
+/** What firmware-prunes says of a loop through a superset the prune covers, or several (ADR 0102 Decision 6). */
 function loopsMessage(setNode, parentNode, loops) {
   const named = loops.map((l) => S.describe(l.node));
-  const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
-  return `${S.describe(setNode)} under ${S.describe(parentNode)} would close a loop through ${list}, a firmware concept's superset, putting it below itself. A firmware reinstall takes out a direct link from such a superset to a set that is also below it through another set, and every set on the loop is, so it would take out every element directly in that superset and every other set directly under it. Nothing changed. Firmware's own class threads change through lifecycle seed-firmware.`;
+  const one = named.length === 1;
+  const list = one ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
+  const what = one ? "a firmware concept's superset, putting it below itself" : "each a firmware concept's superset, putting each below itself";
+  const where = one ? 'that superset' : 'each of them';
+  return `${S.describe(setNode)} under ${S.describe(parentNode)} would close a loop through ${list}, ${what}. A firmware reinstall takes out a direct link from such a superset to a set that is also below it through another set, and every set on the loop is, so it would take out every element directly in ${where} and every other set directly under it. Nothing changed. Firmware's own class threads change through lifecycle seed-firmware.`;
 }
 
 /** The loop a link closes, as the answer gives it (ADR 0102 Decision 3). */
@@ -125,19 +128,25 @@ function conceptsNote(setNode, concepts) {
     : `${head} and must fit each one's schema too. For each of them that has a schema, graph list-misfits --concept <its key> lists the elements that don't fit it, and graph add-to-concept gives an element the section it lacks. link-set checked no schema.`;
 }
 
-/** What the note says of the loop the link closed; null for none (ADR 0102 Decision 4). */
-function loopNote(setNode, parentNode, loop) {
+/**
+ * What the note says of the loop the link closed; null for none (ADR 0102 Decision 4). `wasReached` is whether a
+ * superset reached `set` before the link: when none did, the link is what reaches it now, and graph unlink-set of it is
+ * refused not-empty, so the note names the way on instead.
+ */
+function loopNote(setNode, parentNode, loop, wasReached) {
   if (!loop) return null;
   const where = loop.length === 1
     ? `${S.describe(setNode)} is now under itself`
     : `the link closed a loop of ${loop.length} sets, from ${S.describe(setNode)} down to ${S.describe(parentNode)}: each set on it is now below every other and holds the others' elements`;
   const start = loop.length === 1 ? where : where.charAt(0).toUpperCase() + where.slice(1);
-  return `${start}. graph unlink-set --set ${setNode.key} --parent ${parentNode.key} takes the link out again.`;
+  const undo = `graph unlink-set --set ${setNode.key} --parent ${parentNode.key}`;
+  if (wasReached) return `${start}. ${undo} takes the link out again.`;
+  return `${start}. No superset reached ${S.describe(setNode)} before this link, and one reaches it now only through it, so ${undo} is refused until ${S.describe(setNode)} is under another parent a superset reaches (graph link-set).`;
 }
 
 /** The answer's note: the concepts' sentence, then the loop's; null when there is neither (ADR 0102 Decision 4). */
-function noteOf(setNode, parentNode, concepts, loop) {
-  const parts = [conceptsNote(setNode, concepts), loopNote(setNode, parentNode, loop)].filter(Boolean);
+function noteOf(setNode, parentNode, concepts, loop, wasReached) {
+  const parts = [conceptsNote(setNode, concepts), loopNote(setNode, parentNode, loop, wasReached)].filter(Boolean);
   return parts.length ? parts.join(' ') : null;
 }
 
@@ -150,7 +159,7 @@ module.exports = {
   description: [
     "Links the set or superset `set` directly under the superset or set `parent`, each named by its tapestryKey: one class-thread link from `parent` to `set`. Every concept whose class thread reaches `parent` then reaches `set`, the sets below it and their elements, which become elements of those concepts too; `set` keeps its other parents. A concept's superset linked under another concept's superset or set claims that every instance of the one concept is an instance of the other, and each instance must then fit both concepts' schemas. Called again with the same two, it changes nothing, records nothing and answers `already-linked`.",
     "`concepts` names each concept the link brought the elements below `set` into: those whose class threads reach `parent` and didn't reach `set` before, each `{ concept, name }`, by name and then tapestryKey. Every element of `set`, and of the sets below it, is now an instance of each and must fit its schema, and `note` says so: `graph list-misfits` on each concept that has a schema finds the elements that don't fit, and `graph add-to-concept` gives an element the section it lacks. The CLI skill's section \"A node in more than one concept\" gives the steps in order. A link inside one concept, such as one between two of its sets, brings none, and a repeat brings none: `concepts` is empty and `note` is null. link-set refuses nothing for schemas; it reads no schema and nothing below `set`.",
-    "It refuses a `parent` no superset reaches (`unreached-parent`): one no IS_THE_CONCEPT_FOR link ends at, or at any node above it. By the firmware's rules a link starts at a set, and a set is a superset or a node a superset reaches. Put `parent` under a superset or a set a superset reaches first, or delete it (`graph delete-set`). A set may go under itself, or under one of its own subsets however far down: the link closes a loop, and `loop` names it, `{ length, sets }`, the shortest chain of sets from `set` down to `parent` (the first twelve), or null when the link closed none. Every set on a loop is then below every other and holds the others' elements, and `note` says so and that `graph unlink-set` with the same `set` and `parent` takes the link out again. It refuses a link that a firmware reinstall would undo: one straight from a firmware concept's superset to a set already below it through another set, one that would leave such an earlier link, or one that closes a loop through such a superset. A concept header is not a set: pass its superset's tapestryKey. Nothing is signed; `export nostr` is what sends a link out.",
+    "It refuses a `parent` no superset reaches (`unreached-parent`): one no IS_THE_CONCEPT_FOR link ends at, or at any node above it. By the firmware's rules a link starts at a set, and a set is a superset or a node a superset reaches. Put `parent` under a superset or a set a superset reaches first, or delete it (`graph delete-set`). A set may go under itself, or under one of its own subsets however far down: the link closes a loop, and `loop` names it, `{ length, sets }`, the shortest chain of sets from `set` down to `parent` (the first twelve), or null when the link closed none. Every set on a loop is then below every other and holds the others' elements, and `note` says so and how to take the link out again: `graph unlink-set` with the same `set` and `parent`, or, when no superset reached `set` before the link, `graph link-set` of `set` under another parent first, since until then that unlink-set is refused. It refuses a link that a firmware reinstall would undo: one straight from a firmware concept's superset to a set already below it through another set, one that would leave such an earlier link, or one that closes a loop through such a superset. A concept header is not a set: pass its superset's tapestryKey. Nothing is signed; `export nostr` is what sends a link out.",
   ].join('\n\n'),
   inputs: {
     set: N.keyInput("The tapestryKey of the set to link: a set, or a concept's superset"),
@@ -166,7 +175,7 @@ module.exports = {
         outcome: { type: 'string', enum: ['linked', 'already-linked'], description: 'linked, or already-linked when the set was directly under the parent before this call' },
         concepts: { type: 'array', items: CONCEPT, description: "The concepts whose class threads reach `parent` and didn't reach `set` before the link, by name (a header with none last), then by tapestryKey. Every element of `set`, and of the sets below it, is now an instance of each. Empty when the link brought none, and on already-linked" },
         loop: LOOP,
-        note: { type: 'string', nullable: true, description: 'In words, when `concepts` names one: every element of `set`, and of the sets below it, must now fit each concept\'s schema; `graph list-misfits` on each concept that has a schema finds the elements that don\'t, and `graph add-to-concept` gives an element the section it lacks. Then, when `loop` isn\'t null: the link closed a loop, each set on it is now below every other and holds the others\' elements, and `graph unlink-set` with the same `set` and `parent` takes the link out again. Null when `concepts` is empty and `loop` is null' },
+        note: { type: 'string', nullable: true, description: 'In words, when `concepts` names one: every element of `set`, and of the sets below it, must now fit each concept\'s schema; `graph list-misfits` on each concept that has a schema finds the elements that don\'t, and `graph add-to-concept` gives an element the section it lacks. Then, when `loop` isn\'t null: the link closed a loop, each set on it is now below every other and holds the others\' elements, and `graph unlink-set` with the same `set` and `parent` takes the link out again; or, when no superset reached `set` before the link, that unlink-set is refused until `set` is under another parent a superset reaches. Null when `concepts` is empty and `loop` is null' },
         change: CHANGE_ENTRY,
       },
     },
@@ -189,8 +198,12 @@ module.exports = {
     // R6: a link starts at a set, which a superset reaches (ADR 0101 Decision 9).
     await S.requireReached(read, parentNode, 'parent');
     const concepts = await newConcepts(read, { parent, set });
-    // The loop is read before the MERGE: after it, every link would read as a loop through itself (ADR 0102 Decision 3).
+    // The loop is read before the MERGE, with the other reads of the graph as it was (ADR 0102 Decision 3). The new link
+    // runs from `parent` down to `set`, so it adds nothing above `parent`, and a read after the MERGE would answer the same.
     const loop = await loopOf(read, { parent, set, setNode, parentNode });
+    // A set no superset reached before is reached now only through this link, which graph unlink-set then refuses to
+    // take out: the note says so (ADR 0102 Decision 4). A set under itself is `parent`, which a superset reaches.
+    const wasReached = !loop || loop.length === 1 || (await S.reachedBySuperset(read, set)).reached;
     const before = await S.firmwarePrunes(read, { parent, set });
     const loopsBefore = await S.firmwareLoops(read, { parent, set });
     const { PROP } = S.aliases();
@@ -210,7 +223,7 @@ module.exports = {
     const loops = await S.firmwareLoops(read, { parent, set, before: loopsBefore });
     if (loops.length) throw refusal(FIRMWARE_PRUNES.code, loopsMessage(setNode, parentNode, loops));
     return {
-      data: { link, outcome: 'linked', concepts, loop, note: noteOf(setNode, parentNode, concepts, loop) },
+      data: { link, outcome: 'linked', concepts, loop, note: noteOf(setNode, parentNode, concepts, loop, wasReached) },
       changes: [{ change: 'set-linked', type: PROP, from: parent, to: set }],
     };
   },
