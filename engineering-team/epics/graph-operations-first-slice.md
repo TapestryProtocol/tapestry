@@ -150,8 +150,9 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
 103. `stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.md`: `graph create-concept` and
     `graph update-concept` stop running the rule `concept-slug-unique`, which the firmware's fifteen rules dropped, so two
     of the instance's concepts may hold one slug; create-concept finds a repeated call by the address the name gives and
-    refuses a key another of the instance's concepts holds (`key-in-use`) by its own check, read after its lock, and
-    update-concept checks a slug's shape alone (ADR 0103).
+    the slug the concept was made with, and refuses a key another of the instance's concepts holds (`key-in-use`) by its
+    own check, read after its lock; update-concept checks a slug's shape and refuses a firmware concept's
+    (`firmware-slug`) (ADR 0103).
 
 ## Key facts / guardrails
 
