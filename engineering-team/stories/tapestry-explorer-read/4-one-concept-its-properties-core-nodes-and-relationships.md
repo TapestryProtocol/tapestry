@@ -1,6 +1,6 @@
 # Story 4: One concept: its properties, its core nodes and its relationships
 
-**Status:** Approved
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
@@ -97,6 +97,29 @@ On 2026-12-10, with the reads that `tapestry-explorer-read` #3 records, the Prod
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
-- Test plan: (filled in after Test Design phase)
-- Review: (filled in after Review phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md`
+- Test plan: `engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md`
+- Review: [engineering-team/reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md](../../reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md) (rounds 1 to 3)
+
+## Deviations
+
+These are the build's own small calls, each logged at Implementation. No test changed at Implementation.
+
+- **`required` is yes when any source says yes.** A parent's piece, the parent's JSON `property.required` list, or the node's own flag. This settles the test plan's first "Left to review" item.
+- **`description` follows Decision 1's whole chain.** The piece, then the JSON's `property.description`, then the tag, even when a piece stands. `describe-concept` stops at the piece.
+- **`schemaFields` links the walk's nodes by `elementId`,** where Decision 1 says "parents' keys". A path can pass through a node with no key or no `Property` label. Only a keyed property node stands for a field. That walk is `propertiesWalk(rels, 'p')`, which asks no label of its end (review round 1, Blocking 2).
+- **Two headers point to one start of values.** `valuesFrom` names the first by name, then by tapestryKey.
+- **`list-properties` runs one statement more than Decision 1 lists:** `headersByKey`, to read the concept's key (`oKey`).
+- **A HAS_ELEMENT the point of view leaves out still stands as a row when a graph lists it,** with `classThread` false. `leftOut` counts only those that make no row.
+- **`list-concept-relationships` finds further graphs by uuid with its own statement.** `_scope.js`'s `nodesNamed` drops event nodes that have no `created_at`.
+- **The listed-entries check names its entry fields `fromAddress` and `toAddress`,** so no field is named `from`.
+- **`useReadAll` also returns `data`, the last page's answer.** Properties reads `schemaFields` from it, and Core nodes reads `missing`.
+- **`useTableView` takes an optional `settle(view)`.** Relationships passes `settleTypes` once its rows show.
+- **The type buttons and X114 stand in their own row above the filter box's row,** with the existing button styles. X114 and X115 show for a table whose spec has `typeOf`. X81 shows for a spec with `matches`.
+- **`withView` drops `type` parameters only for a table with types,** so no other table's address changes.
+- **A Relationships table with no row at all reads X115.** The ADR leaves this case open. A concept with a superset always has a row.
+- **Relationship types, labels and stored type words stand in `code` with the existing `mono` class.**
+- **`openingTypes` sorts from A to Z without case.** Chosen types keep code-point order, as the plan sets, and two lists of types compare as sets.
+- **An empty cell has no sort value, so it sorts last** (a row with no type, no `required` or no parents), by story 2's rule.
+- **A node with no name (X84) sorts two ways.** "Field name", "From" and "To" put it last, by story 2's rule for a name. "Parent property" sorts it by the words "no name of its own", as Decision 6 reads the cell.
+- **At the merge of staging, the local read of a property node's parents is `parentsRead`,** and the loops sweep calls `list-concept-relationships` (ADR 0004 Amendment 1, ruled by the owner). Staging's sweep took the name `parentsOf` for a class-thread walk, and it could not see this story's walk through `setsWalk`.

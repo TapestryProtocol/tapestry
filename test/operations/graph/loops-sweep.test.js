@@ -33,6 +33,9 @@
  *             holds mug's JSON schema node; graph unlink-set and graph link-set of owed supersets (owedWordLink, and
  *             firmwarePrunes under word's superset), then lifecycle migrate word-over-concepts' plan and apply through
  *             the lifecycle fake, each ending inside its time
+ *   SW31      graph list-concept-relationships of cat over the loops (story tapestry-explorer-read #4, ADR
+ *             tapestry-explorer-read/0004 Amendment 1): each relationship of its class thread once, Self's link to
+ *             itself and both ways round each ring among them, inside its time
  */
 
 const fs = require('fs');
@@ -123,6 +126,7 @@ const CALLS = () => {
     get('sw3-side', 'list-elements', { set: k.Side, ...ev }),
     get('sw3-self', 'list-elements', { set: k.Self, ...ev }),
     get('sw4', 'list-sets', { concept: k.cat, ...ev }),
+    get('sw31', 'list-concept-relationships', { concept: k.cat, ...ev }),
     get('sw5-cat', 'describe-concept', { concept: k.cat, pov: 'everyone' }),
     get('sw5-bird', 'describe-concept', { concept: k.bird, pov: 'everyone' }),
     get('sw5-fish', 'describe-concept', { concept: k.fish, pov: 'everyone' }),
@@ -225,6 +229,24 @@ test('SW4 [AC12]: graph list-sets of cat: the superset and the thirteen once eac
   assert(same(inside('Ring A'), sorted(['Cats', 'Ring B'])), `Ring A inside Cats and Ring B; got ${show(inside('Ring A'))}`);
   assert(same(inside('Self'), sorted(['Cats', 'Self'])), `Self inside Cats and itself; got ${show(inside('Self'))}`);
   assert(same(inside('Tri A'), sorted(['Cats', 'Tri C'])), `Tri A inside Cats and Tri C; got ${show(inside('Tri A'))}`);
+});
+
+test('SW31 [AC12, AC13; story tapestry-explorer-read #4, ADR 0004 Amendment 1]: graph list-concept-relationships of cat lists each relationship of its class thread once: its superset, the nineteen links among the sets, Self\'s to itself and both ways round each ring, and the seven elements, inside its time', () => {
+  const d = ok('sw31');
+  const row = (r) => `${r.type} ${nameOf(r.from.tapestryKey)} > ${nameOf(r.to.tapestryKey)}`;
+  const rows = d.relationships.map(row);
+  assert(once(rows), `each relationship once; got ${show(rows)}`);
+  const want = [
+    'IS_THE_CONCEPT_FOR cat > Cats',
+    ...['Top', 'Low', 'Self', 'Knot A', 'Knot B', 'Tri A', 'Ring A'].map((n) => `${CT.PROP} Cats > ${n}`),
+    ...[['Ring A', 'Ring B'], ['Ring B', 'Ring A'], ['Self', 'Self'], ['Tri A', 'Tri B'], ['Tri B', 'Tri C'], ['Tri C', 'Tri A'], ['Tri A', 'Side'],
+      ['Knot A', 'Knot B'], ['Knot B', 'Knot A'], ['Top', 'Mid'], ['Mid', 'Lower'], ['Lower', 'Low']].map(([a, b]) => `${CT.PROP} ${a} > ${b}`),
+    ...[['Ring A', 'Tom'], ['Ring B', 'Rex'], ['Ring B', 'Odd'], ['Self', 'Felix'], ['Tri C', 'Luna'], ['Side', 'Milo'], ['Knot B', 'Max']].map(([a, b]) => `HAS_ELEMENT ${a} > ${b}`),
+  ];
+  assert(same(sorted(rows), sorted(want)), `the 27 rows of cat's class thread; missing ${show(want.filter((w) => !rows.includes(w)))}; extra ${show(rows.filter((r) => !want.includes(r)))}`);
+  assert(d.total === want.length && d.cursor === null && d.leftOut === 0, `total ${want.length} on one page, none left out; got total ${d.total}, cursor ${show(d.cursor)}, leftOut ${d.leftOut}`);
+  const off = d.relationships.filter((r) => r.classThread !== true).map(row);
+  assert(!off.length, `each row is the class thread's; got ${show(off)}`);
 });
 
 test('SW5 [AC12]: graph describe-concept: cat counts seven elements and the seven sets directly under its superset; bird and fish answer the same three', () => {
@@ -645,7 +667,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
  */
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
-  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept'], paths: 2 },
+  'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 2 },

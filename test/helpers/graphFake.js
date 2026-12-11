@@ -71,6 +71,10 @@
  * from every node the walk is at, found by a list of tapestryKeys (STEP_FROM_KEYS below), which the path fake runs the
  * same way.
  *
+ * Story tapestry-explorer-read #4 (ADR tapestry-explorer-read/0004, Decision 3) adds the check of a graph's listed
+ * entries (LISTED_ENTRIES below): an UNWIND over the entries, one relationship of no named type between two nodes, and
+ * its type tested against the entry's in the WHERE. The path fake runs it the same way.
+ *
  * Story graph-operations-first-slice #9 (ADR graph-operations-first-slice/0009, Context 9) sends a read with an OPTIONAL
  * MATCH and no relationship to test/helpers/pathCypherFake.js, not to the one-node reader, which refuses OPTIONAL
  * MATCH: graph resolve finds nodes by their properties, then tests trust with reads.js's fragment, whose OPTIONAL MATCH
@@ -457,6 +461,22 @@ const isStepFromKeys = (bare) => {
 };
 
 /**
+ * ADR tapestry-explorer-read/0004 Decision 3's check of a graph's listed entries (story tapestry-explorer-read #4): one
+ * statement that opens with UNWIND over a list parameter, then MATCHes one relationship, held in a variable, of no named
+ * type, between two nodes, and tests that relationship's type against the entry with `type(<r>) = <entry>.<field>` in
+ * what follows. Neo4j takes no relationship type from a parameter in a pattern, so the type test stands in the WHERE.
+ * Like a one-hop read it reads relationships of every type, so the path fake runs it with no repertoire, and like one
+ * it keeps the repertoire for any relationship later in the statement.
+ */
+const LISTED_ENTRIES = /^\s*UNWIND\s+\$\w+\s+AS\s+(\w+)\s+MATCH\s*\(\s*\w+\s*(?::\s*\w+\s*)*(?:\{[^{}]*\})?\s*\)\s*-\s*\[\s*(\w+)\s*\]\s*->\s*\(\s*\w+\s*(?::\s*\w+\s*)*(?:\{[^{}]*\})?\s*\)/i;
+const isListedEntriesCheck = (bare) => {
+  const m = LISTED_ENTRIES.exec(bare);
+  if (!m) return false;
+  const rest = bare.slice(m.index + m[0].length);
+  return !LATER_RELATIONSHIP.test(rest) && new RegExp(`\\btype\\s*\\(\\s*${m[2]}\\s*\\)\\s*=\\s*${m[1]}\\s*\\.\\s*\\w+`, 'i').test(rest);
+};
+
+/**
  * Story 4's declared types' read: from a header found by uuid, through IS_THE_CONCEPT_FOR to HAS_ELEMENT, with no keys().
  * A read with an EXISTS subquery is never it: owedWordLink's (story graph-operations-first-slice #104) names the same
  * three and goes to the path reader.
@@ -691,7 +711,7 @@ function exec(s, cypher, params = {}, { write = false } = {}) {
   const unwinds = /\bUNWIND\b/i.test(bare);
   if (!writes && !hasRel && !optional && !calls && !unwinds) return { rows: readOneNode(s, q, params), counters: zero() };
   if (!writes && isDeclaredTypesRead(bare)) return { rows: readDeclared(s, q, params), counters: zero() };
-  if (!writes && (isOneHopFromKey(bare) || isStepFromKeys(bare))) return { rows: runPathQuery(s, q, params, { types: null }), counters: zero() };
+  if (!writes && (isOneHopFromKey(bare) || isStepFromKeys(bare) || isListedEntriesCheck(bare))) return { rows: runPathQuery(s, q, params, { types: null }), counters: zero() };
   if (!writes) return { rows: runPathQuery(s, q, params, { types: PATH_READ_TYPES }), counters: zero() };
   if (writes && !write) throw new Error(`a read must write nothing; it sent: ${oneLine(q).slice(0, 300)}`);
   if (/\bCREATE\s*\(\s*\w+\s*:\s*[A-Za-z_:\s]*\bGraphChange\b/.test(bare)) return createEntry(s, q, params);
