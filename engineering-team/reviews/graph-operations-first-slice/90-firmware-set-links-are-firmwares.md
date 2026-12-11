@@ -148,6 +148,24 @@ Ids: C in `_concepts.js`'s additions, W in `_walk.js`'s `reachedPageOf`, A in `_
 
 Of the 14 survivors, five change no answer (C02, C12, C17, C25, A09), two change only cost (A02, A03), two are set aside (C32, C34), and five want a test: C13 and C27 (finding 4), C19 (finding 5), C22 (finding 6), D11 (finding 9).
 
+## Fixes
+
+Made by a Claude agent acting as Developer, on the same branch, after the review. Three commits: `89f436a2c` (the tests, six of them failing on the build before it), `4bf3f66b7` (the code), `c5c64fcc9` (ADR 0090, the story and the test plan). The new suite has 17 tests, all passing; `list-misfits` 25, `list-misfits-whole-graph` 33, `describe-node` 18, `describe-node-fits` 14, `describe-node-store-check` 4 and `describe-node-agent-through-cli` 2 pass; `scripts/harness-lint.sh` is clean.
+
+| Finding | What it became |
+|---|---|
+| 1 | The mark is held to a relationship letter: not labelled `Set`, with `nodeFrom`, `nodeTo` and `relationshipType` tags (`K.LETTER_TAGS`). WG1 returns a `relationshipLetter` column, `false` for a node with no `installed` or labelled `Set`, the tags asked for the rest in the same statement. `graph describe-node` takes it from DN0's `isSet` and the tags its fields read already. No read is added. Look-alikes oldSet (a `Set` at an unlisted address with a set file's record) and recordOnly (the record and none of the tags) are unmarked in both readers (FL7, FL8); FL3 holds the shape argument. ADR 0090 Decisions 1 to 5 and Consequences say so. |
+| 2 | Measured on a stock `neo4j:5.26` (5.26.35) over a synthetic graph of 100,000 elements, 500 with a record and the letter tags: a whole WG1 pass at `limit` 200 takes as long with the columns as without, within the runs' spread, and its database hits grow by about 7%. The install itself wasn't run on Neo4j, since that needs the tapestry image. AC12 and ADR 0090's Measured say both. |
+| 3 | FL17 runs `graph list-misfits` with no concept over INSTALLED: no `no-json` node at the top level, `firmware.notJudged.noJson` the target's nodes with no JSON (twice its set count, 44 on v1.0.0), firmware's list its misfits and those in one call (95), each link's node under `firmware`. |
+| 4 | FL12 runs over a missing folder, a copy of the firmware with one element file that isn't JSON (problems, and the set files still listed), and a `buildTarget` that throws, beside the empty folder and no key. In each `letterFiles` is empty, `firmware.problem` says why, and the 22 are in the top-level list. Kills C13 and C27. |
+| 5 | FL12 describes set's header, a firmware concept's, in each folder run and expects `firmware: true`. Kills C19. |
+| 6 | FL3 gives `isFirmwareOwn` `null`, `undefined` and a number. Kills C22. |
+| 7 | A record property over 10,000 characters (`K.MAX_RECORD`, named beside `describe-node.js`'s) marks nothing, so the two answers agree: `firmware: false` with `provenance.installed: null` and `record-too-large`. FL16 holds it in both readers; FL3 holds it as text and as an object. |
+| 8 | 22 and 460 are read from the target; FL5's growth is the number of links built; FL11's read count is a second run over LINKS with every record taken off. DN0's copy is kept as the guard, and its comment says a story that changes DN0 changes the copy. |
+| 9 | FL14 looks for `origin`'s clause on the link between firmware's sets, and for `firmware`'s sentence on the install record. Kills D11. |
+| 10 | The test plan's four lines are corrected: mutation target 4 names its equivalent half, target 5 names FL12's broken-file and throwing runs, the first paragraph names one changed suite, and FL13's row says the reviewer runs the word-types suite. The plan also names the new look-alikes and FL16, FL17. |
+| 11 | Left as the story says: ADR 0090 stays Proposed, and ADR 0078's amendment (AC13) follows its acceptance. The story's Status is Done. |
+
 ## Verdict
 
 **PASS WITH FIXES**
