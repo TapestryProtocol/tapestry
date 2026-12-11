@@ -35,6 +35,15 @@
  *   FV18  a read's value too long for its address exits 3 and says so                                      [AC13]
  *   FV19  the help line, in both commands, and the operations page                                          [AC15]
  *   FV20  nothing else changes: this story's commits, INPUT_NAME_RE, the catalog's input names, today's requests [AC16]
+ *
+ * Review round 1 (engineering-team/reviews/graph-operations-first-slice/115-cli-input-from-a-file.md):
+ *   FV22  standard input redirected from the key file or a file in the home is refused             [AC9, finding 1]
+ *   FV23  a file under a linked folder in the home is refused, by either of its names               [AC9, finding 2]
+ *   FV24  /dev/stdin and /dev/fd/0 are standard input, under the rules for -                       [AC6, AC8, finding 3]
+ *   FV25  every key file the CLI is given is refused, whether or not the run signs with it         [AC9, finding 4]
+ *   FV26  a body too large for the instance (413), and the read's message held to a read          [AC13, findings 5, 9]
+ *   FV27  hard links to the home's files, at the top and in a folder, are refused                   [AC9, finding 6]
+ *   FV28  the external CLI touches standard input only when a file form reads it                    [AC2, finding 7]
  */
 
 const fs = require('fs');
@@ -562,6 +571,12 @@ test('FV16 [AC10]: --bogus-file <path> reads no file: the flag goes as typed, th
   }
   const inside = await internal(['graph', 'echo-write', '--bogus-file', 'marker.txt'], { cwd: d });
   assert(inside.code === 1 && inside.stdout === FROZEN_BOGUS && inside.stderr.split(NL).filter(Boolean).join(NL) === BOGUS_NOTE, `the command inside: the same refusal and the same line; ${said(inside)}`);
+  // Review round 1, finding 10: -file inside a flag's name, not at its end, is no file form.
+  const mid = await ext(['graph', 'echo-write', '--text-file-x', 'marker.txt'], { cwd: d });
+  assert(mid.r.code === 1 && same(lastCall(mid.reqs, ECHO_WRITE).body, { 'text-file-x': 'marker.txt' }), `--text-file-x goes as typed and is refused by name; ${said(mid.r)}`);
+  assert(!holds(mid.reqs, 'marker-bogus-4f0'), '--text-file-x reads no file');
+  const midIn = await internal(['graph', 'echo-write', '--text-file-x', 'marker.txt'], { cwd: d });
+  assert(midIn.code === 1 && !midIn.stdout.includes('marker-bogus-4f0'), `the command inside reads no file for --text-file-x; ${said(midIn)}`);
 });
 
 // ── FV17: operations only (AC11) ──────────────────────────────────────────────────────────────────────────────────
@@ -689,6 +704,256 @@ test('FV21 [edge cases]: --flag-file holding maybe is sent untyped and refused, 
   assert(ff.r.code === 0 && queryOf(lastCall(ff.reqs, ECHO_READ)).get('file') === 'from a file', `--file-file reads the file; ${said(ff.r)}`);
   const plain = await ext(['graph', 'echo-read', '--file', 'value.txt'], { cwd: d });
   assert(plain.r.code === 0 && queryOf(lastCall(plain.reqs, ECHO_READ)).get('file') === 'value.txt', `--file sends the typed text; ${said(plain.r)}`);
+});
+
+// ── Review round 1 ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const OWN_FILE = "is in this CLI's home or is its key file, and the CLI sends neither.";
+const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** A usage error for the CLI's own file: exit 2, nothing at the route, and none of the markers in a request or on stderr. */
+function refusedOwn(x, why, markers) {
+  usageAt(x, ECHO_WRITE, why);
+  assert(x.r.stderr.includes(OWN_FILE), `${why}: says the CLI sends neither its home nor its key file; ${said(x.r)}`);
+  // Addresses and bodies only: the CLI's own cookie travels in a header on every call.
+  const sent = x.reqs.map((q) => JSON.stringify({ url: q.url, body: q.body })).join(NL);
+  for (const m of markers) {
+    assert(!sent.includes(m), `${why}: no byte of the file in any request's address or body`);
+    assert(!x.r.stderr.includes(m) && !x.r.stdout.includes(m), `${why}: no byte of the file in the output`);
+  }
+}
+
+/** A key file outside any home, holding the admin's key, readable only by its user. */
+function adminKeyFile(dir, name) {
+  const f = path.join(dir, name);
+  fs.writeFileSync(f, `${ADMIN.nsec}${NL}`);
+  fs.chmodSync(f, 0o600);
+  return f;
+}
+
+/** The command inside the instance, as a child of its own, with its standard input a file: as a shell's < runs it. */
+function insideChild(argv, { cwd, stdinFile, timeoutMs = 30000 } = {}) {
+  const script = [
+    `const reader = require(${show(path.join(ROOT, 'src/lib/installedFirmware.js'))});`,
+    'reader.ensure = async () => {};',
+    `require(${show(INTERNAL_CLI)}).main(${show(argv)}, { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr }, { dir: ${show(CATALOG_DIR)} })`,
+    '  .then((code) => { process.exitCode = code; });',
+  ].join(NL);
+  const fd = fs.openSync(stdinFile, 'r');
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['-e', script], { cwd: cwd || BASE_HOME, env: process.env, stdio: [fd, 'pipe', 'pipe'] });
+    fs.closeSync(fd);
+    let stdout = '', stderr = '', timedOut = false;
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeoutMs);
+    child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr, timedOut }); });
+  });
+}
+
+test('FV22 [AC9, review round 1 finding 1]: --text-file - with standard input redirected from the run\'s key file, or from a file in the home, is refused, and no byte is sent; /dev/stdin the same; a file elsewhere on standard input is read', async () => {
+  await ready();
+  const d = work({ 'elsewhere.txt': `elsewhere${NL}` });
+  const sessions = path.join(AGENT.home, 'sessions.json');
+  const sessionText = fs.readFileSync(sessions, 'utf8');
+  const cookie = (/connect\.sid=[^"]+/.exec(sessionText) || [''])[0];
+  assert(cookie, 'the home holds a sign-in to compare against');
+  for (const [why, file, args] of [
+    ['the key file on standard input', AGENT.keyFile, ['--text-file', '-']],
+    ['sessions.json on standard input', sessions, ['--text-file', '-']],
+    ['the key file on /dev/stdin', AGENT.keyFile, ['--text-file', '/dev/stdin']],
+  ]) {
+    const x = await ext(['graph', 'echo-write', ...args], { cwd: d, stdin: { file } });
+    refusedOwn(x, why, [ADMIN.nsec, cookie]);
+    assert(x.r.stderr.includes(`${args.join(' ')}: standard input ${OWN_FILE}`), `${why}: names standard input; ${said(x.r)}`);
+  }
+  const ok = await ext(['graph', 'echo-write', '--text-file', '-'], { cwd: d, stdin: { file: path.join(d, 'elsewhere.txt') } });
+  assert(ok.r.code === 0 && lastCall(ok.reqs, ECHO_WRITE).body.text === 'elsewhere', `a file elsewhere on standard input is read; ${said(ok.r)}`);
+});
+
+test('FV23 [AC9, review round 1 finding 2]: in a home whose keys folder is a link to a folder outside it, a file there is refused by its name in the home and by its name outside; a link that loops ends; a linked folder that can\'t be listed is still refused by the name typed in the home', async () => {
+  await ready();
+  const parent = fs.realpathSync(tmp('fv-linkhome-'));
+  const home = path.join(parent, 'tapestry-home');
+  const vault = path.join(parent, 'vault');
+  fs.mkdirSync(home, { mode: 0o700 });
+  fs.mkdirSync(vault, { mode: 0o700 });
+  fs.symlinkSync(vault, path.join(home, 'keys'));
+  fs.writeFileSync(path.join(vault, 'other'), 'marker-vault-71c');
+  fs.chmodSync(path.join(vault, 'other'), 0o600);
+  fs.symlinkSync(home, path.join(vault, 'loop'));
+  const d = work();
+  for (const p of [path.join(home, 'keys', 'other'), path.join(vault, 'other'), path.join(home, 'keys', 'loop', 'keys', 'other')]) {
+    const x = await ext(['graph', 'echo-write', '--text-file', p], { cwd: d, home });
+    refusedOwn(x, p, ['marker-vault-71c']);
+    assert(!x.r.timedOut, `${p}: the walk of the home ends`);
+  }
+  if (isRoot()) { console.log('        note: running as root, so the unlisted folder row is skipped'); return; }
+  fs.chmodSync(vault, 0o300);
+  try {
+    const x = await ext(['graph', 'echo-write', '--text-file', path.join(home, 'keys', 'other')], { cwd: d, home });
+    refusedOwn(x, 'a file in a linked folder that can\'t be listed, named in the home', ['marker-vault-71c']);
+  } finally {
+    fs.chmodSync(vault, 0o700);
+  }
+});
+
+test('FV24 [AC6, AC8, review round 1 finding 3]: /dev/stdin and /dev/fd/0 are standard input: read once, never from a terminal, and kept for a file body, in both commands; given alone they read what - reads', async () => {
+  await ready();
+  const d = work({ 'hello.txt': `hello${NL}`, 'body.bin': 'marker-body-5e1' });
+  const two = await ext(['graph', 'echo-write', '--text-file', '-', '--tags-file', '/dev/stdin'], { cwd: d, stdin: { text: 'marker-stdin-9b2' } });
+  usageAt(two, ECHO_WRITE, '- and /dev/stdin');
+  assert(two.r.stderr.includes('--text-file and --tags-file both read standard input (-), which is read once. Give one of them a file.'), `- and /dev/stdin are standard input twice; ${said(two.r)}`);
+  assert(!holds(two.reqs, 'marker-stdin-9b2'), 'the piped text is in no request');
+  const twice = await ext(['graph', 'echo-write', '--tags-file', '/dev/fd/0', '--tags-file', '-'], { cwd: d, stdin: { text: 'marker-stdin-9b2' } });
+  usageAt(twice, ECHO_WRITE, '/dev/fd/0 and - on one input');
+  assert(twice.r.stderr.includes('--tags-file reads standard input (-) twice, and it is read once.'), `one input reads standard input twice; ${said(twice.r)}`);
+  const body = await ext(['graph', 'take-file', '--note-file', '/dev/stdin'], { cwd: d, stdin: { text: 'marker-stdin-9b2' } });
+  usageAt(body, TAKE_FILE, '/dev/stdin with a file body');
+  assert(body.r.stderr.includes("graph take-file takes a file as its body, and standard input is kept for it, so --note-file can't read /dev/stdin. Give it a file: --note-file <path>."), `standard input is kept for the file; ${said(body.r)}`);
+  const alone = await ext(['graph', 'echo-write', '--text-file', '/dev/stdin'], { cwd: d, stdin: { text: `hello${NL}` } });
+  assert(alone.r.code === 0 && lastCall(alone.reqs, ECHO_WRITE).body.text === 'hello', `/dev/stdin alone sends the piped text; ${said(alone.r)}`);
+
+  const { main } = require(EXT_MAIN);
+  let stdout = '', stderr = '';
+  const env = { PATH: process.env.PATH, HOME: BASE_HOME, TAPESTRY_HOME: AGENT.home, ...AGENT.env };
+  const m = INST.mark();
+  const code = await main(['graph', 'echo-write', '--text-file', '/dev/fd/0'], { stdin: terminal(), stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } }, env);
+  assert(code === 2 && stdout === '' && stderr.includes('--text-file /dev/fd/0 reads standard input, not from a terminal. Send the text in:'), `/dev/fd/0 on a terminal is refused; exit ${code}, stderr ${show(stderr)}`);
+  assert(callsTo(INST.since(m), ECHO_WRITE).length === 0, 'nothing reaches the route');
+
+  const inBody = await insideChild(['graph', 'take-file', '--note-file', '/dev/stdin'], { cwd: d, stdinFile: path.join(d, 'body.bin') });
+  assert(inBody.code === 2 && inBody.stdout === '' && inBody.stderr.includes("so --note-file can't read /dev/stdin."), `inside, /dev/stdin with a file body is refused; ${said(inBody)}`);
+  const inTwo = await insideChild(['graph', 'echo-write', '--text-file', '-', '--tags-file', '/dev/fd/0'], { cwd: d, stdinFile: path.join(d, 'hello.txt') });
+  assert(inTwo.code === 2 && inTwo.stderr.includes('--text-file and --tags-file both read standard input (-)'), `inside, - and /dev/fd/0 are standard input twice; ${said(inTwo)}`);
+  const inAlone = await insideChild(['graph', 'echo-write', '--text-file', '/dev/stdin'], { cwd: d, stdinFile: path.join(d, 'hello.txt') });
+  assert(inAlone.code === 0 && (dataOf(inAlone) || {}).inputs && dataOf(inAlone).inputs.text === 'hello', `inside, /dev/stdin alone reads standard input; ${said(inAlone)}`);
+});
+
+test('FV25 [AC9, review round 1 finding 4]: every key file the CLI is given is refused: --key-file\'s, config.json\'s keyFile, a profile\'s keyFile, and TAPESTRY_KEY_FILE\'s, whether the run signs with it or not', async () => {
+  await ready();
+  const keys = fs.realpathSync(tmp('fv-keys-'));
+  const flagKey = adminKeyFile(keys, 'flag.key');
+  const envKey = adminKeyFile(keys, 'env.key');
+  const configKey = adminKeyFile(keys, 'config.key');
+  const profileKey = adminKeyFile(keys, 'profile.key');
+  const freshHome = (config) => {
+    const home = path.join(fs.realpathSync(tmp('fv-keyhome-')), 'tapestry-home');
+    fs.mkdirSync(home, { mode: 0o700 });
+    if (config) fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify(config));
+    return home;
+  };
+  const d = work();
+  const INSTANCE = { TAPESTRY_INSTANCE: INST.url };
+  const config = { keyFile: configKey, profiles: { p: { keyFile: profileKey } } };
+  const runs = [
+    ['--key-file signs', ['--key-file', flagKey], { ...INSTANCE }, null, [flagKey]],
+    ['config.json\'s keyFile signs', [], { ...INSTANCE }, { keyFile: configKey }, [configKey]],
+    ['a profile\'s keyFile signs', ['--profile', 'p'], { ...INSTANCE }, { profiles: { p: { keyFile: profileKey } } }, [profileKey]],
+    ['--key-file signs, beside TAPESTRY_KEY_FILE, config.json\'s keyFile and a profile', ['--key-file', flagKey], { ...INSTANCE, TAPESTRY_KEY_FILE: envKey }, config, [envKey, configKey, profileKey]],
+    ['TAPESTRY_SECRET_KEY signs, beside config.json\'s keyFile and a profile', [], { ...INSTANCE, TAPESTRY_SECRET_KEY: ADMIN.nsec }, config, [configKey, profileKey]],
+  ];
+  for (const [why, global, env, cfg, files] of runs) {
+    const home = freshHome(cfg);
+    const signed = await ext([...global, 'whoami'], { cwd: d, home, env });
+    assert(signed.r.code === 0, `${why}: the run signs in; ${said(signed.r)}`);
+    for (const f of files) {
+      const x = await ext([...global, 'graph', 'echo-write', '--text-file', f], { cwd: d, home, env });
+      refusedOwn(x, `${why}: --text-file ${path.basename(f)}`, [ADMIN.nsec]);
+    }
+  }
+});
+
+test('FV26 [AC13, review round 1 findings 5 and 9]: a write whose body is too large for the instance is answered 413, and the CLI exits 3 naming the body\'s size; 414 on a read gets the read\'s words, and a write\'s 431 doesn\'t', async () => {
+  const d = work({ 'huge.txt': 'x'.repeat(2 * 1024 * 1024) });
+  const w = await ext(['graph', 'echo-write', '--text-file', 'huge.txt'], { cwd: d });
+  const size = Buffer.byteLength(JSON.stringify({ text: 'x'.repeat(2 * 1024 * 1024) }));
+  assert(w.r.code === 3 && w.r.stdout === '', `exit 3, stdout empty; ${said(w.r)}`);
+  assert(w.r.stderr.includes('HTTP 413') && /too large/.test(w.r.stderr) && w.r.stderr.includes(`${commas(size)} bytes`), `names 413, too large and the body's ${commas(size)} bytes; ${said(w.r)}`);
+  assert(!/isn't JSON|Is it a Tapestry instance/.test(w.r.stderr), `doesn't ask whether it is a Tapestry instance; ${said(w.r)}`);
+
+  const { send } = require(path.join(CLI_DIR, 'src/instance.js'));
+  const http = require('http');
+  const server = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const status = Number(new URL(req.url, 'http://x').searchParams.get('status'));
+      res.writeHead(status, { 'Content-Type': 'text/html' });
+      res.end('<!DOCTYPE html><p>no</p>');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const failOf = async (method, status, body) => {
+    try { await send(origin, method, `/api/tapestry/graph/x?status=${status}`, { body, timeout: 10000, version: 'test' }); } catch (e) { return e.message; }
+    return null;
+  };
+  try {
+    const READ_WORDS = "its inputs are too long for a read's address";
+    const g414 = await failOf('GET', 414);
+    assert(g414 && g414.includes('HTTP 414') && g414.includes(READ_WORDS), `a read's 414 gets the read's words; got ${show(g414)}`);
+    const g431 = await failOf('GET', 431);
+    assert(g431 && g431.includes('HTTP 431') && g431.includes(READ_WORDS), `a read's 431 gets the read's words; got ${show(g431)}`);
+    for (const status of [414, 431]) {
+      const p = await failOf('POST', status, { a: 1 });
+      assert(p && !p.includes(READ_WORDS) && p.includes("isn't JSON"), `a write's ${status} keeps today's words; got ${show(p)}`);
+    }
+    const body = { text: 'abc' };
+    const p413 = await failOf('POST', 413, body);
+    assert(p413 && p413.includes('HTTP 413') && p413.includes(`${commas(Buffer.byteLength(JSON.stringify(body)))} bytes`) && !p413.includes("isn't JSON"), `a write's 413 names the body's size; got ${show(p413)}`);
+  } finally {
+    server.close();
+  }
+});
+
+test('FV27 [AC9, review round 1 finding 6]: hard links, outside the home, to its sessions.json and to a key in its keys folder are each refused, and no byte is sent', async () => {
+  await ready();
+  const keysDir = path.join(AGENT.home, 'keys');
+  fs.mkdirSync(keysDir, { recursive: true, mode: 0o700 });
+  const named = path.join(keysDir, 'other');
+  fs.writeFileSync(named, 'marker-named-3d8');
+  fs.chmodSync(named, 0o600);
+  const d = work();
+  fs.linkSync(path.join(AGENT.home, 'sessions.json'), path.join(d, 'sessions-link.txt'));
+  fs.linkSync(named, path.join(d, 'named-link.txt'));
+  const cookie = (/connect\.sid=[^"]+/.exec(fs.readFileSync(path.join(AGENT.home, 'sessions.json'), 'utf8')) || [''])[0];
+  try {
+    refusedOwn(await ext(['graph', 'echo-write', '--text-file', 'sessions-link.txt'], { cwd: d }), 'a hard link to sessions.json', [cookie]);
+    refusedOwn(await ext(['graph', 'echo-write', '--text-file', 'named-link.txt'], { cwd: d }), 'a hard link to keys/other', ['marker-named-3d8']);
+  } finally {
+    fs.rmSync(keysDir, { recursive: true, force: true });
+  }
+});
+
+test('FV28 [AC2, review round 1 finding 7]: the external CLI touches standard input only when a file form reads it: not for a call with no file form, a file form naming a file, or a usage error found before the read', async () => {
+  await ready();
+  const { main } = require(EXT_MAIN);
+  const d = work({ 'a.txt': `a${NL}` });
+  const env = { PATH: process.env.PATH, HOME: BASE_HOME, TAPESTRY_HOME: AGENT.home, ...AGENT.env };
+  const back = process.cwd();
+  const runWith = async (args) => {
+    let touched = 0, stdout = '', stderr = '';
+    const io = {
+      get stdin() { touched++; return piped(`piped${NL}`); },
+      stdout: { write: (s) => { stdout += s; } },
+      stderr: { write: (s) => { stderr += s; } },
+    };
+    process.chdir(d);
+    try { return { code: await main(args, io, env), touched, stdout, stderr }; } finally { process.chdir(back); }
+  };
+  for (const [why, args, code] of [
+    ['no file form', ['graph', 'echo-write', '--text', 'plain'], 0],
+    ['a file form naming a file', ['graph', 'echo-write', '--text-file', 'a.txt'], 0],
+    ['no path', ['graph', 'echo-write', '--text-file'], 2],
+    ['an input given both ways', ['graph', 'echo-write', '--tags', 'x', '--tags-file', '-'], 2],
+    ['two inputs from standard input', ['graph', 'echo-write', '--text-file', '-', '--tags-file', '-'], 2],
+    ['standard input with a file body', ['graph', 'take-file', '--note-file', '-'], 2],
+  ]) {
+    const r = await runWith(args);
+    assert(r.code === code && r.touched === 0, `${why}: exit ${code}, standard input untouched; exit ${r.code}, touched ${r.touched} times; stderr ${show(r.stderr.slice(-300))}`);
+  }
+  const read = await runWith(['graph', 'echo-write', '--text-file', '-']);
+  assert(read.code === 0 && read.touched > 0, `--text-file - reads it; exit ${read.code}, touched ${read.touched}; stderr ${show(read.stderr.slice(-300))}`);
 });
 
 async function runAll() {

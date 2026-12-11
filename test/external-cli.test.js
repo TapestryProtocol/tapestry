@@ -698,6 +698,92 @@ test('K13: an input\'s value from a file is read by the same rules in both comma
     const i = await int.resolveValues(int.parseFlags(args).inputs, opts());
     assert(same(e, i), `${why} ${show(args)}: inside ${show(i)}, outside ${show(e)}`);
   }
+
+  // Review round 1 (engineering-team/reviews/graph-operations-first-slice/115-cli-input-from-a-file.md).
+  const both = async (why, args, o = {}) => {
+    // The extra options are copied as properties, so a getter stays a getter.
+    const opts = () => Object.defineProperties({
+      declared: o.declared || ['text', 'count', 'flag', 'tags'], cwd: dir, fileBody: !!o.fileBody, operation: 'graph echo-inputs',
+      words: `tapestry graph echo-inputs ${args.join(' ')}`,
+    }, Object.getOwnPropertyDescriptors(o.opts ? o.opts() : {}));
+    const e = await ext.resolveValues(ext.parseFlags(args).inputs, opts());
+    const i = await int.resolveValues(int.parseFlags(args).inputs, opts());
+    assert(same(e, i), `${why} ${show(args)}: inside ${show(i)}, outside ${show(e)}`);
+    return { e, i };
+  };
+  const piped = (text) => () => ({ stdin: Readable.from([Buffer.from(text)]) });
+  const onTerminal = () => { const s = new PassThrough(); s.isTTY = true; return { stdin: s }; };
+
+  // Finding 7: standard input is touched only when a file form reads it, and not for a usage error found before the read.
+  const untouched = () => ({ get stdin() { throw new Error('standard input was touched'); } });
+  for (const [why, args, o = {}] of [
+    ['no file form', ['--text', 'x']],
+    ['a file form naming a file', ['--text-file', 'a.txt']],
+    ['no path', ['--text-file']],
+    ['both ways', ['--tags', 'x', '--tags-file', '-']],
+    ['two -', ['--text-file', '-', '--tags-file', '-']],
+    ['one input - twice', ['--tags-file', '-', '--tags-file', '-']],
+    ['- with a file body', ['--note-file', '-'], { fileBody: true, declared: ['note'] }],
+  ]) {
+    const { e } = await both(`standard input untouched: ${why}`, args, { ...o, opts: untouched });
+    assert(e.inputs || e.usage, `${why}: answers without touching standard input; got ${show(e)}`);
+  }
+
+  // Finding 8: the cap's boundary, in both copies, for a file and for standard input.
+  const CAP = ext.MAX_VALUE_BYTES;
+  assert(CAP === 16777216 && int.MAX_VALUE_BYTES === CAP, `the cap is 16,777,216 bytes in both; got ${ext.MAX_VALUE_BYTES} and ${int.MAX_VALUE_BYTES}`);
+  fs.writeFileSync(path.join(dir, 'at-cap.txt'), Buffer.alloc(CAP, 0x61));
+  fs.writeFileSync(path.join(dir, 'over-cap.txt'), Buffer.alloc(CAP + 1, 0x61));
+  const atCap = await both('a file at the cap', ['--text-file', 'at-cap.txt']);
+  assert(atCap.e.inputs && atCap.e.inputs.text.length === CAP, `a file of 16,777,216 bytes is read whole; got ${show(atCap.e.usage)}`);
+  const overCap = await both('a file past the cap', ['--text-file', 'over-cap.txt']);
+  assert(overCap.e.usage === `--text-file over-cap.txt: ${path.join(dir, 'over-cap.txt')} holds more than 16,777,216 bytes, the most this command reads for one value.`, `a file one byte past the cap is refused; got ${show(overCap.e.usage)}`);
+  const streamOf = (n) => () => ({ stdin: Readable.from([Buffer.alloc(n - 1024, 0x61), Buffer.alloc(1024, 0x61)]) });
+  const streamAt = await both('a stream at the cap', ['--text-file', '-'], { opts: streamOf(CAP) });
+  assert(streamAt.e.inputs && streamAt.e.inputs.text.length === CAP, `standard input of 16,777,216 bytes is read whole; got ${show(streamAt.e.usage)}`);
+  const streamOver = await both('a stream past the cap', ['--text-file', '-'], { opts: streamOf(CAP + 1) });
+  assert(streamOver.e.usage === '--text-file -: standard input holds more than 16,777,216 bytes, the most this command reads for one value.', `standard input one byte past the cap is refused; got ${show(streamOver.e.usage)}`);
+  fs.rmSync(path.join(dir, 'at-cap.txt'));
+  fs.rmSync(path.join(dir, 'over-cap.txt'));
+
+  // Finding 3: /dev/stdin, /dev/fd/0 and /proc/self/fd/0 are standard input, under the three rules for -.
+  for (const alias of ['/dev/stdin', '/dev/fd/0', '/proc/self/fd/0']) {
+    const once = await both(`${alias} with -`, ['--text-file', '-', '--tags-file', alias], { opts: piped('x') });
+    assert(once.e.usage === '--text-file and --tags-file both read standard input (-), which is read once. Give one of them a file.', `${alias} and - are read once; got ${show(once.e)}`);
+    const twice = await both(`${alias} twice on one input`, ['--tags-file', alias, '--tags-file', '-'], { opts: piped('x') });
+    assert(twice.e.usage === '--tags-file reads standard input (-) twice, and it is read once.', `${alias} and - on one input; got ${show(twice.e)}`);
+    const tty = await both(`${alias} on a terminal`, ['--text-file', alias], { opts: onTerminal });
+    assert(tty.e.usage === `--text-file ${alias} reads standard input, not from a terminal. Send the text in:${NL}  tapestry graph echo-inputs --text-file ${alias} < <file>`, `${alias} on a terminal is refused; got ${show(tty.e)}`);
+    const body = await both(`${alias} with a file body`, ['--note-file', alias], { fileBody: true, declared: ['note'], opts: piped('x') });
+    assert(body.e.usage === `graph echo-inputs takes a file as its body, and standard input is kept for it, so --note-file can't read ${alias}. Give it a file: --note-file <path>.`, `${alias} with a file body is refused; got ${show(body.e)}`);
+    const alone = await both(`${alias} alone`, ['--text-file', alias], { opts: piped(`piped${NL}`) });
+    assert(alone.e.inputs && alone.e.inputs.text === 'piped', `${alias} alone reads standard input; got ${show(alone.e)}`);
+  }
+
+  // Finding 10: each value keeps the place its flag stood in.
+  for (const [args, keys] of [[['--text-file', 'a.txt', '--count', '3'], ['text', 'count']], [['--count', '3', '--text-file', 'a.txt'], ['count', 'text']]]) {
+    const { e, i } = await both('key order', args);
+    assert(same(Object.keys(e.inputs), keys) && same(Object.keys(i.inputs), keys), `${show(args)}: the inputs in the order typed, ${show(keys)}; outside ${show(Object.keys(e.inputs || {}))}, inside ${show(Object.keys(i.inputs || {}))}`);
+  }
+
+  // Finding 11: the two copies are one text, from the cap's comment to the end of resolveValues.
+  const copyOf = (file) => {
+    const src = fs.readFileSync(file, 'utf8');
+    const from = src.indexOf('/** The most one value may hold');
+    const fn = src.indexOf(`${NL}async function resolveValues(`);
+    const to = src.indexOf(`${NL}}${NL}`, fn);
+    assert(from >= 0 && fn > from && to > fn, `${path.relative(ROOT, file)} holds the cap's comment and resolveValues`);
+    return src.slice(from, to + 3);
+  };
+  const extText = copyOf(FLAGS);
+  const intText = copyOf(INTERNAL_CLI);
+  if (extText !== intText) {
+    const a = extText.split(NL);
+    const b = intText.split(NL);
+    const at = a.findIndex((l, n) => l !== b[n]);
+    assert(false, `the two copies of resolveValues differ, first at line ${at + 1} of the copy: outside ${show(a[at])}, inside ${show(b[at])}`);
+  }
+
   const { FILE_FORM } = require(COMMANDS);
   assert(FILE_FORM && FILE_FORM.suffix === '-file' && FILE_FORM.stdin === '-' && Object.isFrozen(FILE_FORM), `commands.js holds FILE_FORM, frozen: { suffix: '-file', stdin: '-' }; got ${show(FILE_FORM)}`);
   const extLine = require(path.join(CLI_DIR, 'src/operations.js')).FILE_FORM_LINE;
