@@ -153,3 +153,41 @@ Each mutation was made in the worktree; the new suite, `neo4j-query-public-reads
 | R18 | `strfry/wipe`'s description names an admin again | killed (LR20) |
 | R19 | `neo4j/query`'s description says the owner's side reads unplanned | **survived** (finding 3) |
 | R20 | `isOwnerSession` without its authenticated test | killed (LR19) |
+
+## Round 3
+
+**Diff:** `git diff 862d989c4..8d985228c` on the branch rebased onto `origin/staging` (`bf9905059`): `9de81be2f` the tests, `8d985228c` the code, ADR 0125 Amendment 2 item 2, the story and the test plan. The round 1 review is `aa20d0efd`, the round 2 section `c14f7f94f`.
+**Verdict:** APPROVED, with one nit.
+
+### Quality gates
+
+- [x] Round 2 finding 1, a customer's relay keys. `GET /api/get-customer-relay-keys` is `OWNER_ONLY_READ` (`src/middleware/routeAccess.js:233`) and is in the suite's literal list (`RELAY_KEYS`, `AMENDMENT_2`), so LR14 and LR15 hold it. An admin gets 403 from the central check before the handler runs. The handler's own check still admits an admin (`get-customer-relay-keys.js:26`); Amendment 2 item 2 says so and leaves it, which is the owner's call, and the central check covers every path Express routes to it, case and trailing slash included (`src/middleware/auth.js:350`). A direct-local caller passes the central check and then gets the handler's 401 for having no session, as the ADR says. The ADR's account of the customer page (`manage-customer.html:1700` to `1725`, `1187`, `1293`) matches the page. The Consequences sentence is now true.
+- [x] Round 2 finding 2, the history. Line 100 of the round 1 review in `aa20d0efd` reads as input checking only. `git log -p origin/staging..HEAD` (messages and diffs of all nine commits) and `git log -S` for the old words find no commit that holds the first wording.
+- [x] Round 2 finding 3. LR18 now tries `0`, `false` and `''` and still reads absent and null params as none. LR21 and LR22 read `POST /api/neo4j/query`'s own entry in `src/api/openapi.yaml`: the sentence that an admin's read is planned, the 400, the params type and the 403. Mutations S04 and S06 to S10 below are the round 2 survivors R11, R17 and R19 again, and each is killed now.
+- [x] Round 2 finding 4. Amendment 2 item 3 names the built bundle (`public/kg/assets/index-*.js`) as the one caller under `public/`, with the same queries as `ui/src/`.
+- [x] Other routes that hand customers' keys to an admin: none found. Every file under `src/api` that names `nsec`, `privkey` or a customer's relay keys was read. `GET /api/restore/sets` (`OWNER_READ`) answers the relay pubkey only (`list-restore-sets.js:113`); `POST /api/restore/customer` and `POST /api/backup-customers` are owner-only; `GET /api/get-customer` and `GET /api/get-customers` answer the customer records, which hold no keys; `/generated` and `GET /api/io/exports/:filename` serve folders no key is written to. The assistant routes sign with keys and answer none.
+- [x] Suites on the rebased branch (`8d985228c`, then `c14f7f94f`, which changes only the review): the new suite 22 passed; `neo4j-query-public-reads` 30 (1 live skipped); `openapi-document` 10; `admin-action-sweep` 9, `-access` 13, `-named` 6; `bullboard-admin-access` 9; `offload-guard` 15; `test/operations/listen-host-and-local-trust` 23, `firmware-install-refuses-without-local-trust` 15, `local-trust-agent-through-cli` 4. All passed.
+- [x] 10 fresh mutations of the round 3 code and its neighbours, one at a time, each put back with `git checkout`: 9 killed, 1 survived, and that one is equivalent. The worktree was left as found.
+- [x] No protected path, person's name or new task id in the branch's commits; each of the nine ends with the Co-Authored-By line.
+- [ ] The full gate was not run by the reviewer, and nothing ran against a live instance.
+
+### Findings
+
+1. **nit.** `test/fixtures/legacy-routes-owner-only/route-table-before.json` was taken from the old base, with 476 keys. `origin/staging` now has 478: the operations catalog added `GET /api/tapestry/export/file` (`owner`, read) and `POST /api/tapestry/import/file` (`owner-only`, action). The branch leaves both as staging has them, so LR11 passes, but it does not hold them: a change to either on this branch would go unseen. Suggested fix: retake the snapshot from `origin/staging` at `bf9905059`, so the fixture equals the base the branch now sits on.
+
+### Mutations
+
+Each mutation was made in the worktree; the new suite, `neo4j-query-public-reads`, `openapi-document`, the three sweeps and `listen-host-and-local-trust` were run in that order, stopping at the first suite that failed, and the file was put back with `git checkout`.
+
+| # | Mutation | Result |
+|---|---|---|
+| S01 | `GET /api/get-customer-relay-keys` back to `OWNER_READ` | killed (new suite LR14, LR15) |
+| S02 | the relay keys owner-only, but kind `action` | killed (LR14) |
+| S03 | the relay keys made public | killed (LR14, LR15) |
+| S04 | params read with `\|\| {}` again | killed (LR18) |
+| S05 | only absent params read as none, so null reaches the check | survived (equivalent: null passes the object check, and the driver reads null params as none, `neo4j-driver-core/lib/internal/util.js:100`) |
+| S06 | `neo4j/query`'s 400 no longer names params | killed (LR21) |
+| S07 | its description no longer says an admin's read is planned | killed (LR21) |
+| S08 | its params documented as a string | killed (LR22) |
+| S09 | its 403 names the owner or an admin | killed (LR22) |
+| S10 | its summary says the owner or an admin reads unplanned | killed (LR21) |
