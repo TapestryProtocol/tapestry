@@ -591,7 +591,9 @@ test('PL3 [AC8; Decision 9]: with two references, the first whose community supe
   assert(r.body && r.body.supersetUuid === ANCHOR, `the reference with an anchor is used; got ${r.status} ${show(r.body)}`);
   assert(anchorChoices(r) === 1, `one read chose among the two references; ran ${anchorChoices(r)}`);
   const [n] = results(addB(pullState({ anchor: false }), at('dog'), other), [PULL_CALL('dog')]);
-  assert(n.status === 400 && String(n.body.error).includes(`39999:${'bb'.repeat(32)}:dog-superset`), `400 naming the first reference's anchor; got ${n.status} ${show(n.body)}`);
+  // With no anchor in the graph, the anchor step (story graph-operations-first-slice #98, ADR 0098) asks the relay for
+  // the first reference's; the relay route holds nothing, so it refuses anchor-not-found, naming that anchor.
+  assert(n.status === 409 && n.body.code === 'anchor-not-found' && n.body.supersetUuid === `39999:${'bb'.repeat(32)}:dog-superset` && String(n.body.error).includes(`39999:${'bb'.repeat(32)}:dog-superset`), `409 anchor-not-found naming the first reference's anchor; got ${n.status} ${show(n.body)}`);
 });
 
 test('PL4 [AC8, AC10; Decision 9]: with no list, a concept outside the kernel has no reference, and nothing is fetched', () => {

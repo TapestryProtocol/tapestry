@@ -505,7 +505,9 @@ test('SW22 [AC12]: the class-thread pull of a curator\'s thread holding Ring: ea
     fw.rels.push({ eid: fw.nextEid++, type: 'HAS_TAG', from: h.eid, to: b.eid, props: {} });
     H.addList(fw, { ta, at: '2026-12-01T00:00:00Z', nodes: [mine] });
     const overGraph = (q) => /installed AS installed|AS address, e\.pubkey AS author|WHERE h\.uuid IN \$uuids|t\.value1 = 'pointer'/.test(q);
-    const runCypher = async (q, p) => (overGraph(q) ? E.run(fw, q, p || {}, { write: false }).rows : [{ uuid: top }]);
+    // The anchor read is answered as a labelled Superset, so the pull's anchor step (story graph-operations-first-slice
+    // #98, ADR 0098 Decision 2) finds it there and writes nothing: this test is the walk's, not the anchor's.
+    const runCypher = async (q, p) => (overGraph(q) ? E.run(fw, q, p || {}, { write: false }).rows : [{ uuid: top, labels: ['Superset'] }]);
     stub('src/lib/neo4j-driver', { runCypher, writeCypher: async (q, p) => { if (/MERGE/.test(q)) merged.push([/IS_A_SUPERSET_OF/.test(q) ? 'set' : 'element', p.p, p.c]); return []; } });
     stub('src/api/neo4j/eventSync', { buildImportCypher: () => '', executeCypher: async () => [] });
     const { handlePullCommunityClassThread } = require(ROOT + '/src/api/concept/pullClassThread.js');
@@ -516,6 +518,7 @@ test('SW22 [AC12]: the class-thread pull of a curator\'s thread holding Ring: ea
   `);
   assert(out.answer && out.answer.success === true && out.answer.truncated === false, `the pull answers, truncated false; got ${show(out.answer)}`);
   assert(out.answer.fetched === 2, `each of the two sets is fetched once; got ${show(out.answer)}`);
+  assert(out.answer.anchor && out.answer.anchor.source === 'graph', `the anchor was found in the graph; got ${show(out.answer.anchor)}`);
   const has = (p, c) => out.merged.some(([t, a, b]) => t === 'set' && a === p && b === c);
   assert(has(out.top, out.ring[0]) && has(out.ring[0], out.ring[1]), `the links that reach each set first are merged; got ${show(out.merged)}`);
 });

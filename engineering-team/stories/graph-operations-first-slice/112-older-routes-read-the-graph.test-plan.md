@@ -158,7 +158,7 @@ Each call is `POST /api/concept/:handle/pull-community-class-thread` with `param
 
 - **PL1** `handle: 'dog'`: `success: true`, `supersetUuid === ANCHOR`, `fetched === 0`. Every URL in `fetched` that contains `/api/relay/external` carries `relays=wss%3A%2F%2Fdcosl.brainstorm.world`, and there is at least one.
 - **PL2** `handle: '39998:<TA>:dog'`, the address: the same answer as PL1.
-- **PL3** Two references. Add `addB(state, '39998:<TA>:dog', '39998:<bb × 32>:dog')`, which sorts before `REF` and has no anchor: `supersetUuid === ANCHOR` still. Without the node at `ANCHOR`: 400, and the error names `39999:<bb × 32>:dog-superset`.
+- **PL3** Two references. Add `addB(state, '39998:<TA>:dog', '39998:<bb × 32>:dog')`, which sorts before `REF` and has no anchor: `supersetUuid === ANCHOR` still. Without the node at `ANCHOR`: 400, and the error names `39999:<bb × 32>:dog-superset`. Since story 98's anchor step merged, the pull asks the relay for that anchor first and, the relay holding nothing, answers 409 `anchor-not-found` with `supersetUuid` and the error naming it.
 - **PL4** KERNEL with a header at `39998:<TA>:dog` carrying `addB` of `REF`, and the anchor: 400, the error beginning `no communityReference for handle "dog"` and containing `installed firmware`. No URL is fetched.
 - **PL5** `noAssistant` over PL1's state: 400 with the same beginning. `handle: 'set'` over LISTED, a concept with no reference: 400 with the same beginning.
 - **PL6** A reference that is not a header address: `addB(state, '39998:<TA>:dog', '30023:<CUR>:dog')` alone: 400 with the same beginning.
