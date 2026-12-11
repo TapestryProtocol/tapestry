@@ -278,15 +278,19 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 - **MG12.** `apply` given the full plan over FW (`'listed'`) throws nothing and calls no operation. Its report is `{ version: '1.0.0', list: LIST, change: null, ... }`, and `describe` gives `The installed-firmware list (<LIST>) for firmware 1.0.0 was already there; nothing was changed.`
 - **MG13.** With `callOperation` stood in for, answering one function in `after`: that function runs once, before `apply` answers.
 - **MG14 (review round 2, R2-1).** Over MG9's graph, three runs in one backups folder. The first fails after its backup. Then the graph gains a node, and the second run also fails after a backup of its own. Before taking it, the second run deletes the first one's, so the store still holds one backup. Then the owner's node at LIST goes, and the third run is done: it takes a fresh backup and deletes the second's. Its answer and its run record name only that fresh backup. Both failed runs' records say their backup was deleted, and by which run.
-- **MG15.** `failedAttemptBackup('installed-firmware-list')` over run records and backups written by hand:
-  - the last finished attempt failed and its backup is whole: `{ runId, backup }`;
-  - an earlier attempt failed and the last was done: null;
-  - the failed attempt belongs to another migration: null;
-  - its backup is gone: null;
-  - its backup's note isn't this migration's: null;
-  - a run still going, with no outcome, comes after the failed one: the failed one's.
-  - the failed run's record says its backup was deleted, and a backup of that id is back: null.
+- **MG15.** `failedAttemptBackups('installed-firmware-list')` over run records and backups written by hand. It answers `{ keep, remove }`: the backup kept for an attempt that may have written, and those the next attempt deletes. The chain is the attempts finished since the last done one.
+  - the last attempt failed with `wroteNothing`, its backup whole: it is removed;
+  - the last attempt failed without `wroteNothing`: its backup is kept;
+  - an earlier attempt failed and the last was done: nothing;
+  - the failed attempt belongs to another migration, its backup is gone, or its note isn't this migration's: nothing;
+  - a run still going, with no outcome, comes after a failed one: the failed one's is removed;
+  - the failed run's record says its backup was deleted, and a backup of that id is back: nothing;
+  - three failures, the first and third without `wroteNothing`, the second with it: the first is kept, the second and third removed;
+  - the first failure wrote nothing and its backup went, the second may have written: the second's is kept;
+  - an `interrupted` attempt, then a failed one: the interrupted one's is kept, the failed one's removed;
+  - the first attempt that may have written has lost its backup: the next such attempt's is kept, a later one's removed;
   - of the migrations, only installed-firmware-list has `oneFailedBackup`.
+- **MG16 (the commit case).** A preload makes seed-firmware's rules check throw, which happens after its transaction has committed. Four attempts run in one backups folder, with the committed list taken out of the graph between them, so each has something to write. The first three fail after the commit. After the second, the store holds the first attempt's backup and the second's. After the third, it holds the first's and the third's. Then the fourth attempt runs without the preload and is done; the store holds the first attempt's backup and the fourth's own. No failed record says `wroteNothing`.
 - **MG11 (`migrate.test.js`).** `lifecycle status` over FW-NOLIST lists three migrations; the third is `{ name: 'installed-firmware-list', applied: false, requires: ['tapestry-keys'] }` with its other keys. Over FW it is applied.
 
 ## Seed-firmware: SF and SL cases, in `seed-firmware.test.js`

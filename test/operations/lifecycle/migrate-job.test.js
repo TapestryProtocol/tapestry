@@ -430,7 +430,7 @@ test('MG14 [AC8; review round 2, R2-1; Decision 8]: a failed attempt, a changed 
   assert(lockFree(c), 'the lifecycle lock is released');
 });
 
-test('MG15 [AC8; review round 2, R2-1]: the backup an attempt deletes first is the one the last finished attempt of this migration took, when that attempt failed and the backup is still there; no other', async () => {
+test('MG15 [AC8; review round 2, R2-1, and the commit case]: which backups an attempt deletes before its own: those of the failed attempts since the last done one, but never the first one still there from an attempt that may have written', async () => {
   const out = H.inChild((ctx) => (async () => {
     const fs = require('fs');
     const path = require('path');
@@ -441,39 +441,130 @@ test('MG15 [AC8; review round 2, R2-1]: the backup an attempt deletes first is t
     const runFile = (runId, fields) => write(path.join(dir, '.runs', `${runId}.json`), { runId, op: 'migrate', ...fields });
     const LIST = 'installed-firmware-list';
     const NOTE = `Before lifecycle migrate ${LIST}`;
-    const ask = () => (typeof M.failedAttemptBackup === 'function' ? M.failedAttemptBackup(LIST) : { missing: true });
+    const A = '20261201T000001Z-aaaaaaaa';
+    const B = '20261202T000001Z-bbbbbbbb';
+    const C = '20261203T000001Z-cccccccc';
+    const at = (d) => `2026-12-0${d}T00:00:02Z`;
+    const ask = () => (typeof M.failedAttemptBackups === 'function' ? M.failedAttemptBackups(LIST) : { missing: true });
     const answers = {};
     const reset = () => fs.rmSync(dir, { recursive: true, force: true });
-    // 1. The last finished attempt failed, its backup whole: that one.
-    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
-    answers.failed = ask();
-    // 2. An earlier attempt failed, the last one was done (K1, K4): none.
-    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); backup('20261202T000001Z-bbbbbbbb', NOTE);
-    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
-    runFile('r2', { migration: LIST, outcome: 'done', finishedAt: '2026-12-02T00:00:02Z', backup: '20261202T000001Z-bbbbbbbb', result: { backup: '20261202T000001Z-bbbbbbbb' } });
+    // 1. The last attempt failed having written nothing, its backup whole: that one goes.
+    reset(); backup(A, NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
+    answers.nothing = ask();
+    // 2. The last attempt failed and may have written (it failed after seed-firmware's commit): its backup stays.
+    reset(); backup(A, NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A });
+    answers.mayHave = ask();
+    // 3. An earlier attempt failed, the last one was done (K1, K4): none.
+    reset(); backup(A, NOTE); backup(B, NOTE);
+    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
+    runFile('r2', { migration: LIST, outcome: 'done', finishedAt: at(2), backup: B, result: { backup: B } });
     answers.done = ask();
-    // 3. Another migration's failed attempt (K3): none.
-    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: 'tapestry-keys', outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    // 4. Another migration's failed attempt (K3): none.
+    reset(); backup(A, NOTE); runFile('r1', { migration: 'tapestry-keys', outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
     answers.other = ask();
-    // 4. The failed attempt's backup is gone (K2): none.
-    reset(); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    // 5. The failed attempt's backup is gone (K2): none.
+    reset(); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
     answers.gone = ask();
-    // 5. Its backup's note isn't this migration's: none.
-    reset(); backup('20261201T000001Z-aaaaaaaa', 'Before something else'); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    // 6. Its backup's note isn't this migration's: none.
+    reset(); backup(A, 'Before something else'); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
     answers.note = ask();
-    // 6. A run still going, with no outcome, after the failed one: the failed one's.
-    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
-    runFile('r2', { migration: LIST, startedAt: '2026-12-03T00:00:00Z' });
+    // 7. A run still going, with no outcome, after the failed one: the failed one's goes.
+    reset(); backup(A, NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true });
+    runFile('r2', { migration: LIST, startedAt: at(3) });
     answers.going = ask();
-    // 7. Its backup was deleted once already, and a backup of that id is back (an upload): none.
-    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa', backupDeleted: { by: 'r2', at: '2026-12-02T00:00:00Z' } });
+    // 8. Its backup was deleted once already, and a backup of that id is back (an upload): none.
+    reset(); backup(A, NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true, backupDeleted: { by: 'r2', at: at(2) } });
     answers.deleted = ask();
+    // 9. Three failures: the first may have written, the second wrote nothing, the third may have written. The first's
+    // stays; the two after it go.
+    reset(); backup(A, NOTE); backup(B, NOTE); backup(C, NOTE);
+    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A });
+    runFile('r2', { migration: LIST, outcome: 'failed', finishedAt: at(2), backup: B, wroteNothing: true });
+    runFile('r3', { migration: LIST, outcome: 'failed', finishedAt: at(3), backup: C });
+    answers.chain = ask();
+    // 10. The first attempt wrote nothing and its backup went; the second may have written: its backup stays.
+    reset(); backup(B, NOTE);
+    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A, wroteNothing: true, backupDeleted: { by: 'r2', at: at(2) } });
+    runFile('r2', { migration: LIST, outcome: 'failed', finishedAt: at(2), backup: B });
+    answers.later = ask();
+    // 11. An interrupted attempt (its process gone mid-run) may have written: its backup stays; a failed one after it goes.
+    reset(); backup(A, NOTE); backup(B, NOTE);
+    runFile('r1', { migration: LIST, outcome: 'interrupted', finishedAt: at(1), backup: A });
+    runFile('r2', { migration: LIST, outcome: 'failed', finishedAt: at(2), backup: B });
+    answers.interrupted = ask();
+    // 12. The first attempt that may have written has lost its backup: the next one that may have written keeps its.
+    reset(); backup(B, NOTE); backup(C, NOTE);
+    runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: at(1), backup: A });
+    runFile('r2', { migration: LIST, outcome: 'failed', finishedAt: at(2), backup: B });
+    runFile('r3', { migration: LIST, outcome: 'failed', finishedAt: at(3), backup: C });
+    answers.firstGone = ask();
     // Which migrations delete a failed attempt's backup: the list's alone.
     answers.which = M.names().filter((n) => M.byName(n).oneFailedBackup === true);
     return answers;
   })(), { state: H.empty() });
-  const want = { failed: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, done: null, other: null, gone: null, note: null, going: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, deleted: null, which: ['installed-firmware-list'] };
-  assert(JSON.stringify(out) === JSON.stringify(want), `failedAttemptBackup: want ${show(want)}; got ${show(out)}`);
+  const none = { keep: null, remove: [] };
+  const want = {
+    nothing: { keep: null, remove: [{ runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }] },
+    mayHave: { keep: '20261201T000001Z-aaaaaaaa', remove: [] },
+    done: none, other: none, gone: none, note: none,
+    going: { keep: null, remove: [{ runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }] },
+    deleted: none,
+    chain: { keep: '20261201T000001Z-aaaaaaaa', remove: [{ runId: 'r2', backup: '20261202T000001Z-bbbbbbbb' }, { runId: 'r3', backup: '20261203T000001Z-cccccccc' }] },
+    later: { keep: '20261202T000001Z-bbbbbbbb', remove: [] },
+    interrupted: { keep: '20261201T000001Z-aaaaaaaa', remove: [{ runId: 'r2', backup: '20261202T000001Z-bbbbbbbb' }] },
+    firstGone: { keep: '20261202T000001Z-bbbbbbbb', remove: [{ runId: 'r3', backup: '20261203T000001Z-cccccccc' }] },
+    which: ['installed-firmware-list'],
+  };
+  assert(JSON.stringify(out) === JSON.stringify(want), `failedAttemptBackups: want ${show(want)}; got ${show(out)}`);
+});
+
+test('MG16 [AC8; the commit case]: attempts that fail after seed-firmware\'s transaction committed keep the first attempt\'s backup; each later attempt deletes the one before it, so at most two are kept, and one that is done keeps the first', async () => {
+  const k = await rekeyed(JSON.parse(JSON.stringify(await SF.todayState())), 'mg16-keys-');
+  const backups = path.join(fs.mkdtempSync(path.join(S.base(), 'mg16-store-')), 'backups');
+  const env = { ...k.env, TAPESTRY_BACKUPS_DIR: backups };
+  // seed-firmware's rules check, which runs once its transaction has committed, throws.
+  const pre = path.join(fs.mkdtempSync(path.join(S.base(), 'mg16-pre-')), 'rules-check-throws.js');
+  fs.writeFileSync(pre, [
+    "'use strict';",
+    `const S = require(require('path').join(${show(ROOT)}, 'src/operations/catalog/lifecycle/_seed.js'));`,
+    "S.rulesCheck = async () => { throw new Error('the rules check broke after the write'); };",
+  ].join('\n'));
+  const run = (state, id, broken) => H.opsRun({ state, env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: `${id}-`, requests: [migrate(id)], ...(broken ? { preload: [pre] } : {}) });
+  // The list the failed attempt committed goes again, so the next attempt has something to write and takes a backup.
+  const listGone = (st) => {
+    const out = JSON.parse(JSON.stringify(st));
+    const at = out.nodes.find((x) => x.props && x.props.uuid === k.swap(SF.installedGraphAddress()) && !x.labels.includes('NostrEventTag'));
+    assert(at, 'the failed attempt committed the list');
+    const tags = new Set(out.rels.filter((r) => r.from === at.eid).map((r) => r.to));
+    out.nodes = out.nodes.filter((x) => x !== at && !tags.has(x.eid));
+    out.rels = out.rels.filter((r) => r.from !== at.eid && r.to !== at.eid && !tags.has(r.from) && !tags.has(r.to));
+    return out;
+  };
+
+  const a = run(k.state, 'mg16-1', true);
+  assert(a.req('mg16-1').status >= 400 && dumps(a) === 1, `the first attempt fails after its commit; got ${a.req('mg16-1').status} ${show(a.req('mg16-1').body).slice(0, 300)}, ${dumps(a)} dump(s)`);
+  const first = backupIds(backups);
+  assert(first.length === 1, `its backup is kept; got ${show(first)}`);
+
+  const b = run(listGone(a.state()), 'mg16-2', true);
+  assert(b.req('mg16-2').status >= 400 && dumps(b) === 1, `the second attempt fails after its commit too; got ${b.req('mg16-2').status}, ${dumps(b)} dump(s)`);
+  const second = backupIds(backups);
+  assert(second.length === 2 && second.includes(first[0]), `the first attempt's backup survives, beside the second's; got ${show(second)}`);
+
+  const c = run(listGone(b.state()), 'mg16-3', true);
+  assert(c.req('mg16-3').status >= 400 && dumps(c) === 1, `the third attempt fails after its commit; got ${c.req('mg16-3').status}`);
+  const third = backupIds(backups);
+  const secondOwn = second.find((x) => x !== first[0]);
+  assert(third.length === 2 && third.includes(first[0]) && !third.includes(secondOwn), `the first's and the third's are kept, the second's pruned; got ${show(third)} after ${show(second)}`);
+
+  const d = run(listGone(c.state()), 'mg16-4', false);
+  const r = d.req('mg16-4');
+  assert(r.status === 200 && r.body.data.state === 'done', `the fourth attempt is done; got ${r.status} ${show(r.body).slice(0, 300)}`);
+  const fourth = backupIds(backups);
+  assert(fourth.length === 2 && fourth.includes(first[0]) && fourth.includes(r.body.data.backup) && r.body.data.backup !== first[0], `the first attempt's backup and the done run's own are kept; got ${show(fourth)}, the answer ${show(r.body.data.backup)}`);
+  const recs = migrateRuns(backups).filter((x) => x.outcome === 'failed');
+  assert(recs.length === 3 && recs.every((x) => !x.wroteNothing), `no failed record says it wrote nothing; got ${show(recs.map((x) => x.wroteNothing))}`);
+  assert(lockFree(d), 'the lifecycle lock is released');
 });
 
 module.exports = { run: () => S.run() };
