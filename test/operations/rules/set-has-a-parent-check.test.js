@@ -62,7 +62,8 @@ function mainRun() {
     get('pet', { scope: key('pet'), rules: NAME }),
     get('strays', { scope: key('Strays'), rules: NAME }),
   ]);
-  main = { g, file, before, after: S.readState(file), key, r };
+  // The harness adds the installed-firmware list before a run (story graph-operations-first-slice #110): it isn't the run's.
+  main = { g, file, before, after: require('../../helpers/membershipGraph').withoutList(S.readState(file)), key, r };
   return main;
 }
 

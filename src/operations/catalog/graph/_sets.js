@@ -27,13 +27,13 @@
  *   isAbove(up, key), chain(up, from, to)          whether a walk reached `key`, and the path up from `from` to `to`
  *   childrenOf(read, key)                          R4: a node's direct sets
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
- *   firmwareLinks()                                the links firmware's definition makes, and the supersets its prune
- *                                                  covers, worked out once per process (Decision 6)
- *   firmwareSetOf(uuid)                            the firmware set file that defines the set at an address, or null
- *   isFirmwareLink(read, parentNode, setNode)      the part of that definition that makes a link, or null
+ *   firmwareSetOf(uuid)                            the installed-firmware list's address, when firmware made the set
+ *   isFirmwareLink(read, parentNode, setNode)      { part, what } when firmware made the link, or null; reads nothing
  *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6)
  *   firmwareLoops(read, { parent, set, before })   the supersets the prune covers that are below themselves (ADR 0102
  *                                                  Decision 6)
+ *   (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 3: the four firmware
+ *   lookups answer from the installed-firmware reader, src/lib/installedFirmware.js)
  *   peerClaim(read, parentNode, setNode)           a peer's letter that claims the link, or null (Decision 7)
  *   ownLetters(read, parentNode, setNode)          the instance's own letters that still name the parent (Decision 7)
  *   describe(node)                                 "<name>" (<tapestryKey>), for messages
@@ -296,124 +296,13 @@ async function lockNodes(tx, keys) {
   for (const value of [true, null]) await tx.run(LOCK_STATEMENT, { rows: keys.map((key) => ({ key, props: { [LOCK_PROPERTY]: value } })) });
 }
 
-// ── firmware's links and firmware's prune (Decision 6) ──
-/**
- * src/firmware/install.js:123's categoryToSlug, copied (it is private there): a manifest category, a plural, to the
- * slug of the firmware concept its existing-sets go under. Two overrides for irregular plurals, then a final s
- * stripped. If install's changes, this must follow.
- */
-function categoryToSlug(category) {
-  const overrides = { properties: 'property', sets: 'set' };
-  if (overrides[category]) return overrides[category];
-  return category.replace(/s$/, '');
-}
+// ── firmware's links and firmware's prune (Decision 6; ADR graph-operations-first-slice/0110 Decision 3) ──
+const reader = () => require('../../../lib/installedFirmware');
 
-/** The key of a concept manifest's class-thread links, as install.js reads it (its relTypes). */
-const MANIFEST_LINKS = 'IS_A_SUPERSET_OF';
-
-let firmwareCache = null;
-/**
- * The class-thread links the active firmware's definition makes, read from its files once per process, with <TA> this
- * instance's assistant (Decision 6's table). Each end is a descriptor: `node:<uuid>` for a node whose address the
- * definition gives, or `superset-of:<header uuid>` for a concept's superset, matched through its header, so a
- * superset's own address is never assumed.
- *   (a) each concepts/<c>/sets/<f>.json: superset-of:39998:<TA>:<c> → node:39999:<TA>:<word.slug, or f>
- *   (b) manifest.json's sets.<category>['existing-sets'][].concept: superset-of:39998:<TA>:<categoryToSlug(category)>
- *       → superset-of:39998:<TA>:<concept>
- *   (c) each concepts/<c>/manifest.json's IS_A_SUPERSET_OF [{ nodeFrom, nodeTo }]: node:39999:<TA>:<slug of nodeFrom>
- *       → node:39999:<TA>:<slug of nodeTo>; a name is the set file of that name in <c>'s sets/, else the first such
- *       file in any firmware concept, and an edge with a name that resolves to no set file is left out (Amendment 3,
- *       item 3: an element file's address isn't its word.slug)
- *   (d) each communityReference.headerATag 39998:<pk>:<d>: superset-of:39998:<TA>:<c> → node:39999:<pk>:<d>-superset,
- *       but none when <pk> is <TA>: install skips a reference the instance curates itself (community-reference ADR 0035
- *       Decision 3, Amendment 1 item 8)
- * → { pairs: Map('<parent> <set>' → { part, what }), pruned: Set of the superset-of descriptors of the concepts whose
- *   folder has a manifest.json, the ones install's prune pass covers }. Nothing, with no assistant key.
- */
-function firmwareLinks() {
-  if (firmwareCache) return firmwareCache;
-  const { getOwnerAssistantPubkey } = require('../../../utils/assistantKeys');
-  const ta = getOwnerAssistantPubkey();
-  if (!ta) return { pairs: new Map(), pruned: new Set(), sets: new Map() };
-  const fs = require('fs');
-  const path = require('path');
-  const firmware = require('../../../api/normalize/firmware');
-  const root = firmware.firmwareDir();
-  const manifest = firmware.getManifest();
-  const readJson = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; } };
-  const jsonFiles = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : []);
-  const supersetOfConcept = (slug) => `superset-of:39998:${ta}:${slug}`;
-  const pairs = new Map();
-  const pruned = new Set();
-  const sets = new Map();
-  const add = (parent, set, made) => { const k = `${parent} ${set}`; if (!pairs.has(k)) pairs.set(k, made); };
-
-  const concepts = (manifest.concepts || []).filter((c) => isObject(c) && typeof c.slug === 'string' && typeof c.dir === 'string');
-  // Each concept's set files, by name: their word.slug, else the name (install's d-tag for a set file, and so its
-  // address's last part).
-  const setFiles = new Map();
-  for (const c of concepts) {
-    const dir = path.join(root, c.dir);
-    const own = new Map();
-    for (const f of jsonFiles(path.join(dir, 'sets'))) {
-      const name = f.slice(0, -'.json'.length);
-      const data = readJson(path.join(dir, 'sets', f));
-      own.set(name, isObject(data) && isObject(data.word) && typeof data.word.slug === 'string' && data.word.slug ? data.word.slug : name);
-    }
-    setFiles.set(c.slug, own);
-    if (fs.existsSync(path.join(dir, 'manifest.json'))) pruned.add(supersetOfConcept(c.slug));
-  }
-  const relative = (c, ...parts) => path.posix.normalize(path.posix.join(String(c.dir).replace(/\\/g, '/'), ...parts));
-
-  // (a) each set file
-  for (const c of concepts) {
-    for (const [name, slug] of setFiles.get(c.slug)) {
-      sets.set(`39999:${ta}:${slug}`, relative(c, 'sets', `${name}.json`));
-      add(supersetOfConcept(c.slug), `node:39999:${ta}:${slug}`, { part: 'a', what: `the set file ${relative(c, 'sets', `${name}.json`)}, which puts that set under the superset of ${c.slug}` });
-    }
-  }
-  // (b) existing-sets
-  for (const [category, data] of Object.entries(isObject(manifest.sets) ? manifest.sets : {})) {
-    const parentSlug = categoryToSlug(category);
-    const listed = isObject(data) && Array.isArray(data['existing-sets']) ? data['existing-sets'] : [];
-    for (const e of listed) {
-      if (!isObject(e) || typeof e.concept !== 'string') continue;
-      add(supersetOfConcept(parentSlug), supersetOfConcept(e.concept), { part: 'b', what: `the firmware manifest's existing-sets for ${category}, which put the superset of ${e.concept} under the superset of ${parentSlug}` });
-    }
-  }
-  // (c) concept manifests, set files only (Amendment 3, item 3): their IS_A_SUPERSET_OF links sets, and an element
-  // file's address isn't its word.slug
-  const resolve = (c, name) => {
-    for (const owner of [c, ...concepts]) if (setFiles.get(owner.slug).has(name)) return setFiles.get(owner.slug).get(name);
-    return null;
-  };
-  for (const c of concepts) {
-    const m = readJson(path.join(root, c.dir, 'manifest.json'));
-    const edges = isObject(m) && Array.isArray(m[MANIFEST_LINKS]) ? m[MANIFEST_LINKS] : [];
-    for (const edge of edges) {
-      if (!isObject(edge) || typeof edge.nodeFrom !== 'string' || typeof edge.nodeTo !== 'string') continue;
-      const from = resolve(c, edge.nodeFrom);
-      const to = resolve(c, edge.nodeTo);
-      if (!from || !to) continue;
-      add(`node:39999:${ta}:${from}`, `node:39999:${ta}:${to}`, { part: 'c', what: `the concept manifest ${relative(c, 'manifest.json')}, whose ${MANIFEST_LINKS} lists ${edge.nodeFrom} → ${edge.nodeTo}` });
-    }
-  }
-  // (d) community references, parsed as install.js parses them (39998:<curatorPk>:<dTag>)
-  for (const c of concepts) {
-    const tag = isObject(c.communityReference) ? c.communityReference.headerATag : null;
-    const parts = typeof tag === 'string' ? tag.split(':') : [];
-    if (parts.length < 3 || parts[0] !== '39998') continue;
-    if (parts[1] === ta) continue;
-    const address = `39999:${parts[1]}:${parts.slice(2).join(':')}-superset`;
-    add(supersetOfConcept(c.slug), `node:${address}`, { part: 'd', what: `the community reference of ${c.slug}, ${tag}, which puts its curator's superset, ${address}, under the superset of ${c.slug}` });
-  }
-  firmwareCache = Object.freeze({ pairs, pruned, sets });
-  return firmwareCache;
-}
-
-/** The firmware set file that defines the set at this address, or null (story graph-operations-first-slice #17, ADR 0017 Decision 12). */
+/** The installed-firmware list's address when firmware made the set at this address, or null. */
 function firmwareSetOf(uuid) {
-  return (typeof uuid === 'string' && firmwareLinks().sets.get(uuid)) || null;
+  const R = reader();
+  return typeof uuid === 'string' && uuid && R.isFirmwareNode(uuid) ? R.listAddress() : null;
 }
 
 /** A node's descriptors (Decision 6): node:<uuid>, and for a superset superset-of:<uuid> of each header that points to it. */
@@ -423,32 +312,34 @@ async function descriptorsOf(read, node) {
   return out;
 }
 
-/** The part of firmware's definition that makes the link from parentNode to setNode, { part, what }, or null. */
-async function isFirmwareLink(read, parentNode, setNode) {
-  const { pairs } = firmwareLinks();
-  if (!pairs.size) return null;
-  const fromParent = await descriptorsOf(read, parentNode);
-  const fromSet = await descriptorsOf(read, setNode);
-  for (const p of fromParent) {
-    for (const s of fromSet) {
-      const made = pairs.get(`${p} ${s}`);
-      if (made) return made;
-    }
-  }
-  return null;
+/**
+ * Whether firmware made the link from parentNode to setNode, as the reader says → { part, what }, or null. part 'list'
+ * when the installed-firmware list names it (in graph.relationships or keptRelationships); 'unlisted' while firmware's
+ * own can't be told apart, what then saying why. Reads nothing; `read` is kept for its callers.
+ */
+async function isFirmwareLink(read, parentNode, setNode) { // eslint-disable-line no-unused-vars
+  const R = reader();
+  const from = parentNode && parentNode.uuid;
+  const to = setNode && setNode.uuid;
+  if (!from || !to || !R.madeRelationship(R.rel().PROP, from, to)) return null;
+  const u = R.unlisted();
+  if (u) return { part: 'unlisted', what: u.message };
+  const { version } = R.installed();
+  return { part: 'list', what: `the installed-firmware list (${R.listAddress()}), which names this link among those firmware ${version || 'of no recorded version'} made` };
 }
 
 /**
  * The links install's prune pass (src/firmware/install.js:807–833) would take out, among those a link from `parent` to
  * `set` could affect → [{ parent, set, isNew }], by tapestryKey, isNew when it is that link itself. The supersets are
- * `parent` and those above it whose concept's folder has a manifest.json; for each, F, a link F → Y to a direct child
- * is prunable when F is above Y through another parent. Unlike install it walks with no depth limit, on the safe side.
+ * `parent` and those above it that are a firmware concept's, as the reader says (ADR 0110 Decision 3); for each, F, a
+ * link F → Y to a direct child is prunable when F is above Y through another parent. With no firmware it reads nothing. Unlike install it walks with no depth limit, on the safe side.
  * Given `before`, what it found before the link was made, it answers only the links that weren't among them, so a
  * redundancy already in the graph never blocks an unrelated link.
  */
 async function firmwarePrunes(read, { parent, set, before = null }) {
-  const { pruned } = firmwareLinks();
-  if (!pruned.size) return [];
+  const R = reader();
+  if (R.firmwareState() === 'none') return [];
+  const firmwareSuperset = (d) => d.startsWith('superset-of:') && R.isFirmwareConcept(d.slice('superset-of:'.length));
   const nodes = new Map();
   const self = await nodeOf(read, parent);
   if (self) nodes.set(parent, self);
@@ -457,7 +348,7 @@ async function firmwarePrunes(read, { parent, set, before = null }) {
   for (const key of new Set([parent, ...up.keys()])) {
     const n = nodes.get(key);
     if (!n || kindOf(n) !== 'superset') continue;
-    if ((await descriptorsOf(read, n)).some((d) => pruned.has(d))) covered.push(key);
+    if ((await descriptorsOf(read, n)).some(firmwareSuperset)) covered.push(key);
   }
   const out = [];
   for (const top of covered) {
@@ -470,16 +361,18 @@ async function firmwarePrunes(read, { parent, set, before = null }) {
 }
 
 /**
- * The supersets at or above `parent` whose firmware concept's folder has a manifest.json and that are below themselves
- * in the class thread → [{ superset, node }], by tapestryKey (ADR graph-operations-first-slice/0102 Decision 6). Read
+ * The supersets at or above `parent` that are a firmware concept's, as the reader says (the ones firmwarePrunes covers,
+ * ADR 0110 Decision 3), and that are below themselves in the class thread → [{ superset, node }], by tapestryKey (ADR
+ * graph-operations-first-slice/0102 Decision 6). With no firmware it reads nothing. Read
  * after a link from `parent` to `set`, one the link put below itself is `set`, or has `set` above it. A reinstall's
  * prune takes out each direct link from such a superset to a set that is also below it through another set, and every
  * set on the loop is. Given `before`, what it found before the link was made, it answers only the supersets that
  * weren't among them, so a loop already in the graph never blocks an unrelated link.
  */
 async function firmwareLoops(read, { parent, set, before = null }) {
-  const { pruned } = firmwareLinks();
-  if (!pruned.size) return [];
+  const R = reader();
+  if (R.firmwareState() === 'none') return [];
+  const firmwareSuperset = (d) => d.startsWith('superset-of:') && R.isFirmwareConcept(d.slice('superset-of:'.length));
   const nodes = new Map();
   const self = await nodeOf(read, parent);
   if (self) nodes.set(parent, self);
@@ -488,7 +381,7 @@ async function firmwareLoops(read, { parent, set, before = null }) {
   for (const key of [...new Set([parent, ...up.keys()])].sort()) {
     const n = nodes.get(key);
     if (!n || kindOf(n) !== 'superset') continue;
-    if (!(await descriptorsOf(read, n)).some((d) => pruned.has(d))) continue;
+    if (!(await descriptorsOf(read, n)).some(firmwareSuperset)) continue;
     if (isAbove(await ancestors(read, key), key)) out.push({ superset: key, node: n });
   }
   if (!Array.isArray(before)) return out;
@@ -765,7 +658,6 @@ module.exports = {
   requireEnds,
   lockNode,
   lockNodes,
-  firmwareLinks,
   descriptorsOf,
   isFirmwareLink,
   firmwareSetOf,

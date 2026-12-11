@@ -74,6 +74,16 @@ const out = {};
     out.rule = rule ? { name: rule.name, summary: rule.summary, refuses: rule.refuses, refusals: rule.refusals, hasViolations: typeof rule.violations === 'function', hasScan: typeof rule.scan === 'function' } : null;
     if (rule) {
       const read = G.readerOver(G.readState(${JSON.stringify(file)}));
+      // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, so the
+      // reader is loaded first, over a copy of the graph holding the list a harness gives it (the kernel's headers and
+      // their supersets: core nodes graph's and validation tool's among them). The rule reads the graph as seeded.
+      const listed = ${JSON.stringify(path.join(dir, 'listed.json'))};
+      require('fs').copyFileSync(${JSON.stringify(file)}, listed);
+      require(ROOT + '/test/helpers/installedFirmwareGraph.js').addDefaultList(G, listed, { ta: ${JSON.stringify(W.TA)} });
+      const R = require(ROOT + '/src/lib/installedFirmware.js');
+      R.invalidate();
+      await R.ensure(G.readerOver(G.readState(listed)));
+      out.firmwareState = R.firmwareState();
       out.calls = {};
       for (const [name, c] of Object.entries(${JSON.stringify(calls)})) {
         try {

@@ -25,8 +25,9 @@
  *        CLASS_THREAD_TERMINATION, its address below the assistant's, is recorded, and a later call still writes a z claim
  *        as HAS_ELEMENT
  *
- * Every child with the folder empty also runs graph create-concept, which still reads the files, and its 500 must name
- * the manifest: so the empty folder was in force (review round 1, finding 4). "The same as with firmware/active" compares
+ * Every child with the folder empty also runs lifecycle seed-firmware, which reads the files, and its refusal must name
+ * the manifest: so the empty folder was in force (review round 1, finding 4). Graph create-concept was the probe until
+ * story graph-operations-first-slice #110, which took the graph group off the files. "The same as with firmware/active" compares
  * two runs of this story's code with different folders, not the answers before it.
  */
 
@@ -46,12 +47,12 @@ const READER = path.join(ROOT, 'src/lib/installedFirmware.js');
 let EMPTY = null;
 const empty = () => { if (!EMPTY) EMPTY = tmp('installed-firmware-empty-'); return EMPTY; };
 const folder = (which) => ({ TAPESTRY_FIRMWARE_DIR: which === 'empty' ? empty() : ACTIVE });
-/** A request that still reads the firmware's files, so that it fails when the folder is empty. */
-const PROBE = Object.freeze({ id: 'probe', method: 'POST', url: '/api/tapestry/graph/create-concept', caller: 'owner', body: { name: 'firmware folder probe' } });
-/** The run's child had the empty folder: its probe failed on the manifest. */
+/** A request that reads the firmware's files, so that it is refused, writing nothing, when the folder is empty. */
+const PROBE = Object.freeze({ id: 'probe', method: 'POST', url: '/api/tapestry/lifecycle/seed-firmware', caller: 'owner', body: {} });
+/** The run's child had the empty folder: its probe was refused on the manifest. */
 function emptyInForce(r, what) {
   const q = r.req('probe');
-  assert(q.status === 500 && q.body && /manifest/i.test(String(q.body.error)), `${what}: the empty firmware folder was in force (graph create-concept failed on the manifest); got ${q.status} ${show(q.body).slice(0, 300)}`);
+  assert(q.status === 409 && q.body && q.body.code === 'firmware-unreadable' && /manifest/i.test(String(q.body.error)), `${what}: the empty firmware folder was in force (lifecycle seed-firmware refused on the manifest); got ${q.status} ${show(q.body).slice(0, 300)}`);
 }
 
 /** An answer without what differs between two runs of the same call: times, ids, signatures, keys and change entries. */
@@ -75,10 +76,13 @@ const firstDiff = (a, b, more = []) => {
  * whose JSON holds no graph (so only the class thread makes it one), and Rex AUTHORS Tom, Tom HAS_TAG Rex and Rex
  * REFERENCES Tom, which no letter carries.
  */
-async function exportState({ change = {} } = {}) {
+async function exportState({ change = {}, list = false } = {}) {
   const w = await X.world();
-  const state = X.copy(w.state);
-  H.seedFirmware(state, { ta: X.TA, change });
+  let state = X.copy(w.state);
+  // The world was built through the harness, which leaves its own installed-firmware list naming the headers alone
+  // (story graph-operations-first-slice #110); with `list`, seedFirmware's list, naming the types, takes its place.
+  if (list) state = withoutList(state, `39999:${X.TA}:installed-firmware`);
+  H.seedFirmware(state, { ta: X.TA, change, list });
   const bare = `39999:${X.TA}:a-bare-graph`;
   const node = F.eventless(state, { uuid: bare, name: 'a bare graph', pubkey: X.TA });
   F.wire(state, `39999:${X.TA}:graph-superset`, 'HAS_ELEMENT', bare);
@@ -87,6 +91,14 @@ async function exportState({ change = {} } = {}) {
   F.wire(state, uuid(w.keys.tom), 'HAS_TAG', uuid(w.keys.rex));
   F.wire(state, uuid(w.keys.rex), 'REFERENCES', uuid(w.keys.tom));
   return { w, state, bareKey: node.props.tapestryKey };
+}
+
+/** `state` without the node at `address`, its tags, and every relationship touching them. */
+function withoutList(state, address) {
+  const node = state.nodes.find((n) => n.props && n.props.uuid === address && !n.labels.includes('NostrEventTag'));
+  if (!node) return state;
+  const gone = new Set([node.eid, ...state.rels.filter((r) => r.from === node.eid && r.type === 'HAS_TAG').map((r) => r.to)]);
+  return { ...state, nodes: state.nodes.filter((n) => !gone.has(n.eid)), rels: state.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to)) };
 }
 
 let EXPORTS = null;
@@ -193,7 +205,9 @@ test('IR5 [AC6; Decisions 3, 9]: both operations follow the graph: a listed ANNO
   const m = imports_();
   assert(recorded(m.emptyRun, 'ANNOTATES'), 'with its listed element, ANNOTATES is recorded');
   assert(!recorded(m.without, 'ANNOTATES'), 'without it, none is');
-  const { w, state } = await exportState({ change: { REFERENCES: { category: 'editorial' } } });
+  // With a list (story graph-operations-first-slice #110): with none, every node under the assistant is taken for
+  // firmware's, Rex among them, so the export leaves Rex's links alone.
+  const { w, state } = await exportState({ change: { REFERENCES: { category: 'editorial' } }, list: { version: '1.0.0' } });
   const r = X.runExport({ ownEvents: w.ownEvents, lmdb: w.lmdb, state, label: 'installed-firmware-export-editorial', env: folder('empty'), requests: [PROBE, exp('links', 'owner', { graph: w.keys.petConceptGraph, dryRun: true })] });
   emptyInForce(r, 'the editorial export run');
   const found = X.reportsOf(X.data(r, 'links'), 'uncarried-relationship');

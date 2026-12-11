@@ -1369,7 +1369,12 @@
       "date": null,
       "description": "",
       "basis": "kernel",
-      "problems": [],
+      "problems": [
+        {
+          "code": "firmware-unlisted",
+          "message": "This instance's firmware has no installed-firmware list, so its own nodes can't be told from firmware's, and every node under its assistant is taken for firmware's. Run `tapestry lifecycle migrate --migration installed-firmware-list`, which writes the list with lifecycle seed-firmware."
+        }
+      ],
       "categories": [],
       "concepts": [
         {

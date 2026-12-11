@@ -131,9 +131,12 @@ const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/graphFake');
 const E = require('../../helpers/cypherEngine');
 const OC = require('../../helpers/operationsCatalog');
+const IFG = require('../../helpers/installedFirmwareGraph');
 
 const { ROOT, assert, show, TA, HANDLE } = S;
-const { test, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
+const { test: suiteTest, run: runSuite } = S.makeSuite('operations: rules check-brain runs the firmware\'s rules');
+/** Each test starts with the reader loaded from a list naming firmware's nodes (story graph-operations-first-slice #110). */
+const test = (name, fn) => suiteTest(name, async (...a) => { await listed(); return fn(...a); });
 
 /**
  * The test TA goes in TA_PUBKEY only while the suite runs, and back out as the suite found it. The LMDB store's get
@@ -247,12 +250,57 @@ function readerOf(state, constraints = [KEY_RULE]) {
   return read;
 }
 
+/**
+ * Firmware's own nodes, as the installed-firmware list names them (story graph-operations-first-slice #110: the helpers
+ * read the list, not the files). The addresses come once from the firmware folder's target, so the toy graphs here keep
+ * the firmware they had before the list: its nodes, without the relationship letters. fwElements() → Map address → file.
+ */
+let fwTarget = null;
+function target() {
+  if (!fwTarget) {
+    const F = require(path.join(ROOT, 'src/api/normalize/firmware.js'));
+    fwTarget = require(path.join(ROOT, 'src/firmware/target.js')).buildTarget({ dir: F.firmwareDir(), ta: TA });
+  }
+  return fwTarget;
+}
+const fwNodes = () => target().nodes.filter((n) => n && !n.letter && typeof n.address === 'string').map((n) => n.address);
+const fwElements = () => new Map(target().nodes.filter((n) => n && n.role === 'element' && typeof n.address === 'string' && typeof n.file === 'string').map((n) => [n.address, n.file]));
+
+/**
+ * A copy of `state` whose installed-firmware list names fwNodes(): a list already there (the harness's, naming the
+ * kernel's headers) goes first, with its tags and links, since addList keeps a list it finds.
+ */
+function withFwList(state) {
+  const copy = JSON.parse(JSON.stringify(state));
+  const at = `39999:${TA}:${IFG.INSTALLED_D}`;
+  const gone = new Set(copy.nodes.filter((n) => n.props && n.props.uuid === at && !n.labels.includes('NostrEventTag')).map((n) => n.eid));
+  for (const r of copy.rels) if (r.type === 'HAS_TAG' && gone.has(r.from)) gone.add(r.to);
+  copy.nodes = copy.nodes.filter((n) => !gone.has(n.eid));
+  copy.rels = copy.rels.filter((r) => !gone.has(r.from) && !gone.has(r.to));
+  copy.nextEid = undefined;
+  IFG.addList(copy, { ta: TA, nodes: fwNodes() });
+  return copy;
+}
+
+/**
+ * The reader, loaded afresh over `state` with that list beside it: a copy of the state gains the list, so the operation
+ * itself reads the state as the test built it. callOperation's own load then finds the snapshot fresh.
+ */
+async function listed(state = G.emptyState()) {
+  const copy = withFwList(state);
+  const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  R.invalidate();
+  await R.ensure(readerOf(copy, []));
+  assert(R.firmwareState() === 'listed', `setup: the reader reads the list; got ${R.firmwareState()}`);
+}
+
 const op = () => OPS().findOperation('rules', 'check-brain');
 
 /** One call of the operation, as a route makes it: the raw query, checked, then run over `state`. → { status, data, body, sent } */
 async function call(state, query, { constraints, caller = 'admin', name = 'check-brain' } = {}) {
   const o = OPS().findOperation('rules', name);
   assert(o, `rules ${name} is in the catalog`);
+  await listed(state);
   const read = readerOf(state, constraints);
   const g = graph();
   const before = g.read;
@@ -1269,7 +1317,7 @@ test('CB33: R1\'s way on fits the node: a structural node, one of firmware\'s ow
   // Two of firmware's own elements, neither a header nor a structural node, out of their sets: graph delete-node
   // refuses each (firmware-node), so the way on is the install, whichever finding it is.
   const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
-  const [fwA, fwB] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fwA, fwB] = [...fwElements().keys()];
   assert(fwA && fwB && C.isFirmwareNode(fwA) && C.isFirmwareNode(fwB), `setup: two of firmware's elements, each a firmware node; got ${show([fwA, fwB])}`);
   const firmwareLoose = loose(t, 'firmware loose', ['ListItem', 'TapestryNode'], { uuid: fwA, pubkey: TA });
   const firmwareWord = loose(t, 'firmware by word', ['ListItem', 'TapestryNode'], { uuid: fwB, pubkey: TA });
@@ -1598,7 +1646,7 @@ test('CB40: enumerated-value-allowed reads a value as its guard does: on the gua
   const s = G.readState(ctx.file);
   const h = handOf(s);
   const supOf = (header) => { const n = h.byKey(header); const r = s.rels.find((x) => x.from === n.eid && x.type === 'IS_THE_CONCEPT_FOR'); return s.nodes.find((x) => x.eid === r.to); };
-  const [fw, fw2] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fw, fw2] = [...fwElements().keys()];
   assert(typeof fw === 'string' && typeof fw2 === 'string', 'setup: two of firmware\'s element addresses');
   const made = {};
   const element = (id, conceptId, fields, { author = TA, address = `39999:${author}:probe-${id.toLowerCase()}`, beside = null, labels = [], noLetter = false } = {}) => {
@@ -1630,6 +1678,8 @@ test('CB40: enumerated-value-allowed reads a value as its guard does: on the gua
   const dir = path.dirname(ctx.file);
   const file = path.join(dir, 'graph-cb40.json');
   G.writeState(file, s);
+  const listFile = path.join(dir, 'graph-cb40-listed.json');
+  G.writeState(listFile, withFwList(s));
   const madeFile = path.join(dir, 'made-cb40.json');
   fs.writeFileSync(madeFile, JSON.stringify(made));
   const outFile = path.join(dir, 'out-cb40.json');
@@ -1644,6 +1694,11 @@ const out = {};
     const state = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
     const made = JSON.parse(fs.readFileSync(${JSON.stringify(madeFile)}, 'utf8'));
     const read = async (q, p) => E.run(state, q, p || {}, { write: false }).rows;
+    // The reader, from a copy of the state with the installed-firmware list beside it (story #110).
+    const R = require(ROOT + '/src/lib/installedFirmware.js');
+    const withList = JSON.parse(fs.readFileSync(${JSON.stringify(listFile)}, 'utf8'));
+    const listed = async () => { R.invalidate(); await R.ensure(async (q, p) => E.run(withList, q, p || {}, { write: false }).rows); };
+    await listed();
     const guard = require(ROOT + '/src/operations/rules/enumerated-value-allowed.js');
     const rule = require(ROOT + '/src/operations/brain-rules').RULES.find((r) => r.name === 'enumerated-value-allowed').rule;
     out.guard = {};
@@ -1656,6 +1711,7 @@ const out = {};
     const g = require(ROOT + '/src/operations/graph.js');
     g.read = read;
     const OPS = require(ROOT + '/src/operations');
+    await listed();
     const answer = await OPS.callOperation(OPS.findOperation('rules', 'check-brain'), { scope: 'graph', rules: 'enumerated-value-allowed', limit: '200' }, { via: 'http', caller: { role: 'admin', pubkey: null } }, { source: 'query' });
     out.answer = answer.body && answer.body.data;
     out.status = answer.status;
@@ -2204,7 +2260,7 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   for (const n of [setLabelled, plainMember, theirMember]) t.link(t.c.sigma.superset, 'HAS_ELEMENT', n);
   // Firmware's own (story 64): tag's header with no superset, web-of-trust's with a second, and an element of firmware's
   // in σ that is no set.
-  const [, fwElement] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [, fwElement] = [...fwElements().keys()];
   const fwNoSup = loose(t, 'firmware no superset', ['ListHeader', 'ConceptHeader', 'TapestryNode'], { uuid: `39998:${TA}:tag` });
   t.link(t.c.kappa.superset, 'HAS_ELEMENT', fwNoSup);
   const fwMany = withConcept(t, 'web-of-trust');
@@ -2216,7 +2272,7 @@ test('CB47: R3\'s, R5\'s and R6\'s way on fits the code and the node; each findi
   for (const n of [fwNoSup, fwMany.header, fwMember]) assert(C.isFirmwareNode(n.props.uuid), `setup: ${n.props.uuid} is firmware's`);
   // R6: firmware's, another author's, a set's labels, a plain node.
   const holder = (name, labels, props) => { const n = loose(t, name, labels, props); t.link(t.c.rho.superset, 'HAS_ELEMENT', n); t.link(n, 'HAS_ELEMENT', loose(t, `${name} held`)); return n; };
-  const [fwA] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fwA] = [...fwElements().keys()];
   const fwHolder = holder('firmware holder', ['ListItem', 'TapestryNode'], { uuid: fwA });
   const theirHolder = holder('their holder', ['ListItem', 'TapestryNode'], { pubkey: THEIRS });
   const setHolder = holder('set holder', ['ListItem', 'Set', 'TapestryNode']);
@@ -2825,7 +2881,7 @@ test('CB57: R4\'s, R7\'s and R9\'s items come in the order of their keys, in one
 
 test('CB58: R4\'s, R7\'s and R9\'s way on fits the code and the node; each finding has its node, its message, no fix and its id', async () => {
   const C = require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'));
-  const [fwA, fwB, fwC] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fwA, fwB, fwC] = [...fwElements().keys()];
   assert(fwA && fwB && fwC && [fwA, fwB, fwC].every((a) => C.isFirmwareNode(a)), 'setup: three of firmware\'s own addresses');
   const SCHEMA = 'IS_THE_JSON_SCHEMA_FOR';
   const t = kernel16();
@@ -3169,7 +3225,7 @@ test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and th
   t.add(['ListItem', 'TapestryNode'], { tapestryKey: sharedKey, name: 'twin a' });
   t.add(['ListItem', 'TapestryNode'], { tapestryKey: sharedKey, name: 'twin b' });
   const liveKey = t.live.props.tapestryKey;
-  const [fw] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fw] = [...fwElements().keys()];
   assert(require(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js')).isFirmwareNode(fw), 'setup: one of firmware\'s elements');
   const n = (name, kettle, more) => t.node(name, kettleJson(name, kettle), more);
   // What is dead.
@@ -3256,7 +3312,7 @@ test('CB62: tapestry-link-names-a-node reads the instance\'s own markdown and th
 test('CB63: tapestry-link-names-a-node\'s finding: one a node, its id, its message, and a way on that fits the node', async () => {
   const t = linkToy();
   const other = 'cc'.repeat(32);
-  const [fw] = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().keys()];
+  const [fw] = [...fwElements().keys()];
   const n = (name, kettle, more) => t.node(name, kettleJson(name, kettle), more);
   const many = n('many', { a: Array.from({ length: 15 }, (_, i) => md(nobody(100 + i))).join(' '), b: Array.from({ length: 10 }, (_, i) => md(nobody(200 + i))).join(' ') });
   const two = n('two', { a: `${md(nobody(1))} ${md('kettle')} ${md(nobody(1))}`, b: md(nobody(2)) });
@@ -3292,7 +3348,7 @@ test('CB63: tapestry-link-names-a-node\'s finding: one a node, its id, its messa
   // A plain node made elsewhere by its concept alone: an element of firmware's set concept.
   t.node('setElement', { set: { description: md(nobody(20)) } }, { holder: conceptAt(C.firmwareUuid('set'), 'set', 'set').sup });
   // One of firmware's graph rules.
-  const ruleAt = [...require(path.join(ROOT, 'src/operations/catalog/graph/_elements.js')).firmwareElements().entries()].find(([, v]) => /graph-rule/.test(String(v)))[0];
+  const ruleAt = [...fwElements().entries()].find(([, v]) => /graph-rule/.test(String(v)))[0];
   t.node('aRule', { graphRule: { description: md(nobody(21)) } }, { address: ruleAt, holder: conceptAt(C.firmwareUuid('graph-rule'), 'graph rule', 'graphRule').sup });
   const d = ok(await call(t.s, { scope: 'graph', rules: TL, limit: '200' }), 'a check');
   const found = deadOf(d);

@@ -53,6 +53,22 @@ function assertNames(text, nodes, what) {
   for (const n of byKey.slice(5)) assert(!namesNode(text, n), `${what}: the message names five and no more, not ${n.props.name} (${n.props.tapestryKey}); got ${show(text)}`);
 }
 
+/**
+ * The seed's installed-firmware list (story graph-operations-first-slice #110): what a harness run adds, with the
+ * tapestry concept's header and superset, a firmware concept the kernel doesn't hold. What firmware made is read from
+ * the list, not from the firmware files. Put in the seed, so the graph before a run holds it and the run adds none.
+ */
+function withList(s, p) {
+  const IG = require('../../helpers/installedFirmwareGraph');
+  const CG = require('../../helpers/cypherGraphFake');
+  const header = nodeOf(s, p.k.tapestryHeader);
+  const superset = s.rels.filter((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === header.eid).map((r) => s.nodes.find((n) => n.eid === r.to))[0];
+  const file = path.join(tmp('delete-concept-list-'), 'state.json');
+  CG.writeState(file, s);
+  IG.addDefaultList(CG, file, { ta: TA, given: { nodes: [header.props.uuid, superset.props.uuid], relationships: [{ nodeFrom: { slug: header.props.uuid }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: superset.props.uuid } }] } });
+  Object.assign(s, CG.readState(file));
+}
+
 // ── PLAIN: lamp deleted, then again ──
 let PLAIN = null;
 function plain() {
@@ -111,7 +127,7 @@ let DRY = null;
 function dry() {
   if (DRY) return DRY;
   DRY = (async () => {
-    const { file, p, before } = await G.fresh('delete-concept-dry', { store: true });
+    const { file, p, before } = await G.fresh('delete-concept-dry', { store: true, mutate: withList });
     const preview = (id, concept, more = {}) => del(id, { concept, dryRun: true, ...more });
     const a = G.runOn(file, [
       preview('lamp', headerOf(p, 'lamp')),
@@ -175,7 +191,7 @@ let REF = null;
 function ref() {
   if (REF) return REF;
   REF = (async () => {
-    const { file, p, before } = await G.fresh('delete-concept-ref', { store: true });
+    const { file, p, before } = await G.fresh('delete-concept-ref', { store: true, mutate: withList });
     const lamp = headerOf(p, 'lamp');
     const lampTag = G.ownTagsOf(before, [lamp])[0].props.tapestryKey;
     const entry = before.nodes.find((n) => n.labels.includes('GraphChange')).props.tapestryKey;

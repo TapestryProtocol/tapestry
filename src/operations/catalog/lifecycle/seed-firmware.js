@@ -11,6 +11,12 @@
  * job, so the caller's role reaches the entry. Nothing is signed or sent to any relay, and no guard runs: today's
  * install, POST /api/firmware/install, stays the install until export nostr can sign what this writes (ADR 0043,
  * Decision 1).
+ *
+ * Called by lifecycle migrate's installed-firmware-list, it runs inside the migration's run, which holds the lifecycle
+ * lock: the job's context gives heldLock, the run's id, and the run takes no lock of its own (story
+ * graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 8). heldLock is never an input, so
+ * no HTTP or command call can give it. Once the transaction commits, the installed-firmware reader is loaded again
+ * before the rules check, so the check, and the calls after it, read the list just written (Decision 9).
  */
 
 const path = require('path');
@@ -143,7 +149,8 @@ module.exports = {
     // The lock's op, 'seed-firmware', is also how the deploy-safety answer (src/api/deploy-safety) sees this run, from
     // any process, and holds merges until the finally below lets the lock go (story deploy-safety-gate #4, ADR 0004).
     // Rename it there too, or the gate goes blind to a running install.
-    const lock = await C.begin('seed-firmware');
+    const held = context && typeof context.heldLock === 'string' && context.heldLock ? context.heldLock : null;
+    const lock = held ? heldBy(held, store) : await C.begin('seed-firmware');
     try {
       const at = new Date().toISOString();
       const caller = context && context.caller;
@@ -156,9 +163,7 @@ module.exports = {
       });
       const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
       // The rules run in the order of the rulebook just written, so the reader loads again first (ADR 0111 Decision 2).
-      const reader = require('../../../lib/installedFirmware');
-      reader.invalidate();
-      await reader.ensure((cypher, params) => graph.read(cypher, params)).catch(() => {});
+      await reloadReader(graph);
       const rulesCheck = await S.rulesCheck(target);
       const entries = [...p.nodes, ...p.notInSource];
       const counts = Object.fromEntries(OUTCOMES.map((o) => [o, entries.filter((e) => e.outcome === o).length]));
@@ -181,7 +186,28 @@ module.exports = {
         note: noteOf({ version: target.version, counts, rels, wrote: !!wrote, letterOutOfDate, cacheOutOfDate }),
       };
     } finally {
-      store.releaseLock(lock.runId);
+      if (!held) store.releaseLock(lock.runId);
     }
   },
 };
+
+/** The lock a migration's run holds, when heldLock names it; else busy, as a lock another run holds is. */
+function heldBy(runId, store) {
+  const lock = store.inspectLock();
+  if (!lock || lock.stale || lock.runId !== runId) throw refusal(C.BUSY.code, store.busyMessage(lock));
+  return lock;
+}
+
+/**
+ * Load the installed-firmware reader again through the graph's read, once the transaction has committed (ADR 0110
+ * Decision 9). A load that fails leaves the snapshot it had and is logged; the install stands.
+ */
+async function reloadReader(graph) {
+  const R = require('../../../lib/installedFirmware');
+  try {
+    R.invalidate();
+    await R.ensure((cypher, params) => graph.read(cypher, params));
+  } catch (err) {
+    console.warn(`[installed firmware] seed-firmware: loading the reader after the install failed (${(err && err.message) || err})`);
+  }
+}

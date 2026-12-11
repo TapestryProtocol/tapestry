@@ -1,6 +1,6 @@
 # Story 110: What firmware made is read from the installed-firmware list
 
-**Status:** In progress
+**Status:** Built, awaiting review
 **Created:** 2026-12-10
 **Type:** Feature (readers move from the firmware's files to the graph; every install leaves a list)
 
@@ -28,9 +28,9 @@ On an instance that was installed before this story, the owner's first graph wri
 
 ## Acceptance criteria
 
-- [ ] **AC1: the reader says what firmware made.** `src/lib/installedFirmware.js` answers `firmwareState()` (`listed`, `unlisted`, `none` or `unread`), `isFirmwareConcept(address)`, `isFirmwareNode(address)`, `madeRelationship(type, from, to)`, `madeInto(type, to)`, `listAddress()` and `unlisted()`, as ADR 0110 Decision 1 has them. A relationship the list keeps apart (`installedFirmware.keptRelationships`) counts as firmware's. With no list, one more read finds whether a kernel header is in the graph. `basis()`, `concepts()` and `installed()` answer what they answered before.
-- [ ] **AC2: the four helpers read the list.** `isFirmware`, `firmwareNodeAddresses`, `isFirmwareNode`, `firmwareElementOf`, `firmwareSetOf`, `isFirmwareLink`, `firmwarePrunes` and `firmwareMembership` answer from the reader, each with the signature and answer shape it has today. `manifestUuid`, `firmwareHeadersIn`, `firmwareElements`, `firmwareLinks` and `firmwareMemberships` are gone. None of the four files requires `src/firmware/target.js`, and only `_concepts.js`' `conceptNodes` still names the files module.
-- [ ] **AC3: the refusals fire from a list and no file.** Over a graph with an installed-firmware list, in a process whose firmware folder is empty:
+- [x] **AC1: the reader says what firmware made.** `src/lib/installedFirmware.js` answers `firmwareState()` (`listed`, `unlisted`, `none` or `unread`), `isFirmwareConcept(address)`, `isFirmwareNode(address)`, `madeRelationship(type, from, to)`, `madeInto(type, to)`, `listAddress()` and `unlisted()`, as ADR 0110 Decision 1 has them. A relationship the list keeps apart (`installedFirmware.keptRelationships`) counts as firmware's. With no list, one more read finds whether a kernel header is in the graph. `basis()`, `concepts()` and `installed()` answer what they answered before.
+- [x] **AC2: the four helpers read the list.** `isFirmware`, `firmwareNodeAddresses`, `isFirmwareNode`, `firmwareElementOf`, `firmwareSetOf`, `isFirmwareLink`, `firmwarePrunes` and `firmwareMembership` answer from the reader, each with the signature and answer shape it has today. `manifestUuid`, `firmwareHeadersIn`, `firmwareElements`, `firmwareLinks` and `firmwareMemberships` are gone. None of the four files requires `src/firmware/target.js`, and only `_concepts.js`' `conceptNodes` still names the files module.
+- [x] **AC3: the refusals fire from a list and no file.** Over a graph with an installed-firmware list, in a process whose firmware folder is empty:
   - `update-node` and `delete-node` refuse `firmware-node` for a node the list names;
   - `delete-set` refuses `firmware-node` for a set the list names;
   - `unlink-set` refuses `firmware-link` for a link the list names, a kept one included;
@@ -39,14 +39,14 @@ On an instance that was installed before this story, the owner's first graph wri
   - `add-to-concept` keeps the section beside a node the list names;
   - `update-concept` and `delete-concept` refuse `firmware-concept` for a header the list names that the kernel doesn't.
   Each leaves the owner's own node, link or membership alone. Each refusal names the installed-firmware list by its address and names no file.
-- [ ] **AC4: the codes stay.** `firmware-concept`, `firmware-link`, `firmware-membership`, `firmware-node`, `firmware-prunes` and `not-firmware` are unchanged. No new code, field or message uses the word "protected".
-- [ ] **AC5: firmware with no list guards everything under the assistant.** With firmware in the graph and no list, the helpers take every node under the instance's assistant for firmware's, `firmwareNodeAddresses().problems` and the reader's `problems()` say why, and reads answer. No helper answers from the kernel's sixteen alone.
-- [ ] **AC6: a write is refused while firmware has no list.** In that state every write of the graph group, and `rules repair`, answers 409 `firmware-unlisted` before it runs. The message names `tapestry lifecycle migrate --migration installed-firmware-list` and ends "Nothing changed." Reads, the lifecycle group and `import nostr` aren't refused. `src/operations/write.js` is unchanged. Over an empty graph, and with a list, no write is refused this way.
-- [ ] **AC7: the install route leaves a list.** `POST /api/firmware/install`, after a full install that succeeded, runs `lifecycle seed-firmware` through `callOperation` with no inputs and the request's caller, and answers the install's answer with `list`. A dry run or a single pass answers `list: { state: 'not-run' }` and runs nothing more. When the list can't be written it answers 500 `list-not-written` with the install's answer under `install`. `src/firmware/install.js` and `_seed.js` are unchanged.
-- [ ] **AC8: the migration.** `lifecycle migrate --migration installed-firmware-list` needs `tapestry-keys`. With firmware and no list it takes a backup and runs `lifecycle seed-firmware` under its own lock. With a list, or with no firmware in the graph, it answers `already-applied` and changes nothing. With firmware, no list and no firmware files it fails without a backup and says why. `lifecycle status` lists it with the other two.
-- [ ] **AC9: seed-firmware reads its own list.** `lifecycle seed-firmware` reloads the reader after its transaction and before its rules check, and runs under a lock its caller holds when the context says so.
-- [ ] **AC10: the allowed list holds 16.** `_elements.js`, `_memberships.js` and `_sets.js` leave the list of files that may read the firmware's files.
-- [ ] **AC11: readiness is unchanged.** `GET /api/ready` and `GET /api/firmware/install-status` answer as story 96 left them, over a list and over none.
+- [x] **AC4: the codes stay.** `firmware-concept`, `firmware-link`, `firmware-membership`, `firmware-node`, `firmware-prunes` and `not-firmware` are unchanged. No new code, field or message uses the word "protected".
+- [x] **AC5: firmware with no list guards everything under the assistant.** With firmware in the graph and no list, the helpers take every node under the instance's assistant for firmware's, `firmwareNodeAddresses().problems` and the reader's `problems()` say why, and reads answer. No helper answers from the kernel's sixteen alone.
+- [x] **AC6: a write is refused while firmware has no list.** In that state every write of the graph group, and `rules repair`, answers 409 `firmware-unlisted` before it runs. The message names `tapestry lifecycle migrate --migration installed-firmware-list` and ends "Nothing changed." Reads, the lifecycle group and `import nostr` aren't refused. `src/operations/write.js` is unchanged. Over an empty graph, and with a list, no write is refused this way.
+- [x] **AC7: the install route leaves a list.** `POST /api/firmware/install`, after a full install that succeeded, runs `lifecycle seed-firmware` through `callOperation` with no inputs and the request's caller, and answers the install's answer with `list`. A dry run or a single pass answers `list: { state: 'not-run' }` and runs nothing more. When the list can't be written it answers 500 `list-not-written` with the install's answer under `install`. `src/firmware/install.js` and `_seed.js` are unchanged.
+- [x] **AC8: the migration.** `lifecycle migrate --migration installed-firmware-list` needs `tapestry-keys`. With firmware and no list it takes a backup and runs `lifecycle seed-firmware` under its own lock. With a list, or with no firmware in the graph, it answers `already-applied` and changes nothing. With firmware, no list and no firmware files it fails without a backup and says why. `lifecycle status` lists it with the other two.
+- [x] **AC9: seed-firmware reads its own list.** `lifecycle seed-firmware` reloads the reader after its transaction and before its rules check, and runs under a lock its caller holds when the context says so.
+- [x] **AC10: the allowed list holds 16.** `_elements.js`, `_memberships.js` and `_sets.js` leave the list of files that may read the firmware's files.
+- [x] **AC11: readiness is unchanged.** `GET /api/ready` and `GET /api/firmware/install-status` answer as story 96 left them, over a list and over none.
 
 ## Out of scope
 

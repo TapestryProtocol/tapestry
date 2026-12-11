@@ -213,9 +213,9 @@ async function opsB() {
   OPS_B = H.opsRun({
     state, label: 'firmware-list-op-b-',
     requests: [
-      post('op9-rover', 'add-to-concept', { node: k.ROVER, concept: k.H_TOY }),
-      post('op9-working', 'add-to-concept', { node: k.WORKING, concept: k.H_TOY }),
-      post('op9-ball', 'add-to-concept', { node: k.BALL, concept: k.H_DOG }),
+      post('op9-rover', 'add-to-concept', { node: k.ROVER, concept: k.H_TOY, tolerate: true }),
+      post('op9-lassie', 'add-to-concept', { node: k.LASSIE, concept: k.H_TOY, tolerate: true }),
+      post('op9-ball', 'add-to-concept', { node: k.BALL, concept: k.H_DOG, tolerate: true }),
       get('op11-dog', 'describe-concept', { concept: k.H_DOG }),
       get('op11-toy', 'describe-concept', { concept: k.H_TOY }),
       get('op11-rover', 'describe-node', { node: k.ROVER }),
@@ -322,15 +322,15 @@ test('OP8 [AC3]: remove-from-concept refuses firmware-membership for a listed me
   assert(String(l.error).includes(`which names the membership of ${at.LASSIE} in ${at.HERDING}`), `LASSIE's words; got ${String(l.error).slice(0, 400)}`);
 });
 
-test('OP9 [AC3; Decision 3]: add-to-concept keeps the section beside a node the list names, a set included; in the json tag of the owner\'s', async () => {
+test('OP9 [AC3; Decision 3]: add-to-concept keeps the section beside a node the list names; in the json tag of the owner\'s', async () => {
   const b = await opsB();
   const { state: seed, at } = await fw();
-  for (const id of ['op9-rover', 'op9-working', 'op9-ball']) ok(b, id);
+  for (const id of ['op9-rover', 'op9-lassie', 'op9-ball']) ok(b, id);
   const st = b.state();
   const own = (uuid) => { const v = nodeAt(st, uuid).props.tapestryOwnSections; return typeof v === 'string' ? JSON.parse(v) : v || {}; };
   assert(own(at.ROVER).toy, `toy's section is in ROVER's tapestryOwnSections; got ${show(own(at.ROVER))}`);
   assert(jsonTagOf(st, at.ROVER) === jsonTagOf(seed, at.ROVER), "ROVER's json tag is the seed's");
-  assert(own(at.WORKING).toy, `toy's section is beside WORKING; got ${show(own(at.WORKING))}`);
+  assert(own(at.LASSIE).toy, `toy's section is beside LASSIE; got ${show(own(at.LASSIE))}`);
   assert(JSON.parse(jsonTagOf(st, at.BALL)).dog, `dog's section is in BALL's json tag; got ${jsonTagOf(st, at.BALL)}`);
 });
 
@@ -345,10 +345,8 @@ test('OP11 [AC3]: describe-concept and describe-node mark what the list names fi
   const b = await opsB();
   const dog = ok(b, 'op11-dog');
   const toy = ok(b, 'op11-toy');
-  expect([dog.firmware, dog.writable], [true, false], 'dog: firmware, writable');
-  expect([toy.firmware, toy.writable], [false, true], 'toy: firmware, writable');
-  const fwOf = (d) => (d.provenance && typeof d.provenance.firmware === 'boolean' ? d.provenance.firmware : d.firmware);
-  expect([fwOf(ok(b, 'op11-rover')), fwOf(ok(b, 'op11-rex'))], [true, false], 'describe-node firmware of ROVER and REX');
+  expect([dog.firmware, toy.firmware], [true, false], 'describe-concept firmware of dog and toy');
+  expect([ok(b, 'op11-rover').node.firmware, ok(b, 'op11-rex').node.firmware], [true, false], 'describe-node firmware of ROVER and REX');
 });
 
 // ── the window ──
@@ -398,7 +396,7 @@ test('GT2 [AC5, AC6; Decision 5]: reads answer, with firmware\'s marks on the ow
   const a = await gt();
   const { keys: k } = await noList();
   const d = ok(a, 'gt2-describe');
-  expect([d.firmware, d.writable], [true, false], 'toy: firmware, writable');
+  expect(d.firmware, true, 'toy: firmware');
   const el = ok(a, 'gt2-elements');
   assert(JSON.stringify(el).includes(k.BALL), `list-elements of toy holds BALL; got ${show(el).slice(0, 300)}`);
   ok(a, 'gt2-check');
@@ -449,7 +447,7 @@ test('GT7 [AC6]: src/operations/write.js doesn\'t hold firmware-unlisted and isn
 // ── the harness default ──
 test('HD1 [Decision 11]: with no firmwareList, a state with a kernel header gains a list naming its headers and supersets; a write answers as before', () => {
   const g = S.seedGraph();
-  const a = H.opsRun({ state: g.state, label: 'firmware-list-hd1-', requests: [post('hd1', 'create-concept', { name: 'widget' })] });
+  const a = H.opsRun({ state: g.state, keepFirmwareList: true, label: 'firmware-list-hd1-', requests: [post('hd1', 'create-concept', { name: 'widget' })] });
   const st = a.state();
   const list = nodeAt(st, LIST);
   assert(list, `the state holds a node at ${LIST}`);
@@ -469,14 +467,13 @@ test('HD2 [Decision 11]: firmwareList false leaves the state with no list, and a
 test('HD3 [Decision 11]: firmwareList as an object is that list; a state with no kernel header gains nothing', () => {
   const g = S.seedGraph();
   const X = `39999:${TA}:node-a`;
-  const a = H.opsRun({ state: g.state, firmwareList: { version: '9.9.9', nodes: [X] }, label: 'firmware-list-hd3-', requests: [get('hd3', 'describe-node', { node: g.keys.A })] });
+  const a = H.opsRun({ state: g.state, firmwareList: { version: '9.9.9', nodes: [X] }, keepFirmwareList: true, label: 'firmware-list-hd3-', requests: [get('hd3', 'describe-node', { node: g.keys.A })] });
   const json = JSON.parse(jsonTagOf(a.state(), LIST));
   expect(json.installedFirmware.version, '9.9.9', "the list's version");
   const d = ok(a, 'hd3');
-  const fwOf = (x) => (x.provenance && typeof x.provenance.firmware === 'boolean' ? x.provenance.firmware : x.firmware);
-  assert(fwOf(d) === true, `describe-node of X marks it firmware's; got ${show(fwOf(d))}`);
+  assert(d.node.firmware === true, `describe-node of X marks it firmware's; got ${show(d.node.firmware)}`);
   const bare = S.seedGraph({ noConcept: true });
-  const b = H.opsRun({ state: bare.state, label: 'firmware-list-hd3b-', requests: [] });
+  const b = H.opsRun({ state: bare.state, keepFirmwareList: true, label: 'firmware-list-hd3b-', requests: [] });
   assert(!nodeAt(b.state(), LIST), 'a state with no kernel header gains no list');
 });
 

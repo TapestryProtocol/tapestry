@@ -221,6 +221,95 @@ function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], rel
   return address;
 }
 
+/**
+ * The list a harness adds to a graph kept in a file, when the spec leaves the list out (story
+ * graph-operations-first-slice #110, ADR 0110 Decision 11): with no list in the graph and the kernel's headers there,
+ * a list naming those headers, their supersets and the kernel's relationship-type elements, with `given`'s nodes,
+ * relationships and kept relationships added (given.version and given.at, when set, are the list's). `fake` is
+ * graphFake.js or cypherGraphFake.js. Nothing is added when the graph has a list, or has neither headers nor `given`.
+ * → null when nothing was added, or a token for takeBackDefaultList.
+ */
+function addDefaultList(fake, stateFile, { ta = TA, given = null } = {}) {
+  if (given === false) return null;
+  given = given && typeof given === 'object' ? given : null;
+  const st = fake.readState(stateFile);
+  const nextEidBefore = Object.prototype.hasOwnProperty.call(st, 'nextEid') ? st.nextEid : undefined;
+  const at = (uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
+  if (at(`39999:${ta}:${INSTALLED_D}`)) return null;
+  const byEid = new Map(st.nodes.map((n) => [n.eid, n]));
+  const out = (n, type) => st.rels.filter((r) => r.from === n.eid && r.type === type).map((r) => byEid.get(r.to)).filter(Boolean);
+  const nodes = [];
+  const relationships = [];
+  for (const slug of SLUGS) {
+    const h = at(`39998:${ta}:${slug}`);
+    if (!h) continue;
+    nodes.push(h.props.uuid);
+    for (const sup of out(h, 'IS_THE_CONCEPT_FOR')) {
+      if (typeof sup.props.uuid !== 'string') continue;
+      nodes.push(sup.props.uuid);
+      relationships.push({ nodeFrom: { slug: h.props.uuid }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: sup.props.uuid } });
+    }
+  }
+  if (!nodes.length && !given) return null;
+  // The relationship-type elements the reader takes for firmware's with no list.
+  const kernelSlugs = new Set(TYPES.map((t) => t.slug));
+  const rt = at(`39998:${ta}:relationship-type`);
+  const seen = new Set();
+  const walk = (n) => {
+    if (seen.has(n.eid)) return;
+    seen.add(n.eid);
+    for (const e of out(n, 'HAS_ELEMENT')) {
+      if (e.props.pubkey !== ta || typeof e.props.uuid !== 'string') continue;
+      const tag = out(e, 'HAS_TAG').find((t) => t.props.type === 'json');
+      let slug = null;
+      try { slug = JSON.parse(tag.props.value).relationshipType.slug; } catch { /* not a type */ }
+      if (kernelSlugs.has(slug)) nodes.push(e.props.uuid);
+    }
+    for (const x of out(n, 'IS_A_SUPERSET_OF')) walk(x);
+  };
+  if (rt) for (const sup of out(rt, 'IS_THE_CONCEPT_FOR')) walk(sup);
+  addList(st, {
+    ta,
+    version: given && given.version !== undefined ? given.version : '1.0.0',
+    at: given && given.at !== undefined ? given.at : null,
+    nodes: [...nodes, ...((given && given.nodes) || [])],
+    relationships: [...relationships, ...((given && given.relationships) || [])],
+    kept: (given && given.kept) || [],
+  });
+  fake.writeState(stateFile, st);
+  const list = st.nodes.find((n) => n.props && n.props.uuid === `39999:${ta}:${INSTALLED_D}` && !n.labels.includes('NostrEventTag'));
+  const rels = st.rels.filter((r) => r.from === list.eid || r.to === list.eid);
+  const nodes2 = [list, ...rels.filter((r) => r.type === 'HAS_TAG' && r.from === list.eid).map((r) => st.nodes.find((n) => n.eid === r.to))];
+  return { nodes: JSON.stringify(nodes2), rels: JSON.stringify(rels), nextEidBefore, nextEidAfter: st.nextEid };
+}
+
+/**
+ * Takes out the list addDefaultList added, when the run left it as it was added: its node, its json tag and their
+ * relationships, and the state's nextEid when nothing since took an eid. So a suite that compares the graph before a
+ * run with the graph after it sees no list it didn't put there. A list the run changed (seed-firmware writes its own)
+ * stays. `token` is addDefaultList's answer. → true when it was taken out.
+ */
+function takeBackDefaultList(fake, stateFile, token) {
+  if (!token) return false;
+  const st = fake.readState(stateFile);
+  const nodes = JSON.parse(token.nodes);
+  const rels = JSON.parse(token.rels);
+  const ids = new Set(nodes.map((n) => n.eid));
+  const now = st.nodes.filter((n) => ids.has(n.eid));
+  const nowRels = st.rels.filter((r) => ids.has(r.from) || ids.has(r.to));
+  const byEid = (a, b) => a.eid - b.eid;
+  if (JSON.stringify([...now].sort(byEid)) !== JSON.stringify([...nodes].sort(byEid))) return false;
+  if (JSON.stringify([...nowRels].sort(byEid)) !== JSON.stringify([...rels].sort(byEid))) return false;
+  st.nodes = st.nodes.filter((n) => !ids.has(n.eid));
+  st.rels = st.rels.filter((r) => !(ids.has(r.from) || ids.has(r.to)));
+  if (st.nextEid === token.nextEidAfter) {
+    if (token.nextEidBefore === undefined) delete st.nextEid;
+    else st.nextEid = token.nextEidBefore;
+  }
+  fake.writeState(stateFile, st);
+  return true;
+}
+
 // ── the rulebook (story graph-operations-first-slice #111) ──
 
 const RULES = Object.freeze([
@@ -297,4 +386,4 @@ function rulebookRows(ta = TA) {
   return RULES.map((r) => ({ address: `39999:${ta}:rule-${r.name}`, author: ta, name: r.name, json: JSON.stringify(ruleJson(r)) }));
 }
 
-module.exports = { TA, TYPES, SLUGS, INSTALLED_D, RULES, seedFirmware, listAlone, addList, ruleJson, seedRulebook, rulebookRows };
+module.exports = { TA, TYPES, SLUGS, INSTALLED_D, RULES, seedFirmware, listAlone, addList, addDefaultList, takeBackDefaultList, ruleJson, seedRulebook, rulebookRows };

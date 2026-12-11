@@ -69,7 +69,9 @@
  * and the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug),
  * with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware with no list. An
  * object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is written even over a
- * state with no kernel header. With no assistant key nothing is added.
+ * state with no kernel header. With no assistant key nothing is added. At the end of the run the list added is taken
+ * out again when the run left it as it was added, so the state file holds what the operations wrote and nothing more;
+ * spec.keepFirmwareList true keeps it, for a suite that reads the list in the state after the run or builds a seed so.
  *
  * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
  * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
@@ -111,6 +113,7 @@ const OUT = process.argv[3] ? path.resolve(process.argv[3]) : null;
 const result = { error: null, scenarios: [], runs: {} };
 
 function finish(code) {
+  takeBackFirmwareList();
   result.runs = globalThis.__opsRuns || {};
   result.reader = readerInfo();
   result.spy = globalThis.__signingSpy || null;
@@ -413,52 +416,15 @@ function addFirmwareList(fake, stateFile) {
   const { getOwnerAssistantPubkey } = need('src/utils/assistantKeys.js');
   const ta = getOwnerAssistantPubkey() || null;
   if (!ta) return;
-  const H = require(path.join(__dirname, 'installedFirmwareGraph.js'));
-  const st = fake.readState(stateFile);
-  const at = (uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
-  if (at(`39999:${ta}:${H.INSTALLED_D}`)) return;
-  const byEid = new Map(st.nodes.map((n) => [n.eid, n]));
-  const out = (n, type) => st.rels.filter((r) => r.from === n.eid && r.type === type).map((r) => byEid.get(r.to)).filter(Boolean);
-  const nodes = [];
-  const relationships = [];
-  for (const slug of H.SLUGS) {
-    const h = at(`39998:${ta}:${slug}`);
-    if (!h) continue;
-    nodes.push(h.props.uuid);
-    for (const sup of out(h, 'IS_THE_CONCEPT_FOR')) {
-      if (typeof sup.props.uuid !== 'string') continue;
-      nodes.push(sup.props.uuid);
-      relationships.push({ nodeFrom: { slug: h.props.uuid }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: sup.props.uuid } });
-    }
-  }
-  const given = spec.firmwareList && typeof spec.firmwareList === 'object' ? spec.firmwareList : null;
-  if (!nodes.length && !given) return;
-  // The relationship-type elements the reader takes for firmware's with no list.
-  const kernelSlugs = new Set(H.TYPES.map((t) => t.slug));
-  const rt = at(`39998:${ta}:relationship-type`);
-  const seen = new Set();
-  const walk = (n) => {
-    if (seen.has(n.eid)) return;
-    seen.add(n.eid);
-    for (const e of out(n, 'HAS_ELEMENT')) {
-      if (e.props.pubkey !== ta || typeof e.props.uuid !== 'string') continue;
-      const tag = out(e, 'HAS_TAG').find((t) => t.props.type === 'json');
-      let slug = null;
-      try { slug = JSON.parse(tag.props.value).relationshipType.slug; } catch { /* not a type */ }
-      if (kernelSlugs.has(slug)) nodes.push(e.props.uuid);
-    }
-    for (const x of out(n, 'IS_A_SUPERSET_OF')) walk(x);
-  };
-  if (rt) for (const sup of out(rt, 'IS_THE_CONCEPT_FOR')) walk(sup);
-  H.addList(st, {
-    ta,
-    version: given && given.version !== undefined ? given.version : '1.0.0',
-    at: given && given.at !== undefined ? given.at : null,
-    nodes: [...nodes, ...((given && given.nodes) || [])],
-    relationships: [...relationships, ...((given && given.relationships) || [])],
-    kept: (given && given.kept) || [],
-  });
-  fake.writeState(stateFile, st);
+  defaultList = { fake, stateFile, token: require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(fake, stateFile, { ta, given: spec.firmwareList }) };
+}
+/** The list addFirmwareList added, taken out at the end of the run when the run left it as it was (finish). */
+let defaultList = null;
+function takeBackFirmwareList() {
+  if (!defaultList || !defaultList.token || spec.keepFirmwareList === true) return;
+  try {
+    require(path.join(__dirname, 'installedFirmwareGraph.js')).takeBackDefaultList(defaultList.fake, defaultList.stateFile, defaultList.token);
+  } catch (e) { process.stderr.write(`operationsHarness: the installed-firmware list it added wasn't taken out: ${e.message}\n`); }
 }
 
 /** Story graph-operations-first-slice #32 (ADR 0032): the fake relays and DNS in, once a run, before the catalog loads. */

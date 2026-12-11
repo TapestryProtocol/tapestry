@@ -122,7 +122,7 @@ function choiceFor(K, row, node, view, label) {
     return { why: "This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own", wayOn: 'Install the firmware, then repair again.' };
   }
   if (firmware.problems.length) {
-    return { why: `Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: ${firmware.problems[0]}`, wayOn: `Mend the firmware folder: ${firmware.problems.join('; ')}. Then repair again.` };
+    return { why: firmware.problems[0].replace(/\.$/, ''), wayOn: 'Then repair again.' };
   }
   // Firmware's own first: a firmware concept's header or element can carry the owner's sections kept beside it, as graph
   // add-to-concept leaves one, and is still firmware's, whose keys a reinstall gives (Decision 1's table order).

@@ -190,20 +190,34 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
 (async () => {
   try {
     const G = require(ROOT + '/test/helpers/graphFake.js');
-    // A node at an address of firmware's own nodes whose d-tag isn't a firmware concept's (isFirmwareNode, not isFirmware).
+    // A node at an address of firmware's own nodes whose d-tag isn't a firmware concept's (isFirmwareNode, not
+    // isFirmware). What firmware made is read from the installed-firmware list (story graph-operations-first-slice
+    // #110): the node is added, the seed's list names it, and the reader loads the list before firmwareNodeAddresses.
     const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
-    const fwAddress = [...K.firmwareNodeAddresses().addresses].sort().find((a) => !K.isFirmware(a));
+    const R = require(ROOT + '/src/lib/installedFirmware.js');
     const fwKey = require('crypto').randomUUID();
-    if (fwAddress) {
+    {
+      // The list a harness run adds, when the seed has none (the harness takes its own back out after a run).
+      const ta0 = G.readState(${JSON.stringify(file)}).nodes.find((n) => n.props.tapestryKey === ${JSON.stringify(ctx.c.word)}).props.pubkey;
+      require(ROOT + '/test/helpers/installedFirmwareGraph.js').addDefaultList(G, ${JSON.stringify(file)}, { ta: ta0 });
       const st = G.readState(${JSON.stringify(file)});
+      const ta = ta0;
+      const address = '39999:' + ta + ':a-firmware-node-no-concept-names';
+      const list = st.nodes.find((n) => n.props.uuid === '39999:' + ta + ':installed-firmware' && !n.labels.includes('NostrEventTag'));
+      const tag = list && st.rels.filter((r) => r.type === 'HAS_TAG' && r.from === list.eid).map((r) => st.nodes.find((n) => n.eid === r.to)).find((n) => n && n.props.type === 'json');
+      if (!tag) throw new Error("describe-node's seed must hold the installed-firmware list");
+      const json = JSON.parse(tag.props.value);
+      json.graph.nodes.push({ slug: address, uuid: address, name: address });
+      tag.props.value = JSON.stringify(json);
       const EG = require(ROOT + '/test/helpers/enumerationGraph.js');
-      const b = EG.builder(st);
-      if (!b.byUuid(fwAddress)) b.add(['ListItem', 'TapestryNode'], { uuid: fwAddress, kind: 39999, pubkey: st.nodes.find((n) => n.props.tapestryKey === ${JSON.stringify(ctx.c.word)}).props.pubkey, name: 'firmware node', tapestryKey: fwKey });
+      EG.builder(st).add(['ListItem', 'TapestryNode'], { uuid: address, kind: 39999, pubkey: ta, name: 'firmware node', tapestryKey: fwKey });
       G.writeState(${JSON.stringify(file)}, st);
     }
-    out.fwAddress = fwAddress || null;
     Object.assign(require(ROOT + '/src/operations/graph.js'), G.fakeGraph(${JSON.stringify(file)}));
     const read = G.readerOver(G.readState(${JSON.stringify(file)}));
+    await R.ensure(read, { now: Date.now() });
+    const fwAddress = [...K.firmwareNodeAddresses().addresses].sort().find((a) => a.endsWith(':a-firmware-node-no-concept-names') && !K.isFirmware(a));
+    out.fwAddress = fwAddress || null;
     const W = require(ROOT + '/src/operations/catalog/graph/_walk.js');
     const REL = require(ROOT + '/src/operations/catalog/graph/_relationships.js');
     const D = require(${JSON.stringify(DECL)});

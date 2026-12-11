@@ -223,15 +223,30 @@ const lockFree = (a) => !fs.existsSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.l
 const dumps = (a) => F.trace(path.join(a.dir, 'lifecycle.json')).filter((x) => x === 'dump').length;
 const sameGraph = (x, y) => JSON.stringify({ n: x.nodes, r: x.rels }) === JSON.stringify({ n: y.nodes, r: y.rels });
 /** The reader over `state`, in a child: its state, version and concept count. */
-const readerOver = (state) => H.inChild((ctx) => (async () => {
+const readerOver = (state, env = {}) => H.inChild((ctx) => (async () => {
   await ctx.R.ensure(ctx.read, { now: 0 });
   return { state: ctx.R.firmwareState ? ctx.R.firmwareState() : null, version: ctx.R.installed().version, concepts: ctx.R.concepts().length };
-})(), { state });
+})(), { state, env });
+
+/**
+ * A backup needs the assistant's real key (_identity.js's readIdentity), and the fixtures' assistant has none: `state`
+ * moved to a new assistant whose key is in a secure-keys folder → { state, env, pubkey, swap }, swap(text) moving any
+ * text the same way.
+ */
+async function rekeyed(state, label) {
+  const dir = fs.mkdtempSync(path.join(S.base(), label));
+  const keysDir = path.join(dir, 'secure-keys');
+  const { pubkey } = await F.makeIdentity(keysDir);
+  const swap = (x) => String(x).split(H.TA).join(pubkey);
+  return { state: JSON.parse(swap(JSON.stringify(state))), env: { TA_PUBKEY: pubkey, TAPESTRY_SECURE_KEYS_DIR: keysDir }, pubkey, swap };
+}
 
 let MG7 = null;
 async function mg7() {
   if (MG7) return MG7;
-  MG7 = H.opsRun({ state: await SF.todayState(), firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg7-', requests: [migrate('mg7'), migrate('mg7-again')] });
+  const k = await rekeyed(await SF.todayState(), 'mg7-keys-');
+  const a = H.opsRun({ state: k.state, env: k.env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg7-', requests: [migrate('mg7'), migrate('mg7-again')] });
+  MG7 = { ...a, keyed: k };
   return MG7;
 }
 
@@ -242,11 +257,11 @@ test('MG7 [AC8; Decision 8]: the job over today\'s install, carried: a backup, t
   const d = r.body.data;
   assert(F.ID_RE.test(String(d.backup)) && dumps(a) === 1, `one backup was taken; got ${show(d.backup)} and ${dumps(a)} dump(s)`);
   const rep = d.report || {};
-  assert(rep.version === '1.0.0' && rep.list === H.LIST && rep.change, `report: version, list, change; got ${show(rep).slice(0, 400)}`);
+  assert(rep.version === '1.0.0' && rep.list === a.keyed.swap(H.LIST) && rep.change, `report: version, list, change; got ${show(rep).slice(0, 400)}`);
   const outcomes = ['added', 'changed', 'unchanged', 'kept', 'put-back', 'not-in-source', 'blocked'];
   assert(rep.counts && outcomes.every((o) => Number.isInteger(rep.counts[o])) && rep.counts.added === 0, `report.counts has the seven outcomes, added 0; got ${show(rep.counts)}`);
   assert(rep.relationships && Object.values(rep.relationships).filter(Number.isInteger).length === 4, `report.relationships has four integers; got ${show(rep.relationships)}`);
-  const after = readerOver(a.state());
+  const after = readerOver(a.state(), a.keyed.env);
   assert(after.state === 'listed' && after.version === '1.0.0' && after.concepts === 41, `the reader after: listed, 1.0.0, 41 concepts; got ${show(after)}`);
   const entry = GS.entriesOf(a.state()).find((e) => e.operation === 'lifecycle seed-firmware');
   assert(entry && entry.byRole === 'owner', `seed-firmware's entry carries the role owner; got ${show(entry && { byRole: entry.byRole, operation: entry.operation })}`);
@@ -271,11 +286,12 @@ test('MG9 [AC8]: over today\'s install with a node of the owner\'s at the list\'
   const word = { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] };
   const n = SF.addNode(s, ['ListItem'], { uuid: SF.installedGraphAddress(), kind: 39999, pubkey: SF.TA, name: 'installed firmware', created_at: 1700000000 });
   SF.addTagNodes(s, n, [['d', 'installed-firmware'], ['name', 'installed firmware'], ['json', JSON.stringify({ word, graph: { nodes: [], relationships: [], imports: [] } })]]);
-  const a = H.opsRun({ state: s, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg9-', requests: [migrate('mg9')] });
+  const k = await rekeyed(s, 'mg9-keys-');
+  const a = H.opsRun({ state: k.state, env: k.env, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg9-', requests: [migrate('mg9')] });
   const r = a.req('mg9');
   assert(r.status >= 400 && /address-held|isn't seed-firmware's|without seed-firmware's mark|holds a node/.test(show(r.body)), `the run fails with seed-firmware's address-held words; got ${r.status} ${show(r.body).slice(0, 600)}`);
   assert(dumps(a) === 1, `a backup was taken; got ${dumps(a)}`);
-  assert(sameGraph(a.state(), s), 'no list is written: the state equals the seed');
+  assert(sameGraph(a.state(), k.state), 'no list is written: the state equals the seed');
   assert(lockFree(a), 'the lifecycle lock is released');
 });
 

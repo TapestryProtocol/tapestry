@@ -26,10 +26,11 @@
  *   UL9  a concept's superset may be unlinked from its last parent: its concept is no longer a kind of the other, and it
  *        stays its concept's superset
  *   UL10 unknown-node, not-a-set and not-a-parent, as link-set refuses them; nothing changes
- *   UL11 a firmware link is refused firmware-link, naming the part of firmware's definition that makes it and
- *        seed-firmware: a set file (a), existing-sets (b), a concept manifest (c), a community reference (d); it stays
- *   UL12 every class-thread link the shipped firmware's definition makes is refused firmware-link, naming its part, and
- *        every shipped existing-sets category resolves to a firmware concept (a sweep over firmware/active)
+ *   UL11 a firmware link is refused firmware-link, naming the installed-firmware list and seed-firmware, for each part
+ *        of firmware's definition: a set file (a), existing-sets (b), a concept manifest (c), a community reference
+ *        (d); it stays (story 110: the list names each link)
+ *   UL12 every class-thread link the shipped firmware's definition makes, named by the list, is refused firmware-link,
+ *        naming the list, and every shipped existing-sets category resolves to a firmware concept (a sweep)
  *   UL13 the owner's own link between two firmware sets isn't firmware's, and is unlinked
  *   UL14 a peer's lettered set under the parent its event names is refused peer-link, naming the author; the owner's own
  *        link to that same set is unlinked
@@ -70,22 +71,30 @@ const FREE = 'fw:nostr-relay/sets/free-relays';
 const PROFILE = 'fw:nostr-relay/sets/profile-relays';
 
 /**
- * What a firmware-link refusal must name for each part of firmware's definition (ADR Decision 6's table): its own part,
- * and none of the others, so a message that lists every part names none. (a) is the set file's name.
+ * Story graph-operations-first-slice #110 (ADR 0110 Decision 3): what firmware made is read from the installed-firmware
+ * list, not the files. The list each run hands the harness names every link CT.firmwareDefinition() yields, by the
+ * addresses in the seeded graph, and runs with no firmware folder. A firmware-link refusal names the list.
  */
-const PART = {
-  a: { says: (m, l) => m.includes(l.file), what: (l) => `the set file ${l.file}`, not: /existing-sets|community.?reference/i },
-  b: { says: (m) => /existing-sets/.test(m), what: () => 'existing-sets', not: /community.?reference/i },
-  c: { says: (m) => /manifest/i.test(m), what: (l) => `the concept manifest ${l.file}`, not: /existing-sets|community.?reference/i },
-  d: { says: (m) => /community.?reference/i.test(m), what: () => 'the community reference', not: /existing-sets/ },
-};
-/** Every way `message` fails to name part `l.part` and seed-firmware, as sentences. */
-function partProblems(message, l) {
+const LIST = `39999:${S.TA}:installed-firmware`;
+const LIST_WORDS = `the installed-firmware list (${LIST}), which names this link among those firmware 1.0.0 made`;
+function firmwareListOf(g, links) {
+  const nodes = new Set();
+  const relationships = [];
+  for (const l of links) {
+    const from = g.uuids[l.parent];
+    const to = g.uuids[l.set];
+    if (!from || !to) continue;
+    nodes.add(from);
+    nodes.add(to);
+    relationships.push({ nodeFrom: { slug: from }, relationshipType: { slug: PROP }, nodeTo: { slug: to } });
+  }
+  return { nodes: [...nodes], relationships };
+}
+/** Every way `message` fails to name the list and seed-firmware, as sentences. */
+function listProblems(message) {
   const m = String(message);
-  const p = PART[l.part];
   const problems = [];
-  if (!p.says(m, l)) problems.push(`it doesn't name ${p.what(l)}`);
-  if (p.not.test(m)) problems.push(`it names another part too (${p.not})`);
+  if (!m.includes(LIST_WORDS)) problems.push(`it doesn't say "${LIST_WORDS}"`);
   if (!/seed-firmware/.test(m)) problems.push('it doesn\'t name lifecycle seed-firmware');
   return problems;
 }
@@ -102,6 +111,7 @@ function main() {
   const history = (id, node) => ({ id, method: 'GET', url: `/api/tapestry/graph/history?node=${node}&limit=200`, caller: 'owner' });
   const r = S.runHarness({
     spy: true,
+    firmwareList: firmwareListOf(g, CT.firmwareDefinition().links),
     scenarios: [{
       graphFake: { stateFile: file },
       requests: [
@@ -145,7 +155,7 @@ function main() {
         { id: 'ul16-refused', argv: ['graph', 'unlink-set', '--set', k['House cats'], '--parent', k.Felines] },
       ],
     }],
-  }, { dir });
+  }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) });
   MAIN = { r, a: S.answered(r), g, file, k, nobody };
   return MAIN;
 }
@@ -157,7 +167,7 @@ function sweep() {
   const g = CT.firmwareSweepGraph();
   const file = g.file(dir);
   const requests = g.links.map((l, i) => ({ id: `sweep-${i}`, method: 'POST', url: ROUTE, caller: 'owner', body: { set: g.keys[l.set], parent: g.keys[l.parent] } }));
-  const r = S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests }] }, { dir });
+  const r = S.runHarness({ firmwareList: firmwareListOf(g, g.links), scenarios: [{ graphFake: { stateFile: file }, requests }] }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) });
   SWEEP = { r, a: S.answered(r), g, file, links: g.links };
   return SWEEP;
 }
@@ -315,7 +325,7 @@ test('UL10: unknown-node, not-a-set and not-a-parent, as link-set refuses them; 
   assert(!S.entriesOf(graph()).some((e) => [nobody, k.G, k.Rex, k.feline].some((x) => (e.keys || []).includes(x))), 'no entry names any of them');
 });
 
-test('UL11: a firmware link is refused firmware-link, naming the part of firmware\'s definition that makes it, and seed-firmware; it stays', () => {
+test('UL11: a firmware link is refused firmware-link, naming the installed-firmware list, and seed-firmware; it stays', () => {
   const { k } = main();
   const def = CT.firmwareDefinition();
   const find = (part, parent, set) => def.links.find((l) => l.part === part && l.parent === parent && l.set === set);
@@ -328,13 +338,13 @@ test('UL11: a firmware link is refused firmware-link, naming the part of firmwar
   for (const [id, l] of cases) {
     assert(l, `${id}: (the seed: the firmware's files make this link)`);
     const b = refused(id, 409, 'firmware-link');
-    const problems = partProblems(b.error, l);
+    const problems = listProblems(b.error);
     assert(!problems.length, `${id}, part (${l.part}): ${problems.join('; ')}; got ${show(b.error)}`);
     assert(links(k[l.parent], k[l.set]) === 1 && entriesFor(k[l.parent], k[l.set]).length === 0, `${id}: the link is still there, and nothing was recorded`);
   }
 });
 
-test('UL12: every class-thread link the shipped firmware\'s definition makes is refused firmware-link, naming its part (a sweep)', () => {
+test('UL12: every class-thread link the shipped firmware\'s definition makes, named by the list, is refused firmware-link, naming the list (a sweep)', () => {
   const def = CT.firmwareDefinition();
   const unresolved = def.links.filter((l) => l.part === 'b' && !l.resolves);
   assert(!unresolved.length, `every shipped existing-sets category resolves to a firmware concept (ADR Decision 6); these don't: ${show(unresolved.map((l) => `${l.category} → ${l.parentConcept}, ${l.concept}`))}`);
@@ -345,7 +355,7 @@ test('UL12: every class-thread link the shipped firmware\'s definition makes is 
   s.links.forEach((l, i) => {
     const x = answer(`sweep-${i}`, sweep);
     if (x.status !== 409 || !x.body || x.body.code !== 'firmware-link') { bad.push(`(${l.part}) ${l.parent} ─▶ ${l.set}: ${x.status} ${said(x)}`); return; }
-    const problems = partProblems(x.body.error, l);
+    const problems = listProblems(x.body.error);
     if (problems.length) bad.push(`(${l.part}) ${l.parent} ─▶ ${l.set}: ${problems.join('; ')}: ${show(x.body.error)}`);
   });
   assert(!bad.length, `of ${s.links.length} firmware links, ${bad.length} weren't refused as firmware's own part: ${bad.slice(0, 6).join(' | ')}${bad.length > 6 ? ` | and ${bad.length - 6} more` : ''}`);

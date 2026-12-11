@@ -95,30 +95,21 @@ function firmwareUuid(slug) {
   return require('../../../lib/installedFirmware').conceptAddress(slug);
 }
 /**
- * A concept's address on this instance when the active firmware's manifest names its slug, or null: the files' answer,
- * kept for what firmware made until an instance with no installed list is settled (ADR 0093 Decision 3). Not exported.
+ * Is this header a firmware concept? The installed-firmware reader says, from its list (story
+ * graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 2): a header the list names; with
+ * firmware and no list, or before the first load, any header under the assistant; with no firmware, a kernel concept's.
  */
-function manifestUuid(slug) {
-  return require('../../../api/normalize/firmware').conceptUuid(slug) || null;
-}
-/** Is this header a firmware concept: its address the assistant's for a slug of the active firmware's manifest? */
 function isFirmware(uuid) {
-  if (typeof uuid !== 'string') return false;
-  const d = uuid.split(':').slice(2).join(':');
-  return !!d && manifestUuid(d) === uuid;
+  return require('../../../lib/installedFirmware').isFirmwareConcept(uuid);
 }
 
 // ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5;
-//  #95, ADR graph-operations-first-slice/0095 Decisions 1 and 3) ──
-//   firmwareNodeAddresses()                          the addresses of the nodes the install target lists, and the files of
-//                                                    its set links
-//   isFirmwareNode(address)                          an address of that list
-//   isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter })  a node for one of firmware's set links, by
-//                                                    its shape and the install's record
-//   isFirmwareOwn({ address, author, cameFrom, installed, relationshipLetter })  firmware's own node, by any of the
-//                                                    three marks
+//  #95, ADR graph-operations-first-slice/0095 Decisions 1 and 3; #110, ADR graph-operations-first-slice/0110 Decision 2) ──
+//   firmwareNodeAddresses()                          the addresses of the nodes the installed-firmware list names
+//   isFirmwareNode(address)                          a node firmware made, as the reader says
+//   isFirmwareSetLink(node)                          false: the list names a set link's node, so its shape marks nothing
+//   isFirmwareOwn({ address })                       firmware's own node: a firmware concept's header, or a node it made
 //   LETTER_TAGS, MAX_RECORD                          the tags that make a relationship letter; the longest record taken
-const firmwareNodesCache = new Map();
 /** The tags the install target gives a set's relationship letter (src/firmware/target.js, 1c½), beside d, name and z. */
 const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
 /**
@@ -127,75 +118,30 @@ const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
  */
 const MAX_RECORD = 10000;
 /**
- * The address of every node today's install leaves for the active firmware, under this instance's assistant: its
- * headers, core nodes, elements and sets, as lifecycle seed-firmware's target lists them (src/firmware/target.js), a set's
- * relationship letter aside, whose address there is a stand-in; and letterFiles, the file of each of those letters, the
- * set files whose links the install gives a random address. → { addresses: Set, letterFiles: Set, problems: [string] }.
- * Worked out once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a
- * firmware folder that can't be installed, both sets are empty and problems say why, so no node is taken for the
- * instance's own that may be firmware's; that answer isn't kept, so a folder mended since is read on the next call.
+ * The address of every node the installed-firmware list names → { addresses: Set, letterFiles: Set, problems: [string] }.
+ * letterFiles is always empty now: a set link's node is named by its address like any other. With no assistant key, or
+ * while firmware's own can't be told apart (no list, or nothing read yet), addresses is empty and problems says why, so
+ * a caller that must not take firmware's for the instance's own stops there.
  */
 function firmwareNodeAddresses() {
-  const ta = assistant();
-  if (!ta) return { addresses: new Set(), letterFiles: new Set(), problems: ['this instance has no assistant key'] };
-  if (firmwareNodesCache.has(ta)) return firmwareNodesCache.get(ta);
-  let out;
-  try {
-    const { buildTarget } = require('../../../firmware/target');
-    const firmware = require('../../../api/normalize/firmware');
-    const target = buildTarget({ dir: firmware.firmwareDir(), ta });
-    const problems = (target.problems || []).map((p) => (typeof p === 'string' ? p : JSON.stringify(p)));
-    const nodes = (target.nodes || []).filter(Boolean);
-    out = problems.length
-      ? { addresses: new Set(), letterFiles: new Set(), problems }
-      : {
-        addresses: new Set(nodes.filter((n) => !n.letter && typeof n.address === 'string' && n.address).map((n) => n.address)),
-        letterFiles: new Set(nodes.filter((n) => n.letter && typeof n.file === 'string').map((n) => n.file)),
-        problems: [],
-      };
-  } catch (e) {
-    out = { addresses: new Set(), letterFiles: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
-  }
-  if (!out.problems.length) firmwareNodesCache.set(ta, out);
-  return out;
+  const R = require('../../../lib/installedFirmware');
+  if (!assistant()) return { addresses: new Set(), letterFiles: new Set(), problems: ['this instance has no assistant key'] };
+  const u = R.unlisted();
+  if (u) return { addresses: new Set(), letterFiles: new Set(), problems: [u.message] };
+  return { addresses: R.firmwareState() === 'listed' ? R.installed().nodes : new Set(), letterFiles: new Set(), problems: [] };
 }
-/** Is this address one of firmware's own nodes' (firmwareNodeAddresses)? */
+/** Is this address a node firmware made? The reader's isFirmwareNode. */
 function isFirmwareNode(address) {
-  return typeof address === 'string' && !!address && firmwareNodeAddresses().addresses.has(address);
+  return require('../../../lib/installedFirmware').isFirmwareNode(address);
 }
-/**
- * A record property, as the node's text or as an object, → the object, or null when it isn't JSON of an object or is
- * longer than MAX_RECORD characters.
- */
-function recordPart(v) {
-  if (isObject(v)) return JSON.stringify(v).length > MAX_RECORD ? null : v;
-  if (typeof v !== 'string' || !v || v.length > MAX_RECORD) return null;
-  try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
+/** Kept for its callers: the list names the node firmware installed for a set link, so isFirmwareNode marks it. */
+function isFirmwareSetLink() {
+  return false;
 }
-/**
- * Is this the node firmware installed for one of its set links (ADR 0095 Decision 1)? It is a relationship letter, as
- * the install target builds one (relationshipLetter: not labelled Set, and holding each of LETTER_TAGS); its author is
- * the instance's assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads
- * one; and its cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). So a set
- * whose file is still the firmware's and whose address isn't, or any other node holding a set file's record, isn't one.
- * cameFrom and installed are the node's properties, as text or as objects, each at most MAX_RECORD characters. Never
- * throws: anything else answers false.
- */
-function isFirmwareSetLink(node) {
-  const { author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
-  if (relationshipLetter !== true) return false;
-  const ta = assistant();
-  if (!ta || author !== ta) return false;
-  const record = recordPart(installed);
-  if (!record || typeof record.digest !== 'string' || !isObject(record.parts)) return false;
-  const from = recordPart(cameFrom);
-  if (!from || from.kind !== 'file' || typeof from.address !== 'string') return false;
-  return firmwareNodeAddresses().letterFiles.has(from.address);
-}
-/** Is this node firmware's own: a firmware concept's header, an address the target lists, or a set link's node? */
+/** Is this node firmware's own: a firmware concept's header, or a node the reader says firmware made? */
 function isFirmwareOwn(node) {
-  const { address, author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
-  return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter });
+  const { address } = isObject(node) ? node : {};
+  return isFirmware(address) || isFirmwareNode(address);
 }
 
 // ── the refusals ──
@@ -830,28 +776,6 @@ async function headersAt(read, addresses) {
   return { present, withLetters: present.filter((a) => found.get(a)) };
 }
 
-/**
- * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent,
- * through headersAt: { present, withLetters }, slugs in the order given. A slug with no address (no assistant, or not a
- * firmware concept of the active manifest) is never present (ADR 0069 Decision 1).
- */
-async function firmwareHeadersIn(read, slugs) {
-  const uuids = new Map();
-  for (const s of slugs) { const u = manifestUuid(s); if (u) uuids.set(s, u); }
-  const { present: at, withLetters: lettered } = await headersAt(read, [...uuids.values()]);
-  const has = new Set(at);
-  const letters = new Set(lettered);
-  const present = [];
-  const withLetters = [];
-  for (const s of new Set(slugs)) {
-    const u = uuids.get(s);
-    if (!u || !has.has(u)) continue;
-    present.push(s);
-    if (letters.has(u)) withLetters.push(s);
-  }
-  return { present, withLetters };
-}
-
 /** C3: the superset of each firmware concept named, by slug; refuses not-installed, naming the first missing. */
 async function supersetsOf(read, slugs) {
   const uuids = Object.fromEntries(slugs.map((s) => [s, firmwareUuid(s)]));
@@ -1037,5 +961,5 @@ module.exports = {
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs,
   conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
-  FIRMWARE_HEADER_LABELS, firmwareHeadersIn, headersAt,
+  FIRMWARE_HEADER_LABELS, headersAt,
 };

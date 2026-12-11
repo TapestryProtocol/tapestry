@@ -20,7 +20,7 @@
  *               otherwise, an empty firmware folder. ctx: { R (the reader), req(path under the checkout), read (the
  *               cypher engine over ctx.state, each statement logged), log (the statements, { cypher, params }), count(),
  *               state, TA, fail (an error read throws while set) }. → what fn returned, as JSON.
- *   opsRun({ state, requests, cli, firmwareList, firmwareFolder, lifecycle, graphFailures, label, preload, firmwareLoad })  the real catalog in
+ *   opsRun({ state, requests, cli, firmwareList, keepFirmwareList, firmwareFolder, lifecycle, graphFailures, label, preload, firmwareLoad })  the real catalog in
  *               test/helpers/operationsHarness.js over the state through the cypher engine, lifecycle's system faked,
  *               no firmware folder unless given. → graphOpsSuite.answered's, with state() and dir.
  */
@@ -93,7 +93,7 @@ async function build() {
     link(setSuperset, 'HAS_ELEMENT', n);
     return n;
   };
-  const element = (key, d, concept) => lettered(A[key], 39999, ['ListItem'], [['d', d], ['name', d], ['z', `39998:${TA}:${concept}`], ['json', JSON.stringify({ word: { slug: d, name: d, wordTypes: ['word', concept] }, [concept]: { name: d, slug: d } })]]);
+  const element = (key, d, concept) => lettered(A[key], 39999, ['ListItem'], [['d', d], ['name', d], ['z', `39998:${TA}:${concept}`], ['json', JSON.stringify({ word: { slug: d, name: d, wordTypes: ['word', concept] }, [concept]: { name: d, slug: d, description: `${d}, a ${concept}` } })]]);
   const n = {
     H_DOG: byUuid(A.H_DOG), S_DOG: byUuid(A.S_DOG), H_TOY: byUuid(A.H_TOY), S_TOY: byUuid(A.S_TOY), H_PET: byUuid(A.H_PET), S_PET: byUuid(A.S_PET),
     WORKING: set('WORKING', 'working-dogs', 'working dogs'), HERDING: set('HERDING', 'herding-dogs', 'herding dogs'),
@@ -178,7 +178,7 @@ function inChild(fn, { state = empty(), args = null, env = {}, firmwareFolder = 
 }
 
 /** One harness run over `state`; see the header. */
-function opsRun({ state, requests = [], cli = [], firmwareList, firmwareFolder = 'empty', lifecycle = {}, graphFailures = null, label = 'firmware-list-ops-', preload = null, firmwareLoad = null } = {}) {
+function opsRun({ state, requests = [], cli = [], firmwareList, keepFirmwareList = false, firmwareFolder = 'empty', lifecycle = {}, graphFailures = null, label = 'firmware-list-ops-', preload = null, firmwareLoad = null, env: extraEnv = null } = {}) {
   const dir = S.tmp(label);
   const graphFile = path.join(dir, 'graph.json');
   const base = copy(state);
@@ -187,9 +187,10 @@ function opsRun({ state, requests = [], cli = [], firmwareList, firmwareFolder =
   CG.writeState(graphFile, base);
   const lifecycleFile = path.join(dir, 'lifecycle.json');
   LF.newFakeState(lifecycleFile, lifecycle);
-  const env = S.childEnv(dir, { firmwareFolder });
+  const env = { ...S.childEnv(dir, { firmwareFolder }), ...(extraEnv || {}) };
   const spec = { scenarios: [{ lifecycleFake: { stateFile: lifecycleFile }, graphFake: { stateFile: graphFile, engine: 'cypher' }, requests, cli }] };
   if (firmwareList !== undefined) spec.firmwareList = firmwareList;
+  if (keepFirmwareList) spec.keepFirmwareList = true;
   if (preload) spec.preload = preload;
   if (firmwareLoad) spec.firmwareLoad = firmwareLoad;
   const r = S.runHarness(spec, { dir, env });

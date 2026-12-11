@@ -36,7 +36,9 @@
  *        another set is refused, naming the link and seed-firmware; nothing changes
  *   LS13 firmware-prunes, shape 2: a link that would make an earlier direct link from that superset prunable is refused,
  *        naming the earlier link: the set itself was under the superset, or a set below it was; nothing changes
- *   LS14 under the owner's own concept, or a firmware concept whose folder has no manifest.json, both shapes are linked
+ *   LS14 under the owner's own concept both shapes are linked; under a firmware concept whose folder has no
+ *        manifest.json, shape 1 is refused firmware-prunes since story 110 (the list, not the folder, says what is
+ *        firmware's)
  *   LS15 an admin's call is recorded as the admin's
  *   LS16 nothing is signed and no key is read, accepted, refused or repeated (refused: an element as the parent)
  *   LS17 a visitor is refused 401 and a stranger 403, and neither links anything: the command links that pair afterwards
@@ -93,6 +95,15 @@ const OBF = 'fw:nostr-relay/sets/organization-by-firmware';
 const OBM = 'fw:nostr-relay/sets/organization-by-monetization';
 const PROFILE = 'fw:nostr-relay/sets/profile-relays';
 
+/**
+ * Story graph-operations-first-slice #110 (ADR 0110 Decision 3): which concepts are firmware's is read from the
+ * installed-firmware list, not the files. The run's list names the firmware concepts' headers (the seed's fw:<slug>
+ * nodes), and it runs with no firmware folder.
+ */
+function firmwareListOf(g) {
+  return { nodes: Object.keys(g.uuids).filter((n) => /^fw:[^/]+$/.test(n)).map((n) => g.uuids[n]).filter(Boolean) };
+}
+
 let MAIN = null;
 function main() {
   if (MAIN) return MAIN;
@@ -105,6 +116,7 @@ function main() {
   const history = (id, node) => ({ id, method: 'GET', url: `/api/tapestry/graph/history?node=${node}&limit=200`, caller: 'owner' });
   const r = S.runHarness({
     spy: true,
+    firmwareList: firmwareListOf(g),
     scenarios: [{
       graphFake: { stateFile: file },
       requests: [
@@ -151,7 +163,7 @@ function main() {
         { id: 'ls18-refused', argv: ['graph', 'link-set', '--set', k.Tabbies, '--parent', k.Goldie] },
       ],
     }],
-  }, { dir });
+  }, { dir, env: S.childEnv(dir, { firmwareFolder: 'empty' }) });
   MAIN = { r, a: S.answered(r), g, file, k, nobody };
   return MAIN;
 }
@@ -387,14 +399,17 @@ test('LS13: firmware-prunes, shape 2: a link that would make an earlier direct l
   assert(entriesFor(k[OBF], k['Bookmarked relays']).length === 0 && entriesFor(k[OBF], k['Relay folders']).length === 0, 'neither recorded an entry');
 });
 
-test('LS14: under the owner\'s own concept, or a firmware concept whose folder has no manifest.json, both shapes are linked', () => {
+test('LS14: under the owner\'s own concept both shapes are linked; under a firmware concept whose folder has no manifest.json, shape 1 is now refused firmware-prunes', () => {
   const { k } = main();
   const shape1 = ok('ls14-owner-shape-1');
   assert(shape1.outcome === 'linked' && links(k.Toys, k.Jigsaws) === 1, `Jigsaws, already below Toys through Puzzles, straight under Toys: linked, since toy isn't firmware's; got ${show(shape1)}`);
   const shape2 = ok('ls14-owner-shape-2');
   assert(shape2.outcome === 'linked' && links(k.Puzzles, k.Blocks) === 1, `Blocks, straight under Toys, under Puzzles too: linked; got ${show(shape2)}`);
-  const noManifest = ok('ls14-no-manifest');
-  assert(noManifest.outcome === 'linked' && links(k['fw:property/superset'], k['Field details']) === 1, `Field details straight under property's superset: linked, since install prunes only concepts whose folder has a manifest.json (ADR Decision 6); got ${show(noManifest)}`);
+  // Story 110: the list says which concepts are firmware's, and no folder is read, so whether a concept's folder has a
+  // manifest.json no longer counts: property is firmware's, and the prune covers its superset.
+  const noManifest = refused('ls14-no-manifest', 409, 'firmware-prunes');
+  assert(names(noManifest.error, k['Field details']) && names(noManifest.error, k['fw:property/superset']), `Field details straight under property's superset: refused, naming the link; got ${show(noManifest.error)}`);
+  assert(links(k['fw:property/superset'], k['Field details']) === 0, 'the link was rolled back');
 });
 
 test('LS15: an admin\'s call is recorded as the admin\'s', () => {

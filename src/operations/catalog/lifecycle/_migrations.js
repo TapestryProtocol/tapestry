@@ -3,9 +3,11 @@
  * The migrations lifecycle migrate can run — ADR graph-operations-foundation/0003 Decisions 3, 4 and 5, with Decision
  * 4's check for shared keys as ADR graph-operations-foundation/0009 amends it. A helper of the lifecycle operations.
  *
- * Each entry is { name, summary, requires, plan(system), apply(plan, system, progress) }:
+ * Each entry is { name, summary, requires, plan(system), apply(plan, system, progress, run) }:
  *   plan     only reads; resolves { applied, changes, needsBackup, details }
- *   apply    makes the changes and resolves the migration's report
+ *   apply    makes the changes and resolves the migration's report; run is { runId, by, byRole }, the run that holds
+ *            the lifecycle lock (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110
+ *            Decision 8)
  *   progress(fields) writes { stage, … } into the run's file, so status can show a running migration
  *
  * Whether a migration is applied is read from the graph each time, never recorded (Sub-decision 2), so a restore of a
@@ -340,6 +342,69 @@ function describeEventLess(report) {
   return words.join(' ');
 }
 
+// ── installed-firmware-list (ADR graph-operations-first-slice/0110 Decision 8) ─────────────────────────────────────
+
+/**
+ * The version of the firmware the instance carries, or null when it carries none: read through src/api/firmware/carried.js,
+ * the one file that reads the carried folder outside the install (story graph-operations-first-slice #96).
+ */
+function carriedVersion() {
+  try {
+    return require('../../../api/firmware/carried').carried({ versionsDir: null }).version;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Applied when firmware has an installed-firmware list, or there is no firmware: the reader, loaded through the plan's
+ * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries.
+ */
+async function planList(system) {
+  const R = require('../../../lib/installedFirmware');
+  R.invalidate();
+  await R.ensure((q, params) => read(system, q, params));
+  const state = R.firmwareState();
+  if (state === 'listed') return { applied: true, needsBackup: false, changes: { list: false }, details: { state, version: R.installed().version } };
+  if (state !== 'unlisted') return { applied: true, needsBackup: false, changes: { list: false }, details: { state } };
+  const carried = carriedVersion();
+  return { applied: false, needsBackup: carried !== null, changes: { list: true }, details: { state, carried } };
+}
+
+/**
+ * lifecycle seed-firmware, inside this run: it takes no lock of its own (heldLock), and its change entry carries the
+ * run's caller. A refusal or failure fails the run with seed-firmware's words.
+ */
+async function applyList(plan, system, progress, run = {}) {
+  if (!plan.details || !plan.details.carried) {
+    throw new Error("this instance carries no firmware files (its firmware folder has no manifest.json), so the installed-firmware list can't be written from them; nothing was changed. Put the firmware back in its folder and run installed-firmware-list again");
+  }
+  progress({ stage: 'seed-firmware', version: plan.details.carried });
+  const { findOperation, callOperation, runAfterAnswer } = require('../../index');
+  const op = findOperation('lifecycle', 'seed-firmware');
+  if (!op) throw new Error("lifecycle seed-firmware isn't among the operations; nothing was changed");
+  const R = require('../../../lib/installedFirmware');
+  const caller = { role: run.byRole || 'local', pubkey: run.by && run.by !== 'local' ? run.by : null };
+  const a = await callOperation(op, {}, { via: 'job', caller, heldLock: run.runId }, { source: 'body' });
+  await runAfterAnswer(a.after, op);
+  if (a.status !== 200 || !a.body || a.body.success !== true) {
+    const b = a.body || {};
+    throw new Error(`seed-firmware answered ${a.status}${b.code ? ` ${b.code}` : ''}: ${b.error || 'no words'}`);
+  }
+  const d = a.body.data || {};
+  return { version: d.version, list: R.listAddress(), counts: d.counts, relationships: countsOf(d.relationships), change: d.change, note: d.note };
+}
+
+/** seed-firmware's relationships answer, as counts. */
+function countsOf(rels) {
+  const r = rels || {};
+  return Object.fromEntries(['added', 'removed', 'changed', 'kept'].map((k) => [k, Array.isArray(r[k]) ? r[k].length : Number(r[k]) || 0]));
+}
+
+function describeList(report) {
+  return `Wrote the installed-firmware list (${report.list}) for firmware ${report.version}, through seed-firmware: ${report.note || ''}`.trim();
+}
+
 // ── The list ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MIGRATIONS = [
@@ -358,6 +423,14 @@ const MIGRATIONS = [
     plan: planEventLess,
     apply: applyEventLess,
     describe: describeEventLess,
+  },
+  {
+    name: 'installed-firmware-list',
+    summary: "Write the installed-firmware list for firmware installed before there was one, through lifecycle seed-firmware from the firmware the instance carries, so firmware's own nodes can be told from the instance's",
+    requires: ['tapestry-keys'],
+    plan: planList,
+    apply: applyList,
+    describe: describeList,
   },
 ];
 

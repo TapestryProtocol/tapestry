@@ -112,6 +112,11 @@ async function main() {
       if (!fs.existsSync(seamFile)) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
       const seam = require(seamFile);
       const fakeFile = spec.graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
+      // Story graph-operations-first-slice #110 (ADR 0110 Decision 11): the installed-firmware list, as
+      // test/helpers/operationsHarness.js adds it, so a graph the kernel's headers are in isn't unlisted.
+      // spec.firmwareList false adds none; an object adds its nodes and relationships.
+      const ta = require(path.join(ROOT, 'src/utils/assistantKeys.js')).getOwnerAssistantPubkey() || null;
+      if (ta) require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(require(path.join(__dirname, fakeFile)), spec.graphFakeState, { ta, given: spec.firmwareList });
       const fake = require(path.join(__dirname, fakeFile)).fakeGraph(spec.graphFakeState);
       for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
     }

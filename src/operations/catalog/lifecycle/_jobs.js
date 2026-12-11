@@ -328,7 +328,9 @@ async function runMigrateJob(request, system) {
     }
     progress({ stage: 'planning' });
     plan = await m.plan(system, { full: true });
-    const report = await m.apply(plan, system, progress);
+    // The run, so a migration that calls another operation can do so inside it (ADR graph-operations-first-slice/0110
+    // Decision 8): its id, the lock's, and who started it.
+    const report = await m.apply(plan, system, progress, { runId: request.runId, by: request.by || null, byRole: request.byRole || null });
     progress({ stage: 'done' });
     return { migration: name, by: request.by || null, backup, report, note: m.describe(report) };
   } finally {

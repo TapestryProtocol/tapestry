@@ -195,19 +195,19 @@ One harness run over FW, no folder, `spec.firmwareList` left out (the state has 
   - node ROVER: 409 `firmware-membership`, the words of OP7;
   - node FIDO: 409 `firmware-membership`; the error holds `which makes <FIDO> an element of <H_DOG>`; MY_DOGS still holds FIDO;
   - node LASSIE: 409 `firmware-membership`; the error holds `which names the membership of <LASSIE> in <HERDING>`.
-- **OP9.** `graph add-to-concept`, concept toy:
+- **OP9.** `graph add-to-concept`, concept toy, each call with `tolerate: true` (toy's schema requires a description the call doesn't give):
   - node ROVER: 200; toy's section is in ROVER's `tapestryOwnSections`; ROVER's `json` tag equals the seed's;
-  - node WORKING: 200; the section is in `tapestryOwnSections` (beside);
+  - node LASSIE: 200; the section is in `tapestryOwnSections` (beside). A set can't stand in here: add-to-concept refuses any set `made-elsewhere` before it reads what firmware made;
   - concept dog, node BALL: 200; dog's section is in BALL's `json` tag.
 - **OP10.** `graph update-concept` of dog: 409 `firmware-concept`; unchanged. Of toy, with a new description: 200. `graph delete-concept` of dog: 409 `firmware-concept`.
-- **OP11.** `graph describe-concept` of dog answers `firmware: true` and `writable: false`; of toy, `firmware: false` and `writable: true`. `graph describe-node` of ROVER answers its firmware mark true; of REX, false.
+- **OP11.** `graph describe-concept` of dog answers `firmware: true`; of toy, `firmware: false`. Its answer has no `writable` field, so the build checks `firmware` alone. `graph describe-node` of ROVER answers its firmware mark true; of REX, false.
 
 ## The window: GT cases
 
 Runs over FW-NOLIST, no folder, `spec.firmwareList: false`. `G_ERR` is `U_MSG + ' Nothing changed.'`.
 
 - **GT1.** Each of these answers 409 with `code: 'firmware-unlisted'` and `error` exactly `G_ERR`: `graph update-node` (REX), `graph delete-node` (REX), `graph create-concept` (a new name), `graph link-set` (S_TOY, PLUSH), `graph unlink-set` (S_DOG, GUARD), `graph add-to-concept` (BALL, dog), `graph batch` (one `update-node`), `rules repair`. After the run the state equals the seed, no change entry exists, and the fake's log holds no transaction begin. The command (`tapestry graph update-node …`) answers the same refusal.
-- **GT2.** Reads answer 200: `graph describe-concept` of toy with `firmware: true` and `writable: false`; `graph list-elements` of toy with BALL; `rules check`.
+- **GT2.** Reads answer 200: `graph describe-concept` of toy with `firmware: true`; `graph list-elements` of toy with BALL; `rules check`.
 - **GT3.** Over EMPTY, `graph create-concept` answers the refusal it answers today (`not-installed`), never `firmware-unlisted`. Over FW, OP1's REX call answers 200.
 - **GT4.** From the list route: every operation whose kind is `write` and whose group is `graph` or `rules` lists `{ code: 'firmware-unlisted', status: 409 }` among its refusals, and no other operation does. `BUILT_IN_REFUSALS` holds it once.
 - **GT5.** With `failures.failReads` failing F1 alone (the load fails, the state is `unread`): `graph update-node` of REX doesn't answer `firmware-unlisted`. It answers 409 `firmware-node`, and REX is unchanged.
@@ -261,7 +261,7 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 - **SF2.** Over HTTP, a body `{ heldLock: 'r1' }` answers 400 `unknown-input`, and the held lock still refuses the call `busy` without that key.
 - **SF3.** One run over EMPTY, carried, in a fresh child, with the statement log kept: after the transaction's commit and before the first statement of the rules check, the log holds F1 and F2. `rulesCheck` in the answer equals what `seed-firmware-rules.test.js` expects today.
 - **SL1.** Over SEEDED-OVER-TODAY, with the reader loaded: every node that isn't labelled `Set`, is signed by `TA`, and has the tags `nodeFrom`, `nodeTo` and `relationshipType` answers `isFirmwareNode(address)` true. Their count equals `F.targetLetters(F.oracle()).length` and is above 0.
-- **SL2.** Over SEEDED-OVER-TODAY, no folder: `K.isFirmware` is true for each of the 41 addresses of `concepts()`; `K.firmwareNodeAddresses().addresses.size` equals `installed().nodes.size`; and `graph unlink-set` answers 409 `firmware-link` for every `IS_A_SUPERSET_OF` entry of `installed().relationships` whose two ends are in the graph, with no link gone after.
+- **SL2.** Over SEEDED-OVER-TODAY, no folder: `K.isFirmware` is true for each of the 41 addresses of `concepts()`; `K.firmwareNodeAddresses().addresses.size` equals `installed().nodes.size`; and `graph unlink-set` answers 409 `firmware-link` for every `IS_A_SUPERSET_OF` entry of `installed().relationships` whose two ends are in the graph, with no link gone after. A set of the owner's is put above each listed set first, since the `last-parent` guard runs before the firmware check.
 
 ## The allowed list: `firmware-files-readers.test.js`
 

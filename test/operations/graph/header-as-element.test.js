@@ -29,8 +29,8 @@
  *        and tags as they were, no z
  *   HA8  [AC1] another author's header, the nostr relay's, found only by its labels, is kept beside, its letter as it was
  *   HA9  [AC4, Decision 4] firmware's own header memberships (the manifest's elements.<category> existing-nodes) are
- *        refused firmware-membership, naming the manifest entry: word's header out of node type, golden retriever's out
- *        of dog breed
+ *        refused firmware-membership, naming the installed-firmware list, which names them: word's header out of node
+ *        type, golden retriever's out of dog breed
  *   HA10 [AC5, Decision 2] a header out of the concept-header concept, or a concept whose elements another operation
  *        makes, is refused made-elsewhere naming concept: delete-concept for the concept-header concept
  *   HA11 [AC5] a header into the concept-header concept or a core-node concept is refused made-elsewhere naming concept
@@ -60,6 +60,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const H = require('../../helpers/headerElementGraph');
+const MG = require('../../helpers/membershipGraph');
 
 const { ROOT, OWNER, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph add-to-concept and remove-from-concept take a concept header');
@@ -85,7 +86,7 @@ const list = (id, concept) => ({ id, method: 'GET', url: `/api/tapestry/graph/li
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir });
+  const r = S.runHarness({ spy, firmwareList: MG.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -109,8 +110,9 @@ const err = (body) => String(body && body.error);
 const uuidOf = (g, key) => C.node(g, key).props.uuid;
 const sortKeys = (o) => Object.fromEntries(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
 const same = (a, b) => show(sortKeys(a)) === show(sortKeys(b));
-/** Every relationship but a tag's, as "TYPE from>to" by tapestryKey, sorted: what a write left of the class threads. */
-function relLines(g) {
+/** Every relationship but a tag's and the installed-firmware list's (story 110), as "TYPE from>to" by tapestryKey, sorted: what a write left of the class threads. */
+function relLines(state) {
+  const g = MG.withoutList(state);
   const keyOf = new Map(g.nodes.map((n) => [n.eid, n.props.tapestryKey]));
   return g.rels.filter((r) => r.type !== 'HAS_TAG').map((r) => `${r.type} ${keyOf.get(r.from)}>${keyOf.get(r.to)}`).sort();
 }
@@ -411,11 +413,14 @@ async function refused(id, status, code) {
   return x.body;
 }
 
-test('HA9 [AC4, Decision 4]: firmware\'s own header memberships, the manifest\'s elements.<category> existing-nodes, are refused firmware-membership, naming the manifest entry', async () => {
-  for (const [id, category, concept] of [['ha9-word', 'node-types', 'word'], ['ha9-golden', 'dog-breeds', 'golden-retriever']]) {
+test('HA9 [AC4, Decision 4; story 110 AC3]: firmware\'s own header memberships, which the installed-firmware list names as the manifest\'s elements.<category> existing-nodes make them, are refused firmware-membership, naming the list and the membership', async () => {
+  const { k, before } = await ref();
+  const list = `the installed-firmware list (39999:${S.TA}:installed-firmware)`;
+  for (const [id, header, superset] of [['ha9-word', k.word, k.nodeTypeSuperset], ['ha9-golden', k.goldenRetriever, k.dogBreedSuperset]]) {
     const body = await refused(id, 409, 'firmware-membership');
-    assert(body.input === 'node' && /manifest/.test(err(body)) && err(body).includes(category) && err(body).includes(concept),
-      `${id}: firmware-membership, naming the firmware manifest's elements.${category} entry for ${concept}, which install's pass 1c wires and a reinstall would wire again (Decision 4); got ${show(body)}`);
+    const words = `which names the membership of ${uuidOf(before, header)} in ${uuidOf(before, superset)}`;
+    assert(body.input === 'node' && err(body).includes(list) && err(body).includes(words),
+      `${id}: firmware-membership, naming the list, which names the header in its parent concept's superset, as install's pass 1c wires it and a reinstall would wire it again (Decision 4); got ${show(body)}`);
   }
 });
 
@@ -468,7 +473,8 @@ test('HA19 [AC5]: the refusal run changed nothing, recorded nothing and signed n
   const { file, before, a } = await ref();
   const after = S.readState(file);
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry was recorded; ${entriesIn(before).length} before, ${entriesIn(after).length} after`);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'the graph is as it was: every refusal comes before anything is written');
+  const [x, y] = [MG.withoutList(after), MG.withoutList(before)];
+  assert(show(x.nodes) === show(y.nodes) && show(x.rels) === show(y.rels), 'the graph is as it was: every refusal comes before anything is written');
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signed or read a key; the spy saw ${show(a.spy)}`);
 });
 
