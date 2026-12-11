@@ -4,6 +4,8 @@
  *   Story: engineering-team/stories/graph-operations-first-slice/28-link-set-and-unlink-set.md (AC4–AC6, AC8)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0028-link-set-and-unlink-set.md (Decisions 1, 4–7,
  *          10)
+ *   Story graph-operations-first-slice #101 (ADR graph-operations-first-slice/0101): unlink-set refuses by R6, not
+ *   set-has-a-parent, and answers `reached`; test/operations/graph/sets-reached.test.js holds the rest.
  *
  * Stack-free: the real catalog, over test/helpers/classThreadSeed.js's unlinkSetGraph() (its header draws it), through
  * test/helpers/operationsHarness.js with the spy on. One harness run sends the requests below in turn, then the
@@ -15,13 +17,12 @@
  *   UL2  graph history finds the entry by the parent and by the set
  *   UL3  the same call again changes nothing, records nothing, and answers already-unlinked with letters [] and
  *        change: null
- *   UL4  no link from that parent is already-unlinked, not last-parent: a set under no parent at all (its would-be s tag
- *        still naming that parent), and a set under another parent
+ *   UL4  no link from that parent is already-unlinked: a set under no parent at all (its would-be s tag still naming that
+ *        parent), reached false, and a set under another parent, reached true
  *   UL5  two copies of the link, as an older path could make, are both taken out, with a count of 2
  *   UL6  the instance's own lettered set reports its letter, which still names the parent: the TA's, and the owner's
  *   UL7  an event-less set whose would-be s tag names the parent reports no letter
- *   UL8  the set's last parent is refused last-parent, by set-has-a-parent, naming the parent and how to go on; nothing
- *        changes
+ *   UL8  the last parent of a set that holds nothing is taken out (O1): unlinked, reached false (story #101)
  *   UL9  a concept's superset may be unlinked from its last parent: its concept is no longer a kind of the other, and it
  *        stays its concept's superset
  *   UL10 unknown-node, not-a-set and not-a-parent, as link-set refuses them; nothing changes
@@ -35,15 +36,16 @@
  *   UL15 an admin's call is recorded as the admin's
  *   UL16 nothing is signed; a visitor gets 401 and a stranger 403 and neither unlinks anything; the command unlinks that
  *        pair afterwards, recorded as the command's, and its refusal matches the route's
- *   UL17 it is listed for an admin with its guard, repeatKey, inputs and refusals, and has its /docs entry
+ *   UL17 it is listed for an admin with no guard, its repeatKey, inputs, refusals (not-empty, no last-parent) and
+ *        reached in its result, and has its /docs entry
  *   UL18 an unlink leaves the set's own properties as they were, unlinked or refused after its lock: the lock it takes
  *        first (ADR 0028 Amendment 2; Amendment 3, item 1) leaves nothing behind. The refused call is refused inside
  *        apply, not by the guard, and its rolled-back transaction shows it took the lock before it refused
  *   UL19 a trust-pipeline card set, labelled Set but with no address, is refused not-a-set, named as a node with no
  *        address (Amendment 3), even one a link puts under a set; nothing changes
  *   UL20 a card set as the parent is refused not-a-parent, named the same way; nothing changes
- *   UL21 a card set doesn't count as a parent: a set whose only other incoming link is from one is refused last-parent
- *        when unlinked from its one real parent, which it stays under
+ *   UL21 a card set reaches no superset: a set whose only other incoming link is from one, and that holds an element, is
+ *        refused not-empty when unlinked from its one real parent, which it stays under
  */
 
 const fs = require('fs');
@@ -59,7 +61,6 @@ const { test, run } = S.makeSuite('operations: graph unlink-set');
 const ROUTE = '/api/tapestry/graph/unlink-set';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/unlink-set.js');
 const MISSING = 'src/operations/catalog/graph/unlink-set.js does not exist yet (ADR graph-operations-first-slice/0028 Decision 1)';
-const RULE = 'set-has-a-parent';
 const PROP = CT.PROP;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -114,7 +115,7 @@ function main() {
         post('ul6-ta-letter', 'owner', k.Tabbies, k.Felines),
         post('ul6-owner-letter', 'owner', k.Calicos, k.Felines),
         post('ul7-event-less', 'owner', k.Ferals, k.Felines),
-        post('ul8-last-parent', 'owner', k.Siamese, k.Felines),
+        post('ul8-empty-last-parent', 'owner', k.Siamese, k.Felines),
         post('ul9-superset', 'owner', k.Wolves, k['Pack animals']),
         post('ul10-set', 'owner', nobody, k.Pets),
         post('ul10-parent', 'owner', k['Outdoor pets'], nobody),
@@ -141,7 +142,7 @@ function main() {
       ],
       cli: [
         { id: 'ul16-cli', argv: ['graph', 'unlink-set', '--set', k['Maine coons'], '--parent', k['Outdoor pets']] },
-        { id: 'ul16-refused', argv: ['graph', 'unlink-set', '--set', k.Siamese, '--parent', k.Felines] },
+        { id: 'ul16-refused', argv: ['graph', 'unlink-set', '--set', k['House cats'], '--parent', k.Felines] },
       ],
     }],
   }, { dir });
@@ -203,7 +204,7 @@ const linkOf = (d) => d && d.link && Object.keys(d.link).length === 2 ? d.link :
 test('UL1: the owner unlinks a set from one of its two parents: gone, the set stays under the other, the parent\'s concept no longer reaches its element', () => {
   const { k } = main();
   const d = ok('ul1-unlink');
-  assert(d.outcome === 'unlinked', `outcome unlinked; got ${show(d)}`);
+  assert(d.outcome === 'unlinked' && d.reached === true, `outcome unlinked, reached true (Hounds stays under Canines); got ${show(d)}`);
   assert(same(linkOf(d), { set: k.Hounds, parent: k['Indoor pets'] }), `it answers the link, { set, parent }; got ${show(d.link)}`);
   assert(Array.isArray(d.letters) && d.letters.length === 0, `an event-less set has no letter to report; got ${show(d.letters)}`);
   const c = d.change;
@@ -232,17 +233,17 @@ test('UL2: graph history finds the entry by the parent and by the set', () => {
 test('UL3: the same call again changes nothing, records nothing, and answers already-unlinked with letters [] and change: null', () => {
   const { k } = main();
   const d = ok('ul3-again');
-  assert(d.outcome === 'already-unlinked' && d.change === null, `already-unlinked, change null; got ${show(d)}`);
+  assert(d.outcome === 'already-unlinked' && d.change === null && d.reached === true, `already-unlinked, change null, reached true; got ${show(d)}`);
   assert(Array.isArray(d.letters) && d.letters.length === 0, `letters: []; got ${show(d.letters)}`);
   assert(same(linkOf(d), { set: k.Hounds, parent: k['Indoor pets'] }), `it answers the link; got ${show(d.link)}`);
   assert(entriesFor(k['Indoor pets'], k.Hounds).length === 1, `one entry for the unlink, not two; got ${entriesFor(k['Indoor pets'], k.Hounds).length}`);
 });
 
-test('UL4: no link from that parent is already-unlinked, not last-parent: a set under no parent at all, and one under another parent', () => {
+test('UL4: no link from that parent is already-unlinked: a set under no parent at all, and one under another parent', () => {
   const { k } = main();
-  for (const [id, set, parent] of [['ul4-under-no-parent', 'Strays', 'Pets'], ['ul4-under-another', 'Outdoor pets', 'Canines']]) {
+  for (const [id, set, parent, reached] of [['ul4-under-no-parent', 'Strays', 'Pets', false], ['ul4-under-another', 'Outdoor pets', 'Canines', true]]) {
     const d = ok(id);
-    assert(d.outcome === 'already-unlinked' && d.change === null && Array.isArray(d.letters) && d.letters.length === 0, `${set} from ${parent}: already-unlinked, letters [], change null; got ${show(d)}`);
+    assert(d.outcome === 'already-unlinked' && d.change === null && Array.isArray(d.letters) && d.letters.length === 0 && d.reached === reached, `${set} from ${parent}: already-unlinked, letters [], change null, reached ${reached}; got ${show(d)}`);
     assert(entriesFor(k[parent], k[set]).length === 0, `${id}: nothing recorded`);
   }
   assert(CT.parentsOf(graph(), k.Strays).length === 0 && links(k.Pets, k['Outdoor pets']) === 1, 'Strays is still under no parent, and Outdoor pets still under Pets');
@@ -251,7 +252,7 @@ test('UL4: no link from that parent is already-unlinked, not last-parent: a set 
 test('UL5: two copies of the link, as an older path could make, are both taken out, with a count of 2', () => {
   const { k } = main();
   const d = ok('ul5-two-copies');
-  assert(d.outcome === 'unlinked', `unlinked; got ${show(d)}`);
+  assert(d.outcome === 'unlinked' && d.reached === true, `unlinked, reached true; got ${show(d)}`);
   assert(same(d.change && d.change.changes, [{ change: 'set-unlinked', type: PROP, from: k['Indoor pets'], to: k.Puppies, count: 2 }]), `the entry counts both copies; got ${show(d.change && d.change.changes)}`);
   assert(links(k['Indoor pets'], k.Puppies) === 0 && links(k.Canines, k.Puppies) === 1, 'no copy is left, and Puppies is still under Canines');
 });
@@ -275,19 +276,20 @@ test('UL7: an event-less set whose would-be s tag names the parent reports no le
   assert(Array.isArray(d.letters) && d.letters.length === 0, `a would-be s tag is not a letter (no id; ADR Decision 7); got ${show(d.letters)}`);
 });
 
-test('UL8: the set\'s last parent is refused last-parent, by set-has-a-parent, naming the parent and how to go on; nothing changes', () => {
+// Story graph-operations-first-slice #101 (ADR 0101 Decision 4): Siamese holds nothing, so its last parent is taken out
+// (the engine's O1). The refusal of a set that holds something is sets-reached.test.js's RS7.
+test('UL8: the last parent of a set that holds nothing is taken out: unlinked, reached false, its entry', () => {
   const { k } = main();
-  const b = refused('ul8-last-parent', 409, 'last-parent');
-  assert(b.rule === RULE, `the refusal comes from ${RULE}; got ${show(b)}`);
-  assert(names(b.error, k.Felines), `it names the parent, Felines; got ${show(b.error)}`);
-  assert(/link-set|another parent/i.test(b.error) && /delete-set/.test(b.error), `it says how to go on: link the set under another parent first, or graph delete-set once it is empty; got ${show(b.error)}`);
-  assert(links(k.Felines, k.Siamese) === 1 && entriesFor(k.Felines, k.Siamese).length === 0, 'the link is still there, and no entry was recorded');
+  const d = ok('ul8-empty-last-parent');
+  assert(d.outcome === 'unlinked' && d.reached === false, `unlinked, reached false; got ${show(d)}`);
+  assert(same(d.change && d.change.changes, [{ change: 'set-unlinked', type: PROP, from: k.Felines, to: k.Siamese }]), `its entry; got ${show(d.change)}`);
+  assert(links(k.Felines, k.Siamese) === 0 && CT.parentsOf(graph(), k.Siamese).length === 0, 'Siamese is under no parent now');
 });
 
 test('UL9: a concept\'s superset may be unlinked from its last parent: its concept is no longer a kind of the other, and stays its own', () => {
   const { k } = main();
   const d = ok('ul9-superset');
-  assert(d.outcome === 'unlinked' && links(k['Pack animals'], k.Wolves) === 0, `Wolves, the wolf concept's superset, is unlinked from Pack animals, its only parent; got ${show(d)}`);
+  assert(d.outcome === 'unlinked' && d.reached === true && links(k['Pack animals'], k.Wolves) === 0, `Wolves, the wolf concept's superset, is unlinked from Pack animals, its only parent, reached true; got ${show(d)}`);
   assert(CT.elementsOf(before(), k.mammal).includes(k['Grey wolf']), '(the seed: mammal reached Grey wolf)');
   assert(!CT.elementsOf(graph(), k.mammal).includes(k['Grey wolf']), 'mammal no longer reaches Grey wolf: wolf is no longer a kind of mammal');
   assert(CT.relsBetween(graph(), k.wolf, k.Wolves, 'IS_THE_CONCEPT_FOR') === 1 && CT.elementsOf(graph(), k.wolf).includes(k['Grey wolf']), 'Wolves is still wolf\'s superset, and Grey wolf still a wolf');
@@ -394,21 +396,23 @@ test('UL16: nothing is signed; a visitor gets 401, a stranger 403, neither unlin
   const no = command('ul16-refused');
   assert(no.code === 1, `a refused command exits 1; got ${no.code} ${no.stderr}`);
   const rb = JSON.parse(no.stdout);
-  const route = answer('ul8-last-parent').body;
+  const route = answer('ul21-a-card-set-is-no-parent').body;
   assert(rb.code === route.code && rb.error === route.error && rb.rule === route.rule, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
 });
 
-test('UL17: it is listed for an admin with its guard, repeatKey, inputs and refusals, and has its /docs entry', () => {
+test('UL17: it is listed for an admin with no guard, its repeatKey, inputs and refusals, and has its /docs entry', () => {
   const list = main().a.req('list');
   const ops = (list.body.data && list.body.data.operations) || [];
   needDecl(`the list for an admin has graph ${ops.filter((o) => o.group === 'graph').map((o) => o.name).join(', ')}`);
   const e = ops.find((o) => o.group === 'graph' && o.name === 'unlink-set');
   assert(e, `graph unlink-set is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'write' && e.method === 'POST' && e.access === 'owner-and-admins' && e.route === ROUTE, `a POST write at ${ROUTE}, for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route })}`);
-  assert(same(e.guards, [RULE]) && same(e.repeatKey, ['set', 'parent']), `guards [${RULE}], repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(same(e.guards, []) && same(e.repeatKey, ['set', 'parent']), `no guard (story #101), repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
   assert(same(Object.keys(e.inputs).sort(), ['parent', 'set']) && e.inputs.set.required === true && e.inputs.parent.required === true, `two required inputs, set and parent; got ${show(e.inputs)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['last-parent:409', 'unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'firmware-link:409', 'peer-link:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+  assert(!codes.includes('last-parent:409'), `last-parent is no longer one of its refusals (story #101); got ${show(codes)}`);
+  assert(e.result.schema.required.includes('reached') && e.result.schema.properties.reached.type === 'boolean', `its result declares reached, a boolean, required; got ${show(e.result.schema.required)}`);
+  for (const c of ['not-empty:409', 'unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'firmware-link:409', 'peer-link:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   const child = spawnSync(process.execPath, ['-e', `
@@ -438,8 +442,8 @@ function rolledBack(log, marks) {
 const isLock = (s) => s.call === 'tx.run' && (s.kind === 'copies' || /\bUNWIND\b[\s\S]*\bSET\b/i.test(String(s.query || '')));
 
 // ADR 0028 Amendment 2: unlink-set locks its set by setting a property and removing it again in its own transaction.
-// Amendment 3, item 1: the lock is the first thing its apply does, so a refusal inside apply comes after it. A guard's
-// refusal (UL8's last-parent) comes before apply, and takes no lock.
+// Amendment 3, item 1: the lock is the first thing its apply does, so a refusal inside apply comes after it. Since story
+// #101 it has no guard, so every refusal comes after the lock.
 test('UL18: an unlink leaves the set\'s own properties as they were, unlinked or refused after its lock: the lock leaves nothing behind', () => {
   const { k } = main();
   const propsOf = (state, key) => {
@@ -483,11 +487,11 @@ test('UL20: a card set as the parent is refused not-a-parent, named as a node wi
   assert(entriesFor(k['Card set B'], k['Lap cats']).length === 0, 'and nothing was recorded');
 });
 
-test('UL21: a card set doesn\'t count as a parent: a set whose only other incoming link is from one is refused last-parent from its real parent', () => {
+test('UL21: a card set reaches no superset: a set whose only other incoming link is from one, holding an element, is refused not-empty from its real parent', () => {
   const { k } = main();
-  const b = refused('ul21-a-card-set-is-no-parent', 409, 'last-parent');
-  assert(b.rule === RULE, `the refusal comes from ${RULE}; got ${show(b)}`);
-  assert(names(b.error, k.Felines), `it names the parent, Felines; got ${show(b.error)}`);
+  const b = refused('ul21-a-card-set-is-no-parent', 409, 'not-empty');
+  assert(b.rule === undefined && b.input === 'set', `no rule, input set (story #101); got ${show(b)}`);
+  assert(names(b.error, k.Felines) && names(b.error, k.Mittens), `it names the parent, Felines, and Mittens, the element House cats holds; got ${show(b.error)}`);
   assert(links(k.Felines, k['House cats']) === 1 && entriesFor(k.Felines, k['House cats']).length === 0, 'House cats is still under Felines, and nothing was recorded');
   assert(CT.elementsOf(graph(), k.feline).includes(k.Mittens), 'feline\'s class thread still reaches Mittens, the element of House cats');
 });

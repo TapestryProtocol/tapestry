@@ -125,23 +125,21 @@ test('LR2: what the code does with each: refuses, its refusals, checked and repa
       continue;
     }
     assert(r.refuses === rule.refuses && show(r.refusals) === show(rule.refusals.map(({ code: c, status, when }) => ({ code: c, status, when }))), `${r.name} refuses as its file says; got ${show([r.refuses, r.refusals])}`);
-    assert(r.checked === (typeof rule.scan === 'function'), `${r.name} is checked when it has a scan; got ${show(r.checked)}`);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decision 16): a retired rule isn't checked, scan or not.
+    assert(r.checked === (typeof rule.scan === 'function' && r.name !== 'set-has-a-parent'), `${r.name} is checked when it has a scan and isn't retired; got ${show(r.checked)}`);
   }
-  assert(show(d.rules.filter((r) => r.checked).map((r) => r.name)) === show(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']), `the three the check runs (story #53 gives set-has-a-parent a scan); got ${show(d.rules.filter((r) => r.checked).map((r) => r.name))}`);
+  assert(show(d.rules.filter((r) => r.checked).map((r) => r.name)) === show(['property-has-one-parent', 'word-types-hold-concept-keys']), `the two the check runs (story #101 retires set-has-a-parent); got ${show(d.rules.filter((r) => r.checked).map((r) => r.name))}`);
   assert(show(d.rules.filter((r) => r.refuses === false).map((r) => r.number)) === show([11, 12]), 'rules 11 and 12 only report');
 });
 
 test('LR3: the rules it says are repaired are the ones whose findings carry a fix', async () => {
   const rows = ok(mainRun().r, 'all').rules;
   const ctxs = [await PG.preparePropertyParents('list-rules-fixes'), await W.seedWordTypes('list-rules-words')];
-  // Story graph-operations-first-slice #53: a third graph, classThreadSeed's, breaks set-has-a-parent.
-  const sets = require('../../helpers/classThreadSeed').ruleGraph().file(S.tmp('list-rules-sets-'));
-  const found = [
-    ...ctxs.flatMap((ctx) => P.runOn(ctx.file, [{ id: 'check', method: 'GET', url: '/api/tapestry/rules/check?scope=graph&limit=200', caller: 'admin' }]).req('check').body.data.violations),
-    ...P.runOn(sets, [{ id: 'check', method: 'GET', url: '/api/tapestry/rules/check?scope=graph&rules=set-has-a-parent&limit=200', caller: 'admin' }]).req('check').body.data.violations,
-  ];
+  // Story graph-operations-first-slice #101 retires set-has-a-parent from the check, so the third graph, which broke it,
+  // goes: two graphs break the two rules the check runs.
+  const found = ctxs.flatMap((ctx) => P.runOn(ctx.file, [{ id: 'check', method: 'GET', url: '/api/tapestry/rules/check?scope=graph&limit=200', caller: 'admin' }]).req('check').body.data.violations);
   const checked = rows.filter((r) => r.checked).map((r) => r.name).sort();
-  assert(show([...new Set(found.map((v) => v.rule))].sort()) === show(checked), `the three graphs break every rule the check runs; got ${show([...new Set(found.map((v) => v.rule))])}`);
+  assert(show([...new Set(found.map((v) => v.rule))].sort()) === show(checked), `the two graphs break every rule the check runs; got ${show([...new Set(found.map((v) => v.rule))])}`);
   const fixed = [...new Set(found.filter((v) => v.fix).map((v) => v.rule))];
   const repaired = rows.filter((r) => r.repaired).map((r) => r.name);
   // Story graph-operations-first-slice #54 (ADR 0054 Decision 1): word-types-hold-concept-keys plans a fix too.

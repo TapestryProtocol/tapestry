@@ -533,7 +533,125 @@ function agentGraph() {
   b.concept('book', { superset: 'Books' });
   b.set('Novels', { under: ['Books'] });
   b.set('Classics', { under: ['Books'] });
+  // Story graph-operations-first-slice #101: Novels holds an element, so unlink-set refuses its last parent not-empty.
+  b.element('War and peace', { under: ['Novels'] });
   return b;
+}
+
+/**
+ * Give the nodes named `names` tapestryKeys that rise in the order the names are given, so "the first five by
+ * tapestryKey" are the first five names.
+ */
+function keysInOrder(b, names) {
+  const sorted = names.map((n) => b.nodes[n].props.tapestryKey).sort();
+  names.forEach((n, i) => {
+    const node = b.nodes[n];
+    delete b.names[node.props.tapestryKey];
+    node.props.tapestryKey = sorted[i];
+    b.keys[n] = sorted[i];
+    b.names[sorted[i]] = n;
+  });
+}
+
+/**
+ * reachGraph(), for test/operations/graph/sets-reached.test.js (story graph-operations-first-slice #101, ADR
+ * graph-operations-first-slice/0101; its test plan's REACH). Every set is an element of firmware's set concept's
+ * superset, as create-set leaves one. Loops are seeded, as an old route could make them.
+ *   cat "Cats", with a JSON schema that takes any object, so an element of it can be made; firmware's set, superset,
+ *     word, json-data-type and concept-header concepts (addFirmware, pruned; delete-set reads concept-header)
+ *   Cats ─▶ Empties; Cats ─▶ Holders (Tom); Cats ─▶ Keepers ─▶ Kittens (a HAS_ELEMENT to G, a change entry, which
+ *     counts for nothing); Cats ─▶ Crowd (C1 to C7, their keys in that order); Cats ─▶ Shelf; Cats ─▶ Twice and
+ *     Shelf ─▶ Twice (Felix); Cats ─▶ Ring A ─▶ Ring B ─▶ Ring A (Rex in Ring B); Cats ─▶ Knot A ─▶ Knot B ─▶ Knot A
+ *     and Cats ─▶ Knot B (Max in Knot B); Cats ─▶ Self ─▶ Self; Cats ─▶ D01 ─▶ … ─▶ D14 and Cats ─▶ Side ─▶ D14 (Deep
+ *     in D14)
+ *   Old note, an element of Cats; Old note ─▶ Hybrid, Old note ─▶ Ghost; Cats ─▶ Hybrid (empty); Cats ─▶ Ghost (Casper)
+ *   Card set C, a card set under nothing; Card set C ─▶ House cats; Cats ─▶ House cats (Mittens)
+ *   Strays, Drift and Flotsam: sets under nothing that hold nothing
+ *   Lost, under nothing (Waif); Lost ─▶ Lost child, the assistant's own set
+ *   Adrift A ─▶ Adrift B ─▶ Adrift A, under nothing else
+ *   Headless, labelled Superset with an address no header points to, under nothing
+ *   hound "Dogs" (a slug no firmware concept has): Cats ─▶ Dogs, its only parent (Fido)
+ *   Bin, Solo, Spare and Extra under Cats alone, empty; Pair under Cats and Shelf (Luna)
+ *   firmware's json-data-type set, under its superset by the set file's link, with Typed, an element the instance added
+ *   bird "Birds", PEER's ─▶ Songbirds, PEER's lettered set whose s tag names Birds (Robin)
+ *   Cats ─▶ Nest; Wren, PEER's node, an element of Nest
+ *   U, G
+ */
+function reachGraph() {
+  const b = builder();
+  addFirmware(b, { concepts: ['concept-header', 'set', 'superset', 'word', 'json-data-type'], pruned: true });
+  const SETS = 'fw:set/superset';
+  const set = (name, under = [], opts = {}) => { b.set(name, { under, ...opts }); b.rel('HAS_ELEMENT', SETS, name); };
+  b.concept('cat', { superset: 'Cats' });
+  b.node('Cats schema', ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${TA}:cat-schema`, name: 'JSON schema for the concept of cats', pubkey: TA, kind: 39999, id: hex() });
+  b.tags('Cats schema', [['d', 'cat-schema'], ['json', JSON.stringify({ jsonSchema: { type: 'object' } })]]);
+  b.rel('IS_THE_JSON_SCHEMA_FOR', 'Cats schema', 'cat');
+  set('Empties', ['Cats']);
+  set('Holders', ['Cats']);
+  b.element('Tom', { under: ['Holders'] });
+  set('Keepers', ['Cats']);
+  set('Kittens', ['Keepers']);
+  set('Crowd', ['Cats']);
+  const crowd = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'];
+  for (const c of crowd) b.element(c, { under: ['Crowd'] });
+  keysInOrder(b, crowd);
+  set('Shelf', ['Cats']);
+  set('Twice', ['Cats', 'Shelf']);
+  b.element('Felix', { under: ['Twice'] });
+  set('Ring A', ['Cats']);
+  set('Ring B', ['Ring A']);
+  b.link('Ring B', 'Ring A');
+  b.element('Rex', { under: ['Ring B'] });
+  set('Knot A', ['Cats']);
+  set('Knot B', ['Knot A', 'Cats']);
+  b.link('Knot B', 'Knot A');
+  b.element('Max', { under: ['Knot B'] });
+  set('Self', ['Cats']);
+  b.link('Self', 'Self');
+  let above = 'Cats';
+  for (let i = 1; i <= 14; i++) {
+    const d = `D${String(i).padStart(2, '0')}`;
+    set(d, [above]);
+    above = d;
+  }
+  set('Side', ['Cats']);
+  b.link('Side', 'D14');
+  b.element('Deep', { under: ['D14'] });
+  b.element('Old note', { under: ['Cats'] });
+  set('Hybrid', ['Old note', 'Cats']);
+  set('Ghost', ['Old note', 'Cats']);
+  b.element('Casper', { under: ['Ghost'] });
+  b.cardSet('Card set C');
+  set('House cats', ['Cats']);
+  b.link('Card set C', 'House cats');
+  b.element('Mittens', { under: ['House cats'] });
+  set('Strays');
+  set('Drift');
+  set('Flotsam');
+  set('Lost');
+  b.element('Waif', { under: ['Lost'] });
+  set('Lost child', ['Lost']);
+  set('Adrift A');
+  set('Adrift B', ['Adrift A']);
+  b.link('Adrift B', 'Adrift A');
+  b.node('Headless', ['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:headless-superset`, name: 'Headless', pubkey: TA, kind: 39999, id: hex() });
+  b.concept('hound', { superset: 'Dogs' });
+  b.link('Cats', 'Dogs');
+  b.element('Fido', { under: ['Dogs'] });
+  for (const name of ['Bin', 'Solo', 'Spare', 'Extra']) set(name, ['Cats']);
+  set('Pair', ['Cats', 'Shelf']);
+  b.element('Luna', { under: ['Pair'] });
+  const def = firmwareDefinition().bySlug['json-data-type'];
+  b.element('Typed', { under: [`fw:json-data-type/sets/${def.sets[0].file}`] });
+  b.concept('bird', { superset: 'Birds', author: PEER });
+  b.set('Songbirds', { under: ['Birds'], author: PEER, letter: true });
+  b.element('Robin', { under: ['Songbirds'], author: PEER });
+  set('Nest', ['Cats']);
+  b.element('Wren', { under: ['Nest'], author: PEER });
+  b.user('U', PEER);
+  b.entry('G');
+  b.rel('HAS_ELEMENT', 'Kittens', 'G');
+  return Object.assign(b, { firmwareSet: `fw:json-data-type/sets/${def.sets[0].file}` });
 }
 
 // ── reading a committed state ──
@@ -577,6 +695,6 @@ function entriesNaming(state, from, to) {
 module.exports = {
   TA, OWNER, PEER, PROP, FIRMWARE,
   builder, categoryToSlug, firmwareDefinition, addFirmware,
-  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph,
+  linkSetGraph, unlinkSetGraph, firmwareSweepGraph, ruleGraph, agentGraph, reachGraph,
   relsBetween, parentsOf, elementsOf, entriesNaming,
 };

@@ -353,9 +353,11 @@ test('BR11 [AC10]: the schema, the description and the catalog\'s row', async ()
   const f = s.properties.violations.items;
   assert(f.required.includes('subject') && f.properties.subject && f.properties.subject.required.includes('kind') && f.properties.node.nullable === true, `a finding declares its subject, and that node may be null; got ${show([f.required, f.properties.subject, f.properties.node])}`);
   for (const w of ['`stopped`', 'so far', '20,000', '20 seconds', '`subject`', SETS]) assert(e.description.includes(w), `the description says ${w}; got ${show(e.description).slice(0, 200)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 19): each names set-has-a-parent as retired.
+  assert(e.description.split(/(?<=[.!?])\s+/).some((x) => x.includes(SETS) && x.includes('`retired`')), `the description names ${SETS} as retired; got ${show(e.description)}`);
   for (const field of ['judged', 'found', 'notJudged']) assert(/so far/.test(s.properties[field].description), `${field} says it counts so far; got ${show(s.properties[field].description)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `check` |')) || '';
-  for (const w of ['`stopped`', '0053', SETS]) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
+  for (const w of ['`stopped`', '0053', SETS, '`retired`']) assert(row.includes(w), `the catalog's row names ${w}; got ${show(row).slice(0, 200)}`);
   const repair = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'repair');
   assert(/<kind>=/.test(repair.inputs.violation.description), `rules repair says an id has two forms; got ${show(repair.inputs.violation.description)}`);
 });

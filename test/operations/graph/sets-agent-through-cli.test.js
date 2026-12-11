@@ -13,8 +13,9 @@
  * live check.
  *
  *   X3 the agent links Novels under Classics, links it again, is refused Classics under Novels (a cycle), unlinks Novels
- *      from Classics, and is refused Novels' last parent; history for Novels reads the two entries back, newest first,
- *      each recorded as the agent's own
+ *      from Classics, and is refused Novels' last parent while it holds an element (not-empty, story
+ *      graph-operations-first-slice #101); history for Novels reads the two entries back, newest first, each recorded as
+ *      the agent's own
  */
 
 const fs = require('fs');
@@ -89,7 +90,7 @@ function needDecl(op, r) {
   if (!fs.existsSync(DECL[op])) throw new Error(`src/operations/catalog/graph/${op}.js does not exist yet (ADR graph-operations-first-slice/0028 Decision 1): the external CLI exited ${r.code}: ${String(r.stderr || r.stdout).trim().split(NL)[0]}`);
 }
 
-test('X3: the agent links a set, links it again, is refused a cycle, unlinks the set, and is refused its last parent, each through the external CLI', async () => {
+test('X3: the agent links a set, links it again, is refused a cycle, unlinks the set, and is refused its last parent while it holds an element, each through the external CLI', async () => {
   const owner = makeKey();
   const admin = makeKey();
   const g = CT.agentGraph();
@@ -127,7 +128,8 @@ test('X3: the agent links a set, links it again, is refused a cycle, unlinks the
   const last = await cli(['graph', 'unlink-set', '--set', k.Novels, '--parent', k.Books], env);
   assert(last.code === 1, `a refusal exits 1; ${said(last)}`);
   const lp = json(last.stdout);
-  assert(lp && lp.success === false && lp.code === 'last-parent' && lp.rule === 'set-has-a-parent', `Novels from Books, its last parent, is refused last-parent by set-has-a-parent; got ${show(lp)}`);
+  assert(lp && lp.success === false && lp.code === 'not-empty' && lp.rule === undefined, `Novels from Books, its last parent, is refused not-empty while it holds an element, with no rule; got ${show(lp)}`);
+  assert(String(lp.error).includes('War and peace'), `the message names the element Novels holds; got ${show(lp.error)}`);
 
   const hist = await cli(['graph', 'history', '--node', k.Novels], env);
   assert(hist.code === 0, `the agent's history must succeed; ${said(hist)}`);

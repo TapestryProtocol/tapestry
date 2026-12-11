@@ -32,7 +32,8 @@
  *   ME17 every move made: JSON, node properties, other memberships and tags change only as a move says
  *   ME18 nothing is signed; an admin's move is the admin's; the command moves too, recorded as the command's
  *   ME19 listed with no guard, repeatKey [node, from, to], its three inputs and every refusal in order; /docs
- *   ME20 the lock: the node's, before any read, and no other; one write holds the delete, the MERGE and the entry
+ *   ME20 the locks: the node's, then to's (story graph-operations-first-slice #101, ADR 0101 Decision 11), before any
+ *        read, and no other; one write holds the delete, the MERGE and the entry
  *   ME21–ME24 two moves of one node at once, a move beside remove-from-concept, another write before the delete
  *   ME25–ME27 an entry that can't be recorded, a node deleted meanwhile, a tag with no tapestryKey
  *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order
@@ -547,7 +548,7 @@ test('ME19 [AC7, Decisions 1 and 14]: listed as a write for the owner and admins
 });
 
 // ── Decision 3: the lock, and one write ──
-test('ME20 [AC1, AC2, Decision 3]: the node\'s lock comes before any read, and no other is taken; one write holds the delete, the MERGE and the entry; a repeat writes only its lock', async () => {
+test('ME20 [AC1, AC2, Decision 3]: the node\'s lock, then to\'s, come before any read, and no other is taken; one write holds the delete, the MERGE and the entry; a repeat writes only its locks', async () => {
   needDecl();
   const { file, k } = await fresh();
   const from = S.readState(file).log.length;
@@ -559,12 +560,14 @@ test('ME20 [AC1, AC2, Decision 3]: the node\'s lock comes before any read, and n
   for (const [t, id] of [[txns[0], 'first'], [txns[1], 'again']]) {
     const two = t.steps.slice(0, 2);
     assert(two.length === 2 && two.every((x) => x.call === 'tx.run' && x.kind === 'copies' && show(x.keys) === show([k.filer])), `${id}: its first two statements set and clear the lock on the node, before any read (Decision 3); got ${show(t.steps.slice(0, 3))}`);
+    const next = t.steps.slice(2, 4);
+    assert(next.length === 2 && next.every((x) => x.call === 'tx.run' && x.kind === 'copies' && show(x.keys) === show([k.showBeagles])), `${id}: then it sets and clears the lock on to, before any read (story #101, ADR 0101 Decision 11); got ${show(t.steps.slice(2, 5))}`);
     const locks = t.steps.filter((x) => x.call === 'tx.run' && x.kind === 'copies');
-    assert(locks.length === 2, `${id}: no other lock: not the concept's header, not from, not to (Decision 3); got ${show(locks)}`);
+    assert(locks.length === 4, `${id}: no other lock: not the concept's header, not from (Decision 3); got ${show(locks)}`);
   }
   const kinds = txns[0].steps.filter((x) => x.call === 'tx.run').map((x) => x.kind);
   assert(kinds.includes('delete') && kinds.includes('merge') && kinds.includes('create'), `the delete of from's link, the MERGE of to's and the entry are one transaction: no reader sees the node in both or in neither (AC1); got ${show(kinds)}`);
-  assert(txns[1].steps.filter((x) => x.call === 'tx.run').length === 2, `the repeat writes nothing but its lock; got ${show(txns[1].steps.filter((x) => x.call === 'tx.run'))}`);
+  assert(txns[1].steps.filter((x) => x.call === 'tx.run').length === 4, `the repeat writes nothing but its locks; got ${show(txns[1].steps.filter((x) => x.call === 'tx.run'))}`);
 });
 
 // ── AC2: two at once, and another write meanwhile ──

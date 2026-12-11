@@ -22,9 +22,10 @@ const { test, run } = S.makeSuite('operations: what rules check didn\'t run');
 const ROUTE = '/api/tapestry/rules/check';
 const PARENT = 'property-has-one-parent';
 const WORDS = 'word-types-hold-concept-keys';
-// Story graph-operations-first-slice #53 (ADR 0053 Decision 6) gives set-has-a-parent a scan, so three rules run.
+// Story graph-operations-first-slice #53 (ADR 0053 Decision 6) gave set-has-a-parent a scan; story #101 (ADR 0101
+// Decisions 12 and 14) retires it, so two rules run and it is in notRun as retired.
 const SETS = 'set-has-a-parent';
-const RAN = [PARENT, SETS, WORDS];
+const RAN = [PARENT, WORDS];
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
 
 /** The rulebook's entries, read here from its own text: [number, name, status]. */
@@ -57,16 +58,16 @@ const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body &
 test('CR1: over the whole graph it names each rule it didn\'t run, by number, with why, and isn\'t complete', async () => {
   const d = ok((await mainRun()).r, 'all');
   const book = entries();
-  const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
+  const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: e.name === SETS ? 'retired' : ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
   assert(show(d.notRun) === show(want), `the others, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
   assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
-  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the three that have a scan, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
+  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the two that have a scan and aren't retired, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
 });
 
 test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {
   const { r, ctx } = await mainRun();
   const d = ok(r, 'named');
-  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && why(d)[SETS] === 'not-asked' && !(PARENT in why(d)), `all but one, ${WORDS} and ${SETS} not-asked; got ${show(d.notRun)}`);
+  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && why(d)[SETS] === 'retired' && !(PARENT in why(d)), `all but one, ${WORDS} not-asked and ${SETS} retired; got ${show(d.notRun)}`);
   assert(d.complete === false && d.found === ctx.FINDINGS.length, `its findings are as they were; got ${show({ complete: d.complete, found: d.found })}`);
   const n = ok(r, 'node');
   assert(n.notRun.length === rulebook.RULES - RAN.length && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
@@ -171,7 +172,7 @@ test('CR7: the schema declares both, required; the description, the command and 
   const s = e.result.schema;
   for (const f of ['notRun', 'complete']) assert(s.required.includes(f) && s.properties[f], `${f} is declared, required; got ${show(s.required)}`);
   const item = s.properties.notRun.items;
-  assert(show(item.properties.why.enum) === show(['no-scan', 'no-code', 'not-loaded', 'not-asked']), `why's four values; got ${show(item.properties.why)}`);
+  assert(show(item.properties.why.enum) === show(['no-scan', 'no-code', 'not-loaded', 'not-asked', 'retired']), `why's five values, retired last (story #101); got ${show(item.properties.why)}`);
   assert(/notRun/.test(e.description) && /complete/.test(e.description), `the description says what they mean; got ${show(e.description).slice(0, 300)}`);
   const c = r.cmd('cli');
   const d = JSON.parse(c.stdout).data;

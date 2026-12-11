@@ -38,7 +38,8 @@
  *   LS16 nothing is signed and no key is read, accepted, refused or repeated
  *   LS17 a visitor is refused 401 and a stranger 403, and neither links anything: the command links that pair afterwards
  *   LS18 the command links a set too, recorded as the command's, and its refusal matches the route's
- *   LS19 it is listed for an admin with its guard, repeatKey, inputs and refusals, and has its /docs entry
+ *   LS19 it is listed for an admin with its guard, repeatKey, inputs and refusals (unreached-parent among them, story
+ *        graph-operations-first-slice #101), and has its /docs entry
  *   LS20 a trust-pipeline card set, labelled Set but with no address, is refused not-a-set, named as a node with no
  *        address (ADR 0028 Amendment 3); nothing changes
  *   LS21 a card set as the parent is refused not-a-parent, named the same way; nothing changes
@@ -415,7 +416,7 @@ test('LS19: it is listed for an admin with its guard, repeatKey, inputs and refu
   assert(same(e.guards, [RULE]) && same(e.repeatKey, ['set', 'parent']), `guards [${RULE}], repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
   assert(same(Object.keys(e.inputs).sort(), ['parent', 'set']) && e.inputs.set.required === true && e.inputs.parent.required === true, `two required inputs, set and parent; got ${show(e.inputs)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
-  for (const c of ['cycle:409', 'unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'firmware-prunes:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
+  for (const c of ['cycle:409', 'unknown-node:404', 'not-a-set:409', 'not-a-parent:409', 'unreached-parent:409', 'firmware-prunes:409', 'wrong-content-type:415', 'invalid-input:400', 'missing-input:400', 'sign-in-required:401', 'not-allowed:403']) {
     assert(codes.includes(c), `its refusals include ${c}; got ${show(codes)}`);
   }
   const child = spawnSync(process.execPath, ['-e', `
@@ -614,11 +615,12 @@ test('LS30: the description says what a link claims, not that it makes one conce
   assert(schema.properties.note && schema.properties.note.nullable === true, `note: a string or null; got ${show(schema.properties.note)}`);
 });
 
-// The statements one link's transaction runs, Pet dogs under Pets, as the fake logs them: the guard's reads, the two
-// ends' reads, the repeat check, the two walks up for the concepts, firmware's prune read before and after, the MERGE,
-// the rule's re-check and the change entry (19 reads, 2 writes). A new read or write in link-set's transaction changes
-// this number: account for it here, and in LS31's checks.
-const LINK_STATEMENTS = 21;
+// The statements one link's transaction runs, Pet dogs under Pets, as the fake logs them: the guard's reads, the lock on
+// parent (two statements, story graph-operations-first-slice #101), the two ends' reads, the repeat check, the walk above
+// parent that asks whether a superset reaches it (one read, since Pets is a superset), the two walks up for the concepts,
+// firmware's prune read before and after, the MERGE, the rule's re-check and the change entry (20 reads, 4 writes). A
+// new read or write in link-set's transaction changes this number: account for it here, and in LS31's checks.
+const LINK_STATEMENTS = 24;
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
@@ -643,6 +645,11 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
     `two reads answer concepts by walking only up, one from set and one from parent; got ${show(walks.map((l) => ({ query: l.query, params: l.params, rels: l.rels })))}`);
   const down = reads.filter((l) => startsAt(l, set) && l.rels.some((r) => r.dir !== 'up'));
   assert(down.length === 0, `no read that starts from set walks down from it, or both ways; got ${show(down.map((l) => ({ query: l.query, rels: l.rels })))}`);
+  const firstRun = inTx.findIndex((l) => l.call === 'tx.run');
+  assert(firstRun >= 0 && inTx[firstRun].kind === 'copies' && show(inTx[firstRun].keys) === show([parent]) && inTx.slice(0, firstRun).every((l) => l.call === 'tx.read'),
+    `the first statement after the guard's reads is the lock on parent (story #101, ADR 0101 Decision 11); got ${show(inTx.slice(0, firstRun + 1).map((l) => `${l.call} ${l.kind}`))}`);
+  const reach = reads.filter((l) => (l.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel)) && !/ AS concept\b/.test(l.query));
+  assert(reach.length >= 1 && reach.every((l) => l.rels.filter((r) => /IS_A_SUPERSET_OF/.test(r.rel)).every((r) => r.dir === 'up')), `the walk above parent that asks whether it is reached reads only up; got ${show(reach.map((l) => ({ query: l.query, rels: l.rels })))}`);
   assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);
 });
 
