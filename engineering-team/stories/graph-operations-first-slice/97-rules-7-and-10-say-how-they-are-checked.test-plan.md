@@ -15,7 +15,7 @@ Stack-free, files only. One new suite, `test/operations/graph/rules-7-10-check-f
 
 | **RC6** [AC7] | Rule 10's Enforced by field says `graph list-misfits` and `rules check-brain` find a value two writes let through at once, not `rules check`, and firmware's copy says so. | The field says `rules check` will find it. |
 
-LM23 (`list-misfits.test.js`) keeps its checks, which ask only that each Check field and each element names `graph list-misfits`. Its failure message is brought up to date (AC6).
+LM23 (`list-misfits.test.js`) keeps its checks, which ask only that each Check field and each element names `graph list-misfits`. Its failure message is brought up to date (AC6). EV15 (`test/operations/rules/enumerated-value-allowed.test.js`) asked rule 10's entry to say `rules check` and a board id; it now holds the new Check field's three checks. CI found it after the PR opened.
 
 ## Run
 
