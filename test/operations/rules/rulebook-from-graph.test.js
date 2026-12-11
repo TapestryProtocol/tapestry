@@ -523,7 +523,17 @@ test('RB24 [AC10]: nothing changes under the protected paths but relationship-ty
     // The owner's ruling: no message of the rule changes, so another branch's change to one merges cleanly.
     const was = spawnSync('git', ['show', `${sha}:${RULE_FILE}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     const tail = (text) => text.slice(text.indexOf('module.exports = {'));
-    if (was.status === 0) assert(tail(was.stdout) === tail(fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8')), 'relationship-type-allowed.js\'s exports, its refusals and its messages, are as they were');
+    // Story graph-operations-first-slice #99 changes one sentence of one message: the not-installed undeclared-type
+    // refusal names lifecycle seed-firmware. That sentence is put back to its old words before the compare, so every
+    // other export, refusal and message is still held as it was; a base that already holds the new words compares as is.
+    const NEW_WORDS = 'so it declares no types. Install the firmware first with lifecycle seed-firmware.`';
+    const OLD_WORDS = 'so it declares no types. Install the firmware first.`';
+    const now = fs.readFileSync(path.join(ROOT, RULE_FILE), 'utf8');
+    if (was.status === 0) {
+      const asWas = was.stdout.includes(NEW_WORDS) ? now : now.split(NEW_WORDS).join(OLD_WORDS);
+      assert(now.split(NEW_WORDS).length === 2, `relationship-type-allowed.js holds story 99's words once; got ${show(now.split(NEW_WORDS).length - 1)}`);
+      assert(tail(was.stdout) === tail(asWas), 'relationship-type-allowed.js\'s exports, its refusals and its messages, are as they were, but for story 99\'s sentence');
+    }
   }
   for (const rel of [X_FILE, LIST_FILE, CHECK_FILE]) {
     const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
