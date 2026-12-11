@@ -40,6 +40,13 @@
  *        nothing is written; the owner and the command inside the instance adopt it
  *   AH15 (findings 3 and 8) a held item's detail, word for word: the program's and an admin's, neither asking for a
  *        ruling; the skill's owner-only section and its list of the instance's operations each name both backups
+ *   Review round 2:
+ *   AH14 also gives the held recording's detail word for word (finding 2)
+ *   AH16 (finding 3) a recording that would change a control node, the author's person node an element of the owner's
+ *        `ruling`: the program's and an admin's item fail with the control words, word for word, nothing written
+ *   AH17 (finding 4) the guard's parts, them and control, stay out of every answer and change entry: a held item has
+ *        only an item's keys, a protected-concept refusal's body only success, error, code and concepts, and no
+ *        change entry holds either
  * AH8 to AH10 are the backup suites' (test/operations/lifecycle/upload-backup.test.js and download-backup.test.js).
  */
 
@@ -107,6 +114,30 @@ function heldItem(it, what) {
   assert(it.outcome === 'failed' && it.reason === CODE && it.change === null && it.element === null, `${what}: failed, reason ${CODE}, nothing made; got ${show(it).slice(0, 700)}`);
   return it;
 }
+/** A held item's detail, as graph adopt words it for the program (held) and for an admin. */
+const HELD_WHO = Object.freeze({
+  program: 'The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: the owner adopts this item with graph adopt. Nothing changed.',
+  admin: 'graph adopt takes no ruling: the owner adopts this item with graph adopt, or the command inside the instance does. Nothing changed.',
+});
+const protectedWhat = (name, key) => `graph adopt would change "${name}" (${key}), which the owner protects.`;
+const controlWhat = (name, key) => `graph adopt would change "${name}" (${key}), the owner's own list of protected concepts and rulings, which only the owner changes.`;
+const ITEM_KEYS = ['author', 'change', 'detail', 'element', 'externalSource', 'item', 'nameTaken', 'outcome', 'path', 'rank', 'reason', 'reused', 'tolerated'];
+
+/**
+ * The seed with the author's person node made (the command inside the instance adopts Mini Rex by the item path) and
+ * the owner's concept `control` made: → { file, k, person, concept }, the concept's header key.
+ */
+async function withPerson(prefix, control) {
+  const { file, k } = await AG.fresh(prefix);
+  const made = go(file, { requests: [graphPost('control', 'create-concept', { name: control })], cli: [{ id: 'rex', argv: ['graph', 'adopt', '--item', refOf(ITEMS.miniRex)] }], items: [...RELAY, ITEMS.miniRex] });
+  assert(made.req('control').status === 200, `the owner makes ${control}; got ${made.req('control').status} ${show(made.req('control').body).slice(0, 300)}`);
+  const rex = JSON.parse(made.cmd('rex').stdout || '{}');
+  assert(rex.data && rex.data.items[0].outcome === 'adopted' && rex.data.items[0].path === 'item', `Mini Rex comes in by the item path; got ${String(made.cmd('rex').stdout).slice(0, 400)}`);
+  const person = made.state().nodes.find((n) => n.labels.includes('NostrUser') && n.props.pubkey === AG.KEYS.avi.pubkey);
+  assert(person && person.props.tapestryKey, 'the author\'s person node is in the graph, with a key');
+  return { file, k, person: person.props.tapestryKey, concept: made.req('control').body.data.concept.conceptHeader };
+}
+
 const changesOf = (e) => (e && Array.isArray(e.changes) ? e.changes : []);
 const adoptEntries = (s) => AG.entriesIn(s).filter((e) => e.operation === 'graph adopt');
 const itemAdopted = (s, ref) => adoptEntries(s).filter((e) => changesOf(e).some((c) => c.change === 'item-adopted' && c.item === ref));
@@ -135,7 +166,10 @@ function heldRuns() {
     const adminSwitch = switchOf(file);
     const beforeItem = AG.wholeGraph(setup.state());
     // Each run's state() reads the file when called, so what a test reads of a run is kept as the run leaves it.
-    const item = go(file, { requests: [AG.adopt('admin-item', one(ITEMS.lionhead), 'admin')], cli: [program('item', one(ITEMS.lionhead))] });
+    const item = go(file, { requests: [
+      AG.adopt('admin-item', one(ITEMS.lionhead), 'admin'),
+      graphPost('admin-element', 'create-element', { concept: k.beagle, name: 'Rex', fields: { description: 'a beagle' } }, 'admin'),
+    ], cli: [program('item', one(ITEMS.lionhead))] });
     const itemState = item.state();
     const afterItem = AG.wholeGraph(itemState);
     const sweep = go(file, { cli: [program('watched', { list: WATCHED }), program('lagomorphs', { list: HEADERS.alsoWatched })] });
@@ -304,18 +338,10 @@ test('AH12 [AC6]: the descriptions say the automatic adopt adds nothing to a con
 
 // ── review round 1 ──
 test('AH14 [finding 1]: the item\'s recording is held too: with the author\'s person node in beagle, the program\'s and an admin\'s adopt of the author\'s pet item fail protected-concept, nothing written; the owner and the command inside the instance adopt it', async () => {
-  const { file, k } = await AG.fresh('auto-adopt-recording');
-  // The command inside the instance adopts Mini Rex by the item path, which makes the author's person node.
-  const made = go(file, { requests: [graphPost('protected', 'create-concept', { name: 'protected' })], cli: [{ id: 'rex', argv: ['graph', 'adopt', '--item', refOf(ITEMS.miniRex)] }], items: [...RELAY, ITEMS.miniRex] });
-  assert(made.req('protected').status === 200, `the owner makes protected; got ${made.req('protected').status}`);
-  const rex = JSON.parse(made.cmd('rex').stdout || '{}');
-  assert(rex.data && rex.data.items[0].outcome === 'adopted' && rex.data.items[0].path === 'item', `Mini Rex comes in by the item path; got ${String(made.cmd('rex').stdout).slice(0, 400)}`);
-  const person = made.state().nodes.find((n) => n.labels.includes('NostrUser') && n.props.pubkey === AG.KEYS.avi.pubkey);
-  assert(person && person.props.tapestryKey, 'the author\'s person node is in the graph, with a key');
-  const marks = made.req('protected').body.data.concept.conceptHeader;
+  const { file, k, person, concept: marks } = await withPerson('auto-adopt-recording', 'protected');
   const setup = go(file, { requests: [
     graphPost('mark', 'add-to-concept', { node: k.beagle, concept: marks, fields: { description: 'the owner keeps it' } }),
-    graphPost('person', 'add-to-concept', { node: person.props.tapestryKey, concept: k.beagle, tolerate: true }),
+    graphPost('person', 'add-to-concept', { node: person, concept: k.beagle, tolerate: true }),
   ] });
   for (const id of ['mark', 'person']) assert(setup.req(id).status === 200, `the owner's ${id}; got ${setup.req(id).status} ${show(setup.req(id).body).slice(0, 400)}`);
   const before = AG.wholeGraph(setup.state());
@@ -327,8 +353,11 @@ test('AH14 [finding 1]: the item\'s recording is held too: with the author\'s pe
   const after = AG.wholeGraph(held.state());
   const adminData = held.req('admin');
   assert(adminData.status === 200 && adminData.body.data, `the admin's call answers 200; got ${adminData.status} ${show(adminData.body).slice(0, 400)}`);
-  heldItem(adminData.body.data.items[0], 'the admin\'s Angora');
-  heldItem(programData(held, 'program').items[0], 'the program\'s Angora');
+  const a = heldItem(adminData.body.data.items[0], 'the admin\'s Angora');
+  const p = heldItem(programData(held, 'program').items[0], 'the program\'s Angora');
+  // Round 2, finding 2: the recording's refusal carries the guard's parts too, so the words are graph adopt's.
+  assert(a.detail === `${protectedWhat('beagle', k.beagle)} ${HELD_WHO.admin}`, `the admin's detail; got ${show(a.detail)}`);
+  assert(p.detail === `${protectedWhat('beagle', k.beagle)} ${HELD_WHO.program}`, `the program's detail; got ${show(p.detail)}`);
   assert(after === before, 'nothing was written, change entries included');
   const owner = go(file, { requests: [AG.adopt('owner', one(ANGORA), 'owner')] });
   const o = owner.req('owner').body.data.items[0];
@@ -360,6 +389,38 @@ test('AH15 [findings 3 and 8]: a held item\'s detail, word for word, the program
   for (const n of ['upload-backup', 'download-backup']) {
     assert(ownerOnly.includes(`\`lifecycle ${n}\``), `the owner-only section names lifecycle ${n}`);
     assert(new RegExp(`lifecycle ${n}\`[^.]*owner's alone`).test(instance), `the list of the instance's operations names lifecycle ${n} among the owner's alone`);
+  }
+});
+
+// ── review round 2 ──
+test('AH16 [round 2, finding 3]: a recording that would change a control node fails the program\'s and an admin\'s item with the control words, word for word, nothing written', async () => {
+  const { file, person, concept: ruling } = await withPerson('auto-adopt-control', 'ruling');
+  const setup = go(file, { requests: [graphPost('person', 'add-to-concept', { node: person, concept: ruling, tolerate: true })] });
+  assert(setup.req('person').status === 200, `the owner puts the person node in ruling; got ${setup.req('person').status} ${show(setup.req('person').body).slice(0, 400)}`);
+  const before = AG.wholeGraph(setup.state());
+  const held = go(file, { requests: [AG.adopt('admin', one(ANGORA), 'admin')], cli: [program('program', one(ANGORA))] });
+  const after = AG.wholeGraph(held.state());
+  const a = heldItem(held.req('admin').body.data.items[0], 'the admin\'s Angora');
+  const p = heldItem(programData(held, 'program').items[0], 'the program\'s Angora');
+  assert(a.detail === `${controlWhat('ruling', ruling)} ${HELD_WHO.admin}`, `the admin's detail; got ${show(a.detail)}`);
+  assert(p.detail === `${controlWhat('ruling', ruling)} ${HELD_WHO.program}`, `the program's detail; got ${show(p.detail)}`);
+  assert(after === before, 'nothing was written, change entries included');
+  const PC = require(path.join(ROOT, 'src/operations/protected.js'));
+  const err = PC.heldRefusal({ concepts: ['c'], reason: 'words', them: '"c" (c)', control: true });
+  assert(err.code === CODE && err.held && err.held.control === true && err.held.them === '"c" (c)', `heldRefusal carries control and them; got ${show(err.held)}`);
+});
+
+test('AH17 [round 2, finding 4]: them and control stay out of every answer and change entry', async () => {
+  const r = await heldRuns();
+  for (const [what, it] of [['the program\'s', programData(r.item, 'item').items[0]], ['the admin\'s', r.item.req('admin-item').body.data.items[0]]]) {
+    assert(show(Object.keys(it).sort()) === show(ITEM_KEYS), `${what} held item has only an item's keys; got ${show(Object.keys(it).sort())}`);
+  }
+  const x = r.item.req('admin-element');
+  assert(x.status === 403 && x.body.code === CODE, `the admin's element of beagle is refused ${CODE}; got ${x.status} ${show(x.body).slice(0, 300)}`);
+  assert(show(Object.keys(x.body).sort()) === show(['code', 'concepts', 'error', 'success']), `its body has only success, error, code and concepts; got ${show(Object.keys(x.body).sort())}`);
+  for (const e of AG.entriesIn(r.sweepState)) {
+    assert(!('them' in e) && !('control' in e), `no change entry holds them or control; got ${show(Object.keys(e))}`);
+    assert(!/"them"|"control"/.test(JSON.stringify(e.changes)), `no change entry's changes hold them or control; got ${show(e.changes).slice(0, 300)}`);
   }
 });
 
