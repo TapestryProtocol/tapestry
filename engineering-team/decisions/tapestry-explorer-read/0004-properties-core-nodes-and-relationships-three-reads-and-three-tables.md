@@ -222,3 +222,20 @@ Page:
 - "Preview", the list panel, the hints and the failure panel P15: `tapestry-explorer-finish` #1 to #4.
 - Server paging and sorting for a concept's tables: a later ADR, if Decision 11's measure asks for it.
 - Repairing a concept's lists or wiring. The Explorer only reads (D3).
+
+## Measured (2026-12-11, Implementation)
+
+The run took place on 2026-12-11 on the implementer's machine, on the owner's yes, with the setup of ADR 0003's Measured section. The server was Neo4j 2026.01.4 Community with its own data folder, and it listened for bolt on 127.0.0.1 away from the stack's ports. HTTP, auth and the usage report were off. Its heap was 768 MB and its page cache 384 MB. Docker took no part. After the run, the implementer removed the server's data.
+
+ADR 0003's seed script wrote the graph again: 98 concept headers, 49 sets in the walk from **word**, 1,408 elements with 1,744 direct memberships, and 29,320 TapestryNodes in all. A second script gave **word** its six other core nodes, each wired to the header by its type. It gave the core nodes graph, the concept graph and the property tree graph each a JSON list. The core nodes graph lists the 7 wiring relationships, the concept graph lists 1 of those, and the property tree graph lists 1 more. So the read should answer 1,800 rows: 8 listed, 48 from a set to a set, and 1,744 from a set to an element.
+
+A script called the read through `callOperation` in its node process, with no HTTP, as the page sends it: `pov=everyone` and a limit of 200, page after page until no cursor came back. Cold is the first call after a restart of the server. Warm is the three calls after it.
+
+| The whole read, in ms | Requests | Statements | Cold | Warm, three runs |
+|---|---|---|---|---|
+| `list-concept-relationships`, the concept **word** | 9 | 90 (92 cold) | 1,646 | 417 · 286 · 245 |
+
+- The cold read spent 1,176 ms on its first request and 73 ms or less on each of the other eight. Each request runs about ten statements and builds the whole list again.
+- The answer matched the graph the script wrote. It held 1,800 rows, each once: 1,744 HAS_ELEMENT, 48 IS_A_SUPERSET_OF, 1 IS_THE_CONCEPT_FOR and 7 from the other core nodes. 8 rows named a graph in "Listed by", and `leftOut` read 0.
+
+**Against Decision 11's bound.** The cold read took 1.65 s in all, under the 2 s bound. So Implementation goes on, and the read keeps building the whole list on each page. Staging runs Neo4j 5.26.10, so the staging deploy gives this read its first run there.
