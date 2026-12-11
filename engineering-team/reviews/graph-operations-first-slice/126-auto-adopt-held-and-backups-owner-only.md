@@ -67,3 +67,77 @@
 | M27 | A held item throws and stops the sweep | `adopt.js` | killed (AH2, AH3) |
 
 Score: 23 of 27 killed; of the 4 survivors, M2 is equivalent, M11 is finding 3, M14 and M25 are finding 8.
+
+## Round 2
+
+**Diff:** `git diff bb7a81015..170d236c2` (the tests `71b0e3492`, the fixes `170d236c2`), on the branch as rebased onto staging at `5c1312176`, which holds story 125 (ADR 0125).
+**Verdict:** CHANGES_REQUESTED. One blocking finding, which the rebase caused: LR11 of story 125's suite fails on this branch.
+
+### Quality gates
+
+- [x] Round 1's findings, one by one, against the fix commit and the code they name (below).
+- [x] Finding 1 traced again. On the item path `adoptOne` now passes `guarded: isGuarded(ctx.caller)` to `record` (`_adopt.js:242`). `record`'s guard reads the protected state through the item's transaction before its own first statement and judges every key it touches: the event's node, each placeholder it makes or merges, and the `from` of each relationship it makes or takes out, which covers the new AUTHORS from the author's person node. The rest of the item (the add to the concept, the external source, SOURCED_FROM) goes through `apply` with the same `ctx`, so `writeStep` judges it as before. A held recording throws in `verdict()` before `recordChange`, inside the item's transaction, so `applyWrite` rolls back the event's node, its tags, its claims and its entry together. AH14 compares the whole graph, change entries included, before and after. The owner and a plain local caller get `guarded: false` and no guard, and AH14 has both adopt the item; N3 and N6 (everyone guarded) are killed. An admin's graph adopt is newly refused where the recording touches a protected node: that is the hole round 1 named, closed for both callers.
+- [x] A probe in the scratch copy printed both held items of AH14. The details read `graph adopt would change "beagle" (…), which the owner protects.`, then each caller's sentence, then `Nothing changed.`, with no `them` or `control` key on the item.
+- [x] `heldRefusal` builds the same `Refusal` as before (code, message, `extra.concepts`). `held` sits on the error, not on `extra`, and isn't enumerable. `operations/index.js:200` answers from `extra` only, and graph adopt builds the item from `blank`. `export nostr` reads only `concepts` and `reason` from `hold`'s answer (`export/nostr.js:306`, `:419`). Nothing logs the refusal. No answer, change entry or log line carries the parts.
+- [x] Round 2 changes no existing test file but `auto-adopt-held.test.js`. On the branch: `auto-adopt-held` 12, `adopt` 69, `protected-concepts` 35, `protected-outside-write-path` 27, `loops-sweep` 32, import `nostr` 15, `nostr-record` 15, `nostr-graph` 12, export `nostr` 16, `nostr-send` 24, `help-matches-answers` 24, `upload-backup` 12, `download-backup` 8, `backup-job` 17, `owner-assistant-backup` 13, `store-on-volume` 30, `default-deny-mutations` 14, `openapi-document` 10, `admin-action-sweep` 9, `admin-action-sweep-access` 13, `failure-answers-walk` 21, `offload-guard` 15, `listen-host-and-local-trust` 23, `firmware-install-refuses-without-local-trust` 15: all passed. `legacy-routes-owner-only`: 21 passed, 1 failed (finding 1).
+- [x] Story 125 beside this branch. `OPERATIONS.md`'s two changes sit in different paragraphs; the 403 words match `auth.js:405`. `routeAccess.js` takes the lifecycle routes from the declarations, so the two backups resolve `owner-only` with no table edit. `GET /api/backups/download` is `OWNER_ONLY_READ` since 125 (`routeAccess.js:146`), so round 1's nit 6 no longer depends on anything. The one clash is LR11's snapshot.
+- [x] 27 mutations in a detached copy, one at a time, each reverted with `git checkout -- <file>`: 18 killed, 9 survived (2 equivalent). Table below. The copy was clean afterwards and is removed.
+- [x] No person's name in prose and no task id in the added lines or the six commit messages (`AG.KEYS.avi` is the seed's fixture key). Each commit ends with the `Co-Authored-By` line. Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` changed.
+- [ ] The owner's confirmation of 2026-12-11 that ADR 0126's new "Amends" line cites was not checked by the reviewer.
+- [ ] The full gate was not run by the reviewer.
+
+### Round 1's findings
+
+| # | Closed? | How |
+|---|---|---|
+| 1 | Yes | `_adopt.js:242` passes `guarded`; AH14 is round 1's probe, for the program and an admin, with the owner and the command inside the instance still adopting. N1 to N6 killed. Its words are untested (finding 2). |
+| 2 | Yes | 0126's header has an "Amends" line and Context 5 a sentence; 0002 has a second "Amended by" line in the shape of its first; 0005 has a "That amendment narrowed by" line under its "Amended for five operations by". Both name the right decisions: 0002 Decision 12 (`:214`–`:216`) is the ruling of 2026-11-08. One wording slip (finding 5). |
+| 3 | Yes | `heldWords` answers `them` and `control`; graph adopt builds its words from them with no regex. AH15 pins both details word for word; M11 killed. The control words are untested (finding 3). |
+| 4 | Yes | The catalog's lifecycle section names the five owner-only operations, and the `seed-firmware` row says owner-only since 0124. |
+| 5 | Yes | `OPERATIONS.md:1226` gives the central check's words and says there is no code. |
+| 6 | Yes | The keys sentence names the lifecycle store, in `OPERATIONS.md` and in 0126's Consequences. |
+| 7 | Yes | "can't upload a backup into the lifecycle store or download one from it". |
+| 8 | Yes | M14 and M25 killed by AH15; N24 (the list in "Share and look after the instance") killed too. |
+
+### Findings
+
+1. **blocking.** `test/legacy-routes-owner-only.test.js:374` (LR11) fails on this branch. LR11 checks that every route-table entry outside story 125's 74 keeps the access it had in `test/fixtures/legacy-routes-owner-only/route-table-before.json`, taken from staging before 125. That snapshot has `GET /api/tapestry/lifecycle/download-backup` and `POST /api/tapestry/lifecycle/upload-backup` at `owner`; ADR 0126 Decision 2 moves both to `owner-only`. The suite is registered (`test/registry.js:303`), so the gate fails. With the two declarations put back as staging has them, LR11 passes. **Fix:** in LR11, a short list of the keys a later ADR moved, each with the access it must have now (these two, `owner-only`, ADR graph-operations-first-slice/0126 Decision 2), and LR11 checks that each has that access; LR11's header line (`:28`) says so. That keeps the fixture what it says it is. Retaking the two entries in the fixture would work too but blurs where it came from.
+2. **should-fix.** `test/operations/graph/auto-adopt-held.test.js:330`–`331`: AH14 checks the held item's outcome and reason, not its detail. N14 (`hold` stops answering `them` and `control`) and N15 (the recording's guard throws a plain refusal again) both survive. In either case the admin's and the program's detail falls back to the guard's own words: `import nostr would change …`, with an ask for a ruling and "send the same import", which graph adopt can't take. That is round 1's finding 3 again, on the recording's path. **Fix:** in AH14, assert both details word for word, as AH15 does; the probe shows they are AH15's two sentences.
+3. **should-fix.** `src/operations/catalog/graph/adopt.js:239`–`240`: the control-concept words of `heldDetail` have no test. N9 (`control` always false in `heldRefusal`), N17 (`heldWords` marks control concepts as not control) and N22 (the control words replaced by the plain words) all survive. An item whose write touches the owner's `protected` or `ruling` concept would tell the admin the owner "protects" it, not that it is the owner's own list. **Fix:** a case where the item touches a control concept (a Watchlist entry whose concept is the owner's `protected` concept would do), asserting the detail word for word; or at least a unit check that `heldWords` with controls answers `control: true` and `heldRefusal` carries it.
+4. **nit.** Nothing pins that the parts stay off the answers. N10 (`them` and `control` copied into `extra`, which `index.js:200` spreads into every protected-concept refusal's body) and N21 (the held item answer spread with `err.held`) both survive. The code is right today. **Fix:** in AH15, the held item's keys equal `blank`'s; in one protected-concept refusal over HTTP, the body's keys are `success`, `error`, `code` and `concepts`.
+5. **nit.** `engineering-team/decisions/security-auth-exposure/0005-one-route-table-default-deny.md:11`: "admins were let download" isn't English. "admins could download" keeps the meaning.
+6. **nit.** `src/operations/protected.js:29`–`31` and `:389`–`391`, and `src/operations/catalog/export/nostr.js:434`, still give `hold`'s answer as `{ held, concepts, reason }`; it now carries `them` and `control` too. ADR 0126's "What changes" bullet doesn't name `_adopt.js`, `import/_letters.js` or `heldRefusal`; Amendment 1 items 3 and 4 do, so the bullet could point there.
+
+### Mutations
+
+| # | Mutation | Where | Result |
+|---|---|---|---|
+| N1 | Drop `guarded` from the recording | `_adopt.js` | killed (AH14) |
+| N2 | `guarded: false` | `_adopt.js` | killed (AH14) |
+| N3 | `guarded: true` for every caller | `_adopt.js` | killed (AH14: the owner and the command refused) |
+| N4 | Guard the caller with `held` dropped | `_adopt.js` | killed (AH14) |
+| N5 | Guard only a caller whose role is `admin` | `_adopt.js` | killed (AH14) |
+| N6 | `isGuarded(ctx)`, not `ctx.caller` | `_adopt.js` | killed (AH14) |
+| N7 | `heldRefusal` sets no parts | `protected.js` | killed (AH2, AH15) |
+| N8 | `control` always true | `protected.js` | killed (AH2, AH15) |
+| N9 | `control` always false | `protected.js` | **survived** (finding 3) |
+| N10 | `them` and `control` copied into the refusal's `extra` | `protected.js` | **survived** (finding 4) |
+| N11 | `held` enumerable on the error | `protected.js` | survived, equivalent: no answer reads the error's own properties, only `extra` |
+| N12 | The refusal's words become the parts | `protected.js` | killed (protected-concepts, protected-outside-write-path) |
+| N13 | The refusal drops `concepts` | `protected.js` | killed (protected-concepts, protected-outside-write-path) |
+| N14 | `hold` stops answering `them` and `control` | `protected.js` | **survived** (finding 2) |
+| N15 | The recording's guard throws a plain refusal | `import/_letters.js` | **survived** (finding 2) |
+| N16 | `judge` throws a plain refusal | `protected.js` | killed (AH2, AH15) |
+| N17 | `heldWords` marks control concepts as not control | `protected.js` | **survived** (finding 3) |
+| N18 | `them` as bare keys | `protected.js` | killed (AH15) |
+| N19 | Swap the program's and an admin's words | `adopt.js` | killed (AH2, AH15) |
+| N20 | The detail is the guard's words again | `adopt.js` | killed (AH2, AH15) |
+| N21 | The held item's answer spread with `err.held` | `adopt.js` | **survived** (finding 4) |
+| N22 | The control words replaced by the plain words | `adopt.js` | **survived** (finding 3) |
+| N23 | Drop the `err.held` check | `adopt.js` | survived, equivalent: every protected-concept refusal now comes from `heldRefusal` |
+| N24 | The skill's list of the instance's operations drops both backups from the owner's | `SKILL.md` | killed (AH15) |
+| M11 | Round 1's M11: change the admin's words | `adopt.js` | killed (AH15) |
+| M14 | Round 1's M14: drop the closing "Nothing changed." | `adopt.js` | killed (AH15) |
+| M25 | Round 1's M25: the owner-only section drops both backups | `SKILL.md` | killed (AH15) |
+
+Score: 18 of 27 killed; of the 9 survivors, N11 and N23 are equivalent, N14 and N15 are finding 2, N9, N17 and N22 finding 3, N10 and N21 finding 4.
