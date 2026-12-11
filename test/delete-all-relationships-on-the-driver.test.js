@@ -610,7 +610,7 @@ test('AC-4 the shell script runs the script with no argument and reads its exit 
 test('AC-5 the route table and the registration are as they were', () => {
   const table = require(path.join(ROOT, 'src/middleware/routeAccess.js'));
   const entry = table.ROUTE_ACCESS[`POST ${ROUTE}`];
-  assert(show(entry) === show({ access: 'owner', kind: 'action' }), `the table's entry is ${show(entry)}`);
+  assert(show(entry) === show({ access: 'owner-only', kind: 'action' }), `the table's entry is ${show(entry)}`); // owner-only since ADR graph-operations-first-slice/0125
   const others = Object.keys(table.ROUTE_ACCESS).filter((k) => k.toLowerCase().includes('delete-all-relationships') && k !== `POST ${ROUTE}`);
   assert(others.length === 0, `other entries name the route: ${show(others)}`);
   const index = fs.readFileSync(path.join(ROOT, 'src/api/index.js'), 'utf8');
@@ -620,7 +620,7 @@ test('AC-5 the route table and the registration are as they were', () => {
   assert(/handleDeleteAllRelationships\s*}\s*=\s*require\('\.\/commands\/deleteAllRelationships'\)/.test(batch), 'the pipeline does not take the handler from its command file');
 });
 
-test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 403, in any case and with a trailing slash; the owner, an admin and a local caller reach the handler', () => {
+test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 403, in any case and with a trailing slash; an admin gets 403 (owner-only since ADR graph-operations-first-slice/0125); the owner and a local caller reach the handler', () => {
   const OWNER = 'a'.repeat(64);
   const ADMIN = 'c'.repeat(64);
   const STRANGER = 'b'.repeat(64);
@@ -641,13 +641,13 @@ test('AC-5 through the real authMiddleware, a visitor gets 401 and a stranger 40
   const requests = [];
   const want = {};
   for (const url of urls) {
-    for (const [caller, status] of [['visitor', 401], ['stranger', 403]]) {
+    for (const [caller, status] of [['visitor', 401], ['stranger', 403], ['admin', 403]]) {
       const id = `${caller} ${url}`;
       requests.push({ id, method: 'POST', url, caller });
       want[id] = { status, reached: false };
     }
   }
-  for (const caller of ['owner', 'admin', 'local']) {
+  for (const caller of ['owner', 'local']) {
     const id = `${caller} ${ROUTE}`;
     requests.push({ id, method: 'POST', url: ROUTE, caller });
     want[id] = { status: 200, reached: true };
