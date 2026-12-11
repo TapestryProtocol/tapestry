@@ -144,3 +144,140 @@ Findings 4 to 7 are two look-alikes, comments and lines of text. They can follow
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once findings 1, 2 and 3 are closed as the Verdict lists them.
+
+## Round 2 (after story 110)
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-11
+**Diff:** `git diff origin/staging...HEAD`, staging at `dac6b53bd`, the branch at `ec596b5f9`: ten files. Read closest were the three commits made after staging was merged in: `1b65a7b15` (the tests), `c5262d9ee` (the code) and `ec596b5f9` (the story, the plan and the ADR).
+
+### Quality gates (round 2)
+
+- [ ] `npm test`: not run by the reviewer. A full run was going in the worktree while this review was made, so every run below was made in copies of the tree in a scratch folder.
+- [x] `test/operations/graph/writes-refuse-set-links.test.js`: 8 passed, 0 failed, in 28 seconds. `update-node.test.js` 46 passed, `update-node-beside.test.js` 27, `update-node-shared.test.js` 13, `delete-node.test.js` 40, `firmware-set-links.test.js` 16 passed and 1 skipped, the two agent-through-CLI suites 1 each. `firmware-from-list.test.js` 32 passed and 1 failed, WT1, which fails on staging too and isn't this story's.
+- [x] `scripts/harness-lint.sh`: clean, 0 violations, before this section was written.
+- [x] The suite fails without the build as the plan says. On a copy with the three source files and the catalog as `1b65a7b15` has them (the source files are staging's), WR2, WR4, WR6, WR7 and WR8 fail and the guards WR1, WR3 and WR5 pass. WR2 fails on `no-section` for the description and WR4 on `updated`, which is the story's Background for staging.
+- [x] The reviewer read the whole diff, the story, the plan, ADR 0119 with its Amendment, ADR 0110, ADR 0095's open question 3, round 1 above, and the code the change calls: the reader's `firmwareState`, `isFirmwareNode`, `conceptAddress`, `madeInto`, `listAddress` and `edgesOf`, `X.firmwareElementOf`, `M.keptIn`, `_memberships.js`'s climb for `firmwareMembership`, `lifecycle/_seed.js`'s `listingOf`, and `callOperation`'s `refuseUnlisted`.
+- [x] 47 mutants on six copies of the tree, each file put back from a saved copy after its run and compared with the worktree's at the end. The worktree was never changed.
+- [x] Four probes in the suite's own harness on the build. The findings that use them name them.
+- [ ] Nothing was run against Neo4j, as the story's Out of scope says.
+
+### Spec and ADR adherence (round 2)
+
+- [x] **The mark is sound under ADR 0110.** ADR 0110 says which nodes are firmware's and leaves open how to tell one of firmware's from another. `firmwareSetLinkOf` asks only the reader's snapshot: the node is listed, and a listed `HAS_ELEMENT` reaches it from a set that `relationship`'s header starts, or from one below it. `_memberships.js` climbs the list the same way for `firmwareMembership` (ADR 0110 Decision 3). Probe: over a fresh install the reader lists 460 nodes, and the function answers for 22 of them, the 22 set-link nodes. `relationship-superset` has 22 listed `HAS_ELEMENT` links, one into each, and no listed set below it.
+- [x] **The owner can't make a node look like one.** The list holds what a seed run made, brought in line, adopted or kept from firmware's own definition (`_seed.js`, `listingOf`); a relationship the owner adds is counted `others` and isn't listed. Probe: `graph add-to-concept` of a firmware element to `relationship` answers `added`, `kept: 'beside'`; after the next seed run (460 `unchanged`) the function still answers null for it, and `graph update-node` changes the section kept beside it, `updated`.
+- [x] **ADR 0119's Amendment, the answers on staging.** Made again on the before copy: delete-node 409 `firmware-node`; update-node with a description 409 `no-section`; after add-to-concept (`kept: 'beside'`) update-node with a description and `tolerate` 200 `updated`.
+- [x] **AC1, AC3.** WR1 and WR3 pass before and after, as guards. D1, D2, D6 and D7 killed.
+- [x] **AC2, Decision 3.** A rename gets the element's rename words; a description, fields, the name it has, `tolerate` and another concept get the whole-node words. Probe, more calls on one: a description with `concept` naming `word`'s header, a name with a description, the name it has with a description and `tolerate`, and an admin's call are each refused `firmware-node`. A call with nothing to change and one with fields that are a list are refused `nothing-to-change` and `bad-fields` first, which need no graph. U1 to U12, U14 and U19 killed. Finding 3 is about the rename's words.
+- [x] **AC4.** As WR4 holds. After the calls the seed run counts 460 `unchanged`.
+- [x] **AC5.** The eight look-alikes are the person's. K1, K5, K8 and K14 killed.
+- [ ] **AC7.** The function answers at once and reads nothing (K7, U22 killed; WR8). Two of its lines are held by no test (findings 1 and 2), and that it picks out the 22 and no other listed node is the reviewer's probe, which the suite doesn't make (finding 4).
+- [x] **AC8.** The six texts say it, with no task id and no "install record". U15 to U18, D3 to D5, G1 to G3 killed.
+- [x] **AC9 and the hard rules.** `git diff --name-only origin/staging...HEAD` names no path under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, nor `docs/GRAPH_RULES.md` or `lifecycle/_seed.js`. `_concepts.js` only gains lines; `_elements.js`, `_memberships.js` and the reader aren't in the diff. delete-node's diff is its `when` and one sentence of its description. The added lines hold no task id the line didn't hold before and no person's name, and neither do the four commit messages made since `9a571d7c1`.
+- [x] **Decision 1's states.** With nothing read, with no assistant key and with no header in the list, the function answers null (WR6). `callOperation` refuses a write `firmware-unlisted` only in the state with no list; with nothing read, update-node treats a set-link node as any node kept beside, as ADR 0119's Consequences say.
+- [x] **ADR 0119's references to ADR 0110** (Decisions 2, 3, 5, 6 and 9, Context 6) name what those items say.
+
+### Findings (round 2)
+
+#### Blocking
+
+None. No call was found that changes or deletes a set-link node, none that refuses a node the list doesn't name, and none that takes a firmware element for a set-link node.
+
+#### Non-blocking
+
+1. **Low. The plan says WR6 fails without the state test, and it doesn't.** `_concepts.js:160`; test plan, mutation target 1 ("Without the state test: WR6 (UNLISTED, nothing loaded)"). K2 takes `R.firmwareState() !== 'listed'` out and all eight tests pass, and so do the other suites. The reader's `madeInto` answers an empty list in every state but `listed` (`installedFirmware.js:604-606`), so the climb finds nothing and the answer is null either way. WR6 holds the answers in those three states; nothing holds the guard. Fix: correct target 1 to say the state test changes no answer while `madeInto` answers nothing outside `listed`, and keep the guard for the reader of the function. No code.
+
+2. **Low. The `seen` test has no test, and without it a looped list hangs update-node.** `_concepts.js:164-169`. K11 takes the test out and every suite passes. Probe: a list edited so that the set holding a firmware element and a second listed set are each `IS_A_SUPERSET_OF` the other. On the build the function answers null for the element at once. On K11 the child never answers and is stopped at 20 seconds. A seed run writes no such list from v1.0.0, and the function is called on every update-node of every listed node, so the guard earns one case. Fix, a test and no code: WR6's EDITED list also names that pair of links, the child asks for a listed element the first set holds and answers null, and `helperChild`'s `spawnSync` takes a `timeout` so a build that loops fails the test.
+
+3. **Low. A rename of a set-link node is told of a section kept beside it.** `update-node.js:239` and `:243`; AC2; ADR 0119 Decision 3. Probe, the refusal of a new name: "… so its name is firmware's. update-node changes only this instance's own section kept beside a node, in its tapestryOwnSections property, never its name. Nothing changed. …". Every other call on this node is refused, a change to a section kept beside it too (WR4), so the middle sentence points the caller at a call that is refused. Round 1's finding 2 took that hint out of the other five calls, and the rename kept it because the rename check runs first. Fix, tests first: the set-link check goes above the rename check (lines 243 and 239 change places with their comments), so a rename gets "the whole node is firmware's: its name, its tags and any JSON on it."; WR2's `uName` joins the five calls that hold those words; AC2, Decision 3 and the Amendment's line on Decision 3 say one set of words for every call. If the element's rename words are wanted here, Decision 3 says why in a sentence.
+
+4. **Low. No test holds that the mark picks out the 22 and nothing else the list names.** `writes-refuse-set-links.test.js`, WR6. It asks five listed nodes that aren't set links: an element, `relationship`'s header and superset, the list, and one look-alike kind at a time. The ADR's claim is about all of them ("picks out exactly the 22"). The reviewer's probe counts 22 of 460. Fix: WR6's first child also counts the addresses of `R.installed().nodes` for which the function answers, and the test holds 22.
+
+5. **Low. The story's Measured counts references as nodes.** Story, Measured: "the installed-firmware list names 466 nodes". Probe: `graph.nodes` has 466 entries, 6 of them the references to another author's concepts, which the reader leaves out; firmware's nodes are 460, the number each seed run counts. Fix: "466 entries, 6 of them references the reader leaves out, so 460 nodes of firmware's".
+
+6. **Low. One comment line is 164 characters.** `update-node.js:23`. The header comment wraps at 120 everywhere else. Fix: wrap it.
+
+#### Left
+
+1. **Round 1's Left 1 stands.** Both writes call a set-link node "one of firmware's own elements". It is an element of `relationship`, and the words name the list.
+2. **A firmware whose `relationship` concept ships elements of its own** would have update-node refuse every call on those too. ADR 0119 says so in Consequences. Finding 4's count would show it the day a firmware version does.
+3. **Open question 1 is as the ADR leaves it.** add-to-concept takes a set-link node and keeps a section beside it that update-node then won't change. Probe on a fresh install: `graph remove-from-concept` of a set-link node from `relationship` is refused `last-concept`. It was not tried after add-to-concept.
+4. **Mutants that change no answer.** K3 (the string test: the reader's `isFirmwareNode` answers false for anything that isn't text). K10 (the no-header guard: `relationship` is a kernel slug, so the reader answers its address whenever there is an assistant key, and with none the first line has answered). U13 (the check only for a node kept beside: a listed node is kept beside). U20 (the whole words tried before a section's in `theirs`: no caller gives both).
+5. **ADR 0119 is still Proposed** with the story Done, as round 1's finding 7 left it. ADR 0110 is Proposed too, with its story merged.
+
+### Mutations (round 2)
+
+Ids: K in `_concepts.js`'s `firmwareSetLinkOf`, U in `update-node.js`, D in `delete-node.js`, G in the catalog's two rows. Each is one small change. Each ran against `node test/operations/graph/writes-refuse-set-links.test.js`. One that passed it ran against `update-node`, `update-node-beside`, `update-node-shared`, `delete-node`, `firmware-set-links` and `firmware-from-list`, with WT1 left out of the count.
+
+47 runs, 41 killed and 6 survived.
+
+| Id | The change | Result | First tests that failed |
+|---|---|---|---|
+| K1 | the `isFirmwareNode` test dropped | killed | WR6 |
+| K2 | the state test dropped | survived | finding 1 |
+| K3 | the string test dropped | survived | equivalent (Left 4) |
+| K4 | no climb up `IS_A_SUPERSET_OF` | killed | WR6 |
+| K5 | another concept's header | killed | WR2, WR4, WR6, WR8 |
+| K6 | answers the node's address, where the list's is wanted | killed | WR6 |
+| K7 | answers a promise | killed | WR5, WR6 |
+| K8 | any concept's superset counts | killed | WR6 |
+| K9 | starts from `IS_A_SUPERSET_OF` into the node | killed | WR2, WR4, WR6, WR8 |
+| K10 | the no-header guard dropped | survived | equivalent (Left 4) |
+| K11 | the `seen` test dropped | survived | finding 2 |
+| K12 | climbs through `HAS_ELEMENT` | killed | WR6 |
+| K13 | only the first set that holds the node is asked | killed | WR6 |
+| K14 | the set itself counts as held | killed | WR6 |
+| K15 | not exported | killed | WR2, WR4, WR6 |
+| U1 | update-node without the check | killed | WR2, WR4, WR8 |
+| U2 | the check only on a rename | killed | WR2, WR4, WR8 |
+| U3 | `tolerate` lets the call past the check | killed | WR2, WR4 |
+| U4 | the check after the concept is resolved | killed | WR2, WR8 |
+| U5 | the check after the JSON read | killed | WR2, WR8 |
+| U6 | the check before the rename check | killed | WR2 |
+| U7 | the check before `made-elsewhere` | killed | WR2 |
+| U8 | never the whole words | killed | WR2, WR4 |
+| U9 | the whole words on a rename too | killed | WR2 |
+| U10 | the whole words don't name its tags | killed | WR2, WR4 |
+| U11 | the check after `not-an-element` and the header locks | killed | WR8 |
+| U12 | asked by the node's tapestryKey | killed | WR2, WR4, WR8 |
+| U13 | the check only for a node kept beside | survived | equivalent (Left 4) |
+| U14 | the check only for a node not kept beside | killed | WR2, WR4, WR8 |
+| U15 | the `when` without its sentence | killed | WR7 |
+| U16 | the description without its sentence | killed | WR7 |
+| U17 | a task id in the `when`'s sentence | killed | WR7 |
+| U18 | the `when`'s sentence tells it by its install record | killed | WR7 |
+| U19 | the check only when a section changes | killed | WR2 |
+| U20 | the whole words tried before a section's in `theirs` | survived | equivalent (Left 4) |
+| U21 | every node the list names is refused whole | killed | `update-node-beside` UB3, UB13, UB17, UB24; it passes the new suite |
+| U22 | the node read twice | killed | WR8 |
+| D1 | delete-node without `firmware-node` | killed | WR1, WR2, WR3, WR4, WR8 |
+| D2 | delete-node lets a set-link node past | killed | WR1, WR3, WR4, WR8 |
+| D3 | the `when` without its sentence | killed | WR7 |
+| D4 | the description without its clause | killed | WR7 |
+| D5 | a task id in the `when`'s sentence | killed | WR7 |
+| D6 | delete-node's words don't give the list's address | killed | WR1 |
+| D7 | delete-node refuses only a set-link node | killed | WR1, WR2, WR3 |
+| G1 | the catalog's update-node row without its sentence | killed | WR7 |
+| G2 | the catalog's delete-node row without its clause | killed | WR7 |
+| G3 | the catalog's update-node sentence tells it by its install record | killed | WR7 |
+
+Of the 6 survivors, four change no answer (K3, K10, U13, U20), one shows a wrong line in the plan (K2, finding 1), and one wants a test (K11, finding 2). U21 is the build that would take every firmware element for a set-link node. The new suite lets it through, since its one call on a firmware element is a rename, and `update-node-beside` stops it.
+
+### Fixes (round 2)
+
+| Finding | What it became |
+|---|---|
+| 1 | |
+| 2 | |
+| 3 | |
+| 4 | |
+| 5 | |
+| 6 | |
+
+### Verdict (round 2)
+
+**PASS WITH FIXES**
+
+The rework rests on what ADR 0110 gives it. The mark reads the list and nothing else, answers for the 22 set-link nodes and for no other of the 460 listed, and can't be set off by anything the owner writes. update-node refuses every call on one before it resolves a concept or reads JSON, and delete-node is staging's. The suite fails on staging the way the plan says, and 41 of 47 mutants die.
+
+None of the six findings blocks. Findings 1, 2 and 4 are a line of the plan and two small additions to WR6, and are worth making before the merge. Finding 3 asks for a ruling on the rename's words, with the code change that follows from it if the ruling goes that way. Findings 5 and 6 are a count and a comment's line break.
