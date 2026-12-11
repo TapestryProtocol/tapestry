@@ -188,6 +188,9 @@ function importToStrfry(events) {
       if (stderr) console.log(`strfry import stderr: ${stderr.trim()}`);
       resolve({ success: true, output: (stdout || '').trim() });
     });
+    // A child that exits before it reads (strfry not installed) fails the write with EPIPE; its exit says
+    // why, through exec's callback, so the stream's error is dropped rather than left to stop the process.
+    child.stdin.on('error', () => {});
     // Write one JSON event per line
     for (const event of events) {
       child.stdin.write(JSON.stringify(event) + '\n');
