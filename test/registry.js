@@ -314,6 +314,9 @@ const suites = [
   { file: 'no-password-on-a-shell-command-line.test.js' },
   // security-auth-exposure #17: the legacy update path is retired, and no doc shows cypher-shell given a password.
   { file: 'legacy-update-path-retired.test.js' },
+  // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
+  // labelled. Docker-free: a stand-in docker first on PATH.
+  { file: 'measure-container-stop.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
