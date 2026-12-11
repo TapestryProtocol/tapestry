@@ -204,6 +204,53 @@ test('AC-5 the loop is otherwise as it was', () => {
   assert(/^export [^\n]*\bNEO4J_PASSWORD\b/m.test(src.slice(0, start)), 'NEO4J_PASSWORD is not exported before the loop, so node would not see it');
 });
 
+/**
+ * The loop's shell text with each program's body cut out. Pinned whole, so nothing is added to a node command line
+ * (an argument after the closing quote is as visible as one inside it), and the breaks, the cd that lets node find
+ * neo4j-driver, and the 2>/dev/null stay as they were.
+ */
+const LOOP_SKELETON = [
+  '(',
+  '  # Wait for neo4j to be ready',
+  '  for i in $(seq 1 30); do',
+  '    if cd /usr/local/lib/node_modules/brainstorm && node -e "<PROGRAM>" 2>/dev/null; then',
+  '      echo "Neo4j ready with configured password"',
+  '      break',
+  '    fi',
+  '    # Try changing from default password',
+  '    if cd /usr/local/lib/node_modules/brainstorm && node -e "<PROGRAM>" 2>/dev/null; then',
+  '      break',
+  '    fi',
+  '    sleep 2',
+  '  done',
+  ') &',
+].join('\n');
+
+/** The loop's text from its opening ( to its closing ) &, each node -e program's body replaced with <PROGRAM>. */
+function loopSkeleton(src) {
+  const start = src.lastIndexOf('\n(', src.indexOf("require('neo4j-driver')")) + 1;
+  const end = src.indexOf('\n) &', start) + '\n) &'.length;
+  let loop = src.slice(start, end);
+  for (const { raw } of nodePrograms(loop)) loop = loop.replace(`node -e "${raw}"`, 'node -e "<PROGRAM>"');
+  return loop;
+}
+
+test('AC-1 AC-5 the loop around the programs is exactly as pinned: no extra node argument, breaks, cd and 2>/dev/null kept', () => {
+  const got = loopSkeleton(read(ENTRYPOINT));
+  assert(got === LOOP_SKELETON, `the loop's shell text changed:\n${got}`);
+});
+
+test('AC-5 nothing between the export and the loop unsets, un-exports or reassigns NEO4J_PASSWORD', () => {
+  const src = read(ENTRYPOINT);
+  const exp = src.search(/^export [^\n]*\bNEO4J_PASSWORD\b/m);
+  const loopEnd = src.indexOf('\n) &', src.indexOf("require('neo4j-driver')"));
+  assert(exp > 0 && loopEnd > exp, 'the export or the loop is missing');
+  const between = src.slice(src.indexOf('\n', exp), loopEnd)
+    .split('\n').filter((l) => !/^\s*#/.test(l) && !/node -e|require\(|process\.env\.NEO4J_PASSWORD/.test(l));
+  const bad = between.filter((l) => /\bunset\b[^\n]*\bNEO4J_PASSWORD\b|export\s+-n[^\n]*\bNEO4J_PASSWORD\b|(^|[\s;&|(])NEO4J_PASSWORD\+?=|\b(declare|typeset|local|readonly)\b[^\n]*\bNEO4J_PASSWORD\b/.test(l));
+  assert(bad.length === 0, `NEO4J_PASSWORD changed before the loop:\n${bad.join('\n')}`);
+});
+
 test("AC-6 story 16's sweep has no node -e allowance for the entrypoint, and keeps the set-initial-password one", () => {
   const src = read(SWEEP);
   const block = /'docker\/entrypoint\.sh': \[([\s\S]*?)\n  \],/.exec(src);
@@ -216,6 +263,9 @@ test('the program finder and the expansion catch the forms they are for', () => 
   const src = 'x\n  if node -e "\n  const a = \\"q\\";\n  f(\'${NEO4J_PASSWORD}\');\n" 2>/dev/null; then\n  node -e "g()"\n';
   const found = nodePrograms(src);
   assert(found.length === 2, `found ${found.length} programs in the control`);
+  assert(same({ a: 1 }, { a: 1 }) && !same({ a: 1 }, { a: 2 }), 'same() does not tell values apart');
+  const loop = '(\n  if cd x && node -e "\n f();\n" 2>/dev/null "$NEO4J_PASSWORD"; then\n) &';
+  assert(loopSkeleton("require('neo4j-driver')\n" + loop).includes('node -e "<PROGRAM>" 2>/dev/null "$NEO4J_PASSWORD"'), 'the skeleton hides an argument after the program');
   assert(found[0].raw.includes('\\"q\\"') && found[0].line === 2, `first program: ${JSON.stringify(found[0])}`);
   assert(expand(found[0].raw, "p'w").includes("f('p'w')"), 'the expansion does not put the password where bash would');
   assert(/\$\{?NEO4J_PASSWORD\b/.test(found[0].raw), 'the AC-1 source check misses the old form');

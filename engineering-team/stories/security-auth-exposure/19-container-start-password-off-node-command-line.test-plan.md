@@ -23,6 +23,8 @@ as the test asks.
 | AC-3, AC-4 | `AC-3 the change signs in with the default, and passes both passwords as parameters to an ALTER on system` | program run |
 | AC-3 | `AC-3 the change exits 1 when the statement fails, and closes` | program run |
 | AC-5 | `AC-5 the loop is otherwise as it was` | scan |
+| AC-1, AC-5 | `AC-1 AC-5 the loop around the programs is exactly as pinned: no extra node argument, breaks, cd and 2>/dev/null kept` (added after review) | scan |
+| AC-5 | `AC-5 nothing between the export and the loop unsets, un-exports or reassigns NEO4J_PASSWORD` (added after review) | scan |
 | AC-6 | `AC-6 story 16's sweep has no node -e allowance for the entrypoint, and keeps the set-initial-password one`, and story 16's own suite, which fails on an allowance that matches nothing | scan |
 | (control) | `the program finder and the expansion catch the forms they are for` | scan (control) |
 | AC-7 | container starts with this branch's entrypoint mounted, process lists sampled | live, evidence in the review |

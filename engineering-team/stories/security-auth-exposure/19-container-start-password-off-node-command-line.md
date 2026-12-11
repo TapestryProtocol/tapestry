@@ -1,6 +1,6 @@
 # Story 19: The container start stops giving the Neo4j password to `node` on a command line
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -55,36 +55,43 @@ because of a character in mine.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 No `node -e` program in the entrypoint holds the password.** Each program's text, as bash hands it to
+- [x] **AC-1 No `node -e` program in the entrypoint holds the password.** Each program's text, as bash hands it to
       `node` with a known `NEO4J_PASSWORD` set, does not contain that password, and the source has no
       `NEO4J_PASSWORD` expansion inside a `node -e` argument.
-- [ ] **AC-2 The sign-in check uses the password from its environment.** Run against a stand-in `neo4j-driver`, the
+- [x] **AC-2 The sign-in check uses the password from its environment.** Run against a stand-in `neo4j-driver`, the
       first program signs in as `neo4j` with exactly `process.env.NEO4J_PASSWORD`, exits 0 when the server answers
       and 1 when it refuses, and closes the driver either way.
-- [ ] **AC-3 The change from the default passes the passwords as parameters.** Run against the stand-in, the second
+- [x] **AC-3 The change from the default passes the passwords as parameters.** Run against the stand-in, the second
       program signs in as `neo4j`/`neo4j`, opens a session on `system`, runs a statement whose text holds neither
       password and names `$old` and `$new`, with `{ old: 'neo4j', new: <the configured password> }`, prints
       `Neo4j password changed!` and exits 0, or exits 1 when the statement fails.
-- [ ] **AC-4 Any password the conf accepts works.** AC-2 and AC-3 hold for passwords with a single quote, spaces,
+- [x] **AC-4 Any password the conf accepts works.** AC-2 and AC-3 hold for passwords with a single quote, spaces,
       `#`, `%`, `&`, `;`, `!` and non-ASCII letters, and for one with the characters the conf renderer refuses.
-- [ ] **AC-5 The loop is otherwise unchanged.** The entrypoint still runs the loop in the background with 30 tries,
+- [x] **AC-5 The loop is otherwise unchanged.** The entrypoint still runs the loop in the background with 30 tries,
       a two-second pause, the two messages, and `set-initial-password` before Neo4j starts.
-- [ ] **AC-6 The sweep is tighter.** Story 16's sweep has no rule 4 allowance for `docker/entrypoint.sh` and still
+- [x] **AC-6 The sweep is tighter.** Story 16's sweep has no rule 4 allowance for `docker/entrypoint.sh` and still
       passes; its rule 5 allowance for `set-initial-password` remains and still matches.
-- [ ] **AC-7 Live check.** In a container of the current image with this branch's `docker/entrypoint.sh` mounted:
+- [x] **AC-7 Live check.** In a container of the current image with this branch's `docker/entrypoint.sh` mounted:
       a fresh start with a password holding a `'` ends with Neo4j accepting that password and refusing `neo4j`; a
       start over a volume whose database still has the default password changes it; a start over a volume that
       already has the configured password prints `Neo4j ready with configured password`. While each start runs, no
       sampled line of the host's or the container's process list holds the password except the
       `neo4j-admin dbms set-initial-password` line.
-- [ ] **AC-8 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+- [x] **AC-8 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-9 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-9 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Test evidence
 
-Filled in when the criteria are met.
+- `test/entrypoint-password-off-node-command-line.test.js`: 11 passed, 0 failed (AC-1 to AC-6). Before the change,
+  4 passed and 5 failed.
+- `test/no-password-on-a-shell-command-line.test.js`: 88 passed, 0 failed, with the entrypoint's `node -e` allowance
+  removed (AC-6).
+- Live check, gate and AC-9: `engineering-team/reviews/security-auth-exposure/19-container-start-password-off-node-command-line.md`.
+  With `set-initial-password` skipped, the base leaves an instance on the default password and the branch changes
+  it; on every branch start, no process line held the password except `set-initial-password` (AC-7). Gate: 560 of
+  560 suites, the only failure the base's macOS `sed` one (AC-8).
 
 ## Concepts touched
 
