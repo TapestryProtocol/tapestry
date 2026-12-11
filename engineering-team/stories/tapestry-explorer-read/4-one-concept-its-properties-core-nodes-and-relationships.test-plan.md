@@ -377,6 +377,8 @@ The ADR leaves these out of the gate on purpose.
     | Reading (X85), Relationships | r3 13 | | r3 28 | |
     | Odd cases: custom nip, sampler | | r2 10 and text | | |
 
+    The reviews asked for the four screens at both widths, and for each state in each scheme. So no round asked for a blank cell, and none was drawn.
+
   - dog's Properties: the primary property alone, as group (`object`), Yes, under the JSON schema, with "No concept". X120 follows, then X119 for 3 fields: slug, breed, name. The total reads "1 property".
   - dog's Core nodes: CP6, eight rows in role order, labels in mono, "8 nodes".
   - dog's Relationships: nine type buttons with HAS_ELEMENT off, 8 rows, the Elements tab note, "8 relationships". `?type=` with no type reads X115 under the buttons.
@@ -391,7 +393,7 @@ The ADR leaves these out of the gate on purpose.
     | Text | Light | Dark |
     |---|---|---|
     | Notes (X120, X119), X80, X81, the reading caption | 19.15 | 15.37 |
-    | A table cell | | 15.37 |
+    | A table cell | not measured | 15.37 |
     | A pressed type button's text | 16.90 | 11.35 |
     | An unpressed type button's text | 5.67 | 6.27 |
     | The failure text | 5.91 | 9.00 |
