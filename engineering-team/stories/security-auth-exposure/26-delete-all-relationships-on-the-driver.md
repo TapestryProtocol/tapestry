@@ -1,0 +1,202 @@
+# Story 26: Deleting all relationships runs on the Bolt driver
+
+**Status:** Designed
+**Created:** 2026-12-11
+**Type:** Refactor
+**Epic:** `security-auth-exposure`
+**Book:** none yet
+**Source:** ADR 0010, which story 22 wrote for the move from `cypher-shell` to the Bolt driver. The fifth of eight
+stories in that move, and the second to move a script; the epic's breakdown is in `docs/loom/`.
+
+## Background
+
+Story 25 moved the customer GrapeRank scripts off `src/lib/cypher-shell.js`. This story moves one more script,
+`src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js`: 2 call sites of `runCypherShellSync`, run
+once or more per batch.
+
+| Call | What it does |
+|---|---|
+| `getTotalCount` | counts every relationship, `MATCH ()-[r]->() RETURN count(r) as count`; no timeout |
+| `deleteBatch` | deletes up to 400000 of them, `MATCH ()-[r]->() WITH r LIMIT 400000 DELETE r RETURN count(r) as deleted`; no timeout |
+
+### Who runs it
+
+`POST /api/delete-all-relationships` (`src/api/pipeline/batch/commands/deleteAllRelationships.js`) runs
+`deleteAllRelationships.sh` with `exec`, from its installed path. The shell script sources `/etc/brainstorm.conf`, makes
+the log folder, runs `node deleteAllRelationships.js` with no arguments, prints whether it exited 0, and ends. The route
+answers `{ success: true, continueInBackground: true, message: 'Delete all relationships completed', output }` when the
+shell script closes, `output` being everything it printed on stdout and stderr; after 2 minutes it answers
+`message: 'Delete all relationships initiated'` and lets the script run on.
+
+The route's one guard is the route table: `'POST /api/delete-all-relationships': OWNER_ACTION`
+(`src/middleware/routeAccess.js`), which `authMiddleware` enforces. A visitor gets 401, a signed-in person who is
+neither the owner nor an admin gets 403, and the owner, an admin or a direct-local caller reaches the handler. Neither
+the server nor the page that calls it (`public/pages/home.html`) asks for a confirmation.
+
+### What the script does today
+
+- **It makes its folders**, `/var/lib/brainstorm/manage/deleteRels/` for `progress.json` and the log folder, and logs
+  each line with a time to stdout and to `deleteAllRelationships.log`.
+- **It resumes.** `progress.json` holds `{ deleted, totalCount, startTime }`. With no file, or one that doesn't parse
+  (logged as `Error reading progress file: <message>`), it starts from nothing and counts the relationships first.
+- **The loop.** Each batch logs `Processing batch #<n>...` and deletes up to 400000 relationships in one `cypher-shell`
+  call, a transaction of its own. A batch that deleted some saves the progress and logs the count and the time
+  estimates. A batch that deleted none, or failed, ends the loop with `No more relationships to delete or an error
+  occurred`. The loop also ends, with `All relationships have been deleted`, once the deleted total reaches the count.
+- **The check.** It counts again: 0 logs `SUCCESS: All relationships have been deleted` and removes `progress.json`;
+  more logs `WARNING: <n> relationships still remain`; a failed count logs nothing more.
+- **Text is parsed.** Each call prints `--format plain`, and the script reads the second line with `parseInt`.
+- **The connection** comes from `NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD` in its environment, which the shell
+  script's `source` exported, with defaults that include a written-in password.
+- **A failed call** is a `CypherShellError` whose message is `cypher-shell failed (<label>): <reason>`, logged as
+  `Error counting relationships: <message>` or `Error deleting batch: <message>`. The labels are `count relationships`
+  and `delete relationships batch`. Neither ends the script: a failed count leaves the count unknown, and a failed batch
+  ends the loop. The script exits 0.
+- **Anything else that throws** in `main` logs `Fatal error: <message>` and calls `process.exit(1)`.
+
+## User-facing description
+
+As the owner of an instance, I want deleting every relationship to reach Neo4j over the driver's connection, with the
+batch size sent as an integer, so that no batch starts a JVM and the script holds one connection for its run.
+
+## The change
+
+ADR 0010 sets each choice, and its amendment for story 25 sets how a script closes the driver and how the stand-in
+reaches a child process. This section says how each applies here.
+
+- **The two calls go through the driver.** The file reaches the helper through a `driver()` function that requires it
+  when called (Decision 9).
+  - The count is one `runCypher` call, a read, with no transaction config, as it had no timeout (Decision 6). Its text
+    is `COUNT_RELATIONSHIPS`, the text it has: `MATCH ()-[r]->() RETURN count(r) as count`.
+  - Each batch is one `writeCypher` call, a write session and one auto-commit transaction, as each `cypher-shell` call
+    was, with no transaction config (Decision 6). Its text is `DELETE_BATCH`,
+    `MATCH ()-[r]->() WITH r LIMIT $batchSize DELETE r RETURN count(r) as deleted`, with `batchSize` a Neo4j integer
+    through `wholeNumber` (Decision 5): `LIMIT` refuses the float a JavaScript number would go as.
+- **Rows are used as they come.** The count is the first row's `count`, and a batch's deletions its `deleted`. A
+  value that isn't a whole number, or no row, fails the call as an error would.
+- **The batch size is the script's first argument**, a whole number from 1, and 400000 with none. The shell script
+  passes none, so the route's runs delete 400000 at a time, as now. Any other argument prints
+  `Usage: node deleteAllRelationships.js [batch size, a whole number from 1]` on stderr and exits 1 before anything is
+  made or read. The argument lets a test graph be emptied in several batches.
+- **Failures are fixed sentences** (Decision 7). Each call's failure becomes `fixedFailure(label, err)`, with the labels
+  it has, and the lines that print it keep their words: `Error counting relationships: count relationships failed:
+  <reason>` and `Error deleting batch: delete relationships batch failed: <reason>`. A failed count still leaves the
+  count unknown, and a failed batch still ends the loop; the script still exits 0.
+- **The script's work is `async function main()`** (Decision 8), run as
+  `main().catch(fail).then(closeDriver).catch(logClose)`, as story 25's scripts run. `fail` writes
+  `logFailure('delete all relationships', err)` and sets `process.exitCode = 1`; `logClose` writes
+  `logFailure('close the driver', err)` and leaves the exit code. `main`'s own catch keeps its `Fatal error: <message>`
+  line and sets `process.exitCode = 1` where it called `process.exit(1)`. The file calls `process.exit` nowhere.
+- **The driver's credentials come from the conf** (Decision 8), through the helper's own reader. The script's
+  `neo4jUri`, `neo4jUser` and `neo4jPassword` settings, the written-in password among them, and its `neo4j()` function
+  go.
+- **`cypher-shell` leaves the file.** It no longer requires `src/lib/cypher-shell.js`.
+- **The route, the shell script and the route table are not edited.**
+
+## Where outputs change
+
+- **A failure line names the call in the helper's words**: `<label> failed: <reason>` where it was
+  `cypher-shell failed (<label>): <reason>`. The reasons are the driver's: `sign-in refused`, `Neo4j unreachable`,
+  `database error`, `timed out`, or `unexpected` for a count or batch with no whole number in its row.
+- **The helper's conf reader writes its lines** on the script's first call to Neo4j, on stdout: `Reading config for
+  <key> from <path>` and `Found <key> (quoted)` for `NEO4J_USER`, `NEO4J_PASSWORD` and `NEO4J_URI`, key names only
+  (security-auth-exposure #9). The route's `output` holds them.
+- **A conf with no `NEO4J_PASSWORD`** signs in with an empty password, the helper's default, where the script used its
+  written-in one.
+- **An error `main` can't log** (its log file can't be written) ends with one `[failure] delete all relationships:`
+  line, where Node printed the error and its stack for an unhandled rejection. The exit code is 1, as it was.
+- **An argument changes the batch size.** The script ignored its arguments; one that isn't a whole number from 1 now
+  ends it with the usage line and exit 1.
+
+## Acceptance criteria
+
+- [ ] **AC-1 No Neo4j child process.** While the script runs, in every case of the suite, no child process runs
+      `cypher-shell`. The file doesn't require `src/lib/cypher-shell.js` or name `runCypherShell`, and requires
+      `src/lib/neo4j-driver.js` only inside a function.
+- [ ] **AC-2 Batches as before, with the size a parameter.** The count is one `runCypher` call and each batch one
+      `writeCypher` call, each with no transaction config and its text as in "The change"; the script calls no other
+      driver function but `closeDriver`. Each batch sends `batchSize` as a Neo4j integer, 400000 with no argument and
+      the argument's value with one, and no query text holds it. Each text, with its value written in, is the text
+      story 13 recorded. On the Cypher engine, a graph of 5 relationships with a batch size of 2 is emptied in 3
+      batches, its nodes kept, and the script logs `SUCCESS: All relationships have been deleted` and removes
+      `progress.json`. An argument that isn't a whole number from 1 prints the usage line, exits 1, and makes no folder
+      and no driver call but `closeDriver`.
+- [ ] **AC-3 Stops on a failed batch.** For each driver failure kind, a failed first batch is the only batch sent; the
+      script logs its line and `No more relationships to delete or an error occurred`, counts again, logs
+      `WARNING: <n> relationships still remain`, keeps `progress.json`, leaves the graph as it was, and exits 0, as the
+      code before this story does with a failed `cypher-shell` call.
+- [ ] **AC-4 Same outputs and answers.** For each case the suite recorded from the code before this story (an empty
+      graph; several batches; resumed from `progress.json`; a failed count; a failed batch; a folder that can't be
+      made), the script on the driver stand-in, given as rows what the `cypher-shell` stand-in printed, gives the same
+      exit code, the same lines on stdout and stderr, and the same log file and `progress.json`, but for the failure
+      sentences "Where outputs change" names and the times. The route runs the same shell script and answers its
+      output in the same body.
+- [ ] **AC-5 Guards kept.** The route table's entry is `OWNER_ACTION` and the route is registered once, as a `POST`,
+      with the same handler and nothing in front of it, as before. Through the real `authMiddleware`, a visitor gets
+      401 and a signed-in stranger 403, in any letter case and with a trailing slash, and the handler never runs; the
+      owner, an admin and a direct-local caller reach it.
+- [ ] **AC-6 The driver is closed on every exit path.** In every case of the suite, failures, the usage error and the
+      fatal path included, the script's last driver call is `closeDriver`, made once, and the script ends while the
+      stand-in holds the event loop open until the driver is closed. A failed close writes one
+      `[failure] close the driver:` line and leaves the exit code the work set. The file calls `process.exit` nowhere.
+- [ ] **AC-7 Failures are fixed sentences.** For each driver failure kind at the count and at a batch, the script logs
+      `<label> failed: <reason>` in its line, and no line on stdout or stderr, no log file and no `progress.json` holds
+      text from the driver's error.
+- [ ] **AC-8 The lists shrink.** Story 13's suite holds neither site nor the script's case, and its fixture neither
+      text; it passes. `known.json` holds no entry for the script or the route, so its ceiling stays at 278 sites in
+      134 files, and the failure-answers scan passes.
+- [ ] **AC-9 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+      `npm run gate:status`.
+- [ ] **AC-10 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+      `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+- [ ] **AC-11 Live check.** On a running instance with this change, `POST /api/delete-all-relationships` empties a
+      throwaway graph's relationships, in batches when there are more than 400000, and answers as before. No instance
+      image is built on the development machine, so this runs in the epic's measurement record (the last story of the
+      breakdown in `docs/loom/`).
+
+## Decisions beyond ADR 0010
+
+- **The batch size is the script's argument.** The breakdown asks for the batch size as an integer parameter; it goes
+  to Neo4j as one, and the script takes it as an optional argument so a test can empty a small graph in several
+  batches. The route passes none.
+- **No timeout.** Neither call had one, so neither has one (Decision 6). The script holds its own driver, apart from
+  the server's pool, so a slow batch holds no connection the routes need.
+- **The stand-in's preload form runs the Cypher engine.** A scenario may give a `graph`; a statement no rule answers
+  runs on `test/helpers/cypherEngine.js` over it, as the stand-in's `install` form already does, and the graph a run
+  leaves is written to `graphRecord` when the process exits. Two lines, added after the preload's own.
+
+## Concepts touched
+
+None. No concept, event kind, tag or firmware file is read or written differently.
+
+## Out of scope
+
+- **`deleteFollows.js`**, a copy of this script that nothing calls: the next story of the breakdown deletes it.
+- **The route's double answer.** When the script runs past 2 minutes, the route answers, and when the script ends it
+  answers again, which Express refuses once headers are sent. The route is not edited here (Follow-ups).
+- **A confirmation step** for the route: there is none today, on the server or the page.
+- **The other `cypher-shell` calls** and the helper itself: the stories after this one.
+- **Anything under the protected paths** in AC-10.
+
+## Follow-ups
+
+- **The route answers twice on a long run.** `handleDeleteAllRelationships` calls `res.json` from its 2-minute timer
+  and again when the shell script closes. The second call throws inside a child process's `close` handler.
+- **The shell script still exports the Neo4j settings** to the script, which no longer reads them.
+
+## Open questions
+
+- **A confirmation.** The route deletes every relationship with one owner's POST. The product owner may want a
+  confirmation, on the page or as a parameter the route requires.
+
+## Phase path
+
+Refactor, Standard strictness: Planning → Architecture (ADR 0010 and its amendments) → Test Design → Implementation →
+Review.
+
+## Linked artifacts
+
+- ADR: `engineering-team/decisions/security-auth-exposure/0010-queries-move-to-the-bolt-driver.md`
+- Test plan: `engineering-team/stories/security-auth-exposure/26-delete-all-relationships-on-the-driver.test-plan.md`
+- Before: `engineering-team/stories/security-auth-exposure/25-customer-graperank-on-the-driver.md`,
+  `engineering-team/stories/security-auth-exposure/13-one-helper-runs-cypher-shell.md`
