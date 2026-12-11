@@ -34,7 +34,7 @@ const Module = require('module');
 
 const ROOT = path.resolve(__dirname, '../..');
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const NOT_INSTALLED = 'cypher-shell failed (event import): not installed';
+const NOT_INSTALLED = 'event import failed: Neo4j unreachable';
 const WRITE_FAILED = 'Neo.TransientError.Transaction.Terminated: the write failed';
 
 function stub(rel, exportsObj) {

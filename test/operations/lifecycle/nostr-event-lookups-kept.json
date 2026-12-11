@@ -58,7 +58,7 @@
     },
     {
       "file": "src/api/neo4j/eventSync.js",
-      "text": "const rows = await runCypher('MATCH (n:NostrEvent) RETURN n.uuid AS uuid');",
+      "text": "const EVENT_UUIDS = 'MATCH (n:NostrEvent) RETURN n.uuid AS uuid';",
       "reason": "The event-uuids route: the addresses of the events in the graph, to compare with strfry's. About the events themselves."
     },
     {

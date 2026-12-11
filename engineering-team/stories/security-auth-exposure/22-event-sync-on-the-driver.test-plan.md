@@ -4,8 +4,7 @@
 **ADR:** `engineering-team/decisions/security-auth-exposure/0010-queries-move-to-the-bolt-driver.md`
 **Book:** none yet
 **Date:** 2026-12-11
-**State:** planned. No test is written yet. Phase 3 writes the suite, the shared stand-in and the edits below, and
-commits them failing before Phase 4.
+**State:** written. The suite, the shared stand-in and the edits below are committed, failing, before Phase 4.
 
 ## Coverage map
 
@@ -180,9 +179,31 @@ npm test
 
 ## Verification
 
-To be filled in by Phase 3: the new tests fail on the code before the change, each for the reason its criterion
-names, at the commit that adds them.
+Run on the code before the change, at the commit that adds the tests. Each new test fails because the code is not
+there yet; the controls and the suites edited only to stay true pass.
 
 ```
-<the failing output>
+event-sync-on-the-driver: 2 passed, 26 failed
+  the 2 passes are the two controls (the stand-in and its engine form)
+  AC-1, AC-2, AC-5, AC-7 (driver), AC-9 (runtime)  no call reached the driver: the routes ran cypher-shell
+  AC-3, AC-6                                       the answers and the graph are what cypher-shell gave
+  AC-4                                             src/lib/neo4j-driver.js exports no writeStatements;
+                                                   writeCypher gave session.run no txConfig
+  AC-7 (strfry, event-update)                      the answer held strfry's command line and the marker
+  AC-9 (load)                                      loading eventSync.js loads src/lib/cypher-shell.js
+answer-failure: 52 passed, 3 failed
+  timed out                                        reasonOf gave "database error"
+  FixedFailure, fixedFailure                       answer-failure.js exports no fixedFailure
+failure-answers-scan: 29 passed, 2 failed
+  AC-9, R10                                        eventSync.js: 2 flagged sites; the scan finds 281, the ceiling is 279
+failure-answers-handlers: 34 passed, 1 failed
+  event-check exception                            the body is missing_from_strfry, expected not_found
+tapestry-key-paths: 18 passed, 2 failed
+  G11, G18                                         the kept event-uuids line is not in eventSync.js yet
+one-helper-runs-cypher-shell: 92 passed, 0 failed
+failure-answers-walk: 21 passed, 0 failed
+firmware-install-leaves-tags-once: 23 passed, 0 failed
+nostr-own: 6 passed, 0 failed
+class-thread-pull-anchor: 23 passed, 0 failed
+concepts-list-shows-concepts-with-no-event: 10 passed, 0 failed, 5 skipped
 ```

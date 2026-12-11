@@ -85,7 +85,6 @@
     "src/api/neo4j-health/queries/service-neo4j-health.js": 1,
     "src/api/neo4j-logs/index.js": 1,
     "src/api/neo4j/commands/setupConstraintsAndIndexes.js": 3,
-    "src/api/neo4j/eventSync.js": 2,
     "src/api/neo4j/queryPost.js": 1,
     "src/api/normalize/index.js": 35,
     "src/api/normalize/relationships.js": 2,
