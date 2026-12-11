@@ -27,6 +27,14 @@
  * either. The list still holds 19:
  *   FL1  as above, at 19, a listed file either requiring the files module or reading the folder
  *   FL5  carried.js doesn't require the files module; index.js neither requires it nor reads the folder
+ *
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 8, and the owner's ruling of
+ * 2026-12-11 on Decision 7) takes the rules group's _rules.js and list-rules.js off the list, and
+ * src/operations/rules/relationship-type-allowed.js, which then holds 16:
+ *   FL1  as above, at 16
+ *   FL2  takes src/api/property/index.js as its example of a listed file
+ *   FL6  nothing under src/operations/catalog/rules/ or src/operations/rules/ requires the files module or
+ *        src/firmware/
  */
 
 const fs = require('fs');
@@ -54,9 +62,6 @@ const LISTED = Object.freeze([
   `${G}/_memberships.js`,
   `${G}/_sets.js`,
   'src/operations/catalog/lifecycle/seed-firmware.js',
-  'src/operations/catalog/rules/_rules.js',
-  'src/operations/catalog/rules/list-rules.js',
-  'src/operations/rules/relationship-type-allowed.js',
 ]);
 
 /** Every *.js under `dir`, as paths relative to `root`, with '/' between parts. */
@@ -105,8 +110,8 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10]: the files under src/ that require the files module or read its folder are exactly the 19 listed', () => {
-  assert(LISTED.length === 19, `the list holds 19 files; got ${LISTED.length}`);
+test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9]: the files under src/ that require the files module or read its folder are exactly the 16 listed', () => {
+  assert(LISTED.length === 16, `the list holds 16 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });
@@ -120,7 +125,7 @@ test('FL2 [AC7; Decision 10]: the rule names a listed file that stopped requirin
   };
   for (const rel of LISTED) copyFile(rel);
   assert(compare(root).length === 0, `the copy matches the list; got ${show(compare(root))}`);
-  const target = 'src/operations/catalog/rules/list-rules.js';
+  const target = 'src/api/property/index.js';
   const text = fs.readFileSync(path.join(ROOT, target), 'utf8');
   copyFile(target, text.split('\n').filter((l) => !/normalize\/firmware['"]/.test(l)).join('\n'));
   const p1 = compare(root);
@@ -171,6 +176,14 @@ test('FL5 [story 96 AC10; ADR 0096 Decision 11]: carried.js reads the folder wit
   assert(folderReaders(ROOT).includes(CARRIED), `${CARRIED} reads the carried folder itself`);
   assert(!requirers(ROOT).includes(INDEX) && !folderReaders(ROOT).includes(INDEX), `${INDEX} neither requires the files module nor reads the firmware's folder`);
   assert(!LISTED.includes(INDEX) && LISTED.includes(CARRIED), `the list holds ${CARRIED} and not ${INDEX}`);
+});
+
+test('FL6 [story 111 AC9; ADR 0111 Decisions 7 and 8]: nothing under src/operations/catalog/rules/ or src/operations/rules/ requires the files module or src/firmware/', () => {
+  const code = (rel) => S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  const files = [...jsUnder(ROOT, 'src/operations/catalog/rules'), ...jsUnder(ROOT, 'src/operations/rules')];
+  assert(files.includes('src/operations/rules/relationship-type-allowed.js') && files.includes('src/operations/catalog/rules/_rules.js'), 'both folders are read');
+  const reaching = files.filter((rel) => /normalize\/firmware|\/firmware\/(element-sync|target|install|graph-rules)\b/.test(code(rel)));
+  assert(reaching.length === 0, `no file there requires the files module or src/firmware/; got ${show(reaching)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

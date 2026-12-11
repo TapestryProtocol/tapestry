@@ -36,6 +36,25 @@
  *
  *   listAlone(opts) → a state holding only the installed-firmware graph, naming opts.nodes (default none)
  *
+ * The rulebook in the graph (story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 9):
+ *   RULES    the twelve rules of firmware 1.0.0, { number, name, status }, written out here; a test holds them to
+ *            docs/GRAPH_RULES.md
+ *   ruleJson(rule, over) → the JSON of a rule's element: { word, graphRule }, graphRule's words made from its name, with
+ *            the fields of `over` laid over graphRule
+ *   seedRulebook(state, opts) → { state, addresses }, changing `state` in place: the graph-rule concept's header at
+ *     39998:<ta>:graph-rule and its superset at 39999:<ta>:graph-rule-superset, joined by IS_THE_CONCEPT_FOR (a node the
+ *     state already holds at either address is reused); for each rule, an element at 39999:<author>:rule-<name>, named
+ *     with the rule's name, signed by the author, with a json tag, under the superset by HAS_ELEMENT. opts:
+ *       ta       the assistant (default TA)
+ *       rules    'all' (default), or the names of RULES to seed
+ *       change   { <name>: { graphRule?, json? } }: fields laid over that rule's graphRule, or `json` as its raw json tag
+ *       extra    more elements, each { name, number, status, author?, d?, nodeName?, json? }: author defaults to ta, d to
+ *                rule-<name>, nodeName to name; json, the raw json tag, to the text of ruleJson
+ *       inSet    names whose element is put under a set below the superset, joined by IS_A_SUPERSET_OF
+ *     addresses is every element it made, for seedFirmware's list.nodes
+ *   rulebookRows(ta) → the twelve rows the reader's read of the rulebook answers over seedRulebook(emptyState, { ta }):
+ *            { address, author, name, json }, json the text of ruleJson(rule)
+ *
  * It requires nothing of the server's code and reads none of the firmware's files.
  */
 
@@ -173,4 +192,80 @@ function listAlone({ ta = TA, version = '1.0.0', at = '2026-12-10T00:00:00.000Z'
   return s;
 }
 
-module.exports = { TA, TYPES, SLUGS, INSTALLED_D, seedFirmware, listAlone };
+// ── the rulebook (story graph-operations-first-slice #111) ──
+
+const RULES = Object.freeze([
+  [1, 'tapestry-key-unique', 'enforced'],
+  [2, 'relationship-type-allowed', 'enforced'],
+  [3, 'field-mark-allowed', 'enforced'],
+  [4, 'concept-slug-unique', 'enforced'],
+  [5, 'class-thread-acyclic', 'enforced'],
+  [6, 'set-has-a-parent', 'enforced'],
+  [7, 'element-fits-schema', 'enforced'],
+  [8, 'node-has-a-concept', 'enforced'],
+  [9, 'tapestry-link-names-a-node', 'proposed'],
+  [10, 'enumerated-value-allowed', 'enforced'],
+  [11, 'property-has-one-parent', 'enforced'],
+  [12, 'word-types-hold-concept-keys', 'enforced'],
+].map(([number, name, status]) => Object.freeze({ number, name, status })));
+
+const RULE_SLUG = 'graph-rule';
+
+function ruleJson({ number, name, status }, over = {}) {
+  return {
+    word: { slug: name, name, wordTypes: ['word', 'graphRule'] },
+    graphRule: {
+      name, number, status,
+      says: `${name} says`,
+      kind: `${name} kind`,
+      refusesOrReports: `${name} refuses or reports`,
+      enforcedBy: `${name} enforced by`,
+      source: `${name} source`,
+      ...over,
+    },
+  };
+}
+
+function seedRulebook(state, { ta = TA, rules = 'all', change = {}, extra = [], inSet = [] } = {}) {
+  const s = state;
+  if (!Number.isInteger(s.nextEid)) s.nextEid = 1 + Math.max(0, ...s.nodes.map((n) => n.eid), ...s.rels.map((r) => r.eid));
+  const at = (uuid) => s.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
+  const add = (labels, props) => { const n = { eid: s.nextEid++, labels, props }; s.nodes.push(n); return n; };
+  const linked = (from, type, to) => s.rels.some((r) => r.from === from.eid && r.type === type && r.to === to.eid);
+  const link = (from, type, to) => { if (!linked(from, type, to)) s.rels.push({ eid: s.nextEid++, type, from: from.eid, to: to.eid, props: {} }); };
+  const node = (uuid, labels, kind, name, author = ta) => at(uuid) || add(labels, { uuid, name, kind, pubkey: author, tapestryKey: crypto.randomUUID() });
+
+  const header = node(`39998:${ta}:${RULE_SLUG}`, ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], 39998, 'graph rule');
+  const superset = node(`39999:${ta}:${RULE_SLUG}-superset`, ['NostrEvent', 'ListItem', 'Superset', 'TapestryNode'], 39999, 'superset for the concept of graph rules');
+  link(header, 'IS_THE_CONCEPT_FOR', superset);
+  let set = null;
+  const setFor = () => {
+    if (set) return set;
+    set = node(`39999:${ta}:graph-rules-kept-apart`, ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], 39999, 'graph rules kept apart');
+    link(superset, 'IS_A_SUPERSET_OF', set);
+    return set;
+  };
+  const addresses = [];
+  const element = ({ name, number, status, author = ta, d = `rule-${name}`, nodeName = name, json, graphRule = {} }) => {
+    const uuid = `39999:${author}:${d}`;
+    const value = json !== undefined ? json : JSON.stringify(ruleJson({ number, name, status }, graphRule));
+    let e = at(uuid);
+    if (!e) {
+      e = add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid, name: nodeName, kind: 39999, pubkey: author, tapestryKey: crypto.randomUUID() });
+      link(e, 'HAS_TAG', add(['NostrEventTag'], { type: 'json', value }));
+    }
+    link(inSet.includes(name) ? setFor() : superset, 'HAS_ELEMENT', e);
+    addresses.push(uuid);
+    return e;
+  };
+  const chosen = rules === 'all' ? RULES : RULES.filter((r) => rules.includes(r.name));
+  for (const r of chosen) element({ ...r, ...(change[r.name] || {}) });
+  for (const x of extra) element(x);
+  return { state: s, addresses: [...new Set(addresses)] };
+}
+
+function rulebookRows(ta = TA) {
+  return RULES.map((r) => ({ address: `39999:${ta}:rule-${r.name}`, author: ta, name: r.name, json: JSON.stringify(ruleJson(r)) }));
+}
+
+module.exports = { TA, TYPES, SLUGS, INSTALLED_D, RULES, seedFirmware, listAlone, ruleJson, seedRulebook, rulebookRows };

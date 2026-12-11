@@ -57,6 +57,10 @@
  * the load. spec.firmwareLoad 'through-graph' leaves the read given to ensure as it is, so the load goes through the
  * graph seam. Either way the result's `reader` is { ensureCalls, quietReads, problems }: how many times ensure was
  * called, how many reads the harness's own read answered, and the reader's problems() at the end.
+ * (Story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 9.) The harness's own read
+ * answers the reader's read of the rulebook with firmware 1.0.0's twelve rules when the graph fake holds none, so a
+ * suite that seeds no rulebook keeps today's numbers and order; spec.rulebook or a scenario's rulebook 'graph' answers
+ * the graph's rows alone, as 'through-graph' does.
  *
  * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
  * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
@@ -333,6 +337,8 @@ function installLifecycleFake(cfg) {
  * installed once, before the scenarios; it reads the graph fake installed at the time of each load.
  */
 const firmwareLoad = { ensureCalls: 0, quietReads: 0, reader: null };
+/** The scenario running now, for its `rulebook` option. */
+let currentScenario = null;
 function installFirmwareLoad() {
   if (!fs.existsSync(path.join(ROOT, 'src/lib/installedFirmware.js'))) return;
   const reader = need('src/lib/installedFirmware.js');
@@ -344,11 +350,24 @@ function installFirmwareLoad() {
   }
   const quiet = async (cypher, params) => {
     firmwareLoad.quietReads += 1;
-    if (!graphFakeInstalled) return [];
-    const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
-    return fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+    let rows = [];
+    if (graphFakeInstalled) {
+      const fake = require(path.join(__dirname, graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js'));
+      rows = fake.exec(fake.readState(graphFakeInstalled), cypher, params || {}, { write: false }).rows;
+    }
+    return withDefaultRulebook(rows, params, spec.rulebook === 'graph' || (currentScenario && currentScenario.rulebook === 'graph'));
   };
   reader.ensure = (read, opts) => { firmwareLoad.ensureCalls += 1; return real(quiet, opts); };
+}
+/**
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 9): the reader's read of the
+ * rulebook, the statement whose handle is 39998:<assistant>:graph-rule, answers firmware 1.0.0's twelve rules
+ * (test/helpers/installedFirmwareGraph.js's rulebookRows) when the graph holds none, unless `graphOnly`.
+ */
+function withDefaultRulebook(rows, params, graphOnly) {
+  const handle = params && typeof params.handle === 'string' ? params.handle : '';
+  if (graphOnly || rows.length || !/^39998:[^:]+:graph-rule$/.test(handle)) return rows;
+  return require(path.join(__dirname, 'installedFirmwareGraph.js')).rulebookRows(handle.split(':')[1]);
 }
 function readerInfo() {
   let problems = null;
@@ -436,6 +455,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
     if (preloadError) throw new Error(preloadError);
     installFirmwareLoad();
     for (const scenario of spec.scenarios || []) {
+      currentScenario = scenario;
       applyStubs(scenario.statusStubs);
       installLifecycleFake(scenario.lifecycleFake);
       installGraphFake(scenario.graphFake);

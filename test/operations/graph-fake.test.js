@@ -86,6 +86,10 @@
  *       rows; the statements are the reader's, taken by running its ensure with a recording read
  *   GF2 the reader's ensure over readerOver(state) resolves for each, with the fourteen kernel types afterwards; over
  *       seedGraph()'s state, which holds three of firmware's types and four of an admin's, problems() is []
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decision 9): the load runs a third
+ * statement, F3, over the graph-rule concept's elements:
+ *   GF1 compares the three
+ *   GF3 over four states of the rulebook, the fake answers F3 with the rows the Cypher engine answers, as sets of rows
  */
 
 const fs = require('fs');
@@ -866,12 +870,45 @@ test('GF1 [story 93 AC5]: over four states the fake answers the reader\'s F1 and
     }
     return out;`, await readerStates());
   for (const [name, pairs] of Object.entries(a)) {
-    assert(pairs.length === 2, `${name}: the reader's load ran two statements; got ${pairs.length}`);
+    assert(pairs.length === 3, `${name}: the reader's load ran three statements; got ${pairs.length}`);
     pairs.forEach((p, i) => {
       assert(JSON.stringify(p.fake) === JSON.stringify(p.engine), `${name}: the fake answers F${i + 1} as the Cypher engine does; got ${show(p.fake).slice(0, 400)} and ${show(p.engine).slice(0, 400)}`);
     });
   }
   assert(a.listed[0].engine.length === 14 && a.listed[1].engine.length === 1, `over the listed state F1 finds fourteen elements and F2 the list; got ${a.listed[0].engine.length} and ${a.listed[1].engine.length}`);
+});
+
+test('GF3 [story 111 AC8]: over four states of the rulebook the fake answers the reader\'s F3 with the Cypher engine\'s rows, as sets of rows', () => {
+  const H = require('../helpers/installedFirmwareGraph');
+  const full = G.emptyState();
+  H.seedRulebook(full);
+  const mixed = G.emptyState();
+  H.seedRulebook(mixed, { inSet: ['set-has-a-parent'], extra: [{ name: 'their-rule', number: 40, status: 'enforced', author: 'ee'.repeat(32) }] });
+  const untagged = G.emptyState();
+  H.seedRulebook(untagged);
+  const bare = untagged.nodes.find((n) => n.props.uuid === `39999:${TA}:rule-set-has-a-parent`);
+  const tagRel = untagged.rels.find((r) => r.from === bare.eid && r.type === 'HAS_TAG');
+  untagged.rels = untagged.rels.filter((r) => r !== tagRel);
+  untagged.nodes = untagged.nodes.filter((n) => n.eid !== tagRel.to);
+  const a = readerChild(`
+    const canon = (rows) => rows.map((r) => JSON.stringify(Object.keys(r).sort().reduce((o, k) => { o[k] = r[k]; return o; }, {}))).sort();
+    const said = [];
+    await R.ensure(async (cypher, params) => { said.push([cypher, params]); return []; });
+    if (said.length < 3) return { statements: said.length };
+    const [cypher, params] = said[2];
+    const out = { statements: said.length, params };
+    for (const [name, state] of Object.entries(states)) {
+      let fake; try { fake = canon(G.exec(state, cypher, params).rows); } catch (e) { fake = 'threw: ' + e.message.slice(0, 300); }
+      out[name] = { fake, engine: canon(E.run(state, cypher, params, { write: false, atomic: false }).rows) };
+    }
+    return out;`, { empty: G.emptyState(), full, mixed, untagged });
+  assert(a.statements === 3, `the reader's load runs F3 third; got ${a.statements} statements`);
+  for (const name of ['empty', 'full', 'mixed', 'untagged']) {
+    assert(JSON.stringify(a[name].fake) === JSON.stringify(a[name].engine), `${name}: the fake answers F3 as the Cypher engine does; got ${show(a[name].fake).slice(0, 400)} and ${show(a[name].engine).slice(0, 400)}`);
+  }
+  assert(a.empty.engine.length === 0 && a.full.engine.length === 12 && a.mixed.engine.length === 13, `none, twelve, and thirteen rows; got ${[a.empty.engine.length, a.full.engine.length, a.mixed.engine.length]}`);
+  const noJson = a.untagged.engine.map((r) => JSON.parse(r)).filter((r) => r.json === null);
+  assert(noJson.length === 1 && noJson[0].name === 'set-has-a-parent', `the element with no json tag has json null; got ${show(noJson)}`);
 });
 
 test('GF2 [story 93 AC5]: the reader\'s ensure over readerOver(state) resolves, with the fourteen kernel types after it; over seedGraph()\'s state problems() is []', async () => {

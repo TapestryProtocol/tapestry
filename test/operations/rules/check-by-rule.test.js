@@ -104,9 +104,14 @@ const last = (xs) => xs[xs.length - 1];
 test('BR1 [AC1, Decision 4]: the rules go in the rulebook\'s order, then by name; a read asks for 500 items at most; the stops', async () => {
   const { WALK } = X();
   assert(WALK && WALK.read === 500 && WALK.items === 20000 && WALK.ms === 20000, `500 items a read, 20,000 items and 20 seconds a call; got ${show(WALK)}`);
-  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12.
+  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12. Story
+  // graph-operations-first-slice #111: the rulebook is the reader's, so its graphRules() answers firmware 1.0.0's here.
+  const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  const graphRules = reader.graphRules;
+  reader.graphRules = () => require('../../helpers/installedFirmwareGraph').RULES.map((r) => ({ ...r }));
   const rules = [made('zz-not-in-the-book', [[k(1), 1]]), made(WORDS, [[k(2), 1]]), made('aa-not-in-the-book', [[k(3), 1]]), made(SETS, [[k(4), 1]]), made(PARENT, [[k(5), 1]])];
-  const one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG });
+  let one;
+  try { one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG }); } finally { reader.graphRules = graphRules; }
   assert(show(one.page.map((f) => f.rule.name)) === show([SETS, PARENT, WORDS, 'aa-not-in-the-book', 'zz-not-in-the-book']), `by number, those with none last, by name; got ${show(one.page.map((f) => f.rule.name))}`);
   assert(one.next === null && one.stopped === null && one.judged === 5 && one.found === 5, `one call, to the end; got ${show({ next: one.next, stopped: one.stopped, judged: one.judged, found: one.found })}`);
 
@@ -319,25 +324,29 @@ test('BR10 [AC3]: complete is false on a page with a cursor, and true on the las
     const ROOT = ${JSON.stringify(ROOT)};
     const rules = require(path.join(ROOT, 'src/operations/rules'));
     const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
-    // whose book holds one is never complete. The path to true is shown over a book without it.
-    const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
-    const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
-    const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
-    const all = book.map((r) => ({
-      name: r.name,
-      scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
-      violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
-    }));
-    rules.loadRules = () => ({ rules: all, problems: [] });
-    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
-    const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const realBook = X2.rulebook;
-    X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
-    const graph = require(path.join(ROOT, 'src/operations/graph'));
-    graph.read = async () => [];
-    const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
+    // Story graph-operations-first-slice #111: the rulebook is the graph's, so the reader loads firmware 1.0.0's first.
+    const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    const H = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
     (async () => {
+      await R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(${JSON.stringify(S.TA)}) : []));
+      // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+      // whose book holds one is never complete. The path to true is shown over a book without it.
+      const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
+      const keys = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
+      const lowest = [...book].sort((a, b) => a.number - b.number)[0].name;
+      const all = book.map((r) => ({
+        name: r.name,
+        scan: async (read, scope, page) => keys.filter((k) => !page || page.after === null || (page.inclusive ? k >= page.after : k > page.after)).slice(0, page ? page.limit : 2).map((node) => ({ node })),
+        violations: async (items) => (r.name === lowest ? items.map((item) => ({ item, code: 'broken', message: 'x', node: { tapestryKey: item.node } })) : []),
+      }));
+      rules.loadRules = () => ({ rules: all, problems: [] });
+      delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+      const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+      const realBook = X2.rulebook;
+      X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
+      const graph = require(path.join(ROOT, 'src/operations/graph'));
+      graph.read = async () => [];
+      const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
       const pages = [await check.run({ scope: 'graph', limit: 1 })];
       while (pages[pages.length - 1].cursor && pages.length < 10) pages.push(await check.run({ scope: 'graph', limit: 1, cursor: pages[pages.length - 1].cursor }));
       process.stdout.write('RESULT:' + JSON.stringify(pages.map((p) => ({ n: p.violations.length, cursor: !!p.cursor, stopped: p.stopped, complete: p.complete, notRun: p.notRun.length, judged: p.judged, found: p.found }))));

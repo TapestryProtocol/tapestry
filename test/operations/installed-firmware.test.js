@@ -14,7 +14,8 @@
  *   IF1  before any load: relName, rel(), relationshipTypes(), installed() and problems() answer the kernel's
  *   IF2  conceptAddress: the seventeen slugs at 39998:<TA>:<slug>; any other slug, and every slug with no assistant, null
  *   IF3  KERNEL is frozen at every level and holds the helper's fourteen types and seventeen slugs, no more
- *   IF4  ensure over an empty graph runs two statements and answers the kernel's; with no assistant, none, no-assistant
+ *   IF4  ensure over an empty graph runs three statements (story graph-operations-first-slice #111 adds F3, the
+ *        rulebook) and answers the kernel's; with no assistant, none, no-assistant
  *   IF5  a full seed, no list: the fourteen, each with its element's values, no problem
  *   IF6  graphOpsSuite's seedGraph(): the kernel's fourteen, no admin type among them, no problem
  *   IF7  an element under a set below the superset is found
@@ -195,9 +196,9 @@ test('IF3 [AC2; Decision 2]: KERNEL is frozen at every level and holds the fourt
   assert(Array.isArray(a.slugs) && sameList(a.slugs, H.SLUGS), `KERNEL.slugs is the helper's seventeen; got ${show(a.slugs)}`);
 });
 
-test('IF4 [AC2, AC5; Decisions 3, 4]: ensure over an empty graph runs two statements and answers the kernel\'s; with no assistant key it runs none and reports no-assistant', () => {
+test('IF4 [AC2, AC5; Decisions 3, 4]: ensure over an empty graph runs three statements and answers the kernel\'s; with no assistant key it runs none and reports no-assistant', () => {
   const a = inChild(loadAndAnswer());
-  assert(a.statements === 2, `two statements ran; got ${a.statements}`);
+  assert(a.statements === 3, `three statements ran; got ${a.statements}`);
   assert(JSON.stringify(a.rel) === JSON.stringify(KERNEL_REL) && sameList(Object.keys(a.types), H.TYPES.map((t) => t.slug)), `the kernel's answers; got ${show({ rel: a.rel, types: Object.keys(a.types) })}`);
   assert(a.problems.length === 0 && a.installed.source === null, `no problem, no list; got ${show({ problems: a.problems, installed: a.installed })}`);
   const b = inChild(loadAndAnswer(), { env: { TA_PUBKEY: null } });
@@ -220,7 +221,7 @@ test('IF5 [AC3; Decision 3]: a full seed with no list answers the fourteen with 
     assert(raw && raw.word && raw.word.slug === t.slug && raw.relationshipType.name === t.slug.toLowerCase().replace(/_/g, ' '), `${t.slug} answers its element's word and relationshipType.name; got ${show(raw)}`);
   }
   assert(a.problems.length === 0, `no problem; got ${show(a.problems)}`);
-  assert(a.statements === 2, `two statements; got ${a.statements}`);
+  assert(a.statements === 3, `three statements; got ${a.statements}`);
 });
 
 test('IF5e [AC3; Decision 3; review round 1, finding 1]: with no list, an element another key signed is never firmware\'s, whatever its slug and wherever its address sorts', () => {
@@ -530,11 +531,11 @@ test('IF13 [AC5; Decisions 4, 6]: five seconds, invalidate(), one load for two c
       out.termAfterFail = R.rel().TERM;
       return out;
     })();`), { state: st });
-  assert(a.first === 2, `the first ensure runs two statements; got ${a.first}`);
+  assert(a.first === 3, `the first ensure runs three statements; got ${a.first}`);
   assert(a.at4999 === 0 && a.term4999 === 'HAS_ELEMENT', `at now + 4999 none, and the answer is the last load's; got ${show([a.at4999, a.term4999])}`);
-  assert(a.at5001 === 2 && a.term5001 === 'HOLDS', `at now + 5001 two, and the change is seen; got ${show([a.at5001, a.term5001])}`);
-  assert(a.afterInvalidate === 2, `after invalidate() the next runs two; got ${a.afterInvalidate}`);
-  assert(a.together === 2, `two calls started together run two statements in all; got ${a.together}`);
+  assert(a.at5001 === 3 && a.term5001 === 'HOLDS', `at now + 5001 three, and the change is seen; got ${show([a.at5001, a.term5001])}`);
+  assert(a.afterInvalidate === 3, `after invalidate() the next runs three; got ${a.afterInvalidate}`);
+  assert(a.together === 3, `two calls started together run three statements in all; got ${a.together}`);
   assert(a.getters === 0, `the getters run no statement; got ${a.getters}`);
   assert(a.rejected === 'the graph is gone' && a.termAfterFail === 'HOLDS', `a read that throws rejects with its error, and the answers stay; got ${show([a.rejected, a.termAfterFail])}`);
 });
@@ -572,9 +573,9 @@ test('IF13b [AC5; Decision 6; review round 1, finding 5]: now as a function, exa
       await first;
       return out;
     })();`), { state: st });
-  assert(a.fnFirst === 2 && a.fnAt5000 === 0 && a.fnAt5001 === 2, `now as a function: two, then none at exactly 5,000 ms, then two after; got ${show([a.fnFirst, a.fnAt5000, a.fnAt5001])}`);
-  assert(a.setBack === 2, `a clock set back is a stale snapshot: two statements; got ${a.setBack}`);
-  assert(a.failed === 'the graph is gone' && a.recovered === 2, `after a failed load the next ensure loads; got ${show([a.failed, a.recovered])}`);
+  assert(a.fnFirst === 3 && a.fnAt5000 === 0 && a.fnAt5001 === 3, `now as a function: three, then none at exactly 5,000 ms, then three after; got ${show([a.fnFirst, a.fnAt5000, a.fnAt5001])}`);
+  assert(a.setBack === 3, `a clock set back is a stale snapshot: three statements; got ${a.setBack}`);
+  assert(a.failed === 'the graph is gone' && a.recovered === 3, `after a failed load the next ensure loads; got ${show([a.failed, a.recovered])}`);
   assert(a.afterInvalidateDuringLoad === 'HOLDS', `an ensure after invalidate() during a load answers the graph as it is now; got ${show(a.afterInvalidateDuringLoad)}`);
 });
 

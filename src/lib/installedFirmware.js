@@ -25,7 +25,8 @@
  *   installed()               { source, version, at, nodes (a Set of addresses), relationships ([{ from, type, to }]) }:
  *                             seed-firmware's installed-firmware graph, or source null and empty lists (Decision 7)
  *   problems()                what the last load found wrong, each { code, message }: no-assistant, differs-from-kernel,
- *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8); and load-failed,
+ *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8), unreadable-rule,
+ *                             duplicate-rule (story graph-operations-first-slice #111); and load-failed,
  *                             after it, when a later load threw
  *   concepts()                the installed firmware's concepts, [{ slug, address }] ordered by slug (story
  *                             graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decision 1): with an
@@ -33,6 +34,11 @@
  *                             none, or one that names no such header, the kernel's slugs at their addresses; with no
  *                             assistant key, the kernel's slugs, address null
  *   basis()                   'list' when concepts() comes from an installed list, 'kernel' otherwise (Decision 1)
+ *   graphRules()              the rulebook the graph holds (story graph-operations-first-slice #111, ADR
+ *                             graph-operations-first-slice/0111 Decision 1): [{ address, name, number, status, json }]
+ *                             ordered by name, from the graph-rule concept's elements; [] before the first load, with
+ *                             no assistant key, and over a graph with no rule. Its problems are unreadable-rule and
+ *                             duplicate-rule
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
  * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
@@ -108,7 +114,7 @@ const NO_LIST = Object.freeze({ source: null, version: null, at: null, nodes: Ob
 const NO_NODES = new Set();
 
 /** A snapshot from relationship types by slug, a list and problems; its lookups made once. */
-function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0 }) {
+function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generation = 0, rules = [] }) {
   const aliases = new Map();
   for (const [slug, data] of types) aliases.set(slug, data.relationshipType.alias);
   return {
@@ -119,6 +125,7 @@ function snapshotOf({ types, list = NO_LIST, problems = [], at = null, generatio
     list,
     listed: list.nodes.length ? new Set(list.nodes) : NO_NODES,
     problems: deepFreeze(problems.map((p) => ({ ...p }))),
+    rules: deepFreeze(rules),
   };
 }
 const kernelTypes = () => new Map(KERNEL.types.map((t) => [t.slug, deepFreeze({ relationshipType: { slug: t.slug, alias: t.alias, category: t.category } })]));
@@ -144,6 +151,17 @@ MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
 WITH DISTINCT e
 OPTIONAL MATCH (e)-[:${TAG}]->(t:NostrEventTag {type: 'json'})
 RETURN e.uuid AS address, e.pubkey AS author, t.value AS json`;
+
+/**
+ * F3 (story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 1): every element on the
+ * graph-rule concept's class thread, its author, its node's name and its json tag. F1 with one more column; F1's own
+ * text is left as it is.
+ */
+const RULE_ELEMENTS = (INIT, PROP, TERM, TAG) => `MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader
+MATCH (h)-[:${INIT}]->(:Superset)-[:${PROP}*0..]->()-[:${TERM}]->(e)
+WITH DISTINCT e
+OPTIONAL MATCH (e)-[:${TAG}]->(t:NostrEventTag {type: 'json'})
+RETURN e.uuid AS address, e.pubkey AS author, e.name AS name, t.value AS json`;
 
 /** F2: the installed-firmware graph's json and its mark, as lifecycle/_seed.js's seeded reads them. */
 const LIST = (TAG) => `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid})-[:${TAG}]->(t:NostrEventTag {type: 'json'})
@@ -210,6 +228,51 @@ function listOf(row, address) {
   return { list: deepFreeze({ source: 'seed-firmware', version: fw.version || null, at: fw.at || null, nodes: [...new Set(nodes)], relationships }) };
 }
 
+/**
+ * The rulebook from F3's rows (ADR graph-operations-first-slice/0111 Decision 1) → { rules, problems }. An element
+ * counts when the installed list names it, or with no list (`listed` null) when the assistant signed it. Its JSON, read
+ * through the store for an lmdb: reference, gives the rule when it has a graphRule section; else the rule is its node's
+ * name alone, reported unreadable-rule, and one with no name either is left out. Of two with one name, the lower
+ * address is answered, reported duplicate-rule. → rules ordered by name.
+ */
+function rulesOf(rows, { listed, ta }) {
+  const byAddress = new Map();
+  for (const r of rows) {
+    const a = typeof r.address === 'string' ? r.address : '';
+    if (!byAddress.has(a) || (byAddress.get(a).json == null && r.json != null)) byAddress.set(a, r);
+  }
+  const counts = (r, address) => (listed ? listed.has(address) : r.author === ta);
+  const problems = [];
+  const byName = new Map();
+  for (const address of [...byAddress.keys()].sort()) {
+    const row = byAddress.get(address);
+    if (!counts(row, address)) continue;
+    const j = jsonOf(row.json);
+    const item = j.unreadable ? null : j.value.graphRule;
+    const readable = isObject(item);
+    const own = typeof row.name === 'string' && row.name.trim() ? row.name.trim() : null;
+    const name = readable && typeof item.name === 'string' && item.name ? item.name : own;
+    if (!readable) {
+      problems.push({ code: 'unreadable-rule', message: `The graph-rule element ${address || '(no address)'}${name ? ` (${name})` : ''} gives no rule: ${j.unreadable || 'its JSON has no graphRule section'}. ${name ? 'It is answered by its name alone, with no number, status or words.' : 'It has no name either, so it is left out.'}` });
+    }
+    if (!name) continue;
+    const rule = readable
+      ? { address, name, number: Number.isInteger(item.number) ? item.number : null, status: typeof item.status === 'string' ? item.status : null, json: JSON.parse(JSON.stringify(j.value)) }
+      : { address, name, number: null, status: null, json: null };
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(rule);
+  }
+  const rules = [];
+  for (const [name, found] of byName) {
+    if (found.length > 1) {
+      problems.push({ code: 'duplicate-rule', message: `The graph holds ${found.length} graph-rule elements named ${name}: ${found.map((r) => r.address).join(', ')}. The one with the lowest address, ${found[0].address}, is used.` });
+    }
+    rules.push(found[0]);
+  }
+  rules.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return { rules, problems };
+}
+
 /** One load: F1 and F2, then which elements are firmware's, merged over the kernel (Decisions 3 and 5). */
 async function load(read, at, gen) {
   const ta = assistant();
@@ -225,6 +288,8 @@ async function load(read, at, gen) {
   const TAG = kernelAlias('HAS_TAG');
   const rows = await read(ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle });
   const listRows = await read(LIST(TAG), { uuid: listAddress });
+  // F3, the rulebook (story graph-operations-first-slice #111).
+  const ruleRows = await read(RULE_ELEMENTS(kernelAlias(REL_KEYS.INIT), kernelAlias(REL_KEYS.PROP), kernelAlias(REL_KEYS.TERM), TAG), { handle: addressOf(ta, 'graph-rule') });
   const problems = [];
   const found = listOf(listRows[0] || null, listAddress);
   if (found.problem) problems.push(found.problem);
@@ -269,7 +334,8 @@ async function load(read, at, gen) {
     const json = JSON.parse(JSON.stringify(used.type.json));
     types.set(slug, deepFreeze({ ...json, relationshipType: { ...json.relationshipType } }));
   }
-  return snapshotOf({ types, list, problems, at, generation: gen });
+  const book = rulesOf(ruleRows, { listed, ta });
+  return snapshotOf({ types, list, problems: [...problems, ...book.problems], at, generation: gen, rules: book.rules });
 }
 
 const nowOf = (now) => (typeof now === 'function' ? now() : Number.isFinite(now) ? now : Date.now());
@@ -368,4 +434,9 @@ function concepts() {
   return fromList.length ? fromList : KERNEL.slugs.map((slug) => ({ slug, address: addressOf(ta, slug) })).sort(bySlug);
 }
 
-module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis };
+/** The rulebook the graph holds (ADR graph-operations-first-slice/0111 Decision 1): a new list of the snapshot's frozen rules. */
+function graphRules() {
+  return current().rules.slice();
+}
+
+module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis, graphRules };

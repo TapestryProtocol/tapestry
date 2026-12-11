@@ -6,6 +6,10 @@
  *   Plan:  engineering-team/stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.test-plan.md
  *
  * Stack-free: the real catalog over the graph test/helpers/propertyParentsGraph.js seeds, as check.test.js does.
+ *
+ * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decisions 1 and 2): the rulebook is
+ * read from the graph by the installed-firmware reader. CR5, CR6 and CR9 load the reader in a child before they read
+ * rulebook(); the harness gives the other tests firmware 1.0.0's rulebook, as the graph they run over holds none.
  */
 
 const fs = require('fs');
@@ -15,6 +19,8 @@ const P = require('../../helpers/propertyGraph');
 const PG = require('../../helpers/propertyParentsGraph');
 const G = require('../../helpers/graphFake');
 const rulebook = require('../../helpers/rulebook');
+const H = require('../../helpers/installedFirmwareGraph');
+const { spawnSync } = require('child_process');
 
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: what rules check didn\'t run');
@@ -27,6 +33,26 @@ const WORDS = 'word-types-hold-concept-keys';
 const SETS = 'set-has-a-parent';
 const RAN = [PARENT, WORDS];
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+
+/** X.rulebook() in a child, after the reader loads over `state` → its answer. */
+function rulebookOver(state) {
+  const dir = tmp('check-not-run-reader-');
+  const file = path.join(dir, 'state.json');
+  fs.writeFileSync(file, JSON.stringify(state));
+  const script = `
+    const path = require('path');
+    const ROOT = ${JSON.stringify(ROOT)};
+    const E = require(path.join(ROOT, 'test/helpers/cypherEngine.js'));
+    const state = JSON.parse(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8'));
+    const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+    R.ensure(async (cypher, params) => E.run(state, cypher, params || {}).rows)
+      .then(() => process.stdout.write('RESULT:' + JSON.stringify(X.rulebook())), (e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.message) })));`;
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
+  const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(out !== null, `the child answered; got ${String(child.stderr).slice(-400)}`);
+  return out;
+}
 
 /** The rulebook's entries, read here from its own text: [number, name, status]. */
 function entries() {
@@ -105,48 +131,45 @@ test('CR4: the pure part: not-loaded, retired, a rule the book lacks, the order,
   assert(completeOf(got, []) === false, 'nor when a rule didn\'t run');
 });
 
-test('CR5: a file that isn\'t JSON is a rule by its file\'s name; a folder that can\'t be read gives no rule', () => {
-  const { readBook } = X();
-  const dir = tmp('check-not-run-book-');
-  fs.writeFileSync(path.join(dir, 'a-file.json'), JSON.stringify({ graphRule: { name: 'good-rule', number: 2, status: 'enforced' } }));
-  fs.writeFileSync(path.join(dir, 'bad-rule.json'), '{');
-  fs.writeFileSync(path.join(dir, 'notes.txt'), 'x');
-  assert(show(readBook(dir)) === show([{ number: 2, name: 'good-rule', status: 'enforced' }, { number: null, name: 'bad-rule', status: null }]), `both; got ${show(readBook(dir))}`);
-  assert(show(readBook(path.join(dir, 'nowhere'))) === show([]), `none; got ${show(readBook(path.join(dir, 'nowhere')))}`);
+test('CR5: an element whose JSON isn\'t JSON is a rule by its node\'s name; a graph with no rule gives none', () => {
+  const state = G.emptyState();
+  H.seedRulebook(state, { rules: [], extra: [{ name: 'good-rule', number: 2, status: 'enforced' }, { name: 'bad-rule', json: '{' }] });
+  const got = rulebookOver(state);
+  assert(show(got) === show([{ number: null, name: 'bad-rule', status: null }, { number: 2, name: 'good-rule', status: 'enforced' }]), `both, by name; got ${show(got)}`);
+  const none = rulebookOver(G.emptyState());
+  assert(show(none) === show([]), `none; got ${show(none)}`);
 });
 
 test('CR9: what went unjudged, and a rule file that failed to load, reach the answer; a book that couldn\'t be read is read again', async () => {
   const { spawnSync } = require('child_process');
   const dir = tmp('check-not-run-answer-');
-  const empty = path.join(dir, 'firmware');
   const script = `
     const path = require('path');
     const ROOT = ${JSON.stringify(ROOT)};
     const rules = require(path.join(ROOT, 'src/operations/rules'));
     const X = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const firmware = require(path.join(ROOT, 'src/api/normalize/firmware'));
-    const real = firmware.firmwareDir;
-    firmware.firmwareDir = () => ${JSON.stringify(empty)};
+    const R = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+    const H = require(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'));
     const before = X.rulebook().length;
-    firmware.firmwareDir = real;
-    const after = X.rulebook().length;
-    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
-    // whose book holds one is never complete. The path to true is shown over a book without it.
-    const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
-    // Story graph-operations-first-slice #53 (ADR 0053 Decision 1): an item says what it is about, and so does an entry.
-    const all = book.map((r) => ({ name: r.name, scan: async () => [{ node: '00000000-0000-4000-8000-000000000001' }], violations: async () => [] }));
-    rules.loadRules().rules; // loaded for real, then answered for below
-    const shape = { rules: all, problems: [] };
-    const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
-    modules.loadRules = () => shape;
-    delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
-    const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
-    const realBook = X2.rulebook;
-    X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
-    const graph = require(path.join(ROOT, 'src/operations/graph'));
-    graph.read = async () => [];
-    const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
     (async () => {
+      await R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(${JSON.stringify(S.TA)}) : []));
+      const after = X.rulebook().length;
+      // Story graph-operations-first-slice #101 (ADR 0101 Decisions 12 to 14): a rule on RETIRED never runs, so a check
+      // whose book holds one is never complete. The path to true is shown over a book without it.
+      const book = X.rulebook().filter((r) => r.status !== 'retired' && !X.RETIRED.includes(r.name));
+      // Story graph-operations-first-slice #53 (ADR 0053 Decision 1): an item says what it is about, and so does an entry.
+      const all = book.map((r) => ({ name: r.name, scan: async () => [{ node: '00000000-0000-4000-8000-000000000001' }], violations: async () => [] }));
+      rules.loadRules().rules; // loaded for real, then answered for below
+      const shape = { rules: all, problems: [] };
+      const modules = require.cache[require.resolve(path.join(ROOT, 'src/operations/rules'))].exports;
+      modules.loadRules = () => shape;
+      delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))];
+      const X2 = require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
+      const realBook = X2.rulebook;
+      X2.rulebook = () => realBook().filter((r) => !X2.RETIRED.includes(r.name));
+      const graph = require(path.join(ROOT, 'src/operations/graph'));
+      graph.read = async () => [];
+      const check = require(path.join(ROOT, 'src/operations/catalog/rules/check.js'));
       const whole = await check.run({ scope: 'graph', limit: 50 });
       all[0].violations = async (items) => items.map((item) => ({ item, unjudged: true, code: 'no-json' }));
       const unjudged = await check.run({ scope: 'graph', limit: 50 });
@@ -158,16 +181,17 @@ test('CR9: what went unjudged, and a rule file that failed to load, reach the an
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir) });
   const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
   assert(out, `the child answered; got ${String(child.stderr).slice(-400)}`);
-  assert(out.before === 0 && out.after === rulebook.RULES, `an empty book isn't kept: the next call reads the rulebook; got ${show(out)}`);
+  assert(out.before === 0 && out.after === rulebook.RULES, `an empty book isn't kept: after the reader loads, the next call answers the graph's rulebook; got ${show(out)}`);
   assert(show(out.whole) === show([true, []]), `with every rule run and nothing unjudged it is complete: the path to true is there; got ${show(out.whole)}`);
   assert(show(out.unjudged) === show([false, 1]), `one thing unjudged, and it isn't; got ${show(out.unjudged)}`);
   assert(show(out.failed) === show([false, [{ rule: 'lost', number: null, why: 'not-loaded' }]]), `a rule file that failed to load is named; got ${show(out.failed)}`);
 });
 
-test('CR6: the book the check reads is the rulebook', () => {
-  const { rulebook } = X();
+test('CR6: the book the check reads, over firmware 1.0.0\'s elements, is the rulebook', () => {
+  const state = G.emptyState();
+  H.seedRulebook(state);
   const want = entries().sort((a, b) => (a.name < b.name ? -1 : 1));
-  const got = [...rulebook()].sort((a, b) => (a.name < b.name ? -1 : 1));
+  const got = [...rulebookOver(state)].sort((a, b) => (a.name < b.name ? -1 : 1));
   assert(show(got.map((x) => [x.number, x.name, x.status])) === show(want.map((x) => [x.number, x.name, x.status])), `each entry's number, name and status; got ${show(got)}`);
 });
 
