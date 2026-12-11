@@ -1,6 +1,6 @@
 # Story 26: Deleting all relationships runs on the Bolt driver
 
-**Status:** Designed
+**Status:** Implemented, waiting for review
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -110,10 +110,10 @@ reaches a child process. This section says how each applies here.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 No Neo4j child process.** While the script runs, in every case of the suite, no child process runs
+- [x] **AC-1 No Neo4j child process.** While the script runs, in every case of the suite, no child process runs
       `cypher-shell`. The file doesn't require `src/lib/cypher-shell.js` or name `runCypherShell`, and requires
       `src/lib/neo4j-driver.js` only inside a function.
-- [ ] **AC-2 Batches as before, with the size a parameter.** The count is one `runCypher` call and each batch one
+- [x] **AC-2 Batches as before, with the size a parameter.** The count is one `runCypher` call and each batch one
       `writeCypher` call, each with no transaction config and its text as in "The change"; the script calls no other
       driver function but `closeDriver`. Each batch sends `batchSize` as a Neo4j integer, 400000 with no argument and
       the argument's value with one, and no query text holds it. Each text, with its value written in, is the text
@@ -121,38 +121,58 @@ reaches a child process. This section says how each applies here.
       batches, its nodes kept, and the script logs `SUCCESS: All relationships have been deleted` and removes
       `progress.json`. An argument that isn't a whole number from 1 prints the usage line, exits 1, and makes no folder
       and no driver call but `closeDriver`.
-- [ ] **AC-3 Stops on a failed batch.** For each driver failure kind, a failed first batch is the only batch sent; the
+- [x] **AC-3 Stops on a failed batch.** For each driver failure kind, a failed first batch is the only batch sent; the
       script logs its line and `No more relationships to delete or an error occurred`, counts again, logs
       `WARNING: <n> relationships still remain`, keeps `progress.json`, leaves the graph as it was, and exits 0, as the
       code before this story does with a failed `cypher-shell` call.
-- [ ] **AC-4 Same outputs and answers.** For each case the suite recorded from the code before this story (an empty
+- [x] **AC-4 Same outputs and answers.** For each case the suite recorded from the code before this story (an empty
       graph; several batches; resumed from `progress.json`; a failed count; a failed batch; a folder that can't be
       made), the script on the driver stand-in, given as rows what the `cypher-shell` stand-in printed, gives the same
       exit code, the same lines on stdout and stderr, and the same log file and `progress.json`, but for the failure
       sentences "Where outputs change" names and the times. The route runs the same shell script and answers its
       output in the same body.
-- [ ] **AC-5 Guards kept.** The route table's entry is `OWNER_ACTION` and the route is registered once, as a `POST`,
+- [x] **AC-5 Guards kept.** The route table's entry is `OWNER_ACTION` and the route is registered once, as a `POST`,
       with the same handler and nothing in front of it, as before. Through the real `authMiddleware`, a visitor gets
       401 and a signed-in stranger 403, in any letter case and with a trailing slash, and the handler never runs; the
       owner, an admin and a direct-local caller reach it.
-- [ ] **AC-6 The driver is closed on every exit path.** In every case of the suite, failures, the usage error and the
+- [x] **AC-6 The driver is closed on every exit path.** In every case of the suite, failures, the usage error and the
       fatal path included, the script's last driver call is `closeDriver`, made once, and the script ends while the
       stand-in holds the event loop open until the driver is closed. A failed close writes one
       `[failure] close the driver:` line and leaves the exit code the work set. The file calls `process.exit` nowhere.
-- [ ] **AC-7 Failures are fixed sentences.** For each driver failure kind at the count and at a batch, the script logs
+- [x] **AC-7 Failures are fixed sentences.** For each driver failure kind at the count and at a batch, the script logs
       `<label> failed: <reason>` in its line, and no line on stdout or stderr, no log file and no `progress.json` holds
       text from the driver's error.
-- [ ] **AC-8 The lists shrink.** Story 13's suite holds neither site nor the script's case, and its fixture neither
+- [x] **AC-8 The lists shrink.** Story 13's suite holds neither site nor the script's case, and its fixture neither
       text; it passes. `known.json` holds no entry for the script or the route, so its ceiling stays at 278 sites in
       134 files, and the failure-answers scan passes.
 - [ ] **AC-9 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-10 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-10 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 - [ ] **AC-11 Live check.** On a running instance with this change, `POST /api/delete-all-relationships` empties a
       throwaway graph's relationships, in batches when there are more than 400000, and answers as before. No instance
       image is built on the development machine, so this runs in the epic's measurement record (the last story of the
       breakdown in `docs/loom/`).
+
+## Test evidence
+
+- `test/delete-all-relationships-on-the-driver.test.js`: 25 passed, 0 failed. At the tests commit, before the change, 6
+  passed and 19 failed: no case reached the driver, the script still started `cypher-shell`, called `process.exit` and
+  ignored its argument, and every count and batch read the `cypher-shell` stand-in's default text. The 6 that passed
+  hold before and after: the 2 cases of AC-4 whose outputs don't depend on what a call answers (an empty graph, a
+  folder that can't be made), the route's answer and the shell script's line (AC-4), and the 2 tests of AC-5.
+- Six changes to the script, each made and run on its own, each failed at least one test: the batch size sent as a
+  number, a failed close setting the exit code, the argument not checked, `main`'s rejection leaving the exit code at
+  0, a batch's row read without the whole-number check, and the driver's message logged in place of the fixed sentence.
+- `test/one-helper-runs-cypher-shell.test.js` 46 passed (AC-8; 49 before, the 3 gone being the 2 sites' AC-2 cases and
+  the script's AC-5 case). `test/answer-failure.test.js` 55, `test/failure-answers-scan.test.js` 31 with the ceiling
+  at 278 sites in 134 files, `test/failure-answers-handlers.test.js` 35, `test/failure-answers-walk.test.js` 21;
+  `test/event-sync-on-the-driver.test.js` 31, `test/count-routes-on-the-driver.test.js` 28,
+  `test/instance-status-reads-on-the-driver.test.js` 26 and `test/customer-graperank-on-the-driver.test.js` 29, each
+  with none failed. `scripts/harness-lint.sh` reports one violation, which the base has too: story 25's status against
+  its review.
+- AC-9 waits for a gate run. AC-11 is owed to the epic's measurement record.
+- AC-10: `git diff --name-only` against the base names nothing under the protected paths.
 
 ## Decisions beyond ADR 0010
 

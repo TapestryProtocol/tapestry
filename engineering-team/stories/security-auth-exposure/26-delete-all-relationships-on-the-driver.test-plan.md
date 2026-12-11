@@ -106,14 +106,14 @@ Checked against the code, and run before and after the code commit.
 
 ## Edge cases
 
-- [ ] **Rows as the driver gives them.** A count and a deletion as a Neo4j integer and as a number; no row; a value
+- [x] **Rows as the driver gives them.** A count and a deletion as a Neo4j integer and as a number; no row; a value
       that is `null`.
-- [ ] **A failure at the first count, the last count and a batch**, each on its own.
-- [ ] **A batch size argument of `0`, `-1`, `2x`, an empty string and 16 digits**, none of which reaches the driver.
-- [ ] **A log file that can't be written**, so `main`'s own catch throws.
-- [ ] **A failed close**, through a preload the suite writes that makes the stand-in's `closeDriver` reject after it has
+- [x] **A failure at the first count, the last count and a batch**, each on its own.
+- [x] **A batch size argument of `0`, `-1`, `2x`, an empty string and 16 digits**, none of which reaches the driver.
+- [x] **A log file that can't be written**, so `main`'s own catch throws.
+- [x] **A failed close**, through a preload the suite writes that makes the stand-in's `closeDriver` reject after it has
       recorded the close.
-- [ ] **A pass that only looks right.** Each "no call" assertion is paired with one that the script ran to its end, and
+- [x] **A pass that only looks right.** Each "no call" assertion is paired with one that the script ran to its end, and
       the engine case checks the graph had relationships before.
 
 ## Known limits
