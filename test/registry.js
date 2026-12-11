@@ -314,6 +314,9 @@ const suites = [
   { file: 'no-password-on-a-shell-command-line.test.js' },
   // security-auth-exposure #17: the legacy update path is retired, and no doc shows cypher-shell given a password.
   { file: 'legacy-update-path-retired.test.js' },
+  // security-auth-exposure #19: the container start's node programs read the Neo4j password from their environment.
+  // Stack-free: each program runs against a stand-in neo4j-driver.
+  { file: 'entrypoint-password-off-node-command-line.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
