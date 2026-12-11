@@ -34,6 +34,7 @@
 
 const { checkEditFields, composeEdit, changesTags, nameKeyed } = require('../../lib/conceptHeaderEdit');
 const { sameHost, firstD, defaultDeps: dispositionDeps } = require('../list-headers/myAssistantDisposition');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dictionaries/concepts/edit';
 const HEADER_KIND = 39998;
@@ -212,8 +213,7 @@ function createEditConceptHandler(deps = {}) {
       const out = await signAndFollow(d, keys, template, coord, 'dictionaries/concepts/edit');
       return res.status(out.status).json(out.body);
     } catch (err) {
-      console.error('dictionaries/concepts/edit error:', err.message);
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'concept edit', body: { success: false, error: 'The concept could not be edited.' } });
     }
   };
 }

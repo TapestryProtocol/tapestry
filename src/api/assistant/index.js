@@ -32,6 +32,8 @@ const {
 } = require('./profilePublish');
 const { isPublishLocalOnly } = require('../publish-policy');
 const { handleGetAssistantRoster } = require('./roster');
+const { answerFailure, logFailure } = require('../../lib/answer-failure');
+const { decodeStoredKey } = require('../../lib/stored-key');
 const {
   describeInstance, isPublicHost, getPersonName, buildDefaultProfile, finalizeAssistantProfile,
 } = require('./profileDefaults');
@@ -238,7 +240,7 @@ function createPublishProfileHandler(deps = {}) {
       let privkeyBytes;
       if (typeof relayKeys.privkey === 'string') {
         if (relayKeys.privkey.startsWith('nsec')) {
-          privkeyBytes = nostrTools.nip19.decode(relayKeys.privkey).data;
+          privkeyBytes = decodeStoredKey(relayKeys.privkey, 'the Assistant key');
         } else {
           privkeyBytes = Buffer.from(relayKeys.privkey, 'hex');
         }
@@ -285,12 +287,12 @@ function createPublishProfileHandler(deps = {}) {
       try {
         await d.importEvent(signedEvent);
       } catch (err) {
-        console.error(`[assistant] local write failed for ${assistantPubkey.slice(0, 8)}: ${err.message}`);
+        const reason = logFailure('assistant profile local write', err);
         return res.status(500).json({
           success: false,
           stage: 'local',
           localOnly,
-          error: localFailureMessage(subject, err.message),
+          error: localFailureMessage(subject, reason),
           relays: { total: 0, success: 0, results: [] },
         });
       }
@@ -338,8 +340,7 @@ function createPublishProfileHandler(deps = {}) {
       });
 
     } catch (err) {
-      console.error(`[assistant] Error publishing profile:`, err);
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'assistant profile publish', body: { success: false, error: 'The profile could not be published.' } });
     }
   };
 }
@@ -458,7 +459,7 @@ function createAssistantStatusHandler(deps = {}) {
       }
       return res.json(answer);
     } catch (err) {
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'assistant status', body: { success: false, error: 'Could not read the Assistant status.' } });
     }
   };
 }

@@ -267,7 +267,7 @@ test('S1: the Dictionary read finds b-pointers on this relay, resolves owners, a
   assert(/await resolveOwners\(\[\.\.\.signers, \.\.\.conceptAuthors, \.\.\.authors\]/.test(s), 'owners of the signers, the concepts\' authors and the reader');
   assert(/const asked = \[\.\.\.new Set\(\[\.\.\.zAuthors, \.\.\.\(gum2Inputs \? gum2Inputs\.candidates : \[\]\)\]\)\];/.test(s), 'one trust read: GUM₁\'s filers and GUM₂\'s recognizers');
   assert(/RETURN u\.pubkey AS pubkey, u\.influence AS influence/.test(s) && /RETURN c\.observee_pubkey AS pubkey, c\.influence AS influence/.test(s), 'influence from the house or the personalized point of view');
-  assert(/\} catch \(err\) \{ console\.error\('concept-dictionary: GUM₂ inputs unavailable:'/.test(s), 'a GUM₂ failure leaves GUM₂ out, not the Dictionary');
+  assert(/\} catch \(err\) \{ logFailure\('concept dictionary inputs', err\);/.test(s), 'a GUM₂ failure leaves GUM₂ out, not the Dictionary (logged as a reason, ADR security-auth-exposure/0008)');
 });
 
 test('S2: the list sorts by GUM₂ and says what it is', () => {

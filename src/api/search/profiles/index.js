@@ -9,8 +9,9 @@
  * Returns an array of pubkeys
  */
 
-const { spawn } = require('child_process');
+const { startChild } = require('../../../lib/start-child');
 const nostrTools = require('nostr-tools');
+const { answerFailure, logFailure } = require('../../../lib/answer-failure');
 
 // Module-scope cache and performance constants to persist across requests
 const searchCache = new Map();
@@ -92,10 +93,10 @@ async function handleOldSearchProfiles(req, res) {
                 error: null
             });
         } catch (error) {
-            return res.status(400).json({
-                success: false,
-                message: 'nip19 decode failure',
-                error
+            return answerFailure(res, error, {
+                label: 'npub decode',
+                status: 400,
+                body: (reason) => ({ success: false, message: 'nip19 decode failure', error: reason })
             });
         }
     }
@@ -125,7 +126,7 @@ async function handleOldSearchProfiles(req, res) {
                 // Use single quotes to preserve backslashes; escape any single quotes in the literal (unlikely)
                 const singleQuoted = `'${literal.replace(/'/g, `"'"'`)}'`;
                 const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF -m ${TARGETED_GREP_LIMIT} ${singleQuoted}`;
-                const p = spawn('sudo', ['bash', '-c', cmd]);
+                const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'kind0 search');
                 let buf = '';
                 const outPubkeys = [];
                 const localSeen = new Set();
@@ -174,7 +175,7 @@ async function handleOldSearchProfiles(req, res) {
                 if (typeof budgetMs === 'number' && budgetMs <= 0) return resolveTP([]);
                 const singleQuoted = `'${pattern.replace(/'/g, `"'"'`)}'`;
                 const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iE ${singleQuoted}`;
-                const p = spawn('sudo', ['bash', '-c', cmd]);
+                const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'kind0 search');
                 let buf = '';
                 const outPubkeys = [];
                 const localSeen = new Set();
@@ -217,7 +218,7 @@ async function handleOldSearchProfiles(req, res) {
                 if (typeof budgetMs === 'number' && budgetMs <= 0) return resolveTP([]);
                 const singleQuoted = `'${literal.replace(/'/g, `"'"'`)}'`;
                 const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF ${singleQuoted}`;
-                const p = spawn('sudo', ['bash', '-c', cmd]);
+                const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'kind0 search');
                 let buf = '';
                 const outPubkeys = [];
                 const localSeen = new Set();
@@ -273,7 +274,7 @@ async function handleOldSearchProfiles(req, res) {
                 `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF -m ${MAX_GREP_LINES} "${escapedSearchString}"`
             ];
             
-            const grepProcess = spawn('sudo', args);
+            const grepProcess = startChild('sudo', args, undefined, 'kind0 search');
             let buffer = '';
             const pubkeys = [];
             const seenPubkeys = new Set(); // Deduplicate pubkeys
@@ -320,9 +321,8 @@ async function handleOldSearchProfiles(req, res) {
                 }
             });
             
-            grepProcess.stderr.on('data', (data) => {
-                console.error(`Optimized search error: ${data}`);
-            });
+            // stderr is read and dropped: it can quote the search (ADR security-auth-exposure/0008).
+            grepProcess.stderr.on('data', () => {});
             
             grepProcess.on('close', (code) => {
                 clearTimeout(budgetTimer);
@@ -418,7 +418,6 @@ async function handleOldSearchProfiles(req, res) {
             });
             
             grepProcess.on('error', (error) => {
-                console.error(`Optimized search process error: ${error}`);
                 reject(error);
             });
         });
@@ -448,17 +447,17 @@ async function handleOldSearchProfiles(req, res) {
                     });
                 })
                 .catch(error => {
-                    return res.status(400).json({
-                        success: false,
-                        message: 'kind0 search failure',
-                        error
+                    return answerFailure(res, error, {
+                        label: 'kind0 search',
+                        status: 400,
+                        body: (reason) => ({ success: false, message: 'kind0 search failure', error: reason })
                     });
                 });
         } catch (error) {
-            return res.status(400).json({
-                success: false,
-                message: 'kind0 search failure',
-                error
+            return answerFailure(res, error, {
+                label: 'kind0 search',
+                status: 400,
+                body: (reason) => ({ success: false, message: 'kind0 search failure', error: reason })
             });
         }
     }
@@ -550,7 +549,7 @@ async function handleOldSearchProfilesStream(req, res) {
     };
 
     const spawnCmd = (cmd) => {
-        const p = spawn('sudo', ['bash', '-c', cmd]);
+        const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'kind0 search');
         children.add(p);
         const remove = () => children.delete(p);
         p.on('close', remove);
@@ -756,7 +755,7 @@ async function handleOldSearchProfilesStream(req, res) {
         }
         if (!finished) finish('complete');
     } catch (err) {
-        send('error', { message: 'streaming search failure', error: String(err && err.message || err) });
+        send('error', { message: 'streaming search failure', error: logFailure('kind0 search stream', err) });
         finish('error');
     }
 }

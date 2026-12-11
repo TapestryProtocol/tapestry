@@ -6,6 +6,7 @@
  */
 
 const { exec } = require('child_process');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 /**
  * Handler for getting recently active pubkeys
@@ -18,10 +19,9 @@ function handleGetRecentlyActivePubkeys(req, res) {
         const unixTime24HoursAgo = Math.floor(Date.now() / 1000) - (24 * 60 * 60);
         const getEventsCmd = `strfry scan '{"kinds":[1], "since": ${unixTime24HoursAgo}, "limit": 5000}'`;
         
-        exec(getEventsCmd, (error, stdout, stderr) => {
+        exec(getEventsCmd, (error, stdout) => {
             if (error) {
-              console.log(`Local strfry query failed ${stderr || error.message}`);
-              return;
+              return answerFailure(res, error, { label: 'recently active pubkeys', status: 200, body: { success: false, message: 'Could not read the recent events.' } });
             }
             
             try {
@@ -54,11 +54,7 @@ function handleGetRecentlyActivePubkeys(req, res) {
             }
           });
     } catch (error) {
-        console.error('Error getting recently active pubkeys:', error);
-        return res.status(500).json({ 
-            success: false,
-            error: error.message 
-        });
+        return answerFailure(res, error, { label: 'recently active pubkeys', body: { success: false, error: 'Could not read the recently active pubkeys.' } });
     }
 }
 

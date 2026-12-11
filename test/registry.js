@@ -307,6 +307,14 @@ const suites = [
   // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
   // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
   { file: 'one-helper-runs-cypher-shell.test.js' },
+  // security-auth-exposure #14: a failure answer is a fixed sentence (ADR 0008). The helper, the scan with its
+  // shrink-only list, the runtime walk of the public and signed-in routes, the converted handlers, and the two
+  // host-state reads. Stack-free: child_process is a stand-in.
+  { file: 'answer-failure.test.js' },
+  { file: 'failure-answers-scan.test.js' },
+  { file: 'failure-answers-walk.test.js' },
+  { file: 'failure-answers-handlers.test.js' },
+  { file: 'host-state-reads.test.js' },
   // security-auth-exposure #15: the unused copies of scripts that passed a password are gone and nothing names them.
   { file: 'unused-script-copies-deleted.test.js' },
   // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan

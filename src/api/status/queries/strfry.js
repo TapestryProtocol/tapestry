@@ -4,6 +4,7 @@
  */
 
 const { exec } = require('child_process');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 /**
  * Handler for getting strfry event statistics
@@ -16,19 +17,22 @@ function handleStrfryStats(req, res) {
     // Set the response header to ensure it's always JSON
     res.setHeader('Content-Type', 'application/json');
     
-    exec('brainstorm-strfry-stats', (error, stdout, stderr) => {
+    exec('brainstorm-strfry-stats', (error, stdout) => {
         if (error) {
-            console.error(`Error executing strfry stats: ${stderr || error.message}`);
-            return res.json({
-                success: false,
-                stats: {
-                    total: 0,
-                    kind3: 0,
-                    kind1984: 0,
-                    kind10000: 0,
-                    error: `Error executing strfry stats: ${stderr || error.message}`
-                },
-                error: `Error executing strfry stats: ${stderr || error.message}`
+            return answerFailure(res, error, {
+                label: 'strfry stats',
+                status: 200,
+                body: (reason) => ({
+                    success: false,
+                    stats: {
+                        total: 0,
+                        kind3: 0,
+                        kind1984: 0,
+                        kind10000: 0,
+                        error: `Could not read the relay's statistics (${reason}).`
+                    },
+                    error: `Could not read the relay's statistics (${reason}).`
+                })
             });
         }
         

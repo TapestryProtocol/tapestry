@@ -13,7 +13,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
+const { processLabel, LABELS } = require('../../lib/process-label');
+const { reasonOf } = require('../../lib/answer-failure');
+
+// What the snapshot stores in place of a failed read's error text (ADR security-auth-exposure/0008 Decision 7).
+const UNAVAILABLE = 'unavailable';
+const REPORTED = new Set(LABELS.filter((l) => l !== 'other'));
 
 class SystemStateGatherer {
     constructor() {
@@ -95,7 +101,7 @@ class SystemStateGatherer {
                         customers = [];
                     }
                 } catch (parseError) {
-                    this.log(`Warning: Failed to parse customers.json: ${parseError.message}`);
+                    this.log(`Warning: Failed to parse customers.json: ${reasonOf(parseError)}`);
                     customers = [];
                 }
             } else {
@@ -128,8 +134,8 @@ class SystemStateGatherer {
             };
             
         } catch (error) {
-            this.log(`Error gathering customer data: ${error.message}`);
-            return { error: error.message };
+            this.log(`Error gathering customer data: ${reasonOf(error)}`);
+            return { error: UNAVAILABLE };
         }
     }
 
@@ -157,7 +163,7 @@ class SystemStateGatherer {
             return await this.parseCustomerLogForCompletion(pubkey);
             
         } catch (error) {
-            this.log(`Error getting last processed time for customer ${pubkey}: ${error.message}`);
+            this.log(`Error getting last processed time for customer ${pubkey}: ${reasonOf(error)}`);
             return null;
         }
     }
@@ -197,8 +203,8 @@ class SystemStateGatherer {
             return taskHistory;
             
         } catch (error) {
-            this.log(`Error gathering task history: ${error.message}`);
-            return { error: error.message };
+            this.log(`Error gathering task history: ${reasonOf(error)}`);
+            return { error: UNAVAILABLE };
         }
     }
 
@@ -230,8 +236,8 @@ class SystemStateGatherer {
             return await this.parseProcessAllTasksLogLegacy(logFile);
             
         } catch (error) {
-            this.log(`Error parsing processAllTasks data: ${error.message}`);
-            return { status: 'error', message: error.message };
+            this.log(`Error parsing processAllTasks data: ${reasonOf(error)}`);
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
@@ -275,8 +281,8 @@ class SystemStateGatherer {
             return health;
             
         } catch (error) {
-            this.log(`Error gathering system health: ${error.message}`);
-            return { error: error.message };
+            this.log(`Error gathering system health: ${reasonOf(error)}`);
+            return { error: UNAVAILABLE };
         }
     }
 
@@ -287,7 +293,7 @@ class SystemStateGatherer {
             this.log('TODO: Check Neo4j health');
             return { status: 'not_implemented' };
         } catch (error) {
-            return { status: 'error', message: error.message };
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
@@ -297,13 +303,13 @@ class SystemStateGatherer {
             this.log('TODO: Check strfry health');
             return { status: 'not_implemented' };
         } catch (error) {
-            return { status: 'error', message: error.message };
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
     async checkDiskSpace() {
         try {
-            const output = execSync('df -h /', { encoding: 'utf8' });
+            const output = execFileSync('df', ['-h', '/'], { encoding: 'utf8' });
             const lines = output.trim().split('\n');
             if (lines.length > 1) {
                 const parts = lines[1].split(/\s+/);
@@ -318,13 +324,13 @@ class SystemStateGatherer {
             }
             return { status: 'unknown' };
         } catch (error) {
-            return { status: 'error', message: error.message };
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
     async checkMemoryUsage() {
         try {
-            const output = execSync('free -h', { encoding: 'utf8' });
+            const output = execFileSync('free', ['-h'], { encoding: 'utf8' });
             const lines = output.trim().split('\n');
             if (lines.length > 1) {
                 const memLine = lines[1].split(/\s+/);
@@ -339,31 +345,30 @@ class SystemStateGatherer {
             }
             return { status: 'unknown' };
         } catch (error) {
-            return { status: 'error', message: error.message };
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
     async checkBrainstormProcesses() {
         try {
-            // Check for running Brainstorm-related processes
-            const output = execSync('ps aux | grep -E "(brainstorm|neo4j|strfry)" | grep -v grep', { encoding: 'utf8' });
-            const processes = output.trim().split('\n').filter(line => line.length > 0);
-            
+            // The running Brainstorm-related processes, each with a label and never its arguments. Started without a
+            // shell; the lines are filtered here.
+            const output = execFileSync('ps', ['-eo', 'user=,pid=,pcpu=,pmem=,args='], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+            const processes = [];
+            for (const line of output.split('\n')) {
+                const parts = line.trim().split(/\s+/);
+                if (parts.length < 5) continue;
+                const label = processLabel(parts.slice(4));
+                if (!REPORTED.has(label)) continue;
+                processes.push({ user: parts[0], pid: parts[1], cpu: parts[2], mem: parts[3], command: label });
+            }
+
             return {
                 count: processes.length,
-                processes: processes.map(line => {
-                    const parts = line.split(/\s+/);
-                    return {
-                        user: parts[0],
-                        pid: parts[1],
-                        cpu: parts[2],
-                        mem: parts[3],
-                        command: parts.slice(10).join(' ')
-                    };
-                })
+                processes
             };
         } catch (error) {
-            return { status: 'error', message: error.message };
+            return { status: 'error', message: UNAVAILABLE };
         }
     }
 
@@ -382,8 +387,8 @@ class SystemStateGatherer {
             return [];
             
         } catch (error) {
-            this.log(`Error gathering failed tasks: ${error.message}`);
-            return { error: error.message };
+            this.log(`Error gathering failed tasks: ${reasonOf(error)}`);
+            return { error: UNAVAILABLE };
         }
     }
 
@@ -414,7 +419,7 @@ class SystemStateGatherer {
             try {
                 return JSON.parse(fs.readFileSync(queueFile, 'utf8'));
             } catch (error) {
-                this.log(`Error loading priority queue: ${error.message}`);
+                this.log(`Error loading priority queue: ${reasonOf(error)}`);
                 return [];
             }
         }
@@ -436,7 +441,7 @@ class SystemStateGatherer {
                     }
                 }).filter(event => event !== null);
             } catch (error) {
-                this.log(`Error loading structured events: ${error.message}`);
+                this.log(`Error loading structured events: ${reasonOf(error)}`);
                 return [];
             }
         }
@@ -496,7 +501,7 @@ class SystemStateGatherer {
             return latestMatch;
             
         } catch (error) {
-            this.log(`Error parsing customer log for ${pubkey}: ${error.message}`);
+            this.log(`Error parsing customer log for ${pubkey}: ${reasonOf(error)}`);
             return null;
         }
     }
@@ -534,8 +539,8 @@ class SystemStateGatherer {
             };
             
         } catch (error) {
-            this.log(`Error parsing legacy processAllTasks log: ${error.message}`);
-            return { status: 'parse_error', message: error.message };
+            this.log(`Error parsing legacy processAllTasks log: ${reasonOf(error)}`);
+            return { status: 'parse_error', message: UNAVAILABLE };
         }
     }
 
@@ -554,7 +559,7 @@ class SystemStateGatherer {
                     }
                 }).filter(entry => entry !== null);
             } catch (error) {
-                this.log(`Error loading task status: ${error.message}`);
+                this.log(`Error loading task status: ${reasonOf(error)}`);
                 return [];
             }
         }
@@ -567,7 +572,7 @@ class SystemStateGatherer {
             const fullState = await this.gatherFullState();
             console.log(JSON.stringify(fullState, null, 2));
         } catch (error) {
-            this.log(`Error in system state gatherer: ${error.message}`);
+            this.log(`Error in system state gatherer: ${reasonOf(error)}`);
             process.exit(1);
         }
     }

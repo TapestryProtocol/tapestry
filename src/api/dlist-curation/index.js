@@ -18,6 +18,7 @@
  */
 
 const { A_TAG_RE, dispositionOf } = require('../../lib/bValueForms');
+const { answerFailure } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dlist-curation/header';
 const HEADER_KIND = 39998;
@@ -290,7 +291,7 @@ function createAuthorCurationHeaderHandler(deps = {}) {
       try {
         await d.publishLocal(signed);
       } catch (err) {
-        return res.status(500).json({ success: false, error: `local publish failed: ${err.message}`, stage: 'local' });
+        return answerFailure(res, err, { label: 'curation header local publish', body: (reason) => ({ success: false, error: `local publish failed (${reason})`, stage: 'local' }) });
       }
 
       let rows;
@@ -302,7 +303,7 @@ function createAuthorCurationHeaderHandler(deps = {}) {
       }
       return res.json({ success: true, existing: false, header: signed, published: { local: 'ok', relays: rows } });
     } catch (err) {
-      return res.status(500).json({ success: false, error: err.message });
+      return answerFailure(res, err, { label: 'curation header', body: { success: false, error: 'The curation header could not be published.' } });
     }
   };
 }

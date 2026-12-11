@@ -29,6 +29,7 @@
 const { normalizeRelayUrl, MAX_RELAYS } = require('../../lib/relay-list');
 const { DUTY_MENU_KIND, buildMenuTags, buildOffer, isDutyMenu, readMenuRows } = require('../../lib/duty-menu');
 const { isPublicRelayHostWithin, within, LOOKUP_BUDGET_MS } = require('../../utils/relayHostGuard');
+const { logFailure } = require('../../lib/answer-failure');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -128,7 +129,7 @@ async function publishDutyMenuFor({ viewer }, deps = {}) {
   try {
     await d.importEvent(signed);
   } catch (err) {
-    const reason = err && err.message ? err.message : String(err);
+    const reason = logFailure('duty menu local write', err);
     return {
       result: {
         ok: false, stage: 'local', outcome: 'not-delivered', localOnly, duties,

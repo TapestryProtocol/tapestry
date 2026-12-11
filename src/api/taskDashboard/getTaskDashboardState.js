@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const StructuredEventsAnalyzer = require('./structuredEventsAnalyzer');
+const { processLabel } = require('../../lib/process-label');
+const { logFailure, answerFailure } = require('../../lib/answer-failure');
 
 /**
  * API endpoint to get comprehensive task dashboard state
@@ -18,23 +20,13 @@ async function getTaskDashboardState(req, res) {
         const config = loadConfig();
         const stateFile = path.join(config.BRAINSTORM_LOG_DIR, 'taskQueue', 'fullSystemState.json');
         
-        // Check if state file exists
-        if (!fs.existsSync(stateFile)) {
-            // If no state file exists, try to generate one quickly
-            try {
-                const stateGathererPath = path.join(config.BRAINSTORM_MODULE_MANAGE_DIR, 'taskQueue', 'systemStateGatherer.js');
-                if (fs.existsSync(stateGathererPath)) {
-                    execSync(`node "${stateGathererPath}"`, { timeout: 10000 }); // 10 second timeout
-                }
-            } catch (error) {
-                console.error('Error generating state file:', error.message);
-            }
-        }
-        
-        // Try to read state file again
+        // The read starts nothing: the task queue writes the snapshot (ADR security-auth-exposure/0008 Decision 7).
+        // Without one, the read answers the "State file not available" body below.
+
+        // Read the snapshot
         if (fs.existsSync(stateFile)) {
             try {
-                const stateData = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+                const stateData = scrubbed(JSON.parse(fs.readFileSync(stateFile, 'utf8')));
                 
                 // Enhance with structured events analysis (Phase 2)
                 try {
@@ -44,7 +36,7 @@ async function getTaskDashboardState(req, res) {
                     stateData.structuredEvents = eventsData;
                     stateData.enhanced = true;
                 } catch (eventsError) {
-                    console.error('Error analyzing structured events:', eventsError.message);
+                    logFailure('task dashboard events', eventsError);
                     stateData.structuredEvents = {
                         summary: { message: 'Structured events analysis unavailable' },
                         performance: {},
@@ -64,7 +56,7 @@ async function getTaskDashboardState(req, res) {
                 res.json(stateData);
                 return;
             } catch (error) {
-                console.error('Error reading state file:', error.message);
+                logFailure('task dashboard snapshot', error);
             }
         }
         
@@ -81,13 +73,36 @@ async function getTaskDashboardState(req, res) {
         });
         
     } catch (error) {
-        console.error('Error in getTaskDashboardState:', error);
-        res.status(500).json({
-            error: 'Internal server error',
-            message: error.message,
-            timestamp: new Date().toISOString()
+        answerFailure(res, error, {
+            label: 'task dashboard state',
+            body: (reason) => ({
+                error: 'Internal server error',
+                message: reason,
+                timestamp: new Date().toISOString()
+            })
         });
     }
+}
+
+/**
+ * A snapshot as this read may answer it, whichever code wrote it (ADR security-auth-exposure/0008 Decision 7): each
+ * stored process's command becomes its label, and a stored error's text becomes `unavailable`. A snapshot written
+ * before the gatherer stored labels holds arguments and error text; this answers neither.
+ */
+function scrubbed(state) {
+    const walk = (value) => {
+        if (Array.isArray(value)) return value.map(walk);
+        if (!value || typeof value !== 'object') return value;
+        const out = {};
+        for (const [key, v] of Object.entries(value)) {
+            if (key === 'command' && typeof v === 'string') out[key] = processLabel(v);
+            else if (key === 'error' && typeof v === 'string') out[key] = 'unavailable';
+            else if (key === 'message' && typeof v === 'string' && /error/.test(String(value.status))) out[key] = 'unavailable';
+            else out[key] = walk(v);
+        }
+        return out;
+    };
+    return walk(state);
 }
 
 function loadConfig() {
@@ -108,7 +123,7 @@ function loadConfig() {
 
 function getServerUptime() {
     try {
-        const output = execSync('uptime', { encoding: 'utf8' });
+        const output = execFileSync('uptime', [], { encoding: 'utf8' });
         return output.trim();
     } catch (error) {
         return 'Unknown';
@@ -117,8 +132,8 @@ function getServerUptime() {
 
 function getCurrentLoad() {
     try {
-        const output = execSync('uptime', { encoding: 'utf8' });
-        const match = output.match(/load average: ([\d.]+)/);
+        const output = execFileSync('uptime', [], { encoding: 'utf8' });
+        const match = output.match(/load averages?: ([\d.]+)/);
         return match ? parseFloat(match[1]) : null;
     } catch (error) {
         return null;
