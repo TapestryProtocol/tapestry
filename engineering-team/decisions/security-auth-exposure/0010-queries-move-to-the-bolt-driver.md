@@ -344,3 +344,17 @@ The Consequences gain one point. **The firmware install's imports wait too.** Wi
 calls per community reference, each caught and logged, so an install against a stopped Neo4j takes minutes to end. A
 shorter `maxTransactionRetryTime` for the shared driver in `src/lib/neo4j-driver.js` would shorten every such wait at
 once; it is a possible later change, for the story that owns the driver's settings.
+
+## Amendment 2026-12-11: the count routes' reads take 15 seconds
+
+Story 23 (`engineering-team/stories/security-auth-exposure/23-count-routes-on-the-driver.md`) moves the 8 count reads,
+none of which gave `cypher-shell` a timeout. Decision 6 would keep them without one. They take `{ timeout: 15000 }`,
+the value the event reads keep.
+
+- **Why.** The reads sit behind public GET routes. The network status runs 13 of them at once, and the instance status
+  runs the network, ranking and list status together. With no timeout, a query Neo4j can't finish holds a pooled
+  connection until it ends, and a few requests would hold the pool's 20 (Option 5C).
+- **What else changes.** A count read that passes 15 seconds fails with reason `timed out`: a count route answers its
+  failure sentence, and a status route answers with that count at 0.
+- **For later stories.** Decision 6 stands. A story that moves a read behind a public route with no timeout says in its
+  ADR, or an amendment here, whether it keeps none.
