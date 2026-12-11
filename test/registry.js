@@ -317,6 +317,9 @@ const suites = [
   // security-auth-exposure #19: the container start's node programs read the Neo4j password from their environment.
   // Stack-free: each program runs against a stand-in neo4j-driver.
   { file: 'entrypoint-password-off-node-command-line.test.js' },
+  // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
+  // labelled. Docker-free: a stand-in docker first on PATH.
+  { file: 'measure-container-stop.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },

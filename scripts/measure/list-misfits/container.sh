@@ -4,17 +4,20 @@
 # only. The Tapestry image is never built for this.
 #
 #   bash scripts/measure/list-misfits/container.sh start   start it and wait for bolt
-#   bash scripts/measure/list-misfits/container.sh stop    remove it
+#   bash scripts/measure/list-misfits/container.sh stop    remove it, only if start made it (its label says so)
 #
 # MEASURE_PORT picks the bolt port (default 17978); MEASURE_CONTAINER the name (default list-misfits-measure).
 set -euo pipefail
 
 NAME="${MEASURE_CONTAINER:-list-misfits-measure}"
 PORT="${MEASURE_PORT:-17978}"
+LABEL_KEY="tapestry.measure"
+LABEL_VALUE="list-misfits"
 
 case "${1:-}" in
   start)
     docker run -d --name "$NAME" --memory 2g \
+      --label "${LABEL_KEY}=${LABEL_VALUE}" \
       -p "127.0.0.1:${PORT}:7687" \
       -e NEO4J_AUTH=none \
       -e NEO4J_server_memory_heap_initial__size=768m \
@@ -34,6 +37,21 @@ case "${1:-}" in
     exit 1
     ;;
   stop)
+    # Only a container start made: one with start's label. A name alone could be anyone's container.
+    # docker container inspect looks at containers only, never an image, network or volume of that name.
+    if ! found="$(docker container inspect -f "{{ index .Config.Labels \"${LABEL_KEY}\" }}" "$NAME" 2>&1)"; then
+      if printf '%s' "$found" | grep -qi 'no such container'; then
+        echo "no container named $NAME; nothing removed"
+        exit 0
+      fi
+      # Anything else, docker unreachable among them, says nothing about whether the container is there.
+      echo "couldn't ask docker about $NAME, so nothing removed: $found" >&2
+      exit 1
+    fi
+    if [ "$found" != "$LABEL_VALUE" ]; then
+      echo "$NAME has no ${LABEL_KEY}=${LABEL_VALUE} label, so start didn't make it; not removed" >&2
+      exit 1
+    fi
     docker rm -f "$NAME" >/dev/null
     echo "$NAME removed"
     ;;
