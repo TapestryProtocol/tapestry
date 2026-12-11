@@ -34,6 +34,12 @@
  *   RL16 every answer validates against the declared result
  *   RL17 it only reads, and the command graph list-concept-relationships prints the route's body
  *   RL18 no 64-character hex, and the catalog row
+ *   RL19 a HAS_ELEMENT a concept's own graph lists, to an element the owner leaves out, stands once with classThread
+ *        false from the owner, and leftOut does not count it; from everyone classThread is true (the story's
+ *        Deviations; review round 1, Non-blocking 2)
+ *   RL20 a further graph named in both graph.nodes and graph.imports reads once (review round 1, Non-blocking 4)
+ *
+ * Review round 1 added RL19 and RL20. Each guards a call the build made, so each passes now.
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-concept-relationships.js does not exist yet, and the
  * catalog's §1 has no list-concept-relationships row (ADR tapestry-explorer-read/0004 Decision 3).
@@ -139,6 +145,9 @@ function main() {
     get('thread-owner', { concept: k.thread, limit: 200 }),
     get('thread-default', { concept: k.thread }),
     get('bare', { concept: k.bare, ...all }),
+    get('listed-thread', { concept: k['listed-thread'], ...all }),
+    get('listed-thread-owner', { concept: k['listed-thread'], limit: 200 }),
+    get('two-roles', { concept: k['two-roles'], ...all }),
     get('thread-2', { concept: k.thread, pov: 'everyone', limit: 2 }),
     get('missing', { pov: 'everyone' }),
     get('unknown', { concept: unknown }),
@@ -431,6 +440,35 @@ test('RL18: list-concept-relationships.js holds no 64-character hex; the catalog
   }
   const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
   assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
+});
+
+test('RL19: listed thread\'s concept graph lists set C\'s HAS_ELEMENT to the low peer\'s element, which the owner leaves out: from the owner it stands once, listed by that concept graph, with classThread false, and leftOut does not count it, where thread, which lists it nowhere, leaves it out and counts it; from everyone it stands once with classThread true', () => {
+  const { a, seed, k } = main();
+  const want = seed.expected.relationships['listed-thread'];
+  const listed = [{ role: 'conceptGraph', tapestryKey: k['listed-thread-concept-graph'], name: 'concept graph for the concept of listed threads' }];
+  const low = (d) => d.relationships.filter((r) => r.type === 'HAS_ELEMENT' && r.from.tapestryKey === k['thread-set-c'] && r.to.tapestryKey === k['thread-low-element']);
+  const why = `a HAS_ELEMENT the point of view leaves out still stands as a row when a graph lists it, with classThread false, and leftOut counts only those that make no row (the story's Deviations; ${ADR} Decision 3; review round 1, Non-blocking 2)`;
+  // The owner's point of view does leave this element out: thread, whose graphs list nothing, shows no row and counts it.
+  const thread = ok(a, 'thread-owner');
+  assert(low(thread).length === 0 && thread.leftOut === 1, `RL19: from the owner, thread leaves the low peer's element out and leftOut reads 1; got ${show({ rows: low(thread).map(said), leftOut: thread.leftOut })}`);
+  const owner = ok(a, 'listed-thread-owner');
+  const ownRows = low(owner);
+  assert(ownRows.length === 1 && ownRows[0].classThread === false && same(ownRows[0].listedBy, listed), `RL19: from the owner, set C's HAS_ELEMENT to the low peer's element stands once, listed by the concept graph, with classThread false: ${why}; got ${show(ownRows)}`);
+  assert(owner.leftOut === want.leftOut.owner && owner.total === want.owner.length, `RL19: from the owner, leftOut reads 0, since the left-out element's HAS_ELEMENT makes a row, and total reads ${want.owner.length}: ${why}; got ${show({ leftOut: owner.leftOut, total: owner.total })}`);
+  compare('listed thread\'s rows from the owner', owner, want.owner);
+  const everyone = ok(a, 'listed-thread');
+  const allRows = low(everyone);
+  assert(allRows.length === 1 && allRows[0].classThread === true && same(allRows[0].listedBy, listed) && everyone.leftOut === want.leftOut.everyone, `RL19: from everyone, that HAS_ELEMENT stands once, listed by the concept graph, with classThread true, and leftOut reads 0; got ${show({ rows: allRows, leftOut: everyone.leftOut })}`);
+  compare('listed thread\'s rows from everyone', everyone, want.everyone);
+});
+
+test('RL20: two roles\' one node is its concept graph and its core nodes graph, and names delta graph in both graph.nodes and graph.imports: delta graph reads once, so its AUTHORS from graph node one to graph node two is one row listed by delta graph once, role null', () => {
+  const { a, seed, k } = main();
+  const d = ok(a, 'two-roles');
+  const row = rowOf(d, 'AUTHORS', k['graph-node-one'], k['graph-node-two']);
+  const delta = row ? row.listedBy.filter((g) => g.tapestryKey === k['delta-graph']) : [];
+  assert(row && delta.length === 1 && same(row.listedBy, [{ role: null, tapestryKey: k['delta-graph'], name: 'delta graph' }]), `RL20: a further graph named in both graph.nodes and graph.imports is one further graph, so listedBy names it once (${ADR} Decision 3, The concept's own graphs; review round 1, Non-blocking 4); got ${show(row)}`);
+  compare('two roles\' rows', d, seed.expected.relationships['two-roles']);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

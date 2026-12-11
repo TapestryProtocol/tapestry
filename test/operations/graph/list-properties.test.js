@@ -31,9 +31,16 @@
  *   PR14 it only reads
  *   PR15 the command graph list-properties prints the route's body, refusals included
  *   PR16 one source (propertiesWalk and conceptNode from ./_conceptParts), no 64-character hex, and the catalog row
+ *   PR17 a field's path runs through any node of IS_A_PROPERTY_OF: place's ext sits under phone, a node with no
+ *        Property label, so ext is a row under phone, and withNoNode holds phone and not phone.ext (review round 1,
+ *        Blocking 2)
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-properties.js does not exist yet, and the catalog's
  * §1 has no list-properties row (ADR tapestry-explorer-read/0004 Decision 1).
+ *
+ * EXPECTED AFTER REVIEW ROUND 1's TESTS: PR17 fails, and so do PR8 and PR9, which compare place's schemaFields with the
+ * hand answer. Each fails for one reason: the schemaFields walk links a node only to parents labelled Property, so
+ * phone.ext has no path and reads as a field with no node. Every other test passes.
  */
 
 const fs = require('fs');
@@ -394,6 +401,24 @@ test('PR16: one source: list-properties.js takes propertiesWalk and conceptNode 
   }
   const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
   assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
+});
+
+test('PR17: a field\'s path runs through any node of IS_A_PROPERTY_OF, whatever its labels: place\'s property ext sits under the node phone, which has no Property label; ext is a row whose one parent is phone, and withNoNode holds phone and not phone.ext, from everyone and from the owner', () => {
+  const { a, seed, k } = main();
+  const want = seed.expected.properties.place.schemaFields.withNoNode;
+  const wrong = [];
+  for (const id of ['place', 'place-owner']) {
+    const d = ok(a, id);
+    const ext = d.properties.find((r) => r.tapestryKey === k['pl-ext']);
+    if (!ext) wrong.push(`${id}: ext is no row`);
+    else if (!same(ext.parents, [{ tapestryKey: k['pl-phone'], name: 'phone' }])) wrong.push(`${id}: ext's parents read ${show(ext.parents)}, want phone alone`);
+    if (d.properties.some((r) => r.tapestryKey === k['pl-phone'])) wrong.push(`${id}: phone, with no Property label, is a row`);
+    const got = d.schemaFields.withNoNode;
+    if (!got.includes('phone')) wrong.push(`${id}: withNoNode lacks phone, which no property node stands for`);
+    if (got.includes('phone.ext')) wrong.push(`${id}: withNoNode holds phone.ext, though ext stands for it`);
+    if (!same(got, want)) wrong.push(`${id}: withNoNode reads ${show(got)}`);
+  }
+  assert(wrong.length === 0, `PR17 expects place's withNoNode to read ${show(want)}. A field has a node when a property node of the walk carries its path: the names of the nodes from just under a primary property down to it, through IS_A_PROPERTY_OF, with no label asked of the nodes between. phone has no Property label, so it stands for no field; ext, a keyed property node under it, stands for phone.ext (${ADR} Decision 1, The fields with no property node; review round 1, Blocking 2). ${wrong.join('; ')}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

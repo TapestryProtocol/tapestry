@@ -28,10 +28,11 @@
  *                    tag alone; blank, with no type; either, a piece of type ['null', 'number']; described, with a
  *                    description tag alone. Its schema requires nothing at the top.
  *   place            depth and the note's order. Its primary property holds name, address (object, holding street and
- *                    city, which the low peer wrote) and tags (array). Its section, in stored order: name, phone,
+ *                    city, which the low peer wrote) and tags (array). Its section, in stored order: name, phone {ext},
  *                    address {street, zip, city}, contact {email}, tags {items {label}}. A node named phone sits under
- *                    the primary property with no Property label. A Property node named ghost has no key, and echo
- *                    sits under it.
+ *                    the primary property with no Property label, and the property ext sits under phone, so ext
+ *                    stands for phone.ext and phone for no field (review round 1, Blocking 2). A Property node named
+ *                    ghost has no key, and echo sits under it.
  *   deep             a chain of 40 property nodes, d1 to d40, under the primary property: 41 rows.
  *   tangle           door sits under the primary property, which requires it, and under roof, which does not.
  *   sources          breed takes its values from the superset of the concept dog breed; color from the set colors,
@@ -61,6 +62,12 @@
  *   thread           its superset, then set A, then set B, then set C: three levels. Set B also sits directly under
  *                    the superset, so the walk reaches it twice. A set keyed {} under the superset holds set D. Each
  *                    set holds an element. Set C also holds an element by the low peer, and set A one with no key.
+ *   listed thread    a superset and a concept graph. Its superset holds thread's set C, and its concept graph lists
+ *                    set C's HAS_ELEMENT to the low peer's element (review round 1, Non-blocking 2). thread's figures
+ *                    stay as they were: thread's walk never reaches this superset.
+ *   two roles        a header and one node that is both its concept graph and its core nodes graph. That node's JSON
+ *                    names delta graph in graph.nodes and in graph.imports. delta graph lists AUTHORS from graph node
+ *                    one to graph node two (review round 1, Non-blocking 4).
  *   dog breed, Zebra, ant   a header and a superset each: the starts of sources' values.
  *   change entry     a keyed GraphChange node, which names no node for unknown-node.
  *
@@ -242,7 +249,7 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
         required: ['name'],
         properties: {
           name: { type: 'string' },
-          phone: { type: 'string' },
+          phone: { type: 'object', properties: { ext: { type: 'string' } } },
           address: { type: 'object', required: ['city'], properties: { street: { type: 'string' }, zip: { type: 'string' }, city: { type: 'string' } } },
           contact: { type: 'object', properties: { email: { type: 'string' } } },
           tags: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' } } } },
@@ -256,7 +263,8 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
   prop('pl-street', 'street', [address], { value: newShape('street', { type: 'string' }, { type: 'string' }) });
   prop('pl-city', 'city', [address], { author: PEERS.lo, value: newShape('city', { type: 'string' }, { type: 'string' }) });
   prop('pl-tags', 'tags', [pl.n.primaryProperty], { value: newShape('tags', { type: 'array' }, { type: 'array', items: { type: 'object', properties: { label: { type: 'string' } } } }) });
-  prop('pl-phone', 'phone', [pl.n.primaryProperty], { labels: [], value: newShape('phone', { type: 'string' }, { type: 'string' }) });
+  const phone = prop('pl-phone', 'phone', [pl.n.primaryProperty], { labels: [], value: newShape('phone', { type: 'object' }, { type: 'object', properties: {} }) });
+  prop('pl-ext', 'ext', [phone], { value: newShape('ext', { type: 'string' }, { type: 'string' }) });
   const ghost = prop('pl-ghost', 'ghost', [pl.n.primaryProperty], { key: null });
   prop('pl-echo', 'echo', [ghost], { value: newShape('echo', { type: 'boolean' }, { type: 'boolean' }) });
 
@@ -404,6 +412,21 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
   has(sBrace, item('thread-brace-element', 'brace element'));
   has(sD, item('thread-element-d', 'element D'));
 
+  // ── listed thread: a listed HAS_ELEMENT to an element the owner leaves out (review round 1, Non-blocking 2) ──
+  const lth = concept('listed-thread', { name: 'listed thread', oKey: 'listedThread', roles: ['superset', 'conceptGraph'] });
+  sub(lth.n.superset, sC);
+  json(lth.n.conceptGraph, graphJson('concept graph for the concept of listed threads', {
+    nodes: [at('c', 'thread-set-c'), at('low', 'thread-low-element')],
+    relationships: [e('c', 'HAS_ELEMENT', 'low')],
+  }));
+
+  // ── two roles: one node in two roles, and a further graph named twice (review round 1, Non-blocking 4) ──
+  const tr = concept('two-roles', { name: 'two roles', plural: 'two roles', oKey: 'twoRoles', roles: ['conceptGraph'] });
+  link(tr.n.conceptGraph, 'IS_THE_CORE_GRAPH_FOR', tr.h);
+  const delta = item('delta-graph', 'delta graph');
+  json(delta, graphJson('delta graph', { nodes: [at('a', 'graph-node-one'), at('b', 'graph-node-two')], relationships: [e('a', 'AUTHORS', 'b')] }));
+  json(tr.n.conceptGraph, graphJson('concept graph for the concept of two roles', { nodes: [at('delta', 'delta-graph')], relationships: [], imports: [at('delta', 'delta-graph')] }));
+
   add('change-entry', ['GraphChange'], { at: '2026-01-01T00:00:00.000Z', byRole: 'owner', byPubkey: owner, operation: 'graph add-relationship', keys: [], changes: '[]' });
 
   // the web of trust's scores, as conceptListGraph.js gives them
@@ -483,6 +506,7 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
           'pl-city': row({ parents: [ref('pl-address')], type: 'string', required: true }),
           'pl-tags': row({ parents: [ref('place-pp')], type: 'array', required: false }),
           'pl-echo': row({ parents: [{ tapestryKey: null, name: 'ghost' }], type: 'boolean', required: false }),
+          'pl-ext': row({ parents: [ref('pl-phone')], type: 'string', required: false }),
         },
         schemaFields: { read: true, withNoNode: ['phone', 'address.zip', 'contact', 'contact.email'] },
       },
@@ -519,6 +543,8 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
       graphs: { rows: { 'graphs-pp': null } },
       torn: { rows: { 'torn-pp': null } },
       thread: { rows: {} },
+      'listed-thread': { rows: {} },
+      'two-roles': { rows: {} },
       bare: { rows: {} },
       'dog-breed': { rows: {} },
       zebra: { rows: {} },
@@ -540,6 +566,15 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
           ...coreRowsOf('odd-core', ['jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph']),
         ],
         missing: ['coreNodesGraph'],
+      },
+      // One node in two roles: a row in each (review round 1, Non-blocking 4).
+      'two-roles': {
+        rows: [
+          coreRow('conceptHeader', 'two-roles', firmwareLabels.conceptHeader),
+          coreRow('conceptGraph', 'two-roles-concept-graph', firmwareLabels.conceptGraph),
+          coreRow('coreNodesGraph', 'two-roles-concept-graph', firmwareLabels.coreNodesGraph),
+        ],
+        missing: ['superset', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph'],
       },
     },
     /**
@@ -577,6 +612,28 @@ function seedParts({ owner = S.OWNER, ta = S.TA } = {}) {
         leftOut: { everyone: 0, owner: 1 },
         ownerLeavesOut: ['thread-low-element'],
       },
+      /**
+       * listed thread: its concept graph lists set C's HAS_ELEMENT to the low peer's element. From everyone the class
+       * thread runs along it. From the owner it still stands, listed, with classThread false, and leftOut skips it (the
+       * story's Deviations; review round 1, Non-blocking 2).
+       */
+      'listed-thread': {
+        everyone: [
+          rel('IS_THE_CONCEPT_FOR', 'listed-thread', 'listed-thread-superset', [], true),
+          subRow('listed-thread-superset', 'thread-set-c'),
+          elementRow('thread-set-c', 'thread-element-c'),
+          rel('HAS_ELEMENT', 'thread-set-c', 'thread-low-element', [graphRef('conceptGraph', 'listed-thread-concept-graph')], true),
+        ],
+        owner: [
+          rel('IS_THE_CONCEPT_FOR', 'listed-thread', 'listed-thread-superset', [], true),
+          subRow('listed-thread-superset', 'thread-set-c'),
+          elementRow('thread-set-c', 'thread-element-c'),
+          rel('HAS_ELEMENT', 'thread-set-c', 'thread-low-element', [graphRef('conceptGraph', 'listed-thread-concept-graph')], false),
+        ],
+        leftOut: { everyone: 0, owner: 0 },
+      },
+      /** two roles: delta graph, named twice by the one graph, lists AUTHORS once (review round 1, Non-blocking 4). */
+      'two-roles': [rel('AUTHORS', 'graph-node-one', 'graph-node-two', [graphRef(null, 'delta-graph')], false)],
     },
   };
 

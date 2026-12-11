@@ -23,6 +23,9 @@
  *   CN10 refusals, and every answer validates against the declared result
  *   CN11 it only reads, and the command graph list-core-nodes prints the route's body
  *   CN12 no 64-character hex, and the catalog row
+ *   CN13 two roles: one node in two roles gives a row in each, and total counts both (review round 1, Non-blocking 4)
+ *
+ * Review round 1 added CN13. It guards a call the build made, so it passes now.
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-core-nodes.js does not exist yet, and the catalog's
  * §1 has no list-core-nodes row (ADR tapestry-explorer-read/0004 Decision 2).
@@ -49,7 +52,7 @@ const NODE_KEYS = ['address', 'author', 'name', 'own', 'tapestryKey'];
 const ROW_KEYS = [...NODE_KEYS, 'labels', 'role'].sort();
 const ANSWER_KEYS = ['concept', 'coreNodes', 'cursor', 'missing', 'pov', 'total'];
 const INPUTS = ['concept', 'cursor', 'limit', 'pov'];
-const CONCEPT_IDS = ['dog', 'doubled', 'no-schema', 'bare', 'odd-core'];
+const CONCEPT_IDS = ['dog', 'doubled', 'no-schema', 'bare', 'odd-core', 'two-roles'];
 /** JSON with every object's keys sorted, so a comparison holds whatever order an answer writes its keys in. */
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
 const same = (a, b) => canon(a) === canon(b);
@@ -317,6 +320,14 @@ test('CN12: list-core-nodes.js holds no 64-character hex; the catalog\'s §1 has
   }
   const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
   assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
+});
+
+test('CN13: two roles\' one node points to the header through IS_THE_CONCEPT_GRAPH_FOR and IS_THE_CORE_GRAPH_FOR, so it is a row under conceptGraph and a row under coreNodesGraph; total reads 3, and the five other roles are missing', () => {
+  const { a, seed, k } = main();
+  const d = ok(a, 'two-roles');
+  const held = d.coreNodes.filter((r) => r.tapestryKey === k['two-roles-concept-graph']).map((r) => r.role);
+  assert(same(held, ['conceptGraph', 'coreNodesGraph']), `one node in two roles gives a row in each, in ROLES order (${ADR} Decision 2, Rows: "each node that points to the header through a wiring type, under that type's role"; review round 1, Non-blocking 4); got ${show(held)}`);
+  compare('two roles\' core nodes', d, seed, 'two-roles');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

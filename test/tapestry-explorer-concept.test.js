@@ -84,6 +84,8 @@
  *        while reading; X43 with Try again, which repeats that read alone while the rest stays
  *   CG23 the Properties and Relationships views in their addresses with replace, opened again; Core nodes writes no
  *        view
+ *   CG24 a later page of a read: on word's Relationships, a 500 on page 2 shows X43 with Try again and no row from
+ *        page 1; a 403 on page 2 goes to the gate as a 403 on page 1 does (story 4's review round 1, Non-blocking 1)
  *
  * Review round 1 added the malformed key to CG3, the links and the reading state to CG8, the reading state to CG9 and
  * CG10, and CG16. p.statuses records each render's status regions, so a test can see a caption arrive a render after
@@ -99,6 +101,8 @@
  * type word, a null type, a null required, three parents, sources with and without a concept, an unreadable schema),
  * single (X119 for one field), no pp (no property row), doubled (a role held twice), no schema (two missing roles),
  * crowded (30 core nodes) and kennel (13 relationships, 10 as it opens, a further graph, a lowercase type).
+ *
+ * Story 4's review round 1 added CG24. It guards what the build does on a later page, so it passes now.
  *
  * EXPECTED NOW (story 4, pre-implementation): CG3 to CG6, CG8 to CG10, CG12 to CG14 and CG16 pass. CG1, CG2, CG7,
  * CG11, CG15 and CG17 to CG23 fail. Today a path under a concept past /sets opens its Overview with replace, so every
@@ -2263,6 +2267,28 @@ test('CG23: the Properties and Relationships tables write their views into their
   const core = `${conceptPath(key('dog'), 'core')}?filter=x&sort=role&page=2`;
   await onTab({ at: core }, 'CG23 (core)', async (p) => {
     assert(p.router.writes.length === 0 && p.router.here() === core && bodyRows(p.env.tree).length === 8, `CG23: the Core nodes table holds no view, so it writes nothing into its address and shows its 8 rows whatever the address holds (${ADR4} Decision 7; test plan, CG23); writes ${show(p.router.writes)}, ${bodyRows(p.env.tree).length} row(s)`);
+  });
+});
+
+test('CG24: a read fails on a later page as on its first: on word\'s Relationships, page 1 answers and page 2 answers 500, so the part reads X43 for the relationships with Try again, shows no row and no type button from page 1, and Try again shows the table while the page read stands; a 403 on page 2 goes to the gate as a 403 on page 1 does', async () => {
+  const w = W();
+  const at = conceptPath(WORD_KEY, 'relationships');
+  // The second read carries page 1's cursor: the read failed on a later page, after page 1 was in.
+  const secondPage = (p) => reads(p, 'relationships').length >= 2 && reads(p, 'relationships')[1].query.get('cursor') === 'c200';
+  await onTab({ at, answers: { relationships: [null, R500, null] } }, 'CG24 (500 on page 2)', async (p) => {
+    assert(secondPage(p), `CG24: page 1 answers, then page 2 is read with page 1's cursor; got ${show(reads(p, 'relationships').map((c) => c.query.get('cursor')))}`);
+    const sentence = plain(fill(fill(w.X43, { name: w.relationshipsOf }), { concept: 'word' }));
+    const f = failure(p.env.tree, sentence);
+    assert(f.alert && f.retry && show(bolds(f.alert)) === show(['word']), `CG24: a 500 on page 2 shows "${sentence}", word in bold, with "${w.X33}", as a failure on page 1 does (X43; B34; ${ADR4} Decision 5)`);
+    assert(bodyRows(p.env.tree).length === 0 && typeButtons(p.env.tree).length === 0, `CG24: a table shows once every page is in, so no row and no type button stands from page 1 (${ADR} Decision 6: "A table shows once every page of its read is in"); got ${bodyRows(p.env.tree).length} row(s), ${typeButtons(p.env.tree).length} type button(s)`);
+    assert(tabsNav(p.env.tree) && show(h1s(p.env.tree)) === show(['word']), 'CG24: the head and the tabs stay');
+    await press(p, f.retry, `"${w.X33}"`);
+    assert(!failure(p.env.tree, sentence).alert && reads(p, 'page').length === 1 && bodyRows(p.env.tree).length === 25 && hasText(p.env.tree, pageLine(1, 25, 56)), `CG24: Try again repeats the relationships read alone and the table shows, "${pageLine(1, 25, 56)}" over 25 rows; page reads ${reads(p, 'page').length}, rows ${bodyRows(p.env.tree).length}`);
+  });
+  await onTab({ at, answers: { relationships: [null, R403, null] } }, 'CG24 (403 on page 2)', async (p) => {
+    assert(secondPage(p), `CG24: page 1 answers, then page 2 is read with page 1's cursor; got ${show(reads(p, 'relationships').map((c) => c.query.get('cursor')))}`);
+    assert(p.status.includes(403), `CG24: a 403 on page 2 of the relationships read goes to the gate: onReadStatus(403), as a 403 on page 1 does (${ADR4} Decision 5: "A 401 or 403 goes to the gate"); got ${show(p.status)}`);
+    assert(bodyRows(p.env.tree).length === 0, `CG24: no row from page 1 stands after the refusal; got ${bodyRows(p.env.tree).length} row(s)`);
   });
 });
 

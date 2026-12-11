@@ -50,6 +50,10 @@
  *   CC12    ROLE_WORDS from B31, coreRows with a doubled and a missing role, and NOT_SET from X123
  *   CC13    propertyNotes: X120 then X119, X119one for one field, X120 only for one primary row
  *   CC14    openingTypes: every type the rows hold except HAS_ELEMENT, once each, A to Z
+ *   CC15    the page's roles, behind coreRows and ROLE_WORDS, are _concepts.js's ROLES in order, read from its source
+ *           text so no server module loads (story 4's review round 1, Non-blocking 3)
+ *
+ * Story 4's review round 1 added CC15. It guards the page's copy of the roles, so it passes now.
  *
  * EXPECTED NOW (story 4 pre-implementation): CA1, CW5, CW6 and CC8 to CC14 FAIL. CA1 fails because TABS holds three
  * tabs and tabOf reads properties, core and relationships as null. CW5 fails because WORDS holds none of story 4's
@@ -78,6 +82,8 @@ const X119_ONE = 'The JSON Schema of the concept **{concept}** also names 1 fiel
 // _concepts.js' ROLES, the core roles in their order. Story 4's plan fixes these names.
 const ROLES = ['conceptHeader', 'superset', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph'];
 const HAS_ELEMENT = 'HAS_ELEMENT';
+// The server's list of core roles, read as text (CC15): the test loads no server module.
+const CONCEPTS_JS = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js');
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -856,6 +862,30 @@ test('CC14: openingTypes(rows) gives every type the rows hold except HAS_ELEMENT
     if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
   }
   assert(wrong.length === 0, `CC14: ${wrong.join('; ')} (${ADR4} Decision 8: the opening set is "every type the rows hold except HAS_ELEMENT"; ${PLAN4}, openingTypes)`);
+});
+
+test('CC15: the page\'s roles are _concepts.js\'s ROLES, in order: coreRows gives one row a role for a node in each of them and for each of them missing, in that order, each with its ROLE_WORDS; ROLE_WORDS maps those roles and no other', () => {
+  const C = lib4('CC15', 'explorerConcept', 'Decisions 7 and 9', 'ROLE_WORDS', 'coreRows()');
+  const source = fs.readFileSync(CONCEPTS_JS, 'utf8');
+  const m = /\bconst\s+ROLES\s*=\s*(?:Object\.freeze\(\s*)?\[([^\]]*)\]/.exec(source);
+  const server = m ? [...m[1].matchAll(/'([^']*)'|"([^"]*)"/g)].map((x) => (x[1] !== undefined ? x[1] : x[2])) : [];
+  assert(server.length > 0, `CC15: src/operations/catalog/graph/_concepts.js declares its core roles as const ROLES = [...] (or Object.freeze([...])) of quoted names; the test could not read them, so the comparison has nothing to hold to`);
+  const labels = ['ListItem', 'NostrEvent', 'TapestryNode'];
+  const nodes = server.map((role, i) => coreNode(role, { tapestryKey: key(900 + i), name: `node ${i}` }, labels)).reverse();
+  const wrong = [];
+  const rowsOf = (what, coreNodes, missing) => {
+    let got;
+    try { got = C.coreRows(coreNodes, missing); } catch (err) { wrong.push(`${what}: coreRows threw ${err.message}`); return []; }
+    return Array.isArray(got) ? got : [];
+  };
+  const held = rowsOf('a node in each server role', nodes, []);
+  if (!same(held.map((r) => r.role), server)) wrong.push(`a node in each of the server's roles gives rows for ${show(held.map((r) => r.role))}, want ${show(server)}`);
+  const empty = rowsOf('every server role missing', [], server);
+  if (!same(empty.map((r) => r.role), server)) wrong.push(`every server role missing gives rows for ${show(empty.map((r) => r.role))}, want ${show(server)}`);
+  const unworded = [...held, ...empty].filter((r) => typeof r.words !== 'string' || r.words === '' || r.words !== C.ROLE_WORDS[r.role]).map((r) => r.role);
+  if (unworded.length) wrong.push(`rows with no ROLE_WORDS words: ${show([...new Set(unworded)])}`);
+  if (!same(Object.keys(C.ROLE_WORDS).sort(), [...server].sort())) wrong.push(`ROLE_WORDS maps ${show(Object.keys(C.ROLE_WORDS))}, want the server's ${show(server)}`);
+  assert(wrong.length === 0, `CC15: the page copies _concepts.js's ROLES (src/lib/explorerConcept.js takes no require), so a role the server answers outside the copy would drop its row and "{n} nodes" would count one too few (${ADR4} Decision 2, Rows, and Decision 7; story 4's review round 1, Non-blocking 3): ${wrong.join('; ')}`);
 });
 
 // ── runner ──

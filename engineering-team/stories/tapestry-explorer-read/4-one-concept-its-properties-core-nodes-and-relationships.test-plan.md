@@ -109,9 +109,10 @@ The ADR names the modules and sketches their functions. A test needs exact names
   - a property described by a `description` tag alone.
 - **place.** Depth and the note's order:
   - its primary property holds name, address (object, holding street and city) and tags (array);
-  - its section in stored order: name, phone, address {street, zip, city}, contact {email}, tags {items {label}};
+  - its section in stored order: name, phone {ext}, address {street, zip, city}, contact {email}, tags {items {label}};
   - so `withNoNode` reads `['phone', 'address.zip', 'contact', 'contact.email']`;
-  - a node under the primary property that is no `Property` is no row;
+  - a node under the primary property that is no `Property` is no row: phone;
+  - a property ext sits under phone, so ext is a row whose parent is phone, and ext stands for `phone.ext` (review round 1);
   - a property by the low peer counts;
   - a property with no key is no row.
 - **deep.** A chain of 40 property nodes under the primary property: 41 rows, past `treeOf`'s 33 levels.
@@ -147,8 +148,16 @@ The ADR names the modules and sketches their functions. A test needs exact names
   - a set keyed `{}` holding set D;
   - elements in each;
   - an element by the low peer, and an element with no key.
+- **listed thread** (review round 1). A superset and a concept graph:
+  - its superset holds thread's set C;
+  - its concept graph lists set C's HAS_ELEMENT to the low peer's element;
+  - thread's walk never reaches this superset, so thread's figures stay.
+- **two roles** (review round 1). A header and one node in two roles:
+  - the node points to the header through IS_THE_CONCEPT_GRAPH_FOR and IS_THE_CORE_GRAPH_FOR;
+  - its JSON names delta graph in `graph.nodes` and in `graph.imports`;
+  - delta graph lists AUTHORS from graph node one to graph node two.
 
-`seed.expected` holds the hand answers, by the seed's ids. The three suites compare with them.
+`seed.expected` holds the hand answers, by the seed's ids. The three suites compare with them. Review round 1 moved one figure: place gains the row ext, so its rows, its total and its `counts.properties` each grow by one. Its `withNoNode` stays as it was.
 
 ## The earlier stories' suites
 
@@ -171,11 +180,11 @@ Story 4 changes what the earlier suites expect in these places only:
 |---|---|---|---|
 | Six tabs: X177's first six; each new tab's address opens it again; "{n} properties" links to Properties; its count equals the table's total | CA1; CG1, CG2, CG7; PR2 | concept-lib; concept; `list-properties.test.js` | unit; page; operation |
 | Properties: CP5, X116; every property node to any depth, each once, whoever wrote it; the cells' words (X117, X118); the parent; "Takes its values from" as links or "No concept"; plain names; story 2's rules; X79; the total; the check figures | PR2 to PR8; CC8 to CC10; CG17, CG18 | `list-properties.test.js`; concept-lib; concept | operation; unit; page |
-| The notes: X119 in stored order, counted apart; X120; dog's figures | PR9, PR10; CC13; CG18 | as named | operation; unit; page |
-| Core nodes: CP6, X122; eight rows in order; labels A to Z in mono; plain names; no sort, filter or pager; "8 nodes"; X123 | CN2 to CN6; CC12; CG19 | `list-core-nodes.test.js`; concept-lib; concept | operation; unit; page |
+| The notes: X119 in stored order, counted apart; X120; dog's figures | PR9, PR10, PR17; CC13; CG18 | as named | operation; unit; page |
+| Core nodes: CP6, X122; eight rows in order; labels A to Z in mono; plain names; no sort, filter or pager; "8 nodes"; X123 | CN2 to CN6, CN13; CC12, CC15; CG19 | `list-core-nodes.test.js`; concept-lib; concept | operation; unit; page |
 | Relationships: CP7, X112; every listed row and every class thread row, any depth, once; Listed by (X113); plain names; story 2's rules; X79 matching either end; the total over the chosen types; dog's figures | RL2 to RL12; CC11; TY2, TY3; CG20 | `list-concept-relationships.test.js`; concept-lib; table-lib; concept | operation; unit; page |
 | The type filter: buttons A to Z with counts over the whole table, pressed state, X114, the opening set, page 1 on a press, the address, X115 | TY1, TY4 to TY6; CC14; CG21, CG23 | table-lib; concept-lib; concept | unit; page |
-| Designed states: X85's three captions over skeleton rows; no type buttons while reading; X43 with Try again alone; X77 and X35; X80 and X81 | CG22; CG17, CG20 | concept | page |
+| Designed states: X85's three captions over skeleton rows; no type buttons while reading; X43 with Try again alone; X77 and X35; X80 and X81 | CG22, CG24; CG17, CG20 | concept | page |
 | Designed states in Light and in Dark | the browser run | Manual checks | by hand |
 
 ### The ADR's seams with no criterion of their own
@@ -183,10 +192,13 @@ Story 4 changes what the earlier suites expect in these places only:
 | Seam | Tests |
 |---|---|
 | Decisions 1 to 3: listing, refusals, shapes, the command, read only, one source, the catalog | PR1, PR11 to PR16; CN1, CN7 to CN12; RL1, RL13 to RL18 |
-| Decision 2: a doubled role, a missing role, a superset with no label, a key `{}` | CN3 to CN6 |
+| Decision 1: a field's path through a node with no `Property` label | PR17 |
+| Decision 2: a doubled role, a missing role, a superset with no label, a key `{}`, one node in two roles | CN3 to CN6, CN13 |
+| Decision 2: the page's roles are the server's `ROLES` | CC15 |
 | Decision 3: own graphs, further graphs, imports followed one step, ends by uuid or slug, types by alias, rows the graph does not hold, unique rows, the point of view | RL4 to RL11 |
+| Decision 3: a listed HAS_ELEMENT to a left-out element; a further graph named twice | RL19, RL20 |
 | Decision 4: the routes and addresses | CA1; CG1, CG2 |
-| Decision 5: each read's query and every page; 401 and 403 to the gate | CG11; S4 |
+| Decision 5: each read's query and every page; 401 and 403 to the gate, on any page | CG11, CG24; S4 |
 | Decision 8: the type filter in the view, `matches`, `arrange`'s total | TY1 to TY7 |
 | Decision 9: the words, FILLS | CW5, CW6 |
 | Decision 10: the eight cases | CN3, CN4; RL7; PR5, PR6, PR9, PR10; CC13; CG18, CG19 |
@@ -211,6 +223,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - PR14: it only reads.
 - PR15: the command prints the route's body, refusals included.
 - PR16: one source (`propertiesWalk` and `conceptNode` from `./_conceptParts`), no hex, and the catalog row.
+- PR17 (review round 1, Blocking 2): a field's path runs through any node of IS_A_PROPERTY_OF. place's ext sits under phone, a node with no `Property` label. ext is a row whose one parent is phone. `withNoNode` holds `phone` and not `phone.ext`, from everyone and from the owner.
 
 ### `test/operations/graph/list-core-nodes.test.js` (CN)
 
@@ -226,6 +239,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - CN10: refusals and the shape against the declared result.
 - CN11: read only, and the command.
 - CN12: no hex, and the catalog row.
+- CN13 (review round 1, Non-blocking 4): two roles' one node is a row under conceptGraph and a row under coreNodesGraph; `total` 3; five roles missing.
 
 ### `test/operations/graph/list-concept-relationships.test.js` (RL)
 
@@ -247,8 +261,10 @@ Story 4 changes what the earlier suites expect in these places only:
 - RL16: every answer validates against the declared result.
 - RL17: it only reads, and the command.
 - RL18: no hex, and the catalog row.
+- RL19 (review round 1, Non-blocking 2): listed thread's concept graph lists set C's HAS_ELEMENT to the low peer's element. From the owner, that row stands once with `classThread` false, and `leftOut` reads 0. thread, which lists it nowhere, still leaves it out and counts it. From everyone, the row stands once with `classThread` true.
+- RL20 (review round 1, Non-blocking 4): delta graph, named in both `graph.nodes` and `graph.imports`, reads once. Its AUTHORS row names it once in `listedBy`.
 
-### `test/tapestry-explorer-concept-lib.test.js` (CA1 changed; CW5, CW6, CC8 to CC14 new)
+### `test/tapestry-explorer-concept-lib.test.js` (CA1 changed; CW5, CW6, CC8 to CC14 new; CC15 at review round 1)
 
 - CA1: the six tabs and their addresses.
 - CW5: WORDS's new ids, verbatim; L20's eight forms; X81; `X119one`.
@@ -260,6 +276,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - CC12: `ROLE_WORDS`, `coreRows` with a doubled and a missing role, and `NOT_SET`.
 - CC13: `propertyNotes`: X120 alone; X119 for three fields and for one; both in order; none for no field; X120 only for one primary row.
 - CC14: `openingTypes`.
+- CC15 (review round 1, Non-blocking 3): the page's roles are `_concepts.js`'s `ROLES`, in order. The test reads `ROLES` from that file's text, so it loads no server module. `coreRows` gives a row for each server role, held or missing, in that order, with its `ROLE_WORDS`. `ROLE_WORDS` maps those roles and no other.
 
 ### `test/tapestry-explorer-table-lib.test.js` (TY1 to TY7 new)
 
@@ -271,7 +288,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - TY6: `settleTypes` drops a type the rows do not hold, gives null for the opening set, and gives the same object when settled.
 - TY7: `totalLine` reads L20 over the chosen types with no filter.
 
-### `test/tapestry-explorer-concept.test.js` (CG1, CG2, CG7, CG11, CG15 changed; CG17 to CG23 new)
+### `test/tapestry-explorer-concept.test.js` (CG1, CG2, CG7, CG11, CG15 changed; CG17 to CG23 new; CG24 at review round 1)
 
 - CG17: Properties on dog, custom nip and physics glossary entry:
   - CP5 and X116;
@@ -308,6 +325,10 @@ Story 4 changes what the earlier suites expect in these places only:
   - no type buttons while reading;
   - X43 with Try again, which repeats that read alone while the rest stays.
 - CG23: the Properties and Relationships views in their addresses with replace, opened again. Core nodes writes no view.
+- CG24 (review round 1, Non-blocking 1): a later page of word's Relationships:
+  - page 1 answers and page 2 answers 500: X43 with Try again, and no row or type button from page 1;
+  - Try again shows the table, and the page read stands;
+  - page 2 answers 403: the page goes to the gate, as a 403 on page 1 does.
 
 ## Edge cases
 
@@ -316,7 +337,7 @@ Story 4 changes what the earlier suites expect in these places only:
 - [x] The graph read unavailable: each read fails, and its Try again repeats it alone (CG22).
 - [x] Concept handle not found: unknown, a change entry, another kind (PR12, CN10, RL15).
 - [x] Names: case ties, no name (PR5, CN2, CC10, CC11).
-- [x] Paging: every page of each read (PR8, CN8, RL13, CG20); a cursor with other inputs (PR11, CN9, RL14).
+- [x] Paging: every page of each read (PR8, CN8, RL13, CG20); a cursor with other inputs (PR11, CN9, RL14); a later page that fails or is refused (CG24).
 - [x] Odd JSON: broken schema, broken graph list, no `graph` object (PR10, RL7, RL8).
 - [ ] For a contrast or color check in the browser: exempt elements, not containers (never an `a` or a `button`), and after a hover or click wait for transitions to finish before measuring. *(Ratified 2026-11-01, appearance-setting book close, reviews 4-R1/R2.)* Applies to the browser run below.
 
@@ -397,3 +418,19 @@ Every failing test names the missing part in its message. No output line came fr
 - The pure-module suites passed 23 of 23 and 25 of 25 against a throwaway build of this plan's names, kept outside the repository. So their expectations can be met.
 - The operation suites' seed was checked apart. `list-concepts` counts each concept's properties as the hand answers do, from everyone and from the owner. `list-sets` and `list-elements` agree with the thread's hand answers. Every hand relationship is an edge of the seed.
 - CG17 to CG23 stop at their first check, the tab's address, until the routes exist. A separate load checked the fake's data. Their later checks first run at Implementation.
+
+**Review round 1.** The review's asks became PR17 (Blocking 2), RL19 (Non-blocking 2), CG24 (Non-blocking 1), CC15 (Non-blocking 3), and CN13 and RL20 (Non-blocking 4). Confirmed on 2026-12-11, on branch `A11.3-properties-core-nodes-relationships` at `b0434ab70` with these tests on top, through the same stubbed gate. Gate run `20261211T163247Z-47901-e67f`, log in the main checkout's `tmp/explorer-4/r2-tests.log`, with no line from a stub.
+
+```
+list-properties             14 passed, 3 failed   PR17, PR8, PR9: withNoNode holds phone.ext
+list-core-nodes             13 passed, 0 failed   CN13 passes
+list-concept-relationships  20 passed, 0 failed   RL19 and RL20 pass
+tapestry-explorer-concept   24 passed, 0 failed   CG24 passes
+tapestry-explorer-concept-lib 24 passed, 0 failed CC15 passes
+
+Overall: 95 passed, 3 failed, 0 skipped across 5 suites
+```
+
+PR17 fails with: `PR17 expects place's withNoNode to read ["phone","address.zip","contact","contact.email"]. ... place: withNoNode holds phone.ext, though ext stands for it; place: withNoNode reads ["phone","phone.ext","address.zip","contact","contact.email"]` (the same from the owner). PR8 and PR9 compare place's `schemaFields` with the same hand answer, so they fail with it, for the same reason. `list-properties.js`'s `walkOf` links a node only to parents labelled `Property`. So ext has no path through phone, and `phone.ext` reads as a field with no node. ext's row and its parent phone already read right, and PR2's total holds. The other new tests guard calls the build already made, so they pass now.
+
+A probe in memory, outside the repository, ran a walk with no label on its end through the graph fake over this seed. It reached phone, with no `Property` label, and gave ext's parent as phone. So a fix can meet PR17.
