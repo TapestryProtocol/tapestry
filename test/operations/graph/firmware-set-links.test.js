@@ -15,10 +15,16 @@
  * the graph a first lifecycle seed-firmware run leaves over a copy of firmware/active, as seed-firmware.test.js's SF3
  * builds it. NOKEY and EMPTY are LINKS with no assistant key, and with the firmware folder pointed at an empty folder.
  *
- *   FL1  firmwareNodeAddresses answers letterFiles, the set links' files; addresses is as it was
- *   FL2  isFirmwareSetLink holds for the install's record on a set link's node; isFirmwareOwn for the three marks
+ * Story graph-operations-first-slice #110 (ADR 0110 Decision 3): what firmware made is read from the installed-firmware
+ * list, not the files nor a node's install record. LINKS holds that list (wholeMisfitsGraph names the 22 in it, and no
+ * look-alike), isFirmwareSetLink answers false for every input, letterFiles is empty, and a firmware folder that is
+ * empty, missing, broken or throws changes nothing. Each child loads the reader before its calls, as the operations
+ * route does.
+ *
+ *   FL1  firmwareNodeAddresses answers the addresses the installed-firmware list names; letterFiles is empty
+ *   FL2  isFirmwareSetLink is false even for the install's record; isFirmwareOwn holds for a listed node and a header
  *   FL3  isFirmwareSetLink is false for anything short of that, and never throws
- *   FL4  every set link's node a seed-firmware run leaves is marked by its own properties
+ *   FL4  every set link's node a seed-firmware run leaves is firmware's because its list names it
  *   FL5  graph list-misfits with no concept lists the 22 under firmware, counted there
  *   FL6  the same, a page of five at a time, to the same totals
  *   FL7  the look-alikes stay in the top-level list (guard)
@@ -26,7 +32,7 @@
  *   FL9  graph describe-node of one of the 22 answers firmware true and origin firmware, the rest as alike's
  *   FL10 the stand-in addresses stay out of the address list (guard)
  *   FL11 no new read: the walk's reads, WG1's two columns, DN0 as it was, an old cursor taken
- *   FL12 with no assistant key, or no firmware to read, the 22 are the top-level list's (guard)
+ *   FL12 with no assistant key the 22 are the top-level list's; with no firmware folder to read, they stay firmware's
  *   FL13 isFirmwareNode answers as the address list does, for every address (guard)
  *   FL14 the words the declarations give agents
  *   FL15 the story's merge changed nothing under the paths it keeps
@@ -82,6 +88,9 @@ const settle = async (f) => { try { return { value: await f() }; } catch (e) { r
     const fake = G.fakeGraph(FILE);
     const reads = [];
     Object.assign(require(ROOT + '/src/operations/graph.js'), fake, { read: (cypher, params) => { reads.push(String(cypher)); return fake.read(cypher, params); } });
+    // The operations route loads the installed-firmware reader before a call (story 110); a direct call loads it here,
+    // through the fake itself, so its reads aren't counted.
+    await require(ROOT + '/src/lib/installedFirmware').ensure((c, p) => fake.read(c, p)).catch(() => {});
     const R = require(ROOT + '/src/operations/reads.js');
     await (async () => {
     ${body}
@@ -209,8 +218,8 @@ let K = null;
 function kRun() {
   if (K) return K;
   K = (async () => {
-    const { file } = await linksRun();
-    return childRun(await copyOf('fsl-k-', file), `
+    const { file, L } = await linksRun();
+    const out = childRun(await copyOf('fsl-k-', file), `
     const K = require(ROOT + '/src/operations/catalog/graph/_concepts.js');
     const FW = require(ROOT + '/src/api/normalize/firmware.js');
     const target = require(ROOT + '/src/firmware/target.js').buildTarget({ dir: FW.firmwareDir(), ta: TA });
@@ -243,7 +252,9 @@ function kRun() {
       ownRandom: own({ address: random, ...text }),
       ownHeader: own({ address: '39998:' + TA + ':set' }),
       ownListed: own({ address: listed }),
+      ownLink: own({ address: ${JSON.stringify(L.links[0].address)}, author: TA }),
     };
+    out.linksListed = ${JSON.stringify(L.links.map((l) => l.address))}.filter((a) => got.addresses.has(a)).length;
     const with_ = (over) => ({ ...text, ...over });
     const cases = {
       noInstalled: with_({ installed: undefined }),
@@ -282,6 +293,8 @@ function kRun() {
     const all = [...new Set([...st.nodes.map((n) => n.props.uuid).filter((u) => typeof u === 'string'), ...target.nodes.map((n) => n.address)])];
     out.fl13 = { checked: all.length, differ: all.filter((a) => K.isFirmwareNode(a) !== got.addresses.has(a)), arity: K.isFirmwareNode.length };
     `);
+    out.listedSize = new Set(WM.listed(S.readState(file))).size;
+    return out;
   })();
   return K;
 }
@@ -346,6 +359,7 @@ const brokenRun = () => {
   if (!BROKEN_DIR) BROKEN_DIR = F.copyFirmware({ 'concepts/dog/elements/rover.json': '{ not json' }, { label: 'fsl-broken-fw-' });
   return folderRun('broken', pointAt(JSON.stringify(BROKEN_DIR)));
 };
+const FOLDER_RUNS = { empty: emptyRun, missing: missingRun, broken: brokenRun, throws: throwsRun };
 
 /** INSTALLED: a first lifecycle seed-firmware run over a copy of firmware/active, and the mark read from its nodes. */
 let INSTALLED = null;
@@ -363,7 +377,12 @@ function installedRun() {
     const LETTER = ['nodeFrom', 'nodeTo', 'relationshipType'];
     const rows = links.map((n) => ({ key: n.props.tapestryKey, address: n.props.uuid, author: n.props.pubkey, cameFrom: n.props.cameFrom, installed: n.props.installed, relationshipLetter: !n.labels.includes('Set') && LETTER.every((t) => F.tagsOf(s, n).some((x) => x[0] === t)) }));
     const dir = tmp('fsl-installed-mark-');
+    const stateFile = path.join(dir, 'graph.json');
+    G.writeState(stateFile, s);
     const child = spawnSync(process.execPath, ['-e', `
+    (async () => {
+      const fake = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js'))}).fakeGraph(${JSON.stringify(stateFile)});
+      await require(${JSON.stringify(path.join(ROOT, 'src/lib/installedFirmware.js'))}).ensure((c, p) => fake.read(c, p));
       const K = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'))});
       const rows = ${JSON.stringify(rows)};
       const got = K.firmwareNodeAddresses();
@@ -371,7 +390,8 @@ function installedRun() {
       const FW = require(${JSON.stringify(path.join(ROOT, 'src/api/normalize/firmware.js'))});
       const target = require(${JSON.stringify(path.join(ROOT, 'src/firmware/target.js'))}).buildTarget({ dir: FW.firmwareDir(), ta: ${JSON.stringify(TA)} });
       const noJson = target.nodes.filter((n) => n.json === null || n.json === undefined).length;
-      process.stdout.write('RESULT:' + JSON.stringify({ marked, listed: rows.filter((r) => got.addresses.has(r.address)).length, problems: got.problems, has: typeof K.isFirmwareSetLink, noJson, letters: target.nodes.filter((n) => n.letter).length }));
+      process.stdout.write('RESULT:' + JSON.stringify({ marked, listed: rows.filter((r) => got.addresses.has(r.address)).length, firmwareNode: rows.filter((r) => K.isFirmwareNode(r.address)).length, problems: got.problems, has: typeof K.isFirmwareSetLink, noJson, letters: target.nodes.filter((n) => n.letter).length }));
+    })().catch((e) => { process.stderr.write(String(e && e.stack || e)); });
     `], { cwd: ROOT, encoding: 'utf8', env: F.envFor(dir, { firmwareDir: fa }), maxBuffer: 64 * 1024 * 1024 });
     const line = (child.stdout || '').split('RESULT:')[1];
     assert(line, `the mark's child answered nothing: ${(child.stderr || '').slice(-600)}`);
@@ -392,20 +412,21 @@ function described(x, id) {
 }
 
 // ── AC1, AC8 ──
-test('FL1 [AC1, AC8; Decision 3]: firmwareNodeAddresses answers letterFiles, the file of each of the target\'s set links, each a set file; addresses holds no stand-in and is the target less its set links', async () => {
+test('FL1 [AC1, AC8; Decision 3; story 110]: firmwareNodeAddresses answers the addresses the installed-firmware list names, the 22 set links\' nodes among them and no stand-in; letterFiles is empty', async () => {
   const out = await kRun();
   assert(!out.problems.length, `setup: firmware's nodes can be told apart in the run's environment; got ${show(out.problems)}`);
-  assert(Array.isArray(out.letterFiles), `letterFiles is a Set; got ${show(out.letterFiles)}`);
-  assert(out.targetLetterFiles.length > 0 && show(out.letterFiles) === show(out.targetLetterFiles), `letterFiles is the target's ${out.targetLetterFiles.length} set links' files; got ${out.letterFiles.length}, ${show(out.letterFiles.slice(0, 3))}`);
-  assert(out.letterFiles.every((f) => SET_FILE.test(f)), `each is concepts/<dir>/sets/<file>.json; got ${show(out.letterFiles.filter((f) => !SET_FILE.test(f)))}`);
+  assert(Array.isArray(out.letterFiles) && out.letterFiles.length === 0, `letterFiles is an empty Set: the list, not the files, says what firmware made; got ${show(out.letterFiles)}`);
+  assert(out.targetLetterFiles.length > 0 && out.targetLetterFiles.every((f) => SET_FILE.test(f)), `(the target's set links each come from a set file; got ${show(out.targetLetterFiles.filter((f) => !SET_FILE.test(f)))})`);
   assert(out.standInsListed.length === 0, `addresses holds none of the stand-ins; got ${show(out.standInsListed)}`);
-  assert(out.addressesSize === out.targetSize - out.standIns.length, `addresses is the target's ${out.targetSize} less its ${out.standIns.length} set links; got ${out.addressesSize}`);
+  assert(out.addressesSize === out.listedSize, `addresses is the ${out.listedSize} the list names; got ${out.addressesSize}`);
+  assert(out.linksListed === out.standIns.length, `the ${out.standIns.length} set links' nodes are among them; got ${out.linksListed}`);
 });
 
-test('FL2 [AC1; Decision 3]: isFirmwareSetLink holds for a relationship letter by the assistant, a record with a text digest and an object parts, and a cameFrom of kind file naming a set link\'s file, as text and as objects; isFirmwareOwn holds for that node at a random address, for a firmware concept\'s header and for a listed address, neither with a record', async () => {
+test('FL2 [AC1; Decision 3; story 110]: isFirmwareSetLink is false even for a relationship letter by the assistant with the install\'s whole record, as text and as objects; isFirmwareOwn holds for a firmware concept\'s header, a listed address and a set link\'s node the list names, and not for that record at an address the list doesn\'t name', async () => {
   const out = await kRun();
   assert(out.has.setLink === 'function' && out.has.own === 'function', `_concepts.js exports isFirmwareSetLink and isFirmwareOwn; got ${show(out.has)}`);
-  for (const [id, r] of Object.entries(out.fl2)) assert(r.value === true, `${id}: true; got ${show(r)}`);
+  const want = { text: false, objects: false, ownRandom: false, ownHeader: true, ownListed: true, ownLink: true };
+  for (const [id, r] of Object.entries(out.fl2)) assert(!r.threw && r.value === want[id], `${id}: ${want[id]}; got ${show(r)}`);
 });
 
 test('FL3 [AC1; Decision 3; review 95, findings 1, 6 and 7]: isFirmwareSetLink is false for anything short of a relationship letter, the record, the file and the author, or for a record longer than MAX_RECORD, and neither it nor isFirmwareOwn throws', async () => {
@@ -417,14 +438,14 @@ test('FL3 [AC1; Decision 3; review 95, findings 1, 6 and 7]: isFirmwareSetLink i
 });
 
 // ── AC1 ──
-test('FL4 [AC1]: every node a first lifecycle seed-firmware run leaves with a relationshipType tag, one for each set, is a relationship letter and is marked by its own author, cameFrom and installed; none is at a listed address', async () => {
+test('FL4 [AC1; story 110]: every node a first lifecycle seed-firmware run leaves with a relationshipType tag, one for each set, is a relationship letter, and is firmware\'s because the installed-firmware list names its address; isFirmwareSetLink marks none', async () => {
   const r = await installedRun();
   assert(r.sets > 0 && r.rows.length === r.sets && r.letters === r.sets, `setup: one such node for each of the firmware's ${r.sets} sets, as the target has; got ${r.rows.length} and ${r.letters}`);
   assert(r.rows.every((x) => x.relationshipLetter === true), 'each is a relationship letter: not a Set, with the three tags');
   assert(!r.problems.length, `setup: firmware's nodes can be told apart; got ${show(r.problems)}`);
   assert(r.has === 'function', `_concepts.js exports isFirmwareSetLink; got ${show(r.has)}`);
-  assert(r.marked.every((m) => m === true), `each is marked; got ${show(r.marked)}`);
-  assert(r.listed === 0, `none of their addresses is listed; got ${r.listed}`);
+  assert(r.marked.every((m) => m === false), `isFirmwareSetLink marks none; got ${show(r.marked)}`);
+  assert(r.listed === r.rows.length && r.firmwareNode === r.rows.length, `the list names each, and isFirmwareNode holds for each; got ${r.listed} listed and ${r.firmwareNode} firmware's of ${r.rows.length}`);
 });
 
 // ── AC2 ──
@@ -487,7 +508,7 @@ test('FL8 [AC4] (guard): graph describe-node of each look-alike answers node.fir
 });
 
 // ── AC3 ──
-test('FL9 [AC3; Decision 4]: graph describe-node of one of the 22 answers node.firmware true and origin firmware, with the record it was given; the rest is alike\'s, but the node\'s key, address and tag nodes\' keys', async () => {
+test('FL9 [AC3; Decision 4; story 110]: graph describe-node of one of the 22 answers node.firmware true and origin firmware, with the record it was given, its owner\'s sections kept beside; the rest is alike\'s, but the node\'s key, address and tag nodes\' keys', async () => {
   const { L } = await linksRun();
   const { out, keys } = await mainRun();
   const d = described(out.describe.first, 'the first of the 22');
@@ -505,8 +526,11 @@ test('FL9 [AC3; Decision 4]: graph describe-node of one of the 22 answers node.f
     tagKeys.forEach((k, i) => { t = t.split(k).join(`<tag ${i}>`); });
     const o = JSON.parse(t);
     delete o.node.firmware; delete o.provenance.origin; delete o.provenance.cameFrom; delete o.provenance.installed;
+    // Story 110: the node is firmware's by its address now, so where the owner's sections are kept follows that too.
+    if (o.fields) { delete o.fields.keptIn; delete o.fields.letter; }
     return show(o);
   };
+  assert(d.fields && d.fields.keptIn === 'beside' && alike.fields.keptIn === 'json-tag', `the owner's sections are kept beside firmware's letter, and in alike's own json tag; got ${show([d.fields && d.fields.keptIn, alike.fields && alike.fields.keptIn])}`);
   const [x, y] = [rest(d, n), rest(alike, a)];
   let i = 0;
   while (i < x.length && x[i] === y[i]) i++;
@@ -538,7 +562,7 @@ test('FL11 [AC6; Decision 5]: the records cost the walk no read: the call over L
 });
 
 // ── AC7 ──
-test('FL12 [AC7; review 95, findings 4 and 5] (guard): with no assistant key, firmware.problem says so, the 22 are in the top-level list and nothing is under firmware; with the firmware folder empty, missing, holding a file that isn\'t JSON, or a target that throws, firmware.problem says why, letterFiles is empty and the 22 are in the top-level list; graph describe-node of one answers firmware false in each, and of a firmware concept\'s header firmware true', async () => {
+test('FL12 [AC7; review 95, findings 4 and 5; story 110] (guard): with no assistant key, firmware.problem says so, the 22 are in the top-level list and nothing is under firmware; with the firmware folder empty, missing, holding a file that isn\'t JSON, or a target that throws, nothing changes, since no file is read: firmware.problem is null, letterFiles is empty, the 22 are under firmware, and graph describe-node of one and of a firmware concept\'s header answer firmware true', async () => {
   const { L } = await linksRun();
   const nokey = await nokeyRun();
   assert(nokey.ta === null, `setup: no assistant key; got ${show(nokey.ta)}`);
@@ -546,15 +570,15 @@ test('FL12 [AC7; review 95, findings 4 and 5] (guard): with no assistant key, fi
   assert(n.firmware.problem === 'this instance has no assistant key' && n.firmware.elements.length === 0, `firmware.problem says so and nothing is under firmware; got ${show([n.firmware.problem, n.firmware.elements.length])}`);
   assert(L.links.every((l) => byKey(n.elements, l.key)), 'the 22 are in the top-level list');
   assert(described(nokey.describe, 'NOKEY\'s link').node.firmware === false, 'describe-node: firmware false');
-  for (const [what, go, why] of [['empty', emptyRun], ['missing', missingRun], ['broken', brokenRun, /rover\.json isn't JSON/], ['throws', throwsRun, /the target could not be built/]]) {
-    const out = await go();
+  for (const what of Object.keys(FOLDER_RUNS)) {
+    const out = await FOLDER_RUNS[what]();
     const e = whole(out.answer, what);
-    assert(typeof e.firmware.problem === 'string' && e.firmware.problem.length > 0 && (!why || why.test(e.firmware.problem)), `${what}: firmware.problem says why; got ${show(e.firmware.problem)}`);
+    assert(e.firmware.problem === null, `${what}: firmware.problem is null, since no file is read; got ${show(e.firmware.problem)}`);
     assert(out.letterFiles === 0, `${what}: letterFiles is empty; got ${show(out.letterFiles)}`);
-    assert(L.links.every((l) => byKey(e.elements, l.key) && !byKey(e.firmware.elements, l.key)), `${what}: the 22 are in the top-level list`);
-    assert(described(out.describe, `${what}'s link`).node.firmware === false, `${what}: describe-node of a link's node, firmware false`);
+    assert(L.links.every((l) => byKey(e.firmware.elements, l.key) && !byKey(e.elements, l.key)), `${what}: the 22 are under firmware`);
+    assert(described(out.describe, `${what}'s link`).node.firmware === true, `${what}: describe-node of a link's node, firmware true`);
     const h = described(out.header, `${what}'s firmware header`);
-    assert(h.node.firmware === true && h.provenance.origin === 'firmware', `${what}: describe-node of set's header, a firmware concept's, firmware true by isFirmware; got ${show([h.node.firmware, h.provenance.origin])}`);
+    assert(h.node.firmware === true && h.provenance.origin === 'firmware', `${what}: describe-node of set's header, a firmware concept's, firmware true; got ${show([h.node.firmware, h.provenance.origin])}`);
   }
 });
 
@@ -566,7 +590,7 @@ test('FL13 [AC8] (guard): for every address of the graph and of the target, isFi
 });
 
 // ── AC9 ──
-test('FL14 [AC9; Decision 6]: graph list-misfits\' words say the nodes for firmware\'s set links are firmware\'s when they carry its install record, and no longer that they are in elements; graph describe-node\'s firmware and origin name the record; neither, nor the catalog\'s rows, holds a task id', () => {
+test('FL14 [AC9; Decision 6; story 110]: graph list-misfits\' words say the nodes for firmware\'s set links are firmware\'s when the installed-firmware list names them, and no longer that they are in elements; graph describe-node\'s firmware and origin name the list; neither, nor the catalog\'s rows, holds a task id', () => {
   delete require.cache[require.resolve(LM)];
   delete require.cache[require.resolve(DN)];
   const lm = require(LM);
@@ -575,11 +599,11 @@ test('FL14 [AC9; Decision 6]: graph list-misfits\' words say the nodes for firmw
   const fw = lm.result.schema.properties.firmware.description;
   for (const [what, words] of [['the paragraph', paragraph], ['firmware', fw]]) {
     assert(!/among them yet/.test(words) && !/are in elements/.test(words) && !/come in `elements`/.test(words), `${what} no longer says the links' nodes are in elements; got ${show(words)}`);
-    assert(/links between its sets/.test(words) && /install record/.test(words), `${what} says the nodes for the links between its sets are firmware's when they carry its install record; got ${show(words)}`);
+    assert(/links between its sets/.test(words) && /installed-firmware list names/.test(words) && !/install record/.test(words), `${what} says the nodes for the links between its sets are firmware's when the installed-firmware list names them; got ${show(words)}`);
   }
   const P = dn.result.schema.properties;
-  assert(/a node firmware installed for a link between its sets, known by its install record/.test(P.node.properties.firmware.description), `node.firmware names the install record beside the address; got ${show(P.node.properties.firmware.description)}`);
-  assert(/firmware \(one of firmware's own nodes, by its address, or for the node of a link between firmware's sets by its install record\)/.test(P.provenance.properties.origin.description), `provenance.origin's firmware clause names the install record; got ${show(P.provenance.properties.origin.description)}`);
+  assert(/the installed-firmware list names/.test(P.node.properties.firmware.description) && /a node firmware installed for a link between its sets/.test(P.node.properties.firmware.description) && !/install record/.test(P.node.properties.firmware.description), `node.firmware names the list; got ${show(P.node.properties.firmware.description)}`);
+  assert(/firmware \(one of firmware's own nodes, which the installed-firmware list names by its address\)/.test(P.provenance.properties.origin.description), `provenance.origin's firmware clause names the list; got ${show(P.provenance.properties.origin.description)}`);
   const rows = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').filter((l) => l.startsWith('| `list-misfits` |') || l.startsWith('| `describe-node` |'));
   const published = [show(lm), show(dn), ...rows].join(' ');
   for (const re of TASK_ID) assert(!re.test(published), `nothing published holds a task id (${re})`);
@@ -595,7 +619,10 @@ test('FL15 [AC11]: story 95\'s merge changed nothing under src/operations/rules/
   const diff = spawnSync('git', ['diff', '--name-only', `${MERGED_AS}^1`, MERGED_AS], { cwd: ROOT, encoding: 'utf8' });
   if (diff.status !== 0) return 'skip';
   const kept = /^(src\/operations\/rules\/|src\/operations\/brain-rules\/|src\/firmware\/|firmware\/|docs\/GRAPH_RULES\.md$|src\/operations\/catalog\/lifecycle\/_seed\.js$)/;
-  const touched = diff.stdout.split('\n').filter((f) => kept.test(f));
+  // Story graph-operations-first-slice #110 changes one line of this rule's message, by the owner's ruling; its own
+  // suite (firmware-from-list.test.js, WT1) guards that only that line changes.
+  const ruled = 'src/operations/rules/word-types-hold-concept-keys.js';
+  const touched = diff.stdout.split('\n').filter((f) => kept.test(f) && f !== ruled);
   assert(touched.length === 0, `nothing changes there; got ${show(touched)}`);
   return undefined;
 });

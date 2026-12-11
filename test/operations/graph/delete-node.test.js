@@ -42,7 +42,7 @@
  *   DN23 a person node is refused person-node, naming the person's key
  *   DN24 a placeholder is refused placeholder-node, naming what it stands for
  *   DN25 a node another operation looks after is refused made-elsewhere, naming the operation that deletes it
- *   DN26 firmware's own element is refused firmware-node, naming its file
+ *   DN26 firmware's own element is refused firmware-node, naming the installed-firmware list (story 110)
  *   DN27 a node no concept's class thread reaches is refused not-an-element, naming raw delete-node
  *   DN28 a node other nodes are elements through is refused holds-elements, naming how many and the first five
  *   DN29 more than 10,000 relationships is too-many-relationships, by the node's own or with its tags'; 10,000 goes
@@ -65,6 +65,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const D = require('../../helpers/deleteNodeGraph');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
+const LIST = `39999:${S.TA}:installed-firmware`;
 const { readerOver, exec, fakeGraph } = require('../../helpers/graphFake');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
@@ -100,12 +102,18 @@ const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  // No firmware folder (story graph-operations-first-slice #110): what firmware made is the seed's list.
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : S.childEnv(dir, { firmwareFolder: 'empty' }) });
   return { r, a: S.answered(r) };
 }
-/** A fresh seed in a directory of its own; { file, dir, k, seed }. `mutate(state, keys)` changes it first. */
+/**
+ * A fresh seed in a directory of its own; { file, dir, k, seed }. `mutate(state, keys)` changes it first. It holds its
+ * installed-firmware list (story graph-operations-first-slice #110), naming the kernel's headers, dog's header and the
+ * firmware rover, which the cases treat as firmware's.
+ */
 async function fresh(seeder = D.seedDeleteNode, mutate = null) {
   const seed = await seeder();
+  addSeedList(seed.state, { nodes: [`39998:${S.TA}:dog`, ...(seed.uuids && seed.uuids.firmwareRover ? [seed.uuids.firmwareRover] : [])] });
   if (mutate) mutate(seed.state, seed.keys);
   const file = seed.file(tmp('delete-node-'));
   return { file, dir: path.dirname(file), k: seed.keys, seed };
@@ -720,9 +728,10 @@ test('DN25: a node another operation looks after is refused made-elsewhere, nami
   assert(/set-schema/.test(err(await refused('me-schema', 409, 'made-elsewhere'))), 'and a schema\'s names graph set-schema too, which replaces one');
 });
 
-test('DN26: firmware\'s own element is refused firmware-node, naming its file', async () => {
+test('DN26: firmware\'s own element is refused firmware-node, naming the installed-firmware list', async () => {
+  // Story graph-operations-first-slice #110: what firmware made is read from the list, not from its element file.
   const body = await refused('fw-rover', 409, 'firmware-node');
-  assert(/concepts\/dog\/elements\/rover\.json/.test(err(body)) && /seed-firmware|A10\.37/.test(err(body)), `names the file and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
+  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|A10\.37/.test(err(body)), `names the list and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
 });
 
 test('DN27: a node no concept\'s class thread reaches is refused not-an-element, naming raw delete-node', async () => {

@@ -12,7 +12,7 @@
  *   install  what the stand-in handleFirmwareInstall does: 'return' (the default) gives a marker, 'throw' throws a
  *            marked error, 'reject' returns a promise that rejects with one
  * stdout: one line `@@RESULT@@<json>` with { registered, isRouteExport, results }, where each result is
- *   { status, json, writes, returnedMarker, returnedWhatItGave, installCalls, sameArgs, bridgeCalls, appHandleCalls,
+ *   { status, json, writes, returnedMarker, returnedWhatItGave, installCalls, sameArgs, sameReq, bridgeCalls, appHandleCalls,
  *     threw, threwWhatItGave, rejected, consoleCalls }. The route's return value is taken as it comes, not awaited; a
  *   promise it returns is awaited apart. consoleCalls counts calls of console's log, warn, error and info in the call.
  *
@@ -65,6 +65,8 @@ async function main() {
       return p;
     }
     record.gave = MARKER;
+    // It answers through the response it is given, as the real install does (story graph-operations-first-slice #110).
+    if (args[1] && typeof args[1].json === 'function') args[1].json({ success: true, created: 0 });
     return MARKER;
   };
   stubModule(require.resolve(path.join(ROOT, 'src/firmware/install')), {
@@ -165,6 +167,7 @@ async function main() {
       returnedWhatItGave: gave !== undefined && returned === gave,
       installCalls: calls.length,
       sameArgs: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req && calls[0][1] === res,
+      sameReq: calls.length === 1 && calls[0].length === 2 && calls[0][0] === req,
       bridgeCalls: record.bridge.length,
       appHandleCalls,
       threw: threwErr ? String(threwErr.message) : null,

@@ -1,5 +1,6 @@
 const { getConfigFromFile, isAdminPubkey } = require('../../utils/config');
 const CustomerManager = require('../../utils/customerManager');
+const { answerFailure } = require('../../lib/answer-failure');
 
 /**
  * Open sign-up: a signed-in guest makes themselves a customer of this instance, with their own
@@ -126,12 +127,9 @@ function createSignUpHandler(deps) {
                 relayPubkey: keys.pubkey,
             });
         } catch (error) {
-            console.error('Error in signUpNewCustomer:', error);
-            return res.status(500).json({
-                success: false,
-                code: 'sign-up-failed',
-                message: MESSAGES.failed,
-                error: String((error && error.message) || error),
+            return answerFailure(res, error, {
+                label: 'sign up',
+                body: (reason) => ({ success: false, code: 'sign-up-failed', message: MESSAGES.failed, error: reason }),
             });
         }
     };

@@ -1,12 +1,20 @@
 'use strict';
 /**
- * What graph create-concept, graph update-concept and the rule concept-slug-unique share (story
- * graph-operations-first-slice #16, ADR graph-operations-first-slice/0016 Decisions 3–6, 8, 9 and 11).
+ * What graph create-concept and graph update-concept share (story graph-operations-first-slice #16, ADR
+ * graph-operations-first-slice/0016 Decisions 3–6, 8, 9 and 11). The rule concept-slug-unique still reads ownConcepts,
+ * though no operation runs it since story graph-operations-first-slice #103 (ADR graph-operations-first-slice/0103
+ * Decision 1).
  *
  *   conceptNodes({ names, d, ta, description })   the eight nodes today's create-concept would sign for these names,
  *                                                 as { role → { uuid, kind, labels, name, tags } }, with their wiring
  *                                                 and memberships (Decision 3)
- *   ownConcepts(read)                             this instance's own concepts, each with its slug and key (Decision 4)
+ *   ownConcepts(read)                             this instance's own concepts, each with its slug, the slug it was made
+ *                                                 with (madeSlug) and key (Decision 4)
+ *   standingAt(own, name, ta, slug)               the own concept a create of `name` repeats, or null (ADR 0103
+ *                                                 Decision 3)
+ *   derivedOf(json, singular, slugTagValue)       a header's slug, made slug and key, from its JSON or its name
+ *   keyHolder(own, key, { except, ending })       the own concept that holds a key, with key-in-use's message, or null
+ *                                                 (ADR 0103 Decisions 2 and 6)
  *   describeConcept(read, headerKey)              a concept, as the operations answer it (Decision 11), or null
  *   conceptFacts(read, headerKey)                 a concept's nodes, with their properties and tags, for an update
  *   nearMatches(read, asked)                      the concepts close to one asked for, capped (Decision 8; by word,
@@ -87,30 +95,21 @@ function firmwareUuid(slug) {
   return require('../../../lib/installedFirmware').conceptAddress(slug);
 }
 /**
- * A concept's address on this instance when the active firmware's manifest names its slug, or null: the files' answer,
- * kept for what firmware made until an instance with no installed list is settled (ADR 0093 Decision 3). Not exported.
+ * Is this header a firmware concept? The installed-firmware reader says, from its list (story
+ * graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 2): a header the list names; with
+ * firmware and no list, or before the first load, any header under the assistant; with no firmware, a kernel concept's.
  */
-function manifestUuid(slug) {
-  return require('../../../api/normalize/firmware').conceptUuid(slug) || null;
-}
-/** Is this header a firmware concept: its address the assistant's for a slug of the active firmware's manifest? */
 function isFirmware(uuid) {
-  if (typeof uuid !== 'string') return false;
-  const d = uuid.split(':').slice(2).join(':');
-  return !!d && manifestUuid(d) === uuid;
+  return require('../../../lib/installedFirmware').isFirmwareConcept(uuid);
 }
 
 // ── firmware's own nodes (story graph-operations-first-slice #54, ADR graph-operations-first-slice/0054 Decision 5;
-//  #95, ADR graph-operations-first-slice/0095 Decisions 1 and 3) ──
-//   firmwareNodeAddresses()                          the addresses of the nodes the install target lists, and the files of
-//                                                    its set links
-//   isFirmwareNode(address)                          an address of that list
-//   isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter })  a node for one of firmware's set links, by
-//                                                    its shape and the install's record
-//   isFirmwareOwn({ address, author, cameFrom, installed, relationshipLetter })  firmware's own node, by any of the
-//                                                    three marks
+//  #95, ADR graph-operations-first-slice/0095 Decisions 1 and 3; #110, ADR graph-operations-first-slice/0110 Decision 2) ──
+//   firmwareNodeAddresses()                          the addresses of the nodes the installed-firmware list names
+//   isFirmwareNode(address)                          a node firmware made, as the reader says
+//   isFirmwareSetLink(node)                          false: the list names a set link's node, so its shape marks nothing
+//   isFirmwareOwn({ address })                       firmware's own node: a firmware concept's header, or a node it made
 //   LETTER_TAGS, MAX_RECORD                          the tags that make a relationship letter; the longest record taken
-const firmwareNodesCache = new Map();
 /** The tags the install target gives a set's relationship letter (src/firmware/target.js, 1c½), beside d, name and z. */
 const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
 /**
@@ -119,75 +118,30 @@ const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
  */
 const MAX_RECORD = 10000;
 /**
- * The address of every node today's install leaves for the active firmware, under this instance's assistant: its
- * headers, core nodes, elements and sets, as lifecycle seed-firmware's target lists them (src/firmware/target.js), a set's
- * relationship letter aside, whose address there is a stand-in; and letterFiles, the file of each of those letters, the
- * set files whose links the install gives a random address. → { addresses: Set, letterFiles: Set, problems: [string] }.
- * Worked out once per process for each assistant, as _elements.js's firmwareElements is. With no assistant key, or a
- * firmware folder that can't be installed, both sets are empty and problems say why, so no node is taken for the
- * instance's own that may be firmware's; that answer isn't kept, so a folder mended since is read on the next call.
+ * The address of every node the installed-firmware list names → { addresses: Set, letterFiles: Set, problems: [string] }.
+ * letterFiles is always empty now: a set link's node is named by its address like any other. With no assistant key, or
+ * while firmware's own can't be told apart (no list, or nothing read yet), addresses is empty and problems says why, so
+ * a caller that must not take firmware's for the instance's own stops there.
  */
 function firmwareNodeAddresses() {
-  const ta = assistant();
-  if (!ta) return { addresses: new Set(), letterFiles: new Set(), problems: ['this instance has no assistant key'] };
-  if (firmwareNodesCache.has(ta)) return firmwareNodesCache.get(ta);
-  let out;
-  try {
-    const { buildTarget } = require('../../../firmware/target');
-    const firmware = require('../../../api/normalize/firmware');
-    const target = buildTarget({ dir: firmware.firmwareDir(), ta });
-    const problems = (target.problems || []).map((p) => (typeof p === 'string' ? p : JSON.stringify(p)));
-    const nodes = (target.nodes || []).filter(Boolean);
-    out = problems.length
-      ? { addresses: new Set(), letterFiles: new Set(), problems }
-      : {
-        addresses: new Set(nodes.filter((n) => !n.letter && typeof n.address === 'string' && n.address).map((n) => n.address)),
-        letterFiles: new Set(nodes.filter((n) => n.letter && typeof n.file === 'string').map((n) => n.file)),
-        problems: [],
-      };
-  } catch (e) {
-    out = { addresses: new Set(), letterFiles: new Set(), problems: [`firmware's definition can't be read: ${String((e && e.message) || e).split('\n')[0]}`] };
-  }
-  if (!out.problems.length) firmwareNodesCache.set(ta, out);
-  return out;
+  const R = require('../../../lib/installedFirmware');
+  if (!assistant()) return { addresses: new Set(), letterFiles: new Set(), problems: ['this instance has no assistant key'] };
+  const u = R.unlisted();
+  if (u) return { addresses: new Set(), letterFiles: new Set(), problems: [u.message] };
+  return { addresses: R.firmwareState() === 'listed' ? R.installed().nodes : new Set(), letterFiles: new Set(), problems: [] };
 }
-/** Is this address one of firmware's own nodes' (firmwareNodeAddresses)? */
+/** Is this address a node firmware made? The reader's isFirmwareNode. */
 function isFirmwareNode(address) {
-  return typeof address === 'string' && !!address && firmwareNodeAddresses().addresses.has(address);
+  return require('../../../lib/installedFirmware').isFirmwareNode(address);
 }
-/**
- * A record property, as the node's text or as an object, → the object, or null when it isn't JSON of an object or is
- * longer than MAX_RECORD characters.
- */
-function recordPart(v) {
-  if (isObject(v)) return JSON.stringify(v).length > MAX_RECORD ? null : v;
-  if (typeof v !== 'string' || !v || v.length > MAX_RECORD) return null;
-  try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
+/** Kept for its callers: the list names the node firmware installed for a set link, so isFirmwareNode marks it. */
+function isFirmwareSetLink() {
+  return false;
 }
-/**
- * Is this the node firmware installed for one of its set links (ADR 0095 Decision 1)? It is a relationship letter, as
- * the install target builds one (relationshipLetter: not labelled Set, and holding each of LETTER_TAGS); its author is
- * the instance's assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads
- * one; and its cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). So a set
- * whose file is still the firmware's and whose address isn't, or any other node holding a set file's record, isn't one.
- * cameFrom and installed are the node's properties, as text or as objects, each at most MAX_RECORD characters. Never
- * throws: anything else answers false.
- */
-function isFirmwareSetLink(node) {
-  const { author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
-  if (relationshipLetter !== true) return false;
-  const ta = assistant();
-  if (!ta || author !== ta) return false;
-  const record = recordPart(installed);
-  if (!record || typeof record.digest !== 'string' || !isObject(record.parts)) return false;
-  const from = recordPart(cameFrom);
-  if (!from || from.kind !== 'file' || typeof from.address !== 'string') return false;
-  return firmwareNodeAddresses().letterFiles.has(from.address);
-}
-/** Is this node firmware's own: a firmware concept's header, an address the target lists, or a set link's node? */
+/** Is this node firmware's own: a firmware concept's header, or a node the reader says firmware made? */
 function isFirmwareOwn(node) {
-  const { address, author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
-  return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter });
+  const { address } = isObject(node) ? node : {};
+  return isFirmware(address) || isFirmwareNode(address);
 }
 
 // ── the refusals ──
@@ -207,6 +161,15 @@ const NOT_OWN_CONCEPT = Object.freeze({ code: 'not-own-concept', status: 409, wh
 const FIRMWARE_CONCEPT = Object.freeze({ code: 'firmware-concept', status: 409, when: "A firmware concept, which a firmware reinstall rebuilds from its definition: lifecycle seed-firmware is how those change" });
 const NAME_KEYED = Object.freeze({ code: 'name-keyed', status: 409, when: "A new singular name for a concept the server finds by its name (the Dictionary's NAME_KEYED_CONCEPTS), or a new singular name that is one of those names; its plural may change" });
 const NOTHING_TO_CHANGE = Object.freeze({ code: 'nothing-to-change', status: 400, when: 'A call that names no field to change: name, plural, slug or description' });
+/** create-concept's own check (ADR graph-operations-first-slice/0103 Decision 2): a key stays with one own concept. */
+const KEY_IN_USE = Object.freeze({ code: 'key-in-use', status: 409, when: "A name whose key another of this instance's own concepts holds, when the call repeats none: a concept's key, what its elements' JSON is filed under, never changes; the refusal names the concept that holds it" });
+/**
+ * update-concept's, the same code and status (ADR graph-operations-first-slice/0103 Decision 6): a rename that would move
+ * a header's key onto one another own concept holds. Only a header whose JSON holds no oKeys has a key a rename moves.
+ */
+const RENAME_KEY_IN_USE = Object.freeze({ code: 'key-in-use', status: 409, when: "A new singular name for a concept whose JSON holds no key (oKeys), whose key is then its singular name's, when another of this instance's own concepts holds the key the new name gives; the refusal names the concept that holds it" });
+/** update-concept's (ADR graph-operations-first-slice/0103 Decision 6): a firmware concept's slug stays firmware's. */
+const FIRMWARE_SLUG = Object.freeze({ code: 'firmware-slug', status: 409, when: "A slug the active firmware names one of its concepts by, which a ref by that slug should name alone; the refusal names that concept's address. A concept that already holds such a slug keeps it" });
 
 /** The cleaned names and description of a write's inputs, or the refusal for the first that has a problem. */
 function cleanInputs(inputs, { create = false } = {}) {
@@ -226,26 +189,6 @@ function cleanInputs(inputs, { create = false } = {}) {
   }
   if (create && !out.plural) out.plural = `${out.name}s`;
   return out;
-}
-
-/**
- * Whether a name, plural or description given has a problem. A guard then checks nothing, so that the input's own
- * refusal, in apply, comes before anything reads the graph (Decision 2; review round 1).
- */
-function anyBadInput(inputs) {
-  for (const input of ['name', 'plural']) {
-    if (typeof inputs[input] === 'string' && CN.nameProblem(CN.cleanName(inputs[input]))) return true;
-  }
-  return typeof inputs.description === 'string' && CN.descriptionProblem(inputs.description.trim()) !== null;
-}
-
-/** The item a create's guard checks: its slug and key, as a repeat (Decision 5); none when an input has a problem. */
-function createItems(inputs) {
-  if (typeof inputs.name !== 'string' || anyBadInput(inputs)) return [];
-  const name = CN.cleanName(inputs.name);
-  const plural = typeof inputs.plural === 'string' ? CN.cleanName(inputs.plural) : `${name}s`;
-  const names = CN.deriveAllNames(name, plural);
-  return [{ slug: names.oSlugs.singular, key: names.oKeys.singular, repeat: true }];
 }
 
 // ── the eight nodes (Decision 3) ──
@@ -517,7 +460,29 @@ function readJson(raw) {
   try { const v = JSON.parse(text); return isObject(v) ? v : null; } catch { return null; }
 }
 
-/** One concept header's facts, from its rows of C2 or C8b: { key, uuid, name, author, hasLetter, names, slug, oKey, description, json }. */
+/**
+ * A header's slug, made slug and key from its JSON, its singular name and its slug tag's value: { slug, madeSlug, oKey }.
+ * slug is the tag's value, else oSlugs.singular, else the slug of the singular name; madeSlug is oSlugs.singular, else
+ * the slug of the singular name; oKey is oKeys.singular, else the key of the singular name. So for a header whose JSON
+ * holds no oSlugs and no oKeys, its made slug and key follow its singular name, and a rename moves them (ADR
+ * graph-operations-first-slice/0103 Decisions 3 and 6).
+ */
+function derivedOf(json, singular, slugTagValue) {
+  const ch = json && isObject(json.conceptHeader) ? json.conceptHeader : {};
+  const fromName = (f) => (singular ? f(singular) : null);
+  const madeSlug = (isObject(ch.oSlugs) && typeof ch.oSlugs.singular === 'string' && ch.oSlugs.singular) || fromName(CN.toSlugName);
+  return {
+    slug: slugTagValue || (isObject(ch.oSlugs) && ch.oSlugs.singular) || fromName(CN.toSlugName),
+    madeSlug,
+    oKey: (isObject(ch.oKeys) && typeof ch.oKeys.singular === 'string' && ch.oKeys.singular) || fromName(CN.toKeyName),
+  };
+}
+
+/**
+ * One concept header's facts, from its rows of C2 or C8b: { key, uuid, name, author, hasLetter, names, slug, madeSlug,
+ * oKey, description, json }. madeSlug is the slug it was made with, oSlugs.singular, which no write changes; for a
+ * header with no oSlugs, the slug of its singular name (ADR graph-operations-first-slice/0103 Decision 3; derivedOf).
+ */
 function headerOf(rows) {
   const r0 = rows[0];
   const tag = (type) => rows.find((r) => r.type === type) || null;
@@ -527,11 +492,10 @@ function headerOf(rows) {
   const singular = (namesTag && namesTag.value) || (isObject(ch.oNames) && ch.oNames.singular) || r0.name || '';
   const plural = (namesTag && namesTag.value1) || (isObject(ch.oNames) && ch.oNames.plural) || '';
   const slugTag = tag('slug');
-  const slug = (slugTag && slugTag.value) || (isObject(ch.oSlugs) && ch.oSlugs.singular) || (singular ? CN.toSlugName(singular) : null);
-  const oKey = (isObject(ch.oKeys) && typeof ch.oKeys.singular === 'string' && ch.oKeys.singular) || (singular ? CN.toKeyName(singular) : null);
+  const { slug, madeSlug, oKey } = derivedOf(json, singular, slugTag && slugTag.value);
   const descTag = tag('description');
   const description = (descTag && descTag.value) || (typeof ch.description === 'string' ? ch.description : null);
-  return { key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, author: r0.author || null, hasLetter: r0.hasLetter === true, names: { singular, plural }, slug, oKey, description, json };
+  return { key: r0.key || null, uuid: r0.uuid || null, name: r0.name || null, author: r0.author || null, hasLetter: r0.hasLetter === true, names: { singular, plural }, slug, madeSlug, oKey, description, json };
 }
 const groupBy = (rows) => {
   const m = new Map();
@@ -651,6 +615,42 @@ async function conceptFacts(read, headerKey) {
   return { roles: roles.nodes, header, nodes };
 }
 
+/**
+ * The own concept a create of `name` repeats (ADR graph-operations-first-slice/0103 Decision 3), from the list
+ * ownConcepts read: one whose header is at an address the name gives, 39998:<ta>:<d> for the name's d-tag, plain or
+ * with a nonce ~1 to ~MAX_NONCE, and whose madeSlug is `slug`, the slug the name gives. The plain address comes first,
+ * then the nonces in order. Its slug tag plays no part. → the concept's facts, or null
+ */
+function standingAt(own, name, ta, slug) {
+  if (!ta || typeof name !== 'string') return null;
+  const byUuid = new Map();
+  for (const c of own) if (typeof c.uuid === 'string' && c.madeSlug === slug && !byUuid.has(c.uuid)) byUuid.set(c.uuid, c);
+  if (!byUuid.size) return null;
+  for (let n = 0; n <= MAX_NONCE; n++) {
+    const c = byUuid.get(`39998:${ta}:${n === 0 ? dtag.headerDTag(name) : dtag.headerDTag(name, n)}`);
+    if (c) return c;
+  }
+  return null;
+}
+
+/** How key-in-use's message ends for create-concept (ADR graph-operations-first-slice/0103 Decision 2). */
+const NEW_CONCEPT_KEY = "and a concept's key never changes. Give the new concept another name.";
+/**
+ * The own concept that holds `key`, from the list ownConcepts read, the first by address when more than one does, with
+ * key-in-use's message (ADR graph-operations-first-slice/0103 Decision 2). `except`, a header's tapestryKey, is left
+ * out: update-concept's own concept. `ending` ends the message after "can't share a key, ": create-concept's by
+ * default. → { concept, message }, or null
+ */
+function keyHolder(own, key, { except = null, ending = NEW_CONCEPT_KEY } = {}) {
+  const holders = own.filter((c) => c.oKey === key && (except === null || c.key !== except)).sort((a, b) => String(a.uuid).localeCompare(String(b.uuid)));
+  if (!holders.length) return null;
+  const c = holders[0];
+  return {
+    concept: c,
+    message: `The key ${key}, which elements' JSON is filed under, belongs to ${c.names.singular || c.name || 'a concept'} (${c.uuid}), whose slug is ${c.slug}: two of this instance's concepts can't share a key, ${ending}`,
+  };
+}
+
 // ── near matches (Decision 8; the word match, ADR graph-operations-first-slice/0075) ──
 /** A name's words: _search.js's segments, lowercased, as graph search reads them (ADR 0075 Decision 3). */
 function wordsOf(text) {
@@ -682,8 +682,9 @@ function sharesWord(concept, asked) {
 }
 
 /**
- * C8: the concepts close to the one asked for, by any author, with the concept itself (`exclude`) left out: another
- * author's with the asked slug (same-slug), any with the asked singular and another slug (same-name), any whose
+ * C8: the concepts close to the one asked for, by any author, with the concept itself (`exclude`) left out: any other
+ * with the asked slug, the instance's own or another author's (same-slug, ADR 0103 Decision 7), any with the asked
+ * singular and another slug (same-name), any whose
  * singular is the asked plural, or whose plural is the asked singular (plural-swap), and any that shares a word with
  * the asked name (shares-word, ADR 0075). C8 reads the whole-name matches, as it always has; C8w offers the word
  * candidates, at most `wordCandidates` (1 to MAX_WORD_CANDIDATES), the instance's own first, then the shorter name, and
@@ -739,15 +740,17 @@ async function nearMatches(read, { singular, plural, slug, exclude = null, wordC
     const cs = String(h.names.singular || '').toLowerCase();
     const cp = String(h.names.plural || '').toLowerCase();
     let match = null;
-    if (!own && h.slug === slug) match = 'same-slug';
+    if (h.slug === slug) match = 'same-slug';
     else if (cs === S && h.slug !== slug) match = 'same-name';
     else if (cs === P || cp === S) match = 'plural-swap';
     else if (sharesWord({ singular: wordsOf(cs), plural: wordsOf(cp) }, asked)) match = 'shares-word';
     if (!match) continue;
     found.push({ concept: h.key, address: h.uuid, names: { singular: h.names.singular, plural: h.names.plural }, slug: h.slug, author: h.author, own, firmware: isFirmware(h.uuid), match });
   }
-  // Among word matches the instance's own come first, so the cap drops other authors' first (ADR 0075 Decision 6).
-  const ownFirst = (a, b) => (a.match === 'shares-word' && b.match === 'shares-word' ? Number(b.own) - Number(a.own) : 0);
+  // Among slug matches and among word matches the instance's own come first, so the cap drops other authors' first
+  // (ADR 0075 Decision 6; ADR 0103 Decision 7).
+  const OWN_FIRST = new Set(['same-slug', 'shares-word']);
+  const ownFirst = (a, b) => (a.match === b.match && OWN_FIRST.has(a.match) ? Number(b.own) - Number(a.own) : 0);
   found.sort((a, b) => ORDER[a.match] - ORDER[b.match] || ownFirst(a, b) || String(a.address).localeCompare(String(b.address)));
   return { similar: found.slice(0, MAX_SIMILAR), moreSimilar: found.length > MAX_SIMILAR || wordRows.length > wordCandidates };
 }
@@ -762,29 +765,22 @@ async function nearMatches(read, { singular, plural, slug, exclude = null, wordC
 const FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode';
 
 /**
- * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent
- * (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters` counts the label,
- * ADR 0069 Amendment 2), in one read: { present, withLetters }, slugs in the order given.
- * A slug with no address (no assistant, or not a firmware concept) is never present (ADR 0069 Decision 1).
+ * Which of these addresses have a firmware header's node (labelled NostrEvent or TapestryNode), and which of those are
+ * labelled NostrEvent (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters`
+ * counts the label, ADR 0069 Amendment 2), in one read: { present, withLetters }, addresses in the order given, each
+ * once. lifecycle status asks it of the installed firmware's addresses (story graph-operations-first-slice #96, ADR
+ * graph-operations-first-slice/0096 Decision 7).
  */
-async function firmwareHeadersIn(read, slugs) {
-  const uuids = new Map();
-  for (const s of slugs) { const u = manifestUuid(s); if (u) uuids.set(s, u); }
-  const rows = uuids.size ? await read(
+async function headersAt(read, addresses) {
+  const want = [...new Set((addresses || []).filter((a) => typeof a === 'string' && a))];
+  const rows = want.length ? await read(
     `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,
-    { uuids: [...new Set(uuids.values())] },
+    { uuids: want },
   ) : [];
   const found = new Map();
   for (const r of rows) if (r && typeof r.uuid === 'string') found.set(r.uuid, found.get(r.uuid) === true || r.letter === true);
-  const present = [];
-  const withLetters = [];
-  for (const s of new Set(slugs)) {
-    const u = uuids.get(s);
-    if (!u || !found.has(u)) continue;
-    present.push(s);
-    if (found.get(u)) withLetters.push(s);
-  }
-  return { present, withLetters };
+  const present = want.filter((a) => found.has(a));
+  return { present, withLetters: present.filter((a) => found.get(a)) };
 }
 
 /** C3: the superset of each firmware concept named, by slug; refuses not-installed, naming the first missing. */
@@ -832,16 +828,6 @@ async function lock(tx) {
   // With no assistant key the concept-header concept's address can't be built, so it can't be found (story 97).
   if (!assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so the concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first, has no address here. ${NO_ASSISTANT_KEY}`);
   throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`);
-}
-
-/** Run the rule concept-slug-unique again, after the lock, and throw its refusal as the write path does (Decision 6). */
-async function recheck(read, items) {
-  if (!items.length) return;
-  const { findRule } = require('../../rules');
-  const rule = findRule('concept-slug-unique');
-  if (!rule) throw new Error("the rule concept-slug-unique isn't loaded");
-  const found = await rule.violations(items, read);
-  if (found && found.length) throw refusal(found[0].code, found[0].message, { rule: rule.name });
 }
 
 // ── the rename rule (Decision 9) ──
@@ -952,15 +938,15 @@ const CONCEPT = Object.freeze({
     },
     address: { type: 'string', description: "The header's nostr address, 39998:<assistant>:<d>: the address a letter for it would carry" },
     names: { ...NAMES, description: 'Its singular and plural names' },
-    slug: { type: 'string', nullable: true, description: 'Its slug: what create-concept finds it by, and what rule 10 keeps unique among this instance\'s concepts' },
-    key: { type: 'string', nullable: true, description: "Its key, oKeys.singular: what its elements' JSON is filed under. It never changes" },
+    slug: { type: 'string', nullable: true, description: 'Its slug: a kebab-case handle a ref can name it by. Two of this instance\'s concepts may hold one slug, and a ref by it then names both' },
+    key: { type: 'string', nullable: true, description: "Its key, oKeys.singular: what its elements' JSON is filed under. It never changes, but for a header whose JSON holds no oKeys: its key is then its singular name's, and follows a rename" },
     description: { type: 'string', nullable: true, description: "Its description: the header's description tag, else its JSON's" },
     hasLetter: { type: 'boolean', description: 'Whether its header came from a nostr event' },
   },
 });
 const SIMILAR = Object.freeze({
   type: 'array',
-  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: another author's with the slug (same-slug, such as a shared concept), any with the name and another slug (same-name), any whose singular is the plural asked for or whose plural is the singular (plural-swap), and any that shares a word with the name asked for (shares-word: its singular or plural is a run of the asked name's words, or the asked name is a run of its words, a name made only of stop words aside; words as graph search reads them, in any case, ended by a space, a hyphen, a slash or most other punctuation, though not by an apostrophe, a full stop or a colon between two letters, nor by an underscore). Each is listed once, under the first match that applies, sorted in that order and then by address, the instance's own first among the word matches. None stops the create`,
+  description: `The concepts close to the one asked for, by any author, up to ${MAX_SIMILAR}: any other with the slug, the instance's own or another author's (same-slug, such as a shared concept), any with the name and another slug (same-name), any whose singular is the plural asked for or whose plural is the singular (plural-swap), and any that shares a word with the name asked for (shares-word: its singular or plural is a run of the asked name's words, or the asked name is a run of its words, a name made only of stop words aside; words as graph search reads them, in any case, ended by a space, a hyphen, a slash or most other punctuation, though not by an apostrophe, a full stop or a colon between two letters, nor by an underscore). Each is listed once, under the first match that applies, sorted in that order and then by address, the instance's own first among the slug matches and among the word matches. None stops the create`,
   items: {
     type: 'object',
     required: ['concept', 'address', 'names', 'slug', 'author', 'own', 'firmware', 'match'],
@@ -980,9 +966,10 @@ const SIMILAR = Object.freeze({
 module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
+  KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs, anyBadInput, createItems,
-  conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
-  supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
-  FIRMWARE_HEADER_LABELS, firmwareHeadersIn,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs,
+  conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
+  supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
+  FIRMWARE_HEADER_LABELS, headersAt,
 };

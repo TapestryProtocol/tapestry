@@ -5,6 +5,7 @@
 
 const { exec } = require('child_process');
 const { runCypherShell } = require('../../lib/cypher-shell');
+const { logFailure } = require('../../lib/answer-failure');
 
 // Each query's error is logged as the helper's fixed message (story security-auth-exposure #13).
 const connectionFor = (user, password) => ({ user, password });
@@ -71,9 +72,8 @@ function getNeo4jStatus(req, res) {
                 res.json(result);
             })
             .catch(error => {
-                console.error('Error checking Neo4j service:', error);
                 result.success = false;
-                result.error = error.message;
+                result.error = `The Neo4j status could not be read (${logFailure('checking neo4j service', error)}).`;
                 res.json(result);
             });
         return;
@@ -129,11 +129,11 @@ function getNeo4jStatus(req, res) {
                         result.users.total = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing NostrUser count:', e);
+                    logFailure('parsing nostruser count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting NostrUser nodes:', error);
+                logFailure('counting nostruser nodes', error);
                 resolve();
             });
         })
@@ -151,17 +151,23 @@ function getNeo4jStatus(req, res) {
                         result.relationships.total = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing relationship count:', e);
+                    logFailure('parsing relationship count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting relationships:', error);
+                logFailure('counting relationships', error);
                 resolve();
             });
         })
     );
     
     // 6. Count relationship types
+    // Each relationship type's two log labels, fixed strings (ADR security-auth-exposure/0008 Decision 3).
+    const COUNT_LABELS = {
+        FOLLOWS: { count: 'counting follows relationships', parse: 'parsing follows count' },
+        REPORTS: { count: 'counting reports relationships', parse: 'parsing reports count' },
+        MUTES: { count: 'counting mutes relationships', parse: 'parsing mutes count' },
+    };
     ['FOLLOWS', 'REPORTS', 'MUTES'].forEach(relType => {
         promises.push(
             new Promise((resolve) => {
@@ -174,11 +180,11 @@ function getNeo4jStatus(req, res) {
                             result.relationships[relType.toLowerCase()] = parseInt(match[1], 10);
                         }
                     } catch (e) {
-                        console.error(`Error parsing ${relType} count:`, e);
+                        logFailure(COUNT_LABELS[relType].parse, e);
                     }
                     resolve();
                 }, (error) => {
-                    console.error(`Error counting ${relType} relationships:`, error);
+                    logFailure(COUNT_LABELS[relType].count, error);
                     resolve();
                 });
             })
@@ -198,11 +204,11 @@ function getNeo4jStatus(req, res) {
                         result.relationships.recent = parseInt(match[1], 10);
                     }
                 } catch (e) {
-                    console.error('Error parsing recent relationship count:', e);
+                    logFailure('parsing recent relationship count', e);
                 }
                 resolve();
             }, (error) => {
-                console.error('Error counting recent relationships:', error);
+                logFailure('counting recent relationships', error);
                 resolve();
             });
         })
@@ -215,9 +221,8 @@ function getNeo4jStatus(req, res) {
             res.json(result);
         })
         .catch(error => {
-            console.error('Error collecting Neo4j status data:', error);
             result.success = false;
-            result.error = error.message;
+            result.error = `Could not read the Neo4j status (${logFailure('neo4j status', error)}).`;
             res.json(result);
         });
 }

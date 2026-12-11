@@ -26,7 +26,9 @@
  * installed-firmware reader before a graph, rules, import or export operation runs. As test/helpers/operationsHarness.js
  * does, the reader's ensure is replaced with one that calls the real ensure with a read of its own: over the graph kept
  * in spec.graphFakeState through that fake's exec, adding nothing to its log, or with no graph given, a read that
- * answers no rows, so the kernel table answers. The fixture catalog's graph operations read no graph.
+ * answers no rows, so the kernel table answers. The fixture catalog's graph operations read no graph. (Story
+ * graph-operations-first-slice #111.) The reader's read of the rulebook answers firmware 1.0.0's twelve rules when the
+ * graph holds none, unless spec.rulebook is 'graph'.
  * Every request carries X-Forwarded-For before the central check sees it, as nginx traffic does, so no request is
  * trusted as a direct-local caller: the CLI has to sign in, as it does on a real instance. spec.forwarded false (story
  * graph-operations-first-slice #70, ADR graph-operations-first-slice/0070) adds no such header: a request reaches the
@@ -110,6 +112,11 @@ async function main() {
       if (!fs.existsSync(seamFile)) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
       const seam = require(seamFile);
       const fakeFile = spec.graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
+      // Story graph-operations-first-slice #110 (ADR 0110 Decision 11): the installed-firmware list, as
+      // test/helpers/operationsHarness.js adds it, so a graph the kernel's headers are in isn't unlisted.
+      // spec.firmwareList false adds none; an object adds its nodes and relationships.
+      const ta = require(path.join(ROOT, 'src/utils/assistantKeys.js')).getOwnerAssistantPubkey() || null;
+      if (ta) require(path.join(__dirname, 'installedFirmwareGraph.js')).addDefaultList(require(path.join(__dirname, fakeFile)), spec.graphFakeState, { ta, given: spec.firmwareList });
       const fake = require(path.join(__dirname, fakeFile)).fakeGraph(spec.graphFakeState);
       for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
     }
@@ -118,7 +125,15 @@ async function main() {
       const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
       const real = reader.ensure;
       const fake = spec.graphFakeState ? require(path.join(__dirname, spec.graphFakeEngine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js')) : null;
-      const quiet = async (cypher, params) => (fake ? fake.exec(fake.readState(spec.graphFakeState), cypher, params || {}, { write: false }).rows : []);
+      const rows = (cypher, params) => (fake ? fake.exec(fake.readState(spec.graphFakeState), cypher, params || {}, { write: false }).rows : []);
+      // Story graph-operations-first-slice #111 (ADR 0111 Decision 9): firmware 1.0.0's rulebook when the graph holds
+      // none, as the operations harness answers it; spec.rulebook 'graph' answers the graph's rows alone.
+      const quiet = async (cypher, params) => {
+        const got = rows(cypher, params);
+        const handle = params && typeof params.handle === 'string' ? params.handle : '';
+        if (spec.rulebook === 'graph' || got.length || !/^39998:[^:]+:graph-rule$/.test(handle)) return got;
+        return require(path.join(__dirname, 'installedFirmwareGraph.js')).rulebookRows(handle.split(':')[1]);
+      };
       reader.ensure = (read, opts) => real(quiet, opts);
     }
     // Story graph-operations-first-slice #32: the fake relays and DNS, before the catalog loads.

@@ -33,7 +33,8 @@
  *   CE10 an address held by a node outside the class thread makes the element take the next nonce
  *   CE11 a concept of another author takes an element, as do another author's concept named set and firmware's
  *        relationship type and graph; two schemas with one $id both check
- *   CE12 each transaction of the run starts with the lock, before any read
+ *   CE12 each transaction of the run starts with the lock, before any read; a lock on a set given (story
+ *        graph-operations-first-slice #101) comes before any read of that set
  *   CE13 nothing is signed; an admin's create is the admin's; the command creates one too, as the command's
  *   CE14 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
  *   CE15 the change entry's fields name, slug and from describe an element and the set it was made in
@@ -423,6 +424,13 @@ test('CE12: each transaction of the run takes the lock first, before any read', 
   for (const t of txns.filter((x) => x.length)) {
     assert(t[0] && t[0].call === 'tx.run' && t[0].kind === 'copies' && t[1] && t[1].call === 'tx.run' && t[1].kind === 'copies',
       `each transaction (creates and repeats alike) starts with the lock on the concept's header, set and removed, before any read (Decision 7); got ${show(t.slice(0, 3))}`);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decision 11): a second lock, on a set given that isn't the
+    // concept's superset, comes before any read that names that set.
+    t.forEach((x, i) => {
+      if (i < 2 || x.call !== 'tx.run' || x.kind !== 'copies' || !Array.isArray(x.keys)) return;
+      const early = t.slice(0, i).filter((y) => y.call === 'tx.read' && Object.values(y.params || {}).some((v) => x.keys.includes(v)));
+      assert(!early.length, `the lock on ${show(x.keys)} comes before any read of it; got ${show(early.map((y) => y.query))}`);
+    });
   }
 });
 

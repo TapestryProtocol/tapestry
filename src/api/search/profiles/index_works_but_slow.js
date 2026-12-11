@@ -9,6 +9,7 @@
 
 const { spawn } = require('child_process');
 const nostrTools = require('nostr-tools');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 /**
  * Search profiles
@@ -58,10 +59,10 @@ async function handleOldSearchProfiles(req, res) {
                 error: null
             });
         } catch (error) {
-            return res.status(400).json({
-                success: false,
-                message: 'nip19 decode failure',
-                error
+            return answerFailure(res, error, {
+                label: 'npub decode',
+                status: 400,
+                body: (reason) => ({ success: false, message: 'nip19 decode failure', error: reason })
             });
         }
     }
@@ -139,17 +140,17 @@ async function handleOldSearchProfiles(req, res) {
                     });
                 })
                 .catch(error => {
-                    return res.status(400).json({
-                        success: false,
-                        message: 'kind0 search failure',
-                        error
+                    return answerFailure(res, error, {
+                        label: 'kind0 search',
+                        status: 400,
+                        body: (reason) => ({ success: false, message: 'kind0 search failure', error: reason })
                     });
                 });
         } catch (error) {
-            return res.status(400).json({
-                success: false,
-                message: 'kind0 search failure',
-                error
+            return answerFailure(res, error, {
+                label: 'kind0 search',
+                status: 400,
+                body: (reason) => ({ success: false, message: 'kind0 search failure', error: reason })
             });
         }
     }

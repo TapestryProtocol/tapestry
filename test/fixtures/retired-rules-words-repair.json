@@ -1,0 +1,394 @@
+{
+  "scope": {
+    "outcome": "repaired",
+    "fixed": [
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "halfChamp:hound",
+        "node": "halfChamp",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": [
+            "word",
+            "showHound"
+          ],
+          "now": [
+            "word",
+            "showHound",
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "houndSchema:validationTool",
+        "node": "houndSchema",
+        "concept": "validationTool",
+        "key": "validationTool",
+        "wordTypes": {
+          "was": [
+            "word",
+            "jsonSchema"
+          ],
+          "now": [
+            "word",
+            "jsonSchema",
+            "validationTool"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "noWordBlock:hound",
+        "node": "noWordBlock",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": null,
+          "now": [
+            "word",
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "noWordTypes:hound",
+        "node": "noWordTypes",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": null,
+          "now": [
+            "word",
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "nonString:hound",
+        "node": "nonString",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": [
+            "word",
+            7,
+            null
+          ],
+          "now": [
+            "word",
+            7,
+            null,
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "strWordTypes:hound",
+        "node": "strWordTypes",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": "hound",
+          "now": [
+            "word",
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "walker:hound",
+        "node": "walker",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": [
+            "word"
+          ],
+          "now": [
+            "word",
+            "hound",
+            "pet"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      },
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "walker:pet",
+        "node": "walker",
+        "concept": "pet",
+        "key": "pet",
+        "wordTypes": {
+          "was": [
+            "word"
+          ],
+          "now": [
+            "word",
+            "hound",
+            "pet"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      }
+    ],
+    "left": [],
+    "remaining": 0,
+    "note": "Changed in this instance's graph only: nothing was signed or sent anywhere.",
+    "change": {
+      "operation": "rules repair",
+      "by": "owner",
+      "changes": [
+        {
+          "change": "field-changed",
+          "node": "halfChamp",
+          "field": "word.wordTypes",
+          "was": [
+            "word",
+            "showHound"
+          ],
+          "now": [
+            "word",
+            "showHound",
+            "hound"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "houndSchema",
+          "field": "word.wordTypes",
+          "was": [
+            "word",
+            "jsonSchema"
+          ],
+          "now": [
+            "word",
+            "jsonSchema",
+            "validationTool"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "noWordBlock",
+          "field": "word",
+          "was": null,
+          "now": {
+            "slug": "nowordblock",
+            "name": "noWordBlock",
+            "wordTypes": [
+              "word",
+              "hound"
+            ]
+          },
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "noWordTypes",
+          "field": "word.wordTypes",
+          "was": null,
+          "now": [
+            "word",
+            "hound"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "nonString",
+          "field": "word.wordTypes",
+          "was": [
+            "word",
+            7,
+            null
+          ],
+          "now": [
+            "word",
+            7,
+            null,
+            "hound"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "strWordTypes",
+          "field": "word.wordTypes",
+          "was": "hound",
+          "now": [
+            "word",
+            "hound"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        },
+        {
+          "change": "field-changed",
+          "node": "walker",
+          "field": "word.wordTypes",
+          "was": [
+            "word"
+          ],
+          "now": [
+            "word",
+            "hound",
+            "pet"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        }
+      ]
+    }
+  },
+  "one": {
+    "outcome": "repaired",
+    "fixed": [
+      {
+        "fields": [
+          "cacheOutOfDate",
+          "concept",
+          "id",
+          "key",
+          "letterOutOfDate",
+          "node",
+          "wordTypes"
+        ],
+        "id": "walker:hound",
+        "node": "walker",
+        "concept": "hound",
+        "key": "hound",
+        "wordTypes": {
+          "was": [
+            "word"
+          ],
+          "now": [
+            "word",
+            "hound"
+          ]
+        },
+        "letterOutOfDate": false,
+        "cacheOutOfDate": false
+      }
+    ],
+    "left": [],
+    "remaining": 0,
+    "note": "Changed in this instance's graph only: nothing was signed or sent anywhere.",
+    "change": {
+      "operation": "rules repair",
+      "by": "owner",
+      "changes": [
+        {
+          "change": "field-changed",
+          "node": "walker",
+          "field": "word.wordTypes",
+          "was": [
+            "word"
+          ],
+          "now": [
+            "word",
+            "hound"
+          ],
+          "rule": "word-types-hold-concept-keys"
+        }
+      ]
+    }
+  },
+  "firmware": {
+    "outcome": "left",
+    "fixed": [],
+    "left": [
+      {
+        "id": "coreNodesGraph:graphType",
+        "node": "coreNodesGraph",
+        "why": "\"core nodes graph\" (<coreNodesGraph>) is one of firmware's own nodes: a firmware install writes it from its definition, and a reinstall writes it again",
+        "wayOn": "A firmware reinstall gives firmware's own nodes their keys."
+      }
+    ],
+    "remaining": 0,
+    "note": null,
+    "change": null
+  }
+}

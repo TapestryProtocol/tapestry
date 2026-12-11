@@ -18,11 +18,10 @@
  *                                   { judged, findings }, in the walk's order; lifecycle seed-firmware's check
  *   withNodes(read, findings)       the same findings, each about one node given its `node` when the rule gave none
  *   subjectOfFinding(rule, finding) what a finding is about, { kind, key }
- *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
- *                                   [{ number, name, status }] (story graph-operations-first-slice #50, ADR
- *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them, and
- *                                   bookItems(dir) keeps each file's JSON (ADR graph-operations-first-slice/0051); bookDir()
- *                                   is the folder
+ *   rulebook()                      the rulebook's rules, as the graph holds them: [{ number, name, status }] (story
+ *                                   graph-operations-first-slice #50, ADR graph-operations-first-slice/0050), from the
+ *                                   installed-firmware reader's graphRules(), the graph-rule concept's elements (story
+ *                                   #111, ADR graph-operations-first-slice/0111 Decision 2); [] before the reader loads
  *   coverageOf({ ran, book, loaded, problems })  which of them didn't run, and why → { notRun, known }
  *   completeOf(coverage, notJudged) whether every rule ran and judged everything it counted
  *   idOf(rule, finding)             a finding's id, `<rule>:<tapestryKey>:<12 hex>` (Decision 3), or
@@ -36,7 +35,6 @@
  */
 
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const { refusal } = require('../../refusal');
 const { loadRules, subjectOf, subjectText } = require('../../rules');
@@ -59,11 +57,10 @@ const RULES_INPUT = Object.freeze({
 const D = (code, status, when) => Object.freeze({ code, status, when });
 const UNKNOWN_SCOPE = D('unknown-node', 404, 'A scope that names no node of the graph: a change entry and a tag are not one; the refusal names the scope');
 const UNKNOWN_RULE = D('unknown-rule', 400, 'A rule the rulebook\'s code holds none of; the refusal names it and the rules there are');
-const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run: it declares no scan. The refusal names the rules the check runs, and rules check-brain');
+const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run: it declares no scan, or it is retired, a rule the firmware\'s rules dropped. The refusal names the rules the check runs, and rules check-brain');
 const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t an id as rules check gives one, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>');
-const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the violation's id as it is now, so check again");
+const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: the key it lacks changed. The refusal gives the violation's id as it is now, so check again");
 const BAD_TARGET = D('bad-target', 400, 'Neither a violation nor a rule and a scope, or both: a repair takes one violation, or a rule and a scope together');
-const FIRMWARE_CONCEPT = D('firmware-concept', 409, "A violation in a firmware concept, repaired only with firmwareOverride: true; the refusal names the concept");
 
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const show = (x) => JSON.stringify(x);
@@ -91,12 +88,38 @@ function rulesNamed(names, input = 'rules') {
     const rule = all.find((r) => r.name === name);
     if (!rule) throw refusal(UNKNOWN_RULE.code, `There is no rule ${show(name)}. The rules are ${all.map((r) => r.name).join(', ')}. Nothing changed.`, { input });
     if (typeof rule.scan !== 'function') {
-      const can = all.filter((r) => typeof r.scan === 'function').map((r) => r.name);
+      const can = all.filter((r) => typeof r.scan === 'function' && !RETIRED.includes(r.name)).map((r) => r.name);
       throw refusal(NOT_CHECKABLE.code, `The rule ${name} can't be checked over the graph: it declares no scan. Today a check runs ${can.join(', ') || 'none'}; rules check-brain runs the firmware's rules. Nothing changed.`, { input });
     }
     out.push(rule);
   }
   return out;
+}
+
+/**
+ * The rules the firmware's rules dropped, which rules check and rules repair don't run, though a rule file and a scan
+ * may still hold them (story graph-operations-first-slice #101, ADR graph-operations-first-slice/0101 Decision 12): one
+ * list, read by rulesAsked, coverageOf and list-rules. Story #106 (ADR graph-operations-first-slice/0106 Decision 1)
+ * puts all five on it, in the rulebook's order. Their rule files stay as they are. No write runs them as a guard, since
+ * the story merges after the stories that took each off its write (ADR 0106 Decision 14), and being on this list takes
+ * no guard off a write (ADR 0106 Decision 13). The install's own check names its rules itself, through rulesNamed. The
+ * firmware's rules judge a graph now, through rules check-brain.
+ */
+const RETIRED = Object.freeze(['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', 'set-has-a-parent', 'property-has-one-parent']);
+
+/**
+ * The rules a check or a repair runs (ADR 0101 Decision 13): rulesNamed's, less the `retired` ones. Left out, every rule
+ * with a scan that isn't retired; a retired rule named is refused not-checkable, naming the rules the check runs and
+ * rules check-brain; any other name is as rulesNamed answers it.
+ */
+function rulesAsked(names, input = 'rules', retired = RETIRED) {
+  if (names === undefined || names === null) return rulesNamed().filter((r) => !retired.includes(r.name));
+  const gone = [...new Set(names)].find((n) => retired.includes(n));
+  if (gone !== undefined) {
+    const can = rulesNamed().filter((r) => !retired.includes(r.name)).map((r) => r.name);
+    throw refusal(NOT_CHECKABLE.code, `The rule ${gone} was dropped by the firmware's rules, so neither rules check nor rules repair runs it; \`rules check-brain\` judges the fifteen rules the firmware holds. Today a check runs ${can.join(', ') || 'none'}. Nothing changed.`, { input });
+  }
+  return rulesNamed(names, input);
 }
 
 // ── the walk (ADR graph-operations-first-slice/0053 Decision 4) ──
@@ -329,60 +352,27 @@ async function withNodes(read, findings) {
 }
 
 // ── what a check didn't run (ADR graph-operations-first-slice/0050) ──
-const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const RULE_FILE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.json$/;
-
-/** The rules a folder of graph-rule element files holds, by file name, each with its file's JSON → [{ number, name, status, json }]; a file that can't be read gives its name alone. */
-function bookItems(dir) {
-  let files;
-  try { files = fs.readdirSync(dir); } catch { return []; }
-  return files.filter((f) => RULE_FILE.test(f)).sort(byKey).map((f) => {
-    const named = { number: null, name: f.slice(0, -'.json'.length), status: null, json: null };
-    let json;
-    try { json = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return named; }
-    const item = isObject(json) ? json.graphRule : null;
-    if (!isObject(item)) return named;
-    return {
-      number: Number.isInteger(item.number) ? item.number : null,
-      name: typeof item.name === 'string' && item.name ? item.name : named.name,
-      status: typeof item.status === 'string' ? item.status : null,
-      json,
-    };
-  });
-}
-
-/** The same, without the JSON. */
-const readBook = (dir) => bookItems(dir).map(({ number, name, status }) => ({ number, name, status }));
-
-/** The folder of the firmware this instance runs that holds them. */
-function bookDir() {
-  const { firmwareDir } = require('../../../api/normalize/firmware');
-  return path.join(firmwareDir(), 'concepts', 'graph-rule', 'elements');
-}
-
-let book = null;
-/** The rulebook's rules, as the firmware this instance runs holds them, read once. */
+/**
+ * The rulebook's rules, as the graph holds them: the reader's graphRules() (ADR graph-operations-first-slice/0111
+ * Decision 2). Synchronous, with no copy of its own: a new answer after each load of the reader, [] before the first.
+ */
 function rulebook() {
-  if (!book) {
-    const read = readBook(bookDir());
-    if (!read.length) return read; // not kept: a folder that can't be read now may be later
-    book = read;
-  }
-  return book;
+  return require('../../../lib/installedFirmware').graphRules().map(({ number, name, status }) => ({ number, name, status }));
 }
 
 /**
  * Which rules a check didn't run, and why → { notRun: [{ rule, number, why }], known }: those of the book, retired ones
  * left out (a retired rule has no code: src/firmware/graph-rules.js refuses one that does), and any the code holds beside
  * them. By number, those with none last, then by name. `known` is false when the
- * book gave no rule.
+ * book gave no rule. A loaded rule on the `retired` list is `retired` (ADR graph-operations-first-slice/0101 Decision
+ * 14): the firmware's rules dropped it, so the check doesn't run it.
  */
-function coverageOf({ ran, book: rules, loaded, problems }) {
+function coverageOf({ ran, book: rules, loaded, problems, retired = RETIRED }) {
   const numbers = new Map(rules.filter((r) => r.status !== 'retired').map((r) => [r.name, r.number]));
   const failed = new Set(problems.map((p) => path.basename(String(p.file), '.js')));
   const code = new Map(loaded.map((r) => [r.name, r]));
   const names = [...new Set([...numbers.keys(), ...code.keys(), ...failed])].filter((n) => !ran.includes(n));
-  const whyOf = (n) => (failed.has(n) ? 'not-loaded' : !code.has(n) ? 'no-code' : typeof code.get(n).scan !== 'function' ? 'no-scan' : 'not-asked');
+  const whyOf = (n) => (failed.has(n) ? 'not-loaded' : !code.has(n) ? 'no-code' : retired.includes(n) ? 'retired' : typeof code.get(n).scan !== 'function' ? 'no-scan' : 'not-asked');
   const numberOf = (n) => (Number.isInteger(numbers.get(n)) ? numbers.get(n) : null);
   const rank = (n) => (numberOf(n) === null ? Infinity : numberOf(n));
   names.sort((a, b) => (rank(a) === rank(b) ? byKey(a, b) : rank(a) - rank(b)));
@@ -460,7 +450,7 @@ const FINDING = Object.freeze({
   properties: {
     id: { type: 'string', description: "The violation's id, which rules repair takes as violation: <rule>:<tapestryKey>:<12 hex digits> for a violation about one node, <rule>:<kind>=<part>+<part>:<12 hex digits> for any other" },
     rule: { type: 'string' },
-    code: { type: 'string', description: 'What breaks the rule, such as more-than-one-parent' },
+    code: { type: 'string', description: 'What breaks the rule, such as missing-concept-key' },
     message: { type: 'string' },
     subject: {
       type: 'object',
@@ -472,11 +462,11 @@ const FINDING = Object.freeze({
       },
     },
     node: { type: 'object', nullable: true, description: "The node, as reads answer one: tapestryKey, name, address, author, own; null when the subject isn't one node" },
-    primary: { type: 'boolean', description: "Whether the node is a concept's primary property" },
-    concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
+    primary: { type: 'boolean', description: "Whether the node is a concept's primary property: false on every violation today, since no rule that runs is about a property's place in its tree" },
+    concepts: { type: 'array', items: { type: 'object' }, description: "The concepts the violation names ({ tapestryKey, name, address, own, firmware }): for word-types-hold-concept-keys, the one concept whose key the node's wordTypes lack; for enumerated-value-allowed, the concept whose field holds the value; empty for a rule that names none" },
     parents: { type: 'array', items: PARENT },
     key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose violations aren't about a key" },
-    fix: { type: 'object', nullable: true, description: "What rules repair would do: for property-has-one-parent, { concept, removes: [{ type, from, to }], firmware }; for word-types-hold-concept-keys, { kind: 'add-word-types', node, key }, the key added to the node's wordTypes; null when it does nothing" },
+    fix: { type: 'object', nullable: true, description: "What rules repair would do: for word-types-hold-concept-keys, { kind: 'add-word-types', node, key }, the key added to the node's wordTypes; null when it does nothing" },
     choice: { type: 'object', nullable: true, description: 'Why nothing is planned, and how to go on: { why, wayOn }; null when there is a fix' },
   },
 });
@@ -498,14 +488,15 @@ const NOT_RUN = Object.freeze({
   properties: {
     rule: { type: 'string', description: "The rule's name" },
     number: { type: 'integer', nullable: true, description: "Its number in the rulebook; null when that isn't known" },
-    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked'], description: "no-scan: its rule file declares no scan; no-code: the rulebook has it and no rule file does, whatever else enforces it; not-loaded: its rule file failed to load, or was left out as invalid; not-asked: the call named other rules" },
+    why: { type: 'string', enum: ['no-scan', 'no-code', 'not-loaded', 'not-asked', 'retired'], description: "no-scan: its rule file declares no scan; no-code: the rulebook has it and no rule file does, whatever else enforces it; not-loaded: its rule file failed to load, or was left out as invalid; not-asked: the call named other rules; retired: the firmware's rules dropped it, so the check doesn't run it, whether or not its rule file declares a scan, and rules check-brain judges the firmware's rules" },
   },
 });
 
 module.exports = {
   SCOPE_INPUT, RULES_INPUT, FINDING, NOT_JUDGED, NOT_RUN,
-  UNKNOWN_SCOPE, UNKNOWN_RULE, NOT_CHECKABLE, UNKNOWN_VIOLATION, CHANGED_SINCE_CHECK, BAD_TARGET, FIRMWARE_CONCEPT,
+  UNKNOWN_SCOPE, UNKNOWN_RULE, NOT_CHECKABLE, UNKNOWN_VIOLATION, CHANGED_SINCE_CHECK, BAD_TARGET,
   WALK,
-  scopeOf, rulesNamed, walk, inOrder, judgeNodes, withNodes, subjectOfFinding, subjectText,
-  bookItems, bookDir, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf,
+  RETIRED,
+  scopeOf, rulesNamed, rulesAsked, walk, inOrder, judgeNodes, withNodes, subjectOfFinding, subjectText,
+  rulebook, coverageOf, completeOf, idOf, parseId, answerOf,
 };

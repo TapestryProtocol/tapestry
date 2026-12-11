@@ -9,9 +9,12 @@
  * property <concept key>_<field>, such as dog_breed (Decision 4). The value comes from the element's json tag, inline
  * or an LMDB reference, never from the LMDB cache of its Tapestry JSON (Context 7).
  *
- * The three operations (mark-field, unmark-field, map-fields), the rule field-mark-allowed, and every later element
- * write use this one module. Like _nodes.js, it opens nothing when it loads: what it reads with (firmware, the
- * assistant's key, the LMDB store, the Neo4j driver) is required when first called.
+ * The three operations (mark-field, unmark-field, map-fields) and every later element write use this one module.
+ * mark-field's eight refusals are its own checks of its inputs, made here by checkMark (story graph-operations-first-slice
+ * #105, ADR graph-operations-first-slice/0105); no operation runs a rule for them. The old rulebook's file for those
+ * checks, src/operations/rules/field-mark-allowed.js, still reads through this module, and nothing runs it. Like
+ * _nodes.js, it opens nothing when it loads: what it reads with (firmware, the assistant's key, the LMDB store, the
+ * Neo4j driver) is required when first called.
  *
  *   readJson(raw)                            a json tag's value, read: { json }, or { json: null, problem }
  *   overlaySections(json, own)               a node's JSON with the owner's sections kept beside it laid over
@@ -23,6 +26,7 @@
  *   elementsOf(read, concept, limit)         the concept's elements, with their JSON and their copies
  *   valueOf(json, concept, field)            what an element's JSON gives a node for a field (Decision 10)
  *   propertyName(oKey, field)                <key>_<field>
+ *   checkMark(read, { concept, field })      mark-field's eight checks, in order; the first that fails is thrown
  *   writeCopies(tx, rows)                    one statement that sets and removes copies
  *   mapConcept(tx, concept, options)         the mapping itself: brings elements in line with the marks
  *   mapNodes(tx, keys)                       the mapping of a write's nodes, for every concept they're elements of
@@ -54,6 +58,15 @@ const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: 
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: 'A concept that names no concept header: a node labelled ConceptHeader, or ListHeader for one the nostr import brought in' });
 const UNKNOWN_FIELD = Object.freeze({ code: 'unknown-field', status: 404, when: "A field that isn't one of the concept's top-level fields, jsonSchema.properties[<concept key>].properties" });
 const TOO_MANY_ELEMENTS = Object.freeze({ code: 'too-many-elements', status: 409, when: `The concept has more than ${count(MAX_ELEMENTS)} elements, more than one call handles; nothing changes` });
+// mark-field's eight checks of its inputs, in the order checkMark makes them (ADR graph-operations-first-slice/0105
+// Decision 4). Each status and `when` is the one src/operations/rules/field-mark-allowed.js gives its code, until that
+// file is deleted with the old rulebook (the ADR's Consequences).
+const NO_PROPERTY_NODE = Object.freeze({ code: 'no-property-node', status: 409, when: "The field has no property node under its concept's section node in the concept's property tree, or the concept has no primary property: give the concept's fields their nodes first with graph set-schema or another property write, which sign nothing, or POST /api/normalize/generate-property-tree, which signs" });
+const NOT_PLAIN = Object.freeze({ code: 'not-plain', status: 409, when: 'The field holds an object, a list of objects or a list of lists, which no Neo4j property can hold' });
+const UNUSABLE_NAME = Object.freeze({ code: 'unusable-name', status: 409, when: "The concept's key isn't letters and digits, so <key>_<field> can't be written unquoted in Cypher" });
+const PROPERTY_TAKEN = Object.freeze({ code: 'property-taken', status: 409, when: 'Another mark already yields the same property name: another concept with the same key marked a field of the same name' });
+const PROPERTY_IN_USE = Object.freeze({ code: 'property-in-use', status: 409, when: "A current element of the concept already carries the property name, though the field isn't marked: something else wrote it" });
+const MARK_REFUSALS = Object.freeze([NOT_INSTALLED, UNKNOWN_CONCEPT, UNKNOWN_FIELD, NO_PROPERTY_NODE, NOT_PLAIN, UNUSABLE_NAME, PROPERTY_TAKEN, PROPERTY_IN_USE]);
 
 /** The type of a mark's edge: the class thread's termination, HAS_ELEMENT (Decision 3). */
 function markType() {
@@ -344,6 +357,75 @@ function same(existing, desired) {
   return existing === d;
 }
 
+// ── mark-field's checks (ADR graph-operations-first-slice/0105 Decisions 2 and 3) ──
+/** A key whose <key>_<field> Cypher can write unquoted, and a field name a mark takes. */
+const MARK_KEY = /^[A-Za-z][A-Za-z0-9]*$/;
+const MARK_FIELD = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const nameOf = (c) => c.uuid || c.key;
+
+/** What a field's schema says it holds, when that isn't a plain value or a list of one plain type; null when it is. */
+function notPlain(def) {
+  const d = isObject(def) ? def : {};
+  const named = typesOf(d.type).filter((t) => t !== 'null');
+  if (!named.length) return 'no type its schema names';
+  if (named.length > 1) return `more than one type (${named.join(', ')})`;
+  const [type] = named;
+  if (PLAIN_TYPES.includes(type)) return null;
+  if (type === 'array') {
+    const items = typesOf(isObject(d.items) ? d.items.type : null).filter((t) => t !== 'null');
+    if (items.length === 1 && PLAIN_TYPES.includes(items[0])) return null;
+    if (items.includes('object')) return 'a list of objects (an array of objects)';
+    if (items.includes('array')) return 'a list of lists (an array of arrays)';
+    return items.length ? `a list of ${items.join(' or ')}` : 'a list whose items have no type';
+  }
+  if (type === 'object') return 'an object';
+  return `a ${type}`;
+}
+
+/**
+ * mark-field's eight checks of { concept, field }, the concept named by its header's tapestryKey, in this order:
+ * not-installed, unknown-concept, unknown-field, no-property-node, not-plain, unusable-name, property-taken,
+ * property-in-use (MARK_REFUSALS says when each is refused). The first that fails is thrown as its refusal, with no
+ * `rule`. The last two skip the field's own mark, so a repeat on a marked field passes. It reads the first set, the
+ * concept, the field's property node, every mark and, unless the field is already marked, the concept's elements, up
+ * to MAX_ELEMENTS + 1. → { set, concept, node, property, marked, elements }: `marked` says the field's own mark is
+ * there, and `elements` is the list it read, or null when it read none.
+ */
+async function checkMark(read, { concept: key, field } = {}) {
+  const set = await firstSetOf(read);
+  if (!set) throw refusal(NOT_INSTALLED.code, say.notInstalled());
+  const concept = await conceptOf(read, key);
+  if (!concept) throw refusal(UNKNOWN_CONCEPT.code, say.unknownConcept(key));
+  if (typeof field !== 'string' || !Object.prototype.hasOwnProperty.call(concept.fields, field)) {
+    throw refusal(UNKNOWN_FIELD.code, say.unknownField(concept, field));
+  }
+  const node = await propertyNodeOf(read, concept, field);
+  if (!node) {
+    throw refusal(NO_PROPERTY_NODE.code, `${field} has no property node in ${nameOf(concept)}'s property tree${concept.wrapped || !concept.oKey ? '' : `, under its ${concept.oKey} section`}, so there is nothing to mark (a node made by create-property, off the schema node, doesn't count: it can be shared between concepts). Give the concept's fields their property nodes first: graph set-schema, given the concept's schema, or any other property write (graph add-property, update-property or remove-property) brings its property tree in line with its schema, signing nothing; POST /api/normalize/generate-property-tree does it too, but signs the property nodes it makes with the assistant's key. Then mark the field.`);
+  }
+  const holds = notPlain(concept.fields[field]);
+  if (holds) {
+    throw refusal(NOT_PLAIN.code, `${field} holds ${holds}, and a Neo4j property holds only a string, a number, an integer or a boolean, or a list of one of them. Fields like it wait for nested fields (design §5, question 1).`);
+  }
+  if (typeof concept.oKey !== 'string' || !MARK_KEY.test(concept.oKey) || !MARK_FIELD.test(field)) {
+    throw refusal(UNUSABLE_NAME.code, `${nameOf(concept)}'s key, ${concept.oKey}, isn't letters and digits, so its property ${propertyName(concept.oKey, field)} couldn't be written in Cypher without quotes. A field of it can't be marked.`);
+  }
+  const property = propertyName(concept.oKey, field);
+  const marks = await marksOf(read, {});
+  const other = marks.find((m) => m.property === property && m.node !== node);
+  if (other) {
+    throw refusal(PROPERTY_TAKEN.code, `${property} is already carried for another concept with the key ${concept.oKey}: ${other.uuid || other.concept} (tapestryKey ${other.concept}) marked its ${other.field}. A property name has one mark across the graph; unmark that one first to mark this.`);
+  }
+  const marked = marks.some((m) => m.node === node);
+  if (marked) return { set, concept, node, property, marked, elements: null };
+  const elements = await elementsOf(read, concept, MAX_ELEMENTS + 1);
+  const carrier = elements.find((e) => e.copies[property] !== undefined);
+  if (carrier) {
+    throw refusal(PROPERTY_IN_USE.code, `${carrier.uuid ? `${carrier.uuid} (tapestryKey ${carrier.key})` : carrier.key}, an element of ${nameOf(concept)}, already carries ${property}, though ${field} isn't marked: something else wrote it. Remove it first, or leave the field unmarked.`);
+  }
+  return { set, concept, node, property, marked, elements };
+}
+
 // ── writes ──
 /**
  * S8: one statement for [{ key, props }]: each node found by tapestryKey (a change entry never is) gets props, where a
@@ -523,6 +605,7 @@ module.exports = {
   UNKNOWN_CONCEPT,
   UNKNOWN_FIELD,
   TOO_MANY_ELEMENTS,
+  MARK_REFUSALS,
   MARK,
   SKIPPED,
   say,
@@ -539,6 +622,7 @@ module.exports = {
   elementsOf,
   valueOf,
   propertyName,
+  checkMark,
   writeCopies,
   mapConcept,
   mapNodes,

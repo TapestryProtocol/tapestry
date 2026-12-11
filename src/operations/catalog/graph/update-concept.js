@@ -3,11 +3,15 @@
  * graph update-concept — change a concept's names, slug or description (catalog §2; story graph-operations-first-slice
  * #16, AC5–AC8; ADR graph-operations-first-slice/0016 Decisions 2, 4–6, 9–11).
  *
- * A write through the write path: its guard is concept-slug-unique (for a slug), it is safe to repeat by the concept
- * and its fields, it records a change entry for each field it changes, and it signs nothing. A rename follows the
- * Dictionary's rule (src/lib/conceptHeaderEdit.js): the names, and the titles and core-node names made from them, change;
- * the concept's slugs, key, labels, address and tapestryKeys don't, so its elements, schema and field marks go on
- * working. Only this instance's own concepts change: not firmware's, and not another author's.
+ * A write through the write path, with no guard: a slug is checked for its shape, and refused when the firmware names
+ * one of its concepts by it (story graph-operations-first-slice #103, ADR graph-operations-first-slice/0103 Decision 6;
+ * another own concept may hold it). It is safe to repeat by the concept and its fields, it records a change entry for
+ * each field it changes, and it signs nothing. A rename follows the Dictionary's rule (src/lib/conceptHeaderEdit.js):
+ * the names, and the titles and core-node names made from them, change; the concept's slugs, key, labels, address and
+ * tapestryKeys don't, so its elements, schema and field marks go on working. A header whose JSON holds no oKeys has its
+ * singular name's key, which a rename moves: such a rename is refused key-in-use when another own concept holds the new
+ * key, and the answer gives the key and slug as the write leaves them (ADR 0103 Decision 6). Only this instance's own
+ * concepts change: not firmware's, and not another author's.
  *
  * It takes two locks before it reads: C1, which every concept write takes first, then the concept's own header, which
  * the property writes take (ADR graph-operations-first-slice/0018 Decision 11 and Amendment 4, item 1; story #43). So it
@@ -33,7 +37,7 @@ module.exports = {
   summary: "Change a concept's names, slug or description",
   description: [
     "Changes the concept whose header's tapestryKey is `concept`: its `name` and `plural` (trimmed, each run of white space one space), its `slug` (kebab-case), and its `description` (an empty one removes it). Give any of them; one already held changes nothing.",
-    "A rename changes the names, and the titles and core-node names made from them, wherever each still holds the value the old names made: one edited by hand stays. The concept's slugs, key, labels, address and tapestryKeys never change, so its elements, its schema and its field marks go on working. A slug changes what create-concept finds the concept by; another of this instance's concepts can't have it (`slug-in-use`).",
+    "A rename changes the names, and the titles and core-node names made from them, wherever each still holds the value the old names made: one edited by hand stays. The concept's slugs, key, labels, address and tapestryKeys never change, so its elements, its schema and its field marks go on working. A header whose JSON holds no key has its singular name's key, and its slug too when it has no slug tag, so a rename moves them; such a rename is refused (`key-in-use`) when another of this instance's concepts holds the key the new name gives, and the answer gives the key and slug the concept holds after the write. A slug is checked for its shape, and one the firmware names one of its concepts by is refused (`firmware-slug`); a concept that already holds such a slug keeps it. Another of this instance's concepts may hold the same slug: `graph resolve` then lists both, and a read that takes one ref, such as graph describe-concept, refuses the slug as `ambiguous-ref` and takes either concept by its tapestryKey. create-concept doesn't find a concept by its slug.",
     "Only this instance's own concepts change: its header's author is the instance's assistant, with or without a letter. A firmware concept, another author's, and a new singular name for a concept the server finds by its name, or onto such a name, are refused. For a concept with a letter, the graph then differs from it: `letterOutOfDate` says so, and export nostr is what sends a new one. Nothing is signed.",
   ].join('\n\n'),
   inputs: {
@@ -57,9 +61,8 @@ module.exports = {
       },
     },
   },
-  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, K.NAME_KEYED, K.NOT_INSTALLED],
-  // No item when an input has a problem: its own refusal comes first (Decision 2).
-  guards: [{ rule: 'concept-slug-unique', items: (inputs) => (typeof inputs.slug === 'string' && !K.anyBadInput(inputs) ? [{ concept: inputs.concept, slug: inputs.slug }] : []) }],
+  refusals: [K.NOTHING_TO_CHANGE, K.BAD_NAME, K.BAD_DESCRIPTION, K.UNKNOWN_CONCEPT, K.NOT_OWN_CONCEPT, K.FIRMWARE_CONCEPT, K.FIRMWARE_SLUG, K.NAME_KEYED, K.RENAME_KEY_IN_USE, K.NOT_INSTALLED],
+  guards: [],
   repeatKey: ['concept', 'name', 'plural', 'slug', 'description'],
 
   async apply(inputs, ctx) {
@@ -73,7 +76,6 @@ module.exports = {
     // The concept's own header next, before anything is read: a property write on the concept that holds it commits
     // first, and a rename then reads, and writes back, what that write left (ADR 0018 Amendment 4, item 1).
     await S.lockNode(tx, inputs.concept);
-    if (typeof inputs.slug === 'string') await K.recheck(read, [{ concept: inputs.concept, slug: inputs.slug }]);
 
     const facts = await K.conceptFacts(read, inputs.concept);
     if (!facts) throw refusal(K.UNKNOWN_CONCEPT.code, `No concept header has the tapestryKey ${inputs.concept}. Name a concept by its header's tapestryKey.`, { input: 'concept' });
@@ -81,6 +83,13 @@ module.exports = {
     const ta = K.assistant();
     if (!ta || h.author !== ta) throw refusal(K.NOT_OWN_CONCEPT.code, `${h.names.singular || 'That concept'} (${h.uuid}) isn't this instance's own: its author is ${h.author || 'unknown'}, not the instance's assistant, so this write can't sign a new version of it. Nothing changed.`, { input: 'concept' });
     if (K.isFirmware(h.uuid)) throw refusal(K.FIRMWARE_CONCEPT.code, `${h.names.singular} (${h.uuid}) is a firmware concept, which a firmware reinstall rebuilds from its definition. Nothing changed.`, { input: 'concept' });
+    const newSlug = typeof inputs.slug === 'string' ? inputs.slug : h.slug;
+    // A firmware concept's slug, by the firmware's own list, with no read; only when the slug would change, so a
+    // concept that already holds one keeps it (ADR 0103 Decision 6).
+    const firmwareAt = `39998:${ta}:${newSlug}`;
+    if (newSlug !== h.slug && K.isFirmware(firmwareAt)) {
+      throw refusal(K.FIRMWARE_SLUG.code, `The slug ${newSlug} is the one the firmware names its concept at ${firmwareAt} by, and a ref by it should name that concept alone, so none of this instance's own concepts can take it. Nothing changed. Choose another slug.`, { input: 'slug' });
+    }
 
     const { deriveAllNames, toTitleName } = require('../../../lib/conceptNames');
     const oldNames = { singular: String(h.names.singular || ''), plural: String(h.names.plural || `${h.names.singular}s`) };
@@ -95,7 +104,18 @@ module.exports = {
     if (newNames.singular !== oldNames.singular && nameKeyed(newNames.singular)) {
       throw refusal(K.NAME_KEYED.code, `The server finds a concept named ${newNames.singular} by that name for its own features, so no other concept can take it. Nothing changed.`, { input: 'name' });
     }
-    const newSlug = typeof inputs.slug === 'string' ? inputs.slug : h.slug;
+    // A header whose JSON holds no oKeys has its singular name's key, which a rename moves: the new key stays with one
+    // own concept, as create-concept keeps it (ADR 0103 Decision 6). A header that holds oKeys reads nothing here.
+    if (newNames.singular !== oldNames.singular) {
+      const newKey = K.derivedOf(h.json, newNames.singular, null).oKey;
+      if (newKey !== h.oKey) {
+        const held = K.keyHolder(await K.ownConcepts(read), newKey, {
+          except: h.key,
+          ending: `and ${oldNames.singular} (${h.uuid}) has no key in its JSON, so its key would be the new name's. Nothing changed. Choose another name.`,
+        });
+        if (held) throw refusal(K.RENAME_KEY_IN_USE.code, held.message, { input: 'name' });
+      }
+    }
     const descTag = facts.nodes.conceptHeader.tags.find((t) => t.type === 'description');
     const oldDescription = descTag ? descTag.value : null;
     const newDescription = typeof inputs.description === 'string' ? (given.description || null) : oldDescription;
@@ -163,7 +183,11 @@ module.exports = {
     const cores = renamed.filter((r) => r !== 'conceptHeader').map((r) => facts.nodes[r].key);
     if (cores.length) changes.push({ change: 'core-nodes-renamed', concept: h.key, nodes: cores, count: cores.length });
     const description = newDescription || (json && json.conceptHeader && typeof json.conceptHeader.description === 'string' ? json.conceptHeader.description : null);
-    const concept = K.answerOf({ ...h, names: { ...newNames }, slug: newSlug, description }, facts.roles);
+    // The key and slug as the header gives them after the write: for one whose JSON holds no oKeys or oSlugs, the new
+    // name's (ADR 0103 Decision 6).
+    const slugTagged = headerTags.some((x) => x.type === 'slug') || changed.includes('slug');
+    const after = K.derivedOf(json, newNames.singular, slugTagged ? newSlug : null);
+    const concept = K.answerOf({ ...h, names: { ...newNames }, slug: after.slug, oKey: after.oKey, description }, facts.roles);
     return { data: { outcome: 'updated', concept, changed, letterOutOfDate }, changes };
   },
 };

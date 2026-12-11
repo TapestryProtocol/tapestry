@@ -56,6 +56,28 @@ const orphan = (s, p) => {
   const x = nodeOf(s, p.set.sloops);
   s.rels = s.rels.filter((r) => !(r.type === 'IS_A_SUPERSET_OF' && r.to === x.eid));
 };
+/**
+ * The seed's installed-firmware list (story graph-operations-first-slice #110) names firmware's set of marked fields
+ * (first) too: what firmware made is read from the list, not from the firmware files.
+ */
+const LIST = `39999:${TA}:installed-firmware`;
+const listFirst = (s, p) => {
+  if (!s.nodes.some((n) => n.props.uuid === LIST && !n.labels.includes('NostrEventTag'))) {
+    // The list a harness run adds, when the seed has none (the harness takes its own back out after a run).
+    const fake = require('../../helpers/graphFake');
+    const tmpFile = require('path').join(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'delete-set-list-')), 'state.json');
+    fake.writeState(tmpFile, s);
+    require('../../helpers/installedFirmwareGraph').addDefaultList(fake, tmpFile, { ta: TA });
+    Object.assign(s, fake.readState(tmpFile));
+  }
+  const list = s.nodes.find((n) => n.props.uuid === LIST && !n.labels.includes('NostrEventTag'));
+  const tag = list && s.rels.filter((r) => r.type === 'HAS_TAG' && r.from === list.eid).map((r) => s.nodes.find((n) => n.eid === r.to)).find((n) => n && n.props.type === 'json');
+  if (!tag) throw new Error(`delete-set's seed must hold the installed-firmware list ${LIST}`);
+  const json = JSON.parse(tag.props.value);
+  const first = nodeOf(s, p.set.first).props.uuid;
+  if (!json.graph.nodes.some((n) => n.uuid === first)) json.graph.nodes.push({ slug: first, uuid: first, name: first });
+  tag.props.value = JSON.stringify(json);
+};
 let MAIN = null;
 function main() {
   if (MAIN) return MAIN;
@@ -91,7 +113,7 @@ let DRY = null;
 function dry() {
   if (DRY) return DRY;
   DRY = (async () => {
-    const { file, p, before } = await G.fresh('delete-set-dry', { mutate: orphan });
+    const { file, p, before } = await G.fresh('delete-set-dry', { mutate: (s, q) => { orphan(s, q); listFirst(s, q); } });
     const a = G.runOn(file, [
       ...PREVIEWS.map(([id, more]) => del(id, { set: p.set[id], dryRun: true, ...more })),
       ...['apple', 'kitchen', 'stone', 'pea', 'map', 'dream', 'king'].map((id) => del(id, { set: p.set[id], dryRun: true, withLinks: true })),
@@ -139,7 +161,7 @@ let REF = null;
 function ref() {
   if (REF) return REF;
   REF = (async () => {
-    const { file, p, before } = await G.fresh('delete-set-ref');
+    const { file, p, before } = await G.fresh('delete-set-ref', { mutate: listFirst });
     const entry = before.nodes.find((n) => n.labels.includes('GraphChange')).props.tapestryKey;
     const flower = p.set.flower;
     const a = G.runOn(file, [
@@ -271,8 +293,9 @@ test('DS9: a node that isn\'t a set is refused not-a-set: an element, a property
   for (const id of ['superset', 'bare-superset', 'header', 'properties-set']) assert(/delete-concept/.test(err(await refused(`no-${id}`, 409, 'not-a-set'))), `${id}: names graph delete-concept (Decision 12)`);
 });
 
-test('DS10: one of firmware\'s sets is refused firmware-node, the set of marked fields among them', async () => {
-  await refused('no-first', 409, 'firmware-node');
+test('DS10: one of firmware\'s sets is refused firmware-node, the set of marked fields among them, naming the installed-firmware list', async () => {
+  const body = await refused('no-first', 409, 'firmware-node');
+  assert(String(body.error).includes(`the installed-firmware list (${LIST}) names`), `names the list it is read from (story graph-operations-first-slice #110); got ${show(body.error)}`);
 });
 
 test('DS11: a dry run stops at each of those too', async () => {

@@ -118,11 +118,11 @@ function strayStores(dir) {
 }
 
 /** Run the harness on `spec` in a child process; { child, data, dir }. */
-function runHarness(spec, { dir = tmp('graph-ops-'), env = null } = {}) {
+function runHarness(spec, { dir = tmp('graph-ops-'), env = null, timeout = 120000 } = {}) {
   const specFile = path.join(dir, 'spec.json');
   const outFile = path.join(dir, 'out.json');
   fs.writeFileSync(specFile, JSON.stringify({ owner: OWNER, admin: ADMIN, stranger: STRANGER, timeoutMs: 100000, ...spec }));
-  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout: 120000 });
+  const child = spawnSync(process.execPath, [HARNESS, specFile, outFile], { ...SPAWN, cwd: ROOT, env: env || childEnv(dir), timeout });
   let data = null;
   try { data = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* reported by the caller */ }
   return { child, data, dir };
