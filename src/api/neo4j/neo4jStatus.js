@@ -72,9 +72,8 @@ function getNeo4jStatus(req, res) {
                 res.json(result);
             })
             .catch(error => {
-                logFailure('checking neo4j service', error);
                 result.success = false;
-                result.error = error.message;
+                result.error = `The Neo4j status could not be read (${logFailure('checking neo4j service', error)}).`;
                 res.json(result);
             });
         return;
@@ -163,6 +162,12 @@ function getNeo4jStatus(req, res) {
     );
     
     // 6. Count relationship types
+    // Each relationship type's two log labels, fixed strings (ADR security-auth-exposure/0008 Decision 3).
+    const COUNT_LABELS = {
+        FOLLOWS: { count: 'counting follows relationships', parse: 'parsing follows count' },
+        REPORTS: { count: 'counting reports relationships', parse: 'parsing reports count' },
+        MUTES: { count: 'counting mutes relationships', parse: 'parsing mutes count' },
+    };
     ['FOLLOWS', 'REPORTS', 'MUTES'].forEach(relType => {
         promises.push(
             new Promise((resolve) => {
@@ -175,11 +180,11 @@ function getNeo4jStatus(req, res) {
                             result.relationships[relType.toLowerCase()] = parseInt(match[1], 10);
                         }
                     } catch (e) {
-                        logFailure(`parsing ${relType.toLowerCase()} count`, e);
+                        logFailure(COUNT_LABELS[relType].parse, e);
                     }
                     resolve();
                 }, (error) => {
-                    logFailure(`counting ${relType.toLowerCase()} relationships`, error);
+                    logFailure(COUNT_LABELS[relType].count, error);
                     resolve();
                 });
             })

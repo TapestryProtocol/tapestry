@@ -1,6 +1,6 @@
 # Story 14: A failure answer is a fixed sentence
 
-**Status:** In progress (Test Design)
+**Status:** In progress (Review)
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -128,12 +128,14 @@ the two key decoders, and the two host-state reads. Class B on public and signed
 - [ ] **AC-5 A stored key that can't be decoded is never quoted.**
   - The setup: a marker key that fails its checksum, stored as the Assistant's key.
   - The profile publish answers a fixed sentence, and neither the answer nor any log line holds the marker.
-  - The same holds for the key decoder the NIP-85 publish script uses.
-- [ ] **AC-6 The two host-state reads answer only what Decision 7 allows and start nothing.**
+  - The same holds for the four other Assistant publishes (identification tags, relay list, Duty Menu, self-Map), the
+    owner-scores hand-over, and the key decoder the NIP-85 publish script uses.
+  - The two other NIP-85 publish scripts decode a stored key through the same decoder.
+- [ ] **AC-6 The two host-state reads answer only what Decision 7 allows, start no gatherer and start no shell.**
   - The setup: a process running whose arguments hold a marker, and a snapshot written by the old code that holds a
     marker.
   - Neither read answers the marker to the owner or an admin, and no log line holds it.
-  - Their child process starts without a shell.
+  - Each child process they start, the dashboard's with a snapshot present included, starts without a shell.
   - With the snapshot missing, the read answers its existing "not available" body and starts no child process.
 - [ ] **AC-7 A converted site logs through the helper only.** In the AC-2 and AC-3 runs, nothing written to stdout or
       stderr holds a marker.
@@ -172,6 +174,16 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   the owner's decision.
 - **What scripts print to their own logs, and the shell scripts' credentials.** Queued by stories 10, 11 and 13.
 - **Unhandled promise rejections.** The audit saw two requests that reject outside any handler. Queued.
+- **Sites the scan can't see, handed to story 20.** Each answers error text through a variable, a returned object or a
+  local send function, so `known.json` does not hold it:
+  - `src/api/auth/signUpNewCustomer.js:112` answers error text.
+  - `src/api/concept/sharedByMe.js:99` answers error text (as `relayError`, at `:162`).
+  - `src/api/dlist-curation/index.js:302` answers error text.
+  - `src/api/search/profiles/whitelistPrecompute.js:138` answers error text.
+  - `src/api/taskExplorer/getTaskExplorerSingleTaskData.js:230-240` answers error text.
+  - `src/api/strfry/negentropySync.js:249` answers error text.
+  - Two older copies that nothing requires: `src/api/search/profiles/index_works_but_slow.js:97` and
+    `src/api/search/profiles/keyword/handler-works-but-slow.js:344`. This story leaves both as they are.
 
 ## Where the code differs
 
@@ -200,6 +212,38 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   those cases apart, and AC-3's status check holds each one to the status it had.
 - **Story 13's allowance moved.** Its scan allowed two lines that name `cypher-shell` in the orphaned-processes query.
   Those names now live in `src/lib/process-label.js`, and the allowance moved with them.
+- **Review round 1 found sites behind a read that succeeds.** The trusted-list refreshes and the list update answered
+  a write's stderr when the read before it succeeded. The local strfry import and the list update's scan now reject
+  with a fixed message and the exit code, and the refreshes answer `publish failed (<reason>)`. A walk run where the
+  reads succeed and the writes fail now covers the publishing routes.
+- **A relay's own refusal is kept in the list update.** ADR curated-dlist-update/0006 §4 reports a relay's reason for
+  each item. The library rejects a refusal with an Error that holds the relay's words, so the list update keeps a
+  message that reads as a NIP-01 refusal (`blocked: …`, `rate-limited: …` and the other prefixes). Any other Error
+  answers its reason from the closed list.
+- **The closed list is one pattern.** `answer-failure.js` exports `REASON`; `reasonOf` answers `unexpected` for
+  anything that does not match it, a `CypherShellError` included, and the tests use the same pattern.
+- **The walk fails on a throw outside a handler and on a request that runs out of time.** A route that may run out of
+  time is on a short list with its reason. Two reads of outside relays are
+  on that list. The profile search stream only looked stuck: it sets its own `Connection: keep-alive`, so the walk now
+  ends a chunked answer at its last chunk.
+- **The scan has a ceiling.** Besides each file's count, the suite holds a total: at most 287 sites in 137 files,
+  lowered with each fix and never raised. Round 1's fixes were at sites the scan can't see, so the total stays.
+- **Labels from a lookup.** Four template labels became lookups of fixed strings. The scan suite checks every label
+  given to the helpers, a lookup's strings included, against the pattern.
+
+## Changes a caller can see
+
+A search of `public/` and `ui/` found no page that matches on the old sentences.
+
+- The recently-active read answered nothing when its scan failed; it now answers 200 with `success: false`.
+- The sync's failure text changes from `Process exited with code N` to `The sync failed (exit N).`, and a failed sync
+  answers `output: ''` to the owner's side too. The owner loses strfry's stderr for a failed sync until story 21.
+- In the PageRank and profile search failure answers, `error` is a string where it was an object.
+- The kind 10040 publish answers `Publishing failed.` where it answered
+  `Internal server error while publishing signed event`.
+- A pinned-tag refresh whose publish fails reports `publish failed (<reason>)` in place of strfry's message.
+- In the list update, a failed local write or read reports a reason from the closed list in place of the error's
+  text.
 
 ## Answered at the Architecture gate (owner, 2026-12-10)
 

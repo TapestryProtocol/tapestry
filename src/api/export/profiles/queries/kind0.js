@@ -51,7 +51,7 @@ function handleGetKind0Event(req, res) {
     // An argument list, never a shell string: request values must not reach a shell.
     execFile('strfry', ['scan', JSON.stringify({ kinds: [0], authors: [pubkey], limit: 1 })], (error, stdout) => {
       if (error) {
-        logFailure('kind0 local read, trying external relays', error);
+        logFailure('kind0 local read', error);
         // If local strfry fails, continue to external relays
         fetchFromExternalRelays();
         return;

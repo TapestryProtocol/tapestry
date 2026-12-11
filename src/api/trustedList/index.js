@@ -79,25 +79,29 @@ async function publishToStrfry(event) {
   // above ~600–700 members) always failed to publish — which in turn
   // triggered the empty-membership retraction (B4a). stdin has no such cap.
   const { spawn } = require('child_process');
+  // A failure is a fixed message with the exit code or the signal, never stderr (ADR security-auth-exposure/0008):
+  // reasonOf reads it as a child process's failure.
+  const failed = (message, fields) => Object.assign(new Error(message), { spawnargs: ['import', '--no-verify'] }, fields);
   return new Promise((resolve, reject) => {
     const child = spawn('/usr/local/bin/strfry', ['import', '--no-verify']);
     let stdout = '';
-    let stderr = '';
     let settled = false;
     const finish = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
 
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      finish(reject, new Error('strfry import timed out after 5000ms'));
+      finish(reject, failed('strfry import timed out after 5000ms', { killed: true, signal: 'SIGKILL' }));
     }, 5000);
 
     child.stdout.on('data', (d) => { stdout += d; });
-    child.stderr.on('data', (d) => { stderr += d; });
+    // Read so the pipe never fills; never answered or logged.
+    child.stderr.on('data', () => {});
     child.on('error', (err) => { clearTimeout(timer); finish(reject, err); });
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (code === 0) finish(resolve, stdout);
-      else finish(reject, new Error(`strfry import exited ${code}: ${stderr.trim()}`));
+      else if (Number.isInteger(code)) finish(reject, failed(`strfry import exited ${code}`, { status: code }));
+      else finish(reject, failed('strfry import was stopped by a signal', { status: null, signal: typeof signal === 'string' ? signal : null }));
     });
 
     child.stdin.on('error', (err) => { clearTimeout(timer); finish(reject, err); });

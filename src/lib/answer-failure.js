@@ -10,20 +10,24 @@
  *   logFailure(label, err)               writes one line to stderr and returns the reason. The line holds the label,
  *                                        the reason, the error's name and code, and up to eight stack frames from this
  *                                        checkout's own files; for a system error that is not a child process's, its
- *                                        syscall and path. Never its message, cmd, spawnargs, stdout or stderr.
+ *                                        syscall and path (the path only when short and printable).
+ *                                        Never its message, cmd, spawnargs, stdout or stderr.
  *   answerFailure(res, err, { label, status, body })
  *                                        logFailure, then answers `body` with `status` (500 when not given). body is
  *                                        the handler's object, or a function of the reason that returns it; nothing is
  *                                        added to it. Once headers are sent it ends the response instead.
  *   answerOutput(res, stdout, body)      answers body with `output: stdout`: a route that exists to show a program's
  *                                        output, on the owner's side only (Decision 5). Never stderr.
+ *   REASON                               the closed list as one pattern; reasonOf answers `unexpected` for anything
+ *                                        that does not match it.
  *
  * The label follows ADR 0007: a fixed string at the call site, lower-case letters, digits, spaces and hyphens, never
  * built from request input. Any other label is refused with a TypeError before anything is logged or answered.
  *
  * The closed list of reasons:
- *   the reason a CypherShellError already has
- *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed
+ *   the reason a CypherShellError already has, when it is one of those below
+ *   not installed, timed out, output too large, exit <n>, killed by <signal>   a child process failed (n a whole
+ *                                                                              number above 0, signal a signal name)
  *   sign-in refused, Neo4j unreachable, database error                         a Neo4j driver error, by its code
  *   file missing, not permitted                                                ENOENT, EACCES or EPERM from a file call
  *   unreachable                              ECONNREFUSED, ENOTFOUND, ETIMEDOUT, ECONNRESET from a network call
@@ -37,6 +41,10 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const MAX_FRAMES = 8;
 const NETWORK = new Set(['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET']);
 const SIGNAL = /^SIG[A-Z0-9]+$/;
+/** The closed list, as one pattern: every reason the helper gives matches it, and nothing else does. */
+const REASON = /^(?:not installed|timed out|output too large|exit [1-9]\d{0,9}|killed by SIG[A-Z0-9]+|sign-in refused|Neo4j unreachable|database error|file missing|not permitted|unreachable|unexpected)$/;
+// A path is logged only when it is short and printable.
+const PRINTABLE_PATH = /^[\w@%+=:,./-]{1,200}$/;
 
 function checkLabel(label) {
   if (typeof label !== 'string' || !LABEL.test(label)) {
@@ -61,7 +69,8 @@ function childReason(e) {
   if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || code === 'ENOBUFS') return 'output too large';
   if (code === 'ETIMEDOUT' || (e.killed === true && e.signal)) return 'timed out';
   const status = typeof e.status === 'number' ? e.status : (typeof code === 'number' ? code : null);
-  if (status !== null && status !== 0) return `exit ${status}`;
+  if (Number.isInteger(status) && status > 0) return `exit ${status}`;
+  if (status !== null && status !== 0) return 'unexpected';
   if (typeof e.signal === 'string' && SIGNAL.test(e.signal)) return `killed by ${e.signal}`;
   if (code === 'EACCES' || code === 'EPERM') return 'not installed';
   return 'unexpected';
@@ -79,9 +88,15 @@ const isNeo4jError = (e) => e.name === 'Neo4jError' || (typeof e.code === 'strin
 
 /** A reason from the closed list. */
 function reasonOf(err) {
+  const reason = reasonFor(err);
+  return REASON.test(reason) ? reason : 'unexpected';
+}
+
+function reasonFor(err) {
   if (!isObject(err)) return 'unexpected';
   const e = err;
-  if (e.name === 'CypherShellError' && typeof e.reason === 'string') return e.reason;
+  // A CypherShellError's reason comes from the closed list (src/lib/cypher-shell.js); reasonOf checks it all the same.
+  if (e.name === 'CypherShellError') return typeof e.reason === 'string' ? e.reason : 'unexpected';
   if (isNeo4jError(e)) return neo4jReason(e);
   if (isChildFailure(e)) return childReason(e);
   if (e.code === 'ENOENT') return 'file missing';
@@ -99,11 +114,16 @@ function framesOf(e) {
   const name = typeof e.name === 'string' ? e.name : 'Error';
   const head = message ? `${name}: ${message}` : name;
   // The message can hold newlines and lines that look like frames, so cut it by its own text where the stack starts
-  // with it; otherwise keep only what follows the message's last line.
-  let rest = stack.startsWith(head) ? stack.slice(head.length) : stack;
-  if (!stack.startsWith(head) && message) {
-    const at = stack.lastIndexOf(message.split('\n').pop());
-    if (at >= 0) rest = stack.slice(at + message.split('\n').pop().length);
+  // with it; otherwise keep only what follows the message's last line. A stack that holds neither (the message was
+  // replaced after the stack was read, or the stack was assigned) gives no frames: what it holds can't be told apart.
+  let rest;
+  if (stack === head || stack.startsWith(`${head}\n`)) {
+    rest = stack.slice(head.length);
+  } else {
+    const last = message.split('\n').pop();
+    const at = last ? stack.lastIndexOf(`${last}\n`) : -1;
+    if (at < 0) return [];
+    rest = stack.slice(at + last.length);
   }
   const frames = [];
   for (const line of rest.split('\n')) {
@@ -131,7 +151,7 @@ function logFailure(label, err) {
     parts.push(code ? `(${name} ${code})` : `(${name})`);
     if (!isChildFailure(err) && typeof err.syscall === 'string' && safeWord(err.syscall)) {
       parts.push(`syscall ${err.syscall}`);
-      if (typeof err.path === 'string' && !/[\n\r]/.test(err.path)) parts.push(`path ${err.path}`);
+      if (typeof err.path === 'string') parts.push(PRINTABLE_PATH.test(err.path) ? `path ${err.path}` : 'path (not shown)');
     }
     const frames = framesOf(err);
     if (frames.length) parts.push(`at ${frames.join(' | ')}`);
@@ -160,4 +180,4 @@ function answerOutput(res, stdout, body = {}) {
   return res.json({ ...body, output: stdout === undefined || stdout === null ? '' : String(stdout) });
 }
 
-module.exports = { reasonOf, logFailure, answerFailure, answerOutput, LABEL };
+module.exports = { reasonOf, logFailure, answerFailure, answerOutput, LABEL, REASON };

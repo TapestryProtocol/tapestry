@@ -289,3 +289,66 @@ The machine was under heavy load during the slower runs. Each kill there names a
 - Counts and fixtures: `known.json` matches the scan at 287 sites in 137 files. The fixtures hold no local path and no connection details.
 - AC-11: The diff touches none of the five protected paths.
 - The machine: `git status --short` is empty after the pass, and `~/.tapestry/lmdb` does not exist.
+
+## Fixes, round 1
+
+Failing tests first, then the fixes, in two commits on the same branch. Each line names the test that now covers the
+finding.
+
+The round also found a gap in the run after Implementation: suites that run only from `test/registry.js` did nothing
+when started on their own. Run through their `run()`, six expected the old text of a failure answer. Each now expects
+a reason from the closed list; the test plan's Verification names them.
+
+1. The kind0 label is `kind0 local read`. R1 in the scan suite reads every label given to `logFailure`,
+   `answerFailure` and `startChild` under `src/` and checks it against `LABEL`, a lookup's strings included.
+2. `publishToStrfry` rejects with `strfry import exited <code>` and the code, or a fixed message for a signal, and no
+   longer keeps stderr. Both refresh paths answer `publish failed (<reason>)` through `logFailure('pinned tag publish', …)`.
+   R6 in the walk covers both routes.
+3. `normalizeError` returns `reasonOf(err)` for every Error. The list update's scan rejects with a fixed message and the
+   exit code. The relay path keeps a relay's own NIP-01 refusal, because ADR curated-dlist-update/0006 §4 reports it
+   and its suite checks it; any other Error there answers a reason. `curated-dlist-update-publish` H22 expected the error's text and now
+   expects a reason.
+4. `privkeyBytesOf` uses `decodeStoredKey(s, 'the Assistant key')`. AC-5 runs the four routes, and the profile publish,
+   with both bad keys, in the writes-fail scenario so each reaches the key.
+5. The walk fails on an `uncaught:` or `unhandled rejection:` line, and on a request that runs out of time unless its
+   route is in `MAY_TIME_OUT` with a reason. Two reads of outside relays are listed: they wait out their client's own
+   timeout and start no child process. The profile search stream did end; it sets `Connection: keep-alive`, so the
+   walk's client waited for the socket. The client now ends a chunked answer at its last chunk.
+6. A writes-fail run: `strfry scan` answers from fixture events by the call's filter, the publish policy is local-only,
+   and every write fails. R6 checks that eight publishing routes reach their write and answer no child-process text.
+   The self-Map publish is not in it: its read waits on relays the walk refuses, and it answers 503 before any write.
+   Its key is covered by AC-5.
+7. `answer-failure.js` exports `REASON`. `reasonOf` returns a reason only when it matches, so a free-text `reason` on any
+   error, a `CypherShellError` included, gives `unexpected`, and `exit <n>` needs a whole number above 0. The handler
+   suite builds its patterns from `REASON`.
+8. `framesOf` returns no frames when the stack starts with neither the error's head nor the message's last line. R8
+   holds the review's five tests.
+9. The path is logged only when it matches `/^[\w@%+=:,./-]{1,200}$/`, otherwise as `path (not shown)`. R9 holds the
+   tests.
+10. The scan suite holds a ceiling of 287 sites in 137 files, with a control showing a raised list fails it. Round 1's
+    fixes were at sites the scan can't see, so the ceiling did not drop.
+11. `decodeStoredKey` in all three. The owner-scores hand-over has a unit case with both bad keys; the two scripts have
+    a source check.
+12. The analyzer uses `execFileSync('ps', ['-p', String(pid), '-o', 'pid='])`. AC-6 now says the reads start no gatherer
+    and no shell. R12 runs the dashboard read with a snapshot and a running task, and checks that nothing starts
+    through a shell. The two `uptime` calls stay.
+13. The success run for the kind 10040 publish answers `Event published successfully`, and R13 checks the answer and the
+    log hold none of the output. The stdout log line is gone.
+14. `neo4jStatus.js:77` answers `The Neo4j status could not be read (<reason>).` The other six sites are listed in the
+    story's out-of-scope section for story 20.
+15. `SITE_ROUTES` adds nineteen public and signed-in routes: those the walk found and the other converted handlers,
+    the Neo4j status read included. PageRank generate is owner-only by the route table, so the walk does not send it.
+16. The four template labels are lookups of fixed strings in `neo4jStatus.js` and `strfryStatus.js`.
+17. The scan counts `{ ...err }` as a use of the whole error and flags a `.stderr` or `.stdout` property read. Neither
+    adds a site in the tree; each has a control.
+18. The story's status is "In progress (Review)". The ADR has Amendment 1 on streams.
+19. R19 adds the `parse_error` case. `priorityQueue`, `taskStatus` and the events analysis are left as they are:
+    Decision 7's text decides what they may hold, and the scrub matches today's snapshot.
+20. The story has a "Changes a caller can see" list.
+21. The two older copies are on the story 20 list, unedited.
+22. Unit cases for mutations 3, 5, 9, 10, 11, 16, 28, 31, 35, 36 and 55. Mutations 41, 47, 48 and 51 now have a case
+    each in the host-state suite (an events read that throws, a snapshot that can't be parsed, a configuration that
+    can't be read, a customer read that throws). Mutation 66 has a case: a repeated query key makes the stream's own
+    code throw. Mutation 76 has a case: the customer kind 10040 check with every failure kind; its returned `error`
+    is not answered by the route, which is why no run saw it. Mutations 32, 56 and 67 stay: they change nothing an
+    answer or a log line shows.

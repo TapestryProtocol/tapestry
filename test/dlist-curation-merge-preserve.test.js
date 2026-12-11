@@ -176,7 +176,14 @@ test('U9: fetchCurrentMap — a lookup ERROR rejects with a plain message (never
   ]) {
     let err = null;
     try { await fetchCurrentMap(PK_USER, deps(over).d); } catch (e) { err = e; }
-    assert(err && /current Treasure Map/i.test(err.message) && /(timed out|failed)/.test(err.message), `AC-5: a ${name} error rejects with a message naming the lookup and the cause; got ${err && err.message}`);
+    if (name === 'scanLocal') {
+      // The local read's cause is a reason from the closed list, never the error's text (ADR security-auth-exposure/0008).
+      const { REASON } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+      const cause = err && /\(([^()]+)\)$/.exec(err.message);
+      assert(err && /current Treasure Map/i.test(err.message) && cause && REASON.test(cause[1]) && !/scan timed out/.test(err.message), `AC-5: a ${name} error rejects with a message naming the lookup and a reason; got ${err && err.message}`);
+    } else {
+      assert(err && /current Treasure Map/i.test(err.message) && /(timed out|failed)/.test(err.message), `AC-5: a ${name} error rejects with a message naming the lookup and the cause; got ${err && err.message}`);
+    }
   }
 });
 

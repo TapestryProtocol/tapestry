@@ -67,15 +67,26 @@ function ensureWebSocket() {
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 
-/** The nostr library sometimes throws a bare string, not an Error. */
+/** The nostr library sometimes throws a bare string, not an Error: a relay's own refusal, kept as it is. */
 function normalizeError(err) {
   if (typeof err === 'string') return err;
-  // A child process's, a file call's or a network call's failure, or Node's own refusal, answers its reason only: its
-  // message quotes the command (ADR security-auth-exposure/0008).
-  if (err instanceof Error && (reasonOf(err) !== 'unexpected' || /^ERR_/.test(String(err.code)))) return reasonOf(err);
-  if (err instanceof Error) return err.message || String(err);
+  // An Error answers its reason from the closed list only, never its message (ADR security-auth-exposure/0008).
+  if (err instanceof Error) return reasonOf(err);
   if (err == null) return 'unknown error';
   try { return JSON.stringify(err); } catch { return String(err); }
+}
+
+// A relay's refusal as NIP-01 words it: a machine-readable prefix, then the relay's own short message.
+const RELAY_REFUSAL = /^(?:duplicate|pow|blocked|rate-limited|invalid|restricted|mute|error|auth-required): [^\n\r]{0,200}$/;
+
+/**
+ * A relay send's failure. The library rejects a refusal with an Error that holds the relay's own words, which ADR
+ * curated-dlist-update/0006 §4 reports for the item; those are kept when they read as a NIP-01 refusal. Any other Error
+ * answers its reason from the closed list (ADR security-auth-exposure/0008).
+ */
+function relayError(err) {
+  if (err instanceof Error && reasonOf(err) === 'unexpected' && RELAY_REFUSAL.test(String(err.message))) return err.message;
+  return normalizeError(err);
 }
 
 function withTimeout(promise, ms, message) {
@@ -231,17 +242,22 @@ function scanStrfry(filter) {
     const finish = (fn, v) => { if (!settled) { settled = true; clearTimeout(timer); fn(v); } };
     const proc = spawn('strfry', ['scan', JSON.stringify(filter)], { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    let err = '';
+    // A failure is a fixed message with the exit code, never stderr (ADR security-auth-exposure/0008); reasonOf reads it
+    // as a child process's failure.
+    const failed = (message, fields) => Object.assign(new Error(message), { spawnargs: ['scan'] }, fields);
     timer = setTimeout(() => {
       proc.kill('SIGKILL');
-      finish(reject, new Error(`strfry scan timed out after ${SCAN_TIMEOUT_MS}ms`));
+      finish(reject, failed(`strfry scan timed out after ${SCAN_TIMEOUT_MS}ms`, { killed: true, signal: 'SIGKILL' }));
     }, SCAN_TIMEOUT_MS);
     proc.stdout.on('data', (c) => { out += c; });
-    proc.stderr.on('data', (c) => { err += c; });
+    // Read so the pipe never fills; never answered or logged.
+    proc.stderr.on('data', () => {});
     proc.on('error', (e) => finish(reject, e));
-    proc.on('close', (code) => {
+    proc.on('close', (code, signal) => {
       if (code !== 0) {
-        finish(reject, new Error(`strfry scan exited ${code}${err.trim() ? `: ${err.trim().slice(0, 200)}` : ''}`));
+        finish(reject, Number.isInteger(code)
+          ? failed(`strfry scan exited ${code}`, { status: code })
+          : failed('strfry scan was stopped by a signal', { status: null, signal: typeof signal === 'string' ? signal : null }));
         return;
       }
       const events = [];
@@ -527,7 +543,7 @@ async function update(req, res, d) {
         // The settled value is read as well as the status, so a fulfilled "connection failure: …" can't read as sent.
         s.places[url] = CONNECTION_FAILURE.test(String(said)) ? { status: 'failed', error: String(said) } : { sent: true };
       } catch (err) {
-        s.places[url] = { status: 'failed', error: normalizeError(err) };
+        s.places[url] = { status: 'failed', error: relayError(err) };
       }
     })));
   }

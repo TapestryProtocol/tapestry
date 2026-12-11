@@ -53,6 +53,18 @@ function getStrfryStatus(req, res) {
     
     // 2. Get Strfry event counts by kind
     const eventKinds = [0, 1, 3, 7, 1984, 10000, 10040, 30382, 30818];
+    // Each kind's two log labels, fixed strings (ADR security-auth-exposure/0008 Decision 3): [count, parse].
+    const KIND_LABELS = {
+        0: ['strfry count for kind 0', 'parsing count for kind 0'],
+        1: ['strfry count for kind 1', 'parsing count for kind 1'],
+        3: ['strfry count for kind 3', 'parsing count for kind 3'],
+        7: ['strfry count for kind 7', 'parsing count for kind 7'],
+        1984: ['strfry count for kind 1984', 'parsing count for kind 1984'],
+        10000: ['strfry count for kind 10000', 'parsing count for kind 10000'],
+        10040: ['strfry count for kind 10040', 'parsing count for kind 10040'],
+        30382: ['strfry count for kind 30382', 'parsing count for kind 30382'],
+        30818: ['strfry count for kind 30818', 'parsing count for kind 30818'],
+    };
     
     // Function to get event count for a specific kind
     function getEventCountByKind(kind) {
@@ -60,7 +72,7 @@ function getStrfryStatus(req, res) {
             const cmd = `strfry scan --count '{"kinds":[${kind}]}' 2>/dev/null`;
             exec(cmd, EXEC_OPTS, (error, stdout, stderr) => {
                 if (error) {
-                    logFailure(`strfry count for kind ${kind}`, error);
+                    logFailure(KIND_LABELS[kind][0], error);
                     resolve();
                     return;
                 }
@@ -70,7 +82,7 @@ function getStrfryStatus(req, res) {
                     const count = parseInt(stdout.trim(), 10);
                     result.events.byKind[kind] = isNaN(count) ? 0 : count;
                 } catch (e) {
-                    logFailure(`parsing count for kind ${kind}`, e);
+                    logFailure(KIND_LABELS[kind][1], e);
                 }
                 resolve();
             });

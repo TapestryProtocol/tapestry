@@ -1006,7 +1006,10 @@ test('H22: a local import that fails is reported for its item — "failed", with
   const r = await runUpdate({ knobs: { localPublish: (e) => (e.kind === 5 ? 'reject' : 'store') } });
   assert(r.res.statusCode === 200, `AC-8: a partial failure is a report, not an error; got ${r.res.statusCode} ${brief(r.res.body)}`);
   const del = resultFor(r.res.body, 'delete', DELETE_REFS);
-  assert(placeOf(del, 'local').status === 'failed' && /boom/.test(String(placeOf(del, 'local').error)), `ADR 0006 §4: failed, with the reason; got ${brief(del)}`);
+  // The reason is one from the closed list, never the error's text (ADR security-auth-exposure/0008).
+  const { REASON } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+  const local = placeOf(del, 'local');
+  assert(local.status === 'failed' && REASON.test(String(local.error)) && !/boom/.test(String(local.error)), `ADR 0006 §4: failed, with the reason; got ${brief(del)}`);
   assert(placeOf(resultFor(r.res.body, 'copy', COPY_REFS), 'local').status === 'published', 'AC-8: the copy that landed is reported as published');
 });
 

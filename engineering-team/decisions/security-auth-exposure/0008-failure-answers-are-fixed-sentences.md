@@ -218,6 +218,9 @@ reach.
 - **Error-first callbacks.** `exec(cmd, (error, stdout, stderr) => …)` sites pass `error` to the helper and never
   read `stderr`.
 - **Streams.** A handler that has sent headers ends the stream with its sentence as the last event.
+  - **Amendment 1 (review round 1, 2026-12-10).** `answerFailure` on a response that has sent its headers ends the
+    response and sends nothing. A stream that needs a last event sends its own fixed one, as the profile search stream
+    does, before it ends. The decision is unchanged: no error text reaches the stream either way.
 - **What the helper must not do.** Read `message` for anything except choosing a reason by a fixed pattern; attach
   the error to the answer; log the error object.
 - **The runtime walk** runs in a child process with the walker's stubs and temp directories. A route whose handler

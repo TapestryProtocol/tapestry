@@ -31,6 +31,7 @@ const {
 } = require('../../lib/identification-tags');
 const { lookupByAddresses, tagRelays } = require('./attention');
 const { logFailure } = require('../../lib/answer-failure');
+const { decodeStoredKey } = require('../../lib/stored-key');
 
 const HEX64 = /^[0-9a-f]{64}$/i;
 
@@ -95,7 +96,8 @@ function defaultDeps() {
 function privkeyBytesOf(privkey) {
   if (privkey instanceof Uint8Array) return privkey;
   const s = String(privkey);
-  if (s.startsWith('nsec')) return getNostrTools().nip19.decode(s).data;
+  // A key that can't be decoded throws a fixed error that holds none of it (ADR security-auth-exposure/0008).
+  if (s.startsWith('nsec')) return decodeStoredKey(s, 'the Assistant key');
   return Uint8Array.from(Buffer.from(s, 'hex'));
 }
 

@@ -135,8 +135,7 @@ async function handlePublishSignedKind10040(req, res) {
                 });
             }
 
-            console.log('Publishing script output:', stdout);
-            
+            // The script's output is read for its success phrase only; it is not logged or answered.
             // Check if the script output indicates success
             if (stdout.includes('Event published successfully') || stdout.includes('✅')) {
                 res.json({

@@ -45,9 +45,9 @@ const SITE_ROUTES = WALK.ARCHITECTURE_ROUTES;
 const MARK = marker();
 const OUT = `So${crypto.randomBytes(8).toString('hex')}`;
 
-/** The closed list of reasons (ADR 0008 Decision 3); `exit <n>` and `killed by <signal>` as patterns. */
-const REASON = /^(?:not installed|timed out|output too large|exit \d+|killed by SIG[A-Z0-9]+|sign-in refused|Neo4j unreachable|database error|file missing|not permitted|unreachable|unexpected)$/;
-const REASON_IN_TEXT = /\b(?:not installed|timed out|output too large|exit \d+|killed by SIG[A-Z0-9]+|sign-in refused|Neo4j unreachable|database error|file missing|not permitted|unreachable|unexpected)\b/g;
+/** The closed list of reasons (ADR 0008 Decision 3), as the helper exports it: one pattern for the code and the tests. */
+const { REASON } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+const REASON_IN_TEXT = new RegExp(`\\b${REASON.source.replace(/^\^/, '').replace(/\$$/, '')}\\b`, 'g');
 
 /** The sign-in check with a request body of each type (AC-4). */
 const SIGN_IN_BODIES = { number: 1, array: ['x'], object: { a: 1 }, boolean: true };

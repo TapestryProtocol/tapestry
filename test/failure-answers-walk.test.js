@@ -86,7 +86,7 @@ const ADDED_ROUTES = [
   'GET /api/dictionaries/concepts/items', 'GET /api/adoption-twins',
   'GET /api/strfry-status', 'GET /api/instance-status', 'GET /api/get-kind0', 'GET /api/get-recently-active-pubkeys',
   'GET /api/assistant/status', 'GET /api/get-kind10040-info',
-  'GET /api/get-nip85-status', 'GET /api/assistant/my-assistants',
+  'GET /api/get-nip85-status', 'GET /api/assistant/my-assistants', 'GET /api/neo4j-status',
 ];
 const SITE_ROUTES = [...ARCHITECTURE_ROUTES, ...ADDED_ROUTES];
 

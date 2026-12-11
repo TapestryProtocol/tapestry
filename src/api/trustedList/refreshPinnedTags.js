@@ -26,6 +26,7 @@ const { buildAndPublishTL } = require('./index');
 const { resolvePov } = require('../_shared/pov');
 const { curateNotes } = require('../../lib/event-tagging');
 const { resolveMembershipMethod } = require('./membershipMethods');
+const { logFailure } = require('../../lib/answer-failure');
 
 const TA_PUBKEY = profileTags.TA_PUBKEY;
 const TAG_PINNING_Z_TAG = profileTags.TAG_PINNING_Z_TAG;
@@ -245,7 +246,7 @@ async function runOnePin(pinEvent) {
     // dTag so refreshAllPinnedTags keeps it in currentDTags and
     // retractStaleTLs does NOT treat this pin's existing (healthy) TL as
     // stale — a transient publish failure must never wipe a live TL.
-    return { status: 'error', errorReason: `publish failed: ${err.message}`, dTag };
+    return { status: 'error', errorReason: `publish failed (${logFailure('pinned tag publish', err)})`, dTag };
   }
 }
 
@@ -384,7 +385,7 @@ async function runOneNotePin(pinEvent, options = {}) {
     });
     return { status: 'ok', dTag, memberCount: published.length, partial, uuid: uuid || (event && event.id) };
   } catch (err) {
-    return { status: 'error', dTag, errorReason: err.message };
+    return { status: 'error', dTag, errorReason: `publish failed (${logFailure('pinned tag publish', err)})` };
   }
 }
 

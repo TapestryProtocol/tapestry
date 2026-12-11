@@ -4,8 +4,8 @@
 **ADR:** `engineering-team/decisions/security-auth-exposure/0008-failure-answers-are-fixed-sentences.md`
 **Book:** none yet
 **Date:** 2026-12-10
-**State:** implemented. The suites and their fixtures are in the tree; the run against the code before the change,
-and the run after it, are recorded under Verification.
+**State:** implemented, with review round 1's tests and fixes. The suites and their fixtures are in the tree; the
+runs before and after each change are recorded under Verification.
 
 ## Coverage map
 
@@ -77,6 +77,28 @@ Five suites, all stack-free. Shared pieces:
 | AC-10 | not automated: a check on a throwaway instance, then on staging and production after each deploy | manual |
 | AC-11 | not a test in this suite: the Review gate reads the diff against the five protected paths | review |
 
+Review round 1 added these, named by the finding they cover (R1 is finding 1, and so on):
+
+| Finding | Test name | Level |
+|---|---|---|
+| 1 | `R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts, or a lookup of such strings` | static |
+| 5 | `R5 no request runs out of time, but the ones listed with a reason` | walk |
+| 5 | `R5 nothing is thrown or rejected outside a handler during the walk` | walk |
+| 2, 3, 6 | `R6 in the writes-fail run, each publishing route reads what it needs and reaches its failing write` | walk |
+| 2, 3, 6 | `R6 in the writes-fail run, no answer and no line written holds child-process text` | walk |
+| 7 | three `R7 …` cases: the exported `REASON`, a free-text reason, a signal or status that is not a name or a whole number | unit |
+| 8 | five `R8 …` cases: a frame-like message line, renamed, replaced or assigned, 20 frames, frames from outside | unit |
+| 9 | two `R9 …` cases: a path that is not shown, and a child failure's line with no path | unit |
+| 10 | `R10 known.json holds at most the ceiling, and the scan finds no more`, and `R10 adding a site and raising its entry to match fails the ceiling` | static |
+| 4 | `AC-5 <route> answers a fixed sentence, and neither the answer nor any log line quotes the key` (5 routes) | handler |
+| 11 | `AC-5 the owner-scores hand-over logs no stored key it cannot decode` | unit |
+| 11 | `AC-5 the two NIP-85 publish scripts that read a stored key no longer hand it to the decoder bare` | static |
+| 12 | `R12 the dashboard read, with a snapshot present, starts no gatherer and nothing through a shell` | handler |
+| 13 | `R13 the kind 10040 publish, when its script says it published, answers success without the script's output, and logs none of it` | walk |
+| 17 | the controls for a spread error and a `.stderr` property read | static |
+| 19 | `R19 the dashboard read answers no stored message beside any error status, parse_error included` | handler |
+| 22 | `R22 …` unit cases in `answer-failure`, three handler cases and one gatherer case in `host-state-reads`, and two in-process cases in the handler suite (the profile search stream's error event, the customer kind 10040 check) | unit, handler |
+
 Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk's AC-7 in
 `test/failure-answers-walk.test.js`; AC-3, AC-4's sign-in check, AC-5, the handlers' AC-7 and AC-8 in
 `test/failure-answers-handlers.test.js`; AC-4's scan and AC-9 in `test/failure-answers-scan.test.js`; AC-6 in
@@ -132,6 +154,12 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
   the Architecture's site list taken out. Implementation also fixed the fifteen routes below, so the list now holds
   287 sites in 137 files: 76 sites went, in 42 files, and 33 files left the list. The sync handler keeps one site, its
   owner's-side answer of the sync's stderr, for story 21.
+- **The writes-fail scenario.** The stand-in answers a `strfry scan` from a pool of fixture events, by the call's
+  filter (ids, kinds, authors, tags, limit). The publish policy is local-only, the instance names no DList relays,
+  and every other call fails. Each publishing route then reads what it needs and its write fails. AC-5's key runs use
+  the same scenario, so each Assistant publish reaches the stored key.
+- **A chunked answer ends at its last chunk.** The walk's client used to wait for the socket to close; a stream that
+  sets its own `Connection: keep-alive` kept it open past the request's time.
 - **Registration.** The five suites are in `test/registry.js` after story 13's.
 
 ## How the written suite differs from the plan
@@ -209,3 +237,35 @@ Also passing: `node test/one-helper-runs-cypher-shell.test.js` (105 passed), `no
 them), and `bash scripts/harness-lint.sh` (clean). Two of those suites expected the old text in a failure answer and
 now expect a reason from the closed list: `assistant-publish-relays` (E1) and `assistant-self-map-publish` (C2).
 `~/.tapestry/lmdb` does not exist after the runs.
+
+Run on 2026-12-10 with review round 1's tests, before its fixes. Each new test that guards a finding fails for that
+finding's reason; the cases for branches the earlier tests did not reach already pass.
+
+- `answer-failure`: 41 passed, 5 failed. `REASON` is not exported, a free-text reason and an odd status pass through,
+  a replaced message or an assigned stack lets a message line be logged, and an unprintable path is logged.
+- `failure-answers-scan`: 25 passed, 1 failed. One label holds a comma and four are templates.
+- `failure-answers-walk`: 13 passed, 3 failed. The kind0 read throws outside its handler and never answers, and the
+  writes-fail run finds a write's stderr in the two trusted-list refreshes and the list update.
+- `failure-answers-handlers`: 17 passed, 7 failed. Four Assistant publishes and the owner-scores hand-over log a key
+  that can't be decoded, the two NIP-85 scripts decode a stored key bare, and the kind 10040 publish logs its
+  script's output.
+- `host-state-reads`: 14 passed, 1 failed. The dashboard read, with a snapshot present, starts a child through a
+  shell.
+
+Run on 2026-12-10 after review round 1's fixes. Every suite passes:
+
+- `answer-failure`: 46 passed.
+- `failure-answers-scan`: 27 passed. `known.json` holds 287 sites in 137 files, the ceiling.
+- `failure-answers-walk`: 16 passed.
+- `failure-answers-handlers`: 24 passed.
+- `host-state-reads`: 15 passed.
+
+Also passing: `one-helper-runs-cypher-shell` (105), `admin-action-sweep` (9), `task-process-reads-owner` (6),
+`assistant-publish-relays` (39), `assistant-self-map-publish` (96), `negentropy-sync-presets` (95), `harness-lint`
+(85), and the 158 suites that name a file the story changed, each through its exported `run()`. A correction to the
+run after Implementation: suites that run only from `test/registry.js` export `run()` and do nothing when started on
+their own, and that run started them on their own. Run properly, six expected the old text of a failure answer:
+`assistant-duty-menu-publish` (W1), `assistant-relay-list-publish` (P9), `assistant-taggings-publish` (E7),
+`dlist-curation-header-endpoint` (H10), `dlist-curation-merge-preserve` (U9, the local read) and `dictionary-gum2`
+(S1, a source check of the log line). One more expected it after round 1's fixes: `curated-dlist-update-publish`
+(H22). Each now expects a reason from the closed list. `~/.tapestry/lmdb` does not exist after the runs.

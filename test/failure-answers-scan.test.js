@@ -303,15 +303,50 @@ function labelsGiven() {
   return out;
 }
 
-test('R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts', () => {
+/**
+ * A lookup of fixed labels: `NAME[key]`, `NAME[key][n]` or `NAME[key].name`, NAME being a const object literal in the
+ * same file that holds only quoted strings LABEL accepts (no template, no concatenation). Its strings, or null.
+ */
+function lookupLabels(rel, text) {
+  const m = /^([A-Z][A-Z0-9_]*)\[[\w.]+\](?:\[\d+\]|\.\w+)?$/.exec(text);
+  if (!m) return null;
+  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const code = codeOnly(src);
+  const decl = new RegExp(`\\bconst\\s+${m[1]}\\s*=\\s*\\{`).exec(code);
+  if (!decl) return null;
+  const open = decl.index + decl[0].length - 1;
+  const body = src.slice(open + 1, closing(code, open) - 1);
+  if (/[`+]/.test(body.replace(/'[^'\\\n]*'/g, "''"))) return null;
+  return [...body.matchAll(/'([^'\\\n]*)'/g)].map((x) => x[1]);
+}
+
+test('R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts, or a lookup of such strings', () => {
   const { LABEL } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
   const given = labelsGiven();
   assert(given.length > 100, `only ${given.length} labels found: the reader is broken`);
   const bad = given.filter((g) => {
     const lit = /^'([^'\\]*)'$/.exec(g.text);
-    return !lit || !LABEL.test(lit[1]);
+    if (lit) return !LABEL.test(lit[1]);
+    const table = lookupLabels(g.rel, g.text);
+    return !table || table.length === 0 || !table.every((l) => LABEL.test(l));
   }).map((g) => `${g.rel}:${g.line} ${g.fn}: ${g.text.slice(0, 60) || '(none)'}`);
   assert(bad.length === 0, `${bad.length} label(s):${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('control: a lookup of fixed labels passes R1\'s reader, and one holding a template does not', () => {
+  const dir = fs.mkdtempSync(path.join(ROOT, 'test', '.fa-lookup-'));
+  try {
+    const good = path.join(dir, 'good.js');
+    const bad = path.join(dir, 'bad.js');
+    fs.writeFileSync(good, "const LABELS = {\n  a: ['fa one', 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n");
+    fs.writeFileSync(bad, "const LABELS = {\n  a: [`fa ${x}`, 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n");
+    const rel = (f) => path.relative(ROOT, f);
+    assert(JSON.stringify(lookupLabels(rel(good), 'LABELS[k][0]')) === '["fa one","fa two"]', `good: ${JSON.stringify(lookupLabels(rel(good), 'LABELS[k][0]'))}`);
+    assert(lookupLabels(rel(bad), 'LABELS[k][0]') === null, 'a lookup holding a template passed');
+    assert(lookupLabels(rel(good), 'labels[k]') === null && lookupLabels(rel(good), 'LABELS[k] + x') === null, 'a non-lookup passed');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('control: the label reader finds a template label and a label with a comma', () => {
