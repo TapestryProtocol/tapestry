@@ -329,6 +329,9 @@ const suites = [
   // security-auth-exposure #22: event sync runs on the Bolt driver (ADR 0010). Stack-free: the driver helper, child_process
   // and the neo4j-driver package's driver() are stand-ins.
   { file: 'event-sync-on-the-driver.test.js' },
+  // security-auth-exposure #23: the count routes run on the Bolt driver (ADR 0010 and its amendment). Stack-free: the
+  // driver helper and child_process are stand-ins; the engine form runs the old and new queries over one graph.
+  { file: 'count-routes-on-the-driver.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },

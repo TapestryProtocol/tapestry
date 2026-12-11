@@ -1,11 +1,30 @@
 /**
  * Hops Count Query Handler
  * Returns the count of users with hop distances less than or equal to the specified threshold
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010). The threshold
+ * is the query parameter $threshold, never part of the query's text.
  */
 
 const { exec } = require('child_process');
-const { runCypherShell } = require('../../../../lib/cypher-shell');
 const { getNeo4jConnection } = require('../../../../utils/config');
+const { answerFailure } = require('../../../../lib/answer-failure');
+
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../../../lib/neo4j-driver');
+
+const HOPS_COUNT = 'MATCH (n:NostrUser) WHERE n.hops <= $threshold RETURN count(n) AS userCount';
+const READ_TIMEOUT = { timeout: 15000 };
+
+const BAD_THRESHOLD = 'The hops threshold must be a whole number.';
+const COUNT_FAILED = 'Could not count users within the hops threshold.';
+const NO_COUNT = 'Failed to parse user count from Neo4j response';
+
+/** The count in the first row under alias, when it is a whole number of 0 or more; otherwise null. */
+function countOf(rows, alias) {
+    const n = rows.length > 0 ? rows[0][alias] : undefined;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
 /**
  * Handler for getting count of users with hops less than or equal to threshold
@@ -15,54 +34,41 @@ const { getNeo4jConnection } = require('../../../../utils/config');
 
 function handleGetHopsCount(req, res) {
     const threshold = parseInt(req.query.threshold || 1, 10);
-    
+    if (!Number.isSafeInteger(threshold)) {
+        return res.status(400).json({ success: false, error: BAD_THRESHOLD });
+    }
+
     // Check if Neo4j is running
     exec('systemctl is-active neo4j', (serviceError, serviceStdout) => {
         const isRunning = serviceStdout.trim() === 'active';
-        
+
         if (!isRunning) {
             return res.json({
                 success: false,
                 error: 'Neo4j service is not running'
             });
         }
-        
+
         // Get Neo4j credentials from the configuration system
         const neo4jConnection = getNeo4jConnection();
-        const neo4jUser = neo4jConnection.user;
         const neo4jPassword = neo4jConnection.password;
-        
+
         if (!neo4jPassword) {
             return res.json({
                 success: false,
                 error: 'Neo4j password not configured. Please update /etc/brainstorm.conf with NEO4J_PASSWORD.'
             });
         }
-        
-        // Build the Cypher query
-        const query = `MATCH (n:NostrUser) WHERE n.hops <= ${threshold} RETURN count(n) as userCount;`;
-        
-        runCypherShell({ label: 'count hops', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
-            // Parse the result to get the count
-            const match = stdout.match(/(\d+)/);
-            if (match && match[1]) {
-                const userCount = parseInt(match[1], 10);
-                return res.json({
-                    success: true,
-                    count: userCount
-                });
-            } else {
-                return res.json({
-                    success: false,
-                    error: 'Failed to parse user count from Neo4j response'
-                });
-            }
+
+        Promise.resolve().then(() => {
+            const d = driver();
+            return d.runCypher(HOPS_COUNT, { threshold: d.wholeNumber(threshold) }, READ_TIMEOUT);
+        }).then((rows) => {
+            const userCount = countOf(rows, 'userCount');
+            if (userCount === null) return res.json({ success: false, error: NO_COUNT });
+            return res.json({ success: true, count: userCount });
         }, (error) => {
-            console.error('Error querying Neo4j for hops count:', error);
-            return res.json({
-                success: false,
-                error: 'Could not count users within the hops threshold.'
-            });
+            answerFailure(res, error, { label: 'count hops', status: 200, body: { success: false, error: COUNT_FAILED } });
         });
     });
 }

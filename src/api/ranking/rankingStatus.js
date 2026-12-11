@@ -1,10 +1,24 @@
 /**
  * Brainstorm ranking status API endpoint
  * Provides information about GrapeRank and PageRank status
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010).
  */
 
 const fs = require('fs');
-const { runCypherShell } = require('../../lib/cypher-shell');
+const { logFailure } = require('../../lib/answer-failure');
+
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../lib/neo4j-driver');
+
+const VERIFIED_USERS = 'MATCH (n:NostrUser) WHERE n.influence >= 0.05 RETURN count(n) AS verifiedCount';
+const READ_TIMEOUT = { timeout: 15000 };
+
+/** The count in the first row under alias, when it is a whole number of 0 or more; otherwise null. */
+function countOf(rows, alias) {
+    const n = rows.length > 0 ? rows[0][alias] : undefined;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -49,24 +63,12 @@ function getRankingStatus(req, res) {
     
     if (neo4jUser && neo4jPassword) {
         promises.push(
-            new Promise((resolve) => {
-                const query = `MATCH (n:NostrUser) WHERE n.influence >= 0.05 RETURN count(n) as verifiedCount`;
-                runCypherShell({ label: 'count verified users', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
-                    try {
-                        // Parse count from output
-                        const match = stdout.match(/(\d+)/);
-                        if (match && match[1]) {
-                            result.grapeRank.verifiedUsers = parseInt(match[1], 10);
-                        }
-                    } catch (e) {
-                        console.error('Error parsing verified user count:', e);
-                    }
-                    resolve();
-                }, (error) => {
-                    // The helper's fixed message (story security-auth-exposure #13).
-                    console.error('Error counting verified users:', error);
-                    resolve();
-                });
+            Promise.resolve().then(() => driver().runCypher(VERIFIED_USERS, {}, READ_TIMEOUT)).then((rows) => {
+                const count = countOf(rows, 'verifiedCount');
+                if (count !== null) result.grapeRank.verifiedUsers = count;
+            }, (error) => {
+                // A failed read leaves the count at 0 and is logged as one fixed line
+                logFailure('count verified users', error);
             })
         );
     }

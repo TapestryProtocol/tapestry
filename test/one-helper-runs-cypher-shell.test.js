@@ -117,8 +117,6 @@ const HANDLER_CYPHER = [
   { cypher: true, match: 'SHOW INDEXES YIELD', stdout: `name${NL}"csi_index"${NL}` },
   { cypher: true, match: 'SHOW CONSTRAINTS', stdout: `id, name, type, entityType, labelsOrTypes, properties${NL}1, "c", "UNIQUENESS", "NODE", ["NostrUser"], ["pubkey"]${NL}` },
   { cypher: true, match: 'SHOW INDEXES', stdout: `id, name, state, type${NL}1, "i", "ONLINE", "RANGE INDEX"${NL}` },
-  { cypher: true, match: 'n\\.hops = 2 ', stdout: `count${NL}22${NL}` },
-  { cypher: true, match: 'influence >= 0\\.05', stdout: `verifiedCount${NL}17${NL}` },
   { cypher: true, match: '', stdout: `count${NL}5${NL}` },
 ];
 const handlerRules = (failure, only) => [
@@ -150,57 +148,24 @@ function callHandler(handler, req) {
   });
 }
 
-/** The instance status as src/api/index.js builds it: the four handlers with a mock response each. */
-async function instanceStatus() {
-  const fetch = (h) => new Promise((resolve) => h({}, { json: (d) => resolve(JSON.parse(JSON.stringify(d))) }));
-  let timer;
-  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 1500); });
-  const all = await Promise.race([Promise.all([
-    fetch(mod('src/api/neo4j/neo4jStatus.js').getNeo4jStatus),
-    fetch(mod('src/api/lists/listStatus.js').getListStatus),
-    fetch(mod('src/api/ranking/rankingStatus.js').getRankingStatus),
-    fetch(mod('src/api/network/networkStatus.js').getNetworkStatus),
-  ]), late]);
-  clearTimeout(timer);
-  if (!all) return { timedOut: true };
-  const [neo4j, list, ranking, network] = all;
-  return { status: 200, body: { success: true, timestamp: Math.floor(Date.now() / 1000), neo4j, whitelist: list.whitelist, blacklist: list.blacklist, grapeRank: ranking.grapeRank, pageRank: ranking.pageRank, followsNetwork: network } };
-}
-
 const HANDLERS = {
   constraints: () => callHandler(mod('src/api/status/queries/neo4j-constraints.js').handleGetNeo4jConstraintsStatus, {}),
   neo4jStatusQuery: () => callHandler(mod('src/api/status/queries/neo4j.js').handleNeo4jStatus, {}),
-  influence: () => callHandler(mod('src/api/algos/graperank/queries/influence-count.js').handleGetInfluenceCount, { query: { threshold: '0.7' } }),
-  hops: () => callHandler(mod('src/api/algos/hops/queries/hops-count.js').handleGetHopsCount, { query: { threshold: '2' } }),
-  blacklist: () => callHandler(mod('src/api/lists/queries/blacklist-count.js').handleGetBlacklistCount, {}),
-  whitelist: () => callHandler(mod('src/api/lists/queries/whitelist-preview-count.js').handleGetWhitelistPreviewCount, { query: { influence: '0.3', hops: '2', logic: 'AND', blacklist: 'true' } }),
-  listStatus: () => callHandler(mod('src/api/lists/listStatus.js').getListStatus, {}),
-  rankingStatus: () => callHandler(mod('src/api/ranking/rankingStatus.js').getRankingStatus, {}),
-  networkStatus: () => callHandler(mod('src/api/network/networkStatus.js').getNetworkStatus, {}),
   neo4jStatusApi: () => callHandler(mod('src/api/neo4j/neo4jStatus.js').getNeo4jStatus, {}),
-  instanceStatus: () => instanceStatus(),
 };
 
-// What the four status handlers with no error field answer when every cypher-shell call fails: their success answer with each count
-// left at its starting value and each status query marked 'error'.
-const failedList = (x) => ({ ...x, count: 0 });
-const failedRanking = (x) => ({ ...x, verifiedUsers: 0 });
-const failedNetwork = (x) => ({ ...x, byHops: Object.fromEntries(Object.keys(x.byHops).map((k) => [k, 0])), total: 0 });
+// What the Neo4j status, which has no error field, answers when every cypher-shell call fails: its success answer with each
+// count left at its starting value and each status query marked 'error'. The count routes and the list, ranking and
+// network status moved to the Bolt driver (story 23), so the instance status, which runs three of them, left this suite;
+// the Neo4j status, its part that stays on cypher-shell, is the neo4jStatusApi case.
 const failedNeo4j = (x) => ({ ...x, constraints: { status: 'error' }, indexes: { status: 'error' }, users: { total: 0 }, relationships: { total: 0, recent: 0, follows: 0, reports: 0, mutes: 0 } });
 
-/** Each of the 11 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
+/** Each of the 3 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
 const ERR_KEYS = ['error', 'success'];
 const ROUTES = [
   { route: 'status/queries/neo4j-constraints.js', run: 'constraints', status: 200, keys: ['constraintsTimestamp', 'error', 'setupTime', 'status', 'success'], error: 'Could not read constraints and indexes from Neo4j.' },
   { route: 'status/queries/neo4j.js', run: 'neo4jStatusQuery', status: 200, keys: ['error', 'status', 'success'], error: 'Could not run a status query against Neo4j.' },
-  { route: 'graperank/queries/influence-count.js', run: 'influence', status: 200, keys: ERR_KEYS, error: 'Could not count users above the influence threshold.' },
-  { route: 'hops/queries/hops-count.js', run: 'hops', status: 200, keys: ERR_KEYS, error: 'Could not count users within the hops threshold.' },
-  { route: 'lists/queries/blacklist-count.js', run: 'blacklist', status: 200, keys: ERR_KEYS, error: 'Could not count blacklisted users.' },
-  { route: 'lists/queries/whitelist-preview-count.js', run: 'whitelist', status: 200, keys: ERR_KEYS, error: 'Could not count users for the whitelist preview.' },
-  { route: 'lists/listStatus.js', run: 'listStatus', status: 200, sameShape: true, failed: (b) => ({ ...b, blacklist: failedList(b.blacklist) }) },
-  { route: 'ranking/rankingStatus.js', run: 'rankingStatus', status: 200, sameShape: true, failed: (b) => ({ ...b, grapeRank: failedRanking(b.grapeRank) }) },
-  { route: 'network/networkStatus.js', run: 'networkStatus', status: 200, sameShape: true, failed: failedNetwork },
-  { route: 'the instance status (four handlers together)', run: 'instanceStatus', status: 200, sameShape: true, failed: (b) => ({ ...b, neo4j: failedNeo4j(b.neo4j), blacklist: failedList(b.blacklist), grapeRank: failedRanking(b.grapeRank), followsNetwork: failedNetwork(b.followsNetwork) }) },
+  { route: 'neo4j/neo4jStatus.js', run: 'neo4jStatusApi', status: 200, sameShape: true, failed: failedNeo4j },
 ];
 
 /** Keys of an object, recursively, as paths: the body's shape. */
@@ -253,17 +218,10 @@ const body = (t) => t.query || t.input || t.file || '';
 const all = () => true;
 const has = (re) => (t) => re.test(body(t));
 const SITES = [
-  // Route handlers: 16 sites in 10 files. Event sync's two moved to the Bolt driver (story 22).
+  // Route handlers: 8 sites in 3 files. Event sync's two moved to the Bolt driver (story 22), and the count routes' eight
+  // (story 23).
   { id: 'neo4j-constraints runCypher', file: 'src/api/status/queries/neo4j-constraints.js', runs: ['constraints'], pick: all },
   { id: 'neo4j status executeCypher', file: 'src/api/status/queries/neo4j.js', runs: ['neo4jStatusQuery'], pick: all },
-  { id: 'influence count', file: 'src/api/algos/graperank/queries/influence-count.js', runs: ['influence'], pick: all },
-  { id: 'hops count', file: 'src/api/algos/hops/queries/hops-count.js', runs: ['hops'], pick: all },
-  { id: 'blacklist count', file: 'src/api/lists/queries/blacklist-count.js', runs: ['blacklist'], pick: all },
-  { id: 'whitelist preview count', file: 'src/api/lists/queries/whitelist-preview-count.js', runs: ['whitelist'], pick: all },
-  { id: 'list status blacklist count', file: 'src/api/lists/listStatus.js', runs: ['listStatus'], pick: all },
-  { id: 'ranking status verified count', file: 'src/api/ranking/rankingStatus.js', runs: ['rankingStatus'], pick: all },
-  { id: 'network status count by hops', file: 'src/api/network/networkStatus.js', runs: ['networkStatus'], pick: has(/n\.hops = /) },
-  { id: 'network status total', file: 'src/api/network/networkStatus.js', runs: ['networkStatus'], pick: has(/n\.hops < 100/) },
   { id: 'neo4jStatus constraints', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW CONSTRAINTS$/) },
   { id: 'neo4jStatus indexes', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW INDEXES$/) },
   { id: 'neo4jStatus users', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/userCount/) },
