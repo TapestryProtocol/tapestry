@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
  * Status is a mounted card's status region. It stands in every state of the card, right after the card's title, so
  * React keeps its node from one state to the next, as the tables keep theirs. It takes its caption a render after it
  * first stands, so a screen reader hears the first caption (B34). A caption that comes after "Try again" lands in a
- * region that already stood, and is heard too.
+ * region that already stood, so a screen reader hears it too.
  */
 export function Status({ caption }) {
   const [on, setOn] = useState(false);

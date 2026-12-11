@@ -328,7 +328,7 @@ list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the c
 
 At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in the main checkout's `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).
 
-*Corrected in review round 2:* this run kept no record of its widths. A 976 px main area is the main area of a window 1,024 px wide; at 1,440 px it is 1,232 px. The run after round 2's fix, below, names the width of each measure and keeps a log.
+*Corrected in review rounds 2 and 3:* no record shows the widths of this run, though its header names 1,440 px. The session's record shows one call that set the window to 1,440 by 900 px, and the browser pane drops a set size when a turn ends. No call set 1,024 or 800 px, so the line "At 800 px" has no record behind it. A 976 px main area is the main area of a window 1,024 px wide; at 1,440 px it is 1,232 px. The run after round 2's fix, below, repeats every measure at a named width and keeps a log.
 
 ## Review round 2 additions
 
@@ -338,11 +338,11 @@ Review round 2 asks one change to the code, Non-blocking 1, and the fix round ta
 |---|---|---|
 | Non-blocking 1: an Overview card's status region stands only while the card reads | CG8 and CG9. A card that has read, and a card whose read failed, keeps one status region right after its title, empty. After "Try again", the caption stands in that region, a render after it stood empty. | CG8 and CG9 fail: a card that has read holds no region. |
 | Note 1: CG10's check that the reading card goes | CG10. Once the page read answers, no bar of the title or of the reading card stays on the page. | Passes, as a guard. |
-| Note 2: `UnderLine` repeats the Concepts table's `SitsUnder` | CG15. `Parts.jsx` draws a bold part with a key as a link to that concept's Overview. `ConceptsTable.jsx` and `ConceptOverview.jsx` draw their parts through it, and draw no links of their own. | Fails. |
+| Note 2: `UnderLine` repeats the Concepts table's `SitsUnder` | CG15. `Parts.jsx` draws a bold part with a key as a link to that concept's Overview. `ConceptsTable.jsx` and `ConceptOverview.jsx` draw their parts through it, and draw no links of parts of their own. | Fails. |
 
 The node harness renders each state afresh and does not model React's timing of effects. So no suite can tell a region React keeps from one it mounts again. The tests pin the region's place instead: the region stands right after the card's title in every state, and React keeps a node whose type and place hold from one render to the next. `heldBack` takes the render to search from, so it can look past the first load to the read after "Try again".
 
-**Verification, before the fix round:** the page suite reads 13 passed, 3 failed (CG8, CG9, CG15), each on its own check (`tmp/explorer-3/review/r2-tests-before.log`). The suite runs whole on CG8's first slug only, so the failed card's checks wait for the fix.
+**Verification, before the fix round:** the page suite reads 13 passed, 3 failed (CG8, CG9, CG15), each on its own check (`tmp/explorer-3/review/r2-tests-before.log`). All 16 tests ran. CG8 stopped at its first slug, so its checks of the failed card ran only after the fix.
 
 **The run round 2 asked for.** Round 1's own tests, on round 1's source files: a tree of `0c5a3b0ca`, which adds the tests to `1fe123f9e` and changes no source file. `tapestry-explorer-concept-lib` reads 12 passed, 2 failed (CC5, CC7). `tapestry-explorer-concept` reads 11 passed, 5 failed (CG3, CG8, CG9, CG10, CG16). `list-tapestries` reads 15 passed, 0 failed. The log is `tmp/explorer-3/review/r1-tests-on-r1-source.log`.
 
@@ -362,7 +362,7 @@ At a window of 1,440 by 900 px:
 - `/explorer/concept/dog` shows X49, X50 with "dog", and the link "Go to Concepts". It shows no button.
 - Elements: the row with the button stands 49 px closed, its names on one line. Its names and the plain cells' words start 16 px from their cells' edges and stand level, 16 and 15 px down. Open, the row stands 89 px.
 - Sets: the row with the button wraps to two lines and stands 69 px, closed or open.
-- In a row taller than one line, the names start 4 px under the cell's top, and the other cells' words stand mid-row, since table cells align to the middle.
+- In a row taller than one line, the box of the names' words starts 4 px under the cell's top, under its 2 px of padding. The other cells' words stand mid-row, since table cells align to the middle.
 
 At a window of 1,024 by 768 px:
 
@@ -382,3 +382,5 @@ Review round 3 found nothing to change in the code. Its Non-blocking 5 asks for 
 | Non-blocking 2: CG16's title | It now says the control padding keeps a row of one line at 48 px. |
 
 **Verification:** the page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`).
+
+**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r3-fix-suites.log`). The scoped gate, run `20261211T004259Z-36648-c456`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `452932af3` with this round's corrections uncommitted, each file last changed before the run started. The fix commit holds those files and adds only these results. The round changes no code, only comments, so the browser run stands as round 2 left it.

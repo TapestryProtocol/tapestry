@@ -374,9 +374,9 @@
   white-space: nowrap;
 }
 
-/* A cell that holds a button takes the control padding, so its row keeps 48 px and a line (Table card, rule 4). Its
-   names take the button's side padding on every line they wrap to, so the names and the button's words start 16 px
-   from the edge of the cell, as body text does. */
+/* A cell that holds a button takes the control padding, so a row of one line keeps 48 px and a line (Table card,
+   rule 4). Its names take the button's side padding on every line they wrap to, so the names and the button's words
+   start 16 px from the edge of the cell, as body text does. */
 .explorer .explorer-table td.explorer-cell-control {
   padding: var(--space-0-5) var(--space-2);
 }

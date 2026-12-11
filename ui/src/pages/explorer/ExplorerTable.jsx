@@ -23,8 +23,8 @@ import Parts from './Parts';
  *   view, onView the view and how to change it
  *   spec         explorerTable.js's arrange spec: { name(row), choice(row), columns }
  *   columns      the columns in order: { key, term, numeric, oneLine, control(row), width, cell(row) }. control(row) is true
- *                where the row's cell holds a button, so the cell takes the Table card's control padding and the row keeps
- *                its 48 px (Table card, rule 4). The first is the name column; its cell
+ *                where the row's cell holds a button, so the cell takes the Table card's control padding and a
+ *                row of one line keeps its 48 px (Table card, rule 4). The first is the name column; its cell
  *                is the row's header, and holds the disclosure triangle and the description
  *   choices      the filter choices: { key, template, count }, count a number, 'pending' or null (not read). A table
  *                whose only choice is "all" passes none, or that one, and shows no choice row (ADR
