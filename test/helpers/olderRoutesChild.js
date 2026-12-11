@@ -182,6 +182,7 @@ async function main() {
     let text = '';
     return {
       stdin: {
+        on() { return this; }, // the caller drops a failed write's 'error'; this stand-in never fails one
         write: (s) => { text += String(s); return true; },
         end: () => {
           for (const line of text.split('\n').filter(Boolean)) rec.published.push(JSON.parse(line));
