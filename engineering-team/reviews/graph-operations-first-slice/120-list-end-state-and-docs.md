@@ -131,3 +131,87 @@ First test to fail, for the mutations the brief names: a removed export back wit
 ## Verdict
 
 **PASS WITH FIXES**
+
+## Round 2
+
+**Date:** 2026-12-11
+**Diff:** `git diff ff42b5199..f0a6d5422` (two commits: tests `345bbc445`, fixes `f0a6d5422`).
+
+### Quality gates
+
+- [ ] The full gate, `node test/test.js`, at `f0a6d5422`: 595 suites, 11,331 passed, 5 failed, 670 skipped. Three failures are round 1's, P1 to P3 of `router-stream-limit-on-connect`. Two are in `harness-lint`, both check L1 on this story: `scripts/lib/review-verdict.awk` reads round 1's verdict as a final pass while the story's status is not Done. The verdict line below is worded so that the check reads it as not final, and `bash scripts/harness-lint.sh` is clean with this section in place.
+- [x] The three suites the fixes touch: `firmware-address-builders` 3 passed, `firmware-files-readers` 10, `firmware-reading-docs` 11.
+- [x] 39 mutations against five suites, each file put back with `git checkout -- <file>` and each new file removed: round 1's 12 survivors again, and 27 fresh. 26 killed, 13 survived.
+- [x] No protected path is in the diff, and no person's name or task id in an added line.
+- [x] `~/.tapestry/lmdb` doesn't exist after the runs.
+
+### Round 1's findings
+
+| Finding | State | How it was checked |
+|---|---|---|
+| 1, `KERNEL` as the one place | Closed, with one sentence left (finding 1 below) | The three docs say the reader holds the assumption in `KERNEL` and that other files still build the address. The suite's 18 builders are the files of round 1's table: 5 for the installs, 10 server files, 3 UI files. `sweep.js` holds no address of its own and is rightly left to `contract.js`. N15, N16 and N21 put the old sentences back and are killed. |
+| 2, the list test's patterns | Closed | L7, L8 and L9 are killed by FL1. The suite's header names what is still not found. |
+| 3, six reversible sentences | Closed | S11, A2, A5, B10 and B11 are killed. S8's sentence was replaced. |
+| 4, two stale comments | Closed | Both are corrected, and N26 puts the first back and is killed by FL8. |
+| 5, a new reader inside the files module | Left, as the builder says | X12 survives. Decision 4 covers exports. |
+| 6, A4 and B9 | Closed | Both killed, by DR4 and DR11. |
+| 7, `target.js` | Closed | BIBLE names it, and N19 takes it out and is killed. |
+| 8, documents | Closed | The test plan's table and FL9 are corrected. ADR 0120 stays Proposed for the owner. |
+
+### The address-builders suite
+
+A file is found when its code, comments stripped, holds a quote mark followed at once by `39998:`. That finds every builder in the tree today. A search for `39998` in any other form under `src/` and `ui/src/` finds 55 more files. Four of them bind a constant to 39998 and build an address from it, as `${HEADER_KIND}:${pubkey}:${d}`, and each does so for a header's own `d` tag, never for a firmware slug. So the two lists are complete for today's code, under `src/` and `ui/src/` alike.
+
+The suite does not catch every way to build such an address. Four new files that build the `tag` concept's address pass it:
+
+- N3: `` `${KIND}:${ta}:tag` `` with `const KIND = 39998`.
+- N4: `'39998' + ':' + ta + ':tag'`.
+- N5: `[39998, ta, 'tag'].join(':')`.
+- N12: the address after other text in one string, `` `z=39998:${ta}:tag` ``.
+
+Two more pass for other reasons. N6 is a `.ts` file under `ui/src/`: the walk takes `.js`, `.jsx`, `.cjs` and `.mjs` only, and the tree holds one `.ts` file. N9 is a file already on `OTHERS` that starts building a firmware address: the lists are per file.
+
+### Findings
+
+#### Blocking
+
+1. **One sentence of `docs/STACK.md` says more than the suite does.** The Firmware section says the suite "fails when another file builds a kind-39998 address without being listed". N3, N4, N5, N6 and N12 each add such a file and nothing fails. The suite's own header and Amendment 1 say it rightly: a file whose code holds a quoted `39998:`. This story's docs are held to the code, and this sentence is the one that is not yet true. **Fix:** either end the sentence at "and fails when another file's code holds a quoted `39998:` without being listed", or widen `addressFiles` and keep the sentence. For the second: also find a file whose code holds a name bound to `39998` and a quoted firmware slug of the manifest, walk `.ts` and `.tsx`, and say in the header that a `join` of parts is not found. The first is one clause, and enough.
+
+#### Non-blocking
+
+2. **Four files match a firmware address by pattern and are on no follow-up (medium).** `src/api/tagging-edges/drift.js` and `src/pipeline/tagging-edges/identities.js` hold `/^39998:(.*):nostr-user-tag$/`, `src/lib/event-tagging/classify.js` holds the same for `tagging-with-specific-tag`, and `ui/src/pages/tapestries/tapestryRows.mjs` for `tapestry`. They build nothing, so the docs' words "build a firmware concept's address" are true without them. But the open-question cell of `docs/STACK.md` says a change to a slug or the address rule "means changing that table and those files", and these four change too. A regular expression is not a quoted string, so the suite does not find the first three. Round 1's table missed them as well. **Fix:** name the four in Decision 10's follow-up row, and add "and the files that match one" to the cell.
+
+3. **The docs' counts are not held to the suite (low).** N17 changes "ten server files" to nine in `docs/STACK.md` and N20 changes "three UI files" to two in BIBLE; both pass. The suite exports `BUILDER_GROUPS` and nothing reads it. **Fix:** in DR10, compare the number words in each doc with the three groups' lengths. It can stay.
+
+4. **A reworded old claim passes (low).** S8 changes STACK to "No other file builds a firmware concept's address from a slug" and passes, since `OLD` holds "No other code builds a firmware address". A phrase list can't close this. It can stay.
+
+5. **`AGENTS.md` §2 leaves out `carried.js` (low).** "Only today's install, the rules generator and seed-firmware read the firmware files." `src/api/firmware/carried.js` reads the manifest for the versions route and for status too. The sentence points to BIBLE §7, which names all five. Round 1 passed it and it can stay.
+
+#### Left
+
+1. **Two forms the list test still misses.** N24 requires the files module through a template string and N27 reads `` `${root}/firmware/active/manifest.json` ``; both pass. The suite's header says a path computed another way is not found.
+2. **N22.** "Five files may read" changed back to "Five files still read" passes. Both wordings are true.
+3. **Every other doc sentence the fixes added was checked and is true:** the six groups STACK names as reading through the reader, the reader's use of `KERNEL.headerKind`, `conceptUuid(slug)` in today's install, the install target's read of seed-firmware's folder, and the CHANGELOG's second row.
+
+### Mutations
+
+39 run, 26 killed, 13 survived. Each ran against `firmware-files-readers`, `firmware-reading-docs`, `firmware-address-builders`, `concept-nodes-word-types` and `firmware-nodes-hold-their-concepts-keys`.
+
+| Area | Ids | Run | Killed | Survived |
+|---|---|---|---|---|
+| Round 1's survivors again | X12, L7 to L9, S8, S11, A2, A4, A5, B9 to B11 | 12 | 10 | X12, S8 |
+| The address builders: a new builder in six forms, the lists changed, a listed file changed, the reader | N1 to N12 | 12 | 6 | N3, N4, N5, N6, N9, N12 |
+| The docs: old sentences back, the suite not named, counts changed, `target.js` out | N13 to N22 | 10 | 7 | N17, N20, N22 |
+| The list of readers: three more spellings, the stale comment back, a template string | N23 to N27 | 5 | 3 | N24, N27 |
+
+Survivors by finding: N3, N4, N5, N6 and N12 are finding 1, and N9 is its per-file limit. N17 and N20 are finding 3. S8 is finding 4. X12 is round 1's finding 5. N22, N24 and N27 are left.
+
+### Verdict
+
+**PASS WITH FIXES**, which in the lint's words is **CHANGES REQUESTED** until finding 1's clause lands.
+
+The story's status is unchanged.
+
+### Round 2 fixes
+
+Finding 1 took the first fix as written: `docs/STACK.md` now says the suite fails when another file's code holds a quoted `39998:` without being listed. Finding 2: ADR 0120 names the four files that match a firmware address by pattern beside the ten server files' follow-up, and the open-question cell of `docs/STACK.md` counts them. The docs suites, the address-builders suite and harness-lint pass after both. Findings 3 to 5 are left for the owner's read of the PR.

@@ -272,6 +272,8 @@ The review found Decisions 5 to 7's sentences on `KERNEL` false. They said `KERN
 
 Moving the ten server files is outside this story. They join Decision 10 as a follow-up the owner schedules (Question 4).
 
+Four more files match a firmware concept's address by pattern and build none: `src/api/tagging-edges/drift.js` and `src/pipeline/tagging-edges/identities.js` (`nostr-user-tag`), `src/lib/event-tagging/classify.js` (`tagging-with-specific-tag`) and `ui/src/pages/tapestries/tapestryRows.mjs` (`tapestry`). The suite finds only a quoted `39998:`, so it does not list the first three. They join the same follow-up: a change to a slug or the address rule changes them too (review round 2, finding 2).
+
 The docs say what is true instead:
 
 - `docs/STACK.md`: the reader takes the assumption from `KERNEL`, and the graph operations, the rules, status, the Firmware page, the older routes and the Tapestries pages read through it. Other files still build a firmware concept's address from a slug themselves, and `test/operations/firmware-address-builders.test.js` lists them. The open question's cell names the table, the files and the list.
