@@ -1,18 +1,20 @@
 'use strict';
 /**
- * An admin agent installs and updates the firmware through the external CLI — run by test/operations.test.js.
+ * An agent installs and updates the firmware through the external CLI — run by test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/37-seed-firmware.md (AC7, "The live check": an admin
  *          agent with its own key, through the external CLI and with no change to it, "installs the firmware on an
  *          instance that has none, and finds its concepts; runs it again, and is told nothing changed; after a firmware
  *          node is edited and the firmware the instance carries changes, runs it again, and is told which nodes it kept
- *          and which it changed"; Loom's done: "an agent has used it through the external CLI")
+ *          and which it changed"; Loom's done: "an agent has used it through the external CLI"). Since story
+ *          graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124 Decision 1) seed-firmware is
+ *          owner-only, so the agent holds the owner's key, not an admin's.
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0037-seed-firmware.md (Decisions 1, 7 and 11)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/37-seed-firmware.test-plan.md
  *   Model: test/operations/import/nostr-agent-through-cli.test.js
  *
  * Stack-free. test/helpers/externalCliServer.js serves the REAL catalog, with the real sign-in, over the graph
  * test/helpers/cypherGraphFake.js keeps, lifecycle's system faked (spec.lifecycleFakeState) and TAPESTRY_FIRMWARE_DIR
- * naming a copy of firmware/active; the agent is clients/cli/bin/tapestry.js, holding an admin's own key. The edit is
+ * naming a copy of firmware/active; the agent is clients/cli/bin/tapestry.js, holding the owner's key. The edit is
  * made to the graph's file between calls, as a raw query would make it; the firmware change, to the copy's file.
  *
  *   SA1 the agent installs, finds a concept by its address, is told the repeat changed nothing; after an edit and a
@@ -30,7 +32,7 @@ const CG = require('../../helpers/cypherGraphFake');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { TA } = F;
-const { test, run } = S.makeSuite('operations: an admin agent installs and updates the firmware through the external CLI');
+const { test, run } = S.makeSuite('operations: an agent installs and updates the firmware through the external CLI');
 
 const BIN = path.join(ROOT, 'clients/cli/bin/tapestry.js');
 const SERVER = path.join(ROOT, 'test/helpers/externalCliServer.js');
@@ -100,7 +102,7 @@ test('SA1 [AC7]: the agent installs, finds a concept, is told a repeat changed n
   const fw = F.copyFirmware({}, { label: 'seed-firmware-agent-fw-' });
   const inst = await startInstance(owner, admin, stateFile, fw);
   const keyFile = path.join(tmp('seed-firmware-agent-key-'), 'agent.key');
-  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.writeFileSync(keyFile, `${owner.nsec}${NL}`);
   fs.chmodSync(keyFile, 0o600);
   const env = { TAPESTRY_INSTANCE: inst.url, TAPESTRY_KEY_FILE: keyFile };
   const ok = async (what, args) => {
@@ -145,7 +147,7 @@ test('SA1 [AC7]: the agent installs, finds a concept, is told a repeat changed n
   assert(sent.some((x) => show(x.body.take) === show([dogKey])), `--take went as a list of one; got ${show(sent.map((x) => x.body))}`);
   const history = await cli(['graph', 'history', '--node', dogKey], env);
   const hb = json(history.stdout);
-  assert(history.code === 0 && hb.data.entries.length >= 2 && hb.data.entries.every((e) => e.operation === 'lifecycle seed-firmware' && e.by.role === 'admin' && e.by.pubkey === admin.pubkey), `the header's history is the agent's installs, its own; got ${show(hb).slice(0, 400)}`);
+  assert(history.code === 0 && hb.data.entries.length >= 2 && hb.data.entries.every((e) => e.operation === 'lifecycle seed-firmware' && e.by.role === 'owner' && e.by.pubkey === owner.pubkey), `the header's history is the agent's installs, its own; got ${show(hb).slice(0, 400)}`);
 });
 
 async function runAll() {

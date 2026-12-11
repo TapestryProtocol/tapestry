@@ -25,6 +25,10 @@
  *   judge({ ... })             throws the refusal protected-concept when a changed key touches a control concept, or a
  *                              protected concept the ruling doesn't open, or when a protected concept whose place under
  *                              protected concepts the write changed isn't opened; answers whether the ruling opened anything
+ *   hold({ ..., again })       judge without the throw, for import nostr's events and export nostr's nodes (story
+ *                              graph-operations-first-slice #124, ADR graph-operations-first-slice/0124): { held, concepts,
+ *                              reason } or { held: false, opened }; its words say "the same <again>" for "the same write"
+ *   assess, heldWords          judge's two halves: what a write touched (no read), and the refusal's concepts and words
  *
  * It holds no state between calls and opens nothing when it loads: the graph helpers are required when first called.
  */
@@ -282,12 +286,12 @@ function needed(s, key) {
 }
 
 /**
- * Decision 4, steps 3 to 5: the write by `operation` changed `changed`; `before` and `after` are the state read before
- * apply and again after it; `cited` the ruling's key as sent (or undefined), and `ruling` what rulingOf answered for it.
- * Throws protected-concept, naming the concepts in `concepts`. Answers true when the ruling opened a protected node the
- * write changed, so its entry names the ruling; false otherwise.
+ * Decision 4, steps 3 to 5, without a read: what the write that changed `changed` did to the protected concepts, with
+ * `before` and `after` the state read before apply and again after it, and `ruling` what rulingOf answered for the
+ * ruling cited. → { controls: Set, closed: Set, opened }: the control concepts it touched, the protected concepts it
+ * touched that the ruling doesn't open, and whether the ruling opened any it touched.
  */
-async function judge({ read, operation, changed, before, after, cited, ruling }) {
+function assess({ changed, before, after, ruling }) {
   const controls = new Set();
   const closed = new Set();
   let opened = false;
@@ -318,23 +322,58 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
       else closed.add(c);
     }
   }
+  return { controls, closed, opened };
+}
+
+/**
+ * The refusal's concepts and words for what assess found, or null when it found nothing held: the control concepts
+ * first, which no ruling opens, then the protected concepts the ruling doesn't open. `again` names what to send again,
+ * "the same write" by default; import nostr says "the same import" and export nostr "the same export" (story
+ * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3).
+ */
+async function heldWords({ read, operation, controls, closed, cited, ruling, again = 'write' }) {
   if (controls.size) {
     const keys = [...controls].sort();
     const names = await namesOf(read, keys);
-    throw refusal(CODE, `${operation} would change ${inWords(keys, names)}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.`, { concepts: keys });
+    return { concepts: keys, reason: `${operation} would change ${inWords(keys, names)}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.` };
   }
   if (closed.size) {
     const keys = [...closed].sort();
     const names = await namesOf(read, keys);
     const them = inWords(keys, names);
-    const ask = `Stop, ask the owner for a ruling that names ${keys.length > 1 ? 'them' : 'it'}, and send the same write again with ruling set to that ruling's tapestryKey.`;
+    const ask = `Stop, ask the owner for a ruling that names ${keys.length > 1 ? 'them' : 'it'}, and send the same ${again} again with ruling set to that ruling's tapestryKey.`;
     let why;
     if (cited === undefined || cited === null) why = 'and it cites no ruling.';
     else if (!ruling) why = `and ${cited}, the ruling it cites, is no ruling of the owner's: no element of the owner's concept ruling has that key.`;
     else why = `and the ruling it cites, ${cited}, doesn't name ${keys.length > 1 ? 'them' : 'it'}.`;
-    throw refusal(CODE, `${operation} would change ${them}, which the owner protects, ${why} ${ask}`, { concepts: keys });
+    return { concepts: keys, reason: `${operation} would change ${them}, which the owner protects, ${why} ${ask}` };
   }
+  return null;
+}
+
+/**
+ * Decision 4, steps 3 to 5: the write by `operation` changed `changed`; `before` and `after` are the state read before
+ * apply and again after it; `cited` the ruling's key as sent (or undefined), and `ruling` what rulingOf answered for it.
+ * Throws protected-concept, naming the concepts in `concepts`. Answers true when the ruling opened a protected node the
+ * write changed, so its entry names the ruling; false otherwise.
+ */
+async function judge({ read, operation, changed, before, after, cited, ruling }) {
+  const { controls, closed, opened } = assess({ changed, before, after, ruling });
+  const held = await heldWords({ read, operation, controls, closed, cited, ruling });
+  if (held) throw refusal(CODE, held.reason, { concepts: held.concepts });
   return opened;
 }
 
-module.exports = { PROTECTED, RULING, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, judge };
+/**
+ * judge, without the throw, for the writes outside the write path that hold one item and go on with the rest (story
+ * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3): import nostr's events and
+ * export nostr's nodes. → { held: true, concepts, reason } where judge would refuse, its words with "the same <again>"
+ * in place of "the same write"; else { held: false, opened }, opened as judge answers it.
+ */
+async function hold({ read, operation, changed, before, after, cited, ruling, again = 'write' }) {
+  const { controls, closed, opened } = assess({ changed, before, after, ruling });
+  const held = await heldWords({ read, operation, controls, closed, cited, ruling, again });
+  return held ? { held: true, concepts: held.concepts, reason: held.reason } : { held: false, opened };
+}
+
+module.exports = { PROTECTED, RULING, CODE, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, assess, heldWords, judge, hold };

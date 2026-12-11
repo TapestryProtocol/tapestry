@@ -20,7 +20,9 @@ module.exports = {
   group: 'lifecycle',
   name: 'migrate',
   kind: 'write',
-  access: 'owner-and-admins',
+  // The owner and a local caller only: what it writes passes no check of the owner's protected concepts, so an admin
+  // may not run it (story graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decision 1).
+  access: 'owner-only',
   summary: "Run a migration: give every node a tapestryKey (tapestry-keys), take NostrEvent off event-less sets (event-less-nodes), write the installed-firmware list (installed-firmware-list), or put each own concept's superset under word's (word-over-concepts)",
   description: [
     'Runs one migration, named by `migration`. **tapestry-keys** gives every node that lacks one a tapestryKey — a random UUID, set once and never changed — and the label TapestryNode, keeping every key a node already has, then adds the uniqueness rule `tapestry_key` and the index `tapestry_node_uuid`. When some key is already held by more than one node, it changes none of them and leaves the rule out, naming each such key and its nodes for the owner to decide. **event-less-nodes** (after tapestry-keys) takes the label NostrEvent off the sets made with no event, which keep their key and their other labels. **installed-firmware-list** (after tapestry-keys) writes the installed-firmware list for firmware installed before there was one, through `lifecycle seed-firmware` from the firmware the instance carries; it is applied when the list is there or the graph holds no firmware. **word-over-concepts** (after tapestry-keys and installed-firmware-list, since which concepts are firmware\'s is read from that list) puts the superset of each of this instance\'s own concepts whose intension is a JSON schema under word\'s superset, where word\'s doesn\'t reach it already, so that the concept\'s elements are instances of word, as the firmware\'s rule R10 asks; it leaves out firmware\'s concepts and those with no JSON schema, and counts them. On a graph with no word concept it is already applied, and its note says to install the firmware with `lifecycle seed-firmware` first.',

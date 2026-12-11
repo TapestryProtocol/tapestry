@@ -19,7 +19,7 @@
  *   EN2  a visitor 401, a stranger 403; the owner, an admin and a direct-local caller are answered; the internal command
  *        `tapestry export nostr` answers as the route, with no sign-in; each call's entry is its caller's, the
  *        command's naming it as local
- *   EN3  the declaration (export nostr, a write for the owner and admins with run; six optional inputs; its eleven
+ *   EN3  the declaration (export nostr, a write for the owner and admins with run; seven optional inputs; its eleven
  *        refusals; the seams BUDGET_MS, SEND_CUTOFF_MS, MAX_SCOPE, MAX_SEND, and _send.js's strfryImport, OK_MS,
  *        IN_FLIGHT and now()); listed for agents with its inputs and refusals; its /docs entry, POST
  *   EN4  no-scope (400): none of node, graph and everything, relays alone included
@@ -59,7 +59,8 @@ const CODES = Object.freeze({
   'no-scope': 400, 'two-scopes': 400, 'bad-ref': 400, 'unknown-ref': 404, 'ambiguous-ref': 409, 'not-a-graph': 400,
   'bad-relay': 400, 'private-relay': 403, 'too-many-relays': 400, 'bad-cursor': 400, 'no-assistant-key': 409,
 });
-const INPUTS = Object.freeze(['after', 'dryRun', 'everything', 'graph', 'node', 'relays']);
+// ruling since story graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124 Decision 3).
+const INPUTS = Object.freeze(['after', 'dryRun', 'everything', 'graph', 'node', 'relays', 'ruling']);
 const DNS = { ...X.DNS, 'tenfive.example.com': { v4: ['10.0.0.5'] } };
 const err = (body) => String(body && body.error);
 const names = (body, word) => body.input === word || new RegExp(`\\b${word}\\b`).test(err(body));
@@ -173,7 +174,7 @@ test('EN3 [AC7, Decision 1]: the declaration, with its seams; listed for agents 
   assert(d.group === 'export' && d.name === 'nostr' && d.kind === 'write' && d.access === 'owner-and-admins', `export nostr, a write for the owner and admins; got ${show({ group: d.group, name: d.name, kind: d.kind, access: d.access })}`);
   assert(typeof d.run === 'function' && d.apply === undefined, 'it runs with run, not through the write path, since it signs (Decision 1; the write path carries nothing that signs or publishes)');
   const ins = d.inputs || {};
-  assert(show(Object.keys(ins).sort()) === show(INPUTS), `six inputs, node, graph, everything, relays, dryRun and after; got ${show(Object.keys(ins))}`);
+  assert(show(Object.keys(ins).sort()) === show(INPUTS), `seven inputs, node, graph, everything, relays, dryRun, after and ruling; got ${show(Object.keys(ins))}`);
   for (const [name, input] of Object.entries(ins)) {
     assert(!input.required, `${name} is optional`);
     assert(typeof input.description === 'string' && input.description.trim().length > 0, `${name} has a description`);

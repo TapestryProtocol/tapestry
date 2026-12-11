@@ -9,7 +9,8 @@
  * the way ADR Decisions 2 and 3 lay them out, and the fake supervisor, neo4j-admin and graph database in place of
  * _system.js, with the job run in the harness's process.
  *
- *   R1   the declaration: a write for the owner and admins, a required backup id, and its six refusals
+ *   R1   the declaration: a write for the owner only (story graph-operations-first-slice #124), a required backup id,
+ *        and its six refusals
  *   R2   a restore takes a safety backup of the graph as it is, then puts the backup in place, and proves it (AC3)
  *   R3   one offline window: writers paused, server stopped once, info, safety dump, load, info, started once (AC3)
  *   R4   a backup from another instance makes this one the same instance: key, conf, admins; owner reported (AC3, AC4)
@@ -79,7 +80,7 @@ function same() {
       return { x: x.id, y: y.id, z: z.id, keyBefore: fs.readFileSync(path.join(inst.keysDir, 'tapestry-assistant.json')) };
     },
     scenario: (inst, e) => ({
-      requests: [post('x', 'owner', e.x), post('y', 'owner', e.y), post('z', 'admin', e.z),
+      requests: [post('x', 'owner', e.x), post('y', 'owner', e.y), post('z', 'owner', e.z), post('z-admin', 'admin', e.z),
         { id: 'visitor', method: 'POST', url: ROUTE, caller: 'visitor', body: { backup: e.x } },
         { id: 'stranger', method: 'POST', url: ROUTE, caller: 'stranger', body: { backup: e.x } },
         { id: 'no-id', method: 'POST', url: ROUTE, caller: 'owner', body: {} },
@@ -89,12 +90,12 @@ function same() {
   });
 }
 
-test('R1: the declaration is a write for the owner and admins, takes a required backup id, and declares its six refusals', () => {
+test('R1: the declaration is a write for the owner only, takes a required backup id, and declares its six refusals', () => {
   for (const [abs, why] of NEED) if (!fs.existsSync(abs)) throw new Error(`${path.relative(F.ROOT, abs)} does not exist yet (${why})`);
   const { loadOperations } = require(path.join(F.ROOT, 'src/operations/index.js'));
   const op = loadOperations().operations.find((o) => o.group === 'lifecycle' && o.name === 'restore');
   assert(op, 'lifecycle restore is not among the loaded operations');
-  assert(op.kind === 'write' && op.access === 'owner-and-admins', `restore is a write for the owner and admins; got ${op.kind} ${op.access}`);
+  assert(op.kind === 'write' && op.access === 'owner-only', `restore is a write for the owner only; got ${op.kind} ${op.access}`);
   const b = op.inputs.backup;
   assert(b && b.required === true && b.schema && b.schema.type === 'string' && b.schema.pattern === '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$',
     `restore takes a required backup id with the pattern ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$; got ${show(b)}`);
@@ -161,7 +162,7 @@ async function other() {
       });
       return { w: w.id, from, customer, masterBefore: fs.readFileSync(path.join(inst.keysDir, '.master-key'), 'utf8'), confBefore: confText(inst) };
     },
-    scenario: (inst, e) => ({ pauseMs: 400, requests: [post('w', 'admin', e.w)] }),
+    scenario: (inst, e) => ({ pauseMs: 400, requests: [post('w', 'owner', e.w)] }),
   });
 }
 
@@ -354,10 +355,13 @@ test('R15: an older 5.x backup is accepted', async () => {
   S.okData(run, 'older');
 });
 
-test('R16: the owner and admins may restore; a visitor 401, a stranger 403; a missing or ill-formed id 400; the command restores without signing in (AC6)', async () => {
+test('R16: the owner may restore; an admin and a stranger 403, a visitor 401; a missing or ill-formed id 400; the command restores without signing in (AC6)', async () => {
+  // Owner-only since story graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124 Decision 1).
   const { inst, run, extra } = await same();
   S.okData(run, 'x');
-  S.okData(run, 'z'); // the admin's
+  S.okData(run, 'z');
+  const a = F.pick(run, 'z-admin');
+  assert(a.status === 403 && a.body.success === false && /only the owner/i.test(String(a.body.error)), `an admin 403; got ${a.status} ${show(a.body)}`);
   const v = F.pick(run, 'visitor');
   assert(v.status === 401 && v.body.success === false && /owner/i.test(String(v.body.error)), `visitor 401; got ${v.status} ${show(v.body)}`);
   const s = F.pick(run, 'stranger');

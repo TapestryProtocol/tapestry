@@ -11,7 +11,8 @@
  * The job runs in the same process, as in the backup suites. What a real Neo4j does with the same Cypher is the
  * scratch-stack check the plan describes.
  *
- *   M1   the declaration: a write for the owner and admins; migration and wait; four refusals
+ *   M1   the declaration: a write for the owner only (story graph-operations-first-slice #124); migration and wait;
+ *        four refusals
  *   M2   tapestry-keys takes a backup first, then gives every node a key and the label, and adds the rule and index
  *   M3   the answer's report: counts before and after, keys given, labels given, placeholders replaced
  *   M4   the backup before it is an ordinary backup: reason requested, a note naming the migration
@@ -30,7 +31,8 @@
  *   M17  busy while a backup, restore or migration runs; and backup, while a migration runs, says so (AC7)
  *   M18  graph-unavailable, before anything stops (AC7)
  *   M19  a backup that fails before the migration ends the run: 500 in words, nothing changed (ADR Decision 2)
- *   M20  who may call: the owner and admins; visitors 401, strangers 403; who ran it is recorded (AC7)
+ *   M20  who may call: the owner; admins and strangers 403, visitors 401 (story graph-operations-first-slice #124, ADR
+ *        graph-operations-first-slice/0124 Decision 1); who ran it is recorded (AC7)
  *   M21  the command: no sign-in, the route's answer, the job's note on stderr, 'local' as who ran it (AC7)
  *   M22  how long the caller waits: 50 s over HTTP by default, `wait` when given, the command to the end (Sub-decision 3)
  *   M23  a run that outlasts its wait answers running with its id, and status shows how it went (Sub-decision 3)
@@ -127,7 +129,7 @@ const unmigrated = () => S.setup('unmigrated', {
 
 // ── The declaration ──────────────────────────────────────────────────────────────────────────────────────────────
 
-test('M1: the declaration is a write for the owner and admins; takes migration (1–64 characters, required) and wait (0–600 s); declares unknown-migration, run-tapestry-keys-first, busy and graph-unavailable', () => {
+test('M1: the declaration is a write for the owner only; takes migration (1–64 characters, required) and wait (0–600 s); declares unknown-migration, run-tapestry-keys-first, busy and graph-unavailable', () => {
   for (const [abs, why] of MUST) if (!fs.existsSync(abs)) throw new Error(`${path.relative(ROOT, abs)} does not exist yet (${why})`);
   const { loadOperations } = require(path.join(ROOT, 'src/operations/index.js'));
   const { operations, problems } = loadOperations();
@@ -135,7 +137,7 @@ test('M1: the declaration is a write for the owner and admins; takes migration (
   assert(mine.length === 0, `the lifecycle declarations must load cleanly; problems: ${show(mine)}`);
   const op = operations.find((o) => o.group === 'lifecycle' && o.name === 'migrate');
   assert(op, 'lifecycle migrate is not among the loaded operations');
-  assert(op.kind === 'write' && op.method === 'POST' && op.access === 'owner-and-admins', `migrate is a POST write for the owner and admins; got ${op.kind} ${op.method} ${op.access}`);
+  assert(op.kind === 'write' && op.method === 'POST' && op.access === 'owner-only', `migrate is a POST write for the owner only; got ${op.kind} ${op.method} ${op.access}`);
   const m = op.inputs.migration;
   assert(m && m.required === true && m.schema && m.schema.type === 'string' && m.schema.minLength === 1 && m.schema.maxLength === 64 && !m.schema.enum,
     `migration is a required string of 1–64 characters, not an enum, so the refusal can name the migrations (Decision 2); got ${show(m)}`);
@@ -483,17 +485,20 @@ test('M19: when the backup before the migration fails, the run ends there: 500 f
   assert(k.applied === false && k.lastRun && k.lastRun.outcome === 'failed' && /backup/i.test(String(k.lastRun.error)), `status shows the failed run and why; got ${show(k)}`);
 });
 
-test('M20: the owner and admins may run it, and the run records who did; a visitor is refused 401 and a stranger 403 (AC7)', async () => {
+test('M20: the owner may run it, and the run records who did; an admin and a stranger are refused 403 and a visitor 401 (AC7)', async () => {
+  // Owner-only since story graph-operations-first-slice #124 (ADR graph-operations-first-slice/0124 Decision 1): the
+  // admin's run is now refused, and the owner runs both migrations.
   const { inst, run } = await S.setup('callers', {
     mustExist: MUST,
     instance: { graph: UNMIGRATED() },
-    scenario: () => ({ requests: [keysRun('visitor', 'visitor'), keysRun('stranger', 'stranger'), keysRun('admin', 'admin'), post('owner', 'owner', { migration: 'event-less-nodes' }), getStatus('status', 'admin')] }),
+    scenario: () => ({ requests: [keysRun('visitor', 'visitor'), keysRun('stranger', 'stranger'), keysRun('admin', 'admin'), keysRun('owner-keys', 'owner'), post('owner', 'owner', { migration: 'event-less-nodes' }), getStatus('status', 'admin')] }),
   });
   assert(F.pick(run, 'visitor').status === 401, `a visitor is refused 401; got ${F.pick(run, 'visitor').status}`);
   assert(F.pick(run, 'stranger').status === 403, `a stranger is refused 403; got ${F.pick(run, 'stranger').status}`);
-  assert(S.okData(run, 'admin').state === 'done' && S.okData(run, 'owner').state === 'done', 'the admin and the owner each ran one');
+  assert(F.pick(run, 'admin').status === 403, `an admin is refused 403; got ${F.pick(run, 'admin').status}`);
+  assert(S.okData(run, 'owner-keys').state === 'done' && S.okData(run, 'owner').state === 'done', 'the owner ran both');
   const s = S.okData(run, 'status');
-  assert(migrationOf(s, 'tapestry-keys').lastRun.by === ADMIN && migrationOf(s, 'event-less-nodes').lastRun.by === OWNER, 'each run records who ran it');
+  assert(migrationOf(s, 'tapestry-keys').lastRun.by === OWNER && migrationOf(s, 'event-less-nodes').lastRun.by === OWNER, 'each run records who ran it');
   const recs = migrateRuns(inst);
   assert(recs.length === 2 && recs.every((x) => x.op === 'migrate' && typeof x.migration === 'string'), `each run's file names op migrate and its migration; got ${show(recs.map((x) => ({ op: x.op, migration: x.migration })))}`);
 });

@@ -20,6 +20,9 @@
  */
 
 const { refusal } = require('../../refusal');
+const PC = require('../../protected');
+
+const OPERATION = 'export nostr';
 const { BAD_REF, UNKNOWN_REF, AMBIGUOUS_REF, quoted: quote } = require('../../resolve');
 const { CHANGE_ENTRY } = require('../../changes');
 
@@ -44,7 +47,7 @@ const TOO_MANY_RELAYS = Object.freeze({ code: 'too-many-relays', status: 400, wh
 const BAD_CURSOR = Object.freeze({ code: 'bad-cursor', status: 400, when: "An after that isn't a cursor export nostr gave, for the same scope" });
 const NO_ASSISTANT_KEY = Object.freeze({ code: 'no-assistant-key', status: 409, when: "This instance's assistant key can't be read, so nothing can be signed" });
 
-const OUTCOMES = Object.freeze(['new', 'changed', 'unchanged', 'not-own', 'owner-signed', 'other-kind', 'no-address', 'unbuildable']);
+const OUTCOMES = Object.freeze(['new', 'changed', 'unchanged', 'not-own', 'owner-signed', 'other-kind', 'no-address', 'unbuildable', 'protected']);
 const COUNT_OF = Object.freeze({ 'not-own': 'notOwn', 'owner-signed': 'ownerSigned', 'other-kind': 'otherKind', 'no-address': 'noAddress' });
 const STATUSES = Object.freeze(['accepted', 'refused', 'timeout', 'unreachable', 'held', 'not-sent', 'unread']);
 const REPORTS = Object.freeze(['link-dropped', 'value-left-out', 'pointer-unresolved', 'unsent-reference', 'uncarried-relationship', 'not-found', 'graph-not-followed']);
@@ -69,7 +72,7 @@ const LETTER = {
     node: { type: 'string', description: "The node's tapestryKey" },
     address: { type: 'string', nullable: true, description: 'Its address, kind:pubkey:d-tag, or an event id; null when it has none' },
     name: { type: 'string', nullable: true, description: 'Its name' },
-    outcome: { type: 'string', enum: [...OUTCOMES], description: "new (the node has no letter yet), changed (the letter it would sign differs from the one the node has, or that one isn't in the instance's own relay), unchanged (the same, so not signed again), not-own (another author's, an admin's included), owner-signed (the owner's own letter, which the assistant can't sign), other-kind (a kind other than 39998 and 39999), no-address (no address a letter can have) or unbuildable (its json tag points into the store at nothing)" },
+    outcome: { type: 'string', enum: [...OUTCOMES], description: "new (the node has no letter yet), changed (the letter it would sign differs from the one the node has, or that one isn't in the instance's own relay), unchanged (the same, so not signed again), not-own (another author's, an admin's included), owner-signed (the owner's own letter, which the assistant can't sign), other-kind (a kind other than 39998 and 39999), no-address (no address a letter can have), unbuildable (its json tag points into the store at nothing) or protected (for an admin, a node in a concept the owner protects, which the ruling cited doesn't open, or in the owner's protected or ruling concept: not signed, sent or recorded)" },
     sent: { type: 'boolean', description: 'Whether some relay accepted this letter in this call' },
     id: { type: 'string', nullable: true, description: "The letter's id: the one signed in this call for a new or changed one, or the one the node has; null in a dry run for a letter not yet signed" },
     kind: { type: 'integer', nullable: true, description: 'Its kind' },
@@ -77,6 +80,8 @@ const LETTER = {
     relays: { type: 'array', items: RELAY_ANSWER, description: "What each relay did with it: the instance's own first, then each named, in order; empty for a node whose letter isn't the assistant's to sign" },
     added: { ...T(), description: 'In a dry run, for a changed letter: the tags it would add' },
     removed: { ...T(), description: 'In a dry run, for a changed letter: the tags it would take out' },
+    concepts: { type: 'array', items: { type: 'string' }, description: "For protected only: the concepts the letter would have changed, by their headers' tapestryKeys" },
+    reason: { type: 'string', description: 'For protected only: why it was held, and what to do, in words' },
   },
 };
 const REPORT = {
@@ -105,6 +110,7 @@ module.exports = {
     "Publishes one node (`node`, a ref), a graph (`graph`, a ref to a graph element: a concept graph, a Tapestry, or a selection saved as a graph) or everything of this instance's own (`everything: true`) as nostr letters this instance's assistant signs, to this instance's own relay and to each relay in `relays` (up to ten ws:// or wss:// URLs whose hosts resolve to public addresses only). A graph brings what its graph.nodes lists, the graphs its graph.imports lists (four levels, 50 graphs; a graph past them is sent with its lists unfollowed, and reported graph-not-followed), and for a concept graph that concept's header, core nodes, superset, sets to six levels and their elements, the instance's own only.",
     "Each node's letter is built from the node as the graph holds it now: its tags as its tag nodes hold them, a set's s tags from its parent links, an element's z stamps for its concept's pointer b tags, its stored JSON without graphContext, every lmdb: value resolved, and each tapestry: link and whole tapestry:<key> value rewritten to the target's nostr:naddr1… (or nostr:nevent1… for an event id) when it has a letter or gets one in this call, else dropped to its text or left out, and reported. Only the assistant's own nodes are signed: another author's node, the owner's included, is named by its address and never signed or sent. The graph never changes but for what is recorded of the letters.",
     "Only what is new or changed since it was last sent is signed again, dated one second after the node's last letter at the least; an unchanged letter is sent as it was signed to a relay named that doesn't hold it. Letters go out by kind of node first, concept headers, then supersets, then sets (parents first), then the rest, and within a kind each comes after the call's letters of that kind it names, a cycle by tapestryKey. Each is put into this instance's own relay with strfry import and read back by id, and only one it holds goes to the relays named, each relay's answer given as that relay gave it. The node then holds the letter's id and created_at, sentTo (the relays that hold it) and sentIds (the newest 20 letters export signed for it, any whose read-back didn't answer included), and one change entry records the letters sent, and any whose read-back didn't answer. `dryRun: true` signs, sends and records nothing, and answers what the call would do, reports first. A scope bigger than one call (2,000 nodes classed, 500 letters signed, or 30 s of sending) answers `next.after`, the cursor the next call goes on from.",
+    "An admin's export is held where it would publish a concept the owner protects. A node in a protected concept that the call would sign, or would send unchanged to a relay that doesn't hold it, answers `protected`, in a dry run too, with `concepts` (the concepts it is in, by their headers' tapestryKeys) and `reason`: it isn't signed, sent or recorded, a link to it from a letter of this call names the letter it already has, or is dropped to its text and reported when it has none, and the call goes on with the rest. With `ruling`, the tapestryKey of a ruling of the owner's that names those concepts, the node is exported and the change entry names the ruling. No ruling opens the owner's own protected and ruling concepts. The owner's and a local caller's exports are never held.",
   ].join('\n\n'),
   inputs: {
     node: { schema: { type: 'string', maxLength: MAX_REF }, description: "The one node to export: its tapestryKey, or a ref graph resolve reads (an address, an event id, a name or a slug)" },
@@ -113,6 +119,9 @@ module.exports = {
     relays: { schema: { type: 'array', items: { type: 'string', maxLength: MAX_RELAY } }, description: `Relays to send to besides this instance's own, which is always sent to: up to ${MAX_RELAYS} ws:// or wss:// URLs, each host public. Left out or empty, the instance's own relay only` },
     dryRun: { schema: { type: 'boolean' }, description: 'true: sign, send and record nothing, and answer what the call would do: each outcome, a changed letter\'s added and removed tags, and the reports' },
     after: { schema: { type: 'string', maxLength: 4000 }, description: 'The cursor a previous call of the same scope answered as next.after, to go on from there' },
+    // The ruling an admin's export cites for a protected concept, as a write through the write path takes it (ADR
+    // graph-operations-first-slice/0124 Decision 3): one ruling stands for every node of the call.
+    ruling: PC.RULING_INPUT,
   },
   result: {
     description: "The relays sent to, the reports (`reports`), the letter of each node classed with its outcome and each relay's answer (`letters`), the counts of each outcome, where the next call goes on, and the change entry (null when no letter was accepted, and none is unread)",
@@ -169,7 +178,7 @@ module.exports = {
       if (!after) throw refusal(BAD_CURSOR.code, 'That after is not a cursor export nostr gave for this scope. Pass the next.after a call with the same node, graph or everything answered, or leave after out to start from the first node. Nothing was signed or sent.', { input: 'after' });
     }
     const signer = await signerOf();
-    return exportScope({ D, ctx, read, form, key, scope, after, relays, signer, dryRun: inputs.dryRun === true, started });
+    return exportScope({ D, ctx, read, form, key, scope, after, relays, signer, dryRun: inputs.dryRun === true, started, cited: inputs.ruling });
   },
 };
 
@@ -246,7 +255,7 @@ function ownerKey() {
 
 // ── the call (Decisions 2–8) ──
 
-async function exportScope({ D, ctx, read, form, key, scope, after, relays, signer, dryRun, started }) {
+async function exportScope({ D, ctx, read, form, key, scope, after, relays, signer, dryRun, started, cited }) {
   const Sc = require('./_scope');
   const L = require('./_letters');
   const S = require('./_send');
@@ -276,15 +285,26 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
       const byKey = new Map(prepared.map((it) => [it.key, it]));
       for (const e of batch) page.push({ entry: e, cls: L.classOf(e, { assistant, owner }), item: byKey.get(e.key) || null });
     }
+    // The owner's protected concepts, for a held caller, before any letter is signed (ADR 0124 Decision 3).
+    const held = await heldOf({ ctx, read, page, cited });
     const targets = await L.targetsOf(read, page.filter((p) => p.item).map((p) => p.item));
 
     // The letters, for the nodes this call gives letters; MAX_SEND letters signed at most, the page cut before the next.
+    // A node held for the owner's protected concepts isn't among those sent, so a link to it with no letter is dropped.
+    const localOnly = require('../../../api/publish-policy').isPublishLocalOnly();
     let end = page.length;
     let built;
     let sent;
     for (;;) {
-      sent = new Set(page.slice(0, end).filter((p) => p.item && !p.item.unbuildable && !p.entry.id).map((p) => p.entry.key));
+      sent = new Set(page.slice(0, end).filter((p) => p.item && !p.item.unbuildable && !p.entry.id && !held.verdicts.get(p.entry.key)?.held).map((p) => p.entry.key));
       built = await buildPage(page.slice(0, end), { targets, sent });
+      for (const b of built) {
+        const v = held.verdicts.get(b.entry.key);
+        if (!v || !v.held) continue;
+        // Held only where it would publish: a letter it would sign, or an unchanged one some relay named lacks.
+        const sends = SIGNED.includes(b.outcome) || (b.outcome === 'unchanged' && !localOnly && relays.some((r) => !b.entry.sentTo.includes(r)));
+        if (sends) Object.assign(b, { outcome: 'protected', tags: null, added: undefined, removed: undefined, reports: [], concepts: v.concepts, reason: v.reason });
+      }
       let signings = 0;
       let cut = -1;
       for (let i = 0; i < built.length; i += 1) {
@@ -332,7 +352,6 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
       const unread = { status: 'unread', reason: "the instance's own relay gave no answer for it, so nothing is claimed" };
       for (const b of inOrder) answers.get(b.entry.key).set(OWN, SIGNED.includes(b.outcome) ? ownAnswers.get(b.event.id) || unread : { status: 'held', reason: null });
       const holds = (b) => ['accepted', 'held'].includes(answers.get(b.entry.key).get(OWN).status);
-      const localOnly = require('../../../api/publish-policy').isPublishLocalOnly();
       await Promise.all(relays.map(async (r) => {
         const toSend = [];
         for (const b of inOrder) {
@@ -365,7 +384,9 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
           records.push({ key: b.entry.key, address: b.entry.uuid, kind: b.kind, was: now, now, relays: answered, add: [OWN, ...accepted] });
         }
       }
-      change = await require('./_record').record({ caller: ctx.caller, letters: records });
+      // A ruling that opened a node recorded here is named in the entry (ADR 0124 Decision 3).
+      const opened = held.ruling && records.some((x) => (held.verdicts.get(x.key) || {}).opened === true);
+      change = await require('./_record').record({ caller: ctx.caller, letters: records, ruling: opened ? held.ruling.key : null });
     }
 
     // Where the next call goes on: before the first node whose sends the time cut short, else after the last one
@@ -395,6 +416,7 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
         created_at: signedNow ? event.created_at : SIGNED.includes(b.outcome) ? null : (Number.isSafeInteger(e.created_at) ? e.created_at : null),
         relays: relaysOut,
         ...(dryRun && b.outcome === 'changed' ? { added: b.added, removed: b.removed } : {}),
+        ...(b.outcome === 'protected' ? { concepts: b.concepts, reason: b.reason } : {}),
       };
     });
     const counts = Object.fromEntries(OUTCOMES.map((o) => [COUNT_OF[o] || o, 0]));
@@ -403,6 +425,34 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
   } finally {
     if (conn && !conn.error) conn.close();
   }
+}
+
+/**
+ * The owner's protected concepts for this call (story graph-operations-first-slice #124, ADR
+ * graph-operations-first-slice/0124 Decision 3): for a held caller, one read of the protected state and one of the cited
+ * ruling, then each node the call might sign judged as a write that changed that one node, the state before and after
+ * the same. → { ruling, verdicts: Map key → { held, concepts, reason } or { held: false, opened } }; empty for the owner,
+ * a local caller, and a graph with neither control concept. The concepts' names are read only for a node held, once for
+ * each set of concepts.
+ */
+async function heldOf({ ctx, read, page, cited }) {
+  const verdicts = new Map();
+  if (!PC.isGuarded(ctx.caller)) return { ruling: null, verdicts };
+  const state = await PC.stateOf(read);
+  const given = cited === undefined ? null : cited;
+  const ruling = given !== null ? await PC.rulingOf(read, given, state) : null;
+  if (state.empty) return { ruling, verdicts };
+  const names = new Map();
+  const once = async (cypher, params) => {
+    const k = `${cypher}\u0000${JSON.stringify(params)}`;
+    if (!names.has(k)) names.set(k, await read(cypher, params));
+    return names.get(k);
+  };
+  for (const p of page) {
+    if (p.cls || !p.item || p.item.unbuildable) continue;
+    verdicts.set(p.entry.key, await PC.hold({ read: once, operation: OPERATION, changed: [p.entry.key], before: state, after: state, cited: given, ruling, again: 'export' }));
+  }
+  return { ruling, verdicts };
 }
 
 /**
