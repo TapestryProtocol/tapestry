@@ -4,7 +4,7 @@
  *   Story: engineering-team/stories/graph-operations-first-slice/125-legacy-routes-owner-only.md (AC1 to AC9)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0125-legacy-routes-owner-only.md (Decisions 1 to 4,
  *          Amendment 2)
- *   Plan:  engineering-team/stories/graph-operations-first-slice/125-legacy-routes-owner-only.test-plan.md (LR1 to LR20)
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/125-legacy-routes-owner-only.test-plan.md (LR1 to LR22)
  *
  * Stack-free. The route cases run the REAL authMiddleware in front of marker handlers in a child process
  * (test/helpers/accessHarness.js), with the owner and an admin read through the conf seam, as the admin-action sweep
@@ -25,29 +25,34 @@
  *   LR8   each of the 21 routes of Decision 3 is an owner-only action in the table                               [AC3]
  *   LR9   an admin is refused 403 on each of the 21, and the marker never runs                                   [AC3]
  *   LR10  the owner's session reaches each of the 21; a direct-local caller each but USE /admin/queues            [AC3]
- *   LR11  every key of the table before this change is still a key, and every entry outside the 73 has the access
+ *   LR11  every key of the table before this change is still a key, and every entry outside the 74 has the access
  *         and kind it had (test/fixtures/legacy-routes-owner-only/route-table-before.json, taken from staging);
  *         and the only other paths whose resolved access moved are the two POST /api/tapestry-key/:key also
  *         matches                                                                                                [AC4]
  *   LR12  the firmware install's in-process bridge request, as it builds it, passes the central check on every
  *         /api/normalize/ and /api/tapestry-key/ route the install posts to                                     [AC5]
- *   LR13  no operation's description or refusal names one of the 73 routes in a sentence that doesn't say only
+ *   LR13  no operation's description or refusal names one of the 74 routes in a sentence that doesn't say only
  *         the owner can call it, or that names an admin or the owner's side, but for a sentence that is a rule's
  *         own words (src/operations/rules/ is left alone)                                                       [AC6]
- *   LR14  GET /api/backups/download is an owner-only read in the table, and resolves owner-only (Amendment 2)   [AC7]
- *   LR15  an admin's download is 403 "Only the owner can do this." and the handler never runs; the owner's
+ *   LR14  GET /api/backups/download and GET /api/get-customer-relay-keys are owner-only reads in the table, and
+ *         resolve owner-only (Amendment 2)                                                                      [AC7]
+ *   LR15  an admin's call of either is 403 "Only the owner can do this." and the handler never runs; the owner's
  *         session and a direct-local caller reach it                                                            [AC7]
  *   LR16  the owner's session and a direct-local caller read without the plan check, a procedure call included [AC8]
  *   LR17  a cypher that isn't a string (an array, an object, a number, true) is refused with 400, and nothing
  *         runs, for a visitor and for the owner (Amendment 2)                                                   [AC9]
- *   LR18  params that isn't an object (a string, an array, a number) is refused with 400, and nothing runs      [AC9]
+ *   LR18  params that isn't an object (a string, an array, a number, and the falsy 0, false and '') is refused
+ *         with 400, and nothing runs; absent or null, it is read as no params                                   [AC9]
  *   LR19  a session that holds the owner's pubkey but isn't authenticated is not the owner's: its write is 403
  *         and isOwnerSession answers false                                                                       [AC2]
- *   LR20  each of the 73 routes the API description describes names no admin as a caller, and its 403 is the
+ *   LR20  each of the 74 routes the API description describes names no admin as a caller, and its 403 is the
  *         NotOwner response or says "Signed in, but not the owner"                                              [AC6]
+ *   LR21  the API description of POST /api/neo4j/query says an admin's read is planned, and documents its 400
+ *         for a cypher that isn't a string and params that isn't an object                                      [AC8, AC9]
+ *   LR22  the API description of POST /api/neo4j/query documents params as an object, and its 403             [AC8]
  *
  * The suite names each route of Decisions 1 and 3 and Amendment 2 as a literal, so a route that drops out of the
- * lists fails it. "The 73" is the 72 of Decisions 1 and 3 and the download of Amendment 2.
+ * lists fails it. "The 74" is the 72 of Decisions 1 and 3 and the two reads of Amendment 2.
  */
 
 const fs = require('fs');
@@ -128,9 +133,12 @@ const DECISION_3 = [
 const QUEUES = 'USE /admin/queues';
 const ALL_72 = [...DECISION_1, ...DECISION_3];
 
-// ── ADR 0125 Amendment 2: the download of the zips POST /api/backup-customers writes, which hold customers' keys ──
+// ── ADR 0125 Amendment 2: the two reads that hand over customers' keys: the download of the zips
+// POST /api/backup-customers writes, and one customer's relay keys ──
 const DOWNLOAD = 'GET /api/backups/download';
-const ALL_73 = [...ALL_72, DOWNLOAD];
+const RELAY_KEYS = 'GET /api/get-customer-relay-keys';
+const AMENDMENT_2 = [DOWNLOAD, RELAY_KEYS];
+const ALL_74 = [...ALL_72, ...AMENDMENT_2];
 
 // The two POST paths that POST /api/tapestry-key/:key also matches, one segment under /api/tapestry-key/: the
 // strictest matching entry wins, so they resolve as owner-only now, though their own entries don't change. Both
@@ -168,7 +176,7 @@ function run_() {
   const guard = queuesGuardName();
   const routes = [];
   const requests = [];
-  for (const key of ALL_73) {
+  for (const key of ALL_74) {
     const { method, path: p } = split(key);
     const url = fill(p);
     if (method === 'USE') {
@@ -363,31 +371,31 @@ test('LR10 [AC3]: the owner\'s session reaches each of the 21; a direct-local ca
 
 // ── AC4 ──
 
-test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 73 has its access and kind, and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
+test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 74 has its access and kind, and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
   const { ROUTE_ACCESS, resolveRouteAccess } = table();
   const before = Object.keys(BEFORE);
-  const missing = ALL_73.filter((k) => !before.includes(k));
+  const missing = ALL_74.filter((k) => !before.includes(k));
   assert(missing.length === 0, `the fixture lacks ${missing.join(', ')}`);
   const wrong = [];
   for (const key of before) {
     const now = ROUTE_ACCESS[key];
     if (!now) { wrong.push(`${key}: no longer a key`); continue; }
-    if (ALL_73.includes(key)) continue;
+    if (ALL_74.includes(key)) continue;
     const was = BEFORE[key];
     if (now.access !== was.access || now.kind !== was.kind) wrong.push(`${key}: was ${show(was)}, now ${show({ access: now.access, kind: now.kind })}`);
   }
-  // Resolved access of each other key's own path: the strictest matching entry wins, so a pattern among the 73 can
+  // Resolved access of each other key's own path: the strictest matching entry wins, so a pattern among the 74 can
   // move a literal path beside it.
   const moved = [];
   for (const key of before) {
-    if (ALL_73.includes(key)) continue;
+    if (ALL_74.includes(key)) continue;
     const { method, path: p } = split(key);
     if (method === 'USE') continue;
     const was = BEFORE[key].access;
     const nowResolved = resolveRouteAccess(method, fill(p));
     if (nowResolved !== was && !(ALSO_MATCHED_BY_KEY.includes(key) && nowResolved === 'owner-only')) moved.push(`${key}: was ${was}, resolves ${nowResolved}`);
   }
-  assert(wrong.length === 0 && moved.length === 0, `the table moved outside the 73:${NL}        ${[...wrong, ...moved].join(NL + '        ')}`);
+  assert(wrong.length === 0 && moved.length === 0, `the table moved outside the 74:${NL}        ${[...wrong, ...moved].join(NL + '        ')}`);
 });
 
 // ── AC5 ──
@@ -473,7 +481,7 @@ function saysOwnerOnly(sentence) {
   return /\bonly the owner\b/i.test(sentence) && !/\badmins?\b/i.test(sentence) && !/\bowner[\u2019']s side\b/i.test(sentence);
 }
 
-test('LR13 [AC6]: no operation\'s description or refusal names one of the 73 routes in a sentence that doesn\'t say only the owner can call it, or names an admin or the owner\'s side, but for a rule\'s own words', () => {
+test('LR13 [AC6]: no operation\'s description or refusal names one of the 74 routes in a sentence that doesn\'t say only the owner can call it, or names an admin or the owner\'s side, but for a rule\'s own words', () => {
   for (const [sentence, ok] of [
     ['POST /api/normalize/skeleton, which only the owner can call, makes one.', true],
     ["The owner's side calls POST /api/normalize/skeleton.", false],
@@ -481,7 +489,7 @@ test('LR13 [AC6]: no operation\'s description or refusal names one of the 73 rou
     ['Only the owner or an admin can call POST /api/normalize/skeleton.', false],
     ['POST /api/normalize/skeleton belongs to the owner.', false],
   ]) assert(saysOwnerOnly(sentence) === ok, `the check reads ${show(sentence)} as ${ok ? 'not ' : ''}saying only the owner can call it`);
-  const patterns = ALL_73.filter((k) => split(k).method !== 'USE').map((key) => {
+  const patterns = ALL_74.filter((k) => split(k).method !== 'USE').map((key) => {
     const { method, path: p } = split(key);
     // The method is optional in text; when given, it must be the route's.
     return { key, method, re: new RegExp(`(?:\\b(GET|HEAD|POST|PUT|PATCH|DELETE) )?(?<![\\w./-])${pathPattern(p)}(?![\\w-])`, 'g') };
@@ -511,22 +519,22 @@ test('LR13 [AC6]: no operation\'s description or refusal names one of the 73 rou
       }
     });
   }
-  assert(named > 0, 'no operation names any of the 73 routes; this test reads src/operations/catalog');
+  assert(named > 0, 'no operation names any of the 74 routes; this test reads src/operations/catalog');
   assert(wrong.length === 0, `a sentence names an owner-only route and doesn't say only the owner can call it:${NL}        ${wrong.join(NL + '        ')}`);
 });
 
 // ── AC7: the backup download (Amendment 2) ──
 
-test('LR14 [AC7]: GET /api/backups/download is an owner-only read in the table, and resolves owner-only', () => {
-  const wrong = tableIsOwnerOnly([DOWNLOAD], 'read');
+test('LR14 [AC7]: GET /api/backups/download and GET /api/get-customer-relay-keys are owner-only reads in the table, and resolve owner-only', () => {
+  const wrong = tableIsOwnerOnly(AMENDMENT_2, 'read');
   assert(wrong.length === 0, `not owner-only:${NL}        ${wrong.join(NL + '        ')}`);
   const { ROUTE_ACCESS } = table();
   assert(ROUTE_ACCESS['GET /api/backups'] && ROUTE_ACCESS['GET /api/backups'].access === 'owner', 'GET /api/backups, the list of names, stays the owner\'s side\'s');
 });
 
-test('LR15 [AC7]: an admin\'s download is 403 "Only the owner can do this." and the handler never runs; the owner\'s session and a direct-local caller reach it', () => {
-  const wrong = adminRefused([DOWNLOAD]);
-  wrong.push(...reached('owner', [DOWNLOAD]).map((w) => `owner ${w}`), ...reached('local', [DOWNLOAD]).map((w) => `direct-local ${w}`));
+test('LR15 [AC7]: an admin\'s call of either is 403 "Only the owner can do this." and the handler never runs; the owner\'s session and a direct-local caller reach it', () => {
+  const wrong = adminRefused(AMENDMENT_2);
+  wrong.push(...reached('owner', AMENDMENT_2).map((w) => `owner ${w}`), ...reached('local', AMENDMENT_2).map((w) => `direct-local ${w}`));
   assert(wrong.length === 0, `wrong:${NL}        ${wrong.join(NL + '        ')}`);
 });
 
@@ -563,8 +571,8 @@ test('LR17 [AC9]: a cypher that isn\'t a string is refused with 400, and nothing
   assert(!missing.rejected && missing.res.statusCode === 400 && missing.fns.length === 0, 'a body with no cypher is refused with 400, as today');
 });
 
-test('LR18 [AC9]: params that isn\'t an object is refused with 400, and nothing runs', async () => {
-  for (const params of ['x', [1], 7]) {
+test('LR18 [AC9]: params that isn\'t an object is refused with 400, and nothing runs, the falsy 0, false and \'\' included', async () => {
+  for (const params of ['x', [1], 7, 0, false, '']) {
     const q = await queryBody({ cypher: READ, params });
     assert(!q.rejected, `queryPost rejected on params ${show(params)} instead of answering: ${q.rejected && q.rejected.message}`);
     assert(q.res.statusCode === 400 && q.res.body && q.res.body.success === false && /params/.test(String(q.res.body.error)),
@@ -591,12 +599,12 @@ test('LR19 [AC2]: a session that holds the owner\'s pubkey but isn\'t authentica
 
 // ── AC6: the API description ──
 
-test('LR20 [AC6]: each of the 73 routes the API description describes names no admin as a caller, and its 403 is NotOwner or says "Signed in, but not the owner"', () => {
+test('LR20 [AC6]: each of the 74 routes the API description describes names no admin as a caller, and its 403 is NotOwner or says "Signed in, but not the owner"', () => {
   const yaml = require('js-yaml');
   const doc = yaml.load(fs.readFileSync(OPENAPI, 'utf8'));
   const wrong = [];
   let described = 0;
-  for (const key of ALL_73) {
+  for (const key of ALL_74) {
     const { method, path: p } = split(key);
     if (method === 'USE') continue;
     const op = (doc.paths[p.replace(/:([A-Za-z0-9_]+)/g, '{$1}')] || {})[method.toLowerCase()];
@@ -611,8 +619,39 @@ test('LR20 [AC6]: each of the 73 routes the API description describes names no a
     const okText = r403 && typeof r403.description === 'string' && /^Signed in, but not the owner(?! or an admin)\b/.test(r403.description);
     if (!okRef && !okText) wrong.push(`${key}: its 403 is ${show(r403)}`);
   }
-  assert(described >= 50, `the API description describes only ${described} of the 73; this test reads src/api/openapi.yaml`);
+  assert(described >= 50, `the API description describes only ${described} of the 74; this test reads src/api/openapi.yaml`);
   assert(wrong.length === 0, `the API description says an admin may call:${NL}        ${wrong.join(NL + '        ')}`);
+});
+
+// ── AC8, AC9: POST /api/neo4j/query's own API description ──
+
+function queryOp() {
+  const yaml = require('js-yaml');
+  const doc = yaml.load(fs.readFileSync(OPENAPI, 'utf8'));
+  const op = doc.paths['/api/neo4j/query'] && doc.paths['/api/neo4j/query'].post;
+  assert(op, 'src/api/openapi.yaml no longer describes POST /api/neo4j/query');
+  return op;
+}
+
+test('LR21 [AC8, AC9]: the API description of POST /api/neo4j/query says an admin\'s read is planned, and documents its 400', () => {
+  const op = queryOp();
+  const text = [op.summary, op.description].join(' ');
+  const sentences = text.split(/(?<=[.;:])\s+/);
+  assert(sentences.some((x) => /\badmin\b/i.test(x) && /\bplanned\b/i.test(x)), `no sentence of its text says an admin's read is planned: ${show(text)}`);
+  assert(!/\bowner's side\b|owner or an admin|owner, admin/i.test(text), `its text still lets an admin past the plan: ${show(text)}`);
+  const r400 = op.responses && op.responses['400'];
+  assert(r400 && typeof r400.description === 'string', `it documents no 400: ${show(op.responses && Object.keys(op.responses))}`);
+  assert(/cypher that isn't a string/i.test(r400.description) && /params that isn't an object/i.test(r400.description),
+    `its 400 must name a cypher that isn't a string and params that isn't an object: ${show(r400.description)}`);
+});
+
+test('LR22 [AC8]: the API description of POST /api/neo4j/query documents params as an object, and its 403', () => {
+  const op = queryOp();
+  const schema = op.requestBody && op.requestBody.content && op.requestBody.content['application/json'] && op.requestBody.content['application/json'].schema;
+  assert(schema && schema.properties && schema.properties.cypher && schema.properties.cypher.type === 'string', 'its body documents no string cypher');
+  assert(schema.properties.params && schema.properties.params.type === 'object', `its body documents params as ${show(schema.properties.params)}`);
+  const r403 = op.responses && op.responses['403'];
+  assert(r403 && /plain read/i.test(String(r403.description)) && /owner's session/i.test(String(r403.description)), `its 403 must say a read that isn't a plain read is refused to all but the owner's session and a direct-local caller: ${show(r403)}`);
 });
 
 /* ─────────────── Run ─────────────── */
