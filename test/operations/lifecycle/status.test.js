@@ -204,7 +204,7 @@ test('P2: migrations counts keys across the whole graph and lists each migration
   // Story graph-operations-first-slice #104 adds word-over-concepts after it.
   assert(same(names, ['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', 'word-over-concepts']), `migrations lists tapestry-keys, event-less-nodes, installed-firmware-list, then word-over-concepts; got ${show(names)}`);
   assert(m.migrations[2].applied === true && same(m.migrations[2].requires, ['tapestry-keys']), `installed-firmware-list: applied (no firmware here), requires tapestry-keys; got ${show(m.migrations[2])}`);
-  assert(m.migrations[3].applied === true && same(m.migrations[3].requires, ['tapestry-keys']), `word-over-concepts: applied on a graph with no word concept, requires tapestry-keys; got ${show(m.migrations[3])}`);
+  assert(m.migrations[3].applied === true && same(m.migrations[3].requires, ['tapestry-keys', 'installed-firmware-list']), `word-over-concepts: applied on a graph with no word concept, requires tapestry-keys and installed-firmware-list; got ${show(m.migrations[3])}`);
   const k = m.migrations[0];
   assert(k.applied === false && same(k.requires, []) && k.lastRun && k.lastRun.runId === runs[0].runId && k.lastRun.outcome === 'failed' && k.lastRun.by === runs[0].by && /no space/.test(k.lastRun.error),
     `tapestry-keys: not applied, and its last run from the run file, failed, with its error; got ${show(k)}`);

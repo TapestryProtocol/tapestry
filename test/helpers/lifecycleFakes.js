@@ -1032,9 +1032,11 @@ function inOrder(list, steps) {
 // ── A small suite kit, in the style of the repo's suites ──────────────────────────────────────────────────────────
 
 /**
- * suite(title) → { test, base, setup, okData, run }. `setup(name, { instance, before, scenario, env })` makes an
- * instance, runs `before(inst)` (fixtures), then one harness run of `scenario(inst, extra)` with the lifecycle fake
- * installed, memoized by name, and resolves { inst, run, extra }.
+ * suite(title) → { test, base, setup, okData, run }. `setup(name, { instance, before, scenario, env, harness })` makes
+ * an instance, runs `before(inst)` (fixtures), then one harness run of `scenario(inst, extra)` with the lifecycle fake
+ * installed, memoized by name, and resolves { inst, run, extra }. `harness` is laid over the harness's spec: with
+ * { firmwareLoad: 'through-graph' } the installed-firmware reader reads the lifecycle fake's graph, where otherwise it
+ * reads none and answers 'none' (operationsHarness.js's installFirmwareLoad).
  */
 function suite(title) {
   const tests = [];
@@ -1043,14 +1045,14 @@ function suite(title) {
   const kit = {
     test(name, fn) { tests.push([name, fn]); },
     base() { if (!baseDir) baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lifecycle-')); return baseDir; },
-    async setup(name, { instance = {}, before, scenario, env, mustExist = [] }) {
+    async setup(name, { instance = {}, before, scenario, env, mustExist = [], harness = {} }) {
       if (runs[name]) return runs[name];
       for (const [abs, why] of mustExist) {
         if (!fs.existsSync(abs)) throw new Error(`${path.relative(ROOT, abs)} does not exist yet (${why})`);
       }
       const inst = await makeInstance(kit.base(), { name, owner: OWNER, admins: [ADMIN], ...instance });
       const extra = before ? ((await before(inst)) || {}) : {};
-      const spec = { scenarios: [{ lifecycleFake: { stateFile: inst.state }, ...scenario(inst, extra) }] };
+      const spec = { ...harness, scenarios: [{ lifecycleFake: { stateFile: inst.state }, ...scenario(inst, extra) }] };
       const run = runHarness(spec, { ...inst.env, ...(env ? env(inst, extra) : {}) }, kit.base());
       runs[name] = { inst, run, extra };
       return runs[name];

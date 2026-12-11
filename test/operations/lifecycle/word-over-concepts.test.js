@@ -16,7 +16,7 @@
  * read each statement and make another write commit before a batch (failures.beforeConceptWrite). R10 is judged by
  * test/helpers/r10.js, which word-link.test.js's WL0 holds to the engine's answers.
  *
- *   WM1  status lists four migrations, the fourth word-over-concepts, requiring tapestry-keys
+ *   WM1  status lists four migrations, the fourth word-over-concepts, requiring tapestry-keys and installed-firmware-list
  *   WM2  asked before tapestry-keys: run-tapestry-keys-first, nothing written
  *   WM3  an unknown migration's refusal names all four
  *   WM4  plan over SEED: not applied, the links to add, a backup, the first twenty by name
@@ -36,6 +36,8 @@
  *   WM17 a superset above word's superset is left out as would-loop, in the plan and in a batch (review finding 4)
  *   WM18 word's allowed list of wordTypes: the plan counts the elements the run would make misfits of word (finding 11)
  *   WM19 the report: its words, a concept with no superset, the first twenty, and its progress (review finding 12)
+ *   WM20 firmware with no installed-firmware list: run-tapestry-keys-first naming installed-firmware-list, nothing
+ *        written, rather than already-applied (a default for the owner to review)
  */
 
 const fs = require('fs');
@@ -210,14 +212,14 @@ async function routeRun() {
 }
 
 // ── AC10 ──
-test('WM1 [AC10]: lifecycle status lists four migrations in order, the fourth word-over-concepts, requiring tapestry-keys', async () => {
+test('WM1 [AC10]: lifecycle status lists four migrations in order, the fourth word-over-concepts, requiring tapestry-keys and installed-firmware-list', async () => {
   const { run } = await routeRun();
   const d = S.okData(run, 'before');
   const names = d.migrations.migrations.map((m) => m.name);
   // Story graph-operations-first-slice #110's installed-firmware-list comes before it.
   assert(show(names) === show(['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', NAME]), `four, in order; got ${show(names)}`);
   const w = migrationOf(d, NAME);
-  assert(show(w.requires) === show(['tapestry-keys']) && w.applied === false && w.lastRun === null, `requires tapestry-keys, not applied, never run; got ${show(w)}`);
+  assert(show(w.requires) === show(['tapestry-keys', 'installed-firmware-list']) && w.applied === false && w.lastRun === null, `requires tapestry-keys and installed-firmware-list, not applied, never run; got ${show(w)}`);
 });
 
 test('WM2 [AC10]: asked while tapestry-keys isn\'t applied: run-tapestry-keys-first, naming it; nothing written', async () => {
@@ -231,6 +233,31 @@ test('WM2 [AC10]: asked while tapestry-keys isn\'t applied: run-tapestry-keys-fi
   assert(/tapestry-keys/.test(String(b.error)), `it names tapestry-keys; got ${show(b.error)}`);
   assert(!conceptLog(inst).some((e) => e.write), 'nothing written to the concepts');
   assert(F.backupIds(inst.backupsDir).length === 0, 'no backup');
+});
+
+// ── installed-firmware-list first (a default for the owner to review; ADR 0104's implementation notes) ──
+test('WM20 [AC10]: firmware with no installed-firmware list: run-tapestry-keys-first, naming installed-firmware-list and its command; nothing written, no backup', async () => {
+  // SEED as an install before story graph-operations-first-slice #110 leaves it: firmware's concepts and no list. The
+  // reader then takes every concept for firmware's (ADR 0110 Decision 5), so without the requirement the survey owes
+  // nothing and the migration would answer already-applied.
+  const seed = (await C.seedConcepts()).state;
+  const { inst, run } = await S.setup('unlisted', {
+    instance: { graph: migratedWith(copy(seed)) },
+    before: asInstance,
+    scenario: () => ({ requests: [migrate('unlisted')] }),
+    // The reader reads the lifecycle fake's graph, so it finds firmware there and no list: the state unlisted. (Only
+    // migrate is asked: lifecycle status's firmware part reads through Neo4j's own driver, which this run has none of.)
+    harness: { firmwareLoad: 'through-graph' },
+  });
+  const b = refused(run, 'unlisted', 409, 'run-tapestry-keys-first');
+  assert(/installed-firmware-list/.test(String(b.error)) && String(b.error).includes('tapestry lifecycle migrate --migration installed-firmware-list'), `it names installed-firmware-list and the command; got ${show(b.error)}`);
+  assert(!conceptLog(inst).some((e) => e.write), 'nothing written to the concepts');
+  assert(F.backupIds(inst.backupsDir).length === 0, 'no backup');
+  // The declaration's refusal says so.
+  delete require.cache[require.resolve(path.join(ROOT, 'src/operations/catalog/lifecycle/migrate.js'))];
+  const decl = require(path.join(ROOT, 'src/operations/catalog/lifecycle/migrate.js'));
+  const when = ((decl.refusals || []).find((r) => r.code === 'run-tapestry-keys-first') || {}).when;
+  assert(/word-over-concepts[^.]*installed-firmware-list/.test(String(when)), `run-tapestry-keys-first's when says word-over-concepts also needs installed-firmware-list; got ${show(when)}`);
 });
 
 test('WM3 [AC10]: an unknown migration\'s refusal names all four', async () => {
