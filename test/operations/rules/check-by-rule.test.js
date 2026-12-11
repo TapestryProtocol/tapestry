@@ -104,9 +104,14 @@ const last = (xs) => xs[xs.length - 1];
 test('BR1 [AC1, Decision 4]: the rules go in the rulebook\'s order, then by name; a read asks for 500 items at most; the stops', async () => {
   const { WALK } = X();
   assert(WALK && WALK.read === 500 && WALK.items === 20000 && WALK.ms === 20000, `500 items a read, 20,000 items and 20 seconds a call; got ${show(WALK)}`);
-  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12.
+  // In the rulebook: set-has-a-parent is 6, property-has-one-parent 11, word-types-hold-concept-keys 12. Story
+  // graph-operations-first-slice #111: the rulebook is the reader's, so its graphRules() answers firmware 1.0.0's here.
+  const reader = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
+  const graphRules = reader.graphRules;
+  reader.graphRules = () => require('../../helpers/installedFirmwareGraph').RULES.map((r) => ({ ...r }));
   const rules = [made('zz-not-in-the-book', [[k(1), 1]]), made(WORDS, [[k(2), 1]]), made('aa-not-in-the-book', [[k(3), 1]]), made(SETS, [[k(4), 1]]), made(PARENT, [[k(5), 1]])];
-  const one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG });
+  let one;
+  try { one = await X().walk(null, GRAPH, rules.map((r) => r.rule), { limit: 50, from: null, bounds: BIG }); } finally { reader.graphRules = graphRules; }
   assert(show(one.page.map((f) => f.rule.name)) === show([SETS, PARENT, WORDS, 'aa-not-in-the-book', 'zz-not-in-the-book']), `by number, those with none last, by name; got ${show(one.page.map((f) => f.rule.name))}`);
   assert(one.next === null && one.stopped === null && one.judged === 5 && one.found === 5, `one call, to the end; got ${show({ next: one.next, stopped: one.stopped, judged: one.judged, found: one.found })}`);
 

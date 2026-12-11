@@ -18,11 +18,10 @@
  *                                   { judged, findings }, in the walk's order; lifecycle seed-firmware's check
  *   withNodes(read, findings)       the same findings, each about one node given its `node` when the rule gave none
  *   subjectOfFinding(rule, finding) what a finding is about, { kind, key }
- *   rulebook()                      the rulebook's rules, from the firmware's graph-rule element files, read once:
- *                                   [{ number, name, status }] (story graph-operations-first-slice #50, ADR
- *                                   graph-operations-first-slice/0050); readBook(dir) reads a folder of them, and
- *                                   bookItems(dir) keeps each file's JSON (ADR graph-operations-first-slice/0051); bookDir()
- *                                   is the folder
+ *   rulebook()                      the rulebook's rules, as the graph holds them: [{ number, name, status }] (story
+ *                                   graph-operations-first-slice #50, ADR graph-operations-first-slice/0050), from the
+ *                                   installed-firmware reader's graphRules(), the graph-rule concept's elements (story
+ *                                   #111, ADR graph-operations-first-slice/0111 Decision 2); [] before the reader loads
  *   coverageOf({ ran, book, loaded, problems })  which of them didn't run, and why → { notRun, known }
  *   completeOf(coverage, notJudged) whether every rule ran and judged everything it counted
  *   idOf(rule, finding)             a finding's id, `<rule>:<tapestryKey>:<12 hex>` (Decision 3), or
@@ -36,7 +35,6 @@
  */
 
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const { refusal } = require('../../refusal');
 const { loadRules, subjectOf, subjectText } = require('../../rules');
@@ -352,46 +350,12 @@ async function withNodes(read, findings) {
 }
 
 // ── what a check didn't run (ADR graph-operations-first-slice/0050) ──
-const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const RULE_FILE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.json$/;
-
-/** The rules a folder of graph-rule element files holds, by file name, each with its file's JSON → [{ number, name, status, json }]; a file that can't be read gives its name alone. */
-function bookItems(dir) {
-  let files;
-  try { files = fs.readdirSync(dir); } catch { return []; }
-  return files.filter((f) => RULE_FILE.test(f)).sort(byKey).map((f) => {
-    const named = { number: null, name: f.slice(0, -'.json'.length), status: null, json: null };
-    let json;
-    try { json = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return named; }
-    const item = isObject(json) ? json.graphRule : null;
-    if (!isObject(item)) return named;
-    return {
-      number: Number.isInteger(item.number) ? item.number : null,
-      name: typeof item.name === 'string' && item.name ? item.name : named.name,
-      status: typeof item.status === 'string' ? item.status : null,
-      json,
-    };
-  });
-}
-
-/** The same, without the JSON. */
-const readBook = (dir) => bookItems(dir).map(({ number, name, status }) => ({ number, name, status }));
-
-/** The folder of the firmware this instance runs that holds them. */
-function bookDir() {
-  const { firmwareDir } = require('../../../api/normalize/firmware');
-  return path.join(firmwareDir(), 'concepts', 'graph-rule', 'elements');
-}
-
-let book = null;
-/** The rulebook's rules, as the firmware this instance runs holds them, read once. */
+/**
+ * The rulebook's rules, as the graph holds them: the reader's graphRules() (ADR graph-operations-first-slice/0111
+ * Decision 2). Synchronous, with no copy of its own: a new answer after each load of the reader, [] before the first.
+ */
 function rulebook() {
-  if (!book) {
-    const read = readBook(bookDir());
-    if (!read.length) return read; // not kept: a folder that can't be read now may be later
-    book = read;
-  }
-  return book;
+  return require('../../../lib/installedFirmware').graphRules().map(({ number, name, status }) => ({ number, name, status }));
 }
 
 /**
@@ -532,5 +496,5 @@ module.exports = {
   WALK,
   RETIRED,
   scopeOf, rulesNamed, rulesAsked, walk, inOrder, judgeNodes, withNodes, subjectOfFinding, subjectText,
-  bookItems, bookDir, readBook, rulebook, coverageOf, completeOf, idOf, parseId, answerOf,
+  rulebook, coverageOf, completeOf, idOf, parseId, answerOf,
 };
