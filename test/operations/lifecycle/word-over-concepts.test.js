@@ -16,9 +16,9 @@
  * read each statement and make another write commit before a batch (failures.beforeConceptWrite). R10 is judged by
  * test/helpers/r10.js, which word-link.test.js's WL0 holds to the engine's answers.
  *
- *   WM1  status lists three migrations, the third word-over-concepts, requiring tapestry-keys
+ *   WM1  status lists four migrations, the fourth word-over-concepts, requiring tapestry-keys
  *   WM2  asked before tapestry-keys: run-tapestry-keys-first, nothing written
- *   WM3  an unknown migration's refusal names all three
+ *   WM3  an unknown migration's refusal names all four
  *   WM4  plan over SEED: not applied, the links to add, a backup, the first twenty by name
  *   WM5  apply over SEED: one link from word's superset to each; the elements keep R10
  *   WM6  over WORDS: stray, which word's superset reaches through pet's, gets no link
@@ -151,7 +151,10 @@ async function seeds() {
   const seed = await C.seedConcepts();
   const words = await C.seedConcepts({ wordLinks: true });
   const noWord = await C.seedConcepts({ without: ['word'] });
-  SEEDS = { seed: copy(seed.state), seedKeys: seed.keys, words: copy(words.state), wordKeys: words.keys, noWord: copy(noWord.state) };
+  // Each with the installed-firmware list every install leaves since story graph-operations-first-slice #110 (ADR 0110
+  // Decisions 1 and 7): the reader's list says which concepts are firmware's, as the firmware folder's files did.
+  const listed = (st) => C.withWordsList(copy(st));
+  SEEDS = { seed: listed(seed.state), seedKeys: seed.keys, words: listed(words.state), wordKeys: words.keys, noWord: listed(noWord.state) };
   return SEEDS;
 }
 const owedSupersets = (s, keys) => OWED.map((n) => supersetOf(s, keys[n]));
@@ -207,11 +210,12 @@ async function routeRun() {
 }
 
 // ── AC10 ──
-test('WM1 [AC10]: lifecycle status lists three migrations in order, the third word-over-concepts, requiring tapestry-keys', async () => {
+test('WM1 [AC10]: lifecycle status lists four migrations in order, the fourth word-over-concepts, requiring tapestry-keys', async () => {
   const { run } = await routeRun();
   const d = S.okData(run, 'before');
   const names = d.migrations.migrations.map((m) => m.name);
-  assert(show(names) === show(['tapestry-keys', 'event-less-nodes', NAME]), `three, in order; got ${show(names)}`);
+  // Story graph-operations-first-slice #110's installed-firmware-list comes before it.
+  assert(show(names) === show(['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', NAME]), `four, in order; got ${show(names)}`);
   const w = migrationOf(d, NAME);
   assert(show(w.requires) === show(['tapestry-keys']) && w.applied === false && w.lastRun === null, `requires tapestry-keys, not applied, never run; got ${show(w)}`);
 });
@@ -229,10 +233,10 @@ test('WM2 [AC10]: asked while tapestry-keys isn\'t applied: run-tapestry-keys-fi
   assert(F.backupIds(inst.backupsDir).length === 0, 'no backup');
 });
 
-test('WM3 [AC10]: an unknown migration\'s refusal names all three', async () => {
+test('WM3 [AC10]: an unknown migration\'s refusal names all four', async () => {
   const { run } = await routeRun();
   const b = refused(run, 'unknown', 400, 'unknown-migration');
-  for (const n of ['tapestry-keys', 'event-less-nodes', NAME]) assert(String(b.error).includes(n), `it names ${n}; got ${show(b.error)}`);
+  for (const n of ['tapestry-keys', 'event-less-nodes', 'installed-firmware-list', NAME]) assert(String(b.error).includes(n), `it names ${n}; got ${show(b.error)}`);
 });
 
 // ── AC11 ──

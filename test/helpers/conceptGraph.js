@@ -244,6 +244,31 @@ async function seedConcepts({ without = [], words = false, pair = false, wordLin
 }
 
 // ── WORDS (story graph-operations-first-slice #104) ──
+/** Firmware 1.0.0's links among the twelve, each [parent slug, set slug] by their supersets (its existing-sets). */
+const FIRMWARE_LINKS = Object.freeze([['word', 'set'], ['word', 'graph'], ['word', 'property'], ['word', 'concept-header'],
+  ['set', 'superset'], ['set', 'properties-set'], ['graph', 'concept-graph'], ['graph', 'core-nodes-graph'], ['graph', 'property-tree-graph'],
+  ['property', 'primary-property']]);
+/**
+ * What WORDS' firmware made beyond the kernel's headers and supersets, as an installed-firmware list names it (story
+ * graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decisions 1 and 11): dog's header and
+ * superset, dog being a firmware concept of firmware 1.0.0, and FIRMWARE_LINKS. Word's link to json-schema's superset
+ * isn't among them: it stands for validation-tool's, which firmware makes, and firmware makes none to json-schema's.
+ * → { nodes, relationships } by address, for operationsHarness.js's spec.firmwareList or firmwareListSeed.js's
+ * addSeedList. Before the list, the firmware folder's files said the same.
+ */
+function wordsFirmware(ta = TA) {
+  const sup = (slug) => `39999:${ta}:${slug}-superset`;
+  const rel = (from, type, to) => ({ nodeFrom: { slug: from }, relationshipType: { slug: type }, nodeTo: { slug: to } });
+  return {
+    nodes: [`39998:${ta}:dog`, sup('dog')],
+    relationships: [rel(`39998:${ta}:dog`, 'IS_THE_CONCEPT_FOR', sup('dog')), ...FIRMWARE_LINKS.map(([a, c]) => rel(sup(a), 'IS_A_SUPERSET_OF', sup(c)))],
+  };
+}
+/** `state` with an installed-firmware list naming the kernel's headers and supersets it holds and wordsFirmware's. */
+function withWordsList(state, ta = TA) {
+  require('./firmwareListSeed').addSeedList(state, { ta, ...wordsFirmware(ta) });
+  return state;
+}
 /** An element of a concept, lettered, in the superset or set `under`, named `name`, its JSON in the concept's key. */
 function elementOf(b, { under, name, conceptUuid, key, author = TA }) {
   const d = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -264,9 +289,7 @@ const dropRels = (b, pred) => { b.s.rels = b.s.rels.filter((r) => !pred(r)); };
 async function wordGraph(b, keys, { many }) {
   const sup = (slug) => b.byUuid(`39999:${TA}:${slug}-superset`);
   const word = sup('word');
-  const fw = [['word', 'set'], ['word', 'graph'], ['word', 'property'], ['word', 'concept-header'], ['word', 'json-schema'],
-    ['set', 'superset'], ['set', 'properties-set'], ['graph', 'concept-graph'], ['graph', 'core-nodes-graph'], ['graph', 'property-tree-graph'],
-    ['property', 'primary-property']];
+  const fw = [...FIRMWARE_LINKS, ['word', 'json-schema']];
   for (const [a, c] of fw) if (sup(a) && sup(c)) b.link(sup(a), 'IS_A_SUPERSET_OF', sup(c));
   const jsSup = sup('json-schema');
   keys.words = {};
@@ -356,4 +379,4 @@ function facts(s, keys) {
   return keys.map((k) => ({ node: pick(node(s, k)), tags: tagArrays(s, k), out: s.rels.filter((r) => r.from === eidOf(s, k) && r.type !== 'HAS_TAG').map((r) => `${r.type}>${keyOfEid(s, r.to)}`).sort(), into: s.rels.filter((r) => r.to === eidOf(s, k)).map((r) => `${r.type}<${keyOfEid(s, r.from)}`).sort() }));
 }
 
-module.exports = { TA, OTHER, OWNER, FIRMWARE, ROLES, tagUuid, seedConcepts, node, byUuid, tags, tagArrays, json, out, into, nodesAt, facts };
+module.exports = { TA, OTHER, OWNER, FIRMWARE, ROLES, tagUuid, seedConcepts, wordsFirmware, withWordsList, node, byUuid, tags, tagArrays, json, out, into, nodesAt, facts };

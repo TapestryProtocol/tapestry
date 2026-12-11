@@ -485,10 +485,17 @@ const WORD_ABOVE = (R) => `MATCH (a:TapestryNode)-[:${R.PROP}*1..]->(w:TapestryN
  */
 async function surveyWord(system) {
   const K = concepts();
+  const q = (cypher, params) => read(system, cypher, params);
+  // Which concepts are firmware's is the installed-firmware reader's answer (story graph-operations-first-slice #110, ADR
+  // graph-operations-first-slice/0110 Decisions 1 and 2), which callOperation loads for the graph, rules, import and
+  // export groups only. The survey loads it through its own read, as installed-firmware-list's plan does, so a process
+  // that has read nothing doesn't take every concept under the assistant for firmware's. With firmware and no list (the
+  // state unlisted) the reader takes them all for firmware's (ADR 0110 Decision 5), so none is owed until
+  // installed-firmware-list has written the list.
+  await require('../../../lib/installedFirmware').ensure(q);
   const R = K.rel();
   const ta = K.assistant();
   if (!ta) return { word: null, why: 'the instance has no assistant key' };
-  const q = (cypher, params) => read(system, cypher, params);
   const word = await K.wordSuperset(q);
   if (!word) return { word: null, why: `the graph has no word concept with a superset at ${K.firmwareUuid('word')}` };
   const reached = new Set((await q(WORD_REACH(R), { word })).map((r) => r.key));

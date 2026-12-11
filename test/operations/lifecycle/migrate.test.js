@@ -618,7 +618,8 @@ function listPlan(state, { carried = false } = {}) {
 
 test('MG1 [AC8; Decision 8]: the third migration is installed-firmware-list, requiring tapestry-keys', () => {
   const M = require(MIGRATIONS);
-  assert(same(M.names(), ['tapestry-keys', 'event-less-nodes', LIST_MIGRATION]), `the migrations; got ${show(M.names())}`);
+  // Story graph-operations-first-slice #104 adds word-over-concepts after it.
+  assert(same(M.names(), ['tapestry-keys', 'event-less-nodes', LIST_MIGRATION, 'word-over-concepts']), `the migrations; got ${show(M.names())}`);
   const m = M.byName(LIST_MIGRATION);
   assert(m && same(m.requires, ['tapestry-keys']), `requires is ['tapestry-keys']; got ${show(m && m.requires)}`);
 });
@@ -659,13 +660,14 @@ test('MG6 [AC8]: over a graph where tapestry-keys isn\'t applied: 409 run-tapest
   assert(r.status === 409 && r.body && r.body.code === 'run-tapestry-keys-first' && /tapestry-keys/.test(r.body.error), `409 run-tapestry-keys-first naming tapestry-keys; got ${r.status} ${show(r.body).slice(0, 400)}`);
 });
 
-test('MG11 [AC8]: status lists three migrations; installed-firmware-list is unapplied with no list, applied with one', async () => {
+test('MG11 [AC8]: status lists four migrations; installed-firmware-list is unapplied with no list, applied with one', async () => {
   for (const [name, state, applied] of [['FW-NOLIST', (await H.fwNoList()).state, false], ['FW', (await H.fw()).state, true]]) {
     const a = H.opsRun({ state, firmwareList: false, lifecycle: { graph: KEYED() }, label: 'mg11-', requests: [getStatus('mg11')] });
     const r = a.req('mg11');
     assert(r.status === 200, `${name}: status answers 200; got ${r.status} ${show(r.body).slice(0, 300)}`);
     const ms = r.body.data.migrations.migrations;
-    assert(ms.length === 3, `${name}: three migrations; got ${show(ms.map((m) => m.name))}`);
+    // Story graph-operations-first-slice #104's word-over-concepts is the fourth.
+    assert(ms.length === 4 && ms[3].name === 'word-over-concepts', `${name}: four migrations, the fourth word-over-concepts; got ${show(ms.map((m) => m.name))}`);
     const third = ms[2];
     assert(third.name === LIST_MIGRATION && third.applied === applied && same(third.requires, ['tapestry-keys']), `${name}: the third is ${LIST_MIGRATION}, applied ${applied}, requiring tapestry-keys; got ${show(third)}`);
   }

@@ -107,10 +107,14 @@ const post = (id, op, body, caller = 'owner') => ({ id, method: 'POST', url: `${
 const get = (id, op, query) => ({ id, method: 'GET', url: `${GRAPH}/${op}?${new URLSearchParams(query).toString()}`, caller: 'owner' });
 const LIST = { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' };
 
-/** One harness run over the state file, every statement on the Cypher engine. */
+/**
+ * One harness run over the state file, every statement on the Cypher engine. The installed-firmware list the harness
+ * adds (story graph-operations-first-slice #110, ADR 0110 Decision 11) also names what WORDS' firmware made: dog and
+ * firmware's links among the twelve (conceptGraph.js's wordsFirmware), as the firmware folder's files did before it.
+ */
 function runOn(file, requests, { spy = false, engine = 'cypher' } = {}) {
   const graphFake = engine ? { stateFile: file, engine } : { stateFile: file };
-  return S.answered(S.runHarness({ spy, scenarios: [{ graphFake, requests }] }, { dir: path.dirname(file) }));
+  return S.answered(S.runHarness({ spy, firmwareList: C.wordsFirmware(), scenarios: [{ graphFake, requests }] }, { dir: path.dirname(file) }));
 }
 function fileOf(prefix, state) {
   const dir = tmp(`word-link-${prefix}-`);

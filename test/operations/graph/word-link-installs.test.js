@@ -16,12 +16,22 @@
  *   WI2 the old install: a list of 2; word a misfit at word.wordTypes.0 and .1, and still created; describe-node says
  *       word doesn't fit; list-misfits by word names Anglepoise, by lamp doesn't; the plan counts the list and 1 misfit
  *   WI3 lifecycle seed-firmware over the old install: the old install's list kept, and the same answers as WI2
+ *
+ * Since story graph-operations-first-slice #110 (ADR 0110 Decisions 6 and 7) the install route writes an
+ * installed-firmware list after the old install, and a graph write over firmware with none is refused
+ * firmware-unlisted. WI2's old install carries a list naming what firmware 1.0.0's files define and the install made
+ * (test/helpers/membershipGraph.js's firmwareListOf, through test/helpers/firmwareListSeed.js), so its writes run and
+ * its 41 concepts are firmware's, as the files said before the list; WI3's list is seed-firmware's own. The whole
+ * list-misfits reads are read page by page, since firmware's own misfits can fill a page of 200 before the walk reaches
+ * Anglepoise.
  */
 
 const path = require('path');
 const F = require('../../helpers/seedFirmwareFixtures');
 const S = require('../../helpers/graphOpsSuite');
 const LF = require('../../helpers/lifecycleFakes');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
+const { firmwareListOf } = require('../../helpers/membershipGraph');
 
 const { assert, show, ROOT } = F;
 const { test, run } = S.makeSuite("operations: a concept's superset goes under word's (R10), on each install route");
@@ -82,7 +92,20 @@ function row(name, stateOf) {
     const cut = copy(b.state());
     const eid = (k) => cut.nodes.find((n) => n.props.tapestryKey === k).eid;
     cut.rels = cut.rels.filter((r) => !(r.type === PROP && r.from === eid(word.superset) && r.to === eid(lamp.nodes.superset)));
-    return { word, lamp, anglepoise, made, node: data(c, 'node'), all: data(c, 'all'), byWord: data(c, 'by-word'), byLamp: data(c, 'by-lamp'), plan: planOver(cut) };
+    // Each read's later pages, each from the cursor the one before answered, until the last.
+    const everyPage = (id, query) => {
+      const first = data(c, id);
+      const elements = [...(first.elements || [])];
+      for (let cursor = first.cursor, i = 0; cursor; i++) {
+        assert(i < 20, `list-misfits (${id}) ends within 20 pages`);
+        const n = F.runSeed({ state: b.state(), firmwareDir: F.sharedFirmware(), label: `word-link-installs-${name}-${id}-p${i}-`, requests: [get('page', 'list-misfits', { ...query, limit: '200', cursor })] });
+        const d = data(n, 'page');
+        elements.push(...(d.elements || []));
+        cursor = d.cursor;
+      }
+      return { ...first, elements, cursor: null };
+    };
+    return { word, lamp, anglepoise, made, node: data(c, 'node'), all: everyPage('all', {}), byWord: everyPage('by-word', { concept: word.header }), byLamp: everyPage('by-lamp', { concept: lamp.conceptHeader }), plan: planOver(cut) };
   })();
   ROWS.set(name, p);
   return p;
@@ -103,7 +126,7 @@ test('WI1 [AC17, AC23; question 1]: lifecycle seed-firmware on an empty graph: A
 });
 
 for (const [id, name, stateOf, what] of [
-  ['WI2', 'today', () => F.todayState(), 'the old install'],
+  ['WI2', 'today', async () => { const st = copy(await F.todayState()); addSeedList(st, firmwareListOf(st)); return st; }, 'the old install'],
   ['WI3', 'seeded-over-today', () => F.seededOverTodayState(), 'lifecycle seed-firmware over the old install'],
 ]) {
   test(`${id} [AC17, AC23; question 1]: ${what}: Anglepoise created and a misfit of word at word.wordTypes.0 and .1; describe-node says so; list-misfits by word and over the whole graph name it, by lamp doesn't; the plan counts a list of 2 and 1 misfit`, async () => {

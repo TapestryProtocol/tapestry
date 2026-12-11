@@ -742,7 +742,9 @@ test('SW30 [AC12, AC13; story 104 review finding 1]: over loops in word\'s threa
   // The migration over the graph the calls left, through the lifecycle fake, killed at KILL_MS.
   const lf = path.join(dir, 'lifecycle.json');
   const LF = require('../../helpers/lifecycleFakes');
-  LF.newFakeState(lf, { graph: LF.nodeGraph({ nodes: [], schema: LF.migratedSchema(), concepts: CG.readState(file) }) });
+  // With the installed-firmware list every install leaves since story graph-operations-first-slice #110, which the
+  // harness took out again after its run: the survey reads which concepts are firmware's from it.
+  LF.newFakeState(lf, { graph: LF.nodeGraph({ nodes: [], schema: LF.migratedSchema(), concepts: C.withWordsList(CG.readState(file)) }) });
   const script = `'use strict';
 const F = require(${JSON.stringify(path.join(ROOT, 'test/helpers/lifecycleFakes.js'))});
 const M = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/lifecycle/_migrations.js'))});

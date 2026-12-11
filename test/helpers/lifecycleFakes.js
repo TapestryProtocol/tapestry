@@ -582,7 +582,17 @@ function fakeSystem(stateFile) {
       if (/RETURN\s+1\b/i.test(q)) { note('ping'); return one(1, '1'); }
       // Story graph-operations-first-slice #110: the installed-firmware reader's reads (src/lib/installedFirmware.js),
       // which the installed-firmware-list migration's plan makes. This graph holds no firmware: no rows.
-      if (/\(\s*\w+\s*:\s*NostrEvent\|TapestryNode\b/.test(q) && (/\{\s*uuid:\s*\$(?:handle|uuid)\s*\}/.test(q) || /\.uuid\s+IN\s+\$uuids/.test(q))) { note('firmware-reader'); return []; }
+      // Story graph-operations-first-slice #104: over a graph with `concepts`, they run through the engine like the
+      // class-thread queries, so the reader finds the installed-firmware list a suite put among the concepts.
+      if (/\(\s*\w+\s*:\s*NostrEvent\|TapestryNode\b/.test(q) && (/\{\s*uuid:\s*\$(?:handle|uuid)\s*\}/.test(q) || /\.uuid\s+IN\s+\$uuids/.test(q))) {
+        if (g && g.concepts) {
+          const rows = require('./cypherEngine').run(g.concepts, q, params, { write: false }).rows;
+          note('firmware-reader', { rows: rows.length });
+          return rows;
+        }
+        note('firmware-reader');
+        return [];
+      }
       note('unknown');
       throw new Error(`the fake graph database doesn't know this query: ${q}`);
     },
