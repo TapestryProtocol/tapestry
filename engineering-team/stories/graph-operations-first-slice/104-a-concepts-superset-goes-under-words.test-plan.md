@@ -145,4 +145,19 @@ node test/operations.test.js
 
 ## Verification
 
-The tester fills this in: the new tests fail against the design commit, with the date, the commit and each suite's count of failures, and the guards named above pass there.
+Run on 2026-12-11 against 8d75bb770 (the design, with ADR 0104 accepted; no code changed), one suite at a time:
+
+- `word-link.test.js`: 10 passed, 22 failed. The guards pass: WL2, WL3, WL4, WL14, WL15, WL18, WL27, WL28, WL30, WL31. WL0, WL5, WL6, WL9 and WL21 fail on `test/helpers/r10.js` not existing yet. WL1, WL7, WL8 and WL29 fail on the missing link (WL7 after its lock checks pass), WL11 and WL12 on `firmware-prunes` naming word's link, WL13 on the reads (84 without the 300 concepts, 684 with them), WL16 and WL17 on `unlinked` where `word-link` is wanted, WL19 to WL26 on `wordLink` missing, WL32 on the words.
+- `word-over-concepts.test.js`: 0 passed, 15 failed. WM1 to WM3 and WM7 and WM10 fail on the route not knowing the migration; the rest on the entry not existing yet.
+
+What the suites add, and where they differ from the plan above:
+
+- `conceptGraph.js`'s WORDS (`{ wordLinks: true, many }`). It also puts the seed's firmware concepts under word's superset as firmware 1.0.0 does, with the JSON schema concept standing for validation-tool, so that only `dog` is a firmware concept word's superset doesn't reach. The 300 concepts of WL13 are its `many`.
+- SEED's own concepts with a JSON schema in the JSON schema concept are `beagle`, `cat`, `bird`, `mouse` and `goal`; none needed one added.
+- `lifecycleFakes.js`'s fake system runs a query that names `IS_THE_CONCEPT_FOR` or `IS_A_SUPERSET_OF` through `cypherEngine.js` over the graph's `concepts`, and answers no rows when there are none. `failures.beforeConceptWrite` stands for another write committing before the first batch (WM12, WM13). The migration suite calls the entry's plan and apply directly, in a child process over that fake system.
+- MAIN makes Desk lamps by hand: `graph create-set` refuses `no-schema` on SEED, whose firmware `set` has no JSON schema node.
+- `cypherGraphFake.js` has no `failures.meanwhile`, so WL8 runs on `graphFake.js`, as `slug-may-repeat.test.js`'s race does.
+- WL28 compares unlink-set's reads and locks after its delete with word's links in place and with them taken out, for 1, 5 and 15 levels, in place of `sets-reached.test.js`'s figures, which come from another seed.
+- WL31 runs `rules check-brain` and `rules check` in a child process over `cypherEngine.js`, as `slug-may-repeat.test.js`'s SR16 does.
+- WM11 reads each batch as one statement, the lock, then the reach read again, then the MERGE (Decision 12); with SEED's five owed concepts besides the 1,200, the batches hold 500, 500 and 205.
+- WM15 runs the entry alone: a lifecycle instance always has an assistant key.

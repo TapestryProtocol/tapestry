@@ -28,6 +28,21 @@
  *     twin/twins at 39998:<TA>:twin~1 (read first) and at 39998:<TA>:twin, each header only and made with its name's
  *     slug; a header at 39998:<TA>:plainhead named plainhead, with a names tag and no json tag, so no oSlugs and no
  *     oKeys; and spanner/spanners, own, whose slug tag is set, a firmware concept's slug, as an import could leave it.
+ *   - with opts.wordLinks (story graph-operations-first-slice #104, its test plan's WORDS), also: firmware's links among
+ *     the twelve as firmware 1.0.0 makes them (word's superset over set's, graph's, property's and concept-header's;
+ *     set's over superset's and properties-set's; graph's over concept-graph's, core-nodes-graph's and
+ *     property-tree-graph's; property's over primary-property's), and word's over json-schema's, which stands for
+ *     validation-tool's in 1.0.0; pet/pets and kitten/kittens, own, each with a link from word's superset, kitten's
+ *     superset also under pet's; mug/mugs and cup/cups, own, each under word's superset and nothing else; stray/strays,
+ *     own, its superset under pet's only, with one element, Tabby; nested/nesteds, own, its superset under a plain set
+ *     Shelf, which is under pet's superset and under set's; bare/bares, own, with a header, a superset and one element
+ *     and no JSON schema node; odd/odds, own, whose JSON schema node is an element of no concept, with one element;
+ *     theirs/theirs, another author's (OTHER), its JSON schema node an element of json-schema's, with one element; dog,
+ *     a firmware concept (39998:<TA>:dog) outside word's superset, its JSON schema an element of json-schema's, with
+ *     one element, Rex; and a plain set Loose directly under word's superset. opts.many adds that many more own
+ *     concepts under word's superset, each a header and a superset only. Their keys: keys.words (each header by name,
+ *     and many), keys.wordSupersets (each superset by name, and many), keys.wordElements (each element by its
+ *     concept's name), keys.shelf, keys.loose.
  * keys names each header's tapestryKey (beagle, cat, bird, mouse, goal, relay, recipe, word, conceptHeader, …; with
  * words, livingWill, sale, of, birdBath, coffeeHouse and birdFeeders; with pair, c, cpp, gadget, gadgetAbroad, far,
  * twinAtNonce, twin, plainhead and spanner),
@@ -139,7 +154,7 @@ function setTag(b, node, type, value, value1) {
   if (value1 !== undefined) t.props.value1 = value1;
 }
 
-async function seedConcepts({ without = [], words = false, pair = false } = {}) {
+async function seedConcepts({ without = [], words = false, pair = false, wordLinks = false, many = 0 } = {}) {
   const b = builder();
   const keys = { supersets: {} };
   for (const [slug, singular, pluralName] of FIRMWARE) {
@@ -214,6 +229,8 @@ async function seedConcepts({ without = [], words = false, pair = false } = {}) 
     keys.spanner = spanner.header.props.tapestryKey;
   }
 
+  if (wordLinks) await wordGraph(b, keys, { many });
+
   b.add(['NostrEvent', 'ListItem', 'TapestryNode'], { uuid: `39998:${TA}:held`, name: 'not a concept', id: hex('held'), tapestryKey: key() });
   for (let i = 0; i < 100; i++) b.add(['ListItem', 'TapestryNode'], { uuid: `39998:${TA}:crowded${i ? `~${i}` : ''}`, name: `crowd ${i}`, tapestryKey: key() });
 
@@ -223,6 +240,90 @@ async function seedConcepts({ without = [], words = false, pair = false } = {}) 
     /** Write the state to <dir>/graph.json and return its path. */
     file(dir) { const f = path.join(dir, 'graph.json'); writeState(f, b.s); return f; },
   };
+}
+
+// ── WORDS (story graph-operations-first-slice #104) ──
+/** An element of a concept, lettered, in the superset or set `under`, named `name`, its JSON in the concept's key. */
+function elementOf(b, { under, name, conceptUuid, key, author = TA }) {
+  const d = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const json = { word: { slug: d, name, wordTypes: ['word', key] }, [key]: { name, slug: d, description: `${name} is a test element.` } };
+  const n = lettered(b, { uuid: `39999:${author}:${d}`, kind: 39999, tags: [['d', d], ['name', name], ['z', conceptUuid], ['json', JSON.stringify(json)]], author });
+  b.link(under, 'HAS_ELEMENT', n);
+  return n;
+}
+/** A plain set, lettered as create-set signs one, under `parents`. */
+function plainSet(b, { name, parents, author = TA }) {
+  const d = `set-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const n = lettered(b, { uuid: `39999:${author}:${d}`, kind: 39999, tags: [['d', d], ['name', name]], roleLabels: ['Set'], author });
+  for (const p of parents) b.link(p, 'IS_A_SUPERSET_OF', n);
+  return n;
+}
+const dropRels = (b, pred) => { b.s.rels = b.s.rels.filter((r) => !pred(r)); };
+
+async function wordGraph(b, keys, { many }) {
+  const sup = (slug) => b.byUuid(`39999:${TA}:${slug}-superset`);
+  const word = sup('word');
+  const fw = [['word', 'set'], ['word', 'graph'], ['word', 'property'], ['word', 'concept-header'], ['word', 'json-schema'],
+    ['set', 'superset'], ['set', 'properties-set'], ['graph', 'concept-graph'], ['graph', 'core-nodes-graph'], ['graph', 'property-tree-graph'],
+    ['property', 'primary-property']];
+  for (const [a, c] of fw) if (sup(a) && sup(c)) b.link(sup(a), 'IS_A_SUPERSET_OF', sup(c));
+  const jsSup = sup('json-schema');
+  keys.words = {};
+  keys.wordSupersets = {};
+  keys.wordElements = {};
+  const made = {};
+  const own = async (name, plural, author = TA) => {
+    const c = await concept(b, { name, plural, author });
+    made[name] = c;
+    keys.words[name] = c.header.props.tapestryKey;
+    keys.wordSupersets[name] = c.nodes.superset.props.tapestryKey;
+    return c;
+  };
+  for (const [name, plural] of [['pet', 'pets'], ['kitten', 'kittens'], ['mug', 'mugs'], ['cup', 'cups']]) {
+    const c = await own(name, plural);
+    b.link(word, 'IS_A_SUPERSET_OF', c.nodes.superset);
+  }
+  b.link(made.pet.nodes.superset, 'IS_A_SUPERSET_OF', made.kitten.nodes.superset);
+  const stray = await own('stray', 'strays');
+  b.link(made.pet.nodes.superset, 'IS_A_SUPERSET_OF', stray.nodes.superset);
+  keys.wordElements.stray = elementOf(b, { under: stray.nodes.superset, name: 'Tabby', conceptUuid: stray.header.props.uuid, key: 'stray' }).props.tapestryKey;
+  const nested = await own('nested', 'nesteds');
+  const shelf = plainSet(b, { name: 'Shelf', parents: [made.pet.nodes.superset, sup('set')] });
+  b.link(shelf, 'IS_A_SUPERSET_OF', nested.nodes.superset);
+  keys.shelf = shelf.props.tapestryKey;
+  const bare = await own('bare', 'bares');
+  const bareSchema = bare.nodes.jsonSchema;
+  dropRels(b, (r) => r.from === bareSchema.eid || r.to === bareSchema.eid);
+  b.s.nodes = b.s.nodes.filter((n) => n.eid !== bareSchema.eid);
+  keys.wordElements.bare = elementOf(b, { under: bare.nodes.superset, name: 'Bare one', conceptUuid: bare.header.props.uuid, key: 'bare' }).props.tapestryKey;
+  const odd = await own('odd', 'odds');
+  dropRels(b, (r) => r.type === 'HAS_ELEMENT' && r.to === odd.nodes.jsonSchema.eid);
+  keys.wordElements.odd = elementOf(b, { under: odd.nodes.superset, name: 'Odd one', conceptUuid: odd.header.props.uuid, key: 'odd' }).props.tapestryKey;
+  const theirs = await own('theirs', 'theirs', OTHER);
+  b.link(jsSup, 'HAS_ELEMENT', theirs.nodes.jsonSchema);
+  keys.wordElements.theirs = elementOf(b, { under: theirs.nodes.superset, name: 'Their one', conceptUuid: theirs.header.props.uuid, key: 'theirs', author: OTHER }).props.tapestryKey;
+  // dog: a firmware concept outside word's superset, as firmware 1.0.0 has it, with a JSON schema and one element.
+  const dogHeader = lettered(b, { uuid: `39998:${TA}:dog`, kind: 39998, tags: [['d', 'dog'], ['names', 'dog', 'dogs'], ['slug', 'dog'], ['json', JSON.stringify({ word: { slug: 'concept-header-for-the-concept-of-dogs', wordTypes: ['word', 'conceptHeader'] }, conceptHeader: { description: 'Dog is a firmware concept.', ...names('dog', 'dogs') } })]], roleLabels: ['ConceptHeader'], author: TA });
+  const dogSup = lettered(b, { uuid: `39999:${TA}:dog-superset`, kind: 39999, tags: [['d', 'dog-superset'], ['name', 'superset for the concept of dogs']], roleLabels: ['Superset'], author: TA });
+  const dogSchema = lettered(b, { uuid: `39999:${TA}:dog-schema`, kind: 39999, tags: [['d', 'dog-schema'], ['name', 'JSON schema for the concept of dogs'], ['json', JSON.stringify({ word: { slug: 'json-schema-for-the-concept-of-dogs', wordTypes: ['word', 'jsonSchema'] }, jsonSchema: { type: 'object' } })]], roleLabels: ['JSONSchema'], author: TA });
+  b.link(dogHeader, 'IS_THE_CONCEPT_FOR', dogSup);
+  b.link(dogSchema, 'IS_THE_JSON_SCHEMA_FOR', dogHeader);
+  b.link(jsSup, 'HAS_ELEMENT', dogSchema);
+  keys.words.dog = dogHeader.props.tapestryKey;
+  keys.wordSupersets.dog = dogSup.props.tapestryKey;
+  keys.wordElements.dog = elementOf(b, { under: dogSup, name: 'Rex', conceptUuid: dogHeader.props.uuid, key: 'dog' }).props.tapestryKey;
+  keys.loose = plainSet(b, { name: 'Loose', parents: [word] }).props.tapestryKey;
+  keys.words.many = [];
+  keys.wordSupersets.many = [];
+  for (let i = 0; i < many; i++) {
+    const d = `many-${i}`;
+    const h = lettered(b, { uuid: `39998:${TA}:${d}`, kind: 39998, tags: [['d', d], ['names', `many ${i}`, `many ${i}s`]], roleLabels: ['ConceptHeader'], author: TA });
+    const s = lettered(b, { uuid: `39999:${TA}:${d}-superset`, kind: 39999, tags: [['d', `${d}-superset`], ['name', `superset for the concept of many ${i}s`]], roleLabels: ['Superset'], author: TA });
+    b.link(h, 'IS_THE_CONCEPT_FOR', s);
+    b.link(word, 'IS_A_SUPERSET_OF', s);
+    keys.words.many.push(h.props.tapestryKey);
+    keys.wordSupersets.many.push(s.props.tapestryKey);
+  }
 }
 
 // ── reading a state ──

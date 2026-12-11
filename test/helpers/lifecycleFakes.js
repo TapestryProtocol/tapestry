@@ -97,9 +97,12 @@ function gnode({ labels = ['NostrEvent'], key = null, id = null, uuid = null, ta
   return { labels: [...labels], key, id, uuid, tags, ...rest };
 }
 /** A node-level graph. Each node gets an element id, n0, n1, …, unless it has one. */
-function nodeGraph({ nodes = [], schema = {}, relationships = 0, tx = 18, offloaded = 0 } = {}) {
+function nodeGraph({ nodes = [], schema = {}, relationships = 0, tx = 18, offloaded = 0, concepts = null } = {}) {
   const list = nodes.map((n, i) => ({ eid: `4:fake:${i}`, ...gnode(n), ...(n.eid ? { eid: n.eid } : {}) }));
-  return { tx, nodes: list, nextEid: list.length, schema: { constraints: [], indexes: [], ...JSON.parse(JSON.stringify(schema)) }, relationships, offloaded };
+  const g = { tx, nodes: list, nextEid: list.length, schema: { constraints: [], indexes: [], ...JSON.parse(JSON.stringify(schema)) }, relationships, offloaded };
+  // Story graph-operations-first-slice #104: the concepts the class-thread queries run over (fakeSystem's cypher).
+  if (concepts) g.concepts = JSON.parse(JSON.stringify({ nodes: concepts.nodes, rels: concepts.rels, nextEid: concepts.nextEid }));
+  return g;
 }
 /** The schema an instance has once tapestry-keys has run: the rule and both indexes, online. */
 function migratedSchema() {
@@ -337,13 +340,46 @@ function fakeSystem(stateFile) {
       save(s);
       return { code: result.code, stdout: result.stdout || '', stderr: result.stderr || '' };
     },
-    async cypher(query, params = {}) {
+    async cypher(query, params = {}, opts = {}) {
       const s = load();
       const q = String(query);
       const note = (what, extra = {}) => { s.log.push({ call: 'cypher', what, online: s.online, lockStage: lockStageNow(), ...extra }); save(s); };
       if (!s.online || s.failures.cypherDown) {
         note('refused');
         throw new Error('ServiceUnavailable: the fake graph database is not answering');
+      }
+      // Story graph-operations-first-slice #104 (its test plan, WM7 to WM15): a query that names a class-thread
+      // relationship, IS_THE_CONCEPT_FOR or IS_A_SUPERSET_OF, runs through test/helpers/cypherEngine.js over the
+      // graph's `concepts`, a test/helpers/graphFake.js state ({ nodes, rels, nextEid }), and is logged as 'concepts'
+      // with whether it was a write. With no `concepts` it answers no rows, as a graph with no concepts does.
+      // failures.beforeConceptWrite { drop, link } stands for another write that commits just before the first write
+      // statement: each tapestryKey of `drop` goes with its relationships, and each [from, to] of `link` gains an
+      // IS_A_SUPERSET_OF. It fires once and is logged as 'concepts-meanwhile'.
+      if (/IS_THE_CONCEPT_FOR|IS_A_SUPERSET_OF/.test(q)) {
+        const write = !!(opts && opts.write);
+        if (!s.graph || !s.graph.concepts) { note('concepts', { write, rows: 0 }); return []; }
+        const c = s.graph.concepts;
+        const f = s.failures.beforeConceptWrite;
+        if (write && f) {
+          delete s.failures.beforeConceptWrite;
+          const eidOf = (key) => (c.nodes.find((n) => n.props.tapestryKey === key) || {}).eid;
+          for (const key of f.drop || []) {
+            const eid = eidOf(key);
+            c.nodes = c.nodes.filter((n) => n.eid !== eid);
+            c.rels = c.rels.filter((r) => r.from !== eid && r.to !== eid);
+          }
+          for (const [from, to] of f.link || []) c.rels.push({ eid: c.nextEid++, type: 'IS_A_SUPERSET_OF', from: eidOf(from), to: eidOf(to), props: {} });
+          note('concepts-meanwhile');
+        }
+        let rows;
+        try {
+          rows = require('./cypherEngine').run(c, q, params, { write }).rows;
+        } catch (err) {
+          note('concepts-error', { write, error: String(err && err.message).slice(0, 300) });
+          throw err;
+        }
+        note('concepts', { write, rows: rows.length, query: q.replace(/\s+/g, ' ').trim().slice(0, 400), keys: Array.isArray(params.keys) ? params.keys.slice() : undefined });
+        return rows;
       }
       const alias = aliasOf(q);
       const one = (v, fallback) => [{ [alias || fallback]: v }];

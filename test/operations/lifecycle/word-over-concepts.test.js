@@ -1,0 +1,382 @@
+'use strict';
+/**
+ * lifecycle migrate word-over-concepts: each own concept's superset goes under word's, where word's superset doesn't
+ * reach it already — its own suite, run by test/operations.test.js.
+ *   Story: engineering-team/stories/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.md (AC10 to
+ *          AC15)
+ *   ADR:   engineering-team/decisions/graph-operations-first-slice/0104-a-concepts-superset-goes-under-words.md
+ *          (Decisions 12 and 13)
+ *   Plan:  engineering-team/stories/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.test-plan.md
+ *          (WM1 to WM15)
+ *
+ * Stack-free. The route and the job run in a child process (test/helpers/operationsHarness.js) against a temporary
+ * instance (test/helpers/lifecycleFakes.js), whose fake graph database runs every query that names a class-thread
+ * relationship through test/helpers/cypherEngine.js over the graph's `concepts` (test/helpers/conceptGraph.js's seeds).
+ * The entry's plan and apply are also called directly, in a child process over the same fake system, so a suite can
+ * read each statement and make another write commit before a batch (failures.beforeConceptWrite). R10 is judged by
+ * test/helpers/r10.js, which word-link.test.js's WL0 holds to the engine's answers.
+ *
+ *   WM1  status lists three migrations, the third word-over-concepts, requiring tapestry-keys
+ *   WM2  asked before tapestry-keys: run-tapestry-keys-first, nothing written
+ *   WM3  an unknown migration's refusal names all three
+ *   WM4  plan over SEED: not applied, the links to add, a backup, the first twenty by name
+ *   WM5  apply over SEED: one link from word's superset to each; the elements keep R10
+ *   WM6  over WORDS: stray, which word's superset reaches through pet's, gets no link
+ *   WM7  through lifecycle migrate: done, a backup named, the count in words
+ *   WM8  over WORDS: no link to bare, odd, theirs or the firmware concept; the counts left out
+ *   WM9  applied: plan, then lifecycle migrate already-applied with no write; then WL24's graph needs one link
+ *   WM10 status after the run: applied, with its last run
+ *   WM11 1,200 supersets: three batches, each locked in tapestryKey order before it reads and merges
+ *   WM12 a concept deleted before its batch: done, one fewer linked, nothing dangling
+ *   WM13 a superset linked before its batch: counted alreadyReached, one link only
+ *   WM14 no word concept: applied, details.word null; migrate already-applied naming lifecycle seed-firmware
+ *   WM15 no assistant key: the same
+ */
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { spawnSync } = require('child_process');
+const F = require('../../helpers/lifecycleFakes');
+const C = require('../../helpers/conceptGraph');
+
+const ROOT = F.ROOT;
+const NAME = 'word-over-concepts';
+const ROUTE = '/api/tapestry/lifecycle/migrate';
+const STATUS = '/api/tapestry/lifecycle/status';
+const MIGRATIONS = path.join(ROOT, 'src/operations/catalog/lifecycle/_migrations.js');
+const { show } = F;
+const assert = F.assert;
+const S = F.suite('lifecycle migrate word-over-concepts');
+const { test } = S;
+const TA = C.TA;
+const PROP = 'IS_A_SUPERSET_OF';
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+/** test/helpers/r10.js, which the build adds (ADR 0104 Decision 17). */
+function R10() {
+  const file = path.join(ROOT, 'test/helpers/r10.js');
+  assert(fs.existsSync(file), 'test/helpers/r10.js does not exist yet (ADR graph-operations-first-slice/0104 Decision 17)');
+  return require(file);
+}
+/** The entry, which the build adds (ADR 0104 Decision 12). */
+function entry() {
+  const m = require(MIGRATIONS).byName(NAME);
+  assert(m, `${NAME} is not among lifecycle/_migrations.js's entries yet (ADR graph-operations-first-slice/0104 Decision 12)`);
+  return m;
+}
+
+// ── reading a concept graph ──
+const nodeOf = (s, key) => s.nodes.find((n) => n.props.tapestryKey === key) || null;
+const eidOf = (s, key) => (nodeOf(s, key) || {}).eid;
+const keyOfEid = (s, eid) => (s.nodes.find((n) => n.eid === eid) || { props: {} }).props.tapestryKey;
+const headerAt = (s, slug) => s.nodes.find((n) => n.props.uuid === `39998:${TA}:${slug}`) || null;
+const supersetOf = (s, headerKey) => keyOfEid(s, (s.rels.find((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === eidOf(s, headerKey)) || {}).to);
+const linkCount = (s, from, to) => s.rels.filter((r) => r.type === PROP && r.from === eidOf(s, from) && r.to === eidOf(s, to)).length;
+const cutLinks = (s, from, to) => { s.rels = s.rels.filter((r) => !(r.type === PROP && r.from === eidOf(s, from) && r.to === eidOf(s, to))); return s; };
+const wordSuperset = (s) => supersetOf(s, headerAt(s, 'word').props.tapestryKey);
+/** The nodes HAS_ELEMENT reaches from a superset and the sets below it. */
+function elementsUnder(s, supKey) {
+  const seen = new Set([eidOf(s, supKey)]);
+  const q = [eidOf(s, supKey)];
+  const out = new Set();
+  while (q.length) {
+    const x = q.shift();
+    for (const r of s.rels) {
+      if (r.from !== x) continue;
+      if (r.type === PROP && !seen.has(r.to)) { seen.add(r.to); q.push(r.to); }
+      if (r.type === 'HAS_ELEMENT') out.add(keyOfEid(s, r.to));
+    }
+  }
+  return [...out];
+}
+const r10Of = (s, nodes) => R10().r10Breaks(s, { word: headerAt(s, 'word').props.tapestryKey, jsonSchema: headerAt(s, 'json-schema').props.tapestryKey, nodes });
+const OWED = ['beagle', 'cat', 'bird', 'mouse', 'goal'];
+
+// ── the entry called directly, in a child ──
+let N = 0;
+/**
+ * Run `steps` ('plan' or 'apply', each apply taking the plan before it) of the entry over `concepts`, through
+ * lifecycleFakes.js's fake system, in a child process. `failures` go into the fake's state. { results, log, concepts }.
+ */
+function direct(concepts, steps, { failures = {}, assistant = true } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `word-over-concepts-${N++}-`));
+  const state = path.join(dir, 'state.json');
+  F.newFakeState(state, { graph: F.nodeGraph({ nodes: [], schema: F.migratedSchema(), concepts }), failures });
+  const script = path.join(dir, 'child.js');
+  fs.writeFileSync(script, `
+'use strict';
+const ROOT = ${JSON.stringify(ROOT)};
+const F = require(ROOT + '/test/helpers/lifecycleFakes.js');
+const M = require(ROOT + '/src/operations/catalog/lifecycle/_migrations.js');
+(async () => {
+  const m = M.byName(${JSON.stringify(NAME)});
+  if (!m) return { missing: true };
+  const system = F.fakeSystem(${JSON.stringify(state)});
+  const results = [];
+  let plan = null;
+  for (const step of ${JSON.stringify(steps)}) {
+    if (step === 'plan') { plan = await m.plan(system); results.push({ step, plan }); }
+    else { const progress = []; const report = await m.apply(plan, system, (p) => progress.push(p)); results.push({ step, report, progress, words: m.describe(report) }); }
+  }
+  const s = F.readState(${JSON.stringify(state)});
+  return { results, log: s.log.filter((e) => e.call === 'cypher'), concepts: s.graph.concepts };
+})().then((out) => process.stdout.write('RESULT:' + JSON.stringify(out))).catch((e) => process.stdout.write('RESULT:' + JSON.stringify({ crashed: String(e && e.stack) })));
+`);
+  const env = { ...process.env, HOME: dir, TAPESTRY_BACKUPS_DIR: path.join(dir, 'backups'), TAPESTRY_SECURE_KEYS_DIR: path.join(dir, 'keys'), BRAINSTORM_CONF_PATH: path.join(dir, 'brainstorm.conf'), TAPESTRY_LMDB_PATH: path.join(dir, 'lmdb') };
+  fs.writeFileSync(env.BRAINSTORM_CONF_PATH, '');
+  if (assistant) env.TA_PUBKEY = TA; else delete env.TA_PUBKEY;
+  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env, maxBuffer: 256 * 1024 * 1024, timeout: 600000 });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  assert(line, `the child answered; stderr ${(child.stderr || '').slice(-600)}`);
+  const out = JSON.parse(line);
+  assert(!out.crashed, `the child ran; got ${out.crashed}`);
+  assert(!out.missing, `${NAME} is not among lifecycle/_migrations.js's entries yet (ADR graph-operations-first-slice/0104 Decision 12)`);
+  return out;
+}
+const stepOf = (out, i) => out.results[i];
+const writesOf = (log) => log.filter((e) => e.what === 'concepts' && e.write === true);
+
+// ── seeds ──
+let SEEDS = null;
+async function seeds() {
+  if (SEEDS) return SEEDS;
+  const seed = await C.seedConcepts();
+  const words = await C.seedConcepts({ wordLinks: true });
+  const noWord = await C.seedConcepts({ without: ['word'] });
+  SEEDS = { seed: copy(seed.state), seedKeys: seed.keys, words: copy(words.state), wordKeys: words.keys, noWord: copy(noWord.state) };
+  return SEEDS;
+}
+const owedSupersets = (s, keys) => OWED.map((n) => supersetOf(s, keys[n]));
+
+/** SEED with `n` more own concepts, each a header, a superset and a JSON schema node in the JSON schema concept. */
+function withMany(state, n) {
+  const s = copy(state);
+  const js = supersetOf(s, headerAt(s, 'json-schema').props.tapestryKey);
+  const add = (labels, props) => { const node = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { pubkey: TA, tapestryKey: crypto.randomUUID(), ...props } }; s.nodes.push(node); return node; };
+  const rel = (a, type, b) => s.rels.push({ eid: s.nextEid++, type, from: a.eid, to: b.eid, props: {} });
+  const supers = [];
+  for (let i = 0; i < n; i++) {
+    const name = `thing ${String(i).padStart(4, '0')}`;
+    const h = add(['NostrEvent', 'ListHeader', 'ConceptHeader'], { uuid: `39998:${TA}:thing-${i}`, name });
+    const sup = add(['NostrEvent', 'ListItem', 'Superset'], { uuid: `39999:${TA}:thing-${i}-superset`, name: `superset for the concept of ${name}` });
+    const j = add(['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${TA}:thing-${i}-schema`, name: `JSON schema for ${name}` });
+    rel(h, 'IS_THE_CONCEPT_FOR', sup);
+    rel(j, 'IS_THE_JSON_SCHEMA_FOR', h);
+    rel(s.nodes.find((x) => x.props.tapestryKey === js), 'HAS_ELEMENT', j);
+    supers.push(sup.props.tapestryKey);
+  }
+  return { state: s, supers };
+}
+
+// ── the route, on the lifecycle fake ──
+const migrate = (id, migration = NAME) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { migration } });
+const status = (id) => ({ id, method: 'GET', url: STATUS, caller: 'owner' });
+const taEnv = () => ({ TA_PUBKEY: TA });
+const migratedWith = (concepts) => F.nodeGraph({ nodes: [{ labels: ['NostrEvent', 'TapestryNode'], key: '00000000-0000-4000-8000-000000000001', id: 'e-1', uuid: 'e-1', tags: 1 }], relationships: 1, schema: F.migratedSchema(), concepts });
+const conceptLog = (inst) => F.calls(inst.state, 'cypher').filter((e) => e.what === 'concepts' || e.what === 'concepts-meanwhile');
+function migrationOf(data, name) {
+  const m = data && data.migrations;
+  assert(m && m.known === true && Array.isArray(m.migrations), `status's migrations part; got ${show(m)}`);
+  return m.migrations.find((x) => x.name === name) || null;
+}
+function refused(run, id, status_, code) {
+  const r = F.pick(run, id);
+  assert(r.status === status_ && r.body && r.body.code === code, `'${id}' is refused ${status_} ${code}; got ${r.status} ${show(r.body).slice(0, 500)}`);
+  return r.body;
+}
+async function routeRun() {
+  const { seed } = await seeds();
+  return S.setup('route', {
+    instance: { graph: migratedWith(seed) },
+    env: taEnv,
+    scenario: () => ({ requests: [status('before'), migrate('run'), migrate('again'), status('after'), migrate('unknown', 'copy-names')] }),
+  });
+}
+
+// ── AC10 ──
+test('WM1 [AC10]: lifecycle status lists three migrations in order, the third word-over-concepts, requiring tapestry-keys', async () => {
+  const { run } = await routeRun();
+  const d = S.okData(run, 'before');
+  const names = d.migrations.migrations.map((m) => m.name);
+  assert(show(names) === show(['tapestry-keys', 'event-less-nodes', NAME]), `three, in order; got ${show(names)}`);
+  const w = migrationOf(d, NAME);
+  assert(show(w.requires) === show(['tapestry-keys']) && w.applied === false && w.lastRun === null, `requires tapestry-keys, not applied, never run; got ${show(w)}`);
+});
+
+test('WM2 [AC10]: asked while tapestry-keys isn\'t applied: run-tapestry-keys-first, naming it; nothing written', async () => {
+  const { seed } = await seeds();
+  const { inst, run } = await S.setup('too-soon', {
+    instance: { graph: F.nodeGraph({ nodes: [{ labels: ['NostrEvent'], key: null, id: 'e-1', uuid: 'e-1', tags: 1 }], relationships: 1, concepts: seed }) },
+    env: taEnv,
+    scenario: () => ({ requests: [migrate('too-soon')] }),
+  });
+  const b = refused(run, 'too-soon', 409, 'run-tapestry-keys-first');
+  assert(/tapestry-keys/.test(String(b.error)), `it names tapestry-keys; got ${show(b.error)}`);
+  assert(!conceptLog(inst).some((e) => e.write), 'nothing written to the concepts');
+  assert(F.backupIds(inst.backupsDir).length === 0, 'no backup');
+});
+
+test('WM3 [AC10]: an unknown migration\'s refusal names all three', async () => {
+  const { run } = await routeRun();
+  const b = refused(run, 'unknown', 400, 'unknown-migration');
+  for (const n of ['tapestry-keys', 'event-less-nodes', NAME]) assert(String(b.error).includes(n), `it names ${n}; got ${show(b.error)}`);
+});
+
+// ── AC11 ──
+test('WM4 [AC11]: plan over SEED: not applied, five links, a backup needed, the five by name; the firmware concepts word doesn\'t reach counted', async () => {
+  const { seed } = await seeds();
+  const out = direct(seed, ['plan']);
+  const p = stepOf(out, 0).plan;
+  assert(p.applied === false && p.changes && p.changes.links === 5 && p.needsBackup === true, `not applied, five links, a backup; got ${show(p)}`);
+  assert(p.details && p.details.word === wordSuperset(seed), `details.word is word's superset; got ${show(p.details)}`);
+  assert(show(p.details.unreached) === show(['beagle', 'bird', 'cat', 'mouse', 'tapestry owner goal']), `the first twenty by name; got ${show(p.details.unreached)}`);
+  assert(show(p.details.leftOut) === show({ firmware: 11, 'no-json-schema': 0, 'no-superset': 0 }), `left out: firmware's eleven word doesn't reach; got ${show(p.details.leftOut)}`);
+  assert(writesOf(out.log).length === 0, 'plan writes nothing');
+});
+
+test('WM5 [AC11; W4 to W3]: apply over SEED: each owed superset gets one link from word\'s; linked 5; the elements break R10 before and none after', async () => {
+  const { seed, seedKeys } = await seeds();
+  const out = direct(seed, ['plan', 'apply']);
+  const r = stepOf(out, 1).report;
+  assert(r.linked === 5 && r.alreadyReached === 0, `linked 5, none reached meanwhile; got ${show(r)}`);
+  const after = out.concepts;
+  const word = wordSuperset(seed);
+  for (const sup of owedSupersets(seed, seedKeys)) assert(linkCount(after, word, sup) === 1, `one link from word's superset to ${sup}`);
+  const els = owedSupersets(seed, seedKeys).flatMap((sup) => elementsUnder(seed, sup));
+  assert(els.length >= 1, `the owed concepts have elements; got ${els.length}`);
+  assert(show(r10Of(seed, els)) === show(els), `before, each breaks R10; got ${show(r10Of(seed, els))}`);
+  assert(r10Of(after, els).length === 0, `after, none; got ${show(r10Of(after, els))}`);
+});
+
+test('WM6 [AC11; W6]: over WORDS, stray, reached through pet\'s superset, gets no link and isn\'t counted', async () => {
+  const { words, wordKeys } = await seeds();
+  const out = direct(words, ['plan', 'apply']);
+  const p = stepOf(out, 0).plan;
+  assert(p.changes.links === 5 && !p.details.unreached.includes('stray'), `the five owed, stray not among them; got ${show(p)}`);
+  assert(linkCount(out.concepts, wordKeys.supersets.word, wordKeys.wordSupersets.stray) === 0, 'no link to stray\'s superset');
+});
+
+test('WM7 [AC11]: lifecycle migrate word-over-concepts: done, a backup named, the count in words', async () => {
+  const { run, inst } = await routeRun();
+  const d = S.okData(run, 'run');
+  assert(d.migration === NAME && d.state === 'done' && typeof d.backup === 'string' && d.backup.length > 0, `done, a backup named; got ${show(d).slice(0, 500)}`);
+  assert(/\b5\b|five/i.test(d.note) && /word/.test(d.note), `the note gives the count in words; got ${show(d.note)}`);
+  assert(d.report && d.report.linked === 5, `the report: linked 5; got ${show(d.report)}`);
+  assert(writesOf(conceptLog(inst)).length >= 1, 'the run wrote the links');
+});
+
+// ── AC12 ──
+test('WM8 [AC12; W11, W12]: over WORDS: no link to bare, odd, theirs or dog; firmware 1 and no-json-schema 2; applied after; odd\'s element keeps R10', async () => {
+  const { words, wordKeys } = await seeds();
+  const out = direct(words, ['plan', 'apply', 'plan']);
+  const r = stepOf(out, 1).report;
+  assert(show(r.leftOut) === show({ firmware: 1, 'no-json-schema': 2, 'no-superset': 0 }), `left out: firmware 1, no-json-schema 2; got ${show(r.leftOut)}`);
+  for (const n of ['bare', 'odd', 'theirs', 'dog']) assert(linkCount(out.concepts, wordKeys.supersets.word, wordKeys.wordSupersets[n]) === 0, `no link to ${n}'s superset`);
+  assert(stepOf(out, 2).plan.applied === true, 'plan then answers applied');
+  const odd = wordKeys.wordElements.odd;
+  assert(r10Of(words, [odd]).length === 0 && r10Of(out.concepts, [odd]).length === 0, 'odd\'s element keeps R10 before and after (W12)');
+});
+
+// ── AC13 ──
+test('WM9 [AC13]: after a run, plan answers applied, no links, no backup; lifecycle migrate already-applied with no write; WL24\'s graph needs one link, and apply adds it', async () => {
+  const { seed, words, wordKeys } = await seeds();
+  const out = direct(seed, ['plan', 'apply', 'plan']);
+  const p = stepOf(out, 2).plan;
+  assert(p.applied === true && p.changes.links === 0 && p.needsBackup === false, `applied, none, no backup; got ${show(p)}`);
+  const { run, inst } = await routeRun();
+  const d = S.okData(run, 'again');
+  assert(d.state === 'already-applied' && d.backup === null && d.runId === null, `already-applied, no backup, no run; got ${show(d).slice(0, 400)}`);
+  const log = conceptLog(inst);
+  const firstDone = log.map((e, i) => (e.write ? i : -1)).filter((i) => i >= 0).pop();
+  void firstDone;
+  assert(F.backupIds(inst.backupsDir).length === 1, `one backup, the first run's; got ${F.backupIds(inst.backupsDir).length}`);
+  // WL24's graph: WORDS, migrated, then Shelf taken from under pet's superset, so nested falls outside.
+  const first = direct(words, ['plan', 'apply']);
+  const shelfOut = cutLinks(copy(first.concepts), wordKeys.wordSupersets.pet, wordKeys.shelf);
+  const again = direct(shelfOut, ['plan', 'apply']);
+  const p2 = stepOf(again, 0).plan;
+  assert(p2.applied === false && p2.changes.links === 1 && show(p2.details.unreached) === show(['nested']), `one link, nested's; got ${show(p2)}`);
+  assert(stepOf(again, 1).report.linked === 1 && linkCount(again.concepts, wordKeys.supersets.word, wordKeys.wordSupersets.nested) === 1, 'apply adds that one');
+});
+
+test('WM10 [AC13]: lifecycle status after the run shows word-over-concepts applied, with its last run', async () => {
+  const { run } = await routeRun();
+  const id = S.okData(run, 'run').backup;
+  const w = migrationOf(S.okData(run, 'after'), NAME);
+  assert(w && w.applied === true && w.lastRun && w.lastRun.outcome === 'done' && w.lastRun.backup === id, `applied, its last run done with the backup; got ${show(w)}`);
+});
+
+// ── AC14 ──
+test('WM11 [AC14]: 1,200 unreached supersets: three batches of at most 500, in tapestryKey order, each locking before it reads the reach again and merges', async () => {
+  const { seed } = await seeds();
+  const { state, supers } = withMany(seed, 1200);
+  const out = direct(state, ['plan', 'apply']);
+  const writes = writesOf(out.log);
+  const all = [...supers, ...owedSupersets(seed, (await seeds()).seedKeys)].sort();
+  assert(writes.length === 3, `three write statements, one a batch; got ${writes.length}`);
+  const keys = writes.map((w) => w.keys || []);
+  assert(show(keys.map((k) => k.length)) === show([500, 500, 205]), `500, 500 and 205; got ${show(keys.map((k) => k.length))}`);
+  assert(show(keys.flat()) === show(all), 'the batches take the unreached supersets in tapestryKey order, each once');
+  for (const w of writes) {
+    const q = w.query;
+    const lock = q.indexOf('tapestryLock');
+    const reach = q.search(/IS_A_SUPERSET_OF\*0\.\./);
+    const merge = q.indexOf('MERGE');
+    assert(lock >= 0 && reach > lock && merge > reach, `the lock, then the reach read again, then the MERGE; got ${q}`);
+  }
+  assert(stepOf(out, 1).report.linked === 1205, `linked 1205; got ${show(stepOf(out, 1).report).slice(0, 300)}`);
+});
+
+test('WM12 [AC14]: a concept deleted after the plan and before its batch: done, linked one fewer, no link ends at a missing node', async () => {
+  const { seed, seedKeys } = await seeds();
+  const gone = seedKeys.cat;
+  const drop = [gone, supersetOf(seed, gone)];
+  const out = direct(seed, ['plan', 'apply'], { failures: { beforeConceptWrite: { drop } } });
+  assert(out.log.some((e) => e.what === 'concepts-meanwhile'), 'the other write committed before the batch');
+  const r = stepOf(out, 1).report;
+  assert(r.linked === 4, `linked 4; got ${show(r)}`);
+  const eids = new Set(out.concepts.nodes.map((n) => n.eid));
+  assert(out.concepts.rels.every((x) => eids.has(x.from) && eids.has(x.to)), 'no relationship ends at a missing node');
+});
+
+test('WM13 [AC14]: a superset given its link after the plan: counted alreadyReached; one link, no second', async () => {
+  const { seed, seedKeys } = await seeds();
+  const word = wordSuperset(seed);
+  const sup = supersetOf(seed, seedKeys.bird);
+  const out = direct(seed, ['plan', 'apply'], { failures: { beforeConceptWrite: { link: [[word, sup]] } } });
+  const r = stepOf(out, 1).report;
+  assert(r.alreadyReached === 1 && r.linked === 4, `one already reached, four linked; got ${show(r)}`);
+  assert(linkCount(out.concepts, word, sup) === 1, 'one link, no second');
+});
+
+// ── AC15 ──
+test('WM14 [AC15]: with no word concept, plan answers applied, details.word null; lifecycle migrate already-applied, its note naming lifecycle seed-firmware; nothing written', async () => {
+  const { noWord } = await seeds();
+  const out = direct(noWord, ['plan']);
+  const p = stepOf(out, 0).plan;
+  assert(p.applied === true && p.details && p.details.word === null && /lifecycle seed-firmware/.test(String(p.note)), `applied, word null, a note; got ${show(p)}`);
+  const { inst, run } = await S.setup('no-word', {
+    instance: { graph: migratedWith(noWord) },
+    env: taEnv,
+    scenario: () => ({ requests: [migrate('no-word')] }),
+  });
+  const d = S.okData(run, 'no-word');
+  assert(d.state === 'already-applied' && /lifecycle seed-firmware/.test(d.note), `already-applied, naming lifecycle seed-firmware; got ${show(d)}`);
+  assert(!conceptLog(inst).some((e) => e.write), 'nothing written');
+});
+
+test('WM15 [AC15]: with no assistant key, the same: applied, details.word null, a note naming lifecycle seed-firmware', async () => {
+  const { seed } = await seeds();
+  const out = direct(seed, ['plan'], { assistant: false });
+  const p = stepOf(out, 0).plan;
+  assert(p.applied === true && p.details.word === null && /lifecycle seed-firmware/.test(String(p.note)), `applied, word null, a note; got ${show(p)}`);
+  assert(writesOf(out.log).length === 0, 'nothing written');
+});
+
+module.exports = { run: () => S.run() };
+
+if (require.main === module) {
+  module.exports.run().then((r) => process.exit(r.fail ? 1 : 0));
+}
