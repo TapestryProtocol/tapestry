@@ -1,6 +1,6 @@
 # ADR 0092: The skill names operations and fields, and a test holds each one to the catalog
 
-**Status:** Proposed
+**Status:** Accepted (the decider, 2026-12-10, every recommendation as written)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/92-skill-firmware-concepts-and-nodes-in-two-concepts.md`
 **Amends:** ADR graph-operations-foundation/0006, Decision 8 and its AC6 ("lists no operation by hand"), for the two sections this story adds
