@@ -36,7 +36,7 @@ On an instance with no installed-firmware list, three answers are narrower until
 - [x] **AC8: the class-thread pull.** The pull finds the concept among the reader's concepts by slug or by address, takes its community reference from the header's pointer `b` in the graph, and reads the community relay, a constant. A concept the reader does not name, or one with no reference, answers 400 with `no communityReference for handle "<handle>"`. The edit stays inside the lookup block.
 - [x] **AC9: `JSON_SCHEMA_WORD_TYPES` is code's.** `src/lib/jsonSchemaWordTypes.js` holds the list. The property route requires it there. The files module exports the same array for the readers that have not moved.
 - [x] **AC10: no firmware folder.** AC2 to AC8 hold in a process whose firmware folder is empty. The table in ADR 0112 Decision 12 holds for no list and for no assistant key.
-- [x] **AC11: the allowed list.** The seven files leave the list of files that may read the firmware's files. Over story 96's branch the list holds 12. The seven files and the two new ones neither require the files module nor read the folder.
+- [x] **AC11: the allowed list.** The seven files leave the list of files that may read the firmware's files. Over story 110's branch the list holds 6. The seven files and the two new ones neither require the files module nor read the folder.
 - [x] **AC12: `GET /api/firmware/versions` is unchanged**, as ADR 0096 Decision 6 settled it. Story 96's suite passes untouched.
 
 ## Out of scope

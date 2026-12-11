@@ -15,7 +15,8 @@
 | `test/operations/route-firmware.test.js` | new | RF1 to RF10; RF11 from review round 1 |
 | `test/operations/older-routes-read-graph.test.js` | new | NR1 to NR8, EN1 to EN4, ST1 to ST4, AU1 to AU7, MK1 to MK7, PL1 to PL7, SL1 to SL3; from review round 1, EN5, AU8 to AU11, MK8, MK9 and PL8 |
 | `test/helpers/olderRoutesChild.js` | new | runs the older routes' handlers in a child; from review round 1, a `strfry scan` stand-in and answers that throw |
-| `test/operations/firmware-files-readers.test.js` | changed | FL1 at 12, FL6 |
+| `test/operations/firmware-files-readers.test.js` | changed | FL1 at 6, FL2's listed file, FL8 |
+| `test/failure-answers-scan.test.js` and `test/fixtures/failure-answers/known.json` | changed (rebase) | the ceiling and the counts drop by six sites and one file |
 | `test/relationship-primitives.test.js` | changed | its pin of the file's imports names `../../lib/routeFirmware` where it named `./firmware`; its stand-in goes where that file resolves |
 | `test/event-less-create-set.test.js` | changed | the same for `nodes.js`; its stand-in drops `conceptSlugFromUuid` |
 | `test/trusted-dictionary.test.js` | changed | its source check of the marker asks for `routeFirmware` and `concepts(` where it asked for the files module and `getManifest(` |
@@ -58,7 +59,7 @@ Spec: `{ stateFile, steps, failReads, noAssistant, lmdb, answers, fetch }`.
 - `noAssistant: true`: `getOwnerAssistantPubkey` answers null and `getOwnerAssistantKeys` rejects.
 - `lmdb: [[key, value]]`: entries of the in-memory store.
 
-Stand-ins, put in `require.cache` before any route file loads: `src/lib/neo4j-driver` (`runCypher` records `{ text, params }` in `reads`, or in `loadReads` when the statement is one of the reader's two, then answers from `answers`, else from `cypherGraphFake` over the state; a read the fake cannot run answers no rows and is listed in `unread`; `writeCypher` records `{ text, params }` and answers no rows), `src/utils/assistantKeys` (the key above), `src/lib/tapestry-store` (in memory), and `child_process`, whose `strfry import` records the event in `published` and whose other launchers throw. **`src/firmware/install.js` gets no stand-in.** Before any route file loads, the child wraps the reader's `relName` to count its calls.
+Stand-ins, put in `require.cache` before any route file loads: `src/lib/neo4j-driver` (`runCypher` records `{ text, params }` in `reads`, or in `loadReads` when the statement is one of the reader's loads (F1 to F4), then answers from `answers`, else from `cypherGraphFake` over the state; a read the fake cannot run answers no rows and is listed in `unread`; `writeCypher` records `{ text, params }` and answers no rows), `src/utils/assistantKeys` (the key above), `src/lib/tapestry-store` (in memory), and `child_process`, whose `strfry import` records the event in `published` and whose other launchers throw. **`src/firmware/install.js` gets no stand-in.** Before any route file loads, the child wraps the reader's `relName` to count its calls.
 
 The child registers, on a stand-in `app` that logs every `use`, `get` and `post` in order: `registerAuditRoutes`, `registerNormalizeRoutes`, `registerAdoptionRoutes`, and `handlePullCommunityClassThread` at `POST /api/concept/:handle/pull-community-class-thread`.
 
@@ -76,9 +77,9 @@ Result: `{ loadErrors, relNameCallsAtLoad, registrations: [{ by, kind, path }], 
 | AC6 | AU1 to AU7 |
 | AC7 | MK1 to MK7 |
 | AC8 | PL1 to PL7, SL3 |
-| AC9 | RF9, FN1 re-aimed, FL6 |
+| AC9 | RF9, FN1 re-aimed, FL8 |
 | AC10 | every NR, AU, MK and PL case (no folder); AU1, MK2, PL4 (no list); AU3, MK6, PL5, NR6 (no key) |
-| AC11 | FL1, FL6 |
+| AC11 | FL1, FL8 |
 | AC12 | `test/operations/firmware-routes-read-graph.test.js`, unchanged |
 
 ## The route module: `test/operations/route-firmware.test.js`
@@ -90,7 +91,7 @@ The reader keeps one snapshot per process, so each case runs in a child of its o
 - **RF3** Take `const R = REL` first. Over `RENAMED('CLASS_THREAD_TERMINATION', 'HOLDS')`, after `await load()`: `R.CLASS_THREAD_TERMINATION === 'HOLDS'`, `relAlias('CLASS_THREAD_TERMINATION') === 'HOLDS'`, `relAlias('HOLDS') === 'HOLDS'`, and `relAlias('NOPE')` throws.
 - **RF4** `relNames({ A: 'CLASS_THREAD_INITIATION', B: 'NOPE' })` does not throw and is frozen. Reading `.A` answers `IS_THE_CONCEPT_FOR`. Reading `.B` throws.
 - **RF5** Over KERNEL after `load()`: `conceptUuid('set') === '39998:<TA>:set'`, `conceptUuid('dog') === null`, `getTAPubkey() === TA`. Over `LISTED-PLUS(['dog'])`: `conceptUuid('dog') === '39998:<TA>:dog'`. With no assistant key: `conceptUuid('set') === null` and `getTAPubkey() === null`.
-- **RF6** With the driver's `runCypher` throwing: `await load()` resolves `false`, exactly one `console.warn` line is logged and it contains `installed firmware`, `REL.CLASS_THREAD_INITIATION` is `IS_THE_CONCEPT_FOR`, and the reader's `problems()` holds a `load-failed`. With the driver answering over KERNEL: `load()` resolves `true` after two statements, and a second `load()` at once resolves `true` with the statement count still two.
+- **RF6** With the driver's `runCypher` throwing: `await load()` resolves `false`, exactly one `console.warn` line is logged and it contains `installed firmware`, `REL.CLASS_THREAD_INITIATION` is `IS_THE_CONCEPT_FOR`, and the reader's `problems()` holds a `load-failed`. With the driver answering over KERNEL: `load()` resolves `true` after four statements (F1 to F4, since there is no list), and a second `load()` at once resolves `true` with the statement count still four. RF7's `next` runs after those four.
 - **RF7** `loadFirst({}, res, next)`, with `res` a recorder: `next` is called exactly once, with no argument, after the load settled, and `res` is never touched. The same with the driver throwing.
 - **RF8** `communityReferences([])` answers an empty `Map` and runs no statement. Over LISTED with header `H1 = 39998:<TA>:set` carrying `addB` of `REF`, of `REF2` with marker `inherit`, of `H1` itself, of `b-tag-deferred`, and of `'ab'.repeat(32)`, and `H2 = 39998:<TA>:graph` carrying none: `communityReferences([H1, H2])` is a `Map` with one entry, `H1 → [REF]`.
 - **RF9** `JSON_SCHEMA_WORD_TYPES` is the same array (`===`) as `require('src/lib/jsonSchemaWordTypes.js').JSON_SCHEMA_WORD_TYPES` and as the files module's export, is frozen, and equals `['word', 'validationTool', 'jsonSchema']`.
@@ -106,7 +107,7 @@ The reader keeps one snapshot per process, so each case runs in a child of its o
   3. `setState` LISTED, `invalidate`.
   4. `relType: 'HOLDS'` answers 400, `relType HOLDS is not a known relationship type`, and `allowed` is exactly `HAS_ELEMENT` and `IS_A_SUPERSET_OF`.
 - **NR4** `nodes.js` per request. State `RENAMED('CLASS_THREAD_INITIATION', 'STARTS')`. `POST /api/normalize/add-subset` with `req: { localTrusted: true }`, body `{ parentUuid: 'p', name: 'things' }`: the step's first read contains `-[:STARTS]->(s:Superset)` and its `h` parameter is `39998:<TA>:set`. Then `setState` LISTED, `invalidate`, the same call: its first read contains `-[:IS_THE_CONCEPT_FOR]->(s:Superset)`.
-- **NR5** `index.js` per request. State `RENAMED('CLASS_THREAD_INITIATION', 'STARTS')`. `POST /api/normalize/add-node-as-element` with body `{ conceptUuid: 'x', nodeUuid: 'y' }`: the step's first read contains `-[:STARTS]->(sup:Superset)`, its `loadReads` holds two statements, and the answer is 404 `Concept not found or missing superset`. Then `setState` LISTED, `invalidate`, the same call: `-[:IS_THE_CONCEPT_FOR]->(sup:Superset)`.
+- **NR5** `index.js` per request. State `RENAMED('CLASS_THREAD_INITIATION', 'STARTS')`. `POST /api/normalize/add-node-as-element` with body `{ conceptUuid: 'x', nodeUuid: 'y' }`: the step's first read contains `-[:STARTS]->(sup:Superset)`, its `loadReads` holds three statements (F1 to F3 over a list), and the answer is 404 `Concept not found or missing superset`. Then `setState` LISTED, `invalidate`, the same call: `-[:IS_THE_CONCEPT_FOR]->(sup:Superset)`.
 - **NR6** A failed load fails no request. `failReads`, EMPTY: `POST /api/normalize/add-node-as-element` with an empty body answers 400 `Missing conceptUuid`, and `logged` holds one line containing `installed firmware`. With `noAssistant` and reads working: `POST /api/normalize/add-subset` with a valid body answers 500, its error beginning `The Tapestry Assistant pubkey is unavailable`.
 - **NR7** Into an empty graph. No folder, EMPTY. `POST /api/normalize/create-concept` with body `{ name: 'widget' }` answers `success: true`. Among `published`, the letter whose `d` tag ends `-superset` carries the `z` tag `39998:<TA>:superset`, and the JSON schema's letter carries `39998:<TA>:json-schema`. At least one write holds `IS_THE_CONCEPT_FOR`. `unread` may list reads, which over an empty graph answer no rows either way.
 - **NR8** The same call, carried, over EMPTY: NR7's assertions hold, and the letters' kinds and `z` tags, in order, equal NR7's.
@@ -171,9 +172,9 @@ Each call is `POST /api/concept/:handle/pull-community-class-thread` with `param
 
 ## The allowed list: `test/operations/firmware-files-readers.test.js`
 
-- **FL1** `LISTED.length === 12`, and the files that require the files module or read the folder are exactly those twelve: `src/api/firmware/carried.js`, `src/firmware/element-sync.js`, `src/firmware/graph-rules.js`, `src/firmware/install.js`, the graph group's `_concepts.js`, `_elements.js`, `_memberships.js` and `_sets.js`, `src/operations/catalog/lifecycle/seed-firmware.js`, `src/operations/catalog/rules/_rules.js`, `src/operations/catalog/rules/list-rules.js` and `src/operations/rules/relationship-type-allowed.js`. A sibling story that merged first has taken its own files off already; the count is then twelve less those.
-- **FL2 to FL5** unchanged. FL2's throwaway copy still uses `src/operations/catalog/rules/list-rules.js` while it is listed.
-- **FL6** None of `src/api/adoption/index.js`, `src/api/audit/index.js`, `src/api/concept/pullClassThread.js`, `src/api/normalize/index.js`, `src/api/normalize/nodes.js`, `src/api/normalize/relationships.js`, `src/api/property/index.js`, `src/lib/routeFirmware.js` and `src/lib/jsonSchemaWordTypes.js` is found by `requirers` or by `folderReaders`, and none is in `LISTED`. `src/api/normalize/firmware.js` requires `src/lib/jsonSchemaWordTypes.js`.
+- **FL1** `LISTED.length === 6`, and the files that require the files module or read the folder are exactly those six: `src/api/firmware/carried.js`, `src/firmware/element-sync.js`, `src/firmware/graph-rules.js`, `src/firmware/install.js`, the graph group's `_concepts.js` and `src/operations/catalog/lifecycle/seed-firmware.js`. Over story 96's branch the count was 12; stories 111 and 110 took six off first.
+- **FL2** takes `src/operations/catalog/lifecycle/seed-firmware.js` as its listed file, since `src/api/property/index.js` leaves the list. **FL3 to FL7** unchanged; FL6 is story 111's and FL7 story 110's.
+- **FL8** None of `src/api/adoption/index.js`, `src/api/audit/index.js`, `src/api/concept/pullClassThread.js`, `src/api/normalize/index.js`, `src/api/normalize/nodes.js`, `src/api/normalize/relationships.js`, `src/api/property/index.js`, `src/lib/routeFirmware.js` and `src/lib/jsonSchemaWordTypes.js` is found by `requirers` or by `folderReaders`, and none is in `LISTED`. `src/api/normalize/firmware.js` requires `src/lib/jsonSchemaWordTypes.js`.
 
 ## What must fail before the build
 

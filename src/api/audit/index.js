@@ -22,6 +22,7 @@ const Ajv = require('ajv');
 const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
 const firmware = require('../../lib/routeFirmware');
 const installedFirmware = require('../../lib/installedFirmware');
+const { answerFailure } = require('../../lib/answer-failure');
 
 // ─── Config: firmware concept UUIDs ───────────────────────────────
 // Concept UUIDs come from the installed firmware in the graph (src/lib/routeFirmware.js; ADR
@@ -224,7 +225,7 @@ async function handleLabels(req, res) {
 
     res.json({ success: true, data: results });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit labels', status: 200, body: { success: false, error: 'Could not read the label audit.' } });
   }
 }
 
@@ -265,7 +266,7 @@ async function handleBios(req, res) {
       basis: installedFirmware.basis(),
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit firmware', status: 200, body: { success: false, error: 'Could not read the firmware audit.' } });
   }
 }
 
@@ -519,7 +520,7 @@ async function handleHealth(req, res) {
       checks,
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit health', status: 200, body: { success: false, error: 'Could not read the health audit.' } });
   }
 }
 
@@ -947,7 +948,7 @@ async function handleConcept(req, res) {
       labels: { expected: labelMatch?.label || null, missing: missingLabels, count: missingLabels.length },
     });
   } catch (err) {
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'audit concept', status: 200, body: { success: false, error: 'Could not read the concept audit.' } });
   }
 }
 

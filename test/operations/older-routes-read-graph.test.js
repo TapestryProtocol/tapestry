@@ -174,7 +174,7 @@ test('NR5 [AC2; Decisions 2 and 3]: index.js reads its names per request, after 
   const step = call('POST /api/normalize/add-node-as-element', { body: { conceptUuid: 'x', nodeUuid: 'y' } });
   const [a, b] = results(renamed('CLASS_THREAD_INITIATION', 'STARTS'), [step, { setState: listed() }, { invalidate: true }, step]);
   assert(a.reads.length && a.reads[0].text.includes('-[:STARTS]->(sup:Superset)'), `the first read holds -[:STARTS]->(sup:Superset); got ${show(a.reads[0] && a.reads[0].text)}`);
-  assert(a.loadReads.length === 2, `the reader loaded first, two statements; got ${a.loadReads.length}`);
+  assert(a.loadReads.length === 3, `the reader loaded first, three statements (F1 to F3 over a list); got ${a.loadReads.length}`);
   assert(a.status === 404 && a.body.error === 'Concept not found or missing superset', `404 Concept not found or missing superset; got ${a.status} ${show(a.body)}`);
   assert(b.reads.length && b.reads[0].text.includes('-[:IS_THE_CONCEPT_FOR]->(sup:Superset)'), `changed back, -[:IS_THE_CONCEPT_FOR]->(sup:Superset); got ${show(b.reads[0] && b.reads[0].text)}`);
 });
@@ -366,7 +366,7 @@ test('AU4 [AC6; Decision 7]: the health route counts the firmware check over the
   assert((unwindRead(r).params.concepts || []).length === 8, `the read asks for eight; got ${show(unwindRead(r).params.concepts)}`);
   assert(biosOf(r) && biosOf(r).summary.startsWith('0/8 complete'), `the BIOS check's summary begins 0/8 complete; got ${show(biosOf(r))} (${show(r.body).slice(0, 300)})`);
   const [t] = results(listedPlus(OUTSIDE), [call('GET /api/audit/health')], { answers: [UNWIND, STATS] });
-  assert(t.loadReads.length === 2, `the route loaded the reader, two statements; got ${t.loadReads.length}`);
+  assert(t.loadReads.length === 3, `the route loaded the reader, three statements (F1 to F3 over a list); got ${t.loadReads.length}`);
   assert((unwindRead(t).params.concepts || []).length === 12, `over a list naming all twelve, the read asks for twelve; got ${show(unwindRead(t).params.concepts)}`);
   assert(biosOf(t) && biosOf(t).summary.startsWith('0/12 complete'), `the summary begins 0/12 complete; got ${show(biosOf(t))}`);
 });
@@ -380,7 +380,7 @@ test('AU8 [AC6, AC10; Decision 7; review round 1, finding 5]: with no assistant 
 test('AU9 [AC6; Decision 7; review round 1, finding 3]: the labels route loads the reader and asks for the addresses it gives', () => {
   const [r] = results(listed(), [call('GET /api/audit/labels')]);
   assert(r.body && r.body.success === true, `success; got ${show(r.body)}`);
-  assert(r.loadReads.length === 2, `the route loaded the reader, two statements; got ${r.loadReads.length}`);
+  assert(r.loadReads.length === 3, `the route loaded the reader, three statements (F1 to F3 over a list); got ${r.loadReads.length}`);
   const asked = r.reads.map((q) => q.params.uuid).filter(Boolean);
   const want = ['superset', 'set', 'property', 'json-schema', 'relationship'].map((slug) => at(slug));
   assert(show(asked) === show(want), `its reads ask for the five label concepts' addresses, in order; got ${show(asked)}`);
@@ -421,7 +421,7 @@ test('AU5 [AC6; Decision 7]: a concept header with no z tag is validated against
   assert(node.valid === false && node.validationNote === 'Validated via firmware fallback (concept-header)', `invalid, through the fallback; got ${show(node)}`);
   assert(Array.isArray(node.validationErrors) && node.validationErrors.length === 1 && node.validationErrors[0].keyword === 'required', `one required error; got ${show(node.validationErrors)}`);
   assert(r.reads.some((q) => show(q.params).includes(at('concept-header')) && q.text.includes('IS_THE_JSON_SCHEMA_FOR')), `a read names 39998:<TA>:concept-header and holds IS_THE_JSON_SCHEMA_FOR; got ${show(r.reads.map((q) => q.params))}`);
-  assert(r.loadReads.length === 2, `the route loaded the reader, two statements; got ${r.loadReads.length}`);
+  assert(r.loadReads.length === 4, `the route loaded the reader, four statements (F1 to F3, and F4 with no list); got ${r.loadReads.length}`);
 });
 
 test('AU11 [AC6; Decision 7; review round 1, finding 3]: the concept-header schema is joined by the installed name of its relationship', () => {

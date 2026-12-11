@@ -15,6 +15,7 @@ const crypto = require('crypto');
 // graph-operations-first-slice/0112 Decisions 1 to 3): registerNormalizeRoutes loads it before every /api/normalize route.
 const firmware = require('../../lib/routeFirmware');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
+const { answerFailure } = require('../../lib/answer-failure');
 const dtag = require('../../lib/dtag');
 // The form of a tapestryKey, as the graph operations check it (ADR graph-operations-foundation/0004 Decision 7).
 const { KEY_PATTERN } = require('../../operations/catalog/graph/_nodes');
@@ -6312,7 +6313,6 @@ async function handleApplyEnumerations(req, res) {
     log.push(`\n── Summary: ${updated} schema(s) updated ──`);
     return res.json({ success: true, updated, log });
   } catch (error) {
-    console.error('normalize/apply-enumerations error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'normalize apply enumerations', body: { success: false, error: 'Could not apply the enumerations.' } });
   }
 }

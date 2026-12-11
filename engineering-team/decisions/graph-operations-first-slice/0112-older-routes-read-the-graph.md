@@ -177,11 +177,11 @@ A new file, `src/lib/jsonSchemaWordTypes.js`, exports the frozen list `['word', 
 
 ### Decision 13. The allowed list
 
-Seven files leave `LISTED`: `src/api/adoption/index.js`, `src/api/audit/index.js`, `src/api/concept/pullClassThread.js`, `src/api/normalize/index.js`, `src/api/normalize/nodes.js`, `src/api/normalize/relationships.js` and `src/api/property/index.js`. The list goes from 19 to **12**:
+Seven files leave `LISTED`: `src/api/adoption/index.js`, `src/api/audit/index.js`, `src/api/concept/pullClassThread.js`, `src/api/normalize/index.js`, `src/api/normalize/nodes.js`, `src/api/normalize/relationships.js` and `src/api/property/index.js`. Over story 110's branch the list goes from 13 to **6**:
 
-`src/api/firmware/carried.js`, `src/firmware/element-sync.js`, `src/firmware/graph-rules.js`, `src/firmware/install.js`, the graph group's `_concepts.js`, `_elements.js`, `_memberships.js` and `_sets.js`, `src/operations/catalog/lifecycle/seed-firmware.js`, `src/operations/catalog/rules/_rules.js`, `src/operations/catalog/rules/list-rules.js` and `src/operations/rules/relationship-type-allowed.js`.
+`src/api/firmware/carried.js`, `src/firmware/element-sync.js`, `src/firmware/graph-rules.js`, `src/firmware/install.js`, the graph group's `_concepts.js` and `src/operations/catalog/lifecycle/seed-firmware.js`.
 
-Twelve is the count over story 96's branch. Sibling stories shorten the same list, so the number at merge is twelve less whatever has merged before it. A new check, FL6, holds that the seven files, `src/lib/routeFirmware.js` and `src/lib/jsonSchemaWordTypes.js` neither require the files module nor read the firmware's folder.
+Over story 96's branch, where this story was written, it went from 19 to 12; stories 111 and 110 took six more off first. A new check, FL8, holds that the seven files, `src/lib/routeFirmware.js` and `src/lib/jsonSchemaWordTypes.js` neither require the files module nor read the firmware's folder.
 
 ## Consequences
 
@@ -212,3 +212,7 @@ Twelve is the count over story 96's branch. Sibling stories shorten the same lis
 - A home in the graph for the enumeration switch and for a reference's relay hint.
 - The relationship names the audit and the pull write out in their statements.
 - The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`.
+
+## Amendment (rebase over stories 96, 101, 110, 111, 113)
+
+Story 110 merged first. Its install route, `src/api/firmware/installRoute.js`, keeps `POST /api/firmware/install`, registered by `registerFirmwareApiRoutes` alone once Decision 6 takes the normalize registration away; FR6, FR7 and FR12 send a dry run and expect `list: { state: 'not-run' }`. `routeFirmware.load()` calls the reader's `ensure`, which runs story 111's F3 and, with no list, story 110's F4, so a load is three or four statements where Costs counts two; this story adds no read. AC6 to AC8 read `concepts()` and `basis()`, so the narrower answers in Consequences end when story 110's migration writes the list. The allowed list goes from 13 to 6. This story's check is FL8, after story 111's FL6 and story 110's FL7, and FL2 takes `seed-firmware.js` as its listed file. The six failure answers in the handlers this story edits go through `answerFailure` (ADR security-auth-exposure/0008), so `known.json` and the scan's ceiling drop by six sites and one file.

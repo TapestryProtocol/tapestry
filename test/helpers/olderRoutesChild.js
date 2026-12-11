@@ -28,7 +28,7 @@
  *
  * The stand-ins, put in require.cache before any route file loads:
  *   src/lib/neo4j-driver     runCypher records { text, params } in the step's reads, or in loadReads when the statement
- *                            is one of the installed-firmware reader's two, then answers from answers, else from the
+ *                            is one of the installed-firmware reader's loads, then answers from answers, else from the
  *                            engine over the state; a read the engine can't run answers no rows and is listed in
  *                            unread; writeCypher records { text, params } in writes and answers no rows
  *   src/utils/assistantKeys  the assistant whose private key is '11' × 32, its public key derived by nostr-tools
@@ -59,9 +59,14 @@ function stubModule(file, exportsObj) {
   require.cache[resolved] = m;
 }
 
-/** Whether a statement is one of the installed-firmware reader's two loads (src/lib/installedFirmware.js, F1 and F2). */
+/**
+ * Whether a statement is one of the installed-firmware reader's loads (src/lib/installedFirmware.js): F1 and F2, story
+ * 111's F3 (the rulebook) and story 110's F4 (a kernel header, read only when there is no list).
+ */
 const isLoadRead = (text) => /RETURN e\.uuid AS address, e\.pubkey AS author, t\.value AS json/.test(text)
-  || /RETURN t\.value AS json, n\.installed AS installed/.test(text);
+  || /RETURN e\.uuid AS address, e\.pubkey AS author, e\.name AS name, t\.value AS json/.test(text)
+  || /RETURN t\.value AS json, n\.installed AS installed/.test(text)
+  || /WHERE h\.uuid IN \$uuids RETURN h\.uuid AS uuid LIMIT 1/.test(text);
 
 async function main() {
   const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));

@@ -183,7 +183,7 @@ test('RF5 [AC1, AC10; Decision 1]: conceptUuid answers kernel slugs, a slug the 
   assert(n.set === null && n.ta === null, `with no assistant key both are null; got ${show(n)}`);
 });
 
-test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers false; a load over the kernel runs two statements, and a second at once none', () => {
+test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers false; a load over the kernel runs four statements (F1 to F4, with no list), and a second at once none', () => {
   const f = inChild(async (M, ctx) => {
     const ok = await M.load();
     return { ok, warns: ctx.warns, init: M.REL.CLASS_THREAD_INITIATION, problems: ctx.reader.problems().map((p) => p.code) };
@@ -198,8 +198,8 @@ test('RF6 [AC1; Decision 2]: a failed load is logged in one line and answers fal
     const second = await M.load();
     return { first, after1, second, after2: ctx.statements() };
   }, { state: kernel() });
-  assert(k.first === true && k.after1 === 2, `load() resolves true after two statements; got ${show(k)}`);
-  assert(k.second === true && k.after2 === 2, `a second load() at once resolves true and runs none; got ${show(k)}`);
+  assert(k.first === true && k.after1 === 4, `load() resolves true after four statements; got ${show(k)}`);
+  assert(k.second === true && k.after2 === 4, `a second load() at once resolves true and runs none; got ${show(k)}`);
 });
 
 test('RF7 [AC1, AC2; Decision 2]: loadFirst calls next once, with no argument, after the load settled, and never touches the response', () => {
@@ -216,7 +216,7 @@ test('RF7 [AC1, AC2; Decision 2]: loadFirst calls next once, with no argument, a
   };
   const k = inChild(body, { state: kernel() });
   assert(k.calls.length === 1 && k.calls[0].args === 0, `next is called once, with no argument; got ${show(k.calls)}`);
-  assert(k.calls[0].statements === 2, `next is called after the load ran its two statements; got ${show(k.calls[0])}`);
+  assert(k.calls[0].statements === 4, `next is called after the load ran its four statements; got ${show(k.calls[0])}`);
   assert(k.touched.length === 0, `the response is never touched; got ${show(k.touched)}`);
   const f = inChild(body, { state: kernel(), failReads: true });
   assert(f.calls.length === 1 && f.calls[0].args === 0, `with the driver throwing, next is still called once, with no argument; got ${show(f.calls)}`);

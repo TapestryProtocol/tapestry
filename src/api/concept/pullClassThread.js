@@ -49,6 +49,7 @@ const { runCypher, writeCypher } = require('../../lib/neo4j-driver');
 const { buildImportCypher, executeCypher } = require('../neo4j/eventSync');
 const routeFirmware = require('../../lib/routeFirmware');
 const installedFirmware = require('../../lib/installedFirmware');
+const { answerFailure } = require('../../lib/answer-failure');
 
 // The community relay the class thread is walked on: a property of this route, not of a concept (story
 // graph-operations-first-slice #112, ADR graph-operations-first-slice/0112 Decision 9).
@@ -319,8 +320,7 @@ async function handlePullCommunityClassThread(req, res) {
       depth,
     });
   } catch (err) {
-    console.error('[concept/pull-community-class-thread]', err);
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'pull community class thread', body: { success: false, error: 'Could not pull the community class thread.' } });
   }
 }
 
