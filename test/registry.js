@@ -312,7 +312,6 @@ const suites = [
   // shrink-only list, the runtime walk of the public and signed-in routes, the converted handlers, and the two
   // host-state reads. Stack-free: child_process is a stand-in.
   { file: 'answer-failure.test.js' },
-  { file: 'strfry-import-never-stops-the-server.test.js' },
   { file: 'failure-answers-scan.test.js' },
   { file: 'failure-answers-walk.test.js' },
   { file: 'failure-answers-handlers.test.js' },
@@ -525,6 +524,9 @@ const suites = [
   { file: 'auto-adopt-store.test.js' },
   { file: 'auto-adopt-engine.test.js' },
   { file: 'auto-adopt-wrapper.test.js' },
+  // graph-operations-first-slice #121: a strfry import that can't be written to never stops the server. Each case runs in
+  // a child process of its own. Stack-free: strfry import is a stand-in, or the real exec with no strfry on PATH.
+  { file: 'strfry-import-never-stops-the-server.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

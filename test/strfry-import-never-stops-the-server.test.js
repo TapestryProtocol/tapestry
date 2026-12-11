@@ -13,7 +13,8 @@
  *   SE1  the write fails, then the exit is reported: one failure answer, the process lives          [AC1, AC4]
  *   SE2  the exit is reported, then the write fails: the same                                       [AC1, AC4]
  *   SE3  (guard) a good import: success, the event written once, the brain-write hook run once      [AC3]
- *   SE4  the real exec with no strfry on PATH, 200 publishes in a row: each fails, the process lives [AC2]
+ *   SE4  the real exec with no strfry on PATH, 200 small publishes then 20 over 64 KiB: each fails, the process lives
+ *                                                                                                   [AC2]
  *   SE5  by source: an error listener on child.stdin before the event is written                    [AC1]
  */
 
@@ -30,6 +31,9 @@ const KEYS_MOD = path.join(REPO, 'src/utils/assistantKeys.js');
 const BRAIN_MOD = path.join(REPO, 'src/api/strfry/tapestryBrainWrite.js');
 const FAILED_BODY = { success: false, error: 'The event could not be saved on this relay.' };
 const RESULT = 'SE-RESULT ';
+const SMALL = 200;
+const LARGE = 20;
+const LARGE_CHARS = 70000;
 
 /* ─────────────── In the child: one case ─────────────── */
 
@@ -80,9 +84,9 @@ function standInExec(mode, seen) {
   };
 }
 
-function signedEvent() {
+function signedEvent(content = 'story 121') {
   const { generateSecretKey, finalizeEvent } = require('nostr-tools');
-  return finalizeEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [], content: 'story 121' }, generateSecretKey());
+  return finalizeEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [], content }, generateSecretKey());
 }
 
 function fakeRes() {
@@ -105,8 +109,8 @@ function loadHandler(seen) {
   return require(PUBLISH_EVENT).handlePublishEvent;
 }
 
-async function publishOnce(handle) {
-  const event = signedEvent();
+async function publishOnce(handle, content) {
+  const event = signedEvent(content);
   const res = fakeRes();
   await handle({ method: 'POST', path: '/api/strfry/publish', headers: {}, session: {}, body: { event, signAs: 'client' } }, res);
   return { event, answers: res.answers };
@@ -130,7 +134,10 @@ async function runCase(name) {
     process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'se4-no-strfry-'));
     const handle = loadHandler(seen);
     const answers = [];
-    for (let i = 0; i < 200; i++) answers.push(...(await publishOnce(handle)).answers);
+    for (let i = 0; i < SMALL; i++) answers.push(...(await publishOnce(handle)).answers);
+    // Larger than a pipe's buffer (64 KiB), so the event is written in parts and the part after the shell's exit
+    // fails with EPIPE every time; a small one fails only when the shell has exited before it is written.
+    for (let i = 0; i < LARGE; i++) answers.push(...(await publishOnce(handle, 'x'.repeat(LARGE_CHARS))).answers);
     return report({ alive: true, answers, brainWrites: seen.brainWrites });
   }
 
@@ -201,11 +208,11 @@ test('SE3 (guard) a good import answers success and writes the event once', () =
   assert.strictEqual(brainWrites, 1, `SE3: the brain-write hook ran ${brainWrites} times`);
 });
 
-test('SE4 the real exec with no strfry on PATH: 200 publishes each fail, the process lives', () => {
+test('SE4 the real exec with no strfry on PATH: 200 small publishes and 20 over 64 KiB each fail, the process lives', () => {
   const run = inChild('SE4');
   assertLived('SE4', run);
   const { answers, brainWrites } = run.result;
-  assert.strictEqual(answers.length, 200, `SE4: ${answers.length} answers for 200 publishes`);
+  assert.strictEqual(answers.length, SMALL + LARGE, `SE4: ${answers.length} answers for ${SMALL + LARGE} publishes`);
   answers.forEach((a, i) => assert.deepStrictEqual(a, { status: 200, body: FAILED_BODY }, `SE4: publish ${i + 1} answered ${JSON.stringify(a)}`));
   assert.strictEqual(brainWrites, 0);
 });
