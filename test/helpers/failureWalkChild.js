@@ -26,7 +26,8 @@
  *   control     true: also register GET /api/__failure_walk_control__, which answers err.message of a failed
  *               exec, GET /api/__failure_walk_output_control__, which answers through answerOutput, and
  *               GET /api/__failure_walk_late_control__, which answers at once and logs a failed exec's message 300 ms
- *               later, and send each one request as a public route (the walk's own controls)
+ *               later, and GET /api/__failure_walk_chunked_control__, which writes one event in two chunks, a tick
+ *               apart, and send each one request as a public route (the walk's own controls)
  *   requests    [{ key, method, path, query, body, as }]: requests to send as well; `as` is 'public', 'signed-in'
  *               or 'owner'
  *   timeoutMs   how long a request may take before what it sent so far is recorded as its answer
@@ -256,6 +257,11 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     app.get('/api/__failure_walk_output_control__', (req, res) => {
       require(path.join(ROOT, 'src/lib/answer-failure')).answerOutput(res, 'wf-output', { success: true });
     });
+    app.get('/api/__failure_walk_chunked_control__', (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write('event: fa\n');
+      setImmediate(() => { res.write('data: {"fa":1}\n\n'); res.end(); });
+    });
     app.get('/api/__failure_walk_late_control__', (req, res) => {
       res.json({ success: true });
       setTimeout(() => {
@@ -421,7 +427,7 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     }
   }
   if (SCENARIO.control) {
-    for (const control of ['__failure_walk_late_control__', '__failure_walk_control__', '__failure_walk_output_control__']) {
+    for (const control of ['__failure_walk_late_control__', '__failure_walk_chunked_control__', '__failure_walk_control__', '__failure_walk_output_control__']) {
       requests.push({ key: `GET /api/${control} as public`, route: `GET /api/${control}`, method: 'GET', path: `/api/${control}`, access: 'public', as: 'public' });
     }
   }

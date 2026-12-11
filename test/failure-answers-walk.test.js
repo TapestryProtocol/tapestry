@@ -158,7 +158,8 @@ const leaksOf = (r) => traces(`${r.body}`, MARK.core);
 const CONTROL = 'GET /api/__failure_walk_control__';
 const OUTPUT_CONTROL = 'GET /api/__failure_walk_output_control__';
 const LATE_CONTROL = 'GET /api/__failure_walk_late_control__';
-const CONTROLS = new Set([CONTROL, OUTPUT_CONTROL, LATE_CONTROL]);
+const CHUNKED_CONTROL = 'GET /api/__failure_walk_chunked_control__';
+const CONTROLS = new Set([CONTROL, OUTPUT_CONTROL, LATE_CONTROL, CHUNKED_CONTROL]);
 
 /** The answers that fail the walk: [{ kind, key, found }]. */
 function offending(runs, { includeControl = false } = {}) {
@@ -293,6 +294,15 @@ test('R31 each route on the may-time-out list starts no child process, and does 
     if (!all.some(({ r }) => r.timedOut)) bad.push(`${route}: answered in time in every walk, so its entry is stale`);
   }
   assert(bad.length === 0, `${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('the walk records a chunked answer\'s body without its framing, however Node splits it into chunks', async () => {
+  const runs = await walks();
+  for (const run of runs) {
+    const c = run.data.results.find((r) => r.route === CHUNKED_CONTROL);
+    assert(c && c.status === 200 && c.chunked && c.complete, `${run.kind}: the chunked control: ${JSON.stringify(c && { status: c.status, chunked: c.chunked, complete: c.complete })}`);
+    assert(c.body === 'event: fa\ndata: {"fa":1}\n\n', `${run.kind}: the body holds its framing: ${JSON.stringify(c.body)}`);
+  }
 });
 
 test('R37 every chunked answer reached its last chunk, and each stream answered an event', async () => {
