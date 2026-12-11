@@ -17,11 +17,13 @@ and `fs`. It runs no script.
 | AC-2 | `AC-2 package.json has no script that runs bin/update.js, and no "update" script` | scan |
 | AC-3 | `AC-3 no tracked file outside the history names bin/update.js or tells an operator to npm run update` | scan |
 | AC-3 | `AC-3 the files under bin/ name no update.js` | scan |
+| AC-3 | `AC-3 the searches catch the forms they are for` | scan (control) |
 | AC-4 | `AC-4 the legacy update instructions say the path is retired and no longer show it run` | scan |
 | AC-5 | `AC-5 story 13's scan allows no line of bin/update.js` | scan |
 | AC-6 | `AC-6 no Markdown file outside engineering-team/ shows cypher-shell given a password flag` | scan |
 | AC-6 | `AC-6 the doc scan catches the forms it is for` | scan (control) |
 | AC-7 | each new doc command run in a container of the current image, with process lists sampled | live, evidence in the review |
+| AC-7 | `AC-7 a doc that has a password typed at the cypher-shell prompt says to delete its history file` | scan |
 | AC-8 | the whole registry, read with `npm run gate:status` | gate, evidence in the review |
 | AC-9 | `git diff --name-only` against the base names nothing under the protected paths | manual, evidence in the review |
 
@@ -41,8 +43,20 @@ and `fs`. It runs no script.
 
 ## Known limits
 
-- **A password flag on a second line.** AC-6 reads one line at a time, so a doc that writes `cypher-shell -u neo4j \`
+The review ran 80 mutations; these are the cases the suite still passes after its fixes.
+
+- **A password on a second line.** AC-6 reads one line at a time, so a doc that writes `cypher-shell -u neo4j \`
   and `-p <password>` on the next line passes.
+- **A pipe inside a quoted argument.** AC-6's flag pattern stops at a `|` or a backtick, so `cypher-shell "a|b" -p x`
+  passes.
 - **Other programs.** AC-6 looks at `cypher-shell` only. A doc that shows `neo4j-admin … <password>` or a `curl -u`
   with a password passes.
-- **Docs inside `engineering-team/`** are not read, because they are history.
+- **Prose that names the flag.** A sentence such as "cypher-shell with the -p flag" is flagged; write the flag in
+  backticks or reword.
+- **Other ways to run the script.** AC-3 looks for the path `bin/update` and for `npm run update` and
+  `npm run-script update`. `yarn update`, or `cd bin && node update.js` in a file outside `bin/`, passes. A copy of
+  the script under a new name is caught by story 13's scan, which reads `bin/` and refuses its `--neo4jPassword`
+  line.
+- **Untracked files.** Every scan reads `git ls-files`, so a file not added to git is not read.
+- **The registry line.** Removing this suite from `test/registry.js` fails nothing.
+- **Docs in history** (`engineering-team/`, `ledger/`, `OPEN.md`) are not read.
