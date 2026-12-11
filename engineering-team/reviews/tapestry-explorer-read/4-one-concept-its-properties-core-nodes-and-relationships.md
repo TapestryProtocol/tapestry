@@ -99,3 +99,63 @@
 **CHANGES_REQUESTED**
 
 The reads, the tables and the type filter match the ADR, the gate is clean, and the measure is well under its bound. Two things block. The browser run is partial and has no record in the repo. A field's path in `schemaFields` departs from Decision 1 and can state a false X119. Non-blocking 1 to 3 and 5 ask small changes, and the owner fixes findings before the PR.
+
+## Round 2 (2026-12-11)
+
+**Diff:** `git diff b0434ab70..c6ea88b52`, on top of round 1's diff. Two commits:
+- `164e676da`: the tests for round 1's findings. PR17 in `list-properties`, CN13 in `list-core-nodes`, RL19 and RL20 in `list-concept-relationships`, CG24 in the page suite and CC15 in the concept library suite. The seed gains place's ext under phone, the concept listed thread and the concept two roles. The test plan records each addition.
+- `c6ea88b52`: the fix. `_conceptParts.js`'s `propertiesWalk` takes an `end`. `list-properties.js`'s `walkOf` walks to any node, and `fieldsWithNoNode` lets only a keyed property node stand for a field. The story's Deviations log the walk and the X84 sort. The test plan records the browser run and the fix's gate runs.
+
+**Against:** round 1's two blocking findings and its five asked non-blocking ones, the story, ADR 0004, the test plan, and the design guide.
+
+**Method.** As in round 1. One independent reviewer read both commits with no word of the Implementer's view, and ran nothing. I checked each of its findings against the code, the records and the run's notes. I also rebuilt the page and derived the gate list again.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T163646Z-50160-ae68`.** `gate:status` reads `PASS, exit 0, 4799 passed, 0 failed, 163 skipped, 272/272 suites`. The run stood on `164e676d` with the fix's files uncommitted. `c6ea88b52` commits those files and adds one sentence to the test plan. The list derived again from `3cec51379..c6ea88b52` is round 1's 95 entries, and the run holds each of them. The six new tests account for the six passes over round 1's count. The stubs refused `docker` seven times, the same seven probes as in round 1.
+- [x] **The new tests fail on the old code.** Run `20261211T163247Z-47901-e67f` put the new tests on round 1's source. `list-properties` gave 14 passed and 3 failed: PR17, PR8 and PR9, each because place's `withNoNode` holds `phone.ext`. The other four suites passed on both trees. Their new tests guard calls the build already made.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean (0 violations) at `c6ea88b52`.
+- [x] **Build.** A `vite build` of HEAD gives the browser run's bundles byte for byte. So the run drew the page code under review.
+- [x] **House rules.** The diff holds no 64-character hex, no name of a person or host, and no new tooling.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the browser run is partial and unrecorded | Recorded, but still partial: Blocking 1 below. |
+| Blocking 2: a field's path follows only parents labelled `Property` | Fixed. The schemaFields walk is `propertiesWalk(rels, 'p')` (`_conceptParts.js:82-87`, `list-properties.js:87-91`). The rows and `countParts` keep the default end, so no row, total or count moves. The nodes that stand for a field are the rows: same walk, same label, same key test. PR17 fails if the walk asks the label again or if phone stands for a field. |
+| Non-blocking 1: no test fails or refuses a later page | Fixed by CG24. It proves the failure fell on page 2 (the second read carries page 1's cursor), and it checks that no row and no type button from page 1 stand. |
+| Non-blocking 2: the listed HAS_ELEMENT deviation has no test | Fixed by RL19. It counts that row exactly once, checks `leftOut` 0, and shows the owner's view does leave the element out elsewhere. |
+| Non-blocking 3: the page copies ROLES by hand | Fixed by CC15. It reads `ROLES` from `_concepts.js`'s text and fails when it reads nothing. |
+| Non-blocking 4: smaller server cases (optional) | Two of five: CN13 and RL20. The plan says why the other three would move existing figures. |
+| Non-blocking 5: X84 sorts two ways | Logged under the story's Deviations. |
+| Non-blocking 6 to 11 | Stand as written, for the book's close and the PR. |
+
+### Blocking
+
+1. **The browser run still leaves cells of its plan undrawn.** Round 1 asked for every screen the plan names, in Light and in Dark, at full width and at 760 px, with each part's failure and X115. The record (test plan, Manual checks, from line 356) says "Done" and names no cell's scheme or width. The run's notes (the main checkout's `tmp/explorer-4/browser/r2-notes.md`) show these cells never drawn:
+   - dog's Properties and dog's Core nodes at 760 px, in either scheme;
+   - grok bot's Properties in Dark at full width, and in Light at 760 px;
+   - dog's Relationships in Light: it was read as text only, so no one has seen Light's pressed type button. Also in Light at 760 px;
+   - X115 in Light;
+   - each part's failure in its other scheme;
+   - the reading state (X85's captions over skeleton rows), and X80 and X81, in either scheme, in this round or in round 1. The story's criterion "Designed states" names them, and the plan maps "Designed states in Light and in Dark" to this run alone (line 188).
+
+   A Dark skeleton caption with weak contrast, or a Light Properties table at 760 px that made the page scroll sideways, would pass this record.
+   **Asked change:** draw the missing cells with the same fake (its `slow` mode holds a read open). Record a table of screen, scheme and width in Manual checks. Otherwise record exactly what ran and ask the owner to accept the smaller set.
+
+### Non-blocking
+
+1. **Nothing tests the half of the fix that asks for a key.** `list-properties.js:133` lets a node stand for a field when it is keyed and labelled `Property`. ghost has no key and holds echo, but place's section names neither (`test/helpers/conceptPartsGraph.js:268-269`). Removing `keyed(...)` would fail no test. **Asked change:** add `ghost {echo}` to place's section, and expect `ghost` in `withNoNode` with no `ghost.echo`.
+2. **The record in the repo leaves out two facts the notes hold.** The fake named the core nodes graph's wiring IS_THE_CORE_NODES_GRAPH_FOR, where the graph says IS_THE_CORE_GRAPH_FOR, and shots 04 and 09 show it. The home page's routes went unanswered, where the record says the fake "answered every `/api` route". **Asked change:** say both in the record.
+3. **A node with no `Property` label can start a path.** `walkOf`'s `primary` asks no label (`list-properties.js:91`). So a node in the walk with no label that also points to the header as its primary property becomes a start (`list-properties.js:155`). The walk itself starts only at a labelled primary property, so this needs a hand-made tree. No change.
+4. **The plan's rule for a contrast check** (line 342) applies to the next run. Measure the text element itself, and skip its button or link container. After a press, wait for transitions to end.
+
+### Harness friction
+
+1. None new.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED.** The code fix is right, every new test bites, and the gate passes. The browser run still leaves undrawn cells that round 1 asked for, the reading state among them, in both schemes. The ask needs a browser run and its record, with no code change. Non-blocking 1 asks for one seed line and one expected field.
