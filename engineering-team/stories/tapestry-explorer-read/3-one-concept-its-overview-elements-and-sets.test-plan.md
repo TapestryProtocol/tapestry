@@ -393,7 +393,7 @@ Review round 4's Non-blocking 2 asks one firmer check. While the page reads, CG1
 
 **Verification.** The page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r4-tests.log`). On a copy of the tree whose title bar carries another class, it reads 15 passed, 1 failed: CG10, on the new check (`tmp/explorer-3/review/r4-bite.log`).
 
-**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r4-fix-suites.log`). The scoped gate, run `20261211T005552Z-34917-a235`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `3d46a249c` with this round's corrections uncommitted. The story and this plan changed after the run started. harness-lint read them clean after the change, in a run that kept no log; review round 5 repeats it with one. The round changes no page code, so the browser run stands as round 2 left it.
+**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r4-fix-suites.log`). The scoped gate, run `20261211T005552Z-34917-a235`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `3d46a249c` with this round's corrections uncommitted. The story and this plan changed after the run started. A run of harness-lint read them clean after the change and kept no log; review round 5 repeats it with one. The round changes no page code, so the browser run stands as round 2 left it.
 
 ## Review round 5 additions
 
