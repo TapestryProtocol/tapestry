@@ -402,11 +402,11 @@ test('CS14: each transaction takes the lock first, before any read; the lock is 
   }
   const made = txns.filter((t) => t.some((x) => x.call === 'tx.run' && x.kind === 'tags'));
   assert(made.length >= 15, `the fake logged each create's transaction; got ${made.length}`);
-  // An admin's write reads the owner's protected concepts first (ADR graph-operations-first-slice/0100 Decision 4): with
-  // none, that is the one read of this instance's own concepts. It decides nothing of the set's, so the lock still
-  // comes before every read the write makes.
+  // An admin's write reads the owner's protected concepts first, in the guard's own statement (ADR
+  // graph-operations-first-slice/0100 Decision 4): with none, that is its one read, and only it is left out. It decides
+  // nothing of the set's, so the lock still comes before every read the write makes.
   for (const all of txns.filter((x) => x.length)) {
-    const t = all.filter((x, i) => !(PG.guardRead(x) && all.slice(0, i).every(PG.guardRead)));
+    const t = PG.withoutGuardRead(all);
     assert(t[0] && t[0].call === 'tx.run' && t[0].kind === 'copies' && t[1] && t[1].call === 'tx.run' && t[1].kind === 'copies',
       `each transaction (creates and repeats alike) starts with the lock, set and removed, before any read (Decision 5); got ${show(t.slice(0, 3))}`);
   }

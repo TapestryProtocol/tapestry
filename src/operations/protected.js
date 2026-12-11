@@ -48,6 +48,31 @@ const RULING_INPUT = Object.freeze({
   description: "The tapestryKey of a ruling of the owner's (an element of the owner's concept ruling) that names the protected concepts this write may change. Only an admin's write needs one; the owner's and a local caller's are never held",
 });
 
+/**
+ * The guard's first read: this instance's own concepts, as _concepts.js's ownConcepts reads them, in a statement of the
+ * guard's own, so a suite that holds a write's statements in order can tell the guard's read from the write's
+ * (create-element's CE12, create-set's CS14; review round 1, finding 6).
+ */
+const OWN_READ = `MATCH (own)
+     WHERE (own:ConceptHeader OR own:ListHeader) AND own.pubkey = $ta
+     OPTIONAL MATCH (own)-[:HAS_TAG]->(t:NostrEventTag)
+     WHERE t.type IN ['slug', 'names', 'json', 'description']
+     RETURN own.tapestryKey AS key, own.uuid AS uuid, own.name AS name, own.pubkey AS author, own.id IS NOT NULL AS hasLetter, t.type AS type, t.value AS value, t.value1 AS value1`;
+
+/** This instance's own concepts, each { key, slug, oKey, … } as headerOf answers it; none with no assistant key. */
+async function ownConcepts(read) {
+  const K = require('./catalog/graph/_concepts');
+  const ta = K.assistant();
+  if (!ta) return [];
+  const byHeader = new Map();
+  for (const r of await read(OWN_READ, { ta })) {
+    const id = r.key || r.uuid;
+    if (!byHeader.has(id)) byHeader.set(id, []);
+    byHeader.get(id).push(r);
+  }
+  return [...byHeader.values()].map(K.headerOf);
+}
+
 const EMPTY = Object.freeze({ empty: true, control: new Map(), byNode: new Map(), up: new Map(), rulings: new Set(), rulingKeys: [] });
 
 /** Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3). */
@@ -103,11 +128,13 @@ async function nodesOf(read, keys) {
  *   { empty, control: Map(key → Set(control concept)), byNode: Map(key → Set(protected concept)),
  *     up: Map(protected concept → Set(itself and each protected concept it is below)), rulings: Set(ruling keys),
  *     rulingKeys: [the `ruling` concepts' section keys] }
- * One read when the instance has neither control concept; five when it has one.
+ * One read when the instance has neither control concept; five when it has one. With no assistant key the instance has
+ * no own concepts, so the state is EMPTY: the guard holds nothing then, and every write through the path refuses on its
+ * own, since a write needs that key (not-installed, or a refusal of its own).
  */
 async function stateOf(read) {
   const K = require('./catalog/graph/_concepts');
-  const own = await K.ownConcepts(read);
+  const own = await ownConcepts(read);
   const of = (slug) => own.filter((h) => h.slug === slug && typeof h.key === 'string' && h.key);
   const marks = of(PROTECTED).map((h) => h.key);
   const rulingConcepts = of(RULING);
@@ -140,9 +167,10 @@ async function stateOf(read) {
       if (typeof r.above === 'string' && typeof r.below === 'string') { addTo(up, r.below, r.below); addTo(up, r.below, r.above); }
     }
   }
+  // A control concept may be protected too, if the owner marks it; judge reads the control concepts first, so that
+  // decides nothing.
   const controls = unique([...marks, ...rulingHeaders]);
-  const isControl = new Set(controls);
-  const protectedKeys = [...up.keys()].filter((k) => !isControl.has(k));
+  const protectedKeys = [...up.keys()];
   const { nodes, elements } = await nodesOf(read, unique([...controls, ...protectedKeys]));
 
   const control = new Map();
@@ -177,13 +205,12 @@ async function rulingOf(read, key, state) {
   if (!facts) return null;
   const { row, tags } = await M.readNode(read, key);
   const got = M.jsonRead(row, tags, M.keptIn(facts), { letter: true });
+  // A JSON that can't be read gives no view, so it names no concepts.
   const concepts = new Set();
-  if (!got.why) {
-    for (const oKey of state.rulingKeys) {
-      const section = got.view && got.view[oKey];
-      const list = section && typeof section === 'object' && Array.isArray(section.concepts) ? section.concepts : [];
-      for (const c of list) if (typeof c === 'string' && c) concepts.add(c);
-    }
+  for (const oKey of state.rulingKeys) {
+    const section = got.view && got.view[oKey];
+    const list = section && typeof section === 'object' && Array.isArray(section.concepts) ? section.concepts : [];
+    for (const c of list) if (typeof c === 'string' && c) concepts.add(c);
   }
   return { key, concepts };
 }
@@ -270,4 +297,4 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
   return opened;
 }
 
-module.exports = { PROTECTED, RULING, PROTECTED_CONCEPT, RULING_INPUT, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, judge };
+module.exports = { PROTECTED, RULING, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, judge };

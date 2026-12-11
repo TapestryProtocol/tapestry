@@ -21,11 +21,13 @@
  *
  * Over a copy of either: put(state) → { dir, file }; go(file, dir, requests, spec) runs one harness scenario on the
  * Cypher engine and answers S.answered's; post(id, op, body, caller) and get(id, url, caller) make its requests.
- * Readers over a state: has(state, key), entries(state), entryCount(state).
+ * Readers over a state: has(state, key), entries(state), entryCount(state). withParts(state, k) adds a set and a
+ * property to toy by hand (its comment says why).
  *
  * For the other suites, which pin what a write reads or lists:
- *   guardRead(logEntry)  true for the read an admin's write makes first, before its own (ADR 0100 Decision 4): with no
- *                        protected or ruling concept, the guard reads this instance's own concepts and nothing more
+ *   guardRead(logEntry)  true for the guard's first read, protected.js's OWN_READ, which an admin's write makes before
+ *                        its own (ADR 0100 Decision 4): with no protected or ruling concept, it is the guard's one read
+ *   withoutGuardRead(t)  a transaction's statements without that read, when it comes first: one at most
  *   ownInputs(inputs)    a listed operation's inputs without ruling, the input every write through the path takes
  *                        (ADR 0100 Decision 2)
  */
@@ -119,6 +121,23 @@ async function plain() {
   return { state: copy(plainBuilt.state), k: copy(plainBuilt.k) };
 }
 
+/**
+ * Over a copy of a state: a set under toy's superset (IS_A_SUPERSET_OF) and a property, wheels, under toy's primary
+ * property (IS_A_PROPERTY_OF), built by hand, since WORLD's seed gives firmware's set and property concepts no schema
+ * and create-set and add-property answer no-schema there. → { state, keys: { set, wheels } }.
+ */
+function withParts(state, k) {
+  const s = copy(state);
+  const byKey = (key) => s.nodes.find((n) => n.props.tapestryKey === key);
+  const add = (labels, props) => { const n = { eid: s.nextEid++, labels, props: { tapestryKey: crypto.randomUUID(), ...props } }; s.nodes.push(n); return n; };
+  const link = (from, type, to) => { s.rels.push({ eid: s.nextEid++, type, from: from.eid, to: to.eid, props: {} }); };
+  const set = add(['ListItem', 'Set', 'TapestryNode'], { uuid: `39999:${TA}:wooden-toys`, kind: 39999, pubkey: TA, name: 'wooden toys' });
+  link(byKey(k.toy.nodes.superset), 'IS_A_SUPERSET_OF', set);
+  const wheels = add(['ListItem', 'Property', 'TapestryNode'], { uuid: `39999:${TA}:wheels`, kind: 39999, pubkey: TA, name: 'wheels' });
+  link(wheels, 'IS_A_PROPERTY_OF', byKey(k.toy.nodes.primaryProperty));
+  return { state: s, keys: { set: set.props.tapestryKey, wheels: wheels.props.tapestryKey } };
+}
+
 const has = (state, key) => state.nodes.some((n) => n.props && n.props.tapestryKey === key);
 function entries(state) {
   return state.nodes.filter((n) => n.labels.includes('GraphChange')).map((n) => {
@@ -129,7 +148,15 @@ function entries(state) {
 }
 const entryCount = (state) => entries(state).length;
 
-const guardRead = (x) => !!x && x.call === 'tx.read' && /h\.pubkey = \$ta/.test(x.query || '') && /'slug', 'names', 'json', 'description'/.test(x.query || '');
+const oneLine = (q) => String(q || '').replace(/\s+/g, ' ').trim();
+// The fake's log keeps the start of a statement only, so the guard's read is the one whose logged text starts its own.
+const guardRead = (x) => {
+  if (!x || x.call !== 'tx.read') return false;
+  const q = oneLine(x.query);
+  return q.length >= 40 && oneLine(require(path.join(S.ROOT, 'src/operations/protected.js')).OWN_READ).startsWith(q);
+};
+/** A transaction's statements with the guard's first read left out, when it is the first: at most one, and no other. */
+const withoutGuardRead = (t) => (t.length && guardRead(t[0]) ? t.slice(1) : t);
 const ownInputs = (inputs) => Object.fromEntries(Object.entries(inputs || {}).filter(([name]) => name !== 'ruling'));
 
-module.exports = { guardRead, ownInputs, OP, post, get, element, put, go, world, plain, has, entries, entryCount, readState };
+module.exports = { guardRead, withoutGuardRead, ownInputs, withParts, OP, post, get, element, put, go, world, plain, has, entries, entryCount, readState };

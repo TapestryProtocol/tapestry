@@ -35,6 +35,16 @@
  *   PC21 (finding 2) a node of two protected concepts needs a ruling that opens both, before the write and after it;
  *        a concept another of the node's concepts is below needs no opener of its own
  *   PC22 (finding 3) a marked header with no superset is protected
+ *   PC23 (finding 4) a write out of a protected concept's core node, superset, set or property alone is held
+ *   PC24 (finding 5) isGuarded: the owner and a local caller pass; an admin, signed-in, no role and no caller are held
+ *   PC25 (finding 9) three levels: a ruling on the middle one opens the lowest, and so does one on the top
+ *   PC26 (finding 9) a relationship out of a ruling is held; a ruling a write didn't need isn't recorded; a ruling that
+ *        isn't a tapestryKey is invalid-input
+ *   PC27 (finding 9) judge over hand-made states: a node only the state before holds, one only the state after holds, a
+ *        control node only the state before holds, a concept only the state after puts below another, and a node of
+ *        two concepts one below the other; an admin's delete-concept of an emptied ruling concept is held
+ *   PC28 (finding 9) writeStep hands neither apply nor the declared guards the input ruling; apply's context has it
+ *   PC29 (finding 9) recordChange refuses a ruling that isn't text; every key of an answered entry is in ENTRY's schema
  */
 
 const fs = require('fs');
@@ -525,6 +535,138 @@ test('PC22: a marked header with no superset is protected', async () => {
   refused(a.req('outOfWidget'), 'outOfWidget', [widget]);
   passed(a.req('intoWidget'), 'intoWidget: pointing at it is free');
   assert(entryCount(end) === entryCount(mid) + 1, 'only the free write recorded an entry');
+});
+
+// ── PC23 (review round 1, finding 4) ──
+test('PC23: a write out of a protected concept\'s core node, superset, set or property alone is held', async () => {
+  const g = await world();
+  const k = g.k;
+  const { state, keys } = W.withParts(g.state, k);
+  const { dir, file } = put(state);
+  const from = { schema: k.toy.nodes.jsonSchema, superset: k.toy.nodes.superset, set: keys.set, wheels: keys.wheels };
+  const a = go(file, dir, Object.entries(from).map(([id, key]) => post(id, 'add-relationship', { from: key, to: k.oak, type: 'CITES' }, 'admin')));
+  for (const id of Object.keys(from)) refused(a.req(id), id, [k.toy.conceptHeader]);
+  const b = go(file, dir, [post('ruled', 'add-relationship', { from: keys.wheels, to: k.oak, type: 'CITES', ruling: k.toyRuling }, 'admin')]);
+  passed(b.req('ruled'), 'ruled');
+});
+
+// ── PC24 (review round 1, finding 5) ──
+test('PC24: isGuarded: the owner and a local caller pass; an admin, a signed-in caller, a caller with no role and no caller are held', () => {
+  const PC = require(path.join(ROOT, 'src/operations/protected.js'));
+  for (const c of [{ role: 'owner', pubkey: 'x' }, { role: 'local' }]) assert(PC.isGuarded(c) === false, `${show(c)} passes`);
+  for (const c of [{ role: 'admin', pubkey: ADMIN }, { role: 'signed-in', pubkey: 'y' }, {}, null, undefined]) assert(PC.isGuarded(c) === true, `${show(c)} is held`);
+});
+
+// ── PC25 (review round 1, finding 9: P18) ──
+test('PC25: three levels: a ruling on the middle concept opens the lowest, and so does one on the top', async () => {
+  const k0 = (await world()).k;
+  const { a, s } = await after(world, [post('marble', 'create-concept', { name: 'marble' })], (setup, k) => {
+    const marble = setup.req('marble').body.data.concept;
+    return [
+      post('link', 'link-set', { set: marble.nodes.superset, parent: k.ball.nodes.superset }, 'owner'),
+      post('byBall', 'create-element', el(marble.conceptHeader, 'Glassy', { ruling: k.ballRuling }), 'admin'),
+      post('byToy', 'create-element', el(marble.conceptHeader, 'Steely', { ruling: k.toyRuling }), 'admin'),
+      post('byShelf', 'create-element', el(marble.conceptHeader, 'Clay', { ruling: k.shelfRuling }), 'admin'),
+    ];
+  });
+  const marble = s.req('marble').body.data.concept.conceptHeader;
+  passed(a.req('link'), 'link');
+  passed(a.req('byBall'), 'byBall');
+  passed(a.req('byToy'), 'byToy');
+  refused(a.req('byShelf'), 'byShelf', [marble]);
+  assert(data(a.req('byBall')).change.ruling === k0.ballRuling, 'the entry names ball\'s ruling');
+});
+
+// ── PC26 (review round 1, finding 9: P20, P41, P47) ──
+test('PC26: a relationship out of a ruling is held; a ruling a write didn\'t need isn\'t recorded; a ruling that isn\'t a tapestryKey is invalid-input', async () => {
+  const { k } = await world();
+  const { a } = await over(world, [
+    post('outOfRuling', 'add-relationship', { from: k.toyRuling, to: k.oak, type: 'CITES', ruling: k.toyRuling }, 'admin'),
+    post('notNeeded', 'create-element', el(k.shelf.conceptHeader, 'Pine', { ruling: k.shelfRuling }), 'admin'),
+    post('notAKey', 'create-element', el(k.shelf.conceptHeader, 'Birch', { ruling: 'x' }), 'admin'),
+  ]);
+  refused(a.req('outOfRuling'), 'outOfRuling', [k.ruling.conceptHeader]);
+  passed(a.req('notNeeded'), 'notNeeded');
+  const change = data(a.req('notNeeded')).change;
+  assert(change && !Object.prototype.hasOwnProperty.call(change, 'ruling'), `shelf isn't protected, so the entry names no ruling; got ${show(change)}`);
+  const r = a.req('notAKey');
+  assert(r.status === 400 && r.body.code === 'invalid-input' && r.body.input === 'ruling', `ruling "x" is invalid-input, naming ruling; got ${r.status} ${show(r.body).slice(0, 300)}`);
+});
+
+// ── PC27 (review round 1, finding 9: P33 to P37) ──
+test('PC27: judge reads both states: a node only before, only after, a control node only before, a concept only the state after puts below another, a node of two concepts one below the other', async () => {
+  const PC = require(path.join(ROOT, 'src/operations/protected.js'));
+  const read = async () => [];
+  const st = ({ control = {}, byNode = {}, up = {} } = {}) => {
+    const m = (o) => new Map(Object.entries(o).map(([key, xs]) => [key, new Set(xs)]));
+    return { empty: false, control: m(control), byNode: m(byNode), up: m(up), rulings: new Set(), rulingKeys: [] };
+  };
+  const none = st();
+  const ruled = (...cs) => ({ key: 'r', concepts: new Set(cs) });
+  async function refusedBy(args, keys, what) {
+    let e = null;
+    try { await PC.judge({ read, operation: 'graph x', cited: undefined, ruling: null, ...args }); } catch (x) { e = x; }
+    assert(e && e.code === CODE && show(e.extra.concepts) === show(keys), `${what}: refused naming ${show(keys)}; got ${show(e && { code: e.code, concepts: e.extra && e.extra.concepts, message: e.message })}`);
+  }
+  const c = st({ byNode: { n: ['c'] }, up: { c: ['c'] } });
+  await refusedBy({ changed: ['n'], before: c, after: none }, ['c'], 'a node the write deleted');
+  await refusedBy({ changed: ['n'], before: none, after: c }, ['c'], 'a node the write made');
+  await refusedBy({ changed: ['n'], before: st({ control: { n: ['r'] } }), after: none }, ['r'], 'a control node the write deleted');
+  const below = st({ byNode: { n: ['c2'] }, up: { c2: ['c2', 'c1'] } });
+  assert(await PC.judge({ read, operation: 'graph x', changed: ['n'], before: none, after: below, cited: 'r', ruling: ruled('c1') }) === true, 'a concept the state after puts below c1 is opened by a ruling on c1');
+  await refusedBy({ changed: ['n'], before: none, after: below, cited: 'r', ruling: ruled('c3') }, ['c2'], 'the same with a ruling on another concept');
+  const two = st({ byNode: { n: ['ball', 'toy'] }, up: { ball: ['ball', 'toy'], toy: ['toy'] } });
+  assert(await PC.judge({ read, operation: 'graph x', changed: ['n'], before: two, after: two, cited: 'r', ruling: ruled('ball') }) === true, 'a ruling on ball opens a node in ball and, through it, in toy');
+  await refusedBy({ changed: ['n'], before: two, after: two }, ['ball'], 'with no ruling only ball, the lower, is named');
+  assert(await PC.judge({ read, operation: 'graph x', changed: ['m'], before: two, after: two, cited: 'r', ruling: ruled('toy') }) === false, 'a node of no protected concept opens nothing');
+
+  // An admin's delete-concept of the ruling concept, emptied by the owner, is held: it is a control concept.
+  const { k } = await world();
+  const { a, state } = await after(world, ['toyRuling', 'ballRuling', 'shelfRuling', 'emptyRuling'].map((r) => post(`del-${r}`, 'delete-node', { node: k[r] })), () => [
+    post('dropRuling', 'delete-concept', { concept: k.ruling.conceptHeader }, 'admin'),
+  ]);
+  refused(a.req('dropRuling'), 'dropRuling', [k.ruling.conceptHeader]);
+  assert(has(state, k.ruling.conceptHeader), 'the ruling concept is still there');
+});
+
+// ── PC28 (review round 1, finding 9: W7, W8) ──
+test('PC28: writeStep hands neither apply nor the declared guards the input ruling; apply\'s context has it', async () => {
+  const { writeStep } = require(path.join(ROOT, 'src/operations/write.js'));
+  const seen = {};
+  const op = {
+    group: 'graph',
+    name: 'fixture',
+    declaration: {
+      guards: [{ rule: 'concept-slug-unique', items: (inputs) => { seen.guard = Object.keys(inputs).sort(); return []; } }],
+      apply: async (inputs, context) => { seen.apply = Object.keys(inputs).sort(); seen.context = context.ruling; return { data: { ok: true }, changes: [] }; },
+    },
+  };
+  const tx = { read: async () => [], run: async () => ({ rows: [] }) };
+  const key = crypto.randomUUID();
+  const data_ = await writeStep(tx, op, { a: 1, ruling: key }, { caller: { role: 'admin', pubkey: ADMIN } }, new Date().toISOString());
+  assert(show(seen.guard) === show(['a']), `the guard's items get the inputs without ruling; got ${show(seen.guard)}`);
+  assert(show(seen.apply) === show(['a']), `apply gets the inputs without ruling; got ${show(seen.apply)}`);
+  assert(seen.context === key, `apply's context has the ruling cited; got ${show(seen.context)}`);
+  assert(data_.ok === true && data_.change === null, `it answers apply's data, with no change; got ${show(data_)}`);
+});
+
+// ── PC29 (review round 1, finding 9: C5, C6) ──
+test('PC29: recordChange refuses a ruling that isn\'t text; every key of an answered entry is in the entry schema', async () => {
+  const C = require(path.join(ROOT, 'src/operations/changes.js'));
+  let ran = 0;
+  const tx = { run: async () => { ran += 1; return { rows: [{ id: crypto.randomUUID() }] }; } };
+  const what = { at: new Date().toISOString(), caller: { role: 'admin', pubkey: ADMIN }, operation: 'graph x', changes: [{ change: 'field-changed', node: crypto.randomUUID() }] };
+  for (const bad of [5, '', {}, ['k']]) {
+    let e = null;
+    try { await C.recordChange(tx, { ...what, ruling: bad }); } catch (x) { e = x; }
+    assert(e && /ruling is a tapestryKey/.test(e.message), `a ruling of ${show(bad)} is refused; got ${show(e && e.message)}`);
+  }
+  assert(ran === 0, 'nothing was written for a bad ruling');
+  const key = crypto.randomUUID();
+  const entry = await C.recordChange(tx, { ...what, ruling: key });
+  assert(entry.ruling === key, `the entry answers the ruling; got ${show(entry)}`);
+  for (const f of Object.keys(entry)) assert(Object.prototype.hasOwnProperty.call(C.ENTRY.properties, f), `the entry's ${f} is described in its schema`);
+  assert(C.ENTRY.properties.ruling.type === 'string', 'ruling is text in the entry schema');
 });
 
 module.exports = { run };
