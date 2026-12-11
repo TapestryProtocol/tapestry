@@ -132,3 +132,89 @@ Findings 3 to 8 are tests, a word in AC3 and the ADR, a comment and a line of th
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once findings 1 and 2 are closed.
+
+## Round 2
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff and not round 1.
+**Date:** 2026-12-11
+**Diff:** `git diff 2365c3b39..HEAD`: `e1dbd9731` the fixes, `792a0a484` the story set to Done.
+
+### Quality gates
+
+- [x] The suites the fixes touched, at HEAD: `enumerated-value-allowed-schema-links` 28 passed, `schema-links-on-a-fresh-install` 9, `enumerated-value-allowed` 17, `check-brain-set-links` 5, `check-brain` 66, `one-judge-a-call` 19, `loops-sweep` 28, `list-misfits` 25, `list-misfits-whole-graph` 33. No failures.
+- [x] `scripts/harness-lint.sh`: clean, exit 0.
+- [x] `node src/firmware/graph-rules.js --check`: "the 12 items in firmware/active/concepts/graph-rule/elements are current", exit 0.
+- [x] Protected paths since `9bd3c5e20`: under `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `lifecycle/_seed.js`, the diff names `src/operations/rules/enumerated-value-allowed.js`, `docs/GRAPH_RULES.md` (one hunk, lines 157 to 168, rule 10's entry) and `firmware/versions/v1.0.0/concepts/graph-rule/elements/enumerated-value-allowed.json`. Nothing under `src/firmware/`; `_seed.js` unchanged.
+- [x] `~/.tapestry/lmdb` absent after every suite run, every mutation run and the lint. `git status` clean after each mutation and at the end.
+- [x] No added test diffs against `origin/staging` or runs git.
+- [x] The prose scanner (core and nonfiction patterns) over every added line of doc text and the `_misfits.js` comment. Every hit is literal: code spans with underscores, `--check`, the book's slug, `tapestry:` keys, the template's bold lead-ins, and "carrying" for a link's properties.
+
+### Round 1's findings
+
+1. **Closed.** SL23 reads Deepest Project, in a set three below project's superset (flagship, inner, innermost). M6b re-applied: SL23 fails.
+2. **Closed.** SL24: Kept Beside's section kept beside it gives `kept-beside`, allowed; its json tag's `theirs` is refused. M15 re-applied: SL24 fails. N5 (the overlay's two sides swapped) is killed by SL24 too.
+3. **Closed.** SL25 holds `shared-a` and `shared-b`, each given by a counted and an uncounted element in opposite orders, and the twins' projects, each author with two `NostrUser` nodes in opposite orders. M8 and M9 re-applied: SL25 fails. So do N1 (the first row decides), N2 (the first element decides) and N3 (a value counts only when every element giving it does).
+4. **Closed, with one wording point (finding 1 below).** AC3, Amendment 1 item 3, the Says field and the code's comment say "a string that isn't empty". SL26: Empty Sign gives `empty-sign`, and `''` is refused. M16 re-applied: SL26 fails.
+5. **Closed.** SL27 and SL28 run edge cases 1 and 2, SW10b the loop, FI8 the batch, FI9 the update-node that leaves an old value. Every test plan line is ticked with its test. SL28's two links have different `sourcePath`s, which leaves a gap (finding 2).
+6. **Closed.** FI7 counts what the scan listed, `judged` plus every `notJudged` count but `no-key`, against the elements of graph, property, relationship and dog, and checks first that word reaches more nodes than those four. M34 re-applied: FI7 fails.
+7. **Closed.** `_misfits.js:72-74` names graph enumerate's references read each batch and each firmware-form source read once a call, which is what `sourceElementsOf` does.
+8. **Closed.** The Check field reads "On firmware v1.0.0, a fresh install reports one value", which stays true after a later release. The element was regenerated and `--check` passes.
+
+The new tests hold what their names say, and none compares a value with itself. SL23 to SL26 and FI7 fail under the mutations they were written for; SL27 and SL28 fail under N12, FI8 under N13. FI9's refusal comes from update-node handing rule 10 the whole JSON it would store, which no mutation here touched. FI8 asserts the batch answered 200 (`F.data` checks the status) and that nothing of the reversed batch was written. FI9 asserts the alias change answered 200 before it reads the refusal.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **Low. "As apply-enumerations drops one" reads as parity where the two differ.** ADR 0122 line 96; story line 102. apply-enumerations (`src/api/normalize/index.js:6162-6175`) turns an empty string into `''`, then `.filter(Boolean)` drops it, and the element gives nothing: it doesn't fall to the slug. Rule 10 falls to the slug, so it allows a value the schema's `enum` from apply-enumerations lacks. Rule 10's choice is still the better one. Fix: "an empty string gives no value; apply-enumerations drops the element there, and rule 10 falls to its slug".
+2. **Low. The superset in two keys has no test.** `_enumerations.js:370` (`schemaFieldsRead`'s group) and `:550` (`givenBy`'s cache). N9 and N10 drop the superset from each key and survive every suite, because SL28's two links into `bot.twice` have different `sourcePath`s. Two links with no `sourcePath`, from two sources, share the key: under N9 one link into a field is lost, under N10 the second source is judged by the first one's values. Fix: SL28 gains two links without `sourcePath`, from person and project, into one field; `ada` and `loom` each give one finding.
+3. **Low. Four stand-in rules of AC3 have no test.** `_enumerations.js:416`, an element with sections kept beside it and no json tag, whose JSON is those sections (N4 returns null and survives); `:437`, a section whose `slug` is `''` is skipped (N6 survives, and `''` would then be allowed); `:436`, `graphContext` skipped on its own (N7 skips `word` alone and survives; M13 dropped both); `:433`, a boolean at `sourcePath` as text (N8 survives). Fix: SL9 gains an element for each: one with no json tag and its section kept beside it, one whose first section's `slug` is `''`, one whose first section is `graphContext` with a slug, and one whose `person.callSign` is `true`.
+4. **Nit.** The FI suite's header lists FI8 and FI9 above FI7 (`schema-links-on-a-fresh-install.test.js:27-29`).
+
+#### Left
+
+1. **N11, the reason's name of a source with no header.** `say.notGiven(x, name || link.superset)` with the superset fallback dropped survives SL27, since `notGivenBySource` names the superset in the message anyway, which is what SL27 and the test plan claim.
+
+### Mutations
+
+Each mutation was one exact replacement, run against the suites in this order until one failed: SL, EV, FI, BS, SW (FI first for N13), then `git checkout -- <file>`.
+
+Round 1's survivors, re-applied: 6 runs, 6 killed.
+
+| Id | The change | Result | First tests that failed |
+|---|---|---|---|
+| M6b | `SOURCE_ELEMENTS`'s walk `*0..1` | killed | SL2, SL23 |
+| M15 | `viewOf` returns the json tag alone | killed | SL24 |
+| M8 | a value counts by the last element giving it | killed | SL2, SL25 |
+| M9 | of two rows for one element, the last decides | killed | SL2, SL25 |
+| M16 | `''` at `sourcePath` is a value | killed | SL26 |
+| M34 | brain rule lists the concept `word.wordTypes` reaches | killed | FI7 |
+
+New mutations: 14 runs, 7 killed and 7 survived.
+
+| Id | File | The change | Result | First tests that failed |
+|---|---|---|---|---|
+| N1 | `_enumerations.js:406` | of two rows for one element, the first decides | killed | SL2, SL25 |
+| N2 | `_enumerations.js:448` | a value counts by the first element giving it | killed | SL2, SL25 |
+| N3 | `_enumerations.js:448` | a value counts only when every element giving it counts | killed | SL2, SL25 |
+| N4 | `_enumerations.js:416` | sections kept beside with no json tag give null | survived | finding 3 |
+| N5 | `_enumerations.js:419` | the overlay's two sides swapped | killed | SL24 |
+| N6 | `_enumerations.js:437` | a section's `''` slug is a value | survived | finding 3 |
+| N7 | `_enumerations.js:436` | `graphContext` not skipped | survived | finding 3 |
+| N8 | `_enumerations.js:433` | a boolean at `sourcePath` not a value | survived | finding 3 |
+| N9 | `_enumerations.js:370` | a link's group keyed without its superset | survived | finding 2 |
+| N10 | `_enumerations.js:550` | the values' cache keyed without the superset | survived | finding 2 |
+| N11 | `_enumerations.js:566` | the reason names no superset for a source with no header | survived | Left 1 |
+| N12 | `_enumerations.js:577` | a finding's `source.superset` set to the header's key | killed | SL1, SL27, SL28 |
+| N13 | `_enumerations.js:388-389` | sources kept in one store for the whole process | killed | FI3, FI4, FI8 |
+| N14 | `_enumerations.js:401` | an uncounted row skipped | killed | SL5, SL22 |
+
+### Verdict
+
+**PASS**
+
+Round 1's eight findings are closed, each of its six surviving mutations is now killed by the test written for it, and the suites, the lint and the generator's check pass. Findings 1 to 3 are a clause in the ADR and the story and tests of code that is right today; they can follow. The story's `**Status:** Done` stands.
