@@ -84,6 +84,7 @@ ADR 0100 gets Amendment 4, which points here: the five operations are either own
 - An agent restores, migrates and installs firmware only through the owner. On an instance run from a checkout with local trust on, every caller on the machine is local and passes (ADR 0100 Decision 3).
 - An agent imports and publishes as before, and is held only on the items that touch a protected concept.
 - An import of many events costs two reads an event more on an instance with neither control concept.
+- On an instance with no assistant pubkey, `stateOf` answers `EMPTY` (`ownConcepts` reads no own concept), so an admin's import and export hold nothing there, as ADR 0100 accepted for writes through the path. Such an instance has no own `protected` concept to hold by.
 - **What changes.** The three lifecycle declarations' `access`; `import/nostr.js` and `import/_letters.js`; `export/nostr.js`; `protected.js` gains what both share (the outcome's words, and judging one node without throwing). The external CLI's skill and README say what an agent does with a `protected` outcome.
 - **Protected paths.** Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` changes.
 - **Firmware reinstall required?** No.
@@ -94,6 +95,8 @@ Two things Context 3 and Decision 1 say were wrong, and the build does what the 
 
 1. **The admin's 403 over HTTP.** The central check in `src/middleware/auth.js` refuses an admin on an owner-only route before the operation runs, with 403 and the words "Only the owner can do this.", and no `code`. That is how every owner-only route answers today. `gate`'s 403 `not-allowed` is what the internal command and a job see.
 2. **`/docs`.** The page is built once, when the control panel starts (`bin/control-panel.js`), and is the same for every caller. It lists the three for "the owner only", as it lists every owner-only operation. The list route and the external CLI's list leave them out for an admin.
+3. **Where `gate` runs** (review round 1). Only the HTTP handler calls `gate` (`src/operations/http.js`). `callOperation` checks no access: the internal command calls it as `local` (`src/operations/cli.js`), and a job calls it with the caller its run recorded. So item 1's last sentence and Decision 1's second point are wrong as written: neither the internal command nor a job ever sees `not-allowed`, and `migrate installed-firmware-list` doesn't pass `gate` when it calls `seed-firmware`. It runs with no access check, carrying the caller of its run (`_migrations.js` `applyList`), and that caller is one HTTP's `gate` already let through for `migrate`, the owner or a local one, or the internal command's `local`.
+4. **A migrate an admin queued before this change.** A `migrate` run an admin started before this change deploys, and that runs after, still runs, and calls `seed-firmware` as that admin, since a job checks no access. The build adds nothing to refuse it.
 
 ## Out of scope
 
