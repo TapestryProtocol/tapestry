@@ -378,7 +378,7 @@ function fakeSystem(stateFile) {
           note('concepts-error', { write, error: String(err && err.message).slice(0, 300) });
           throw err;
         }
-        note('concepts', { write, rows: rows.length, query: q.replace(/\s+/g, ' ').trim().slice(0, 400), keys: Array.isArray(params.keys) ? params.keys.slice() : undefined });
+        note('concepts', { write, rows: rows.length, query: q.replace(/\s+/g, ' ').trim().slice(0, 4000), keys: Array.isArray(params.keys) ? params.keys.slice() : undefined });
         return rows;
       }
       const alias = aliasOf(q);

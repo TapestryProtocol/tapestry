@@ -31,6 +31,11 @@
  *   WM13 a superset linked before its batch: counted alreadyReached, one link only
  *   WM14 no word concept: applied, details.word null; migrate already-applied naming lifecycle seed-firmware
  *   WM15 no assistant key: the same
+ *   WM16 every statement takes each node once after a variable-length walk, tests no EXISTS over one, and matches a
+ *        node by its key or its address on TapestryNode (review findings 1 and 2)
+ *   WM17 a superset above word's superset is left out as would-loop, in the plan and in a batch (review finding 4)
+ *   WM18 word's allowed list of wordTypes: the plan counts the elements the run would make misfits of word (finding 11)
+ *   WM19 the report: its words, a concept with no superset, the first twenty, and its progress (review finding 12)
  */
 
 const fs = require('fs');
@@ -93,6 +98,7 @@ function elementsUnder(s, supKey) {
 }
 const r10Of = (s, nodes) => R10().r10Breaks(s, { word: headerAt(s, 'word').props.tapestryKey, jsonSchema: headerAt(s, 'json-schema').props.tapestryKey, nodes });
 const OWED = ['beagle', 'cat', 'bird', 'mouse', 'goal'];
+const LEFT = (o = {}) => ({ firmware: 0, 'no-json-schema': 0, 'no-superset': 0, 'would-loop': 0, ...o });
 
 // ── the entry called directly, in a child ──
 let N = 0;
@@ -237,7 +243,7 @@ test('WM4 [AC11]: plan over SEED: not applied, five links, a backup needed, the 
   assert(p.applied === false && p.changes && p.changes.links === 5 && p.needsBackup === true, `not applied, five links, a backup; got ${show(p)}`);
   assert(p.details && p.details.word === wordSuperset(seed), `details.word is word's superset; got ${show(p.details)}`);
   assert(show(p.details.unreached) === show(['beagle', 'bird', 'cat', 'mouse', 'tapestry owner goal']), `the first twenty by name; got ${show(p.details.unreached)}`);
-  assert(show(p.details.leftOut) === show({ firmware: 11, 'no-json-schema': 0, 'no-superset': 0 }), `left out: firmware's eleven word doesn't reach; got ${show(p.details.leftOut)}`);
+  assert(show(p.details.leftOut) === show(LEFT({ firmware: 11 })), `left out: firmware's eleven word doesn't reach; got ${show(p.details.leftOut)}`);
   assert(writesOf(out.log).length === 0, 'plan writes nothing');
 });
 
@@ -277,7 +283,7 @@ test('WM8 [AC12; W11, W12]: over WORDS: no link to bare, odd, theirs or dog; fir
   const { words, wordKeys } = await seeds();
   const out = direct(words, ['plan', 'apply', 'plan']);
   const r = stepOf(out, 1).report;
-  assert(show(r.leftOut) === show({ firmware: 1, 'no-json-schema': 2, 'no-superset': 0 }), `left out: firmware 1, no-json-schema 2; got ${show(r.leftOut)}`);
+  assert(show(r.leftOut) === show(LEFT({ firmware: 1, 'no-json-schema': 2 })), `left out: firmware 1, no-json-schema 2; got ${show(r.leftOut)}`);
   for (const n of ['bare', 'odd', 'theirs', 'dog']) assert(linkCount(out.concepts, wordKeys.supersets.word, wordKeys.wordSupersets[n]) === 0, `no link to ${n}'s superset`);
   assert(stepOf(out, 2).plan.applied === true, 'plan then answers applied');
   const odd = wordKeys.wordElements.odd;
@@ -379,6 +385,87 @@ test('WM15 [AC15]: with no assistant key, the same: applied, details.word null, 
   const p = stepOf(out, 0).plan;
   assert(p.applied === true && p.details.word === null && /lifecycle seed-firmware/.test(String(p.note)), `applied, word null, a note; got ${show(p)}`);
   assert(writesOf(out.log).length === 0, 'nothing written');
+});
+
+// ── the review's findings ──
+/** Each node pattern of `q` that names a key or an address in its map, with its labels. */
+const keyed = (q) => [...String(q).matchAll(/\((\w*)((?::[\w|`]+)*)\s*\{\s*(tapestryKey|uuid)\s*:/g)].map((m) => ({ text: m[0], labels: m[2] }));
+
+test('WM16 [AC14; review findings 1, 2]: every statement plan and apply send takes each node once after its variable-length walk, tests no EXISTS over one, and finds a node by its key or its address on TapestryNode', async () => {
+  const { seed } = await seeds();
+  const out = direct(seed, ['plan', 'apply']);
+  const qs = out.log.filter((e) => e.what === 'concepts').map((e) => e.query);
+  assert(qs.length >= 5 && qs.some((q) => /\bMERGE\b/.test(q)), `the plan's reads and a batch were logged; got ${qs.length}`);
+  for (const q of qs) {
+    assert(!/EXISTS\s*\{[^}]*\*\d*\.\./.test(q), `no EXISTS over a variable-length path, the shape ADR 0102 measured as unpruned; got ${q}`);
+    if (/\*\d*\.\./.test(q)) assert(/\bDISTINCT\b/.test(q.slice(q.search(/\*\d*\.\./))), `each node taken once after the walk (DISTINCT); got ${q}`);
+    const bad = keyed(q).filter((k) => !/TapestryNode/.test(k.labels));
+    assert(!bad.length, `a node found by its key or address is matched on TapestryNode, where the key's rule and the address index are; got ${show(bad.map((k) => k.text))} in ${q}`);
+  }
+});
+
+test('WM17 [AC11; review finding 4]: cat\'s superset above word\'s superset: left out as would-loop, no link written; and one that comes above it between the plan and its batch is left out the same way', async () => {
+  const { seed, seedKeys } = await seeds();
+  const word = wordSuperset(seed);
+  const cat = supersetOf(seed, seedKeys.cat);
+  const s = copy(seed);
+  s.rels.push({ eid: s.nextEid++, type: PROP, from: eidOf(s, cat), to: eidOf(s, word), props: {} });
+  const out = direct(s, ['plan', 'apply']);
+  const p = stepOf(out, 0).plan;
+  assert(p.changes.links === 4 && !p.details.unreached.includes('cat'), `four links, cat not among them; got ${show(p)}`);
+  assert(show(p.details.leftOut) === show(LEFT({ firmware: 11, 'would-loop': 1 })), `would-loop 1; got ${show(p.details.leftOut)}`);
+  const r = stepOf(out, 1).report;
+  assert(r.linked === 4 && r.leftOut['would-loop'] === 1 && linkCount(out.concepts, word, cat) === 0, `linked 4, no link to cat's superset; got ${show(r)}`);
+  assert(/would close a loop/.test(stepOf(out, 1).words), `the words say why; got ${show(stepOf(out, 1).words)}`);
+  const race = direct(seed, ['plan', 'apply'], { failures: { beforeConceptWrite: { link: [[cat, word]] } } });
+  const rr = stepOf(race, 1).report;
+  assert(race.log.some((e) => e.what === 'concepts-meanwhile') && rr.linked === 4 && rr.leftOut['would-loop'] === 1, `the batch leaves it out: linked 4, would-loop 1; got ${show(rr)}`);
+  assert(linkCount(race.concepts, word, cat) === 0, 'no link to cat\'s superset, so no loop through word\'s');
+});
+
+/** SEED with a JSON schema node for word holding `allowed` as word.wordTypes' items.enum, and elements in cat and bird. */
+function withAllowed(state, keys, allowed) {
+  const s = copy(state);
+  const add = (labels, props) => { const n = { eid: s.nextEid++, labels: [...labels, 'TapestryNode'], props: { pubkey: TA, tapestryKey: crypto.randomUUID(), ...props } }; s.nodes.push(n); return n; };
+  const rel = (a, type, b) => s.rels.push({ eid: s.nextEid++, type, from: a.eid, to: b.eid, props: {} });
+  const tag = (n, json) => rel(n, 'HAS_TAG', { eid: (s.nodes.push({ eid: s.nextEid++, labels: ['NostrEventTag'], props: { uuid: crypto.randomUUID(), type: 'json', value: JSON.stringify(json) } }), s.nextEid - 1) });
+  if (allowed) {
+    const js = add(['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${TA}:word-schema`, name: 'JSON schema for the concept of words' });
+    tag(js, { word: { slug: 'json-schema-for-the-concept-of-words', wordTypes: ['word', 'jsonSchema'] }, jsonSchema: { type: 'object', properties: { word: { type: 'object', properties: { wordTypes: { type: 'array', items: { type: 'string', enum: allowed } } } } } } });
+    rel(js, 'IS_THE_JSON_SCHEMA_FOR', headerAt(s, 'word'));
+  }
+  const el = (concept, name, types) => { const e = add(['NostrEvent', 'ListItem'], { uuid: `39999:${TA}:${name}`, name }); tag(e, { word: { slug: name, name, wordTypes: types } }); rel(nodeOf(s, supersetOf(s, keys[concept])), 'HAS_ELEMENT', e); return e; };
+  el('cat', 'tom', ['word', 'cat']);
+  el('bird', 'tweety', ['word', 'avian']);
+  el('cat', 'listed', ['word']);
+  return s;
+}
+
+test('WM18 [AC11; review finding 11]: word\'s schema with an allowed list of wordTypes: the plan gives the list\'s length and counts the elements the run would make misfits of word, and its note says so; with no list, both null and no note', async () => {
+  const { seed, seedKeys } = await seeds();
+  const listed = direct(withAllowed(seed, seedKeys, ['word', 'beagle']), ['plan']);
+  const p = stepOf(listed, 0).plan;
+  // rover (beagle) and listed (cat) hold only listed values; tom (cat) and tweety (bird, avian) don't.
+  assert(p.details.allowedWordTypes === 2 && p.details.misfitsOfWord === 2, `a list of 2, and 2 elements off it; got ${show(p.details)}`);
+  assert(/allowed list of 2 wordTypes/.test(String(p.note)) && /2 elements/.test(String(p.note)) && /misfit of word/.test(String(p.note)), `the note says so; got ${show(p.note)}`);
+  const plain = stepOf(direct(withAllowed(seed, seedKeys, null), ['plan']), 0).plan;
+  assert(plain.details.allowedWordTypes === null && plain.details.misfitsOfWord === null && plain.note === undefined, `no list: null, null, no note; got ${show(plain)}`);
+});
+
+test('WM19 [AC11; review finding 12]: the report: its words name what was left out; a header with no superset counts as no-superset; twenty names shown and "and more"; progress reported to the end', async () => {
+  const { words, seed } = await seeds();
+  const out = direct(words, ['plan', 'apply']);
+  const said = stepOf(out, 1).words;
+  assert(/Left out, outside word's superset: 1 firmware's own; 2 with no JSON schema for an intension\./.test(said), `the words name what was left out; got ${show(said)}`);
+  const s = copy(seed);
+  s.nodes.push({ eid: s.nextEid++, labels: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], props: { pubkey: TA, tapestryKey: crypto.randomUUID(), uuid: `39998:${TA}:headless`, name: 'headless' } });
+  const p = stepOf(direct(s, ['plan']), 0).plan;
+  assert(show(p.details.leftOut) === show(LEFT({ firmware: 11, 'no-superset': 1 })), `no-superset 1, not no-json-schema; got ${show(p.details.leftOut)}`);
+  const many = direct(withMany(seed, 30).state, ['plan', 'apply']);
+  const r = stepOf(many, 1);
+  assert(r.report.linked === 35 && r.report.first.length === 20 && /, and more\.$/.test(r.words.split('.')[0] + '.'), `twenty shown, and more; got ${show(r.report.first.length)} ${show(r.words)}`);
+  const last = r.progress[r.progress.length - 1];
+  assert(r.progress.length >= 2 && r.progress[0].done === 0 && last.done === 35 && last.of === 35, `progress from 0 to 35 of 35; got ${show(r.progress)}`);
 });
 
 module.exports = { run: () => S.run() };
