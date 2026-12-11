@@ -1,70 +1,106 @@
 /**
  * Firmware API — endpoints for the Firmware Explorer UI.
  *
- * GET  /api/firmware/manifest            — active firmware version + concept list
+ * GET  /api/firmware/manifest            — the installed firmware's version, concepts and relationship types
  * GET  /api/firmware/concept/:slug       — core nodes + raw JSON for a concept
- * GET  /api/firmware/versions            — list available firmware versions
- * GET  /api/firmware/install-status      — check if firmware is installed in Neo4j
+ * GET  /api/firmware/versions            — the firmware versions the instance carries, and what is installed
+ * GET  /api/firmware/install-status      — how much of the installed firmware is in Neo4j
  * POST /api/firmware/install             — install firmware (pass1 + pass2)
+ *
+ * What is installed comes from the graph, through the installed-firmware reader (src/lib/installedFirmware.js); what
+ * the instance carries of the firmware's files comes from ./carried.js alone (story graph-operations-first-slice #96,
+ * ADR graph-operations-first-slice/0096). Each GET loads the reader before it reads it: these are routes, so
+ * callOperation does not load it for them (Decision 3). None of them reads the firmware's files through the files
+ * module.
  */
 
-const fs = require('fs');
-const path = require('path');
-const firmware = require('../normalize/firmware');
 const { runCypher } = require('../../lib/neo4j-driver');
-const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
-const { firmwareInstallRoute } = require('./installRoute');
+const { getConceptCoreNodes, coerceJson } = require('../../lib/conceptCoreNodes');
+const installedFirmware = require('../../lib/installedFirmware');
+const { FIRMWARE_HEADER_LABELS } = require('../../operations/catalog/graph/_concepts');
+const { carried } = require('./carried');
 const { createReadyHandler } = require('./ready');
 
-const FIRMWARE_VERSIONS_DIR = path.resolve(__dirname, '../../../firmware/versions');
-const FIRMWARE_ACTIVE_LINK = path.resolve(__dirname, '../../../firmware/active');
+/** A read in the form the reader's ensure takes: (cypher, params) → rows. */
+const graphRead = (cypher, params) => runCypher(cypher, params);
 
-// The 8 core-node roles + their Neo4j relationships now live in the shared read helper
-// (src/lib/conceptCoreNodes.js) — the single source of that query, per ADR tapestries/0004.
+// The 8 core-node roles + their Neo4j relationships live in the shared read helper (src/lib/conceptCoreNodes.js) —
+// the single source of that query, per ADR tapestries/0004.
 
+/** A node's JSON tag value as an object: an lmdb: reference resolved through the store, as conceptCoreNodes does. */
+function jsonOf(raw) {
+  try {
+    return coerceJson(require('../../lib/tapestry-resolve').resolveValue(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GET /api/firmware/manifest: the installed firmware, from the graph (ADR 0096 Decision 8). The version and date are the
+ * installed-firmware list's; each concept is named from its header's JSON; the relationship types are the reader's.
+ * The graph holds no categories, and the elements, enumerations and sets sections are instructions to an install, so
+ * they answer empty; their keys stay so the page reads them without a guard.
+ */
 async function handleManifest(req, res) {
   try {
-    const manifest = firmware.getManifest();
-    const concepts = manifest.concepts.map(c => ({
-      slug: c.slug,
-      categories: c.categories || [],
-      ...((() => {
-        const data = firmware.getConcept(c.slug);
-        if (data && data.conceptHeader) {
-          return {
-            name: data.conceptHeader.oNames?.singular || c.slug,
-            plural: data.conceptHeader.oNames?.plural || c.slug + 's',
-            pluralSlug: data.conceptHeader.oSlugs?.plural || c.slug + 's',
-            description: data.conceptHeader.description || '',
-          };
-        }
-        return { name: c.slug, plural: c.slug + 's', pluralSlug: c.slug + 's', description: '' };
-      })()),
-    }));
-
-    const allCategories = [...new Set(concepts.flatMap(c => c.categories))].sort();
+    await installedFirmware.ensure(graphRead);
+    const list = installedFirmware.concepts();
+    const installed = installedFirmware.installed();
+    const basis = installedFirmware.basis();
+    const problems = installedFirmware.problems();
+    const types = installedFirmware.relationshipTypes();
+    const HAS_TAG = installedFirmware.relName('HAS_TAG');
+    const addresses = list.map((c) => c.address).filter(Boolean);
+    const rows = addresses.length ? await graphRead(
+      `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids
+       OPTIONAL MATCH (h)-[:${HAS_TAG}]->(t:NostrEventTag {type: 'json'})
+       RETURN h.uuid AS uuid, t.value AS json`,
+      { uuids: addresses },
+    ) : [];
+    const headers = new Map();
+    for (const r of rows) {
+      if (!r || typeof r.uuid !== 'string') continue;
+      const json = r.json == null ? null : jsonOf(r.json);
+      if (!headers.has(r.uuid) || (!headers.get(r.uuid) && json)) headers.set(r.uuid, json);
+    }
+    const concepts = list.map((c) => {
+      const ch = (headers.get(c.address) || {}).conceptHeader;
+      if (ch && typeof ch === 'object') {
+        return {
+          slug: c.slug,
+          categories: [],
+          name: ch.oNames?.singular || c.slug,
+          plural: ch.oNames?.plural || c.slug + 's',
+          pluralSlug: ch.oSlugs?.plural || c.slug + 's',
+          description: ch.description || '',
+        };
+      }
+      return { slug: c.slug, categories: [], name: c.slug, plural: c.slug + 's', pluralSlug: c.slug + 's', description: '' };
+    });
+    const relationshipTypes = Object.entries(types).map(([slug, data]) => {
+      const rt = (data && data.relationshipType) || {};
+      return {
+        slug,
+        name: rt.name || slug,
+        alias: rt.alias || slug,
+        description: data?.word?.description || '',
+      };
+    });
 
     res.json({
       success: true,
-      version: manifest.version,
-      date: manifest.date,
-      description: manifest.description || '',
-      categories: allCategories,
+      version: installed.version || null,
+      date: installed.at || null,
+      description: '',
+      basis,
+      problems,
+      categories: [],
       concepts,
-      relationshipTypes: (manifest.relationshipTypes || []).map(rt => {
-        const filePath = path.join(firmware.firmwareDir(), rt.file);
-        let data = null;
-        try { data = JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch {}
-        return {
-          slug: rt.slug,
-          name: data?.relationshipType?.name || rt.slug,
-          alias: data?.relationshipType?.alias || rt.slug,
-          description: data?.word?.description || '',
-        };
-      }),
-      elements: manifest.elements || {},
-      enumerations: manifest.enumerations || {},
-      sets: manifest.sets || {},
+      relationshipTypes,
+      elements: {},
+      enumerations: {},
+      sets: {},
     });
   } catch (err) {
     res.json({ success: false, error: err.message });
@@ -72,88 +108,72 @@ async function handleManifest(req, res) {
 }
 
 /**
- * GET /api/firmware/versions
- * Lists all available firmware versions from firmware/versions/ directory.
- * Each version includes its manifest summary.
+ * GET /api/firmware/versions: the firmware versions the instance carries, from ./carried.js (none, and no active
+ * folder, when it carries no files), and `installed`, what the installed-firmware list says was installed:
+ * { version, at, source }, or null with no list (ADR 0096 Decision 6).
  */
 async function handleVersions(req, res) {
   try {
-    const versions = [];
-
-    if (fs.existsSync(FIRMWARE_VERSIONS_DIR)) {
-      const dirs = fs.readdirSync(FIRMWARE_VERSIONS_DIR, { withFileTypes: true })
-        .filter(d => d.isDirectory())
-        .map(d => d.name)
-        .sort();
-
-      for (const dir of dirs) {
-        const manifestPath = path.join(FIRMWARE_VERSIONS_DIR, dir, 'manifest.json');
-        if (!fs.existsSync(manifestPath)) continue;
-
-        try {
-          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-          versions.push({
-            dir,
-            version: manifest.version,
-            date: manifest.date,
-            description: manifest.description || '',
-            conceptCount: (manifest.concepts || []).length,
-            relationshipTypeCount: (manifest.relationshipTypes || []).length,
-            elementCategories: Object.keys(manifest.elements || {}),
-          });
-        } catch (e) {
-          versions.push({ dir, error: e.message });
-        }
-      }
-    }
-
-    // Determine which version is active
-    let activeDir = null;
-    try {
-      const target = fs.readlinkSync(FIRMWARE_ACTIVE_LINK);
-      // target is like "versions/v0.0.1" — extract the dir name
-      activeDir = path.basename(target);
-    } catch {}
-
-    res.json({ success: true, versions, activeDir });
+    const { versions, activeDir } = carried();
+    await installedFirmware.ensure(graphRead);
+    const i = installedFirmware.installed();
+    const installed = i.source ? { version: i.version, at: i.at, source: i.source } : null;
+    res.json({ success: true, versions, activeDir, installed });
   } catch (err) {
     res.json({ success: false, error: err.message });
   }
 }
 
 /**
- * GET /api/firmware/install-status
- * Checks if firmware is actually installed in Neo4j by looking for ConceptHeader nodes.
+ * The installed firmware's concepts and how many have a header in the graph labelled NostrEvent (ADR 0096 Decision 2):
+ * GET /api/ready, GET /api/firmware/install-status and lifecycle status's firmware part stand on it. It loads the
+ * reader through `read` (a read over runCypher unless given), and a failed load throws, so no route answers from an
+ * older snapshot. A concept with no address (no assistant key) counts as missing.
+ *   → { installedCount, totalCount, missing, installed (slugs), activeVersion, concepts ([{ slug, address }]),
+ *       installedVersion (the list's, or null), carriedVersion (the carried manifest's, or null), basis }
+ * activeVersion is the carried version when files are carried, else the installed version, else null: the value
+ * tools/firmware-on-boot.sh reads before it installs, which the ready handler compares with its marker after.
  */
-async function readInstallState() {
-  const manifest = firmware.getManifest();
-  const taPubkey = firmware.getTAPubkey();
+async function readInstallState({ read = graphRead } = {}) {
+  await installedFirmware.ensure(read);
+  const concepts = installedFirmware.concepts();
+  const basis = installedFirmware.basis();
+  const installedVersion = installedFirmware.installed().version || null;
+  const carriedVersion = carried().version;
 
   let installedCount = 0;
-  const totalCount = manifest.concepts.length;
   const missing = [];
   const installed = [];
-
-  for (const entry of manifest.concepts) {
-    const expectedUuid = `39998:${taPubkey}:${entry.slug}`;
-    const rows = await runCypher(
+  for (const c of concepts) {
+    const rows = c.address ? await read(
       `MATCH (h:NostrEvent {uuid: $uuid}) RETURN h.uuid AS uuid LIMIT 1`,
-      { uuid: expectedUuid }
-    );
+      { uuid: c.address },
+    ) : [];
     if (rows.length > 0) {
       installedCount++;
-      installed.push(entry.slug);
+      installed.push(c.slug);
     } else {
-      missing.push(entry.slug);
+      missing.push(c.slug);
     }
   }
 
-  return { installedCount, totalCount, missing, installed, activeVersion: manifest.version };
+  return {
+    installedCount,
+    totalCount: concepts.length,
+    missing,
+    installed,
+    activeVersion: carriedVersion || installedVersion || null,
+    concepts,
+    installedVersion,
+    carriedVersion,
+    basis,
+  };
 }
 
+/** GET /api/firmware/install-status: readInstallState's counts, as before, and what was installed and is carried. */
 async function handleInstallStatus(req, res) {
   try {
-    const { installedCount, totalCount, missing, installed, activeVersion } = await readInstallState();
+    const { installedCount, totalCount, missing, installed, activeVersion, installedVersion, carriedVersion, basis } = await readInstallState();
 
     res.json({
       success: true,
@@ -164,51 +184,35 @@ async function handleInstallStatus(req, res) {
       missing,
       installedSlugs: installed,
       activeVersion,
+      installedVersion,
+      carriedVersion,
+      basis,
     });
   } catch (err) {
     res.json({ success: false, error: err.message });
   }
 }
 
+/**
+ * GET /api/firmware/concept/:slug: the concept's header is the node at the address the reader gives it, and its names
+ * come from that header's JSON in the graph (ADR 0096 Decision 9).
+ */
 async function handleConcept(req, res) {
   try {
     const slug = req.params.slug;
     if (!slug) return res.status(400).json({ success: false, error: 'Missing slug' });
 
-    const manifest = firmware.getManifest();
-    const entry = manifest.concepts.find(c => c.slug === slug);
-    if (!entry) return res.json({ success: false, error: `"${slug}" is not a firmware concept` });
-
-    const conceptData = firmware.getConcept(slug);
-    const ch = conceptData?.conceptHeader || {};
-
-    const conceptName = (ch.oNames?.singular || slug).toLowerCase();
-    const headers = await runCypher(
-      `MATCH (h:ListHeader)-[:HAS_TAG]->(t:NostrEventTag {type: 'names'})
-       WHERE toLower(t.value) = $name
-       RETURN h.uuid AS uuid, h.name AS name
-       LIMIT 1`,
-      { name: conceptName }
-    );
-
-    if (headers.length === 0) {
-      return res.json({
-        success: true,
-        slug,
-        name: ch.oNames?.singular || slug,
-        description: ch.description || '',
-        installed: false,
-        nodes: {},
-      });
-    }
-
-    const headerUuid = headers[0].uuid;
+    await installedFirmware.ensure(graphRead);
+    const address = installedFirmware.conceptAddress(slug);
+    if (!address) return res.json({ success: false, error: `"${slug}" is not a firmware concept` });
 
     // Core nodes + JSON via the shared Neo4j+LMDB read helper (ADR tapestries/0004).
-    // The header lookup above stays firmware-specific (slug → manifest → name → uuid);
-    // the core-node traversal + LMDB-resolved JSON is now one shared implementation.
-    const { nodes } = await getConceptCoreNodes(headerUuid);
+    const { found, nodes } = await getConceptCoreNodes(address);
+    if (!found) {
+      return res.json({ success: true, slug, name: slug, description: '', installed: false, nodes: {} });
+    }
 
+    const ch = (nodes.header && nodes.header.json && nodes.header.json.conceptHeader) || {};
     res.json({
       success: true,
       slug,
@@ -225,6 +229,9 @@ async function handleConcept(req, res) {
 }
 
 function registerFirmwareApiRoutes(app) {
+  // Required here, not when this file loads: the install reads the firmware's files when it loads, and readInstallState,
+  // which lifecycle status requires from this file, must load where no files are carried (ADR 0096 Decision 7).
+  const { firmwareInstallRoute } = require('./installRoute');
   app.get('/api/firmware/manifest', handleManifest);
   app.get('/api/firmware/versions', handleVersions);
   app.get('/api/firmware/install-status', handleInstallStatus);

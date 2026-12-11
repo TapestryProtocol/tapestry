@@ -1,0 +1,1365 @@
+{
+  "manifest": {
+    "success": true,
+    "version": "1.0.0",
+    "date": "<at>",
+    "description": "",
+    "basis": "list",
+    "problems": [],
+    "categories": [],
+    "concepts": [
+      {
+        "slug": "class-thread",
+        "categories": [],
+        "name": "class thread",
+        "plural": "class threads",
+        "pluralSlug": "class-threads",
+        "description": "A class thread is Tapestry's core structural pattern for a fully-normalized concept in the Neo4j graph. It is a directed path: ConceptHeader –[IS_THE_CONCEPT_FOR]→ Superset –[IS_A_SUPERSET_OF]→ (0 or more Supersets/Sets) –[HAS_ELEMENT]→ Elements. The thread has three phases: initiation (ConceptHeader → Superset), propagation (Superset → sub-Supersets or Sets, 0+ hops), and termination (Superset/Set → Element). Every concept must have at least one complete class thread to be considered fully normalized."
+      },
+      {
+        "slug": "concept-graph",
+        "categories": [],
+        "name": "concept graph",
+        "plural": "concept graphs",
+        "pluralSlug": "concept-graphs",
+        "description": "A graph recording the class thread structure of a concept."
+      },
+      {
+        "slug": "concept-header",
+        "categories": [],
+        "name": "concept header",
+        "plural": "concept headers",
+        "pluralSlug": "concept-headers",
+        "description": "The origin node of a concept's class threads."
+      },
+      {
+        "slug": "core-nodes-graph",
+        "categories": [],
+        "name": "core nodes graph",
+        "plural": "core nodes graphs",
+        "pluralSlug": "core-nodes-graphs",
+        "description": "A graph recording the core nodes and their wiring."
+      },
+      {
+        "slug": "dog",
+        "categories": [],
+        "name": "dog",
+        "plural": "dogs",
+        "pluralSlug": "dogs",
+        "description": "Dog is a concept."
+      },
+      {
+        "slug": "dog-breed",
+        "categories": [],
+        "name": "dog breed",
+        "plural": "dog breeds",
+        "pluralSlug": "dog-breeds",
+        "description": "Dog Breed is a concept."
+      },
+      {
+        "slug": "graperank",
+        "categories": [],
+        "name": "graperank",
+        "plural": "graperanks",
+        "pluralSlug": "graperanks",
+        "description": "GrapeRank is a contextual Web of Trust scoring algorithm for Nostr created by Dave Strayhorn (wds4). Described as 'PageRank for people', it computes personalized trust scores by processing social graph data from nostr follow events (kind 3) and mute lists (kind 10000). Outputs per-user metrics including a GrapeRank score, a PageRank score, and degrees-of-separation, which can be exported as kind 30382 events (NIP-85). Used in Tapestry to determine which concept definitions and curations achieve community 'loose consensus'."
+      },
+      {
+        "slug": "graph",
+        "categories": [],
+        "name": "graph",
+        "plural": "graphs",
+        "pluralSlug": "graphs",
+        "description": "A graph instance associated with a concept."
+      },
+      {
+        "slug": "graph-rule",
+        "categories": [],
+        "name": "graph rule",
+        "plural": "graph rules",
+        "pluralSlug": "graph-rules",
+        "description": "A graph rule is one sentence that a graph or an event meets or breaks. The test: a program can check it and answer pass or fail. A rule either refuses a write or only reports. Each rule's wording is written once, in the rulebook, docs/GRAPH_RULES.md in TapestryProtocol/tapestry. Each element of this concept is made from its entry there and from the rule's code, never kept by hand, so a rule is changed in the rulebook, not here."
+      },
+      {
+        "slug": "graph-type",
+        "categories": [],
+        "name": "graph type",
+        "plural": "graph types",
+        "pluralSlug": "graph-types",
+        "description": "The types of graphs associated with each concept."
+      },
+      {
+        "slug": "image",
+        "categories": [],
+        "name": "image",
+        "plural": "images",
+        "pluralSlug": "images",
+        "description": "A node whose content is a binary image file."
+      },
+      {
+        "slug": "image-type",
+        "categories": [],
+        "name": "image type",
+        "plural": "image types",
+        "pluralSlug": "image-types",
+        "description": "The types of image formats."
+      },
+      {
+        "slug": "image-validation-script",
+        "categories": [],
+        "name": "image validation script",
+        "plural": "image validation scripts",
+        "pluralSlug": "image-validation-scripts",
+        "description": "A script that validates image file integrity."
+      },
+      {
+        "slug": "json-data-type",
+        "categories": [],
+        "name": "json data type",
+        "plural": "json data types",
+        "pluralSlug": "json-data-types",
+        "description": "The primitive data types of JSON Schema."
+      },
+      {
+        "slug": "json-schema",
+        "categories": [],
+        "name": "json schema",
+        "plural": "json schemas",
+        "pluralSlug": "json-schemas",
+        "description": "A JSON Schema that validates word-based concept elements."
+      },
+      {
+        "slug": "list",
+        "categories": [],
+        "name": "list",
+        "plural": "lists",
+        "pluralSlug": "lists",
+        "description": "A list header with associated list items."
+      },
+      {
+        "slug": "neo4j-property",
+        "categories": [],
+        "name": "neo4j property",
+        "plural": "neo4j properties",
+        "pluralSlug": "neo4j-properties",
+        "description": "A property that Neo4j nodes carry, so that Cypher can find nodes by it. It has two sets. Neo4j properties that are also fields holds fields of concepts, marked with graph mark-field: each element of the field's concept carries the field's value from its JSON on its node, as the property <concept key>_<field>, such as dog_breed. Neo4j-only properties holds properties a node carries that are no field of its concept, such as search strings or an event's kind, each with the source its value comes from. These values are optional data and cost space on every node, so a property goes in only when a read needs it. A fully reduced graph keeps the memberships, which are edges, and drops the values on the nodes, which can be made again: a field's from the element's JSON, a Neo4j-only property's from its source."
+      },
+      {
+        "slug": "node-type",
+        "categories": [],
+        "name": "node type",
+        "plural": "node types",
+        "pluralSlug": "node-types",
+        "description": "The types of nodes in the tapestry concept graph."
+      },
+      {
+        "slug": "nostr-event",
+        "categories": [],
+        "name": "nostr event",
+        "plural": "nostr events",
+        "pluralSlug": "nostr-events",
+        "description": "A Nostr event is the fundamental data unit of the Nostr protocol — a cryptographically signed JSON object with fields: id (SHA256 of serialized content), pubkey (author's public key), created_at (Unix timestamp), kind (integer classifying the event type), tags (array of metadata arrays), content (arbitrary string payload), and sig (Schnorr signature). Defined in NIP-01."
+      },
+      {
+        "slug": "nostr-event-tag",
+        "categories": [],
+        "name": "nostr event tagging",
+        "plural": "nostr event taggings",
+        "pluralSlug": "nostr-event-taggings",
+        "description": "A nostr-event-tag is an event that applies a specific Tag to a specific event (referenced by the e or a tag). The descriptor (which Tag) is referenced indirectly via a z-tag pointing at the Tag's per-tag tagging header, leaving e/a free for the target. Optional polarity is expressed as an event-tag (1 = applied, -1 = disputed; absent = applied). Publishing is permissionless; whether a tagging counts is computed per point-of-view at read time."
+      },
+      {
+        "slug": "nostr-kind",
+        "categories": [],
+        "name": "nostr kind",
+        "plural": "nostr kinds",
+        "pluralSlug": "nostr-kinds",
+        "description": "A Nostr kind is an integer field on a Nostr event (0–65535) that classifies the event's purpose and replaceability. Key kinds: 0 (user metadata/profile), 1 (short text note), 3 (follow/contact list), 7 (reaction), 10000 (mute list). Replaceable events (10000–19999, 20000–29999) may be overwritten by a newer event from the same pubkey. Parameterized-replaceable events (30000–39999) are addressed by kind:pubkey:d-tag and include DList events (39998/39999) used by Tapestry."
+      },
+      {
+        "slug": "nostr-relay",
+        "categories": [],
+        "name": "nostr relay",
+        "plural": "nostr relays",
+        "pluralSlug": "nostr-relays",
+        "description": "A Nostr relay is a server that relays Nostr messages to and from the Nostr network."
+      },
+      {
+        "slug": "nostr-user",
+        "categories": [],
+        "name": "nostr user",
+        "plural": "nostr users",
+        "pluralSlug": "nostr-users",
+        "description": "A Nostr user is an account, identified by a public key, that uses the Nostr protocol."
+      },
+      {
+        "slug": "nostr-user-tag",
+        "categories": [],
+        "name": "nostr user tag",
+        "plural": "nostr user tags",
+        "pluralSlug": "nostr-user-tags",
+        "description": "A nostr-user-tag is an assertion that a specific nostr user (pubkey) belongs to a tag category. Each element links a target pubkey to a tag event ID (kind 39999 in the tag concept), with optional polarity expressed as an event-tag (1 = applied, -1 = disputed; absent = applied). Authors publish these assertions to express their opinion about which categories a profile fits or doesn't fit; aggregated across a web of trust, these assertions build reputation and power trust-weighted profile categorization."
+      },
+      {
+        "slug": "primary-property",
+        "categories": [],
+        "name": "primary property",
+        "plural": "primary properties",
+        "pluralSlug": "primary-properties",
+        "description": "The root container property for a concept."
+      },
+      {
+        "slug": "properties-set",
+        "categories": [],
+        "name": "properties set",
+        "plural": "properties sets",
+        "pluralSlug": "properties-sets",
+        "description": "The set of all properties for a concept."
+      },
+      {
+        "slug": "property",
+        "categories": [],
+        "name": "property",
+        "plural": "properties",
+        "pluralSlug": "properties",
+        "description": "A field or attribute of a concept's elements."
+      },
+      {
+        "slug": "property-tree-graph",
+        "categories": [],
+        "name": "property tree graph",
+        "plural": "property tree graphs",
+        "pluralSlug": "property-tree-graphs",
+        "description": "A graph recording the property tree structure of a concept."
+      },
+      {
+        "slug": "relationship",
+        "categories": [],
+        "name": "relationship",
+        "plural": "relationships",
+        "pluralSlug": "relationships",
+        "description": "An explicit directed relationship between two nodes."
+      },
+      {
+        "slug": "relationship-type",
+        "categories": [],
+        "name": "relationship type",
+        "plural": "relationship types",
+        "pluralSlug": "relationship-types",
+        "description": "The types of directed relationships that can exist between nodes."
+      },
+      {
+        "slug": "set",
+        "categories": [],
+        "name": "set",
+        "plural": "sets",
+        "pluralSlug": "sets",
+        "description": "A subset of elements within a concept."
+      },
+      {
+        "slug": "superset",
+        "categories": [],
+        "name": "superset",
+        "plural": "supersets",
+        "pluralSlug": "supersets",
+        "description": "The universal set for a concept — the superset of all X."
+      },
+      {
+        "slug": "tag",
+        "categories": [],
+        "name": "tag",
+        "plural": "tags",
+        "pluralSlug": "tags",
+        "description": "A tag is a first-class concept representing a category assertion. Tags categorize things — initially nostr relays, but eventually also profiles, notes, and other concepts. A tag is a 0–5 star rating without the stars field: an assertion that something belongs to a category."
+      },
+      {
+        "slug": "tag-pinning",
+        "categories": [],
+        "name": "tag pinning",
+        "plural": "tag pinnings",
+        "pluralSlug": "tag-pinnings",
+        "description": "A tag-pinning is an assertion by a nostr user that they personally pin a specific tag — i.e., they opt that tag into their personal curated set, to be used as the basis for downstream features such as periodic Trusted List publication (Story 12) and 'most pinned' aggregation (Story 13). Each element links the pinning user (event author) to a tag event id and carries a curation-method describing how the user wants the eventual Trusted List computed. Pinning is permissionless: any user may pin any tag; unpinning is performed by publishing a NIP-09 kind-5 deletion targeting the pin event."
+      },
+      {
+        "slug": "tagging-with-specific-tag",
+        "categories": [],
+        "name": "tagging with specific tag",
+        "plural": "taggings with specific tags",
+        "pluralSlug": "taggings-with-specific-tags",
+        "description": "A tagging-with-specific-tag is the type whose members are per-tag tagging headers — one per Tag, declaring how events are tagged as that Tag. Each member points at the Tag it is for via an a-tag (preferred) or an e-tag. The member has no target, so the a/e slot is free for the Tag reference (unlike a tagging assertion, where a/e holds the target and the Tag is reached indirectly via a z-tag)."
+      },
+      {
+        "slug": "tapestry",
+        "categories": [],
+        "name": "tapestry",
+        "plural": "tapestries",
+        "pluralSlug": "tapestries",
+        "description": "A graph of concept graphs that validates against normalization rules."
+      },
+      {
+        "slug": "validation-tool",
+        "categories": [],
+        "name": "validation tool",
+        "plural": "validation tools",
+        "pluralSlug": "validation-tools",
+        "description": "A node that defines how to validate elements of a concept."
+      },
+      {
+        "slug": "validation-tool-type",
+        "categories": [],
+        "name": "validation tool type",
+        "plural": "validation tool types",
+        "pluralSlug": "validation-tool-types",
+        "description": "The types of validation tools."
+      },
+      {
+        "slug": "web-of-trust",
+        "categories": [],
+        "name": "web of trust",
+        "plural": "webs of trust",
+        "pluralSlug": "webs-of-trust",
+        "description": "A Web of Trust (WoT) is a decentralized reputation system where trust propagates through human relationships rather than central authorities. In Nostr, WoT is derived from follow lists (kind 3) and mute lists (kind 10000): users you follow are implicitly trusted, and their follows extend trust transitively. WoT enables user-controlled content moderation, spam filtering, and curation — each user sees a personalized view of the network weighted by the people they trust. In Tapestry, WoT (via GrapeRank) determines which concept definitions achieve 'loose consensus' across the community."
+      },
+      {
+        "slug": "word",
+        "categories": [],
+        "name": "word",
+        "plural": "words",
+        "pluralSlug": "words",
+        "description": "A node whose content is structured JSON data."
+      },
+      {
+        "slug": "word-wrapper",
+        "categories": [],
+        "name": "word wrapper",
+        "plural": "word wrappers",
+        "pluralSlug": "word-wrappers",
+        "description": "The word-wrapper is Tapestry's canonical JSON format for the 'json' tag of any core node or firmware concept event. It has two sections: (1) a universal 'word' key with slug, name, title, wordTypes array, and coreMemberOf array; (2) one or more type-specific keys (conceptHeader, superset, set, property, primaryProperty, graph, conceptGraph, coreNodesGraph, propertyTreeGraph) containing the node's structured data. The format allows a single event to simultaneously represent multiple node types by having multiple type-specific sections. Element data outside firmware uses the concept's camelCase key (e.g., 'dog') as its namespace."
+      }
+    ],
+    "relationshipTypes": [
+      {
+        "slug": "CLASS_THREAD_INITIATION",
+        "name": "class thread initiation",
+        "alias": "IS_THE_CONCEPT_FOR",
+        "description": "The relationship that initiates a class thread. Connects a Concept Header to its Superset."
+      },
+      {
+        "slug": "CLASS_THREAD_PROPAGATION",
+        "name": "class thread propagation",
+        "alias": "IS_A_SUPERSET_OF",
+        "description": "The relationship that propagates a class thread. Connects a Superset or Set to a child Set."
+      },
+      {
+        "slug": "CLASS_THREAD_TERMINATION",
+        "name": "class thread termination",
+        "alias": "HAS_ELEMENT",
+        "description": "The relationship that terminates a class thread. Connects a Superset or Set to an Element."
+      },
+      {
+        "slug": "CORE_NODE_JSON_SCHEMA",
+        "name": "core node wiring: JSON Schema",
+        "alias": "IS_THE_JSON_SCHEMA_FOR",
+        "description": "Wires a JSON Schema node to its Concept Header."
+      },
+      {
+        "slug": "CORE_NODE_PRIMARY_PROPERTY",
+        "name": "core node wiring: Primary Property",
+        "alias": "IS_THE_PRIMARY_PROPERTY_FOR",
+        "description": "Wires a Primary Property node to its Concept Header."
+      },
+      {
+        "slug": "CORE_NODE_PROPERTIES",
+        "name": "core node wiring: Properties",
+        "alias": "IS_THE_PROPERTIES_SET_FOR",
+        "description": "Wires a Properties set node to its Concept Header."
+      },
+      {
+        "slug": "CORE_NODE_PROPERTY_TREE_GRAPH",
+        "name": "core node wiring: Property Tree Graph",
+        "alias": "IS_THE_PROPERTY_TREE_GRAPH_FOR",
+        "description": "Wires a Property Tree Graph node to its Concept Header."
+      },
+      {
+        "slug": "CORE_NODE_CORE_GRAPH",
+        "name": "core node wiring: Core Nodes Graph",
+        "alias": "IS_THE_CORE_GRAPH_FOR",
+        "description": "Wires a Core Nodes Graph node to its Concept Header."
+      },
+      {
+        "slug": "CORE_NODE_CONCEPT_GRAPH",
+        "name": "core node wiring: Concept Graph",
+        "alias": "IS_THE_CONCEPT_GRAPH_FOR",
+        "description": "Wires a Concept Graph node to its Concept Header."
+      },
+      {
+        "slug": "PROPERTY_MEMBERSHIP",
+        "name": "property membership",
+        "alias": "IS_A_PROPERTY_OF",
+        "description": "Connects a Property to a JSON Schema or parent Property in the property tree."
+      },
+      {
+        "slug": "PROPERTY_ENUMERATION",
+        "name": "property enumeration",
+        "alias": "ENUMERATES",
+        "description": "Indicates that a concept's elements enumerate the values of a property."
+      },
+      {
+        "slug": "AUTHORS",
+        "name": "authors",
+        "alias": "AUTHORS",
+        "description": "Connects a NostrUser node to a NostrEvent node."
+      },
+      {
+        "slug": "HAS_TAG",
+        "name": "has tag",
+        "alias": "HAS_TAG",
+        "description": "Connects a NostrEvent node to a NostrEventTag node."
+      },
+      {
+        "slug": "REFERENCES",
+        "name": "references",
+        "alias": "REFERENCES",
+        "description": "Connects a NostrEventTag event to either a NostrEvent node in the case of e-tags or a NostrUser node in the case of p-tags."
+      }
+    ],
+    "elements": {},
+    "enumerations": {},
+    "sets": {}
+  },
+  "versions": {
+    "success": true,
+    "versions": [],
+    "activeDir": null,
+    "installed": {
+      "version": "1.0.0",
+      "at": "<at>",
+      "source": "seed-firmware"
+    }
+  },
+  "installStatus": {
+    "success": true,
+    "installed": true,
+    "partial": false,
+    "installedCount": 41,
+    "totalCount": 41,
+    "missing": [],
+    "installedSlugs": [
+      "class-thread",
+      "concept-graph",
+      "concept-header",
+      "core-nodes-graph",
+      "dog",
+      "dog-breed",
+      "graperank",
+      "graph",
+      "graph-rule",
+      "graph-type",
+      "image",
+      "image-type",
+      "image-validation-script",
+      "json-data-type",
+      "json-schema",
+      "list",
+      "neo4j-property",
+      "node-type",
+      "nostr-event",
+      "nostr-event-tag",
+      "nostr-kind",
+      "nostr-relay",
+      "nostr-user",
+      "nostr-user-tag",
+      "primary-property",
+      "properties-set",
+      "property",
+      "property-tree-graph",
+      "relationship",
+      "relationship-type",
+      "set",
+      "superset",
+      "tag",
+      "tag-pinning",
+      "tagging-with-specific-tag",
+      "tapestry",
+      "validation-tool",
+      "validation-tool-type",
+      "web-of-trust",
+      "word",
+      "word-wrapper"
+    ],
+    "activeVersion": "1.0.0",
+    "installedVersion": "1.0.0",
+    "carriedVersion": null,
+    "basis": "list"
+  },
+  "concept": {
+    "word": {
+      "success": true,
+      "slug": "word",
+      "name": "word",
+      "title": "Word",
+      "plural": "words",
+      "description": "A node whose content is structured JSON data.",
+      "installed": true,
+      "nodes": {
+        "header": {
+          "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word",
+          "name": "word",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-words",
+              "name": "concept header for the concept of words",
+              "title": "Concept Header for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "nodeType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A node whose content is structured JSON data.",
+              "oNames": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oSlugs": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oKeys": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oTitles": {
+                "singular": "Word",
+                "plural": "Words"
+              },
+              "oLabels": {
+                "singular": "Word",
+                "plural": "Words"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          }
+        },
+        "superset": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-superset",
+          "name": "superset for the concept of words",
+          "json": {
+            "word": {
+              "slug": "superset-for-the-concept-of-words",
+              "name": "superset for the concept of words",
+              "title": "Superset for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "set",
+                "superset"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "set": {
+              "slug": "words",
+              "name": "words",
+              "title": "Words",
+              "description": "This is a set of words."
+            },
+            "superset": {
+              "slug": "words",
+              "name": "words",
+              "title": "Words",
+              "description": "This is the superset of all known words."
+            }
+          }
+        },
+        "schema": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-schema",
+          "name": "JSON schema for the concept of words",
+          "json": {
+            "word": {
+              "slug": "json-schema-for-the-concept-of-words",
+              "name": "JSON schema for the concept of words",
+              "title": "JSON Schema for the Concept of Words",
+              "description": "the json schema for the concept of words",
+              "wordTypes": [
+                "word",
+                "validationTool",
+                "jsonSchema"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "jsonSchema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "name": "word",
+              "title": "Word",
+              "required": [
+                "word",
+                "graphContext"
+              ],
+              "properties": {
+                "word": {
+                  "type": "object",
+                  "name": "word",
+                  "title": "Word",
+                  "slug": "word",
+                  "description": "Universal metadata present on every word node.",
+                  "required": [
+                    "slug",
+                    "wordTypes"
+                  ],
+                  "properties": {
+                    "slug": {
+                      "type": "string",
+                      "name": "slug",
+                      "title": "Slug",
+                      "slug": "slug",
+                      "description": "Unique kebab-case identifier within the concept graph."
+                    },
+                    "name": {
+                      "type": "string",
+                      "name": "name",
+                      "title": "Name",
+                      "slug": "name",
+                      "description": "Lowercase human-readable name."
+                    },
+                    "title": {
+                      "type": "string",
+                      "name": "title",
+                      "title": "Title",
+                      "slug": "title",
+                      "description": "Title Case display name."
+                    },
+                    "description": {
+                      "type": "string",
+                      "name": "description",
+                      "title": "Description",
+                      "slug": "description",
+                      "description": "Human-readable description of this word."
+                    },
+                    "wordTypes": {
+                      "type": "array",
+                      "name": "word types",
+                      "title": "Word Types",
+                      "slug": "word-types",
+                      "description": "Ordered list of word types from coarse to fine. Always starts with 'word'.",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "concept-header-a",
+                          "concept-header-b"
+                        ]
+                      },
+                      "minItems": 1
+                    },
+                    "coreMemberOf": {
+                      "type": "array",
+                      "name": "core member of",
+                      "title": "Core Member Of",
+                      "slug": "core-member-of",
+                      "description": "Back-pointer(s) to the Concept Header this node is a core node of. Present on core nodes; absent on regular elements.",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "slug"
+                        ],
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "uuid": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "x-tapestry": {
+                    "unique": [
+                      "slug"
+                    ]
+                  }
+                },
+                "graphContext": {
+                  "type": "object",
+                  "name": "graph context",
+                  "title": "Graph Context",
+                  "slug": "graph-context",
+                  "description": "Local, dynamic metadata describing this node's position within the local concept graph. Stripped before sharing via nostr events.",
+                  "required": [
+                    "identifiers",
+                    "derivedAt"
+                  ],
+                  "properties": {
+                    "identifiers": {
+                      "type": "object",
+                      "name": "identifiers",
+                      "title": "Identifiers",
+                      "slug": "identifiers",
+                      "description": "This node's own identifiers in various systems.",
+                      "required": [
+                        "tapestryKey"
+                      ],
+                      "properties": {
+                        "tapestryKey": {
+                          "type": "string",
+                          "name": "tapestry key",
+                          "title": "Tapestry Key",
+                          "slug": "tapestry-key",
+                          "description": "The node's permanent tapestryKey (LMDB key). Never changes."
+                        },
+                        "uuid": {
+                          "type": "string",
+                          "name": "uuid",
+                          "title": "UUID",
+                          "slug": "uuid",
+                          "description": "The node's uuid (aTag for kind 39998, event.id for kind 9998). May change if an unwrapped node is published."
+                        }
+                      }
+                    },
+                    "elementOf": {
+                      "type": "object",
+                      "name": "element of",
+                      "title": "Element Of",
+                      "slug": "element-of",
+                      "description": "Concepts this node is an element of.",
+                      "properties": {
+                        "direct": {
+                          "type": "array",
+                          "description": "Sets that contain this node via direct HAS_ELEMENT.",
+                          "items": {
+                            "$ref": "#/$defs/nodeRef"
+                          },
+                          "default": []
+                        },
+                        "indirect": {
+                          "type": "array",
+                          "description": "Sets that contain this node via transitive IS_A_SUPERSET_OF chain.",
+                          "items": {
+                            "$ref": "#/$defs/nodeRef"
+                          },
+                          "default": []
+                        }
+                      }
+                    },
+                    "parentJsonSchemas": {
+                      "type": "array",
+                      "name": "parent JSON schemas",
+                      "title": "Parent JSON Schemas",
+                      "slug": "parent-json-schemas",
+                      "description": "JSON Schemas this node should validate against, with cached validation results.",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "tapestryKey",
+                          "conceptName"
+                        ],
+                        "properties": {
+                          "tapestryKey": {
+                            "type": "string",
+                            "description": "tapestryKey of the JSON Schema node."
+                          },
+                          "uuid": {
+                            "type": "string",
+                            "description": "uuid of the JSON Schema node."
+                          },
+                          "conceptName": {
+                            "type": "string",
+                            "description": "Name of the concept this schema belongs to."
+                          },
+                          "conceptTapestryKey": {
+                            "type": "string",
+                            "description": "tapestryKey of the concept header."
+                          },
+                          "lastValidated": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Unix timestamp of last validation, or null if never validated."
+                          },
+                          "valid": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ],
+                            "description": "Whether the node's data passed validation, or null if not yet validated."
+                          },
+                          "errors": {
+                            "type": "array",
+                            "description": "Validation error messages. Empty if valid.",
+                            "items": {
+                              "type": "string"
+                            },
+                            "default": []
+                          }
+                        }
+                      },
+                      "default": []
+                    },
+                    "derivedAt": {
+                      "type": "number",
+                      "name": "derived at",
+                      "title": "Derived At",
+                      "slug": "derived-at",
+                      "description": "Unix timestamp of the last derivation."
+                    }
+                  }
+                }
+              },
+              "$defs": {
+                "nodeRef": {
+                  "type": "object",
+                  "description": "Lightweight reference to another node in the graph.",
+                  "required": [
+                    "tapestryKey"
+                  ],
+                  "properties": {
+                    "tapestryKey": {
+                      "type": "string",
+                      "description": "The referenced node's tapestryKey."
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Human-readable name (denormalized for display)."
+                    },
+                    "slug": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Slug (denormalized for display)."
+                    }
+                  }
+                },
+                "nodeRefList": {
+                  "type": "object",
+                  "description": "A direct/indirect split of node references.",
+                  "properties": {
+                    "direct": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/nodeRef"
+                      },
+                      "default": []
+                    },
+                    "indirect": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/nodeRef"
+                      },
+                      "default": []
+                    }
+                  }
+                }
+              },
+              "allOf": [
+                {
+                  "$comment": "Conditional: if wordTypes contains 'set', graphContext must include set-specific fields (elements, childSets, parentSets).",
+                  "if": {
+                    "properties": {
+                      "word": {
+                        "properties": {
+                          "wordTypes": {
+                            "contains": {
+                              "const": "set"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "graphContext": {
+                        "required": [
+                          "elements",
+                          "childSets",
+                          "parentSets"
+                        ],
+                        "properties": {
+                          "elements": {
+                            "type": "object",
+                            "name": "elements",
+                            "title": "Elements",
+                            "slug": "elements",
+                            "description": "Elements of this set, split by direct HAS_ELEMENT vs indirect (via IS_A_SUPERSET_OF chain).",
+                            "properties": {
+                              "direct": {
+                                "type": "array",
+                                "description": "Elements connected by direct HAS_ELEMENT.",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              },
+                              "indirect": {
+                                "type": "array",
+                                "description": "Elements reachable via child sets (indirect through IS_A_SUPERSET_OF chain).",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              }
+                            }
+                          },
+                          "childSets": {
+                            "type": "object",
+                            "name": "child sets",
+                            "title": "Child Sets",
+                            "slug": "child-sets",
+                            "description": "Sets that are subsets of this set (forward IS_A_SUPERSET_OF).",
+                            "properties": {
+                              "direct": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              },
+                              "indirect": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              }
+                            }
+                          },
+                          "parentSets": {
+                            "type": "object",
+                            "name": "parent sets",
+                            "title": "Parent Sets",
+                            "slug": "parent-sets",
+                            "description": "Sets that this set is a subset of (reverse IS_A_SUPERSET_OF).",
+                            "properties": {
+                              "direct": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              },
+                              "indirect": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/$defs/nodeRef"
+                                },
+                                "default": []
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "primaryProperty": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-primary-property",
+          "name": "primary property for the concept of words",
+          "json": {
+            "word": {
+              "slug": "primary-property-for-the-concept-of-words",
+              "name": "primary property for the concept of words",
+              "description": "the primary property for the concept of words",
+              "wordTypes": [
+                "word",
+                "property",
+                "primaryProperty"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "property": {
+              "key": "word",
+              "title": "Word",
+              "type": "object",
+              "required": [
+                "name",
+                "slug",
+                "description"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            },
+            "primaryProperty": {
+              "description": "the primary property for the concept of words"
+            }
+          }
+        },
+        "properties": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-properties",
+          "name": "the set of properties for the concept of words",
+          "json": {
+            "word": {
+              "slug": "the-set-of-properties-for-the-concept-of-words",
+              "name": "the set of properties for the concept of words",
+              "title": "The Set of Properties for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "set",
+                "propertiesSet"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "set": {
+              "slug": "properties-for-the-concept-of-words",
+              "name": "properties for the concept of words"
+            },
+            "propertiesSet": {
+              "description": "the set of all properties for the concept of words"
+            }
+          }
+        },
+        "ptGraph": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-property-tree-graph",
+          "name": "property tree graph for the concept of words",
+          "json": {
+            "word": {
+              "slug": "property-tree-graph-for-the-concept-of-words",
+              "name": "property tree graph for the concept of words",
+              "title": "Property Tree Graph for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "graph",
+                "propertyTreeGraph"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "graph": {
+              "nodes": [
+                {
+                  "slug": "json-schema-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-schema"
+                },
+                {
+                  "slug": "primary-property-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-primary-property"
+                },
+                {
+                  "slug": "the-set-of-properties-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-properties"
+                }
+              ],
+              "relationshipTypes": [
+                {
+                  "slug": "IS_A_PROPERTY_OF"
+                }
+              ],
+              "relationships": [
+                {
+                  "nodeFrom": {
+                    "slug": "primary-property-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_A_PROPERTY_OF"
+                  },
+                  "nodeTo": {
+                    "slug": "json-schema-for-the-concept-of-words"
+                  }
+                }
+              ],
+              "imports": []
+            },
+            "propertyTreeGraph": {
+              "description": "the collection of the JSON schema node, all property nodes and all of their connections for the concept of words"
+            }
+          }
+        },
+        "coreGraph": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-core-nodes-graph",
+          "name": "core nodes graph for the concept of words",
+          "json": {
+            "word": {
+              "slug": "core-nodes-graph-for-the-concept-of-words",
+              "name": "core nodes graph for the concept of words",
+              "title": "Core Nodes Graph for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "graph",
+                "coreNodesGraph"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "graph": {
+              "nodes": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                },
+                {
+                  "slug": "superset-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-superset"
+                },
+                {
+                  "slug": "json-schema-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-schema"
+                },
+                {
+                  "slug": "primary-property-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-primary-property"
+                },
+                {
+                  "slug": "the-set-of-properties-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-properties"
+                },
+                {
+                  "slug": "property-tree-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-property-tree-graph"
+                },
+                {
+                  "slug": "concept-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-concept-graph"
+                },
+                {
+                  "slug": "core-nodes-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-core-nodes-graph"
+                }
+              ],
+              "relationshipTypes": [
+                {
+                  "slug": "IS_THE_CONCEPT_FOR"
+                },
+                {
+                  "slug": "IS_THE_JSON_SCHEMA_FOR"
+                },
+                {
+                  "slug": "IS_THE_PRIMARY_PROPERTY_FOR"
+                },
+                {
+                  "slug": "IS_THE_PROPERTIES_SET_FOR"
+                },
+                {
+                  "slug": "IS_THE_PROPERTY_TREE_GRAPH_FOR"
+                },
+                {
+                  "slug": "IS_THE_CORE_GRAPH_FOR"
+                },
+                {
+                  "slug": "IS_THE_CONCEPT_GRAPH_FOR"
+                }
+              ],
+              "relationships": [
+                {
+                  "nodeFrom": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CONCEPT_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "superset-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "json-schema-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_JSON_SCHEMA_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "primary-property-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_PRIMARY_PROPERTY_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "the-set-of-properties-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_PROPERTIES_SET_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "property-tree-graph-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_PROPERTY_TREE_GRAPH_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "core-nodes-graph-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CORE_GRAPH_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                },
+                {
+                  "nodeFrom": {
+                    "slug": "concept-graph-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CONCEPT_GRAPH_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  }
+                }
+              ],
+              "imports": []
+            },
+            "coreNodesGraph": {
+              "slug": "core-nodes-graph-for-the-concept-of-words",
+              "description": "the set of core nodes for the concept of words",
+              "constituents": {
+                "conceptHeader": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word",
+                "superset": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-superset",
+                "jsonSchema": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-schema",
+                "primaryProperty": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-primary-property",
+                "properties": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-properties",
+                "propertyTreeGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-property-tree-graph",
+                "conceptGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-concept-graph",
+                "coreNodesGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-core-nodes-graph"
+              }
+            }
+          }
+        },
+        "conceptGraph": {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-concept-graph",
+          "name": "concept graph for the concept of words",
+          "json": {
+            "word": {
+              "slug": "concept-graph-for-the-concept-of-words",
+              "name": "concept graph for the concept of words",
+              "title": "Concept Graph for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "graph",
+                "conceptGraph"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "graph": {
+              "nodes": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                },
+                {
+                  "slug": "superset-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-superset"
+                }
+              ],
+              "relationshipTypes": [
+                {
+                  "slug": "IS_THE_CONCEPT_FOR",
+                  "uuid": ""
+                },
+                {
+                  "slug": "IS_A_SUPERSET_OF",
+                  "uuid": ""
+                },
+                {
+                  "slug": "HAS_ELEMENT",
+                  "uuid": ""
+                }
+              ],
+              "relationships": [
+                {
+                  "nodeFrom": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CONCEPT_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "superset-for-the-concept-of-words"
+                  }
+                }
+              ],
+              "imports": [
+                {
+                  "slug": "property-tree-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-property-tree-graph"
+                },
+                {
+                  "slug": "core-nodes-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-core-nodes-graph"
+                }
+              ]
+            },
+            "conceptGraph": {
+              "description": "The concept graph for the concept of words",
+              "cypher": "MATCH classPath = (conceptHeader)-[:IS_THE_CONCEPT_FOR]->(superset:Superset)-[:IS_A_SUPERSET_OF *0..5]->()-[:HAS_ELEMENT]->() WHERE conceptHeader.uuid = '39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word' RETURN classPath"
+            }
+          }
+        }
+      }
+    }
+  }
+}

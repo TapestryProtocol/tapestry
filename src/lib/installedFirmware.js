@@ -27,6 +27,11 @@
  *   problems()                what the last load found wrong, each { code, message }: no-assistant, differs-from-kernel,
  *                             duplicate-type, unreadable-type, unreadable-list (Decisions 3, 5 and 8); and load-failed,
  *                             after it, when a later load threw
+ *   concepts()                the installed firmware's concepts, [{ slug, address }] ordered by slug (story
+ *                             graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decision 1): with an
+ *                             installed list, each header address it names under the assistant, the slug its d-tag; with
+ *                             none, the kernel's sixteen at their addresses; with no assistant key, the sixteen, address null
+ *   basis()                   'list' when concepts() comes from an installed list, 'kernel' otherwise (Decision 1)
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
  * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
@@ -335,4 +340,22 @@ function problems() {
   return failure ? [...out, { ...failure }] : out;
 }
 
-module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems };
+const bySlug = (a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
+
+function basis() {
+  return assistant() && current().list.source ? 'list' : 'kernel';
+}
+
+function concepts() {
+  const ta = assistant();
+  if (!ta) return KERNEL.slugs.map((slug) => ({ slug, address: null })).sort(bySlug);
+  if (basis() === 'kernel') return KERNEL.slugs.map((slug) => ({ slug, address: addressOf(ta, slug) })).sort(bySlug);
+  const prefix = addressOf(ta, '');
+  const out = [];
+  for (const address of current().list.nodes) {
+    if (typeof address === 'string' && address.startsWith(prefix) && address.length > prefix.length) out.push({ slug: address.slice(prefix.length), address });
+  }
+  return out.sort(bySlug);
+}
+
+module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis };

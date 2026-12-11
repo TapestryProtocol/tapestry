@@ -17,6 +17,11 @@ const MEMBER_VIEWS = [
 
 // CORE_NODES is imported from components/concept/CoreNodeViews (shared with the Tapestry page).
 
+// The words shown in place of a version the firmware's install didn't record: today's install records none in the
+// graph (story graph-operations-first-slice #96, ADR graph-operations-first-slice/0096 Decision 10).
+const NO_VERSION = 'no version recorded';
+const versionText = (v) => (v ? `v${v}` : NO_VERSION);
+
 const INTEGRATION_TYPES = [
   { key: 'enumerations', label: 'Enumerations', icon: '🔢' },
   { key: 'elements',     label: 'Elements',     icon: '📦' },
@@ -203,6 +208,9 @@ export default function FirmwareExplorer() {
     }
   }
 
+  // The integration sections are instructions to an install; the manifest read from the graph carries none.
+  const hasIntegrations = !!manifest && ['elements', 'enumerations', 'sets'].some(k => Object.keys(manifest[k] || {}).length > 0);
+
   if (loading) return <div className="loading">Loading firmware…</div>;
 
   return (
@@ -257,30 +265,33 @@ export default function FirmwareExplorer() {
           <div className="firmware-header">
             <h3>🔧 Firmware Explorer</h3>
             <span className="firmware-version">
-              v{manifest.version} · {manifest.concepts.length} concepts · {manifest.relationshipTypes?.length || 0} relationship types
+              {versionText(manifest.version)} · {manifest.concepts.length} concepts · {manifest.relationshipTypes?.length || 0} relationship types
             </span>
           </div>
 
           <div className="firmware-layout">
             {/* Left: concept list */}
             <div className="firmware-sidebar">
-              <div className="firmware-sidebar-header">
-                <select
-                  className="firmware-category-select"
-                  value={selectedCategory}
-                  onChange={e => setSelectedCategory(e.target.value)}
-                >
-                  <option value="all">All ({manifest.concepts.length})</option>
-                  {manifest.categories?.map(cat => {
-                    const count = manifest.concepts.filter(c => c.categories.includes(cat)).length;
-                    return (
-                      <option key={cat} value={cat}>
-                        {cat} ({count})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+              {/* The graph records no categories, so the filter is drawn only when the manifest names some. */}
+              {manifest.categories?.length > 0 && (
+                <div className="firmware-sidebar-header">
+                  <select
+                    className="firmware-category-select"
+                    value={selectedCategory}
+                    onChange={e => setSelectedCategory(e.target.value)}
+                  >
+                    <option value="all">All ({manifest.concepts.length})</option>
+                    {manifest.categories.map(cat => {
+                      const count = manifest.concepts.filter(c => c.categories.includes(cat)).length;
+                      return (
+                        <option key={cat} value={cat}>
+                          {cat} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
               {manifest.concepts
                 .filter(c => selectedCategory === 'all' || c.categories.includes(selectedCategory))
                 .sort((a, b) => a.name.localeCompare(b.name))
@@ -298,9 +309,9 @@ export default function FirmwareExplorer() {
                   </button>
                 ))}
 
-              {/* ── Integration Types ── */}
-              <div className="firmware-sidebar-divider">Integrations</div>
-              {INTEGRATION_TYPES.map(t => {
+              {/* ── Integration Types: instructions to an install, drawn only when the manifest carries some ── */}
+              {hasIntegrations && <div className="firmware-sidebar-divider">Integrations</div>}
+              {hasIntegrations && INTEGRATION_TYPES.map(t => {
                 let countLabel = '';
                 if (!t.noCount) {
                   const manifestKey = t.key === 'subsets' ? 'sets' : t.key;
@@ -429,7 +440,7 @@ function InstallStatusBanner({ installStatus, versions, activeDir, manifest, ins
           {installStatus && (
             <div style={{ fontSize: '0.85rem', opacity: 0.8 }}>
               {isInstalled ? (
-                <span>All {installStatus.totalCount} concepts are installed (v{installStatus.activeVersion}).</span>
+                <span>All {installStatus.totalCount} concepts are installed{installStatus.activeVersion ? ` (v${installStatus.activeVersion})` : ''}.</span>
               ) : isPartial ? (
                 <span>
                   {installStatus.installedCount} of {installStatus.totalCount} concepts installed.
@@ -484,7 +495,7 @@ function InstallStatusBanner({ installStatus, versions, activeDir, manifest, ins
           {manifest && !isInstalled && (
             <div style={{ marginTop: '0.75rem' }}>
               <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem', opacity: 0.7 }}>
-                Active Firmware Summary (v{manifest.version})
+                Active Firmware Summary ({versionText(manifest.version)})
               </div>
               <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.8rem', opacity: 0.7 }}>
                 <span>🧩 {manifest.concepts.length} concepts</span>

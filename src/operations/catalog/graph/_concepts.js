@@ -755,27 +755,42 @@ async function nearMatches(read, { singular, plural, slug, exclude = null, wordC
 const FIRMWARE_HEADER_LABELS = 'NostrEvent|TapestryNode';
 
 /**
- * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent
- * (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters` counts the label,
- * ADR 0069 Amendment 2), in one read: { present, withLetters }, slugs in the order given.
- * A slug with no address (no assistant, or not a firmware concept) is never present (ADR 0069 Decision 1).
+ * Which of these addresses have a firmware header's node (labelled NostrEvent or TapestryNode), and which of those are
+ * labelled NostrEvent (what readInstallState counts; a letter export nostr signs doesn't add the label, so `withLetters`
+ * counts the label, ADR 0069 Amendment 2), in one read: { present, withLetters }, addresses in the order given, each
+ * once. lifecycle status asks it of the installed firmware's addresses (story graph-operations-first-slice #96, ADR
+ * graph-operations-first-slice/0096 Decision 7).
+ */
+async function headersAt(read, addresses) {
+  const want = [...new Set((addresses || []).filter((a) => typeof a === 'string' && a))];
+  const rows = want.length ? await read(
+    `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,
+    { uuids: want },
+  ) : [];
+  const found = new Map();
+  for (const r of rows) if (r && typeof r.uuid === 'string') found.set(r.uuid, found.get(r.uuid) === true || r.letter === true);
+  const present = want.filter((a) => found.has(a));
+  return { present, withLetters: present.filter((a) => found.get(a)) };
+}
+
+/**
+ * Which of these firmware concepts have a node at their header's address, and which of those are labelled NostrEvent,
+ * through headersAt: { present, withLetters }, slugs in the order given. A slug with no address (no assistant, or not a
+ * firmware concept of the active manifest) is never present (ADR 0069 Decision 1).
  */
 async function firmwareHeadersIn(read, slugs) {
   const uuids = new Map();
   for (const s of slugs) { const u = manifestUuid(s); if (u) uuids.set(s, u); }
-  const rows = uuids.size ? await read(
-    `MATCH (h:${FIRMWARE_HEADER_LABELS}) WHERE h.uuid IN $uuids RETURN h.uuid AS uuid, h:NostrEvent AS letter`,
-    { uuids: [...new Set(uuids.values())] },
-  ) : [];
-  const found = new Map();
-  for (const r of rows) if (r && typeof r.uuid === 'string') found.set(r.uuid, found.get(r.uuid) === true || r.letter === true);
+  const { present: at, withLetters: lettered } = await headersAt(read, [...uuids.values()]);
+  const has = new Set(at);
+  const letters = new Set(lettered);
   const present = [];
   const withLetters = [];
   for (const s of new Set(slugs)) {
     const u = uuids.get(s);
-    if (!u || !found.has(u)) continue;
+    if (!u || !has.has(u)) continue;
     present.push(s);
-    if (found.get(u)) withLetters.push(s);
+    if (letters.has(u)) withLetters.push(s);
   }
   return { present, withLetters };
 }
@@ -974,5 +989,5 @@ module.exports = {
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
-  FIRMWARE_HEADER_LABELS, firmwareHeadersIn,
+  FIRMWARE_HEADER_LABELS, firmwareHeadersIn, headersAt,
 };
