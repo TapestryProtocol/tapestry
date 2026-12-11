@@ -443,3 +443,60 @@ Before the merge:
 - R2-1: `keyFiles` read when a file or standard input is about to be checked, and a test that a call with no file form runs no `keyFilesOf` and answers beside a broken `config.json`. It is one line in `main.js`.
 
 R2-2 to R2-6 are low and can follow: the walk's cost, two more names for standard input, the letter case of the home, four tests, and the story's wording.
+
+## Fixes for round 2, by the builder
+
+R2-1 to R2-6 are fixed, in `670e3d189` (the new tests, failing) and `474770c6c` (the fixes, ADR 0115 Amendments 10 to 13, a sentence in the README, and the story and its test plan). Left 1 to 3 of round 2 stand as the review wrote them, but for N06, whose code is gone (below).
+
+- R2-1. `main` gives `guarded.keyFiles` as a getter. `resolveValues` wraps `guarded` in a guard for the call that asks for the key files the first time a file, or a redirected standard input, is about to be checked, and keeps the list. A call with no file form and the usage errors found before a read never ask. FV29 counts `keyFilesOf` through `main`, in a home whose `config.json` isn't JSON, beside `TAPESTRY_INSTANCE` and `TAPESTRY_SECRET_KEY`: the call with no file form exits 0 and is sent, the four usage errors exit 2, none lists a key file, and a call that reads two files lists them once and sends both. K13 calls both copies with a `keyFiles` getter that throws, for no file form and the four usage errors. Amendment 10.
+- R2-2. `filesIn` walks once a call, the first time a file needs it, into a set of device and inode pairs, and holds no paths. Folders are told apart by device and inode, so a looping link still ends. FV30 counts `fs.readdirSync` through both copies of `resolveValues`: three files in one call list the home once, and with a link in the home back to it, the home and its one folder are each listed once. Amendment 11 also says the walk follows links to files as well as folders, and what the walk costs.
+- R2-3. Before the checks, a path whose real path is one of the three names reads standard input, so a link to `/dev/stdin` on macOS (real path `/dev/fd/0`) meets the once, terminal and file-body rules in their own words. When a file is opened, one that is no regular file and has descriptor 0's device and inode meets the same rules before a byte is read, and is read as a file only when none applies. That catches the link on Linux, and a FIFO on standard input named by its path. FV31 runs a link to `/dev/stdin` beside `-`, with a file body through both commands, and alone; and a FIFO held open for writing, given as standard input and by its path, beside `-` on another input and on the same one, and with a file body. K13 gains a relative name for `/dev/stdin`, under the once rule and alone. Amendment 12.
+- R2-4. `isGuarded` compares each folder above the path as typed, and above its real path, with the home by device and inode, links followed. FV32, on a file system that ignores letter case and skipped with a note elsewhere, refuses `<HOME>/keys/other` and `<Home>/KEYS/other`, `keys` a link to a folder at mode 0300. FV23 gains the same 0300 folder named through a link to the home, which round 1's code also sent. Amendment 13.
+- R2-5. FV23 runs the home given through a link, with the file named by the home's real path and through the link. FV25 runs `config.json`'s and a profile's `keyFile` written as `../vault/<name>`. FV26 sends a body of characters of more than one byte and wants its bytes in the 413 message. FV27 links, in the home, to a file outside it and names that file.
+- R2-6. Story AC9 says every key file, the home told by device and inode, hard links, files a link in the home points to, redirected standard input, and that a call with no file form lists no key file. AC6 names the other names for standard input, and AC13 the 413. The test plan names FV22 to FV32 and K13's added rows under their criteria, and records the failing run of this round.
+
+Both copies of `resolveValues` changed together, and K13's text comparison holds them as one text. `src/operations/cli.js` now requires `tty`, as `flags.js` does.
+
+### The mutants
+
+Each ran alone against the new suite, then `external-cli` if the first passed, and each file was put back with `git checkout`. Round 2's N01, N02 and N07 are in code that the fixes replaced, so they ran on the code of `670e3d189` with the new tests; there the baseline fails FV23 at its last row and FV29 to FV32, and a mutant counts as killed when it fails an earlier row or another case. A mutant of `resolveValues`' copied text went into both copies.
+
+| Id | Mutation | Result |
+|---|---|---|
+| N01 | the home taken as it resolves only (round 1's code) | killed (FV23, the home given through a link and the file named through it) |
+| N02 | the home taken as given only (round 1's code) | killed (FV23, the home given through a link and the file named by its real path) |
+| N07 | every link in the home taken for a folder (round 1's code) | killed (FV27, a file outside the home that a link in it names) |
+| N25 | `config.json`'s `keyFile` resolves against the working folder | killed (FV25) |
+| N26 | a profile's `keyFile` resolves against the working folder | killed (FV25) |
+| N27 | a `config.json` that can't be read stops `keyFilesOf` | killed (FV29, the call that reads two files) |
+| N33 | the 413 size counts characters | killed (FV26) |
+| B1 | the key files asked for at each check, not kept | killed (FV29) |
+| B2 | the home walked at each check, not kept | killed (FV30) |
+| B3 | the folders above the typed path not compared | killed (FV23, FV32) |
+| B4 | the folders above the real path not compared | survived |
+| B5 | the opened file not compared with descriptor 0 | killed (FV31, the FIFO, by its time limit) |
+| B6 | the real path not matched against the names for standard input | killed (FV31, the link with a file body inside the instance) |
+| B7 | the walk does not follow links (`lstat`) | killed (FV23, FV27) |
+| B8 | the walk has no guard against a folder it has seen | killed (FV30, 66 listings) |
+| B9 | a file found to be standard input skips the file-body rule | killed (FV31, by its time limit) |
+| B10 | a file found to be standard input skips the twice rule | killed (FV31) |
+| B11 | `main` lists the key files before the call, not through a getter | killed (FV29) |
+
+B8 first survived: the walk without its guard ended through the system's limit on links in one path, and still refused. FV30's link back into the home was added to the test commit for it. B4 survives for the reason F15 did in round 1: a file whose real path lies in the home is also one of the home's files, so the inode check refuses it.
+
+Round 2's N06 (a folder with no real path walked by its name) no longer has code to mutate, since folders are told apart by device and inode. N17 now falls back on the real-path check on macOS, where `/dev/stdin` resolves to `/dev/fd/0`.
+
+After the fixes, each suite ran alone with 0 failed and 0 skipped:
+
+| Suite | Passed |
+|---|---|
+| `input-from-a-file-agent-through-cli` | 32 |
+| `external-cli` | 55 |
+| `graph/batch-agent-through-cli` | 3 |
+| `help-matches-answers` | 23 |
+| `run-from-checkout` | 67 |
+| `write-path` | 13 |
+| `reads` | 21 |
+| `graph/batch` | 51 |
+
+`scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` doesn't exist after any run.
