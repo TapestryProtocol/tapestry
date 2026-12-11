@@ -12,6 +12,7 @@
  * See engineering-team/decisions/relay-scan-bounds/0001-*.md
  */
 const { spawn } = require('child_process');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 /** Never assemble more than this many events, whatever the caller asks for. */
 const SCAN_MAX_EVENTS = 20000;
@@ -122,8 +123,7 @@ function handleStrfryScan(req, res) {
   proc.on('error', (err) => {
     if (settled) return;
     settled = true;
-    console.error('strfry scan error:', err.message);
-    res.json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'scan', status: 200, body: { success: false, error: 'Could not read the events.' } });
   });
 
   proc.on('close', async () => {

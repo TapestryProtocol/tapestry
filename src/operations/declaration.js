@@ -34,6 +34,8 @@ const { hasFileBody } = require('./files');
 const { findRule } = require('./rules');
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+// No input's name holds a hyphen, so --<input>-file is never an input's own name: both commands read it as the file
+// form (ADR graph-operations-first-slice/0115 Decision 16). A change that lets a name hold one rules on that form first.
 const INPUT_NAME_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 const METHODS = Object.freeze({ read: 'GET', write: 'POST' });
 const ACCESS = Object.freeze(['owner-and-admins', 'owner-only']);
@@ -52,6 +54,9 @@ const BUILT_IN_REFUSALS = Object.freeze([
   { code: 'too-large', status: 413, when: 'A body larger than the operation takes', applies: (d) => hasFileBody(d) },
   { code: 'sign-in-required', status: 401, when: 'Not signed in', applies: () => true },
   { code: 'not-allowed', status: 403, when: 'Signed in, but not someone the operation is for', applies: () => true },
+  // Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decision 6): every write of the graph
+  // and rules groups, while the instance's firmware has no installed-firmware list.
+  { code: 'firmware-unlisted', status: 409, when: "The graph holds firmware and no installed-firmware list, so the instance's own nodes can't be told from firmware's; the refusal names the migration that writes the list", applies: (d) => d.kind === 'write' && (d.group === 'graph' || d.group === 'rules') },
 ]);
 // Two codes are reserved only where they apply: a read that answers with a file may declare its own `too-large` (ADR
 // graph-operations-foundation/0002 Decision 1), and `wrong-content-type` is every write's (ADR 0004 Decision 8).

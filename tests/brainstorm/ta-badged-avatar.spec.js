@@ -143,6 +143,12 @@ test.describe('In-app badged TA avatar (ta-avatar #1)', () => {
     // The tapestries directory reads its rows from one strfry scan.
     await page.route('**/api/strfry/scan**', (r) => r.fulfill(json({ success: true, events: ROWS.map(tapestryEvent) })));
 
+    // graph-operations-first-slice #113 (test plan RA6): the directory asks the server for the tapestry concept's
+    // address, and scans by what it answers.
+    await page.route('**/api/concept-graph/firmware-concept/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ success: true, slug: 'tapestry', installed: true, address: `39998:${TA}:tapestry`, basis: 'kernel' }),
+    }));
     // Anything else the user page reaches for: answer emptily rather than hang.
     await page.route('**/api/neo4j/**', (r) => r.fulfill(json({ success: true, data: [], records: [] })));
     await page.route('**/api/relay/**', (r) => r.fulfill(json({ success: true, events: [] })));

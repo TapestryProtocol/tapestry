@@ -103,9 +103,15 @@ function loaded() {
     const { deriveAllNames } = require(${show(path.join(ROOT, 'src/lib/conceptNames.js'))});
     const X = require(${show(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'))});
     const { loadRules } = require(${show(path.join(ROOT, 'src/operations/rules'))});
+    // Story graph-operations-first-slice #111: the rulebook is the graph's; the reader loads firmware 1.0.0's first.
+    const R = require(${show(path.join(ROOT, 'src/lib/installedFirmware.js'))});
+    const H = require(${show(path.join(ROOT, 'test/helpers/installedFirmwareGraph.js'))});
+    R.ensure(async (cypher, params) => (params && /:graph-rule$/.test(String(params.handle)) ? H.rulebookRows(process.env.TA_PUBKEY) : [])).then(() => {
     const { operations, problems } = loadOperations();
     const L = loadRules();
-    const ran = L.rules.filter((r) => typeof r.scan === 'function').map((r) => r.name);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decisions 13 and 14): the check runs rulesAsked()'s rules, and
+    // coverageOf names the retired ones with RETIRED.
+    const ran = X.rulesAsked().map((r) => r.name);
     const names = deriveAllNames(${show(NAME)}, ${show(PLURAL)});
     const built = K.conceptNodes({ names, d: 'coffee-house', ta: process.env.TA_PUBKEY });
     const tag = built.nodes.jsonSchema.tags.find((t) => t[0] === 'json');
@@ -117,10 +123,11 @@ function loaded() {
       rules: B.RULES.map((r) => ({ id: r.id, name: r.name, built: !!r.rule })),
       book: X.rulebook().map((r) => r.name),
       ran,
-      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems }),
+      coverage: X.coverageOf({ ran, book: X.rulebook(), loaded: L.rules, problems: L.problems, retired: X.RETIRED }),
       shared: Object.fromEntries(Object.entries(X).filter(([, v]) => v && typeof v === 'object')),
     };
     process.stdout.write('\\n@@' + JSON.stringify(out) + '@@\\n');
+    });
   `;
   const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, env: S.childEnv(dir), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
   const m = /\n@@(.*)@@\n/s.exec(child.stdout || '');
@@ -626,10 +633,12 @@ const CITED_FIRST = Object.freeze([
 ]);
 /** "A node in more than one concept": each span, and what it must be. */
 const CITED_SECOND = Object.freeze([
-  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
+  ...['link-set', 'describe-concept', 'list-misfits', 'add-to-concept', 'create-concept', 'create-element', 'describe-node', 'unlink-set'].map((n) => ({ span: `graph ${n}`, kind: 'op' })),
   { span: 'superset', kind: 'result', ops: [['graph', 'describe-concept']], path: 'superset' },
   { span: 'concepts', kind: 'result', ops: [['graph', 'link-set'], ['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts' },
   { span: 'note', kind: 'result', ops: [['graph', 'link-set']], path: 'note' },
+  // Story graph-operations-first-slice #102: a link may close a loop, which the answer names.
+  { span: 'loop', kind: 'result', ops: [['graph', 'link-set']], path: 'loop' },
   { span: 'concept', kind: 'input', ops: [LM, ATC] },
   { span: 'no-schema', kind: 'refusal', ops: [LM] },
   { span: 'node', kind: 'input', ops: [ATC] },
@@ -822,8 +831,10 @@ test('HM19: every backticked span of the two sections has a row, every row\'s sp
   }
 });
 
-test('HM23: outside the two sections, the skill names no operation but the three it named before', () => {
-  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared']);
+test('HM23: outside the two sections, the skill names no operation but the three it named before, and graph batch', () => {
+  // graph batch: story graph-operations-first-slice #115 (ADR 0115 Decision 15) names it, with its input steps, in
+  // "Find and call an operation"; test/external-cli.test.js SK5 holds both names to the catalog.
+  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared', 'graph batch']);
   const groups = [...new Set(loaded().ops.map((o) => o.group))];
   let rest = skillText();
   for (const title of [FIRST, SECOND]) rest = rest.replace(`## ${title}\n`, '').replace(sectionOf(title), '');

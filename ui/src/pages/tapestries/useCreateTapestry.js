@@ -5,17 +5,19 @@ import { publishOrThrow } from '../../utils/publishProfileTag';
 import { getActiveSignerOrThrow } from '../../utils/signerGuard';
 import { buildTapestryDraft } from './tapestryDraft.mjs';
 import useConceptOptions from './useConceptOptions';
+import useTapestryConcept from './useTapestryConcept';
 
 /**
  * Authoring hook for "Create a Tapestry" (members-only v1). See ADR tapestries/0003.
  *
- * - The concept picker comes from the shared useConceptOptions hook (extracted verbatim per
- *   ADR tapestries/0005 Decision 4 so create and add-a-concept read ONE loader, no drift).
- *   The delegated contract is unchanged from #3: a queryRelay({kinds:[39998], authors:[taPubkey]})
- *   scan of strfry concept headers — the canonical picker source (ADR tapestries/0002), not
- *   Neo4j /summaries — parsed into options carrying the searchText keyword blob (the o*
- *   naming fields oNames/oSlugs/oKeys/oTitles/oLabels, word.name/slug, the d-tag, and the
- *   free-text description) that the NewTapestry typeahead filters on.
+ * - The concept picker comes from the shared useConceptOptions hook (ADR tapestries/0005
+ *   Decision 4, so create and add-a-concept read ONE loader, no drift): the graph's concept
+ *   headers the server marks the instance's own (ADR graph-operations-first-slice/0113
+ *   Decision 2), parsed into options carrying the searchText keyword blob (the o* naming
+ *   fields oNames/oSlugs/oKeys/oTitles/oLabels, word.name/slug, the d-tag, and the free-text
+ *   description) that the NewTapestry typeahead filters on.
+ * - The tapestry concept's address, which tags the new Tapestry, comes from the server through
+ *   useTapestryConcept (Decision 12); the hook builds none.
  * - create() builds the wire shape via the pure tapestryDraft model and publishes it either
  *   under the owner's own key (NIP-07 → signAs "client") or as the Tapestry Assistant
  *   (server-signed → signAs "assistant", owner-gated by the server).
@@ -32,6 +34,7 @@ export default function useCreateTapestry() {
   const { taPubkey } = useConfig();
   const { user } = useAuth();
   const { concepts, conceptsLoading, conceptsError } = useConceptOptions();
+  const tapestryConcept = useTapestryConcept();
 
   const create = useCallback(async ({ title, description, selectedHandles, signAs }) => {
     const members = (selectedHandles || [])
@@ -42,7 +45,7 @@ export default function useCreateTapestry() {
       // Own-key path: resolve the signer FIRST so the tapestry's coordinate (uuid) is keyed to the
       // owner's own key — the event is published under that key, so the redirect must match it.
       const authorPk = await getActiveSignerOrThrow(user?.pubkey || undefined);
-      const draft = buildTapestryDraft({ title, description, members, taPubkey, authorPubkey: authorPk, dTagSuffix: randomSuffix() });
+      const draft = buildTapestryDraft({ title, description, members, taPubkey, tapestryConcept: tapestryConcept.address, authorPubkey: authorPk, dTagSuffix: randomSuffix() });
       const signed = await window.nostr.signEvent({ ...draft.unsignedEvent, pubkey: authorPk });
       await publishOrThrow(signed); // local + external
       return { uuid: draft.uuid };
@@ -50,7 +53,7 @@ export default function useCreateTapestry() {
 
     // Tapestry Assistant path: the server signs as the TA (author == taPubkey) and publishes
     // (owner-gated → 403 otherwise). authorPubkey defaults to taPubkey.
-    const draft = buildTapestryDraft({ title, description, members, taPubkey, dTagSuffix: randomSuffix() });
+    const draft = buildTapestryDraft({ title, description, members, taPubkey, tapestryConcept: tapestryConcept.address, dTagSuffix: randomSuffix() });
     const resp = await fetch('/api/strfry/publish', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -61,7 +64,7 @@ export default function useCreateTapestry() {
       throw new Error(data?.error || `Publish failed: status ${resp.status}`);
     }
     return { uuid: draft.uuid };
-  }, [concepts, taPubkey, user?.pubkey]);
+  }, [concepts, taPubkey, tapestryConcept.address, user?.pubkey]);
 
-  return { concepts, conceptsLoading, conceptsError, create };
+  return { concepts, conceptsLoading, conceptsError, tapestryConcept, create };
 }

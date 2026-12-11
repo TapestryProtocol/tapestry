@@ -39,7 +39,8 @@
  *     test/helpers/fulltextFake.js's queryNodes over the state's `fulltextIndexes`. No other procedure, and no CALL
  *     after the first clause;
  *   - the aggregate sum: 0 over no rows, as Neo4j's;
- *   - the predicate EXISTS { MATCH <paths> [WHERE …] }: true when the paths match, extending the row's bindings;
+ *   - the predicate EXISTS { MATCH <paths> [WHERE …] }: true when the paths match, extending the row's bindings; and
+ *     (story graph-operations-first-slice #102) with WITH [DISTINCT] v, … [WHERE …] [MATCH <paths> [WHERE …]] after it;
  *   - two speedups that change no answer. A path whose first node is unbound but whose last node is bound is matched
  *     from its last node back. A node pattern with one label and a property map is found through an index of both.
  *     So a read that joins thousands of rows to their tags, or to their authors, runs in moments.
@@ -260,8 +261,28 @@ function parse(q) {
       const paths = [pathPattern()];
       while (isOp(',')) { take(); paths.push(pathPattern()); }
       const where = isKw('WHERE') ? (take(), expr()) : null;
+      // Story graph-operations-first-slice #102 (ADR graph-operations-first-slice/0102 Decision 14): a WITH [DISTINCT]
+      // v, … [WHERE …] [MATCH … [WHERE …]] after the first MATCH, which takes each node once before it tests it. Only the
+      // names the WITH lists stay bound after it, as in Neo4j.
+      let then = null;
+      if (isKw('WITH')) {
+        take();
+        if (isKw('DISTINCT')) take();
+        const keep = [name()];
+        while (isOp(',')) { take(); keep.push(name()); }
+        const keepWhere = isKw('WHERE') ? (take(), expr()) : null;
+        let more = null;
+        let moreWhere = null;
+        if (isKw('MATCH')) {
+          take();
+          more = [pathPattern()];
+          while (isOp(',')) { take(); more.push(pathPattern()); }
+          moreWhere = isKw('WHERE') ? (take(), expr()) : null;
+        }
+        then = { keep, keepWhere, more, moreWhere };
+      }
       op('}');
-      return { k: 'exists', paths, where };
+      return { k: 'exists', paths, where, then };
     }
     // Story graph-operations-first-slice #65 (ADR 0065, statement DC1): COUNT { MATCH <paths> [WHERE …] }, the number of
     // matches, as Neo4j 5 counts a subquery's rows.
@@ -497,7 +518,16 @@ function evaluate(e, env, ctx) {
         default: throw cantRun(`the function ${e.fn}()`, ctx.q);
       }
     }
-    case 'exists': return matchPaths(e.paths, env, ctx).some((x) => !e.where || evaluate(e.where, x, ctx) === true);
+    case 'exists': {
+      const found = matchPaths(e.paths, env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true);
+      if (!e.then) return found.length > 0;
+      const t = e.then;
+      return found.some((x) => {
+        const kept = Object.fromEntries(t.keep.map((v) => [v, x[v]]));
+        if (t.keepWhere && evaluate(t.keepWhere, kept, ctx) !== true) return false;
+        return !t.more || matchPaths(t.more, kept, ctx).some((y) => !t.moreWhere || evaluate(t.moreWhere, y, ctx) === true);
+      });
+    }
     case 'countsub': return matchPaths(e.paths, env, ctx).filter((x) => !e.where || evaluate(e.where, x, ctx) === true).length;
     case 'agg': throw cantRun('an aggregate where Cypher reads none (outside a WITH or RETURN item)', ctx.q);
     default: throw cantRun(`an expression it can't read (${e.k})`, ctx.q);

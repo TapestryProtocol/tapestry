@@ -18,10 +18,11 @@
  */
 
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { startChild } = require('../../../../lib/start-child');
 const neo4j = require('neo4j-driver');
 const { getNeo4jConnection } = require('../../../../utils/config');
 const { getPrecomputedForObserver, refreshWhitelistMapForObserver, PRECOMPUTE_TTL_MS } = require('../whitelistPrecompute');
+const { answerFailure } = require('../../../../lib/answer-failure');
 
 // --- Performance constants (aligned with legacy optimized search) ---
 const SEARCH_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
@@ -187,7 +188,7 @@ function getAllMatchingKind0Profiles(searchString) {
     const runTargetedPass = (literal, budgetMs) => new Promise((resolveTP) => {
       const singleQuoted = `'${literal.replace(/'/g, `"'"'`)}'`;
       const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF -m ${TARGETED_GREP_LIMIT} ${singleQuoted}`;
-      const p = spawn('sudo', ['bash', '-c', cmd]);
+      const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'keyword search');
       let buf = '';
       const out = [];
       const seen = new Set();
@@ -218,7 +219,7 @@ function getAllMatchingKind0Profiles(searchString) {
       if (typeof budgetMs === 'number' && budgetMs <= 0) return resolveTP([]);
       const singleQuoted = `'${pattern.replace(/'/g, `"'"'`)}'`;
       const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iE ${singleQuoted}`;
-      const p = spawn('sudo', ['bash', '-c', cmd]);
+      const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'keyword search');
       let buf = '';
       const out = [];
       const seen = new Set();
@@ -244,7 +245,7 @@ function getAllMatchingKind0Profiles(searchString) {
       if (typeof budgetMs === 'number' && budgetMs <= 0) return resolveTP([]);
       const singleQuoted = `'${literal.replace(/'/g, `"'"'`)}'`;
       const cmd = `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF ${singleQuoted}`;
-      const p = spawn('sudo', ['bash', '-c', cmd]);
+      const p = startChild('sudo', ['bash', '-c', cmd], undefined, 'keyword search');
       let buf = '';
       const out = [];
       const seen = new Set();
@@ -276,7 +277,7 @@ function getAllMatchingKind0Profiles(searchString) {
     // Broad prefilter via grep to reduce JSON parsing
     const escapedSearchString = searchString.replace(/["'\\$`]/g, '\\$&');
     const cmdArgs = ['bash', '-c', `LC_ALL=C strfry scan '{"kinds":[0]}' | LC_ALL=C grep -iF -m ${MAX_GREP_LINES} "${escapedSearchString}"`];
-    const p = spawn('sudo', cmdArgs);
+    const p = startChild('sudo', cmdArgs, undefined, 'keyword search');
 
     let buffer = '';
     const pubkeys = [];
@@ -311,9 +312,8 @@ function getAllMatchingKind0Profiles(searchString) {
       }
     });
 
-    p.stderr.on('data', (d) => {
-      console.error(`Keyword optimized search error: ${d}`);
-    });
+    // stderr is read and dropped: it can quote the search (ADR security-auth-exposure/0008).
+    p.stderr.on('data', () => {});
 
     p.on('close', async () => {
       clearTimeout(budgetTimer);
@@ -495,8 +495,7 @@ async function handleKeywordSearchProfiles(req, res) {
     }
     return res.json(base);
   } catch (error) {
-    console.error('KeywordSearch: handler error:', error);
-    return res.status(500).json({ success: false, error: error.message || String(error) });
+    return answerFailure(res, error, { label: 'keyword search', body: { success: false, error: 'The keyword search failed.' } });
   }
 }
 

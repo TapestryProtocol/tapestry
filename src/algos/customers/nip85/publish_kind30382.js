@@ -11,6 +11,7 @@
 
 const { exec } = require('child_process');
 const neo4j = require('neo4j-driver');
+const { decodeStoredKey } = require('../../../lib/stored-key');
 const nostrTools = require('nostr-tools');
 const { getConfigFromFile } = require('../../../utils/config.js');
 const { getCustomerRelayKeys } = require('../../../utils/customerRelayKeys.js');
@@ -208,7 +209,7 @@ async function main() {
 
     let relayPrivateKey = relayKeys.nsec || relayKeys.privkey;
     if (typeof relayPrivateKey === 'string' && relayPrivateKey.startsWith('nsec')) {
-      relayPrivateKey = nostrTools.nip19.decode(relayPrivateKey).data;
+      relayPrivateKey = decodeStoredKey(relayPrivateKey, 'the customer relay key');
     }
     const relayPubkey = nostrTools.getPublicKey(relayPrivateKey);
     console.log(`Using relay pubkey: ${relayPubkey.substring(0, 8)}...`);

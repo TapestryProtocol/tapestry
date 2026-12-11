@@ -33,7 +33,8 @@
  *   CE10 an address held by a node outside the class thread makes the element take the next nonce
  *   CE11 a concept of another author takes an element, as do another author's concept named set and firmware's
  *        relationship type and graph; two schemas with one $id both check
- *   CE12 each transaction of the run starts with the lock, before any read
+ *   CE12 each transaction of the run starts with the lock, before any read; a lock on a set given (story
+ *        graph-operations-first-slice #101) comes before any read of that set
  *   CE13 nothing is signed; an admin's create is the admin's; the command creates one too, as the command's
  *   CE14 it is listed with its guard, repeatKey, inputs and every refusal, and has its /docs entry
  *   CE15 the change entry's fields name, slug and from describe an element and the set it was made in
@@ -50,7 +51,8 @@
  *   CE28 inputs are checked: missing, the wrong type, unknown
  *   CE29 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   CE30 the refusal run changed nothing and recorded nothing
- *   CE31 with no assistant key it is refused not-installed, and nothing changes
+ *   CE31 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   CE32 a write whose entry can't be recorded keeps nothing
  *   CE33 (review round 1, ADR 0020 Amendment 1) a concept keyed word or graphContext is refused reserved-key before
  *        anything is built: firmware's word, with no schema or with its real one, another author's word, and graph
@@ -422,6 +424,13 @@ test('CE12: each transaction of the run takes the lock first, before any read', 
   for (const t of txns.filter((x) => x.length)) {
     assert(t[0] && t[0].call === 'tx.run' && t[0].kind === 'copies' && t[1] && t[1].call === 'tx.run' && t[1].kind === 'copies',
       `each transaction (creates and repeats alike) starts with the lock on the concept's header, set and removed, before any read (Decision 7); got ${show(t.slice(0, 3))}`);
+    // Story graph-operations-first-slice #101 (ADR 0101 Decision 11): a second lock, on a set given that isn't the
+    // concept's superset, comes before any read that names that set.
+    t.forEach((x, i) => {
+      if (i < 2 || x.call !== 'tx.run' || x.kind !== 'copies' || !Array.isArray(x.keys)) return;
+      const early = t.slice(0, i).filter((y) => y.call === 'tx.read' && Object.values(y.params || {}).some((v) => x.keys.includes(v)));
+      assert(!early.length, `the lock on ${show(x.keys)} comes before any read of it; got ${show(early.map((y) => y.query))}`);
+    });
   }
 });
 
@@ -568,7 +577,6 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CE20: fields that don\'t fit are refused invalid-fields by element-fits-schema, every problem named in words', async () => {
   const fido = await refused('fido', 400, 'invalid-fields');
@@ -692,8 +700,8 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
-  assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. ${ADVICE}`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made. ${S.MAKES_KEY}`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });

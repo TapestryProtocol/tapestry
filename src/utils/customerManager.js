@@ -5,6 +5,7 @@ const lockfile = require('proper-lockfile');
 const archiver = require('archiver');
 const { getCustomerRelayKeys } = require('./customerRelayKeys.js');
 const { dataPath } = require('../lib/instance-paths');
+const { logFailure } = require('../lib/answer-failure');
 
 /**
  * CustomerManager - Centralized customer data management for Brainstorm
@@ -2550,14 +2551,13 @@ class CustomerManager {
                 };
             }
         } catch (error) {
-            console.error('Error checking Kind 10040 status:', error);
             return {
                 exists: false,
                 relayPubkey: null,
                 timestamp: null,
                 eventId: null,
                 event: null,
-                error: error.message
+                error: logFailure('kind 10040 status', error)
             };
         }
     }

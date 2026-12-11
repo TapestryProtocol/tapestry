@@ -147,6 +147,32 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     answer names each concept whose class thread the link newly brings the nodes below `set` into, by key and name, with
     a note naming `graph list-misfits`; it walks up from both ends and reads no schema, and its help says what the link
     claims (ADR 0072 Question 4).
+101. `stories/graph-operations-first-slice/101-unlink-set-refuses-by-r6.md`: `graph unlink-set` stops running the old
+    rule `set-has-a-parent` and refuses, `not-empty`, only a removal that would leave elements or sets under a node no
+    superset reaches (R6), so an empty set can leave its last parent; `graph create-set` and `graph link-set` refuse a
+    parent no superset reaches; and `rules check` names `set-has-a-parent` in `notRun` as `retired` (the first of six
+    stories, 101 to 106, that bring the write guards into line with the firmware's fifteen rules).
+102. `stories/graph-operations-first-slice/102-link-set-allows-a-loop.md`: `graph link-set` stops running the old rule
+    `class-thread-acyclic`, so a set may go under one of its own subsets, and its answer names the loop it closed; a loop
+    through a firmware superset the old install prunes stays refused, `firmware-prunes`; `graph unlink-set` locks the
+    path by which its set is still reached, which closes the race of two unlink-sets on one loop; four statements Neo4j
+    can't prune are rewritten; and one sweep runs every operation that walks a class thread over loops (ADR 0102).
+103. `stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.md`: `graph create-concept` and
+    `graph update-concept` stop running the rule `concept-slug-unique`, which the firmware's fifteen rules dropped, so two
+    of the instance's concepts may hold one slug; create-concept finds a repeated call by the address the name gives and
+    the slug the concept was made with, and refuses a key another of the instance's concepts holds (`key-in-use`) by its
+    own check, read after its lock; update-concept checks a slug's shape and refuses a firmware concept's
+    (`firmware-slug`) (ADR 0103).
+105. `stories/graph-operations-first-slice/105-mark-field-checks-its-own-inputs.md`: `graph mark-field` stops running the
+    rule `field-mark-allowed`, which the firmware's fifteen rules dropped, and keeps its eight refusals as checks of its
+    own inputs, with the same codes, statuses and words and no `rule` in the answer; the checks live in `_fields.js` and
+    run once, after the lock on the concept's header, so a mark reads its concept and its elements once (ADR 0105).
+106. `stories/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.md`: `rules check` and
+    `rules repair` stop running the old rule `property-has-one-parent`, and the five rules the firmware's fifteen
+    dropped (`field-mark-allowed`, `concept-slug-unique`, `class-thread-acyclic`, `set-has-a-parent` and
+    `property-has-one-parent`) are each named `retired` in `rules check`'s `notRun` and in `rules list-rules`; the
+    check runs one rule, `rules repair` repairs one, and the install's own check is as it was (the last of the six
+    stories, 101 to 106; ADR 0106 names the mend for a tangled property tree as a stopgap).
 
 ## Key facts / guardrails
 

@@ -39,8 +39,8 @@ async function getNostrKeys() {
       let privateKey = taKeys.privkey;
       // If stored as nsec, decode
       if (typeof privateKey === 'string' && privateKey.startsWith('nsec')) {
-        const { nip19 } = require('nostr-tools');
-        privateKey = nip19.decode(privateKey).data;
+        // A key that can't be decoded throws a fixed error that holds none of it (ADR security-auth-exposure/0008).
+        privateKey = require('../../lib/stored-key').decodeStoredKey(privateKey, 'the Assistant key');
       }
       console.log(`Got keys from SecureKeyStorage: PUBKEY=${taKeys.pubkey.substring(0, 8)}...`);
       return { privateKey, publicKey: taKeys.pubkey };

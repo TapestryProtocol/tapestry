@@ -33,6 +33,10 @@ const { enrichNotes } = require('../_shared/noteEnrichment');
 // cycle: profile-tags never requires event-tags (cross-require precedent:
 // aggregateTagPins, below).
 const { toRawEvent } = require('../profile-tags');
+const { answerFailure } = require('../../lib/answer-failure');
+
+// What a read here answers when it fails: one fixed sentence (ADR security-auth-exposure/0008).
+const EVENT_TAGS_FAILED = 'Could not read the event tags.';
 
 // ADR-0015 legacy literal — used ONLY as a DEFAULT honored authority (overridable
 // via ?authorities=), not as a hardcoded gate. See ADR 0004 "sovereignty".
@@ -196,7 +200,7 @@ async function handleForEvent(req, res) {
 
     return res.json({ success: true, target, povSuffix, minRank, povResolution, authorities, tags, unverifiable, mine, rawEvents });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 
@@ -220,7 +224,7 @@ async function handleHeadersForTag(req, res) {
     }));
     return res.json({ success: true, tagAuthor, slug, authorities, headers });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 
@@ -435,7 +439,7 @@ async function handleForTag(req, res) {
     forTagCache.set(cacheKey, { body, expires: Date.now() + FOR_TAG_TTL_MS });
     return res.json(body);
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 
@@ -501,7 +505,7 @@ async function handleTagApplicability(req, res) {
     });
     return res.json({ success: true, source: 'live', ...r });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 
@@ -575,7 +579,7 @@ async function handleTagIndex(req, res) {
     const total = rows.length;
     return res.json({ success: true, authorities, povSuffix, minRank, povResolution, sort, rows: rows.slice(offset, offset + limit), total, offset, limit });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 
@@ -649,7 +653,7 @@ async function handleNotesByAuthor(req, res) {
     }
     return res.json({ success: true, authorPubkey, notes, total, truncated: total > capped.length, limit: NOTES_CAP });
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    return answerFailure(res, err, { label: 'event tags read', body: { success: false, error: EVENT_TAGS_FAILED } });
   }
 }
 

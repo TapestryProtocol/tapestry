@@ -9,6 +9,7 @@
  */
 
 const { getConfigFromFile } = require('../../../utils/config');
+const { reasonOf } = require('../../../lib/answer-failure');
 
 function newest(events) {
   return (Array.isArray(events) ? events : [])
@@ -39,7 +40,9 @@ async function fetchCurrentMap(pubkey, deps = {}) {
 
   let local;
   try { local = newest(await scanLocal(filter)); }
-  catch (err) { throw new Error(`could not read the current Treasure Map from local strfry: ${err.message}`); }
+  // The local read fails with a child process's error, whose message quotes the command: its reason only
+  // (ADR security-auth-exposure/0008).
+  catch (err) { throw new Error(`could not read the current Treasure Map from local strfry (${reasonOf(err)})`); }
   if (local) return { event: local, where: 'local' };
 
   let remote;

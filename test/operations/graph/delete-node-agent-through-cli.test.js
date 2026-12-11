@@ -23,6 +23,7 @@ const { spawn } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const D = require('../../helpers/deleteNodeGraph');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
 
 const { ROOT, NL, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: an admin agent deletes elements through the external CLI');
@@ -90,6 +91,9 @@ test('XD1: the agent deletes, repeats and reads the history back; is refused ano
   const admin = makeKey();
   const seed = await D.seedDeleteNode();
   const k = seed.keys;
+  // Story graph-operations-first-slice #110: what firmware made is read from the installed-firmware list, which the
+  // seed holds, naming dog's header and firmware's rover.
+  addSeedList(seed.state, { nodes: [`39998:${S.TA}:dog`, seed.uuids.firmwareRover] });
   const file = seed.file(tmp('delete-node-agent-graph-'));
   const inst = await startInstance(owner, admin, file);
   const keyFile = path.join(tmp('delete-node-agent-key-'), 'agent.key');
@@ -137,7 +141,7 @@ test('XD1: the agent deletes, repeats and reads the history back; is refused ano
   const fw = await cli(['graph', 'delete-node', '--node', k.firmwareRover], env);
   assert(fw.code === 1, `a refusal exits 1; ${said(fw)}`);
   const f = json(fw.stdout);
-  assert(f && f.code === 'firmware-node' && /rover\.json/.test(String(f.error)), `firmware's rover: firmware-node, naming its file; got ${show(f)}`);
+  assert(f && f.code === 'firmware-node' && String(f.error).includes(`39999:${S.TA}:installed-firmware`) && !/rover\.json/.test(String(f.error)), `firmware's rover: firmware-node, naming the installed-firmware list and no file; got ${show(f)}`);
 
   const after = S.readState(file);
   assert(!C.node(after, snoopy) && C.node(after, k.snowy) && C.node(after, k.walkers) && C.node(after, k.firmwareRover), 'the graph has no Snoopy, and still has Snowy, walkers and firmware\'s rover');

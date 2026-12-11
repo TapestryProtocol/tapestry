@@ -26,6 +26,7 @@
 
 const { SENTINEL, classifyBValue } = require('../../lib/bValueForms');
 const { copyD, composeCopy, composeDeletion, composeUpgrade, validateUpdateBody, itemRef, tagValue } = require('./updateEvents');
+const { answerFailure, reasonOf } = require('../../lib/answer-failure');
 
 const ROUTE = '/api/dlist-curation/update';
 const ITEM_KINDS = [9999, 39999];
@@ -66,19 +67,57 @@ function ensureWebSocket() {
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 
-/** The nostr library sometimes throws a bare string, not an Error. */
+/*
+ * A place's reason (ADR curated-dlist-update/0006 §4) holds no error text (ADR security-auth-exposure/0008 Decision 1):
+ * a reason from the closed list, "timed out" for a time limit, or, for a relay's refusal, its NIP-01 prefix word alone,
+ * never the relay's words after it.
+ */
+
+// NIP-01's machine-readable prefixes for a relay's refusal.
+const REFUSAL = /^(duplicate|pow|blocked|rate-limited|invalid|restricted|mute|error|auth-required):/;
+const refusalOf = (text) => {
+  const m = REFUSAL.exec(text);
+  return m ? `relay refused (${m[1]})` : null;
+};
+
+/** What the handler's own time limits reject with (withTimeout). */
+class TimedOut extends Error {}
+TimedOut.prototype.name = 'TimedOut';
+// What the library rejects with when its own time limit passes: a bare string for a connection, an Error for a publish.
+const LIBRARY_TIMEOUTS = new Set(['connection timed out', 'publish timed out']);
+
+/**
+ * A failure at a place, as its reason. The library rejects a failed connection with a bare string: its own time
+ * limit, or the socket error's text ("websocket error", or with the ws package the address it could not reach). So a
+ * string answers "timed out", a refusal's word when it reads as one, or "unreachable".
+ */
 function normalizeError(err) {
-  if (typeof err === 'string') return err;
-  if (err instanceof Error) return err.message || String(err);
-  if (err == null) return 'unknown error';
-  try { return JSON.stringify(err); } catch { return String(err); }
+  if (err instanceof TimedOut) return 'timed out';
+  if (typeof err === 'string') return LIBRARY_TIMEOUTS.has(err) ? 'timed out' : (refusalOf(err) || 'unreachable');
+  return reasonOf(err);
 }
+
+/**
+ * A relay send's failure. The library rejects a refusal with an Error whose message is the relay's own words; the
+ * reason names its NIP-01 prefix word only. An Error with a known cause answers that cause's reason.
+ */
+function relayError(err) {
+  if (err instanceof Error && !(err instanceof TimedOut) && reasonOf(err) === 'unexpected') {
+    if (LIBRARY_TIMEOUTS.has(err.message)) return 'timed out';
+    const refused = refusalOf(String(err.message));
+    if (refused) return refused;
+  }
+  return normalizeError(err);
+}
+
+/** A send that fulfilled with a failure's text (a newer library does this for a failed connection): its reason, or null. */
+const fulfilledFailure = (said) => (CONNECTION_FAILURE.test(String(said)) ? 'connection failure' : null);
 
 function withTimeout(promise, ms, message) {
   let timer;
   return Promise.race([
     promise,
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); }),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new TimedOut(message)), ms); }),
   ]).finally(() => clearTimeout(timer));
 }
 
@@ -225,19 +264,31 @@ function scanStrfry(filter) {
     let timer = null;
     let settled = false;
     const finish = (fn, v) => { if (!settled) { settled = true; clearTimeout(timer); fn(v); } };
-    const proc = spawn('strfry', ['scan', JSON.stringify(filter)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    // A failure is a fixed message with the exit code, never stderr or Node's own message (ADR
+    // security-auth-exposure/0008); reasonOf reads it as a child process's failure.
+    const failed = (message, fields) => Object.assign(new Error(message), { spawnargs: ['scan'] }, fields);
+    const notStarted = (e) => failed('strfry scan could not start', { code: e && typeof e.code === 'string' ? e.code : undefined });
+    let proc;
+    try {
+      proc = spawn('strfry', ['scan', JSON.stringify(filter)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      reject(notStarted(e));
+      return;
+    }
     let out = '';
-    let err = '';
     timer = setTimeout(() => {
       proc.kill('SIGKILL');
-      finish(reject, new Error(`strfry scan timed out after ${SCAN_TIMEOUT_MS}ms`));
+      finish(reject, failed(`strfry scan timed out after ${SCAN_TIMEOUT_MS}ms`, { killed: true, signal: 'SIGKILL' }));
     }, SCAN_TIMEOUT_MS);
     proc.stdout.on('data', (c) => { out += c; });
-    proc.stderr.on('data', (c) => { err += c; });
-    proc.on('error', (e) => finish(reject, e));
-    proc.on('close', (code) => {
+    // Read so the pipe never fills; never answered or logged.
+    proc.stderr.on('data', () => {});
+    proc.on('error', (e) => finish(reject, notStarted(e)));
+    proc.on('close', (code, signal) => {
       if (code !== 0) {
-        finish(reject, new Error(`strfry scan exited ${code}${err.trim() ? `: ${err.trim().slice(0, 200)}` : ''}`));
+        finish(reject, Number.isInteger(code)
+          ? failed(`strfry scan exited ${code}`, { status: code })
+          : failed('strfry scan was stopped by a signal', { status: null, signal: typeof signal === 'string' ? signal : null }));
         return;
       }
       const events = [];
@@ -521,9 +572,10 @@ async function update(req, res, d) {
       try {
         const said = await d.publishRelay(s.event, url);
         // The settled value is read as well as the status, so a fulfilled "connection failure: …" can't read as sent.
-        s.places[url] = CONNECTION_FAILURE.test(String(said)) ? { status: 'failed', error: String(said) } : { sent: true };
+        const failure = fulfilledFailure(said);
+        s.places[url] = failure ? { status: 'failed', error: failure } : { sent: true };
       } catch (err) {
-        s.places[url] = { status: 'failed', error: normalizeError(err) };
+        s.places[url] = { status: 'failed', error: relayError(err) };
       }
     })));
   }
@@ -550,11 +602,20 @@ function createUpdateHandler(deps = {}) {
     try {
       return await update(req, res, d);
     } catch (err) {
-      return res.status(500).json({ success: false, error: normalizeError(err) });
+      return answerFailure(res, err, { label: 'dlist update', body: { success: false, error: 'The list could not be updated.' } });
     } finally {
       if (sessions) sessions.close();
     }
   };
 }
 
-module.exports = { ROUTE, createUpdateHandler };
+module.exports = {
+  ROUTE,
+  createUpdateHandler,
+  // Exported for tests: each place's reason (ADR security-auth-exposure/0008) and the local scan.
+  normalizeError,
+  relayError,
+  fulfilledFailure,
+  withTimeout,
+  scanStrfry,
+};

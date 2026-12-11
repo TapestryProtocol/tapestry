@@ -5,8 +5,9 @@
  * graph-operations-foundation/0004 Decision 6 and Amendment 1). Its entry in the rules document is docs/GRAPH_RULES.md.
  *
  * Its items are { type, from, to }. For each, in this order:
- *   reserved    the type is one firmware declares (read from the active firmware's relationship type elements, so a
- *               type a later firmware adds is reserved with no edit here), or one the instance's own code writes
+ *   reserved    the type is one firmware declares (read from the installed firmware, through the installed-firmware
+ *               reader, src/lib/installedFirmware.js, so a type a later firmware adds is reserved after the reader's
+ *               next load with no edit here), or one the instance's own code writes
  *               (CODE_MADE): refused reserved-type, naming what makes it, even when the graph declares it;
  *   declared    otherwise the type must be the alias of an element in the class thread of this instance's
  *               relationship type concept, 39998:<TA>:relationship-type, read from each element's json tag (an LMDB
@@ -55,30 +56,18 @@ const BY_CATEGORY = Object.freeze({
   nostr: 'import nostr',
 });
 
-let firmwareReserved = null;
-/** { alias: what makes it } for every relationship type the active firmware declares. Read once. */
+/**
+ * { alias: what makes it } for every relationship type the installed firmware declares, from the reader's snapshot
+ * (ADR graph-operations-first-slice/0111 Decision 7, accepted 2026-12-11).
+ */
 function firmwareTypes() {
-  if (firmwareReserved) return firmwareReserved;
-  const fs = require('fs');
-  const path = require('path');
-  const firmware = require('../../api/normalize/firmware');
   const out = {};
-  const add = (rt) => {
-    if (!rt || typeof rt.alias !== 'string' || !rt.alias) return;
+  for (const data of Object.values(require('../../lib/installedFirmware').relationshipTypes())) {
+    const rt = data && data.relationshipType;
+    if (!rt || typeof rt.alias !== 'string' || !rt.alias) continue;
     out[rt.alias] = FIRMWARE_MADE[rt.alias] || BY_CATEGORY[rt.category] || 'firmware';
-  };
-  const entry = (firmware.getManifest().concepts || []).find((c) => c && c.slug === CONCEPT_SLUG);
-  if (entry) {
-    const dir = path.join(firmware.firmwareDir(), entry.dir, 'elements');
-    if (fs.existsSync(dir)) {
-      for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
-        try { add(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).relationshipType); } catch { /* a broken file declares nothing */ }
-      }
-    }
   }
-  for (const data of Object.values(firmware.allRelationshipTypes() || {})) add(data && data.relationshipType);
-  firmwareReserved = Object.freeze(out);
-  return firmwareReserved;
+  return out;
 }
 
 /** What makes `type` when it is reserved, or null. */
@@ -90,9 +79,7 @@ function reservedBy(type) {
 
 /** The handle of this instance's relationship type concept, or null with no assistant pubkey. */
 function conceptHandle() {
-  const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
-  const ta = getOwnerAssistantPubkey();
-  return ta ? `39998:${ta}:${CONCEPT_SLUG}` : null;
+  return require('../../lib/installedFirmware').conceptAddress(CONCEPT_SLUG);
 }
 
 /** The relationship type a declared element's json names, or null. */
@@ -113,10 +100,7 @@ function aliasOf(raw) {
 /** { found: boolean, aliases: Set } — the types the graph declares, read through `read`. */
 async function declaredTypes(read, handle) {
   if (!handle) return { found: false, aliases: new Set() };
-  const firmware = require('../../api/normalize/firmware');
-  const INIT = firmware.relAlias('CLASS_THREAD_INITIATION');
-  const PROP = firmware.relAlias('CLASS_THREAD_PROPAGATION');
-  const TERM = firmware.relAlias('CLASS_THREAD_TERMINATION');
+  const { INIT, PROP, TERM } = require('../../lib/installedFirmware').rel();
   const header = await read('MATCH (h:NostrEvent|TapestryNode {uuid: $handle}) WHERE h:ConceptHeader RETURN h.uuid AS uuid', { handle });
   if (!header.length) return { found: false, aliases: new Set() };
   const rows = await read(
@@ -162,7 +146,7 @@ module.exports = {
         code: 'undeclared-type',
         message: declared.found
           ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}), then add relationships of it.`
-          : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first.`,
+          : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.`,
       });
     }
     return out;

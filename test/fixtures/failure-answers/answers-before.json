@@ -1,0 +1,4717 @@
+{
+  "note": "Recorded from the unchanged code by node test/failure-answers-handlers.test.js --record. Status code and body keys of each failure answer; each success answer with the run's own values replaced.",
+  "failure": {
+    "GET /api/strfry/router-status as public": {
+      "missing": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/strfry/router-status as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "router,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/publish-signed-kind10040 as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "details,message,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      }
+    },
+    "GET /api/get-all-10040-authors-locally as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      }
+    },
+    "GET /api/get-all-10040-authors-locally as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,message,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,message,success"
+      }
+    },
+    "GET /api/get-user-counts as public": {
+      "missing": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/get-user-counts as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "message,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry-stats as public": {
+      "missing": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry-stats as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,stats,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan as public": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "count,events,limit,success,total,truncated"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan/stream as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan/stream as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "(empty)"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan/count as public": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "GET /api/strfry/scan/count as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "POST /api/strfry/publish as public": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/strfry/publish as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/neo4j/event-check as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/neo4j/event-check as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/feed as public": {
+      "missing": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "status,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "status,success"
+      }
+    },
+    "GET /api/feed as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/search/profiles as public": {
+      "missing": {
+        "status": 400,
+        "keys": "error,message,success"
+      },
+      "missing, no stderr": {
+        "status": 400,
+        "keys": "error,message,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "invalid": {
+        "status": 400,
+        "keys": "error,message,success"
+      },
+      "invalid, no stderr": {
+        "status": 400,
+        "keys": "error,message,success"
+      }
+    },
+    "GET /api/search/profiles as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "message,pubkeys,success"
+      },
+      "invalid": {
+        "status": 400,
+        "keys": "error,message,success"
+      },
+      "invalid, no stderr": {
+        "status": 400,
+        "keys": "error,message,success"
+      }
+    },
+    "GET /api/search/profiles/stream as public": {
+      "missing": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      }
+    },
+    "GET /api/search/profiles/stream as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "(text)"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "(text)"
+      }
+    },
+    "GET /api/search/profiles/keyword as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/search/profiles/keyword as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "counts,message,pubkeys,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/neo4j-health/complete as public": {
+      "missing": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      }
+    },
+    "GET /api/neo4j-health/complete as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "data,status"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "data,status"
+      }
+    },
+    "GET /api/service-management/status as public": {
+      "missing": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      }
+    },
+    "GET /api/service-management/status as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp"
+      }
+    },
+    "GET /api/service-management/logs as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      }
+    },
+    "GET /api/service-management/logs as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,logs,message,service"
+      }
+    },
+    "POST /api/strfry/negentropy-sync as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    },
+    "POST /api/assistant/publish-profile as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,localOnly,relays,stage,success"
+      }
+    },
+    "POST /api/assistant/identification-tags/publish as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "results,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "results,success"
+      }
+    },
+    "POST /api/assistant/outbox-relays/publish as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      }
+    },
+    "POST /api/assistant/duty-menu/publish as signed-in": {
+      "missing": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "invalid": {
+        "status": 200,
+        "keys": "result,success"
+      },
+      "invalid, no stderr": {
+        "status": 200,
+        "keys": "result,success"
+      }
+    },
+    "POST /api/assistant/self-map as signed-in": {
+      "missing": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "missing, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "exit": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "exit, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "timeout": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "timeout, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "signal": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "signal, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "maxbuffer": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "invalid": {
+        "status": 503,
+        "keys": "code,error,success"
+      },
+      "invalid, no stderr": {
+        "status": 503,
+        "keys": "code,error,success"
+      }
+    },
+    "POST /api/trusted-list/refresh-pinned-tag as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/trusted-list/refresh-pinned-tags-for-viewer as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/trusted-list/prepare-nip51-export as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/dlist-curation/header as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 404,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/dlist-curation/update as signed-in": {
+      "missing": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "missing, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "exit": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "exit, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "timeout": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "timeout, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "signal": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "signal, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "maxbuffer": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "invalid": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      },
+      "invalid, no stderr": {
+        "status": 503,
+        "keys": "couldntCheck,error,success"
+      }
+    },
+    "GET /api/profile-tags/available-tags as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/available-tags as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/tags-for-profile as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/tags-for-profile as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/wot-tags as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/wot-tags as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/match as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/match as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/by-id as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/by-id as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/profiles-tagged as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/profiles-tagged as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/index as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/index as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/authored-by as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/authored-by as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/pins as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/profile-tags/pins as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/for-event as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/for-event as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/headers-for-tag as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/headers-for-tag as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/for-tag as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/for-tag as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/tags/index as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/tags/index as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/tags/applicability as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/tags/applicability as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/notes-by-author as public": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/event-tags/notes-by-author as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/list-headers/my-assistant/:handle/self-declare as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/list-headers/me/:handle/self-declare/prepare as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/shared-by-me as public": {
+      "missing": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      }
+    },
+    "GET /api/shared-by-me as signed-in": {
+      "missing": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 503,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 503,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/dictionaries/concepts/new as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/dictionaries/concepts/edit as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/dictionaries/concepts/resync as signed-in": {
+      "missing": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,success"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,success"
+      }
+    },
+    "POST /api/auth/verify with a number pubkey": {
+      "missing": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      }
+    },
+    "POST /api/auth/verify with a array pubkey": {
+      "missing": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      }
+    },
+    "POST /api/auth/verify with a object pubkey": {
+      "missing": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      }
+    },
+    "POST /api/auth/verify with a boolean pubkey": {
+      "missing": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "missing, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "exit, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "timeout, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "signal, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "maxbuffer, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "error,stack"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "error,stack"
+      }
+    },
+    "POST /api/strfry/negentropy-sync as owner": {
+      "missing": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "missing, no stderr": {
+        "status": 200,
+        "keys": "error,success"
+      },
+      "exit": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "exit, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "timeout": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "timeout, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "signal": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "signal, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "maxbuffer": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "maxbuffer, no stderr": {
+        "status": 200,
+        "keys": "command,error,exitCode,output,success"
+      },
+      "invalid": {
+        "status": 500,
+        "keys": "(empty)"
+      },
+      "invalid, no stderr": {
+        "status": 500,
+        "keys": "(empty)"
+      }
+    }
+  },
+  "success": {
+    "GET /api/strfry/router-status as public": {
+      "status": 200,
+      "keys": "router,success",
+      "body": "{\"success\":true,\"router\":{\"process\":{\"status\":\"unknown\",\"detail\":\"<OUT> line one\\n<OUT> line two\"},\"configPath\":\"/etc/strfry-router-tapestry.config\",\"statePath\":\"<dir>/router-state.json\",\"streams\":[]}}"
+    },
+    "GET /api/strfry/router-status as signed-in": {
+      "status": 200,
+      "keys": "router,success",
+      "body": "{\"success\":true,\"router\":{\"process\":{\"status\":\"unknown\",\"detail\":\"<OUT> line one\\n<OUT> line two\"},\"configPath\":\"/etc/strfry-router-tapestry.config\",\"statePath\":\"<dir>/router-state.json\",\"streams\":[]}}"
+    },
+    "POST /api/publish-signed-kind10040 as signed-in": {
+      "status": 500,
+      "keys": "details,message,success",
+      "body": "{\"success\":false,\"message\":\"Publishing script completed but success unclear\",\"details\":\"<OUT> line one\\n<OUT> line two\\n\"}"
+    },
+    "GET /api/get-all-10040-authors-locally as public": {
+      "status": 200,
+      "keys": "data,message,success",
+      "body": "{\"success\":true,\"data\":{\"count\":0,\"authors\":[],\"stats\":{\"totalEventsScanned\":2,\"validEventsProcessed\":0,\"parseErrors\":2}},\"message\":\"Found 0 unique authors from 0 Kind 10040 events\"}"
+    },
+    "GET /api/get-all-10040-authors-locally as signed-in": {
+      "status": 200,
+      "keys": "data,message,success",
+      "body": "{\"success\":true,\"data\":{\"count\":0,\"authors\":[],\"stats\":{\"totalEventsScanned\":2,\"validEventsProcessed\":0,\"parseErrors\":2}},\"message\":\"Found 0 unique authors from 0 Kind 10040 events\"}"
+    },
+    "GET /api/get-user-counts as public": {
+      "status": 200,
+      "keys": "data,success",
+      "body": "{\"success\":true,\"data\":{\"pubkey\":\"<SIGNED_IN pubkey>\",\"followingCount\":null,\"verifiedFollowerCount\":0,\"verifiedMuterCount\":0,\"verifiedReporterCount\":0}}"
+    },
+    "GET /api/get-user-counts as signed-in": {
+      "status": 200,
+      "keys": "data,success",
+      "body": "{\"success\":true,\"data\":{\"pubkey\":\"<SIGNED_IN pubkey>\",\"followingCount\":null,\"verifiedFollowerCount\":0,\"verifiedMuterCount\":0,\"verifiedReporterCount\":0}}"
+    },
+    "GET /api/strfry-stats as public": {
+      "status": 200,
+      "keys": "error,stats,success",
+      "body": "{\"success\":false,\"stats\":{\"total\":0,\"kind3\":0,\"kind1984\":0,\"kind10000\":0,\"error\":\"Error parsing strfry stats output: Unexpected token 'S', \\\"<OUT>\\\"... is not valid JSON\"},\"error\":\"Error parsing strfry stats output: Unexpected token 'S', \\\"<OUT>\\\"... is not valid JSON\"}"
+    },
+    "GET /api/strfry-stats as signed-in": {
+      "status": 200,
+      "keys": "error,stats,success",
+      "body": "{\"success\":false,\"stats\":{\"total\":0,\"kind3\":0,\"kind1984\":0,\"kind10000\":0,\"error\":\"Error parsing strfry stats output: Unexpected token 'S', \\\"<OUT>\\\"... is not valid JSON\"},\"error\":\"Error parsing strfry stats output: Unexpected token 'S', \\\"<OUT>\\\"... is not valid JSON\"}"
+    },
+    "GET /api/strfry/scan as public": {
+      "status": 200,
+      "keys": "count,events,limit,success,total,truncated",
+      "body": "{\"success\":true,\"events\":[],\"count\":0,\"total\":0,\"truncated\":false,\"limit\":5}"
+    },
+    "GET /api/strfry/scan as signed-in": {
+      "status": 200,
+      "keys": "count,events,limit,success,total,truncated",
+      "body": "{\"success\":true,\"events\":[],\"count\":0,\"total\":0,\"truncated\":false,\"limit\":5}"
+    },
+    "GET /api/strfry/scan/stream as public": {
+      "status": 200,
+      "keys": "(empty)",
+      "body": ""
+    },
+    "GET /api/strfry/scan/stream as signed-in": {
+      "status": 200,
+      "keys": "(empty)",
+      "body": ""
+    },
+    "GET /api/strfry/scan/count as public": {
+      "status": 200,
+      "keys": "count,success",
+      "body": "{\"success\":true,\"count\":0}"
+    },
+    "GET /api/strfry/scan/count as signed-in": {
+      "status": 200,
+      "keys": "count,success",
+      "body": "{\"success\":true,\"count\":0}"
+    },
+    "POST /api/strfry/publish as public": {
+      "status": 200,
+      "keys": "event,success",
+      "body": "{\"success\":true,\"event\":{\"kind\":1,\"created_at\":<time>,\"tags\":[],\"content\":\"fa note\",\"pubkey\":\"<SIGNED_IN pubkey>\",\"id\":\"<hex>\",\"sig\":\"<sig>\"}}"
+    },
+    "POST /api/strfry/publish as signed-in": {
+      "status": 200,
+      "keys": "event,success",
+      "body": "{\"success\":true,\"event\":{\"kind\":1,\"created_at\":<time>,\"tags\":[],\"content\":\"fa note\",\"pubkey\":\"<SIGNED_IN pubkey>\",\"id\":\"<hex>\",\"sig\":\"<sig>\"}}"
+    },
+    "GET /api/neo4j/event-check as public": {
+      "status": 200,
+      "keys": "needsUpdate,neo4j,status,strfry,success,uuid",
+      "body": "{\"success\":true,\"uuid\":\"39998:<SIGNED_IN pubkey>:wf-slug\",\"status\":\"missing_from_strfry\",\"needsUpdate\":false,\"neo4j\":{\"created_at\":null},\"strfry\":null}"
+    },
+    "GET /api/neo4j/event-check as signed-in": {
+      "status": 200,
+      "keys": "needsUpdate,neo4j,status,strfry,success,uuid",
+      "body": "{\"success\":true,\"uuid\":\"39998:<SIGNED_IN pubkey>:wf-slug\",\"status\":\"missing_from_strfry\",\"needsUpdate\":false,\"neo4j\":{\"created_at\":null},\"strfry\":null}"
+    },
+    "GET /api/feed as public": {
+      "status": 200,
+      "keys": "status,success",
+      "body": "{\"success\":true,\"status\":\"NO_SOURCE\"}"
+    },
+    "GET /api/feed as signed-in": {
+      "status": 200,
+      "keys": "source,status,success",
+      "body": "{\"success\":true,\"status\":\"FOLLOW_LIST_UNAVAILABLE\",\"source\":{\"pubkey\":\"<SIGNED_IN pubkey>\",\"origin\":\"login\"}}"
+    },
+    "GET /api/search/profiles as public": {
+      "status": 200,
+      "keys": "message,pubkeys,success",
+      "body": "{\"success\":true,\"message\":\"No matching profiles found\",\"pubkeys\":[]}"
+    },
+    "GET /api/search/profiles as signed-in": {
+      "status": 200,
+      "keys": "message,pubkeys,success",
+      "body": "{\"success\":true,\"message\":\"No matching profiles found\",\"pubkeys\":[]}"
+    },
+    "GET /api/search/profiles/stream as public": {
+      "status": 200,
+      "keys": "(text)",
+      "body": "event: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n"
+    },
+    "GET /api/search/profiles/stream as signed-in": {
+      "status": 200,
+      "keys": "(text)",
+      "body": "event: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n"
+    },
+    "GET /api/search/profiles/keyword as public": {
+      "status": 200,
+      "keys": "counts,message,pubkeys,success",
+      "body": "{\"success\":true,\"message\":\"Whitelist file missing or unreadable\",\"counts\":{\"beforeFilter\":0,\"afterFilter\":0,\"whitelistSize\":0},\"pubkeys\":[]}"
+    },
+    "GET /api/search/profiles/keyword as signed-in": {
+      "status": 200,
+      "keys": "counts,message,pubkeys,success",
+      "body": "{\"success\":true,\"message\":\"Whitelist file missing or unreadable\",\"counts\":{\"beforeFilter\":0,\"afterFilter\":0,\"whitelistSize\":0},\"pubkeys\":[]}"
+    },
+    "GET /api/neo4j-health/complete as public": {
+      "status": 200,
+      "keys": "data,status",
+      "body": "{\"status\":\"success\",\"data\":{\"service\":{\"status\":\"unknown\",\"pid\":null,\"memoryMB\":0,\"connectionTest\":\"unknown\",\"responseTime\":null,\"source\":\"events\"},\"heap\":{\"utilizationPercent\":0,\"usedMB\":0,\"totalMB\":0,\"gcOverheadPercent\":0,\"fullGcCount\":0},\"indexes\":{\"totalIndexes\":0,\"failedIndexes\":0,\"totalConstraints\":0,\"queryTimeout\":false},\"crashPatterns\":{\"heapSpaceOom\":0,\"gcOverheadOom\":0,\"metaspaceOom\":0,\"nativeThreadOom\":0,\"apocStalling\":0,\"longTransactions\":0},\"classLoading\":{\"summary\":{\"classLoaderCount\":0,\"loadedClassCount\":0,\"unloadedClassCount\":0,\"instanceSizeBytes\":0,\"classLoadingTime\":\"NaN\",\"overhead\":\"NaN\"},\"raw\":\"<OUT> line one\\n<OUT> line two\\n\"},\"jvm\":{\"threadCount\":0,\"peakThreadCount\":0,\"safepointTime\":\"0.0\",\"safepointSyncTime\":\"0.0\",\"safepointOverhead\":\"0.0\"},\"timestamp\":\"<date>\"}}"
+    },
+    "GET /api/neo4j-health/complete as signed-in": {
+      "status": 200,
+      "keys": "data,status",
+      "body": "{\"status\":\"success\",\"data\":{\"service\":{\"status\":\"unknown\",\"pid\":null,\"memoryMB\":0,\"connectionTest\":\"unknown\",\"responseTime\":null,\"source\":\"events\"},\"heap\":{\"utilizationPercent\":0,\"usedMB\":0,\"totalMB\":0,\"gcOverheadPercent\":0,\"fullGcCount\":0},\"indexes\":{\"totalIndexes\":0,\"failedIndexes\":0,\"totalConstraints\":0,\"queryTimeout\":false},\"crashPatterns\":{\"heapSpaceOom\":0,\"gcOverheadOom\":0,\"metaspaceOom\":0,\"nativeThreadOom\":0,\"apocStalling\":0,\"longTransactions\":0},\"classLoading\":{\"summary\":{\"classLoaderCount\":0,\"loadedClassCount\":0,\"unloadedClassCount\":0,\"instanceSizeBytes\":0,\"classLoadingTime\":\"NaN\",\"overhead\":\"NaN\"},\"raw\":\"<OUT> line one\\n<OUT> line two\\n\"},\"jvm\":{\"threadCount\":0,\"peakThreadCount\":0,\"safepointTime\":\"0.0\",\"safepointSyncTime\":\"0.0\",\"safepointOverhead\":\"0.0\"},\"timestamp\":\"<date>\"}}"
+    },
+    "GET /api/service-management/status as public": {
+      "status": 200,
+      "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp",
+      "body": "{\"neo4jMetricsCollector\":{\"status\":\"unknown\",\"subState\":\"unknown\",\"pid\":null,\"uptime\":null,\"restartCount\":0,\"metricsFileStatus\":\"Not found\",\"lastCollection\":null},\"monitoringScheduler\":{\"timerStatus\":\"unknown\",\"serviceStatus\":\"unknown\",\"nextExecution\":null,\"lastExecution\":null,\"activeTasks\":0},\"timestamp\":\"<date>\"}"
+    },
+    "GET /api/service-management/status as signed-in": {
+      "status": 200,
+      "keys": "monitoringScheduler,neo4jMetricsCollector,timestamp",
+      "body": "{\"neo4jMetricsCollector\":{\"status\":\"unknown\",\"subState\":\"unknown\",\"pid\":null,\"uptime\":null,\"restartCount\":0,\"metricsFileStatus\":\"Not found\",\"lastCollection\":null},\"monitoringScheduler\":{\"timerStatus\":\"unknown\",\"serviceStatus\":\"unknown\",\"nextExecution\":null,\"lastExecution\":null,\"activeTasks\":0},\"timestamp\":\"<date>\"}"
+    },
+    "GET /api/service-management/logs as public": {
+      "status": 200,
+      "keys": "lines,logs,service,success,timestamp",
+      "body": "{\"success\":true,\"service\":\"neo4j-metrics-collector\",\"lines\":100,\"logs\":\"<OUT> line one\\n<OUT> line two\",\"timestamp\":\"<date>\"}"
+    },
+    "GET /api/service-management/logs as signed-in": {
+      "status": 200,
+      "keys": "lines,logs,service,success,timestamp",
+      "body": "{\"success\":true,\"service\":\"neo4j-metrics-collector\",\"lines\":100,\"logs\":\"<OUT> line one\\n<OUT> line two\",\"timestamp\":\"<date>\"}"
+    },
+    "POST /api/strfry/negentropy-sync as signed-in": {
+      "status": 200,
+      "keys": "command,error,exitCode,output,success",
+      "body": "{\"success\":true,\"command\":\"strfry sync wss://fa-relay.invalid --filter '{\\\"kinds\\\":[30382],\\\"authors\\\":[\\\"<SIGNED_IN pubkey>\\\"]}' --dir down\",\"output\":\"<OUT> line one\\n<OUT> line two\",\"exitCode\":0,\"error\":null}"
+    },
+    "POST /api/assistant/publish-profile as signed-in": {
+      "status": 200,
+      "keys": "assistantName,assistantPubkey,event,localOnly,message,nip05,outcome,relays,success",
+      "body": "{\"success\":true,\"event\":{\"kind\":0,\"pubkey\":\"<SIGNED_IN assistant>\",\"created_at\":<time>,\"tags\":[[\"client\",\"fa-relay.invalid\"]],\"content\":\"{\\\"name\\\":\\\"fa assistant\\\",\\\"about\\\":\\\"fa\\\",\\\"nip05\\\":\\\"tapestry-assistant-<SIGNED_IN assistant end>@fa-relay.invalid\\\"}\",\"id\":\"<hex>\",\"sig\":\"<sig>\"},\"assistantPubkey\":\"<SIGNED_IN assistant>\",\"assistantName\":\"fa assistant\",\"nip05\":{\"localPart\":\"tapestry-assistant-<SIGNED_IN assistant end>\",\"domain\":\"fa-relay.invalid\",\"address\":\"tapestry-assistant-<SIGNED_IN assistant end>@fa-relay.invalid\"},\"localOnly\":false,\"outcome\":\"not-delivered\",\"relays\":{\"total\":6,\"success\":0,\"results\":[{\"relay\":\"wss://relay.damus.io\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED relay.damus.io:443\"},{\"relay\":\"wss://relay.primal.net\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED relay.primal.net:443\"},{\"relay\":\"wss://nos.lol\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED nos.lol:443\"},{\"relay\":\"wss://purplepag.es\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED purplepag.es:443\"},{\"relay\":\"wss://profiles.nostr1.com\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED profiles.nostr1.com:443\"},{\"relay\":\"wss://wot.grapevine.network\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED wot.grapevine.network:443\"}]},\"message\":\"Your Tapestry Assistant's profile was saved on this instance's relay, but none of the 6 relays accepted it; see below.\"}"
+    },
+    "POST /api/assistant/identification-tags/publish as signed-in": {
+      "status": 200,
+      "keys": "results,success",
+      "body": "{\"success\":true,\"results\":[{\"key\":\"my-tapestry-owner\",\"name\":\"My Tapestry Owner\",\"ok\":false,\"code\":\"tag-not-found\",\"message\":\"Tag not found: the tag \\\"My Tapestry Owner\\\" has not been published yet, so this tagging can't be made here.\"}]}"
+    },
+    "POST /api/assistant/outbox-relays/publish as signed-in": {
+      "status": 200,
+      "keys": "result,success",
+      "body": "{\"success\":true,\"result\":{\"ok\":true,\"outcome\":\"not-delivered\",\"message\":\"Your Assistant's relay list was saved on this instance's relay, but none of the 6 relays accepted it; see below.\",\"localOnly\":false,\"outbox\":[\"wss://fa-relay.invalid\"],\"relays\":{\"total\":6,\"success\":0,\"results\":[{\"relay\":\"wss://relay.damus.io\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED relay.damus.io:443\"},{\"relay\":\"wss://relay.primal.net\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED relay.primal.net:443\"},{\"relay\":\"wss://nos.lol\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED nos.lol:443\"},{\"relay\":\"wss://purplepag.es\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED purplepag.es:443\"},{\"relay\":\"wss://profiles.nostr1.com\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED profiles.nostr1.com:443\"},{\"relay\":\"wss://wot.grapevine.network\",\"status\":\"unreachable\",\"reason\":\"connect ECONNREFUSED wot.grapevine.network:443\"}]}}}"
+    },
+    "POST /api/assistant/duty-menu/publish as signed-in": {
+      "status": 200,
+      "keys": "result,success",
+      "body": "{\"success\":true,\"result\":{\"ok\":true,\"outcome\":\"kept-local\",\"message\":\"Your Assistant's Duty Menu was saved on this instance's relay. There was no other relay to send it to.\",\"localOnly\":false,\"duties\":6,\"relays\":{\"total\":0,\"success\":0,\"results\":[]}}}"
+    },
+    "POST /api/assistant/self-map as signed-in": {
+      "status": 503,
+      "keys": "code,error,success",
+      "body": "{\"success\":false,\"code\":\"not-read\",\"error\":\"Nothing was published: your Assistant's current Treasure Map could not be read, and publishing without it could lose its other entries.\"}"
+    },
+    "POST /api/trusted-list/refresh-pinned-tag as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"pin event not found\"}"
+    },
+    "POST /api/trusted-list/refresh-pinned-tags-for-viewer as signed-in": {
+      "status": 200,
+      "keys": "pins,success",
+      "body": "{\"success\":true,\"pins\":[]}"
+    },
+    "POST /api/trusted-list/prepare-nip51-export as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"pin event not found\"}"
+    },
+    "POST /api/dlist-curation/header as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"community header not found on the DList relays or in local strfry\"}"
+    },
+    "POST /api/dlist-curation/update as signed-in": {
+      "status": 503,
+      "keys": "couldntCheck,error,success",
+      "body": "{\"success\":false,\"error\":\"couldn't check your assistant’s header on the community relay; your list on the community relay; nothing was signed\",\"couldntCheck\":[\"your assistant’s header on the community relay\",\"your list on the community relay\"]}"
+    },
+    "GET /api/profile-tags/available-tags as public": {
+      "status": 200,
+      "keys": "count,success,tags",
+      "body": "{\"success\":true,\"tags\":[],\"count\":0}"
+    },
+    "GET /api/profile-tags/available-tags as signed-in": {
+      "status": 200,
+      "keys": "count,success,tags",
+      "body": "{\"success\":true,\"tags\":[],\"count\":0}"
+    },
+    "GET /api/profile-tags/tags-for-profile as public": {
+      "status": 200,
+      "keys": "applications,disputes,minRank,povResolution,povSuffix,pubkey,success",
+      "body": "{\"success\":true,\"pubkey\":\"<SIGNED_IN pubkey>\",\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"applications\":[],\"disputes\":[]}"
+    },
+    "GET /api/profile-tags/tags-for-profile as signed-in": {
+      "status": 200,
+      "keys": "applications,disputes,minRank,povResolution,povSuffix,pubkey,success",
+      "body": "{\"success\":true,\"pubkey\":\"<SIGNED_IN pubkey>\",\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"applications\":[],\"disputes\":[]}"
+    },
+    "GET /api/profile-tags/wot-tags as public": {
+      "status": 200,
+      "keys": "count,minRank,povResolution,povSuffix,success,tagEventIds",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"tagEventIds\":[],\"count\":0}"
+    },
+    "GET /api/profile-tags/wot-tags as signed-in": {
+      "status": 200,
+      "keys": "count,minRank,povResolution,povSuffix,success,tagEventIds",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"tagEventIds\":[],\"count\":0}"
+    },
+    "GET /api/profile-tags/match as public": {
+      "status": 200,
+      "keys": "matches,minRank,povSuffix,query,success",
+      "body": "{\"success\":true,\"query\":\"wf-search\",\"povSuffix\":null,\"minRank\":null,\"matches\":[]}"
+    },
+    "GET /api/profile-tags/match as signed-in": {
+      "status": 200,
+      "keys": "matches,minRank,povSuffix,query,success",
+      "body": "{\"success\":true,\"query\":\"wf-search\",\"povSuffix\":null,\"minRank\":null,\"matches\":[]}"
+    },
+    "GET /api/profile-tags/by-id as public": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"tag not found\"}"
+    },
+    "GET /api/profile-tags/by-id as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"tag not found\"}"
+    },
+    "GET /api/profile-tags/profiles-tagged as public": {
+      "status": 200,
+      "keys": "minRank,povResolution,povSuffix,rows,sort,success,viewerAssertions",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"applied\",\"viewerAssertions\":{},\"rows\":[]}"
+    },
+    "GET /api/profile-tags/profiles-tagged as signed-in": {
+      "status": 200,
+      "keys": "minRank,povResolution,povSuffix,rows,sort,success,viewerAssertions",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"applied\",\"viewerAssertions\":{},\"rows\":[]}"
+    },
+    "GET /api/profile-tags/index as public": {
+      "status": 200,
+      "keys": "authoredBy,limit,minRank,offset,pinnedByMe,povResolution,povSuffix,q,rows,sort,success,total,viewerPubkey",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"used\",\"q\":\"wf-search\",\"authoredBy\":\"<SIGNED_IN pubkey>\",\"viewerPubkey\":\"<SIGNED_IN pubkey>\",\"pinnedByMe\":false,\"total\":0,\"limit\":5,\"offset\":0,\"rows\":[]}"
+    },
+    "GET /api/profile-tags/index as signed-in": {
+      "status": 200,
+      "keys": "authoredBy,limit,minRank,offset,pinnedByMe,povResolution,povSuffix,q,rows,sort,success,total,viewerPubkey",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"used\",\"q\":\"wf-search\",\"authoredBy\":\"<SIGNED_IN pubkey>\",\"viewerPubkey\":\"<SIGNED_IN pubkey>\",\"pinnedByMe\":false,\"total\":0,\"limit\":5,\"offset\":0,\"rows\":[]}"
+    },
+    "GET /api/profile-tags/authored-by as public": {
+      "status": 200,
+      "keys": "authorPubkey,minRank,povResolution,povSuffix,rows,sort,success",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"recent\",\"authorPubkey\":\"<SIGNED_IN pubkey>\",\"rows\":[]}"
+    },
+    "GET /api/profile-tags/authored-by as signed-in": {
+      "status": 200,
+      "keys": "authorPubkey,minRank,povResolution,povSuffix,rows,sort,success",
+      "body": "{\"success\":true,\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"recent\",\"authorPubkey\":\"<SIGNED_IN pubkey>\",\"rows\":[]}"
+    },
+    "GET /api/profile-tags/pins as public": {
+      "status": 200,
+      "keys": "pins,success",
+      "body": "{\"success\":true,\"pins\":[]}"
+    },
+    "GET /api/profile-tags/pins as signed-in": {
+      "status": 200,
+      "keys": "pins,success",
+      "body": "{\"success\":true,\"pins\":[]}"
+    },
+    "GET /api/event-tags/for-event as public": {
+      "status": 200,
+      "keys": "authorities,minRank,mine,povResolution,povSuffix,rawEvents,success,tags,target,unverifiable",
+      "body": "{\"success\":true,\"target\":{\"id\":\"<hex>\"},\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"authorities\":[\"<hex>\",\"<hex>\"],\"tags\":[],\"unverifiable\":[],\"mine\":[],\"rawEvents\":{}}"
+    },
+    "GET /api/event-tags/for-event as signed-in": {
+      "status": 200,
+      "keys": "authorities,minRank,mine,povResolution,povSuffix,rawEvents,success,tags,target,unverifiable",
+      "body": "{\"success\":true,\"target\":{\"id\":\"<hex>\"},\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"authorities\":[\"<hex>\",\"<hex>\"],\"tags\":[],\"unverifiable\":[],\"mine\":[],\"rawEvents\":{}}"
+    },
+    "GET /api/event-tags/headers-for-tag as public": {
+      "status": 200,
+      "keys": "authorities,headers,slug,success,tagAuthor",
+      "body": "{\"success\":true,\"tagAuthor\":\"<SIGNED_IN pubkey>\",\"slug\":\"wf-slug\",\"authorities\":[\"<hex>\",\"<hex>\"],\"headers\":[]}"
+    },
+    "GET /api/event-tags/headers-for-tag as signed-in": {
+      "status": 200,
+      "keys": "authorities,headers,slug,success,tagAuthor",
+      "body": "{\"success\":true,\"tagAuthor\":\"<SIGNED_IN pubkey>\",\"slug\":\"wf-slug\",\"authorities\":[\"<hex>\",\"<hex>\"],\"headers\":[]}"
+    },
+    "GET /api/event-tags/for-tag as public": {
+      "status": 200,
+      "keys": "authorities,limit,members,minRank,mine,notes,povResolution,povSuffix,slug,sort,success,tagAuthor,total,truncated",
+      "body": "{\"success\":true,\"tagAuthor\":\"<SIGNED_IN pubkey>\",\"slug\":\"wf-slug\",\"authorities\":[\"<hex>\",\"<hex>\"],\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"recent\",\"notes\":[],\"members\":[],\"mine\":[],\"total\":0,\"truncated\":false,\"limit\":50}"
+    },
+    "GET /api/event-tags/for-tag as signed-in": {
+      "status": 200,
+      "keys": "authorities,limit,members,minRank,mine,notes,povResolution,povSuffix,slug,sort,success,tagAuthor,total,truncated",
+      "body": "{\"success\":true,\"tagAuthor\":\"<SIGNED_IN pubkey>\",\"slug\":\"wf-slug\",\"authorities\":[\"<hex>\",\"<hex>\"],\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"recent\",\"notes\":[],\"members\":[],\"mine\":[],\"total\":0,\"truncated\":false,\"limit\":50}"
+    },
+    "GET /api/tags/index as public": {
+      "status": 200,
+      "keys": "authorities,limit,minRank,offset,povResolution,povSuffix,rows,sort,success,total",
+      "body": "{\"success\":true,\"authorities\":[\"<hex>\",\"<hex>\"],\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"used\",\"rows\":[],\"total\":0,\"offset\":0,\"limit\":5}"
+    },
+    "GET /api/tags/index as signed-in": {
+      "status": 200,
+      "keys": "authorities,limit,minRank,offset,povResolution,povSuffix,rows,sort,success,total",
+      "body": "{\"success\":true,\"authorities\":[\"<hex>\",\"<hex>\"],\"povSuffix\":null,\"minRank\":null,\"povResolution\":{\"mode\":\"unfiltered\",\"fellBackToHouse\":false,\"requested\":\"house\",\"delegateSource\":\"none\",\"povSuffix\":null,\"minRank\":null,\"scoresExist\":null},\"sort\":\"used\",\"rows\":[],\"total\":0,\"offset\":0,\"limit\":5}"
+    },
+    "GET /api/tags/applicability as public": {
+      "status": 200,
+      "keys": "members,source,success,type,viewerIncluded",
+      "body": "{\"success\":true,\"source\":\"live\",\"type\":\"pubkey\",\"viewerIncluded\":true,\"members\":[]}"
+    },
+    "GET /api/tags/applicability as signed-in": {
+      "status": 200,
+      "keys": "members,source,success,type,viewerIncluded",
+      "body": "{\"success\":true,\"source\":\"live\",\"type\":\"pubkey\",\"viewerIncluded\":true,\"members\":[]}"
+    },
+    "GET /api/event-tags/notes-by-author as public": {
+      "status": 200,
+      "keys": "authorPubkey,limit,notes,success,total,truncated",
+      "body": "{\"success\":true,\"authorPubkey\":\"<SIGNED_IN pubkey>\",\"notes\":[],\"total\":0,\"truncated\":false,\"limit\":50}"
+    },
+    "GET /api/event-tags/notes-by-author as signed-in": {
+      "status": 200,
+      "keys": "authorPubkey,limit,notes,success,total,truncated",
+      "body": "{\"success\":true,\"authorPubkey\":\"<SIGNED_IN pubkey>\",\"notes\":[],\"total\":0,\"truncated\":false,\"limit\":50}"
+    },
+    "POST /api/list-headers/my-assistant/:handle/self-declare as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"No header 39998:<SIGNED_IN assistant>:fa-slug on this instance\"}"
+    },
+    "POST /api/list-headers/me/:handle/self-declare/prepare as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"No header 39998:<SIGNED_IN pubkey>:fa-slug on this instance\"}"
+    },
+    "GET /api/shared-by-me as public": {
+      "status": 200,
+      "keys": "concepts,relay,relayError,relayOk,success,ta",
+      "body": "{\"success\":true,\"ta\":\"<hex>\",\"relay\":\"wss://dcosl.brainstorm.world\",\"relayOk\":true,\"relayError\":null,\"concepts\":[]}"
+    },
+    "GET /api/shared-by-me as signed-in": {
+      "status": 200,
+      "keys": "concepts,relay,relayError,relayOk,success,ta",
+      "body": "{\"success\":true,\"ta\":\"<hex>\",\"relay\":\"wss://dcosl.brainstorm.world\",\"relayOk\":true,\"relayError\":null,\"concepts\":[]}"
+    },
+    "POST /api/dictionaries/concepts/new as signed-in": {
+      "status": 502,
+      "keys": "code,error,success",
+      "body": "{\"success\":false,\"code\":\"source-unreachable\",\"error\":\"Couldn't reach the community relay to read the shared concept's header, so nothing was created. Try again\"}"
+    },
+    "POST /api/dictionaries/concepts/edit as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"Your Assistant has no header 39998:<SIGNED_IN assistant>:fa-slug on this instance\"}"
+    },
+    "POST /api/dictionaries/concepts/resync as signed-in": {
+      "status": 404,
+      "keys": "error,success",
+      "body": "{\"success\":false,\"error\":\"Your Assistant has no header 39998:<SIGNED_IN assistant>:fa-slug on this instance\"}"
+    },
+    "POST /api/strfry/negentropy-sync as owner": {
+      "status": 200,
+      "keys": "command,error,exitCode,output,success",
+      "body": "{\"success\":true,\"command\":\"strfry sync wss://fa-relay.invalid --filter '{\\\"kinds\\\":[30382],\\\"authors\\\":[\\\"<SIGNED_IN pubkey>\\\"]}' --dir down\",\"output\":\"<OUT> line one\\n<OUT> line two\",\"exitCode\":0,\"error\":null}"
+    }
+  }
+}

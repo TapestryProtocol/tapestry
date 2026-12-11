@@ -32,15 +32,39 @@ test('R1: first boot does not copy the old router config, whose streams would ru
 /* ── Firmware on first boot ── */
 
 /** Runs the script with a stub curl. `statuses` are install-status answers, in order; the last repeats. */
-function runFirmwareScript({ statuses, installResults = ['{"success":true}'], tries = 6, marker }) {
+/**
+ * Runs tools/firmware-on-boot.sh with a stand-in curl first on PATH. An install POST is logged `POST <url>`; a
+ * migration's POST (story graph-operations-first-slice #110, ADR 0110 Decision 12) is logged `MIGRATE <url>|<body>|<header>`.
+ * installed-firmware-list's answers migrateResult, or nothing with curl's timeout exit (28) when that is null; an array
+ * gives one answer a call, the last repeating. tapestry-keys' answers keysResult the same way.
+ */
+function runFirmwareScript({ statuses, installResults = ['{"success":true}'], tries = 6, marker, migrateResult = '{"success":true,"data":{"state":"done"}}', keysResult = '{"success":true,"data":{"state":"already-applied"}}', migrateTries = 3 }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'firmware-on-boot-'));
   const calls = path.join(dir, 'calls');
   const markerFile = path.join(dir, 'marker');
   if (marker !== undefined) fs.writeFileSync(markerFile, marker);
   fs.writeFileSync(path.join(dir, 'statuses'), statuses.join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'results'), installResults.join('\n') + '\n');
+  const lines = (x) => (Array.isArray(x) ? x : [x]).join('\n') + '\n';
+  if (migrateResult !== null) fs.writeFileSync(path.join(dir, 'migrate'), lines(migrateResult));
+  if (keysResult !== null) fs.writeFileSync(path.join(dir, 'keys'), lines(keysResult));
   fs.writeFileSync(path.join(dir, 'curl'), `#!/bin/bash
+args=("$@"); body=""; header=""
+for ((i=0; i<\${#args[@]}; i++)); do
+  case "\${args[i]}" in
+    -d|--data) body="\${args[i+1]}" ;;
+    -H) header="\${args[i+1]}" ;;
+  esac
+done
 case "$*" in
+  *lifecycle/migrate*)
+    echo "MIGRATE \${@: -1}|$body|$header" >> "${calls}"
+    case "$body" in *tapestry-keys*) f="${dir}/keys" ;; *) f="${dir}/migrate" ;; esac
+    [ -f "$f" ] || exit 28
+    line="$(head -n 1 "$f")"
+    [ "$(wc -l < "$f")" -gt 1 ] && sed -i.bak 1d "$f"
+    printf '%s' "$line"
+    ;;
   *-X\\ POST*)
     echo POST "\${@: -1}" >> "${calls}"
     line="$(head -n 1 "${dir}/results")"
@@ -57,11 +81,12 @@ esac
 `, { mode: 0o755 });
   const out = spawnSync('bash', [FIRMWARE_SCRIPT], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FIRMWARE_ON_BOOT_WAIT_SECONDS: '0', FIRMWARE_ON_BOOT_TRIES: String(tries), FIRMWARE_ON_BOOT_MARKER: markerFile },
+    // No FIRMWARE_ON_BOOT_ setting of this process's own reaches the script.
+    env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FIRMWARE_ON_BOOT_'))), PATH: `${dir}:${process.env.PATH}`, FIRMWARE_ON_BOOT_WAIT_SECONDS: '0', FIRMWARE_ON_BOOT_TRIES: String(tries), ...(migrateTries === null ? {} : { FIRMWARE_ON_BOOT_MIGRATE_TRIES: String(migrateTries) }), FIRMWARE_ON_BOOT_MARKER: markerFile },
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [];
   const written = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null;
-  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), log, marker: written };
+  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), migrations: log.filter((l) => l.startsWith('MIGRATE')), log, marker: written };
 }
 
 const INSTALLED = '{"success":true,"installed":true,"installedCount":3,"totalCount":3,"activeVersion":"v2"}';
@@ -99,6 +124,100 @@ test('F10: a new firmware version installs again', () => {
   const r = runFirmwareScript({ statuses: [INSTALLED, INSTALLED], marker: 'v1' });
   assert(r.posts.length === 1, `expected one POST, got ${r.posts}`);
   assert(r.marker === 'v2', `marker: ${r.marker}`);
+});
+
+// Story graph-operations-first-slice #110, the owner's ruling of 2026-12-11 (ADR 0110 Decision 12): every boot runs
+// lifecycle migrate --migration installed-firmware-list once firmware is installed; a failed migration doesn't stop it.
+const MIGRATE_ROUTE = '/api/tapestry/lifecycle/migrate';
+// Review round 1, finding 6: tapestry-keys first, which installed-firmware-list requires (ADR 0110 Decision 8), each
+// waiting up to 600 s for its job.
+const KEYS_BODY = '{"migration":"tapestry-keys","wait":600}';
+const MIGRATE_BODY = '{"migration":"installed-firmware-list","wait":600}';
+const parts = (line) => line.slice('MIGRATE '.length).split('|');
+
+test('BT1: firmware already installed: no install, then tapestry-keys and installed-firmware-list, in that order, each POSTed with its body and JSON content type', () => {
+  const r = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2' });
+  assert(r.status === 0, `exit ${r.status}`);
+  assert(r.posts.length === 0, `expected no install POST, got ${r.posts}`);
+  assert(r.migrations.length === 2, `expected two migration POSTs, got ${r.migrations}`);
+  for (const [line, want] of [[r.migrations[0], KEYS_BODY], [r.migrations[1], MIGRATE_BODY]]) {
+    const [url, body, header] = parts(line);
+    assert(url.endsWith(MIGRATE_ROUTE) && body === want && /^Content-Type: application\/json$/i.test(header), `the call ${line}; want the body ${want}`);
+  }
+});
+
+test('BT2: a fresh instance installs, then runs the two migrations once', () => {
+  const r = runFirmwareScript({ statuses: [MISSING, INSTALLED] });
+  assert(r.status === 0, `exit ${r.status}`);
+  assert(r.marker === 'v2', `marker: ${r.marker}`);
+  const install = r.log.findIndex((l) => l.startsWith('POST'));
+  const migration = r.log.findIndex((l) => l.startsWith('MIGRATE'));
+  assert(r.migrations.length === 2 && install >= 0 && migration > install, `install, then the two migrations; got ${r.log}`);
+});
+
+test('BT3: a failed or silent migration is logged and the boot goes on; an applied one is named', () => {
+  for (const migrateResult of ['{"success":false,"code":"busy"}', null]) {
+    const r = runFirmwareScript({ statuses: [MISSING, INSTALLED], migrateResult });
+    assert(r.status === 0, `${migrateResult}: exit ${r.status}`);
+    assert(r.marker === 'v2', `${migrateResult}: marker ${r.marker}`);
+    assert(/migration.*fail|fail.*migration/i.test(r.stdout), `${migrateResult}: stdout says the migration failed; got ${r.stdout}`);
+  }
+  const r = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":true,"data":{"state":"already-applied"}}' });
+  assert(r.status === 0 && /already-applied/.test(r.stdout), `stdout names already-applied; got ${r.status} ${r.stdout}`);
+});
+
+test('BT4: an install that never finishes runs no migration', () => {
+  const r = runFirmwareScript({ statuses: [INSTALLED], installResults: ['{"success":false,"error":"killed"}'], tries: 3 });
+  assert(r.status !== 0, `exit ${r.status}`);
+  assert(r.migrations.length === 0, `no migration POST; got ${r.migrations}`);
+});
+
+/** The install route's real 500 list-not-written body, from src/api/firmware/installRoute.js in a child. */
+function routeListNotWritten() {
+  const S = require('./helpers/graphOpsSuite');
+  const dir = S.tmp('install-list-bt-');
+  const input = { cases: [{ install: { body: { success: true, created: 3 } }, seed: { status: 409, body: { success: false, code: 'busy', error: 'E1' } } }] };
+  const r = spawnSync(process.execPath, [path.join(REPO, 'test/helpers/firmwareInstallListChild.js')], { cwd: REPO, env: { ...S.childEnv(dir, { firmwareFolder: 'empty' }), TEST_OWNER: S.OWNER }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
+  const out = JSON.parse(String(r.stdout).split('@@RESULT@@')[1]);
+  const res = out.results[0];
+  assert(res.status === 500 && res.json.code === 'list-not-written', `the route answers 500 list-not-written; got ${res.status} ${JSON.stringify(res.json)}`);
+  return JSON.stringify(res.json);
+}
+
+test('BT5 [review round 1, finding 3]: the route\'s real 500 list-not-written body, which holds the install\'s own success, writes no marker; the install is tried again', () => {
+  const body = routeListNotWritten();
+  assert(body.includes('"success":true'), 'the body holds the install\'s nested success, the case the script has to see past');
+  const r = runFirmwareScript({ statuses: [MISSING, MISSING, INSTALLED], installResults: [body, '{"success":true}'] });
+  assert(r.status === 0, `exit ${r.status}`);
+  assert(r.posts.length === 2, `the install is tried again after the 500; got ${r.posts}`);
+  assert(r.marker === 'v2', `the marker is written only after the second, whole install; got ${r.marker}`);
+  const once = runFirmwareScript({ statuses: [MISSING], installResults: [body], tries: 2 });
+  assert(once.marker === null, `after the 500 alone, no marker; got ${once.marker}`);
+});
+
+test('BT7 [review round 2, R2-3]: a migration answer that holds "success":true but doesn\'t start with it is a failure; with no FIRMWARE_ON_BOOT_MIGRATE_TRIES, busy is asked 120 times', () => {
+  const late = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"error":"x","success":true,"data":{"state":"done"}}' });
+  assert(late.status === 0 && /installed-firmware-list migration failed/.test(late.stdout) && !/installed-firmware-list migration: /.test(late.stdout), `logged as failed; got ${late.stdout}`);
+  const busy = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":false,"code":"busy","error":"held"}', migrateTries: null });
+  const list = busy.migrations.filter((l) => parts(l)[1] === MIGRATE_BODY).length;
+  assert(busy.status === 0 && list === 120, `120 tries by default; got ${list}`);
+});
+
+test('BT6 [review round 1, finding 6]: tapestry-keys still running holds the lock: installed-firmware-list, answered busy, is asked again until it runs', () => {
+  const r = runFirmwareScript({
+    statuses: [INSTALLED], marker: 'v2',
+    keysResult: '{"success":true,"data":{"state":"running"}}',
+    migrateResult: ['{"success":false,"code":"busy","error":"held"}', '{"success":false,"code":"busy","error":"held"}', '{"success":true,"data":{"state":"done"}}'],
+    migrateTries: 5,
+  });
+  assert(r.status === 0, `exit ${r.status}`);
+  const bodies = r.migrations.map((l) => parts(l)[1]);
+  assert(JSON.stringify(bodies) === JSON.stringify([KEYS_BODY, MIGRATE_BODY, MIGRATE_BODY, MIGRATE_BODY]), `keys once, then the list until it runs; got ${bodies}`);
+  assert(/installed-firmware-list migration: done/.test(r.stdout), `stdout names it done; got ${r.stdout}`);
+  const given = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":false,"code":"busy","error":"held"}', migrateTries: 3 });
+  assert(given.status === 0 && given.migrations.length === 1 + 3 && /fail/i.test(given.stdout), `busy throughout: three tries, logged, the boot goes on; got ${given.status} ${given.migrations.length} ${given.stdout}`);
+  const other = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":false,"code":"run-tapestry-keys-first","error":"x"}', migrateTries: 3 });
+  assert(other.migrations.length === 2 && /fail/i.test(other.stdout), `another refusal isn't asked again; got ${other.migrations.length} ${other.stdout}`);
 });
 
 test('F3: it waits for Neo4j rather than installing against a database that is down', () => {

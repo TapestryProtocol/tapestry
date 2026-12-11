@@ -4,6 +4,7 @@
 **Date:** 2026-05-19
 **Story:** `engineering-team/stories/11-community-reference-superset-link.md`
 **Relates to:** ADR 0005 (+Rev 1, Rev 2), ADR 0006, ADR 0007
+**Amended by:** `graph-operations-first-slice` ADR 0098 (2026-12-10): the anchor and its link are made at firmware install by the route, and by the class-thread pull's anchor step on an instance where they are missing.
 
 ## Context
 The `REFERENCES` edge from ADR 0005 is inert; #10 unblocked Phase A by giving deterministic concept-graph resolution. Story #11's intent (verbatim from the originating discussion): establish the **structural placeholder** — `localSuperset-[:IS_A_SUPERSET_OF]->communitySuperset` — so the community's structure is reachable by class-thread traversal **without bulk-copying** the curator's elements/sets (explicitly deferred).

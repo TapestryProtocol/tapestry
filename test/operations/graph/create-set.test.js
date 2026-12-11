@@ -27,8 +27,8 @@
  *        list-relationships of the parent lists the link
  *   CS6  a set under a set: Ribbons under show beagles, whose s tag names show beagles, in beagle's class thread
  *   CS7  a set under walkers is in dog's and pet's class threads: threads lists both, by tapestryKey
- *   CS8  a firmware concept's superset, another author's superset and another author's set each take a set, and a set
- *        in no class thread takes one too, with no threads
+ *   CS8  a firmware concept's superset, another author's superset and another author's set each take a set; a set in
+ *        no class thread is refused unreached-parent (story graph-operations-first-slice #101, ADR 0101 Decision 9)
  *   CS9  a name is trimmed and collapsed; a description left out or blank leaves no tag and no JSON description; a name
  *        of 200 characters is made
  *   CS10 the same call again is already-exists: nothing changes, nothing is recorded, the same set, nothing differs
@@ -56,7 +56,8 @@
  *   CS28 the refusal run changed nothing and recorded nothing
  *   CS29 a set concept whose schema asks more refuses JSON that doesn't fit: invalid-fields, by element-fits-schema
  *   CS30 a set concept with no schema, or one that can't be read, is refused no-schema
- *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed
+ *   CS31 with no assistant key, or with no set concept superset, it is refused not-installed; the keyless sentence
+ *        says what makes the key (story 97), the setless one names lifecycle seed-firmware (story 94)
  *   CS32 a write whose entry can't be recorded keeps nothing
  *   CS33 a mark on the set concept's slug reaches the set in the same write, its entry records the copy; another
  *        concept above the set concept's superset joins wordTypes and the report
@@ -291,7 +292,7 @@ test('CS7: a set under walkers is in dog\'s and pet\'s class threads: threads li
   assert(show(keysIn(d.threads)) === show(sorted([k.dog, k.pet])), `threads: dog and pet, whose class threads both reach walkers, in tapestryKey order (rule 3); got ${show(d.threads)}`);
 });
 
-test('CS8: a firmware concept\'s superset, another author\'s superset and another author\'s set each take a set; one in no class thread has no threads', async () => {
+test('CS8: a firmware concept\'s superset, another author\'s superset and another author\'s set each take a set; one in no class thread is refused', async () => {
   const { k } = await main();
   const g = await graph();
   for (const [id, parent, concept] of [['fw-parent', k.relationshipTypeSuperset, k.relationshipType], ['peer-parent', k.relaySuperset, k.relay], ['peer-set-parent', k.peerSet, k.relay]]) {
@@ -300,8 +301,11 @@ test('CS8: a firmware concept\'s superset, another author\'s superset and anothe
     assert(show(keysIn(d.threads)) === show([concept]), `${id}: threads names the concept whose class thread reaches the parent; got ${show(d.threads)}`);
     assert(C.node(g, d.set.tapestryKey).props.pubkey === TA, `${id}: the set is this instance's own claim, its author the assistant`);
   }
-  const lost = await ok('orphan-parent');
-  assert(lost.outcome === 'created' && show(lost.threads) === show([]), `a set under a set no concept's class thread reaches is made, with no threads (Decision 4); got ${show(lost)}`);
+  // Story graph-operations-first-slice #101 (ADR 0101 Decision 9): a parent no superset reaches is refused.
+  needDecl();
+  const lost = (await main()).a.req('orphan-parent');
+  assert(lost.status === 409 && lost.body.code === 'unreached-parent' && lost.body.input === 'parent', `a set under a set no concept's class thread reaches is refused unreached-parent, naming parent; got ${lost.status} ${show(lost.body).slice(0, 400)}`);
+  assert(!g.nodes.some((n) => n.props.name === 'Lost'), 'no set named Lost was made');
 });
 
 test('CS9: a name is trimmed and collapsed; a description left out or blank leaves no tag and no JSON description; a name of 200 characters is made', async () => {
@@ -462,7 +466,7 @@ test('CS16: it is listed with its guard, repeatKey, inputs and every refusal, an
   assert(ins.parent && ins.parent.required === true && ins.name && ins.name.required === true && ins.description && !ins.description.required && (ins.description.schema || {}).maxLength === 10000,
     `parent and name are required; description is not, up to 10,000 characters; got ${show(ins)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
-  const want = { 'bad-name': 400, 'bad-description': 400, 'not-installed': 409, 'unknown-node': 404, 'not-a-parent': 409, 'no-free-address': 409, 'invalid-fields': 400, 'no-schema': 409 };
+  const want = { 'bad-name': 400, 'bad-description': 400, 'not-installed': 409, 'unknown-node': 404, 'not-a-parent': 409, 'unreached-parent': 409, 'no-free-address': 409, 'invalid-fields': 400, 'no-schema': 409 };
   for (const [code, st] of Object.entries(want)) assert(status[code] === st, `its refusals include ${code} (${st}), Decision 15's; got ${show(status)}`);
   for (const code of ['missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(code in status, `its refusals include ${code}; got ${show(Object.keys(status))}`);
   const child = spawnSync(process.execPath, ['-e', `
@@ -488,6 +492,7 @@ test('CS18: the catalog\'s §2 row gives create-set as built: its inputs, its ru
   const row = text.split('\n').find((l) => l.startsWith('| `create-set` |')) || '';
   assert(row.includes('`parent`') && row.includes('`name`') && row.includes('`description?`'), `its inputs: parent, name and description? (Decision 1); got ${show(row)}`);
   assert(row.includes('`element-fits-schema`') && /differs/.test(row) && /already-exists/.test(row), `it names its rule, and the repeat's answer and report (Decisions 7 and 9); got ${show(row)}`);
+  assert(row.includes('`unreached-parent`'), `it names unreached-parent (story graph-operations-first-slice #101); got ${show(row)}`);
 });
 
 test('CS19: the fake graph runs R6 and R7 as the ADR writes them, answering as Neo4j would', async () => {
@@ -686,8 +691,8 @@ test('CS31: with no assistant key, or with no set concept superset, it is refuse
   const keyless = await variant({}, (k) => [post('ni', 'owner', { parent: k.beagleSuperset, name: 'Keyless' })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = keyless.a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `with no assistant: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made: the firmware isn't installed. ${ADVICE}`, `with no assistant: the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `with no assistant: it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made. ${S.MAKES_KEY}`, `with no assistant: the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   assert(unchanged(keyless), 'and nothing is written');
   const setless = await variant({ noSetConcept: true }, (k) => [post('ni2', 'owner', { parent: k.beagleSuperset, name: 'Setless' })]);
   const y = setless.a.req('ni2');
@@ -747,6 +752,8 @@ test('CS34: create-set reads a parent as link-set does: the same nodes accepted,
         `${name}: the same refusal, in the same words (Decision 4); create-set ${show(cs.body)}, link-set ${show(ls.body)}`);
     }
   }
+  // Story graph-operations-first-slice #101: both refuse the orphan set, in requireReached's words.
+  assert(a.req('cs-orphanSet').body.code === 'unreached-parent', `the orphan set, which no superset reaches, is refused unreached-parent; got ${show(a.req('cs-orphanSet').body)}`);
 });
 
 test('CS35: the new module requires nothing that signs, publishes or reads a key', () => {

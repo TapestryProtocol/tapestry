@@ -10,12 +10,16 @@ import useCreateTapestry from './useCreateTapestry';
  * Owner-gated. The owner titles the tapestry, picks existing member concepts, chooses a
  * signing identity (Tapestry Assistant | their own key), and publishes a real, explorable
  * kind-39999 element. Cross-concept integration authoring is a deferred fast-follow.
+ *
+ * The new Tapestry is tagged with the tapestry concept's address as the server answers it. When
+ * the concept is not installed, or its read fails, the page says so and draws no form (ADR
+ * graph-operations-first-slice/0113 Decision 12).
  */
 export default function NewTapestry() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isOwner = hasAdminAccess(user);
-  const { concepts, conceptsLoading, conceptsError, create } = useCreateTapestry();
+  const { concepts, conceptsLoading, conceptsError, tapestryConcept, create } = useCreateTapestry();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -52,6 +56,20 @@ export default function NewTapestry() {
         <p className="placeholder">
           Creating a Tapestry is owner-only. Sign in as the instance owner to author one.
         </p>
+      </div>
+    );
+  }
+
+  if (tapestryConcept.loading || tapestryConcept.error || !tapestryConcept.installed) {
+    return (
+      <div className="page">
+        <Breadcrumbs />
+        <h1>🧵 Create New Tapestry</h1>
+        {tapestryConcept.loading && <p className="placeholder">Loading the tapestry concept…</p>}
+        {tapestryConcept.error && <p className="error">Could not read the tapestry concept: {tapestryConcept.error}</p>}
+        {!tapestryConcept.loading && !tapestryConcept.error && (
+          <p className="placeholder">The tapestry concept is not installed on this instance, so a Tapestry can't be made here.</p>
+        )}
       </div>
     );
   }

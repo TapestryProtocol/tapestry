@@ -158,12 +158,14 @@ const FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.PRI
  * Rule 10's second read (Decision 7): for each pair { key, superset }, whether the key names a node (not a change entry
  * or a tag), whether the superset's class thread reaches it, down through any sets below the superset to an element,
  * and whether it counts from the point of view, all in one UNWIND. `trust` is reads.js's fragment for n, carrying pair
- * and held.
+ * and held. The thread is walked up from n, each node above it taken once before it is matched to the superset, so
+ * Neo4j walks each node once and a loop costs what a chain does (story graph-operations-first-slice #102, ADR
+ * graph-operations-first-slice/0102 Decision 14).
  */
 const JUDGE = (T, trust) => `UNWIND $pairs AS pair
   OPTIONAL MATCH (n:TapestryNode {tapestryKey: pair.key})
   WHERE NOT n:GraphChange AND NOT n:NostrEventTag
-  WITH pair, n, EXISTS { MATCH (:TapestryNode {tapestryKey: pair.superset})-[:${T.PROP}*0..]->()-[:${T.TERM}]->(n) } AS held
+  WITH pair, n, EXISTS { MATCH (n)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(s:TapestryNode) WITH DISTINCT s, pair WHERE s.tapestryKey = pair.superset } AS held
   ${trust}
   RETURN pair.key AS key, pair.superset AS superset, n.tapestryKey AS found, coalesce(n.tapestryValue, n.name) AS name,
          n.uuid AS address, held, counts`;

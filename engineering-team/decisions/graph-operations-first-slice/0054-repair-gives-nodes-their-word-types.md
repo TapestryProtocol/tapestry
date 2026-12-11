@@ -224,6 +224,10 @@ A violation is one finding, and ADR 0047 Decision 5 gave each key its own id. So
   - AC5's live case needs a scratch stack (`scripts/scratch-stack.sh`), with a tapestry element whose JSON is what `buildTapestryDraft` writes, made an element of tapestry, which reaches graph.
 - **Branches:** staging only. No sandbox branch carries the operations.
 
+## Amendment 1 (2026-12-11, story graph-operations-first-slice #106): one kind of fix
+
+`rules repair` has one kind of fix now, `add-word-types`. The fix with no kind, `property-has-one-parent`'s, left `repair.js` with the input `firmwareOverride`, the refusal `firmware-concept` and a fix's `removed`, `firmwareOverride` and `letters` (ADR graph-operations-first-slice/0106 Decision 7). A repair locks the node each fix changes. What it does for `word-types-hold-concept-keys` is unchanged in every answer. The text above stays as it was decided.
+
 ## Out of scope
 
 - The app's tapestry builder (the intake entry of 2026-12-06).

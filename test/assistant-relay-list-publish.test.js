@@ -327,7 +327,8 @@ test('P9: a failed local write sends the list nowhere and says so — ok false, 
   const r = got.result || {};
   assert(got.res.statusCode === 200 && got.body.success === true, `the request itself succeeds: ${got.res.statusCode} ${show(got.body)}`);
   assert(r.ok === false && r.stage === 'local' && r.outcome === 'not-delivered', `want ok false, stage local, not-delivered: ${show(r)}`);
-  assert(r.message === O.PUBLISH.localFailed('strfry import failed (fixture)'), `want ${show(O.PUBLISH.localFailed('strfry import failed (fixture)'))}, got ${show(r.message)}`);
+  // The reason is one from the closed list, never the error's text (ADR security-auth-exposure/0008).
+  assert(r.message === O.PUBLISH.localFailed('unexpected'), `want ${show(O.PUBLISH.localFailed('unexpected'))}, got ${show(r.message)}`);
   assert(got.calls.publishToRelays.length === 0, 'nothing is sent to any relay');
 });
 

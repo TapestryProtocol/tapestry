@@ -21,9 +21,9 @@
  * judge for the call (callJudge), which reads each node's JSON once a chunk and runs both rules; this module judges
  * nothing itself. The sorting keeps its own judge, so a usable concept's schema is read at most twice a call, once to
  * sort it and once to judge its pairs, and its enumerated fields once (ADR graph-operations-first-slice/0091 Decisions 1
- * and 2). Firmware's own nodes, marked as graph describe-node marks them (K.isFirmwareOwn, by the node's address and,
- * for the node of one of firmware's set links, its install record: ADR graph-operations-first-slice/0095), go in their
- * own list with their own counts (Decision 3).
+ * and 2). Firmware's own nodes, marked as graph describe-node marks them (K.isFirmwareOwn, by the node's address, as the
+ * installed-firmware reader says: ADR graph-operations-first-slice/0110 Decision 2), go in their own list with their own
+ * counts (Decision 3).
  *
  * Like the other _*.js modules, it opens nothing when it loads, and its name starts with `_`, so the loader skips it.
  */
@@ -122,13 +122,11 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
   const page = [];
   const firmwarePage = [];
 
-  // Firmware's own nodes, marked as graph describe-node marks one (K.isFirmwareOwn: its address, or for a set link's
-  // node its shape and install record, WG1's relationshipLetter, cameFrom and installed; ADR 0095), the sets worked
-  // out once a call: with no assistant key or an unreadable firmware folder they are empty, and the first problem is
-  // answered (Decision 3).
+  // Firmware's own nodes, marked as graph describe-node marks one (K.isFirmwareOwn, by its address, as the installed-firmware
+  // reader says; story graph-operations-first-slice #110, ADR 0110 Decision 2). With no assistant key, or while
+  // firmware's own can't be told apart, the first problem is answered (Decision 3).
   const firmwareNodes = K.firmwareNodeAddresses();
-  const isFirmwareOwn = (row) => (typeof row.address === 'string' && !!row.address && (K.isFirmware(row.address) || firmwareNodes.addresses.has(row.address)))
-    || (firmwareNodes.letterFiles.size > 0 && K.isFirmwareSetLink(row));
+  const isFirmwareOwn = (row) => typeof row.address === 'string' && !!row.address && K.isFirmwareOwn({ address: row.address });
 
   // Each concept sorted once a call, by one judge (Decision 1): 'none' (no JSON schema node), 'broken' (named in
   // conceptsNotJudged) or 'usable'. A check of an empty JSON in its write form: fits null and not waiting is rule 7's
