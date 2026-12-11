@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Amended by:** graph-operations-first-slice ADR 0090 (2026-12-10): Decision 3's "one agent per home" is no longer the only way. A home may hold named profiles, each with its own key, picked by --profile or TAPESTRY_PROFILE. With none picked, Decision 3 holds as written.
 **Amended by:** graph-operations-first-slice ADR 0115 (2026-12-10): Decision 1's flag rules gain a step after them, in both commands. `--<input>-file <path>` gives an input's value as the text of a file, and `--<input>-file -` as the text on standard input. Every other flag is read as Decision 1 says.
+**Amended by:** the amendment of 2026-12-11 at the end of this ADR (proposed, for the protocol lead's ruling): Decision 8's skill names the operations, grouped by job, and a test holds it to the catalog. The rest of Decision 8 holds.
 **Date:** 2026-11-08
 **Story:** `engineering-team/stories/graph-operations-foundation/6-external-cli-and-agent-skill.md`
 
@@ -260,3 +261,33 @@ tapestry help | --help | -h | --version
 - Any change to the instance's sign-in, or to who may call what.
 - A record of calls on the agent's machine.
 - Removing the March `tapestry-cli` from any machine.
+
+## Amendment of 2026-12-11. The skill names the operations, grouped by job
+
+**Status:** Proposed, for the protocol lead's ruling.
+**Amends:** Decision 8, its line "It names no operation but `lifecycle status`", and the tests that held the skill to it.
+**Evidence:** `engineering-team/audits/skills-layer/fresh-agent-test.md`, two runs of a fresh agent on an open model with only the CLI and the skill.
+
+### Context
+
+1. **Decision 8 kept operation names out of the skill,** so that the instance's own list (`tapestry`, then `--help`) stayed the only place an agent learns what it can call. The skill could never name an operation that one instance lacks.
+2. **The skill has named operations since then anyway.** Each story that taught agents something new named the operations it was about: `graph declare-shared` and `export nostr` in the first paragraph, `graph batch` in "Find and call an operation", and ten more graph operations in "Before you make a concept" and "A node in more than one concept". By 2026-12-11 the rule held only outside those sections, and a test listed the exceptions.
+3. **A fresh agent spends its calls finding out what each operation is for.** The baseline run in the audit read five help pages before its first write. It tried a name where an operation takes a tapestryKey, and spent about ten calls finding how to declare a relationship type. It also spent about ten more working out which of its checks' violations were already there on a fresh install. The help pages answer what an operation takes. None of them says which operation to reach for.
+4. **Sixty operations are too many to scan.** `tapestry` lists them by group: graph, rules, lifecycle, import and export. Forty-four of the sixty are in graph.
+
+### Decision
+
+1. **The skill names every operation, each under one job:** find, read, make, change, remove and check, and a seventh row for sharing and looking after the instance. A table gives the jobs and their operations. A section for each job says when to use which, in the words of what the agent has in hand ("You have a name", "A narrower concept under a broader one"). It names each as `<group> <name>`, and shows no command line for one but `tapestry lifecycle status`, as before.
+2. **The two sections on firmware concepts and nodes in two concepts stay as they are,** word for word, between Make and Change.
+3. **The help pages keep the last word.** The skill says so, and says to read an operation's `--help` before the first call. The skill says what an operation is for; the help says what it takes, answers and refuses.
+4. **A test keeps the skill in step with the catalog:** every operation of the catalog is in the jobs table once, every `<group> <name>` the skill names is an operation of the catalog, and each job's section names every operation in its row. An operation added to or taken out of the catalog fails the test until the skill follows. This replaces the test that the skill names no operation outside the two sections.
+5. **A place is kept for a table mapping `brain`'s verbs to operations,** under the jobs table. How those verbs divide is decided elsewhere, and the table is written once that is settled.
+
+### Consequences
+
+- An operation can't land without a line in the skill. A new operation's story now includes that line.
+- The skill can name an operation that a given instance doesn't offer, such as one an older instance lacks. The skill says the instance's own list is what counts.
+- The skill grows by about ninety lines, to about 250.
+
+**Firmware reinstall required?** No: no concept changes.
+

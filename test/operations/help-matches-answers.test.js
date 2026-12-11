@@ -66,12 +66,14 @@
  *        1.0.0's, and no other names dog-breed; it quotes the second section's title                    [AC1, AC2]
  *   HM16 the table's four cases, each with its own move                                                    [AC1]
  *   HM17 the skill has one heading "A node in more than one concept", with the steps after a link in order  [AC3]
- *   HM18 the two headings sit after "Answers, refusals and exit codes" and before "Never", in order         [AC4]
+ *   HM18 the two headings sit after the Make job's section and before the Change job's, in order (the skill
+ *        names its operations by job: ADR graph-operations-foundation/0006, amendment of 2026-12-11)                                         [AC4]
  *   HM19 every backticked span of the two sections has a row, every row's span is there; no tapestry command
  *        but lifecycle status, and no graph operation by its name alone                                    [AC5, AC6]
  *   HM20 each row holds, by its kind, against the loaded catalog or the manifest                            [AC5]
- *   HM23 outside the two sections, no backticked `<group> <name>` but import nostr, export nostr and graph
- *        declare-shared, which the first paragraph named before; no other test reads the rest for operations [AC5]
+ *   HM23 the jobs table names each operation of the catalog once; every backticked `<group> <name>` in the
+ *        skill is an operation of the catalog; each job's section names every operation of its row
+ *        (ADR graph-operations-foundation/0006, amendment of 2026-12-11)                                                         [AC5]
  *   HM21 create-concept's fourth paragraph and link-set's second point to the sections by their titles     [AC7, AC8]
  *   HM22 neither section names a board id or something still to come; its examples are pet, pet dog, pet cat [AC10]
  *   HM24 word's link (story graph-operations-first-slice #104, review finding 12): link-set's firmware-prunes, migrate's
@@ -581,7 +583,12 @@ test('HM14: the skill says no one operation says whether the graph is sound, and
   // check, which the sentence uses as a plain noun ("which other check").
   const ops = loaded().ops.filter((o) => holdsWord(para, `${o.group} ${o.name}`) || ((o.name.includes('-') || (o.group === 'rules' && o.name !== 'check')) && holdsWord(para, o.name)));
   assert(ops.length === 0, `it names no operation of the catalog; got ${show(ops.map(label))}`);
-  assert(!/tapestry rules\b/.test(skill) && !/`rules /.test(skill), 'the skill shows no tapestry rules command');
+  // The skill names operations by job (ADR graph-operations-foundation/0006, amendment of 2026-12-11), so it may name a
+  // check as `rules <name>`, but each such name is an operation of the catalog, and it shows no tapestry rules command.
+  assert(!/tapestry rules\b/.test(skill), 'the skill shows no tapestry rules command');
+  const rulesSpans = [...skill.matchAll(/`rules ([a-z][a-z0-9-]*)`/g)].map((m) => m[1]);
+  const rulesOps = loaded().ops.filter((o) => o.group === 'rules').map((o) => o.name);
+  assert(rulesSpans.every((n) => rulesOps.includes(n)), `each \`rules <name>\` the skill names is an operation of the catalog; got ${show(rulesSpans)}`);
   const section = skill.split('## Find and call an operation')[1].split('\n## ')[0];
   assert(section.includes(para), `the sentence is in "Find and call an operation"; got ${show(section)}`);
 });
@@ -658,6 +665,13 @@ const CITED_SECOND = Object.freeze([
   ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
 ]);
 const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);
+/** The section that names the operations by job, and each job's own section with its row in that section's table, in
+ *  order (ADR graph-operations-foundation/0006, amendment of 2026-12-11). */
+const JOBS_HEADING = 'The operations, by job';
+const JOBS = Object.freeze([
+  ['Find', 'Find'], ['Read', 'Read'], ['Make', 'Make'], ['Change', 'Change'], ['Remove', 'Remove'], ['Check', 'Check'],
+  ['Share and look after the instance', 'Share and look after'],
+]);
 /** The example names the sections may use (story 92, AC10). */
 const EXAMPLES = Object.freeze(['pet', 'pet dog', 'pet cat']);
 
@@ -812,12 +826,14 @@ test('HM17: the skill has "A node in more than one concept", and it gives the st
   }
 });
 
-test('HM18: the two sections come after "Answers, refusals and exit codes" and before "Never", the first before the second', () => {
+test('HM18: the two sections come right after the Make job\'s section and before the Change job\'s, the first before the second', () => {
+  // ADR graph-operations-foundation/0006, amendment of 2026-12-11: the skill names its operations by job, and the two
+  // sections belong to making.
   const heads = headingsOf();
   const at = heads.indexOf('Answers, refusals and exit codes');
   assert(at >= 0, `the skill has "Answers, refusals and exit codes"; got ${show(heads)}`);
-  const want = ['Answers, refusals and exit codes', FIRST, SECOND, 'Never'];
-  assert(show(heads.slice(at, at + 4)) === show(want), `the headings run ${show(want)}, with none between; got ${show(heads.slice(at))}`);
+  const want = ['Answers, refusals and exit codes', JOBS_HEADING, ...JOBS.slice(0, 3).map(([h]) => h), FIRST, SECOND, ...JOBS.slice(3).map(([h]) => h), 'Never'];
+  assert(show(heads.slice(at, at + want.length)) === show(want), `the headings run ${show(want)}, with none between; got ${show(heads.slice(at))}`);
 });
 
 test('HM19: every backticked span of the two sections has a row, every row\'s span is there, and operations are named `<group> <operation>`', () => {
@@ -838,18 +854,28 @@ test('HM19: every backticked span of the two sections has a row, every row\'s sp
   }
 });
 
-test('HM23: outside the two sections, the skill names no operation but the three it named before, and graph batch', () => {
-  // graph batch: story graph-operations-first-slice #115 (ADR 0115 Decision 15) names it, with its input steps, in
-  // "Find and call an operation"; test/external-cli.test.js SK5 holds both names to the catalog.
-  const OLDER = Object.freeze(['import nostr', 'export nostr', 'graph declare-shared', 'graph batch']);
+test('HM23: the jobs table names each operation of the catalog once, the skill names no operation the catalog lacks, and each job\'s section names its row\'s operations', () => {
+  // ADR graph-operations-foundation/0006, amendment of 2026-12-11: the skill names the operations, grouped by job. This
+  // test is what keeps it in step with the catalog: an operation added or taken away fails it until the skill follows.
+  const ops = loaded().ops.map((o) => `${o.group} ${o.name}`);
   const groups = [...new Set(loaded().ops.map((o) => o.group))];
-  let rest = skillText();
-  for (const title of [FIRST, SECOND]) rest = rest.replace(`## ${title}\n`, '').replace(sectionOf(title), '');
-  assert(!rest.includes(`## ${FIRST}`) && !rest.includes(`## ${SECOND}`), 'the rest of the skill is read without the two sections');
-  const named = spansIn(rest).filter((s) => { const m = /^(\S+) (\S+)$/.exec(s); return m && groups.includes(m[1]); });
-  const others = named.filter((s) => !OLDER.includes(s));
-  assert(others.length === 0, `outside the two sections, each \`<group> <name>\` span is one of ${show(OLDER)}; got ${show(others)}`);
-  assert(OLDER.every((s) => named.includes(s)), `the three older names are still there; got ${show(named)}`);
+  const section = sectionOf(JOBS_HEADING);
+  const rows = section.split('\n').filter((l) => /^\|/.test(l)).slice(2).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+  assert(show(rows.map(([job]) => job)) === show(JOBS.map(([, job]) => job)), `the table's rows are the jobs, in order: ${show(JOBS.map(([, j]) => j))}; got ${show(rows.map(([j]) => j))}`);
+  const inRow = rows.map(([, cell]) => spansIn(cell));
+  const named = inRow.flat();
+  const twice = named.filter((n, i) => named.indexOf(n) !== i);
+  assert(twice.length === 0, `each operation is in one row; twice: ${show(twice)}`);
+  const missing = ops.filter((o) => !named.includes(o));
+  assert(missing.length === 0, `the table names every operation of the catalog; missing ${show(missing)}`);
+  const anywhere = spansIn(skillText()).filter((s) => { const m = /^(\S+) (\S+)$/.exec(s); return m && groups.includes(m[1]); });
+  const unknown = anywhere.filter((s) => !ops.includes(s));
+  assert(unknown.length === 0, `each \`<group> <name>\` the skill names is an operation of the catalog; not so: ${show(unknown)}`);
+  JOBS.forEach(([heading], i) => {
+    const text = sectionOf(heading);
+    const absent = inRow[i].filter((o) => !spansIn(text).includes(o));
+    assert(absent.length === 0, `"${heading}" names each operation of its row; missing ${show(absent)}`);
+  });
 });
 
 test('HM20: each row holds, by its kind, against the catalog or firmware 1.0.0\'s manifest', () => {
