@@ -1,6 +1,6 @@
 # ADR 0010: The queries left on `cypher-shell` move to the Bolt driver, each the same way
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-11
 **Story:** `engineering-team/stories/security-auth-exposure/22-event-sync-on-the-driver.md`
 **Builds on:** ADR 0007, whose option 1B this is; ADR 0008, whose Decision 9 gives this move the failure answers of the
@@ -324,3 +324,23 @@ real `getDriver` one mistake away.
   story's Follow-ups.
 - What the count routes count, and the checks in front of them.
 - The shell scripts that run `cypher-shell` themselves (story 16 took their passwords off the command line).
+
+## Amendment 2026-12-11: the live check, and the wait with Neo4j unreachable
+
+The story's live check (AC-13) ran on a throwaway Neo4j 5.26 container and answered its two open questions.
+
+- **(a) A node's tags deleted and made again in one transaction commit.** Deleting a node's tags and `MERGE`ing tag
+  nodes with the same uuids, in one write transaction, commits under the uniqueness constraint on
+  `NostrEventTag.uuid`: the node held 3 tags before and 3 after. Decision 2's single transaction stands.
+- **(b) A write past its timeout is not run again.** It fails with the code
+  `Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration`, which the driver marks not retriable. The
+  transaction function ran once, nothing it wrote remained, and `reasonOf` answers `timed out` (Decision 7).
+- **(c) With Neo4j unreachable, `executeCypher` waits about 33 seconds.** It then rejects with `event import failed:
+  Neo4j unreachable`, where Consequences said up to about 30 seconds.
+
+The Consequences gain one point. **The firmware install's imports wait too.** With Neo4j unreachable, each
+`executeCypher` call `src/firmware/install.js` makes waits about 33 seconds before it fails, as the writes of
+`src/operations/graph.js` (`writeTransaction`, on the same shared driver) already do. An install makes up to seven such
+calls per community reference, each caught and logged, so an install against a stopped Neo4j takes minutes to end. A
+shorter `maxTransactionRetryTime` for the shared driver in `src/lib/neo4j-driver.js` would shorten every such wait at
+once; it is a possible later change, for the story that owns the driver's settings.

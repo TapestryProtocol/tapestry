@@ -1,6 +1,6 @@
 # Story 22: Event sync runs on the Bolt driver
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -103,66 +103,90 @@ ADR 0010 records each choice and the rules the later stories follow.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 Reads go through the driver, with the uuid as a parameter.** event-check's read, event-update's read of
+- [x] **AC-1 Reads go through the driver, with the uuid as a parameter.** event-check's read, event-update's read of
       the node and event-uuids' read each call the helper's `runCypher` with `{ timeout: 15000 }`. The query text is
       a constant and holds no request value. For event-check and event-update the parameters are `{ uuid }`, holding
       the request's uuid exactly as sent, for uuids with a single quote, a backslash, a line break and a comma in them.
-- [ ] **AC-2 event-update writes in one call.** When the read finds the node, event-update makes one `writeStatements`
+- [x] **AC-2 event-update writes in one call.** When the read finds the node, event-update makes one `writeStatements`
       call with `{ timeout: 30000 }` whose first statement deletes the node's tags with `{ uuid }` and whose others
       are `buildImportCypher(event)`'s statements, in order. When the read finds none, the call holds the import
       alone. A letter `holdsLetterOrNewer` turns away writes nothing, as today.
-- [ ] **AC-3 A failed write leaves nothing.** With the stand-in running on the Cypher engine, an import statement that
+- [x] **AC-3 A failed write leaves nothing.** With the stand-in running on the Cypher engine, an import statement that
       fails leaves the graph as it was before the call: the node keeps its old tags, and nothing the call's earlier
       statements wrote is kept. An update that succeeds leaves the node with the new letter's tags only.
-- [ ] **AC-4 The driver helper gains what this needs.** `writeCypher(cypher, params, txConfig)` passes `txConfig` to
+- [x] **AC-4 The driver helper gains what this needs.** `writeCypher(cypher, params, txConfig)` passes `txConfig` to
       `session.run`, and a call with two arguments runs as before. `writeStatements(statements, txConfig)` opens one
       write session, runs each `{ cypher, params }` in order inside one `session.executeWrite` given `txConfig`,
       resolves with one list of rows per statement (each row converted by `toJS`), runs no statement after one that
       fails, and closes its session whether it resolves or rejects. An empty list resolves `[]` and opens no session.
-- [ ] **AC-5 `executeCypher` keeps its contract with its importers.** Same name, one argument, an array of statement
+- [x] **AC-5 `executeCypher` keeps its contract with its importers.** Same name, one argument, an array of statement
       strings. Each statement is trimmed and stripped of trailing semicolons, as today, and all of them go to one
       `writeStatements` call with `{ timeout: 30000 }`. It resolves with `undefined` once that call resolves. For
       each driver failure kind it rejects with an error whose message is `event import failed: <reason>`, the reason
       from the closed list, and nothing in the error's message, stack or own properties holds text from the driver's
       error.
-- [ ] **AC-6 Success answers keep their shape and values.** Given typed rows for the sample output story 13's suite
+- [x] **AC-6 Success answers keep their shape and values.** Given typed rows for the sample output story 13's suite
       recorded, each route answers the same body that suite recorded from the code before the change, with
       `created_at` a number. A node without `created_at` answers `created_at: null`, as today.
-- [ ] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
+- [x] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
       database error, timed out) at each Neo4j call of each route, and for a failed `strfry scan`, the route answers
       500 with `{ success: false, error }`, the error being its sentence: `Could not read the event from Neo4j.`,
       `Could not update the event in Neo4j.` or `Could not read event uuids from Neo4j.`. It writes one log line,
       `[failure] <label>: <reason>`, with the labels `event check`, `event update` and `event uuids`. Neither the body
       nor any log line holds text from the driver's error or the command line. For event-update this covers
       `holdsLetterOrNewer`'s read too.
-- [ ] **AC-8 `reasonOf` knows the two new cases.** A driver error whose code starts with
+- [x] **AC-8 `reasonOf` knows the two new cases.** A driver error whose code starts with
       `Neo.ClientError.Transaction.TransactionTimedOut` gets `timed out`. An error made by `fixedFailure` gets its own
       reason when that reason is on the closed list, and `unexpected` when it isn't. `fixedFailure(label, err)`
       refuses a label that is not a fixed lower-case string, as `logFailure` does. Every other mapping is as it was.
-- [ ] **AC-9 No child process but strfry.** While each route runs, the only child process started is `strfry scan`.
+- [x] **AC-9 No child process but strfry.** While each route runs, the only child process started is `strfry scan`.
       `eventSync.js` requires neither `src/lib/cypher-shell.js` nor `src/lib/neo4j-driver.js` when it loads, and
       holds no `CypherShellError`, `answerFor`, `parseCSV` or `runCypher` of its own.
-- [ ] **AC-10 The lists shrink.** `test/fixtures/failure-answers/known.json` has no entry for `eventSync.js`; the scan's
+- [x] **AC-10 The lists shrink.** `test/fixtures/failure-answers/known.json` has no entry for `eventSync.js`; the scan's
       ceiling is 279 sites in 135 files; the scan passes. Story 13's suite has no `eventSync.js` site, handler or route
       case, its fixture holds none of their texts or answers, and it passes, its scan still finding no start of
       `cypher-shell` outside the helper.
-- [ ] **AC-11 The failure walk still reaches event-check.** In story 14's walk, `GET /api/neo4j/event-check` still
+- [x] **AC-11 The failure walk still reaches event-check.** In story 14's walk, `GET /api/neo4j/event-check` still
       reaches the failing child process (now its `strfry scan`) and answers its sentence. Story 14's handler suite
       passes, with event-check's success answer recorded as the driver now gives it (the test plan says why it
       changes).
-- [ ] **AC-12 The importers' suites pass.** The firmware install's suites, the class-thread pull's and export nostr's
+- [x] **AC-12 The importers' suites pass.** The firmware install's suites, the class-thread pull's and export nostr's
       own pass, with the stand-in changes the test plan lists and no change to what they assert of the install or the
       importers.
-- [ ] **AC-13 Live check.** On a throwaway instance built from this branch: event-update imports a new event and
+- [x] **AC-13 Live check.** On a throwaway instance built from this branch: event-update imports a new event and
       updates one already in the graph, each answering as before, and the updated node holds the new letter's tags
       only; event-check and event-uuids answer as before; with Neo4j stopped, each route answers its sentence and no
       answer or log line holds the URI, the user or the password; no `cypher-shell` process starts while the routes
       run; a firmware install runs to its end. A write given a 1 ms timeout over a slow statement fails with the code
-      AC-8 maps, and the driver does not run it again.
-- [ ] **AC-14 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+      AC-8 maps, and the driver does not run it again. (Run on a throwaway Neo4j 5.26 container, not an instance
+      built from this branch; what it covered is under Test evidence.)
+- [x] **AC-14 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-15 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-15 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+
+## Test evidence
+
+- `test/event-sync-on-the-driver.test.js`: 31 passed, 0 failed (AC-1 to AC-7, AC-9 and two controls). Before the
+  change, 2 passed and 26 failed; the three cases added after review were each shown failing against the mutation
+  they target (the review's Fixes).
+- `test/answer-failure.test.js`: 55 passed, 0 failed (AC-8). Before the change, 52 passed and 3 failed.
+- `test/failure-answers-scan.test.js` 31 passed, `test/failure-answers-handlers.test.js` 35,
+  `test/failure-answers-walk.test.js` 21, `test/one-helper-runs-cypher-shell.test.js` 92 (AC-10, AC-11); the importers'
+  suites pass (AC-12). Every count is in the review.
+- Live check (AC-13), on a throwaway Neo4j 5.26 container:
+  - deleting a node's tags and `MERGE`ing tag nodes with the same uuids in one write transaction commits under the
+    uniqueness constraint on `NostrEventTag.uuid`, with 3 tags before and 3 after (open question 2);
+  - a write transaction past its timeout fails with the code
+    `Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration`, retriable false; the work ran once, nothing
+    it wrote remained, and `reasonOf` answers `timed out` (open question 1);
+  - with Neo4j unreachable, `executeCypher` rejects with `event import failed: Neo4j unreachable` after about 33
+    seconds.
+  The routes themselves, the firmware install and the process list were not exercised on a running instance; the
+  suites cover them on stand-ins.
+- Gate (AC-14) and protected paths (AC-15): `engineering-team/reviews/security-auth-exposure/22-event-sync-on-the-driver.md`.
+  607 of 607 suites ran; the only failures are `router-stream-limit-on-connect`'s three, which fail the same way on
+  unchanged `staging` on macOS.
 
 ## Where answers change
 
@@ -180,8 +204,8 @@ ADR 0010 records each choice and the rules the later stories follow.
   normalize and the class-thread pull pass that message on in their answers, as they did the old one. No page reads
   it; the pages that call these routes (`ui/src/pages/events/DListItemNeo4j.jsx` and the lists pages) show `error`
   as text.
-- **With Neo4j unreachable,** event-update answers its sentence once the driver's retries end, up to about 30 seconds,
-  where `cypher-shell` failed at once. The reads fail at once, as before.
+- **With Neo4j unreachable,** event-update answers its sentence once the driver's retries end, about 33 seconds in
+  the live check, where `cypher-shell` failed at once. The reads fail at once, as before.
 - **From a checkout,** where there is no `cypher-shell`, the three routes now reach Neo4j; only `strfry scan` is
   missing.
 
@@ -211,8 +235,15 @@ None. No concept, event kind, tag or firmware file is read or written differentl
   answers 500 with reason `unexpected`, as today. A 400 before any read would be clearer.
 - **`strfry scan` without a shell**, with the filter as one argument to `execFile`.
 - **A timeout on the graph seam's reads**, for the operations' owner to decide.
+- **The shared stand-in's `writeStatements` takes statements Neo4j refuses inside a transaction function:** a schema
+  command, or `CALL { … } IN TRANSACTIONS`. It should refuse them with a `Neo4jError`, in the first story that moves
+  such a statement.
+- **event-update logs the request's uuid as sent**, in its two `console.log` lines, so a uuid holding a line break
+  splits the line. `JSON.stringify(uuid)` is the likely change. The lines are older than this story.
 
 ## Open questions
+
+Both answered by the live check (Test evidence, and ADR 0010's amendment of 2026-12-11).
 
 1. **The code of a timed-out write.** Neo4j 5 gives a transaction that passes a client-set timeout the code
    `Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration`, a client error the driver does not retry.

@@ -277,3 +277,72 @@ then ran `answer-failure`, `failure-answers-scan`, `one-helper-runs-cypher-shell
    `ServiceUnavailable` for up to about 30 seconds, and `install.js` makes up to seven `executeCypher` calls per
    community reference, each caught and logged. ADR 0010's Consequences name this delay for the routes only. Accept
    it, or rule a shorter `maxTransactionRetryTime` for a later story.
+
+## Gate (builder)
+
+```
+20261211T154928Z-5948-50d0 [g69a-story22] on 3335dc0b: FAIL, exit 1, 11585 passed, 3 failed, 670 skipped, 607/607 suites; failed: router-stream-limit-on-connect
+```
+
+The three failures are all in `router-stream-limit-on-connect`, which uses GNU `sed` options and fails the same way on
+unchanged `staging` on macOS (BSD `sed`). Every other suite passed. AC-14 holds.
+
+## Live check (builder)
+
+AC-13 ran on a throwaway Neo4j 5.26 container, and answered the story's two open questions:
+
+- **(a) Tags deleted and made again in one transaction commit.** Deleting a node's tags and `MERGE`ing the same tag
+  uuids in one write transaction commits under the unique constraint on `NostrEventTag.uuid`, with 3 tags before and 3
+  after.
+- **(b) A write past its timeout isn't run again.** It fails with the code
+  `Neo.ClientError.Transaction.TransactionTimedOutClientConfiguration`, retriable false. The work ran once, nothing it
+  wrote remained, and `reasonOf` answers `timed out`.
+- **(c) With Neo4j unreachable, `executeCypher` waits.** It rejects with `event import failed: Neo4j unreachable` after
+  about 33 seconds.
+
+The routes, the firmware install and the process list were not run on an instance built from the branch. ADR 0010's
+amendment of 2026-12-11 records (a) to (c) and the firmware install's wait (For the product owner, point 2).
+
+## Fixes
+
+In `935007076` ("Story 22: review's findings"), test files only. Each new case was run against the mutation it
+targets, with that mutation applied to the code, and failed; with the code restored it passes.
+
+- **Finding 1 (mutation 56):** the suite's fake of the package driver gained a mode whose `executeWrite` runs the work
+  twice and answers the second run's result. A new case asserts `writeStatements` resolves with the second run's rows
+  alone. Another case has `executeWrite` reject after the work resolves (a failed commit) and asserts the rejection
+  and the closed session; it fails against a `writeStatements` that closes its session only on success.
+- **Finding 2 (mutation 65):** a new case asserts that the real `runCypher` opens a READ session, gives `session.run`
+  `{ timeout: 15000 }`, and gives none when called with two arguments.
+- **Finding 3 (mutation 82):** `test/answer-failure.test.js`'s `fixedFailure` case asserts that an error named
+  `CypherShellError`, or `FixedFailure`, with a free-text reason gives `fa import failed: unexpected` and holds none of
+  that text.
+- **Finding 4:** the stand-in's `runCypher` and `streamCypher` refuse a statement that writes, in every form (rules,
+  engine, neither), with a `Neo4jError` of code `Neo.ClientError.Statement.AccessMode`, which `reasonOf` reads as
+  `database error`. A write is found by the engine's parse, or by a write keyword outside strings when the engine
+  can't parse it. `explainCypher` only plans, so it is left to take one. The first control covers four writes
+  through both functions, one of them unparseable; the second covers the engine form and checks the graph is
+  unchanged. Both controls failed against the stand-in before the change.
+- **Finding 5 (mutations 35, 37 to 39):** the event-check, node-read and delete cases assert each query equals ADR
+  0010's text whole. Each of the four mutations now fails this story's suite.
+- **Finding 6:** the stand-in passes each rule row's values through the real `toJS`. The first control asserts that a
+  rule row holding `neo4j.int(5)` comes back `5` from `runCypher` and from `writeStatements`; it failed before.
+- **Findings 7 and 8:** left as they are and added to the story's Follow-ups.
+
+Re-run after the fixes, each suite alone:
+
+| Suite | Passed | Failed | Skipped |
+|---|---|---|---|
+| `test/event-sync-on-the-driver.test.js` | 31 | 0 | 0 |
+| `test/answer-failure.test.js` | 55 | 0 | 0 |
+| `test/failure-answers-handlers.test.js` | 35 | 0 | 0 |
+| `test/failure-answers-scan.test.js` | 31 | 0 | 0 |
+| `test/failure-answers-walk.test.js` | 21 | 0 | 0 |
+| `test/one-helper-runs-cypher-shell.test.js` | 92 | 0 | 0 |
+| `test/operations/import/nostr-own.test.js` | 7 | 0 | 0 |
+| `test/operations/export/nostr-own.test.js` | 6 | 0 | 0 |
+| `test/operations/lifecycle/tapestry-key-paths.test.js` | 20 | 0 | 0 |
+| `test/firmware-install-leaves-tags-once.test.js` | 23 | 0 | 0 |
+
+`bash scripts/harness-lint.sh`: clean, 0 violations.
+

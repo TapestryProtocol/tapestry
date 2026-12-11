@@ -4,7 +4,7 @@
 **ADR:** `engineering-team/decisions/security-auth-exposure/0010-queries-move-to-the-bolt-driver.md`
 **Book:** none yet
 **Date:** 2026-12-11
-**State:** written. The suite, the shared stand-in and the edits below are committed, failing, before Phase 4.
+**State:** written. `test/event-sync-on-the-driver.test.js`, registered after story 19's suite.
 
 ## Coverage map
 
@@ -42,8 +42,11 @@ strings without their quotes.
 | AC-4 | `AC-4 writeStatements runs every statement in order inside one executeWrite, in a write session, with the txConfig given` | new suite | unit, fake package driver |
 | AC-4 | `AC-4 writeStatements runs nothing after a statement that fails, rejects with that error, and closes its session` | new suite | unit, fake package driver |
 | AC-4 | `AC-4 writeStatements resolves one row list per statement, each row converted as toJS converts it` | new suite | unit, fake package driver |
+| AC-4 | `AC-4 writeStatements is safe to retry: when the driver runs the transaction function again, it resolves with the last run's rows alone` (added after review) | new suite | unit, fake package driver |
+| AC-4 | `AC-4 writeStatements rejects with the error of a commit that fails after its statements ran, and closes its session` (added after review) | new suite | unit, fake package driver |
 | AC-4 | `AC-4 writeStatements with an empty list resolves [] and opens no session` | new suite | unit, fake package driver |
 | AC-4 | `AC-4 writeCypher passes txConfig to session.run, and a call with two arguments passes none` | new suite | unit, fake package driver |
+| AC-1 | `AC-1 the helper's runCypher opens a read session and passes txConfig to session.run, and a call with two arguments passes none` (added after review) | new suite | unit, fake package driver |
 | AC-5 | `AC-5 executeCypher hands its statements, trimmed of trailing semicolons, to one writeStatements call with a 30 s timeout, and resolves with undefined` | new suite | unit |
 | AC-5 | `AC-5 executeCypher rejects with "event import failed: <reason>" for each failure kind, and the error holds nothing of the driver's message` | new suite | unit |
 | AC-6 | `AC-6 event-check answers as it did on cypher-shell for the same rows` | new suite | handler |
@@ -57,11 +60,14 @@ strings without their quotes.
 | AC-8 | `AC-1 a Neo4j driver error whose transaction timed out gets timed out` (new case) | `test/answer-failure.test.js` | unit |
 | AC-8 | `AC-1 a FixedFailure gets its own reason, and one whose reason is off the list gets unexpected` (new case) | `test/answer-failure.test.js` | unit |
 | AC-8 | `fixedFailure builds its message from the label and the reason, with label, reason and a short code as its only own properties, and refuses a label that is not fixed` (new case) | `test/answer-failure.test.js` | unit |
+| AC-8 | the `fixedFailure` case above also checks that an error named `CypherShellError` or `FixedFailure` with a free-text reason gets `unexpected` (added after review) | `test/answer-failure.test.js` | unit |
 | AC-8 | the existing `AC-1 a Neo4j driver error gets sign-in refused, Neo4j unreachable or database error, by its code` and `R7`, unchanged | `test/answer-failure.test.js` | unit |
 | AC-9 | `AC-9 while each route runs, the only child process started is strfry scan` | new suite | handler |
 | AC-9 | `AC-9 eventSync.js requires neither helper when it loads, and has no CypherShellError, answerFor, parseCSV or runCypher of its own` | new suite | load and scan |
 | (control) | `control: the stand-in records parameters as given, answers its rules, and each failure kind's error gets the reason reasonOf gives it` | new suite | control |
 | (control) | `control: the stand-in's engine form saves a writeStatements call only when every statement succeeds` | new suite | control |
+| AC-1, AC-2 | the event-check, node read and delete cases assert each query equals ADR 0010's text whole (added after review) | new suite | handler |
+| (control) | the first control also checks that a read refuses a write in every form with `Neo.ClientError.Statement.AccessMode`, and that rule rows come back through `toJS`; the second, that a write sent as a read on the engine changes nothing (added after review) | new suite | control |
 | AC-10 | `R10 known.json holds exactly the ceiling, in sites and in files, and the scan finds the same`, at the new ceiling | `test/failure-answers-scan.test.js` | scan |
 | AC-10 | the whole suite, with the event sync cases removed (below) | `test/one-helper-runs-cypher-shell.test.js` | unit, scan |
 | AC-11 | `AC-2 every route in the story's site list reached the failing child in the walk`, unchanged | `test/failure-answers-walk.test.js` | walk |
@@ -141,7 +147,8 @@ Checked against the code, and run before and after Phase 4.
   names, refuses to retry it, and commits a delete and a re-made tag node under one uniqueness constraint in one
   transaction is shown only by the live check (AC-13, the story's open questions).
 - **`executeWrite`'s retry** is the driver's. The suite checks that the helper runs its statements inside one
-  `executeWrite` and nothing outside it; it does not run a deadlock.
+  `executeWrite` and nothing outside it, and its fake runs the transaction function twice to show a retry starts with
+  no rows; it does not run a deadlock.
 - **The engine is a subset of Cypher.** The engine cases use `buildImportCypher`'s statements, which
   `cypherEngine.js` already runs for the import suites.
 - **io.js, normalize and the class-thread pull** are not driven to `executeCypher` here. AC-5 calls it as they do, and
