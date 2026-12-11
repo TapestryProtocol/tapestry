@@ -158,4 +158,14 @@ Nothing blocks the merge. The code change is one line, the sentence it makes is 
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+- [x] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+
+## Fixes
+
+1. **Finding 1, `rules check`.** The story's Background says `graph adopt`'s set-up check runs the rule and puts its message in its own refusal, and that `rules check` doesn't run it. The first Decision gives `graph adopt` as the reason the message stops after the operation's name.
+2. **Finding 2, the keyless form.** R12 runs the rule with `TA_PUBKEY` unset, on a graph with no relationship type concept and on one with it, and compares the whole keyless sentence, with the `/api/firmware/install` check. `runRule` takes `{ keyless: true }`. The plan lists R12 and its criteria table names it under AC1 and AC2. Commit `c7bfeeaec`.
+3. **Finding 3, small things.** The Background no longer names a board id. R11's title uses its header's words. The story is Done and its criteria are ticked. R6's route check stays, as AC2 asks.
+
+**Mutations, rerun.** The review's 66 mutations, unchanged, on the suite at `c7bfeeaec`: 59 killed, 7 survived. M24, M25, M28 and L03 are killed by R12. The survivors are K06, K07 and K09 (Left 2), V06 and V08 (Left 3), and L05 and L11 (Left 4).
+
+**Gates.** The rule's suite alone at `c7bfeeaec`: 12 passed, 0 failed, 0 skipped. `bash scripts/harness-lint.sh` clean. `~/.tapestry` doesn't exist after any run.

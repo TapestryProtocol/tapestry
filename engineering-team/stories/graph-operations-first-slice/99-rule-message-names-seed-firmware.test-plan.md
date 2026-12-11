@@ -15,14 +15,18 @@ with `<TA>` the suite's assistant key (`HANDLE` in `test/helpers/graphOpsSuite.j
 
 **R11** (new) The other two messages are as they were, held whole on runs the suite already makes: the `undeclared` case (`MENTIONS` on a graph that has the concept) answers `MENTIONS isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (<HANDLE>), then add relationships of it.`, and the `reserved:HAS_ELEMENT` case answers `HAS_ELEMENT is reserved: it is made by graph add-to-concept, remove-from-concept, move-element and create-element, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.` This holds AC3 for the messages the story doesn't change.
 
-No case pins the keyless form of the message: the story leaves its wording to a follow-up.
+**R12** (new, from review 99's finding 2) With no assistant key in the child (`TA_PUBKEY` unset), `CITES` on a graph with no relationship type concept, and on one with it, answers one `undeclared-type` violation whose message is, character for character:
+
+`CITES isn't declared: this instance's relationship type concept isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.`
+
+and it doesn't contain `/api/firmware/install`. It holds the keyless form as it is today, so a change to it is a change to this case; the story leaves its wording to a follow-up.
 
 ## Criteria
 
 | Criterion | Tests |
 |---|---|
-| AC1 | R6 |
-| AC2 | R6, by running the rule |
+| AC1 | R6, R12 |
+| AC2 | R6 and R12, by running the rule |
 | AC3 | R11 for the other messages; R1 for the codes and statuses; the diff, read at review, for the `when` texts, the logic and the protected paths |
 
 ## Failing first
