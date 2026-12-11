@@ -4,6 +4,7 @@
 **Date:** 2026-12-11
 **Story:** `engineering-team/stories/graph-operations-first-slice/126-auto-adopt-held-and-backups-owner-only.md`
 **Builds on:** ADR graph-operations-first-slice/0100 (the protected-concepts guard, Decision 3: who is held), 0124 (the writes outside the write path, Decision 1 and Out of scope); ADR dlist-watchlist/0004 (graph adopt), 0005 (the automatic adopt); ADR graph-operations-foundation/0002 (backups)
+**Amends:** ADR graph-operations-foundation/0002 Decision 12, the owner's ruling of 2026-11-08 that let admins download a backup, for `download-backup` and `upload-backup` (the owner confirmed it, 2026-12-11), and so ADR security-auth-exposure/0005's amendment by it
 
 ## Context
 
@@ -11,7 +12,7 @@
 2. **`graph adopt` called by an admin is held.** Its writes go through the write path, so an admin's item into a concept the owner protects fails with `protected-concept`. It takes no ruling.
 3. **An admin can steer the program.** A Watchlist entry is an element of the Watchlist for DLists, and its link to the concept it fills is a reference, which the guard lets through (ADR 0100 Context 9). So an admin can add an entry that names a protected concept and turn the switch on, and the program adopts into that concept as a local caller.
 4. **Restore is owner-only, and its input is not.** ADR 0124 Decision 1 made `lifecycle restore` owner-only. `lifecycle upload-backup`, which puts into the store the backup `restore` reads, is `owner-and-admins`.
-5. **A backup holds the instance's keys.** `lifecycle download-backup` is `owner-and-admins`, and its tar carries `identity/tapestry-assistant.json` and `identity/master-key`, and `identity/owner-assistant.json` when the instance holds the owner's own assistant.
+5. **A backup holds the instance's keys.** `lifecycle download-backup` is `owner-and-admins`, and its tar carries `identity/tapestry-assistant.json` and `identity/master-key`, and `identity/owner-assistant.json` when the instance holds the owner's own assistant. Admins may download it by the owner's ruling of 2026-11-08 (ADR graph-operations-foundation/0002 Decision 12, which amended ADR security-auth-exposure/0005 for the backup operations).
 
 ## The owner's choice (2026-12-11)
 
@@ -22,6 +23,8 @@
 | `lifecycle upload-backup` | owner-only |
 | `lifecycle download-backup` | owner-only |
 | `lifecycle backup`, `lifecycle list-backups` | stay `owner-and-admins` |
+
+Making `download-backup` and `upload-backup` owner-only replaces the owner's ruling of 2026-11-08 for those two operations; the owner confirmed it on 2026-12-11.
 
 ## Options considered
 
@@ -54,7 +57,8 @@ The owner accepted Q1's recommendation (2026-12-11): the program's caller is a l
 - An admin who adds a Watchlist entry for a protected concept and turns the automatic adopt on adopts nothing into that concept.
 - The owner's own Watchlist entries for a protected concept are not adopted automatically either; the owner adopts their items by hand.
 - On an instance with neither control concept, the program adopts as today.
-- An admin can't put a backup in the store or take one out. The instance's keys leave it only through the owner.
+- An admin can't upload a backup into the lifecycle store or download one from it. A backup an admin takes with `lifecycle backup` stays in the store, so the instance's keys leave the lifecycle store only through the owner.
+- ADR graph-operations-foundation/0002 Decision 12's ruling of 2026-11-08 no longer holds for `download-backup` and `upload-backup`; with ADR 0124 Decision 1 (restore), it holds now only for `backup` and `list-backups`. 0002's and security-auth-exposure/0005's headers say so.
 - **What changes.** `src/operations/protected.js` (`isGuarded`), `src/pipeline/auto-adopt/index.js` (the program's caller), `graph adopt`'s and `lifecycle auto-adopt`'s descriptions, and the two backup declarations' `access` and descriptions. The external CLI's skill and README say what an agent does when an operation is the owner's only.
 - **Protected paths.** Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` changes.
 - **Firmware reinstall required?** No.
@@ -69,4 +73,6 @@ The owner accepted Q1's recommendation (2026-12-11): the program's caller is a l
 
 1. **The held item's words.** An item `graph adopt` fails with `protected-concept` answers, as its `detail`, the guard's words, which end by asking for a ruling and sending the same write again with it. `graph adopt` takes no ruling, so the build drops that ask from the item's detail and says who adopts it instead: for the program's held caller, that the automatic adopt adds nothing to a concept the owner protects, whoever turned it on, and the owner adopts the item with `graph adopt`; for an admin, that the owner or the command inside the instance does. `lifecycle auto-adopt-results` shows the program's words as its line's detail. The guard's own words (`src/operations/protected.js`'s `heldWords`) don't change.
 2. **`lifecycle auto-adopt-results`' description** says the same as `lifecycle auto-adopt`'s, since it is where the owner sees such an item.
-3. **The tests' graph.** The story's suite runs over graph adopt's own seed (`test/helpers/adoptGraph.js`), not story 124's WORLD, which holds none of what `graph adopt` needs; beagle stands for the protected concept and pet for the free one.
+3. **The item's recording is held too** (review round 1, finding 1). On the item path, graph adopt records the author's event with import nostr's `record`, whose own guard (ADR 0124 Decision 2) it didn't turn on, so what the recording changes (a new AUTHORS from the author's person node, the referencers a merged placeholder moves) was never judged, for an admin's call or the program's. Graph adopt now passes `guarded` for a held caller, with no ruling, so a recording that would change a protected node fails the item `protected-concept` and rolls it back, as the rest of the item does. This closes a gap admins had before this ADR.
+4. **The words come in parts.** `heldWords` answers `them` and `control` beside its words, and the refusal carries them (`heldRefusal`, not in the answer), so graph adopt says the held item in its own words with no trimming of the guard's.
+5. **The tests' graph.** The story's suite runs over graph adopt's own seed (`test/helpers/adoptGraph.js`), not story 124's WORLD, which holds none of what `graph adopt` needs; beagle stands for the protected concept and pet for the free one.

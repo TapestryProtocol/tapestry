@@ -207,7 +207,7 @@ module.exports = {
         if (L().isUnreachable(err)) throw err;
         const code = isRefusal(err) ? err.code : 'failed';
         const words = `${(err && err.message) || String(err)}`;
-        return { ...blank(ref, e.pubkey), outcome: 'failed', reason: code, detail: code === PROTECTED ? heldDetail(words, ctx && ctx.caller) : words, rank: r.rank };
+        return { ...blank(ref, e.pubkey), outcome: 'failed', reason: code, detail: code === PROTECTED && err.held ? heldDetail(err.held, ctx && ctx.caller) : words, rank: r.rank };
       }
     };
 
@@ -230,12 +230,15 @@ module.exports = {
 };
 
 /**
- * An item the owner's protected concepts held: the guard's words, without their ask for a ruling, since graph adopt
- * takes none, then who adopts it instead. The automatic adopt's program is held whoever turned it on, so for its caller
- * (held) the owner does (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1).
+ * An item the owner's protected concepts held, the write's or its recording's: the guard's parts (protected.js's
+ * heldRefusal) in graph adopt's words, with no ask for a ruling, since graph adopt takes none, then who adopts it
+ * instead. The automatic adopt's program is held whoever turned it on, so for its caller (held) the owner does (story
+ * graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 1 and Amendment 1).
  */
-function heldDetail(words, caller) {
-  const what = words.replace(/ Stop, [\s\S]*$/, '').replace(/, and it cites no ruling\.$/, '.');
+function heldDetail({ them, control }, caller) {
+  const what = control
+    ? `graph adopt would change ${them}, the owner's own list of protected concepts and rulings, which only the owner changes.`
+    : `graph adopt would change ${them}, which the owner protects.`;
   const who = caller && caller.held === true
     ? 'The automatic adopt adds nothing to a concept the owner protects, whoever turned it on: the owner adopts this item with graph adopt.'
     : 'graph adopt takes no ruling: the owner adopts this item with graph adopt, or the command inside the instance does.';

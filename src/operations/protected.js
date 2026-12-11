@@ -30,6 +30,7 @@
  *                              graph-operations-first-slice #124, ADR graph-operations-first-slice/0124): { held, concepts,
  *                              reason } or { held: false, opened }; its words say "the same <again>" for "the same write"
  *   assess, heldWords          judge's two halves: what a write touched (no read), and the refusal's concepts and words
+ *   heldRefusal(held)          the refusal protected-concept for heldWords' or hold's answer, its parts on `held`
  *
  * It holds no state between calls and opens nothing when it loads: the graph helpers are required when first called.
  */
@@ -333,7 +334,9 @@ function assess({ changed, before, after, ruling }) {
 
 /**
  * The refusal's concepts and words for what assess found, or null when it found nothing held: the control concepts
- * first, which no ruling opens, then the protected concepts the ruling doesn't open. `again` names what to send again,
+ * first, which no ruling opens, then the protected concepts the ruling doesn't open. Beside the words, their parts:
+ * `them`, the concepts in words, and `control`, whether they are the control concepts, so an operation that takes no
+ * ruling can say it its own way (graph adopt, story graph-operations-first-slice #126, review round 1). `again` names what to send again,
  * "the same write" by default; import nostr says "the same import" and export nostr "the same export" (story
  * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3).
  */
@@ -341,7 +344,8 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
   if (controls.size) {
     const keys = [...controls].sort();
     const names = await namesOf(read, keys);
-    return { concepts: keys, reason: `${operation} would change ${inWords(keys, names)}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.` };
+    const them = inWords(keys, names);
+    return { concepts: keys, them, control: true, reason: `${operation} would change ${them}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.` };
   }
   if (closed.size) {
     const keys = [...closed].sort();
@@ -352,7 +356,7 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
     if (cited === undefined || cited === null) why = 'and it cites no ruling.';
     else if (!ruling) why = `and ${cited}, the ruling it cites, is no ruling of the owner's: no element of the owner's concept ruling has that key.`;
     else why = `and the ruling it cites, ${cited}, doesn't name ${keys.length > 1 ? 'them' : 'it'}.`;
-    return { concepts: keys, reason: `${operation} would change ${them}, which the owner protects, ${why} ${ask}` };
+    return { concepts: keys, them, control: false, reason: `${operation} would change ${them}, which the owner protects, ${why} ${ask}` };
   }
   return null;
 }
@@ -366,8 +370,18 @@ async function heldWords({ read, operation, controls, closed, cited, ruling, aga
 async function judge({ read, operation, changed, before, after, cited, ruling }) {
   const { controls, closed, opened } = assess({ changed, before, after, ruling });
   const held = await heldWords({ read, operation, controls, closed, cited, ruling });
-  if (held) throw refusal(CODE, held.reason, { concepts: held.concepts });
+  if (held) throw heldRefusal(held);
   return opened;
+}
+
+/**
+ * The refusal protected-concept for what heldWords or hold answered: its words and concepts, as every caller has them,
+ * and its parts on `held` ({ them, control }), which isn't enumerable, so no answer carries it.
+ */
+function heldRefusal(held) {
+  const err = refusal(CODE, held.reason, { concepts: held.concepts });
+  Object.defineProperty(err, 'held', { value: Object.freeze({ them: held.them, control: held.control === true }) });
+  return err;
 }
 
 /**
@@ -379,7 +393,7 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
 async function hold({ read, operation, changed, before, after, cited, ruling, again = 'write' }) {
   const { controls, closed, opened } = assess({ changed, before, after, ruling });
   const held = await heldWords({ read, operation, controls, closed, cited, ruling, again });
-  return held ? { held: true, concepts: held.concepts, reason: held.reason } : { held: false, opened };
+  return held ? { held: true, concepts: held.concepts, reason: held.reason, them: held.them, control: held.control } : { held: false, opened };
 }
 
-module.exports = { PROTECTED, RULING, CODE, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, assess, heldWords, judge, hold };
+module.exports = { PROTECTED, RULING, CODE, PROTECTED_CONCEPT, RULING_INPUT, OWN_READ, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, assess, heldWords, judge, heldRefusal, hold };

@@ -35,4 +35,5 @@ ADR 0126 Out of scope.
 - Suite: `test/operations/graph/auto-adopt-held.test.js` (AH1 to AH7, AH11 to AH13); the backup cases (AH8 to AH10) in `test/operations/lifecycle/upload-backup.test.js` (U1, U11, U12) and `download-backup.test.js` (D1, D6, D8)
 - Code: `src/operations/protected.js` (`isGuarded`), `src/pipeline/auto-adopt/index.js` (the program's caller), `src/operations/catalog/graph/adopt.js` (its description and the held item's words), `src/operations/catalog/lifecycle/auto-adopt.js`, `auto-adopt-results.js`, `upload-backup.js` and `download-backup.js`
 - Words: `clients/cli/skill/SKILL.md` and `clients/cli/README.md` (an operation that is the owner's only), `OPERATIONS.md`, `docs/GRAPH_OPERATIONS_CATALOG.md`
-- ADR 0126 Amendment 1 (the build)
+- ADR 0126 Amendment 1 (the build), and the header lines it adds to ADR graph-operations-foundation/0002 and security-auth-exposure/0005
+- Review: `engineering-team/reviews/graph-operations-first-slice/126-auto-adopt-held-and-backups-owner-only.md` (round 1: `src/operations/catalog/graph/_adopt.js` records the item guarded; `protected.js`'s `heldRefusal`; AH14, AH15)
