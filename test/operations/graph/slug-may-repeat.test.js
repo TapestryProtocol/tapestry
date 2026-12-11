@@ -44,6 +44,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const C = require('../../helpers/conceptGraph');
 const G = require('../../helpers/graphFake');
+const PCG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: a concept\'s slug may repeat');
@@ -369,7 +370,8 @@ test('SR6: update-concept changes no key: after the slug change and a rename, la
   assert(j.oKeys.singular === 'lamp' && show(j.oSlugs) === show({ singular: 'lamp', plural: 'lamps' }) && h.props.uuid === lamp.address && show([...h.labels].sort()) === show(['ConceptHeader', 'ListHeader', 'TapestryNode']),
     `key lamp, oSlugs as made, address and labels as made; got ${show({ oKeys: j.oKeys, oSlugs: j.oSlugs, uuid: h.props.uuid, labels: h.labels })}`);
   const e = (await listed(two))('graph', 'update-concept');
-  assert(show(Object.keys(e.inputs).sort()) === show(['concept', 'description', 'name', 'plural', 'slug']), `update-concept takes no key; got ${show(Object.keys(e.inputs))}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PCG.ownInputs(e.inputs)).sort()) === show(['concept', 'description', 'name', 'plural', 'slug']), `update-concept takes no key; got ${show(Object.keys(e.inputs))}`);
 });
 
 test('SR7: create-concept named cat answers the seeded cat, whose slug is feline: already-exists, nothing differs, nothing made', async () => {

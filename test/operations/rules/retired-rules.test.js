@@ -45,6 +45,7 @@ const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
 const rulebook = require('../../helpers/rulebook');
 const H = require('../../helpers/installedFirmwareGraph');
+const PCG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: rules check and rules repair retire the five dropped rules');
@@ -234,7 +235,8 @@ test('RF8 [AC5]: rules repair declares violation, rule and scope; firmwareOverri
   const { r } = await mainRun();
   const e = ok(r, 'list').operations.find((o) => o.group === 'rules' && o.name === 'repair');
   assert(e, 'rules repair is listed');
-  assert(show(Object.keys(e.inputs || {}).sort()) === show(['rule', 'scope', 'violation']), `inputs violation, rule and scope; got ${show(Object.keys(e.inputs || {}))}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PCG.ownInputs(e.inputs)).sort()) === show(['rule', 'scope', 'violation']), `inputs violation, rule and scope; got ${show(Object.keys(e.inputs || {}))}`);
   assert(!(e.refusals || []).some((x) => x.code === 'firmware-concept'), `firmware-concept isn't among its refusals; got ${show((e.refusals || []).map((x) => x.code))}`);
   assert(show(e.repeatKey) === show(['violation', 'rule', 'scope']), `repeatKey; got ${show(e.repeatKey)}`);
   const fixed = e.result.schema.properties.fixed.items.properties;

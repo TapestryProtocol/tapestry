@@ -181,7 +181,7 @@ FH cases run in a child that loads the reader over the state, then requires the 
   - none of `_concepts.js`, `_elements.js`, `_memberships.js`, `_sets.js` matches `/firmware\/target/`;
   - `S.functionsHolding(text, /normalize\/firmware/)` is `['conceptNodes']` for `_concepts.js` and `[]` for the other three;
   - none of the four matches `/manifestUuid|firmwareLinks|firmwareMemberships|firmwareElements\b/`;
-  - no file under `src/` this story changes holds the word `protected` in a line it adds (checked over `git diff` against the merge base, for added lines of `src/`).
+  - none of the four files holds the word `protected`. (Until story 100 it was checked over the lines this story adds under `src/`, against the merge base; story 100 adds the word under `src/` by design, so that diff check went.)
 
 ## The operations over a list: OP cases
 
@@ -215,7 +215,7 @@ Runs over FW-NOLIST, no folder, `spec.firmwareList: false`. `G_ERR` is `U_MSG + 
 - **GT4.** From the list route: every operation whose kind is `write` and whose group is `graph` or `rules` lists `{ code: 'firmware-unlisted', status: 409 }` among its refusals, and no other operation does. `BUILT_IN_REFUSALS` holds it once.
 - **GT5.** With `failures.failReads` failing F1 alone (the load fails, the state is `unread`): `graph update-node` of REX doesn't answer `firmware-unlisted`. It answers 409 `firmware-node`, and REX is unchanged.
 - **GT6.** `import nostr` with no source answers its own 400 `no-source`. `lifecycle status` answers 200.
-- **GT7.** `src/operations/write.js` doesn't hold the text `firmware-unlisted`, and `git diff` against the merge base lists no change to it.
+- **GT7.** `src/operations/write.js` doesn't hold the text `firmware-unlisted`. (It also checked that `git diff` against the merge base listed no change to write.js, until story 100 changed the write path, whose own tests hold it.)
 
 ## Over today's install with a list: FG cases, in `firmware-guards-over-today.test.js`
 
