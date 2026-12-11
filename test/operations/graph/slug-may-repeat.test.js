@@ -57,7 +57,12 @@ const create = (id, body) => ({ id, method: 'POST', url: CREATE, caller: 'owner'
 const update = (id, body) => ({ id, method: 'POST', url: UPDATE, caller: 'owner', body });
 const get = (id, route, params) => ({ id, method: 'GET', url: `/api/tapestry/${route}?${new URLSearchParams(params).toString()}`, caller: 'owner' });
 const LIST = { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' };
-const runOn = (file, requests, spy = false) => S.answered(S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli: [] }] }, { dir: path.dirname(file) }));
+/** One harness run over a state file; the answers carry each request's route, by id (`urls`). */
+function runOn(file, requests, spy = false) {
+  const a = S.answered(S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli: [] }] }, { dir: path.dirname(file) }));
+  a.urls = Object.fromEntries(requests.map((r) => [r.id, String(r.url).split('?')[0]]));
+  return a;
+}
 
 /** The transactions in a fake's log: [{ steps, end }]. */
 function transactions(log) {
@@ -660,7 +665,7 @@ test('SR27: every answer fits its operation\'s declared result, and every refusa
   let n = 0;
   for (const a of [one, two, three, p, kettle.a, key.a]) {
     for (const q of Object.values(a.requests)) {
-      const url = String(q.url || '').split('?')[0];
+      const url = a.urls[q.id];
       if (!declared[url]) continue;
       n++;
       if (q.status === 200) assert(valid[url](q.body.data), `${q.id}: the answer fits the declared result; got ${show(valid[url].errors)}`);

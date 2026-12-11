@@ -51,6 +51,15 @@ As an agent or a person building a concept graph through the operations, I want 
 - R10's link from word's superset to a new concept's superset, which story 104 writes.
 - Reading the firmware's names from the graph in these operations, which another epic does.
 
+## Deviations
+
+- **MAIN is three harness runs on one state file, in the plan's order.** A harness request is written before the run starts, so it can't name a key an earlier request of the same run made. The creates run first, then the updates and the creates that follow them, then the reads.
+- **SR0 passes in the failing-tests commit.** The fake's `atLock` mode is test code and lands with the tests; SR18 and SR19 are the ones that need the operation's lock order.
+- **SR16 runs `rules check-brain` and `rules check` in a child process over `test/helpers/cypherEngine.js`,** paged by cursor, once over MAIN's end state and once over a copy where each shared slug tag is made unique, and compares the findings by rule, code, subject and node.
+- **CC8 and the CLI refusal in create-concept's suite use `web 3` after `web3` for `key-in-use`,** since `cat` is now a repeat.
+- **With several own concepts holding a key, `key-in-use` names the first by its address in string order.**
+- **AC13 is left to the acceptance step.** ADR 0103 is still Proposed, and AC13 asks for ADR 0016's Amendment 6 only once it is accepted.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0103-a-concepts-slug-may-repeat.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.test-plan.md`
