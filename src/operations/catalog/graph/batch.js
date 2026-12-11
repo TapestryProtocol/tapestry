@@ -1,0 +1,128 @@
+'use strict';
+/**
+ * graph batch: a list of create-element and add-relationship steps in one transaction, all or nothing (story
+ * graph-operations-first-slice #79, AC1 to AC14; ADR graph-operations-first-slice/0079 Decisions 1 to 12).
+ *
+ * A write through the write path (src/operations/write.js). Its apply runs pass 1 over every step before any statement
+ * (_batch.js's parseSteps and checkSteps), then pass 2: for each step in order, its references replaced by the keys the
+ * labels name, its inputs through its operation's own checker again, and the step through write.js's writeStep with
+ * the batch's transaction, which runs the step's declared guards, its whole apply and its change entry, as its own call
+ * does. So a batch is never a way around a guard. A step's refusal is the batch's, with `step`, and its failure the
+ * batch's, the step named; either rolls back every step. The batch answers no changes of its own, so the path records
+ * no entry for it and its `change` is null. Each step's entry holds batch: { id, index }, the id a UUID apply makes
+ * once, so once for each run: the write path runs apply again in a new transaction after EntityNotFound, and the
+ * driver after a transient error, and the first run's entries roll back with it (Decision 8, the owner's ruling 1).
+ * It requires write.js, inputs.js and index.js inside apply, never at load.
+ */
+
+const { randomUUID } = require('crypto');
+const { CHANGE_ENTRY } = require('../../changes');
+const { refusal } = require('../../refusal');
+const B = require('./_batch');
+
+const KINDS = Object.keys(B.KINDS);
+const count = B.count;
+
+module.exports = {
+  group: 'graph',
+  name: 'batch',
+  kind: 'write',
+  access: 'owner-and-admins',
+  summary: 'Run a list of create-element and add-relationship steps in one transaction, all or nothing',
+  description: [
+    "Runs `steps` in order, in one transaction. A step is an object with `op`, `inputs` and, if wanted, `as`: `op` is `create-element` or `add-relationship`, `inputs` are that operation's inputs as its own call takes them, and `as` is a label for the node the step makes. Each step runs as its own call runs: its inputs pass its operation's input check, then its guards and its write run in the batch's transaction, so a step sees what the steps before it made.",
+    "A label is a letter, then letters, digits, `_` or `-`, at most 64 characters, and only a `create-element` step takes one. In an input that takes a tapestryKey (`concept` and `set` of `create-element`, `from` and `to` of `add-relationship`), a reference, an object whose one key is `ref` and whose value is a label, names the node the earlier step with that label made. A label on a `create-element` step that answers `already-exists` names the element that was there. Anywhere else, such as in `fields`, an object with a `ref` key is data. A label lasts for one call; `labels` in the answer gives the key each one names.",
+    `When one step is refused, the whole batch is refused and nothing is written, the steps before it included. The refusal is the step's own, with its \`code\`, its words, \`rule\` and \`input\`, at the status its operation gives it, plus \`step\`: \`{ index, op, as }\`, with \`index\` counting from 0 and \`as\` null for a step with no label. \`input\` then names an input of the step's operation. Every step is checked before the first one runs: the list, each \`op\`, each label and reference, and each step's inputs. A step's failure fails the batch, the step named in the words, and nothing is written. Where a refusal repeats an \`op\`, a label, a key or a reference the caller sent, it gives the first ${B.CUT} characters and an ellipsis.`,
+    `A batch takes at most ${count(B.MAX_STEPS)} steps (\`too-many-steps\`) and ${count(B.MAX_CHARS)} characters of steps as JSON text (\`steps-too-large\`).`,
+    "Each step that changes the graph records the change entry its own call would record, under its own operation's name, with `batch`: `{ id, index }`, the batch's id, one for the whole call, and the step's index. `graph history` lists a batch's entries in step order, each with its `batch`. The batch records no entry of its own, so its `change` is always null. Safe to repeat: each step answers by its own rule, so the same steps sent again change nothing and record nothing.",
+    '`steps` takes a list whose entries are steps, the JSON text of a step, or the JSON text of a list of steps. From a command line, with steps.json holding the list: `tapestry graph batch --steps "$(cat steps.json)"`, or one `--steps` for each step when the list is longer than one argument may be.',
+  ].join('\n\n'),
+  inputs: {
+    steps: {
+      schema: { type: 'array', minItems: 1, items: { oneOf: [{ type: 'object' }, { type: 'string' }] } },
+      required: true,
+      description: `The steps, in order: each a step (an object with op, inputs and, if wanted, as), the JSON text of one, or the JSON text of a list of them; at most ${count(B.MAX_STEPS)} steps and ${count(B.MAX_CHARS)} characters as JSON text`,
+    },
+  },
+  result: {
+    description: "Each step's own answer, in order; the key each label names; how many steps changed the graph and how many didn't; and `change`, always null, since each step's change entry is in its own answer",
+    schema: {
+      type: 'object',
+      required: ['steps', 'labels', 'counts', 'change'],
+      properties: {
+        steps: {
+          type: 'array',
+          description: 'One entry for each step, in order',
+          items: {
+            type: 'object',
+            required: ['index', 'op', 'as', 'data'],
+            properties: {
+              index: { type: 'integer', minimum: 0, description: 'Its place in the list, from 0' },
+              op: { type: 'string', enum: KINDS, description: 'Its kind' },
+              as: { type: 'string', nullable: true, description: 'Its label, or null' },
+              data: { type: 'object', description: "What the step's own call answers as data, its change included: graph create-element's result, or graph add-relationship's" },
+            },
+          },
+        },
+        labels: { type: 'object', additionalProperties: { type: 'string' }, description: 'Each label given, and the tapestryKey of the node it names' },
+        counts: {
+          type: 'object',
+          required: ['steps', 'changed', 'unchanged'],
+          properties: {
+            steps: { type: 'integer', minimum: 0, description: 'How many steps ran' },
+            changed: { type: 'integer', minimum: 0, description: 'How many recorded a change entry' },
+            unchanged: { type: 'integer', minimum: 0, description: 'How many changed nothing' },
+          },
+        },
+        change: { ...CHANGE_ENTRY, description: 'Always null: a batch records no change entry of its own; each step records its own, in its data' },
+      },
+    },
+  },
+  refusals: [...B.OWN_REFUSALS, ...B.stepRefusals()],
+  // Each rule a step kind names, with no items, so the list and /docs show the rules a batch can refuse by and its
+  // refusals come with them. Each step's own guards, with their real items, run in writeStep (Decision 1).
+  guards: B.stepGuards(),
+  repeatKey: ['steps'],
+
+  async apply(inputs, ctx) {
+    const { findOperation } = require('../../index');
+    const { checkInputs } = require('../../inputs');
+    const W = require('../../write');
+
+    // Pass 1: every step checked before any statement (Decision 4).
+    const planned = B.checkSteps(B.parseSteps(inputs.steps), { findOperation, checkInputs, access: module.exports.access });
+
+    // Pass 2: each step through writeStep, in this transaction (Decisions 4, 6 and 8). The id its entries hold is made
+    // here, inside the run, so a run again makes a new one (the owner's ruling 1).
+    const batchId = randomUUID();
+    const labels = new Map();
+    const steps = [];
+    let last = null;
+    for (const p of planned) {
+      const step = { index: p.index, op: p.op, as: p.as };
+      let data;
+      try {
+        const checked = checkInputs(p.loaded, B.resolve(p.inputs, p.keys, (label) => labels.get(label)), 'body');
+        if (!checked.ok) throw refusal(checked.refusal.code, checked.refusal.error, { input: checked.refusal.input });
+        // The time the step starts, as a single write takes it; never at or before the step before it.
+        let at = new Date().toISOString();
+        if (last !== null && Date.parse(at) <= Date.parse(last)) at = new Date(Date.parse(last) + 1).toISOString();
+        last = at;
+        data = await W.writeStep(ctx.tx, p.loaded, checked.inputs, ctx, at, { id: batchId, index: p.index });
+      } catch (e) {
+        throw B.onStep(e, step);
+      }
+      if (p.as !== null) {
+        const key = p.kind.made(data);
+        if (typeof key !== 'string' || !key) throw new Error(`step ${p.index} (${p.op}): it answered no key for its label ${p.as}`);
+        labels.set(p.as, key);
+      }
+      steps.push({ ...step, data });
+    }
+    const changed = steps.filter((s) => s.data && s.data.change).length;
+    return {
+      data: { steps, labels: Object.fromEntries(labels), counts: { steps: steps.length, changed, unchanged: steps.length - changed } },
+      changes: [],
+    };
+  },
+};

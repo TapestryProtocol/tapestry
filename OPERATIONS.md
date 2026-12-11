@@ -574,9 +574,14 @@ Two related exposures, confirmed **live** on staging *and* production by read-on
 **Operator companion — rotate the leaked Neo4j password.** ✅ done on all three instances 2026-07-20. **The method that worked, and the trap that didn't:**
 
 ```bash
-# Rotate on the Neo4j the APP uses — the in-container one — then point config at it:
-docker exec tapestry cypher-shell -u neo4j -p '<OLD>' \
-  "ALTER CURRENT USER SET PASSWORD FROM '<OLD>' TO '<NEW>';"
+# Rotate on the Neo4j the APP uses — the in-container one — then point config at it. cypher-shell signs in with
+# the container's own NEO4J_PASSWORD (still <OLD>) or asks for it; type the ALTER at its prompt, so neither password
+# is on a command line:
+docker exec -it -e NEO4J_USERNAME=neo4j tapestry cypher-shell
+#   neo4j@neo4j> ALTER CURRENT USER SET PASSWORD FROM '<OLD>' TO '<NEW>';
+#   neo4j@neo4j> :exit
+# cypher-shell keeps what was typed, both passwords included, in its history file; delete it:
+docker exec tapestry rm -f /root/.neo4j/.cypher_shell_history
 # set /opt/tapestry/.env  NEO4J_PASSWORD=<NEW>  (entrypoint re-renders /etc/brainstorm.conf on start)
 docker exec tapestry supervisorctl restart brainstorm    # or: docker compose up -d
 ```

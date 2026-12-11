@@ -1540,7 +1540,7 @@ The Assistant Duties list, `assistantDuties`, can be edited here too: an array o
 docker compose exec tapestry supervisorctl status
 
 # Run Cypher
-docker compose exec tapestry bash -c "echo 'MATCH (n) RETURN count(n)' | cypher-shell -u neo4j -p <password>"
+docker compose exec tapestry bash -c 'source /etc/brainstorm.conf; export NEO4J_USERNAME="$NEO4J_USER"; echo "MATCH (n) RETURN count(n)" | cypher-shell'
 
 # Scan strfry
 docker compose exec tapestry strfry scan '{"kinds":[39998]}'

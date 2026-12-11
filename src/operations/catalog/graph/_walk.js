@@ -96,11 +96,25 @@ function reachedCountOf(T) {
 }
 
 /**
+ * Whether node variable `v` is a relationship letter as the install target builds one, for a node with an installed
+ * record: not labelled Set, and holding each of LETTER_TAGS (ADR graph-operations-first-slice/0095 Decision 1).
+ */
+function letterColumn(v) {
+  const { LETTER_TAGS } = require('./_concepts');
+  const tags = LETTER_TAGS.map((t, i) => `(${v})-[:HAS_TAG]->(t${i}:NostrEventTag)`).join(', ');
+  const types = LETTER_TAGS.map((t, i) => `t${i}.type = '${t}'`).join(' AND ');
+  return `CASE WHEN ${v}.installed IS NULL OR ${v}:Set THEN false ELSE EXISTS { MATCH ${tags} WHERE ${types} } END AS relationshipLetter`;
+}
+
+/**
  * WG1: up to `limit` of those nodes the point of view keeps after $after, by tapestryKey. Nodes are walked in key order
  * and each is kept when a thread reaches it, so Neo4j can read the tapestry_key index in order and stop at the limit
  * (ADR graph-operations-first-slice/0078 Decision 2, shape B). $after is '' for the first chunk, never null: no key is
  * '' and every text key sorts after it. With `$after IS NULL OR …` Neo4j scanned every node and sorted instead (ADR
- * 0078 Measured).
+ * 0078 Measured). Each row carries the node's install record, cameFrom and installed, and whether it is a relationship
+ * letter (not a Set, and holding each of _concepts.js's LETTER_TAGS), by which a node firmware installed for one of its
+ * set links is firmware's own (ADR graph-operations-first-slice/0095 Decision 5). The tags are looked at only for a node
+ * with an installed record, so the other nodes cost two property reads each.
  */
 function reachedPageOf(T, limit) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`_walk.js reachedPageOf: the limit must be a whole number from 1; got ${JSON.stringify(limit)}`);
@@ -110,7 +124,8 @@ function reachedPageOf(T, limit) {
          AND ${reachedBy(T)}
        ${R.trust('e')}
        WHERE counts
-       RETURN ${R.nodeColumns('e')}
+       RETURN ${R.nodeColumns('e')}, e.cameFrom AS cameFrom, e.installed AS installed,
+         ${letterColumn('e')}
        ORDER BY tapestryKey
        LIMIT ${limit}`;
 }
