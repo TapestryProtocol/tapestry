@@ -384,3 +384,9 @@ Review round 3 found nothing to change in the code. Its Non-blocking 5 asks for 
 **Verification:** the page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`).
 
 **After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r3-fix-suites.log`). The scoped gate, run `20261211T004259Z-36648-c456`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `452932af3` with this round's corrections uncommitted, each file last changed before the run started. The fix commit holds those files and adds only these results. The round changes no code, only comments, so the browser run stands as round 2 left it.
+
+## Review round 4 additions
+
+Review round 4's Non-blocking 2 asks one firmer check. While the page reads, CG10 now checks that the title bar carries `explorer-bar-long`. Before, the card's bars alone could supply all three classes, so a renamed title bar would pass and then escape the check after the answer.
+
+**Verification.** The page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r4-tests.log`). On a copy of the tree whose title bar carries another class, it reads 15 passed, 1 failed: CG10, on the new check (`tmp/explorer-3/review/r4-bite.log`).
