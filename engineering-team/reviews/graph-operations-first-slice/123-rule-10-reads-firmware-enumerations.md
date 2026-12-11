@@ -30,7 +30,7 @@
 - [x] **AC10.** Says, Refuses or reports, Check and Enforced by name both forms; `rules-7-10-check-fields` passes, so story 97's sentences stand. The Source field is unchanged, as build note 5 says.
 - [x] **AC11.** ADR 0122 is Accepted with Amendment 1.
 - [x] **AC12.** The protected-path check above; `enumeratedFieldsOf` is untouched, so `graph enumerate`, `graph describe-concept` and `_removal.js` read the first form alone; the untouched suites pass.
-- [x] **Repo rules.** No person's name and no Loom id in the added lines outside `docs/loom/A10.82.md`, nor in the five commit messages ("docs/loom note" names a path). The new refusal words are a rule's refusal, built by `say` as the first form's are; no answer carries an error's message, so `src/lib/answer-failure.js` has nothing to take. No test diffs the branch against `origin/staging`.
+- [x] **Repo rules.** No person's name and no Loom id in the added lines outside `docs/loom/`, nor in the five commit messages ("docs/loom note" names a path). The new refusal words are a rule's refusal, built by `say` as the first form's are; no answer carries an error's message, so `src/lib/answer-failure.js` has nothing to take. No test diffs the branch against `origin/staging`.
 
 ## Findings
 
