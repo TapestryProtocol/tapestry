@@ -162,7 +162,7 @@ module.exports = {
         code: 'undeclared-type',
         message: declared.found
           ? `${type} isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${handle}), then add relationships of it.`
-          : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first.`,
+          : `${type} isn't declared: this instance's relationship type concept${handle ? ` (${handle})` : ''} isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.`,
       });
     }
     return out;
