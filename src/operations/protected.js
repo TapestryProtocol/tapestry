@@ -28,7 +28,8 @@
  *                              protected concepts the write changed isn't opened; answers whether the ruling opened anything
  *   hold({ ..., again })       judge without the throw, for import nostr's events and export nostr's nodes (story
  *                              graph-operations-first-slice #124, ADR graph-operations-first-slice/0124): { held, concepts,
- *                              reason } or { held: false, opened }; its words say "the same <again>" for "the same write"
+ *                              reason, them, control } or { held: false, opened }; its words say "the same <again>" for
+ *                              "the same write"; them names the concepts in words, control is true for a control concept
  *   assess, heldWords          judge's two halves: what a write touched (no read), and the refusal's concepts and words
  *   heldRefusal(held)          the refusal protected-concept for heldWords' or hold's answer, its parts on `held`
  *
@@ -387,8 +388,9 @@ function heldRefusal(held) {
 /**
  * judge, without the throw, for the writes outside the write path that hold one item and go on with the rest (story
  * graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decisions 2 and 3): import nostr's events and
- * export nostr's nodes. → { held: true, concepts, reason } where judge would refuse, its words with "the same <again>"
- * in place of "the same write"; else { held: false, opened }, opened as judge answers it.
+ * export nostr's nodes. → { held: true, concepts, reason, them, control } where judge would refuse, its words with "the
+ * same <again>" in place of "the same write", them the concepts named in words and control true when one is a control
+ * concept (heldRefusal's parts); else { held: false, opened }, opened as judge answers it.
  */
 async function hold({ read, operation, changed, before, after, cited, ruling, again = 'write' }) {
   const { controls, closed, opened } = assess({ changed, before, after, ruling });

@@ -1,6 +1,6 @@
 # Story 126: the automatic adopt runs as a held caller, and a backup's upload and download are owner-only
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -36,4 +36,4 @@ ADR 0126 Out of scope.
 - Code: `src/operations/protected.js` (`isGuarded`), `src/pipeline/auto-adopt/index.js` (the program's caller), `src/operations/catalog/graph/adopt.js` (its description and the held item's words), `src/operations/catalog/lifecycle/auto-adopt.js`, `auto-adopt-results.js`, `upload-backup.js` and `download-backup.js`
 - Words: `clients/cli/skill/SKILL.md` and `clients/cli/README.md` (an operation that is the owner's only), `OPERATIONS.md`, `docs/GRAPH_OPERATIONS_CATALOG.md`
 - ADR 0126 Amendment 1 (the build), and the header lines it adds to ADR graph-operations-foundation/0002 and security-auth-exposure/0005
-- Review: `engineering-team/reviews/graph-operations-first-slice/126-auto-adopt-held-and-backups-owner-only.md` (round 1: `src/operations/catalog/graph/_adopt.js` records the item guarded; `protected.js`'s `heldRefusal`; AH14, AH15)
+- Review: `engineering-team/reviews/graph-operations-first-slice/126-auto-adopt-held-and-backups-owner-only.md` (round 1: `src/operations/catalog/graph/_adopt.js` records the item guarded; `protected.js`'s `heldRefusal`; AH14, AH15; round 2: story 125's LR11 holds the two backup routes to ADR 0126 Decision 2's access, the docs of `hold`'s answer name `them` and `control`; AH14's details, AH16, AH17)

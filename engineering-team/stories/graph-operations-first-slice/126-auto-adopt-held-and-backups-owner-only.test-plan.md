@@ -25,3 +25,12 @@ Stack-free. One new suite, `test/operations/graph/auto-adopt-held.test.js`, foun
 |---|---|
 | 1 | AH14 (with the author's person node in beagle, the program's and an admin's adopt of the author's pet item, whose recording would add an AUTHORS from that node, fail `protected-concept` with nothing written; the owner and the command inside the instance adopt it) |
 | 3, 8 | AH15 (the program's and an admin's held detail, word for word, neither asking for a ruling; the skill's owner-only section and its list of the instance's operations each name both backups) |
+
+## Review round 2
+
+| Finding | Tests |
+|---|---|
+| 1 | Story 125's LR11 (`test/legacy-routes-owner-only.test.js`) lists the keys a later ADR moved, `lifecycle/download-backup` and `lifecycle/upload-backup` at `owner-only` (ADR 0126 Decision 2), and holds each to that access; the fixture stays as staging had it |
+| 2 | AH14 (the program's and an admin's held detail, word for word) |
+| 3 | AH16 (a recording that would change the author's person node, an element of the owner's `ruling`: the control words, word for word, nothing written; `heldRefusal` carries `control`) |
+| 4 | AH17 (a held item has only an item's keys; a protected-concept refusal's body only `success`, `error`, `code` and `concepts`; no change entry holds `them` or `control`) |

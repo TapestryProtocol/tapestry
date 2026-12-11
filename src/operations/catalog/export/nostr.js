@@ -431,7 +431,7 @@ async function exportScope({ D, ctx, read, form, key, scope, after, relays, sign
  * The owner's protected concepts for this call (story graph-operations-first-slice #124, ADR
  * graph-operations-first-slice/0124 Decision 3): for a held caller, one read of the protected state and one of the cited
  * ruling, then each node the call might sign judged as a write that changed that one node, the state before and after
- * the same. → { ruling, verdicts: Map key → { held, concepts, reason } or { held: false, opened } }; empty for the owner,
+ * the same. → { ruling, verdicts: Map key → { held, concepts, reason, them, control } or { held: false, opened } }; empty for the owner,
  * a local caller, and a graph with neither control concept. The concepts' names are read only for a node held, once for
  * each set of concepts.
  */
