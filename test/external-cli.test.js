@@ -760,6 +760,28 @@ test('K13: an input\'s value from a file is read by the same rules in both comma
     assert(alone.e.inputs && alone.e.inputs.text === 'piped', `${alias} alone reads standard input; got ${show(alone.e)}`);
   }
 
+  // Review round 2, R2-3: a relative name for standard input is made absolute before it is matched.
+  const relative = path.relative(dir, '/dev/stdin');
+  assert(!path.isAbsolute(relative) && relative.startsWith('..'), `a relative name for /dev/stdin; got ${show(relative)}`);
+  const relOnce = await both('a relative name for /dev/stdin with -', ['--text-file', '-', '--tags-file', relative], { opts: piped('x') });
+  assert(relOnce.e.usage === '--text-file and --tags-file both read standard input (-), which is read once. Give one of them a file.', `${relative} and - are read once; got ${show(relOnce.e)}`);
+  const relAlone = await both('a relative name for /dev/stdin alone', ['--text-file', relative], { opts: piped(`piped${NL}`) });
+  assert(relAlone.e.inputs && relAlone.e.inputs.text === 'piped', `${relative} alone reads standard input; got ${show(relAlone.e)}`);
+
+  // Review round 2, R2-1: the key files are not asked for by a call with no file form, nor by a usage error found
+  // before a read.
+  const unasked = () => ({ get stdin() { throw new Error('standard input was touched'); }, guarded: { home: dir, get keyFiles() { throw new Error('the key files were asked for'); } } });
+  for (const [why, args, o = {}] of [
+    ['no file form', ['--text', 'x']],
+    ['no path', ['--text-file']],
+    ['both ways', ['--tags', 'x', '--tags-file', 'a.txt']],
+    ['two -', ['--text-file', '-', '--tags-file', '-']],
+    ['- with a file body', ['--note-file', '-'], { fileBody: true, declared: ['note'] }],
+  ]) {
+    const { e } = await both(`key files unasked: ${why}`, args, { ...o, opts: unasked });
+    assert(e.inputs || e.usage, `${why}: answers without asking for the key files; got ${show(e)}`);
+  }
+
   // Finding 10: each value keeps the place its flag stood in.
   for (const [args, keys] of [[['--text-file', 'a.txt', '--count', '3'], ['text', 'count']], [['--count', '3', '--text-file', 'a.txt'], ['count', 'text']]]) {
     const { e, i } = await both('key order', args);
