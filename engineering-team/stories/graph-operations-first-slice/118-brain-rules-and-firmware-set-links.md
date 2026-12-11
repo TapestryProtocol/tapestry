@@ -22,17 +22,17 @@ Each is called only for a finding, with the finding's node. ADR 0095's Consequen
 
 ## User-facing description
 
-As the owner or an agent reading `rules check-brain` on a newly installed brain, I want to know that no finding sends me to mend one of firmware's own set-link nodes as if it were mine, and the team wants a test that fails if a later change makes one reach a reader.
+As the owner or an agent reading `rules check-brain` on a newly installed brain, I want to know that no finding sends me to mend one of firmware's own set-link nodes the way I mend my own, and the team wants a test that fails if a later change makes one reach a reader.
 
 ## Acceptance criteria
 
-- [ ] **AC1: Measured on an install.** `rules check-brain` has run over the whole graph of a fresh install of firmware v1.0.0, made by `lifecycle seed-firmware` on a throwaway stock `neo4j:5.26` container, and section Measured gives the exact commands and, for each rule, whether its items take in a set-link node, what it answers for them, and whether any finding names one.
+- [ ] **AC1: Measured on an install.** `rules check-brain` has run over the whole graph of a fresh install of firmware v1.0.0, made by `lifecycle seed-firmware` on a throwaway stock `neo4j:5.26` container, and section Measured gives the commands and, for each rule, whether its items take in a set-link node, what it answers for them, and whether any finding names one.
 - [ ] **AC2: The answer is recorded.** The story says which rules read a set-link node and that none of the seven readers is handed one, so none needs `K.isFirmwareOwn`.
 - [ ] **AC3: A test holds that none is reached.** A stack-free suite runs `rules check-brain` over the graph a first `lifecycle seed-firmware` run leaves, page by page, with `K.isFirmwareNode` wrapped to record each address a reader asks about, and holds that no finding names a set-link node and no reader asks about one. It also holds that the wrap is asked about the nodes the findings do name, so it can't pass by never being called.
 - [ ] **AC4: What each rule reads is held.** The same suite holds, rule by rule, which rules list the set-link nodes among their items (R1, `tapestry-link-names-a-node` and `word-types-hold-concept-keys`), that each finds nothing on them, and that the other rules that run list none.
 - [ ] **AC5: The test would see a reached node.** With one set-link node's `HAS_ELEMENT` link taken out, R1 names it and its way on asks the wrapped mark about its address.
 - [ ] **AC6: No reader changes.** Nothing under `src/` changes, and nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
-- [ ] **AC7: The measurement can be run again.** The script that made section Measured's figures is in the repo, runs only against the container the measuring scripts start, and refuses a graph that isn't empty.
+- [ ] **AC7: The measurement runs again.** The script that made section Measured's figures is in the repo, runs only against the container the measuring scripts start, and refuses a graph that isn't empty.
 
 ## Decisions
 
@@ -60,7 +60,8 @@ The script applies the schema as `setup.js` does, runs `lifecycle seed-firmware`
 
 - The install: 460 nodes added, none changed, kept or blocked; 3,245 nodes and 3,714 links in the graph; the install's own rules check found nothing.
 - Set-link nodes: 22, found by their three tags. `K.isFirmwareSetLink` marks all 22 and `K.isFirmwareNode` none.
-- `rules check-brain`: one call; 13 rules ran, R10 and R11 `not-built`; `judged` 1,769, `found` 9; `notJudged` R1 `placeholder` 6 and `word-types-hold-concept-keys` `no-json` 44; `complete` false. All nine findings are R5's `superset-not-in-superset-concept`, about firmware supersets, and none names a set-link node.
+- `rules check-brain`: 13 rules ran, R10 and R11 `not-built`; `judged` 1,769, `found` 9; `notJudged` R1 `placeholder` 6 and `word-types-hold-concept-keys` `no-json` 44; `complete` false. All nine findings are R5's `superset-not-in-superset-concept`, about firmware supersets, and none names a set-link node.
+- It ran twice, each time on a new container, with the same figures. The first took one call. The second took four, the first three stopped `time-limit`, on a machine with a load average near 70; the totals of the last page were the same.
 
 | Rule | Items | Set-link nodes among them | What it answers for them |
 |---|---|---|---|
