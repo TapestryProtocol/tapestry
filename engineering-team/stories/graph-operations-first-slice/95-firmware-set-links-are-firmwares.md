@@ -36,7 +36,7 @@ As an agent or the owner, I want the nodes firmware installed for the links betw
 - [ ] **AC11: What doesn't change.** Nothing changes under `src/operations/rules/`, `src/firmware/` or `firmware/`, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`. Nothing changes under `src/operations/brain-rules/`.
 - [ ] **AC12: Measured.** ADR 0095's Measured holds the fresh-install figures of one pass with firmware v1.0.0 installed by `lifecycle seed-firmware`: both lists' counts, and the calls a pass takes at `limit` 50 and 200. They are measured in the suites' harness, since an install on Neo4j needs the tapestry image, which isn't built for this story. WG1 with and without its new columns is timed on a throwaway stock Neo4j 5.26 over a synthetic graph. No hosted instance is used.
 
-- [ ] **AC13: ADR 0078 is amended.** Once ADR 0095 is accepted, ADR 0078 has an Amendment section that points to ADR 0095 and says Decision 3's mark now takes the nodes for firmware's set links, and its open question 6 is marked answered by ADR 0095. Its text above the amendment is unchanged.
+- [x] **AC13: ADR 0078 is amended.** Once ADR 0095 is accepted, ADR 0078 has an Amendment section that points to ADR 0095 and says Decision 3's mark now takes the nodes for firmware's set links, and its open question 6 is marked answered by ADR 0095. Its text above the amendment is unchanged.
 
 ## Out of scope
 
