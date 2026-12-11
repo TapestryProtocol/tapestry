@@ -15,15 +15,16 @@
  *   KINDS               { kind: { code, reason } }, the failure kinds and the reason reasonOf gives each
  *
  * Its exports: runCypher, streamCypher and explainCypher (reads), writeCypher and writeStatements (writes), closeDriver
- * (recorded), toJS (the real one), and getDriver, which throws: a call site that reaches for the driver itself is
- * outside ADR 0010.
+ * (recorded), toJS and wholeNumber (the real ones; wholeNumber since story security-auth-exposure #23), and getDriver,
+ * which throws: a call site that reaches for the driver itself is outside ADR 0010.
  *
  * Each call is recorded as { fn, access, cypher, params, txConfig }, access being 'read' or 'write'. writeStatements is
  * one record, { fn, access: 'write', statements: [{ cypher, params }], txConfig, ran }, with rolledBack: true when it
  * failed; ran is how many of its statements ran. Parameters are copied as given.
  *
  * Rules, the first that matches answering: { fn, match, rows } (each value through toJS) or { fn, match, fail }, fn optional and match a pattern
- * (a RegExp, or a string read as one) tested against the query text. fail is a kind (below) or an Error to throw. No
+ * (a RegExp, or a string read as one) tested against the query text. rows is a list, or a function of the call's
+ * parameters that returns one (story #23: reads that share a query text and differ only in their parameters). fail is a kind (below) or an Error to throw. No
  * match answers no rows, or, with an engine, runs on the engine. In writeStatements each statement is matched in turn;
  * a failing one rejects the call, and the statements after it are not run.
  *
@@ -62,12 +63,13 @@ function failure(kind, { marker = 'no-marker', cypher = '' } = {}) {
   return err;
 }
 
-/** The real helper's toJS, from a copy of the module loaded apart, so the require.cache entry is left as it was. */
-function realToJS() {
+/** The real helper's toJS and wholeNumber, from a copy of the module loaded apart, so the require.cache entry is left as it was. */
+function realHelper() {
   const saved = require.cache[HELPER];
   delete require.cache[HELPER];
   try {
-    return require(HELPER).toJS;
+    const { toJS, wholeNumber } = require(HELPER);
+    return { toJS, wholeNumber };
   } finally {
     if (saved) require.cache[HELPER] = saved;
     else delete require.cache[HELPER];
@@ -93,7 +95,7 @@ const copyState = (s) => JSON.parse(JSON.stringify({ nodes: s.nodes || [], rels:
 
 function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6).toString('hex')}` } = {}) {
   const st = { rules, engine, calls: [] };
-  const toJS = realToJS();
+  const { toJS, wholeNumber } = realHelper();
 
   const ruleFor = (fn, cypher) => (st.rules || []).find((r) => (!r.fn || r.fn === fn) && new RegExp(r.match === undefined ? '' : r.match).test(String(cypher)));
   const thrown = (rule, cypher) => (rule.fail instanceof Error ? rule.fail : failure(rule.fail, { marker, cypher }));
@@ -104,7 +106,8 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
     if (rule) {
       if (rule.fail !== undefined) throw thrown(rule, cypher);
       // As the real helper gives them: each value through toJS.
-      return (rule.rows || []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, toJS(v)])));
+      const rows = typeof rule.rows === 'function' ? rule.rows(params || {}) : rule.rows;
+      return (rows || []).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, toJS(v)])));
     }
     if (graph) return E.run(graph, cypher, params || {}, { write, atomic: !write }).rows;
     return [];
@@ -165,6 +168,7 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
     async closeDriver() { st.calls.push({ fn: 'closeDriver' }); },
     getDriver() { throw new Error('the Neo4j driver stand-in has no driver: a call site reached for getDriver (ADR security-auth-exposure/0010 Decision 10)'); },
     toJS,
+    wholeNumber,
   };
 
   const saved = require.cache[HELPER];
