@@ -561,10 +561,19 @@ async function firmwareMembership(read, { facts, ways, left }) { // eslint-disab
   for (const w of ways) {
     if (w.uuid && R.madeRelationship(TERM, w.uuid, node)) return { what: `${list}, which names the membership of ${node} in ${w.uuid}` };
   }
+  // From each set the list makes the node an element of, up the list's IS_A_SUPERSET_OF to a superset whose concept
+  // the node is leaving, as firmware's own guard has always read its memberships (review round 1, finding 1).
+  const { PROP } = R.rel();
   const leaving = new Set(left.map((c) => c.uuid).filter(Boolean));
-  for (const superset of R.madeInto(TERM, node)) {
-    const header = R.madeInto(INIT, superset).find((h) => leaving.has(h));
+  const seen = new Set();
+  const queue = [...R.madeInto(TERM, node)];
+  while (queue.length) {
+    const set = queue.shift();
+    if (seen.has(set)) continue;
+    seen.add(set);
+    const header = R.madeInto(INIT, set).find((h) => leaving.has(h));
     if (header) return { what: `${list}, which makes ${node} an element of ${header}` };
+    queue.push(...R.madeInto(PROP, set));
   }
   return null;
 }

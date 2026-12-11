@@ -70,7 +70,7 @@ Two more came on 2026-12-11, in answer to Questions 1 and 2 below, and are recor
 
 ### Decision 1. The reader says what firmware made
 
-`src/lib/installedFirmware.js` gains one read and seven exports. The slug-and-address rule stays in `KERNEL` and `addressOf`.
+`src/lib/installedFirmware.js` gains one read and eight exports. The slug-and-address rule stays in `KERNEL` and `addressOf`. `KERNEL.referenceSuperset`, `{ kind: 39999, suffix: '-superset' }`, holds the one like it for community references: for a firmware concept that references a curator's concept `39998:<curator>:<d>`, today's install links the concept's superset to `39999:<curator>:<d>-superset`.
 
 **F3, firmware with no list.** A load runs it only when F2 found no list that names a header of the assistant's (`basis()` is `'kernel'`) and the instance has an assistant key:
 
@@ -96,9 +96,10 @@ with `uuids` the kernel's sixteen header addresses. A row means firmware is in t
 | Export | Answer |
 |---|---|
 | `firmwareState()` | the state |
-| `isFirmwareConcept(address)` | `listed` and `none`: true when `address` equals `conceptAddress` of its d-tag, so the kernel's sixteen and every header the list names. `unlisted` and `unread`: true for any address of `KERNEL.headerKind` under the assistant with a d-tag. False for anything that isn't a string, and with no assistant key |
-| `isFirmwareNode(address)` | `listed`: true when the list names the address. `none`: false. `unlisted` and `unread`: true for any address whose author part is the assistant, whatever its kind |
-| `madeRelationship(type, from, to)` | `listed`: true when the list names it, in `graph.relationships` or kept; `type` is the Neo4j name, compared as the list wrote it. `none`: false. `unlisted` and `unread`: true when both ends are addresses under the assistant |
+| `isFirmwareConcept(address)` | Only an address of `KERNEL.headerKind` under the assistant, with a d-tag, can be true. `listed`: true when the list names it. The list alone decides, so a kernel concept's header counts only when the list names it; seed-firmware's list names all 41. `none`: true for the kernel's sixteen. `unlisted` and `unread`: true for any such address. False for anything that isn't a string, and with no assistant key |
+| `isFirmwareNode(address)` | `listed`: true when the list names the address. `none`: true for the kernel's sixteen header addresses, as `isFirmwareConcept` answers, and false for any other. `unlisted` and `unread`: true for any address whose author part is the assistant, whatever its kind |
+| `madeRelationship(type, from, to)` | `listed`: true when the list names it from `from` to `to`, in `graph.relationships` or kept; the other way round doesn't count. `type` may be the kernel's slug or its Neo4j name: both are compared by name, so a list that wrote `CLASS_THREAD_TERMINATION` meets a caller asking for `HAS_ELEMENT`. `none`: false. `unlisted` and `unread`: true when both ends are addresses under the assistant |
+| `madeReference(from, to)` | `listed`: true when a header the list makes the concept of `from` (through `IS_THE_CONCEPT_FOR`) has a `REFERENCES` relationship in the list to a curator's header `39998:<curator>:<d>`, and `to` is `39999:<curator>:<d>-superset` by `KERNEL.referenceSuperset`. `unlisted` and `unread`: true when `from` is under the assistant and `to` is another author's address of kind 39999 whose d-tag ends `-superset`. `none`: false |
 | `madeInto(type, to)` | `listed`: the `from` addresses of the list's relationships of that type into `to`, kept ones included, sorted. Every other state: `[]` |
 | `listAddress()` | the installed-firmware graph's address, from `_seed.js`'s `installedGraphAddress`, or null with no assistant key |
 | `unlisted()` | `{ code, message }` in the states `unlisted` and `unread`, null otherwise (Decision 5 has the words) |
@@ -128,13 +129,13 @@ No line that holds `NO_ASSISTANT_KEY` is edited.
 
 **`_sets.js`.** `firmwareLinks`, its cache, `MANIFEST_LINKS` and the copy of `categoryToSlug` go.
 - `firmwareSetOf(uuid)`: as `firmwareElementOf`.
-- `isFirmwareLink(read, parentNode, setNode)` keeps its signature and its answer's shape, `{ part, what }` or null. It asks `madeRelationship(aliases().PROP, parentNode.uuid, setNode.uuid)`. `listed`: `part` is `'list'` and `what` is `the installed-firmware list (<list address>), which names this link among those firmware <version> made`. `unlisted` and `unread`: `part` is `'unlisted'` and `what` is `unlisted().message`. It runs no read. The list holds the addresses the nodes have in the graph, so the `superset-of:` descriptors aren't needed here.
+- `isFirmwareLink(read, parentNode, setNode)` keeps its signature and its answer's shape, `{ part, what }` or null. It asks `madeRelationship(aliases().PROP, parentNode.uuid, setNode.uuid)`, and then `madeReference(parentNode.uuid, setNode.uuid)`. The second covers the links today's install makes for community references, which the list doesn't name as relationships. The guard before the list refused them too (review round 1, finding 2). `listed`: `part` is `'list'` and `what` is `the installed-firmware list (<list address>), which names this link among those firmware <version> made`, or, for a reference's link, `…, which names the community reference firmware <version> made this link for`. `unlisted` and `unread`: `part` is `'unlisted'` and `what` is `unlisted().message`. It runs no read. The list holds the addresses the nodes have in the graph, so the `superset-of:` descriptors aren't needed here.
 - `firmwarePrunes(read, { parent, set, before })`: a superset is covered when a header that points to it is a firmware concept, `K.isFirmware(header)`, where it asked whether the concept's folder had a `manifest.json`. In the state `none` it answers `[]` at once. So with a list every firmware concept's superset is covered, 41 where the files covered 30 (Context 10). The list can't say which concepts today's prune pass covers, and covering all errs toward refusing a link a reinstall might take out. The refusal goes when today's install goes.
 
 **`_memberships.js`.** `firmwareMemberships` and its cache go. `firmwareMembership(read, { facts, ways, left })` keeps its signature and answers `{ what }` or null:
 1. With no `facts.uuid`, or in the state `none`: null.
 2. For each way `w`: when `madeRelationship(aliases().TERM, w.uuid, facts.uuid)`, the answer is `the installed-firmware list (<list address>), which names the membership of <facts.uuid> in <w.uuid>`.
-3. For each superset `s` of `madeInto(TERM, facts.uuid)`, each header `h` of `madeInto(INIT, s)`: when `left` holds a concept whose `uuid` is `h`, the answer is `the installed-firmware list (<list address>), which makes <facts.uuid> an element of <h>`.
+3. From each set `s` of `madeInto(TERM, facts.uuid)` it climbs the list's `IS_A_SUPERSET_OF`, `madeInto(PROP, s)`, each set once. At each set, for each header `h` of `madeInto(INIT, s)`: when `left` holds a concept whose `uuid` is `h`, the answer is `the installed-firmware list (<list address>), which makes <facts.uuid> an element of <h>`. Most of firmware's elements sit in a set below their concept's superset, so the guard before the list followed those links too; a first build that looked one step up let 67 of the 88 go over today's install (review round 1, finding 1).
 4. `unlisted` and `unread`, with `facts.uuid` under the assistant: `unlisted().message`.
 
 `keptIn` is unchanged in text. Through `firmwareElementOf` it now keeps a section beside any node the list names, a firmware set or core node included, where it kept one beside an element file's node or a firmware header.
@@ -192,10 +193,10 @@ In `callOperation`, right after `loadReader(op)`, a write of the graph or rules 
 
 1. It calls `handleFirmwareInstall(req, held)`, where `held` is a stand-in response with `status(code)`, which answers itself, and `json(body)`. Both only record. The install module isn't edited.
 2. When the install's answer isn't 200 with `success: true`, the route sends it as it came.
-3. When the request asked for a dry run, or for one pass alone (`dryRun` true, or `pass1` or `pass2` false), the route sends the install's answer with `list: { state: 'not-run', why }`. A partial install isn't listed: seed-firmware would write, unsigned, the nodes the missing pass signs.
+3. When the request asked for a dry run, or for one pass alone, the route sends the install's answer with `list: { state: 'not-run', why }`. It reads the flags as `handleFirmwareInstall` does, `const { pass1 = true, pass2 = true, dryRun = false } = req.body`, then `dryRun` truthy, or `pass1` or `pass2` falsy. So `{ dryRun: 1 }` or `{ pass2: 0 }` writes no list, as the install runs no full install for them (review round 1, finding 4). A partial install isn't listed: seed-firmware would write, unsigned, the nodes the missing pass signs.
 4. Otherwise it runs the operation: `callOperation(findOperation('lifecycle', 'seed-firmware'), {}, { via: 'http', caller: callerOf(req) }, { source: 'body' })`, with `callerOf` from `src/operations/http.js`, so the change entry carries the caller's role. No `take` and no `takeAll`: a node today's install made differently from the files is kept as it is, and listed.
 5. Seed-firmware answers 200: the route sends the install's answer with `list: { state, version, counts, change, note }`. `state` is `'written'` when the operation's `change` isn't null and `'unchanged'` when it is.
-6. Seed-firmware answers anything else: the route sends 500 `{ success: false, code: 'list-not-written', error, install }`. `error` says that firmware was installed and the list wasn't written, gives the operation's own error, and names `lifecycle migrate --migration installed-firmware-list`. `install` is the install's answer. An install without a list isn't finished (ruling 1), so the on-boot script tries again (Context 7).
+6. Seed-firmware answers anything else: the route sends 500 `{ success: false, code: 'list-not-written', error, install }`. `error` says that firmware was installed and the list wasn't written, gives the operation's own error, and names `lifecycle migrate --migration installed-firmware-list`. `install` is the install's answer. An install without a list isn't finished (ruling 1), so the on-boot script tries again (Context 7). The body holds the install's own answer, `"success":true` and all, so the script counts an answer as success only when it starts `{"success":true` (Decision 12).
 7. It runs what `callOperation` returned in `after`, once the response is out, as the operations' route does.
 
 The route requires the operations module when a request runs, never at load.
@@ -215,21 +216,23 @@ A third entry in `_migrations.js`, after `event-less-nodes`:
 |---|---|---|---|---|
 | `listed` | true | false | `{ list: false }` | `{ state: 'listed', version }` |
 | `none` | true | false | `{ list: false }` | `{ state: 'none' }` |
-| `unlisted` | false | true when files are carried, else false | `{ list: true }` | `{ state: 'unlisted', carried }` |
+| `unlisted` | false | true when files are carried, else false; false too when `reuseBackup` is given | `{ list: true }` | `{ state: 'unlisted', carried }` |
 
   `carried` is `carried().version` from `src/api/firmware/carried.js`, or null.
+- **One backup for a failing migration** (review round 1, finding 5). Over `unlisted`, with files carried, the plan reads the store's run records. When the last finished run of this migration failed, and named a backup the store still holds whole (its manifest reads and passes `manifestProblem`), the plan answers `needsBackup: false` and `reuseBackup: <that id>`. `runMigrateJob` then takes no backup, and records and answers that id as the run's backup. A run that fails after its backup has written nothing that its backup lacks, but for what the instance wrote meanwhile, so the earlier backup still predates everything the migration wrote. A migration that fails on every boot thus takes one backup in all. The rule is chosen over comparing the graph's counts, since an instance that takes in events changes them between boots. The cost: a run that succeeds after failed ones names the backup the first of them took, and restoring it loses what the instance wrote since then. A run that succeeds, or a backup that goes from the store, ends the reuse.
 - **On an instance that already has a list** it is applied: `lifecycle migrate` answers `already-applied`, takes no backup and changes nothing. It doesn't bring an older list up to the carried version; `lifecycle seed-firmware` does that.
 - **On an instance with no firmware at all** it is applied too, since there is nothing to list. When firmware is installed there later, the install route writes the list.
 - **`apply(plan, system, progress, run)`:**
+  0. When the plan it is given is applied, it answers `{ already: true, state, version, list, change: null, … }` and runs nothing. The job plans again after the backup, and something else may have written the list while the backup was taken (review round 1, finding 12).
   1. With `details.carried` null it throws: the instance carries no firmware files, so seed-firmware has nothing to list from, and nothing was changed. No backup was taken, since `needsBackup` was false.
   2. `progress({ stage: 'seed-firmware' })`.
   3. It runs the operation as Decision 7 does, with the context `{ via: 'job', caller: { role: run.byRole || 'local', pubkey: run.by === 'local' ? null : run.by }, heldLock: run.runId }`.
   4. 200: the report is `{ version, counts, relationships: { added, removed, changed, kept } (each a count), change, list }`, with `list` the list's address. Anything else: it throws the operation's error.
-- **`describe(report)`:** `Wrote the installed-firmware list for firmware <version> at <list>, through lifecycle seed-firmware: <n> nodes adopted or unchanged, <n> kept as they are, <n> added.` and, when nodes were kept, a sentence that names `take` and `takeAll`.
+- **`describe(report)`:** `Wrote the installed-firmware list (<list>) for firmware <version>, through seed-firmware: ` and then seed-firmware's own note, which names `take` and `takeAll` when nodes were kept. For a report with `already`: `The installed-firmware list (<list>) for firmware <version> was already there; nothing was changed.`
 
 Three small edits carry it:
 
-- `_jobs.js`: `runMigrateJob` passes a fourth argument to `apply`, `{ runId, by: request.by, byRole: request.byRole }`. The two older entries ignore it.
+- `_jobs.js`: `runMigrateJob` passes a fourth argument to `apply`, `{ runId, by: request.by, byRole: request.byRole }`. The two older entries ignore it. When a plan answers `reuseBackup`, it takes that id as the run's backup in place of taking one.
 - `migrate.js`: the job's request gains `byRole`, the caller's role; the summary and description name the third migration; `run-tapestry-keys-first` already words its refusal from the entry's `requires`.
 - `seed-firmware.js`: with `context.heldLock`, a run id, it skips `C.begin` and doesn't release the lock in its `finally`. The context is built by the server and the command, so no caller over HTTP can set it.
 
@@ -262,14 +265,15 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 
 ### Decision 12. The on-boot script runs the migration (ruling 3)
 
-`tools/firmware-on-boot.sh` reaches the server with `curl` on loopback, with no forwarding header, as the local operator: `GET /api/firmware/install-status`, then `POST /api/firmware/install`. Once the firmware it found is installed and its marker matches, and before it exits, it calls `POST /api/tapestry/lifecycle/migrate` the same way, with the body `{"migration":"installed-firmware-list"}`.
+`tools/firmware-on-boot.sh` reaches the server with `curl` on loopback, with no forwarding header, as the local operator: `GET /api/firmware/install-status`, then `POST /api/firmware/install`. Once the firmware it found is installed and its marker matches, and before it exits, it calls `POST /api/tapestry/lifecycle/migrate` the same way twice: first with the body `{"migration":"tapestry-keys","wait":600}`, then with `{"migration":"installed-firmware-list","wait":600}`.
 
-- An answer holding `"success":true` is logged with the state the migration answered.
+- **Why tapestry-keys first** (review round 1, finding 6). installed-firmware-list requires tapestry-keys, since seed-firmware finds and writes nodes by `tapestryKey`. An instance where tapestry-keys hadn't run would refuse the list's migration `run-tapestry-keys-first` on every boot and stay in the window. Dropping the requirement isn't open, for the same reason. tapestry-keys answers `already-applied` once applied, so running it on every boot changes nothing after the first.
+- Each call waits up to 600 seconds for its job (`wait`, the route's maximum), and `curl` allows 660. A job that outlasts it answers `running` and finishes by itself. While tapestry-keys' job still holds the lifecycle lock, the list's migration answers `busy`: the script asks again every `FIRMWARE_ON_BOOT_WAIT_SECONDS` seconds, up to `FIRMWARE_ON_BOOT_MIGRATE_TRIES` times (120). Any other refusal isn't asked again.
+- An answer that starts `{"success":true` is logged with the state the migration answered. The same test now decides an install's answer, which the route's 500 `list-not-written` would pass where the test was "holds `"success":true`" (review round 1, finding 3).
 - Any other answer, or no answer, is logged as a failed migration, and the script still exits 0. A failed migration never stops the boot, and the next boot tries again.
 - The script runs this on every boot. On an instance that has a list, or has no firmware, the migration answers `already-applied` and changes nothing.
-- The route waits 50 seconds by default and then answers `running`; the script allows 120 seconds for the call.
 
-`test/brains-launcher-repo.test.js` already runs the script for real against a stand-in `curl` on `PATH` (F1 to F10). Its cases gain the migration call: they count installs and migration calls apart, and new cases check the call, its body, its place after the install, and that a failed migration leaves the exit at 0.
+`test/brains-launcher-repo.test.js` already runs the script for real against a stand-in `curl` on `PATH` (F1 to F10). Its cases gain the migration calls: they count installs and migration calls apart, and new cases check the calls, their bodies and order, their place after the install, that a failed migration leaves the exit at 0, that `busy` is asked again, and that the route's real 500 body writes no marker.
 
 ## Consequences
 
@@ -293,7 +297,7 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 ## Questions for the owner
 
 1. **The window (Decision 6).** Answered by ruling 3: the on-boot script runs the migration (Decision 12).
-2. **The words in `src/operations/rules/word-types-hold-concept-keys.js`.** It printed `firmwareNodeAddresses().problems` inside two sentences: "Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: …" and "Mend the firmware folder: …. Then repair again." After this story the only problems are a missing key and a missing list, so both sentences named the wrong cause. Answered by ruling 4: it prints the problem alone, then "Then repair again."
+2. **The words in `src/operations/rules/word-types-hold-concept-keys.js`.** It printed `firmwareNodeAddresses().problems` inside two sentences: "Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: …" and "Mend the firmware folder: …. Then repair again." After this story the only problems are a missing key and a missing list, so both sentences named the wrong cause. Answered by ruling 4: it prints the problem alone, then a sentence of what to do; review round 1 made it a full sentence, "Repair again once the problem is mended."
 3. **The file import's mark (Decision 9).**
 4. **`firmware-prunes` at 41 concepts (Decision 3),** if the owner would sooner drop that refusal for the 11.
 

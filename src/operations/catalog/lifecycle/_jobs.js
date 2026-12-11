@@ -325,6 +325,11 @@ async function runMigrateJob(request, system) {
         throw new Error(`The backup before migration ${name} failed: ${(err && err.message) || err}; nothing was changed.`);
       }
       updateRun(runId, { backup });
+    } else if (plan.reuseBackup) {
+      // A backup an earlier, failed run of this migration took and the store still keeps (ADR graph-operations-first-slice/0110
+      // Decision 8): this run goes on from it, and names it.
+      backup = plan.reuseBackup;
+      updateRun(runId, { backup });
     }
     progress({ stage: 'planning' });
     plan = await m.plan(system, { full: true });

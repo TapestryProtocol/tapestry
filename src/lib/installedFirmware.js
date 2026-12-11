@@ -69,9 +69,13 @@ function deepFreeze(x) {
 /**
  * The kernel table (Decision 2): the one place for the assumption that firmware keeps today's slugs and that a firmware
  * concept's header sits at 39998:<assistant>:<slug>. The assistant is read at each call, never kept here.
+ * referenceSuperset is the same kind of assumption for a community reference (Decision 3, as amended): for a firmware
+ * concept that references a curator's concept 39998:<curator>:<d>, today's install links the concept's superset to
+ * 39999:<curator>:<d>-superset (src/firmware/install.js, its community-reference pass).
  */
 const KERNEL = deepFreeze({
   headerKind: 39998,
+  referenceSuperset: { kind: 39999, suffix: '-superset' },
   slugs: [
     'word', 'relationship', 'graph', 'set', 'concept-header', 'property', 'superset', 'primary-property',
     'core-nodes-graph', 'concept-graph', 'validation-tool', 'relationship-type', 'property-tree-graph', 'json-schema',
@@ -467,6 +471,9 @@ function graphRules() {
 //   isFirmwareNode(address)          a node firmware made: one the list names; any of the assistant's, unlisted or unread
 //   madeRelationship(type, from, to) a relationship firmware made, from graph.relationships or keptRelationships; with
 //                                    no list or unread, any between two of the assistant's nodes
+//   madeReference(from, to)          a link firmware made from a concept's superset to a curator's superset, for a
+//                                    community reference the list names; with no list or unread, any from the
+//                                    assistant's node to another author's superset
 //   madeInto(type, to)               the addresses the list names a relationship of that type from, to `to`
 //   listAddress()                    the list's address, 39999:<assistant>:installed-firmware; null with no assistant key
 //   unlisted()                       { code: 'firmware-unlisted', message } while firmware's own can't be told apart
@@ -566,6 +573,34 @@ function madeRelationship(type, from, to) {
   return false;
 }
 
+/**
+ * Whether firmware made a link from `from` to `to` for a community reference (Decision 3, as amended): listed, when the
+ * list makes `from` the superset of a header that the list says REFERENCES a curator's concept whose superset, by
+ * KERNEL.referenceSuperset, is `to`; with no list or unread, when `from` is the assistant's and `to` is another author's
+ * node at a superset's address.
+ */
+function madeReference(from, to) {
+  if (typeof from !== 'string' || typeof to !== 'string') return false;
+  const state = firmwareState();
+  const { kind, suffix } = KERNEL.referenceSuperset;
+  if (underAssistant(state)) {
+    const ta = assistant();
+    const parts = to.split(':');
+    return !!assistantD(from, ta) && !assistantD(to, ta) && parts.length >= 3 && parts[0] === String(kind) && parts.slice(2).join(':').endsWith(suffix);
+  }
+  if (state !== 'listed') return false;
+  const REF = nameOf('REFERENCES');
+  for (const header of madeInto(REL_KEYS.INIT, from)) {
+    const prefix = `${header}|${REF}|`;
+    for (const edge of snapshot.made.edges) {
+      if (!edge.startsWith(prefix)) continue;
+      const parts = edge.slice(prefix.length).split(':');
+      if (parts.length >= 3 && parts[0] === String(KERNEL.headerKind) && `${kind}:${parts[1]}:${parts.slice(2).join(':')}${suffix}` === to) return true;
+    }
+  }
+  return false;
+}
+
 function madeInto(type, to) {
   if (firmwareState() !== 'listed' || typeof type !== 'string') return [];
   return [...(snapshot.made.into.get(`${nameOf(type)}|${to}`) || [])];
@@ -586,5 +621,5 @@ function unlisted() {
 
 module.exports = {
   KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis,
-  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeInto, listAddress, unlisted,
+  graphRules, ownsHeader, firmwareState, isFirmwareConcept, isFirmwareNode, madeRelationship, madeReference, madeInto, listAddress, unlisted,
 };

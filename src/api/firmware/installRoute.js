@@ -41,11 +41,15 @@ function heldResponse() {
   };
 }
 
-/** Why no list is written for this body, or null when the install runs both passes for real. */
+/**
+ * Why no list is written for this body, or null when the install runs both passes for real. The flags are read as
+ * handleFirmwareInstall reads them, defaults and truthiness alike, so whatever the install takes for a dry run or a
+ * single pass writes no list (review round 1, finding 4).
+ */
 function notRun(body) {
-  const b = body && typeof body === 'object' ? body : {};
-  if (b.dryRun === true) return 'A dry run changes nothing, so no installed-firmware list was written.';
-  if (b.pass1 === false || b.pass2 === false) return `Only one pass ran, so no installed-firmware list was written. Run both passes, or ${MIGRATION}.`;
+  const { pass1 = true, pass2 = true, dryRun = false } = body && typeof body === 'object' ? body : {};
+  if (dryRun) return 'A dry run changes nothing, so no installed-firmware list was written.';
+  if (!pass1 || !pass2) return `The install didn't run both passes, so no installed-firmware list was written. Run both, or ${MIGRATION}.`;
   return null;
 }
 

@@ -357,8 +357,27 @@ function carriedVersion() {
 }
 
 /**
+ * The backup the last finished run of installed-firmware-list took, when that run failed and the backup is still whole
+ * in the store; null otherwise. A run that fails after its backup leaves the graph as the backup has it but for what
+ * the instance wrote since, so the next run goes on from that backup rather than taking another (ADR 0110 Decision 8,
+ * review round 1, finding 5): two runs that fail take one backup between them.
+ */
+function keptBackup() {
+  const store = require('./_store');
+  let last = null;
+  for (const r of store.runs()) {
+    if (r.op !== 'migrate' || r.migration !== 'installed-firmware-list' || !r.outcome || !r.finishedAt) continue;
+    if (!last || String(r.finishedAt) > String(last.finishedAt)) last = r;
+  }
+  if (!last || last.outcome !== 'failed' || !store.isId(last.backup)) return null;
+  const manifest = store.readManifest(last.backup);
+  return manifest && !store.manifestProblem(manifest, last.backup) ? last.backup : null;
+}
+
+/**
  * Applied when firmware has an installed-firmware list, or there is no firmware: the reader, loaded through the plan's
- * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries.
+ * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries,
+ * and the last run didn't fail after one it kept: then reuseBackup names that one.
  */
 async function planList(system) {
   const R = require('../../../lib/installedFirmware');
@@ -368,6 +387,8 @@ async function planList(system) {
   if (state === 'listed') return { applied: true, needsBackup: false, changes: { list: false }, details: { state, version: R.installed().version } };
   if (state !== 'unlisted') return { applied: true, needsBackup: false, changes: { list: false }, details: { state } };
   const carried = carriedVersion();
+  const reuse = carried !== null ? keptBackup() : null;
+  if (reuse) return { applied: false, needsBackup: false, reuseBackup: reuse, changes: { list: true }, details: { state, carried } };
   return { applied: false, needsBackup: carried !== null, changes: { list: true }, details: { state, carried } };
 }
 
@@ -376,6 +397,12 @@ async function planList(system) {
  * run's caller. A refusal or failure fails the run with seed-firmware's words.
  */
 async function applyList(plan, system, progress, run = {}) {
+  // The list may be there by now: something else wrote it while the backup was taken (review round 1, finding 12).
+  if (plan.applied) {
+    const R = require('../../../lib/installedFirmware');
+    const d = plan.details || {};
+    return { already: true, state: d.state || null, version: d.version || null, list: R.listAddress(), counts: null, relationships: null, change: null, note: null };
+  }
   if (!plan.details || !plan.details.carried) {
     throw new Error("this instance carries no firmware files (its firmware folder has no manifest.json), so the installed-firmware list can't be written from them; nothing was changed. Put the firmware back in its folder and run installed-firmware-list again");
   }
@@ -402,6 +429,11 @@ function countsOf(rels) {
 }
 
 function describeList(report) {
+  if (report.already) {
+    return report.state === 'listed'
+      ? `The installed-firmware list (${report.list}) for firmware ${report.version} was already there; nothing was changed.`
+      : 'There is no firmware to write an installed-firmware list for; nothing was changed.';
+  }
   return `Wrote the installed-firmware list (${report.list}) for firmware ${report.version}, through seed-firmware: ${report.note || ''}`.trim();
 }
 

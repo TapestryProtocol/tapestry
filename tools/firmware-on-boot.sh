@@ -7,28 +7,53 @@
 # written first, so they are there even if an install stopped partway. GET /api/ready reads the marker too. Safe to run on
 # every start: the current version, already finished, means nothing happens.
 #
-# Once firmware is installed, every start then runs lifecycle migrate --migration installed-firmware-list, which writes
-# the installed-firmware list for firmware installed before there was one, and is already applied otherwise. A failed
-# migration is logged and the start goes on (story graph-operations-first-slice #110, ADR 0110 Decision 12).
+# Once firmware is installed, every start then runs lifecycle migrate --migration tapestry-keys, which
+# installed-firmware-list requires and which is already applied on all but the oldest instances, and then
+# --migration installed-firmware-list, which writes the installed-firmware list for firmware installed before there was
+# one, and is already applied otherwise. Each waits up to 600 s for its job. While tapestry-keys' job still holds the
+# lock, the list's migration is refused busy and asked again. A failed migration is logged and the start goes on (story
+# graph-operations-first-slice #110, ADR 0110 Decision 12).
+#
+# An install's or a migration's answer counts as success only when it starts {"success":true: the install route's 500
+# list-not-written holds the install's own answer, success and all, further in.
 
 API="http://127.0.0.1:${CONTROL_PANEL_PORT:-7778}"
 MARKER="${FIRMWARE_ON_BOOT_MARKER:-/var/lib/brainstorm/firmware-on-boot.installed}"
 WAIT_SECONDS="${FIRMWARE_ON_BOOT_WAIT_SECONDS:-5}"
 TRIES="${FIRMWARE_ON_BOOT_TRIES:-120}"
+MIGRATE_TRIES="${FIRMWARE_ON_BOOT_MIGRATE_TRIES:-120}"
 
-# Runs the migration once and logs how it went; never fails the script.
-run_list_migration() {
-  local result state
-  result="$(curl -s --max-time 120 -X POST -H 'Content-Type: application/json' -d '{"migration":"installed-firmware-list"}' "$API/api/tapestry/lifecycle/migrate" || true)"
-  case "$result" in
-    *'"success":true'*)
-      state="$(printf '%s' "$result" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')"
-      echo "[firmware-on-boot] installed-firmware-list migration: ${state:-done}"
+# POSTs one migration, waiting up to 600 s for its job; prints the answer, or nothing.
+migrate() {
+  curl -s --max-time 660 -X POST -H 'Content-Type: application/json' -d "{\"migration\":\"$1\",\"wait\":600}" "$API/api/tapestry/lifecycle/migrate" || true
+}
+
+# Logs how a migration went.
+log_migration() {
+  local state
+  case "$2" in
+    '{"success":true'*)
+      state="$(printf '%s' "$2" | sed -n 's/.*"state":"\([^"]*\)".*/\1/p')"
+      echo "[firmware-on-boot] $1 migration: ${state:-done}"
       ;;
     *)
-      echo "[firmware-on-boot] the installed-firmware-list migration failed; the start goes on. Run tapestry lifecycle migrate --migration installed-firmware-list. Answer: ${result:-none}"
+      echo "[firmware-on-boot] the $1 migration failed; the start goes on. Run tapestry lifecycle migrate --migration $1. Answer: ${2:-none}"
       ;;
   esac
+}
+
+# Runs tapestry-keys, then installed-firmware-list, asking again while the lock is busy; never fails the script.
+run_list_migration() {
+  local result try
+  log_migration tapestry-keys "$(migrate tapestry-keys)"
+  for ((try = 1; try <= MIGRATE_TRIES; try++)); do
+    result="$(migrate installed-firmware-list)"
+    case "$result" in
+      '{"success":false'*'"code":"busy"'*) [ "$try" -lt "$MIGRATE_TRIES" ] && { sleep "$WAIT_SECONDS"; continue; } ;;
+    esac
+    break
+  done
+  log_migration installed-firmware-list "$result"
   return 0
 }
 
@@ -49,7 +74,7 @@ for ((try = 1; try <= TRIES; try++)); do
       echo "[firmware-on-boot] installing firmware $VERSION (try $try)"
       RESULT="$(curl -s --max-time 900 -X POST -H 'Content-Type: application/json' -d '{}' "$API/api/firmware/install" || true)"
       case "$RESULT" in
-        *'"success":true'*) printf '%s' "$VERSION" > "$MARKER" ;;
+        '{"success":true'*) printf '%s' "$VERSION" > "$MARKER" ;;
         *) echo "[firmware-on-boot] the install did not finish, trying again" ;;
       esac
       ;;

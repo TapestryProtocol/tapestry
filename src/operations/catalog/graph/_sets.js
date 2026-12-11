@@ -321,10 +321,15 @@ async function isFirmwareLink(read, parentNode, setNode) { // eslint-disable-lin
   const R = reader();
   const from = parentNode && parentNode.uuid;
   const to = setNode && setNode.uuid;
-  if (!from || !to || !R.madeRelationship(R.rel().PROP, from, to)) return null;
+  if (!from || !to) return null;
+  const made = R.madeRelationship(R.rel().PROP, from, to);
+  // A link today's install makes for a community reference, from a firmware concept's superset to the curator's
+  // (review round 1, finding 2).
+  if (!made && !R.madeReference(from, to)) return null;
   const u = R.unlisted();
   if (u) return { part: 'unlisted', what: u.message };
   const { version } = R.installed();
+  if (!made) return { part: 'list', what: `the installed-firmware list (${R.listAddress()}), which names the community reference firmware ${version || 'of no recorded version'} made this link for` };
   return { part: 'list', what: `the installed-firmware list (${R.listAddress()}), which names this link among those firmware ${version || 'of no recorded version'} made` };
 }
 
