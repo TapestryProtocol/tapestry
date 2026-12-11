@@ -196,4 +196,17 @@ The build does what the six criteria ask, and its tests are strong: every change
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+- [x] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+
+## Fixes
+
+1. **Finding 1, `lifecycle restore`.** The sentence leaves restore out: `The assistant key is made when an instance is set up: setup/create_nostr_identity.sh makes one when a container starts with none in secure storage, and node scripts/run-from-checkout.js up makes one for each run from a checkout. lifecycle status says when an instance has none.` AC1, the constant, its comment and the tests' copy say it. The story's Background says why restore isn't a way to a first key. Commit `3f743b8ec`.
+2. **Finding 2, mark-field and map-fields.** `_fields.js`'s `say.notInstalled()` gives, with no key, `This instance has no assistant key, so the set of neo4j properties that are also fields, which every mark starts from, has no address here.` and the constant; with a key its sentence is as it was. MF7 and MP6 each gained a keyless run that holds the whole sentence. The story's table names `_fields.js` as the eighth file, and its Decisions say the fields rule passes the words on with no change in the rules folder. KR2's list of files that must use the constant names `_fields.js` too (the rerun's F06). Commits `3f743b8ec`, `ba27899c1`.
+3. **Finding 3, KR1.** KR1 also pins how many literals in each file hold the install advice: `_concepts.js` 2, and `_fields.js`, `_properties.js`, `_removal.js` and `create-set.js` 1 each, every other file 0. Its header and the plan say what it can't see. Commit `3f743b8ec`.
+4. **Findings 4 and 5, the wording.** "when an instance is set up", "with none in secure storage" and "says when an instance has none" are in the sentence of fix 1.
+5. **Finding 6.** No test holds a `when` text; the plan says so.
+6. **Finding 7.** The seven `assert(S.installAdviceIn(` lines are indented. The story is Done and its criteria are ticked. Commit `3f743b8ec`.
+
+**Mutations, rerun.** On a `git archive` of `3f743b8ec`: the 86 mutants, the thirteen on the constant rewritten for its new words, and fifteen more (F01 to F10 on `_fields.js`'s keyless branch, I08 to I12 on KR1's counts), 101 runs. 94 killed, 7 survived. I04 is now killed by KR1's counts. The survivors: I10 (a new file that sends to an install in other words, the limit of a text sweep), I11 (a refusal that reuses `notInstalled(missing)` on a path no case runs, which KR1's comment names), W01 to W03 (the `when` texts, finding 6), I05 (a comment) and I07 (an equivalent mutant). F06, killed then by MF7 and MP6 alone, is also held by KR2 since `ba27899c1`.
+
+**Gates.** Each touched suite alone at `3f743b8ec`: add-property 15, create-element 41, add-to-concept 60, remove-from-concept 36, move-element 44, delete-concept 57, delete-set 31, create-set 35, update-node 46, delete-node 40, create-concept 46, mark-field 17, map-fields 12, memberships-shared 26, install-refusals-name-seed-firmware 4, all passed; the last again at `ba27899c1`. `node test/operations.test.js`, the whole of it, once at `3f743b8ec`: 2477 passed, 0 failed, 20 skipped. `~/.tapestry` doesn't exist after any run.

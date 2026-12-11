@@ -22,6 +22,7 @@ Each keyless assertion checks, on the refusal the operation answered: the code `
 | K9 | `update-node.js`, no assistant key | update-node with `TA_PUBKEY` unset | **UN38** in `update-node.test.js` |
 | K10 | `delete-node.js`, no assistant key | delete-node with `TA_PUBKEY` unset | **DN30** in `delete-node.test.js` |
 | K11 | `_concepts.js` `lock`, no assistant key | create-concept with `TA_PUBKEY` unset | **CC12** in `create-concept.test.js` |
+| K12 | `_fields.js` `say.notInstalled`, no assistant key (review 97, finding 2) | mark-field with `TA_PUBKEY` unset | **MF7** in `mark-field.test.js` gains a keyless run |
 
 The kept sentences of AC3 stay held where story 94 holds them: S2 in AP12, S4 and S5 (with a key) in CC12, S9 in DC50, S12 in CS31, and S10 in MF7. Their assertions don't change, and each still passes.
 
@@ -29,7 +30,7 @@ If a case named here doesn't reach the sentence it is listed for, the builder ad
 
 ## The sweep
 
-**KR1** Every `.js` file under `src/operations/catalog/graph/`, read as text: no string literal or template that contains `no assistant key` also contains `seed-firmware` or `Install it first`. The failure names each file and line. It checks that it read the folder's files and found at least eight literals that name `no assistant key`, so a move or a rewording that hides them can't make it pass by finding nothing.
+**KR1** Every `.js` file under `src/operations/catalog/graph/`, read as text: no string literal or template that contains `no assistant key` also contains `seed-firmware` or `Install it first`. The failure names each file and line. It checks that it read the folder's files and found at least eight literals that name `no assistant key`, so a move or a rewording that hides them can't make it pass by finding nothing. It works one literal at a time, so it can't see a sentence built from two (the words "no assistant key" in one, the advice in another, as `_removal.js` and `create-set.js` built theirs). For that it also pins, per file, how many literals hold the install advice (review 97, finding 3): a keyless sentence that gains the advice from a second literal changes a count. The K cases, run, hold each sentence whole.
 
 **KR2** The AC1 sentence appears once in the folder's source, in one constant, and each of the files of the story's table and `_concepts.js` uses that constant (read as text: the name appears in each). This holds the "one constant" Decision.
 
@@ -37,16 +38,16 @@ If a case named here doesn't reach the sentence it is listed for, the builder ad
 
 | Criterion | Tests |
 |---|---|
-| AC1 | K1 to K11 (the sentence, whole), KR2 |
-| AC2 | K1 to K11, by running each operation |
+| AC1 | K1 to K12 (the sentence, whole), KR2 |
+| AC2 | K1 to K12, by running each operation |
 | AC3 | AP12 (S2), CC12 (S4, S5), DC50 (S9), CS31 (S12), MF7 (S10), unchanged and passing |
-| AC4 | K1 to K11 |
+| AC4 | K1 to K12 |
 | AC5 | KR1 |
 | AC6 | the diff, read at review: no `code`, `status` or `when` change; protected paths untouched; the touched suites pass |
 
 ## Failing first
 
-Committed before the code changes, K1 to K11, KR1 and KR2 fail: every keyless sentence still says "the firmware isn't installed" and names seed-firmware, and there is no constant.
+Committed before the code changes, K1 to K11, KR1 and KR2 fail (K12, added at review, fails on that code too): every keyless sentence still says "the firmware isn't installed" and names seed-firmware, and there is no constant.
 
 ## Runs
 
