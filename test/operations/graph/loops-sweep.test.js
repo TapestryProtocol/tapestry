@@ -489,7 +489,9 @@ test('SW22 [AC12]: the class-thread pull of a curator\'s thread holding Ring: ea
     };
     const merged = [];
     const stub = (rel, exports) => { const f = require.resolve(path.join(ROOT, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-    stub('src/lib/neo4j-driver', { runCypher: async () => [{ uuid: top }], writeCypher: async (q, p) => { if (/MERGE/.test(q)) merged.push([/IS_A_SUPERSET_OF/.test(q) ? 'set' : 'element', p.p, p.c]); return []; } });
+    // The community Superset is in the graph, labelled, so the pull's anchor step (story graph-operations-first-slice
+    // #98, ADR 0098 Decision 2) finds it there and writes nothing: this test is the walk's, not the anchor's.
+    stub('src/lib/neo4j-driver', { runCypher: async () => [{ uuid: top, labels: ['Superset'] }], writeCypher: async (q, p) => { if (/MERGE/.test(q)) merged.push([/IS_A_SUPERSET_OF/.test(q) ? 'set' : 'element', p.p, p.c]); return []; } });
     stub('src/api/neo4j/eventSync', { buildImportCypher: () => '', executeCypher: async () => [] });
     const { handlePullCommunityClassThread } = require(ROOT + '/src/api/concept/pullClassThread.js');
     progress('pull');
@@ -499,6 +501,7 @@ test('SW22 [AC12]: the class-thread pull of a curator\'s thread holding Ring: ea
   `);
   assert(out.answer && out.answer.success === true && out.answer.truncated === false, `the pull answers, truncated false; got ${show(out.answer)}`);
   assert(out.answer.fetched === 2, `each of the two sets is fetched once; got ${show(out.answer)}`);
+  assert(out.answer.anchor && out.answer.anchor.source === 'graph', `the anchor was found in the graph; got ${show(out.answer.anchor)}`);
   const has = (p, c) => out.merged.some(([t, a, b]) => t === 'set' && a === p && b === c);
   assert(has(out.top, out.ring[0]) && has(out.ring[0], out.ring[1]), `the links that reach each set first are merged; got ${show(out.merged)}`);
 });
