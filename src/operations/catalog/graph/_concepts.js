@@ -106,9 +106,19 @@ function isFirmware(uuid) {
 //   firmwareNodeAddresses()                          the addresses of the nodes the install target lists, and the files of
 //                                                    its set links
 //   isFirmwareNode(address)                          an address of that list
-//   isFirmwareSetLink({ author, cameFrom, installed })  a node for one of firmware's set links, by the install's record
-//   isFirmwareOwn({ address, author, cameFrom, installed })  firmware's own node, by any of the three marks
+//   isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter })  a node for one of firmware's set links, by
+//                                                    its shape and the install's record
+//   isFirmwareOwn({ address, author, cameFrom, installed, relationshipLetter })  firmware's own node, by any of the
+//                                                    three marks
+//   LETTER_TAGS, MAX_RECORD                          the tags that make a relationship letter; the longest record taken
 const firmwareNodesCache = new Map();
+/** The tags the install target gives a set's relationship letter (src/firmware/target.js, 1c½), beside d, name and z. */
+const LETTER_TAGS = Object.freeze(['nodeFrom', 'nodeTo', 'relationshipType']);
+/**
+ * The longest record property taken, in characters: graph describe-node answers none longer (its MAX_RECORD), so a
+ * node isn't marked by a record its description can't show. seed-firmware's own records are a few hundred.
+ */
+const MAX_RECORD = 10000;
 /**
  * The address of every node today's install leaves for the active firmware, under this instance's assistant: its
  * headers, core nodes, elements and sets, as lifecycle seed-firmware's target lists them (src/firmware/target.js), a set's
@@ -146,20 +156,27 @@ function firmwareNodeAddresses() {
 function isFirmwareNode(address) {
   return typeof address === 'string' && !!address && firmwareNodeAddresses().addresses.has(address);
 }
-/** A record property, as the node's text or as an object, → the object, or null when it isn't JSON of an object. */
+/**
+ * A record property, as the node's text or as an object, → the object, or null when it isn't JSON of an object or is
+ * longer than MAX_RECORD characters.
+ */
 function recordPart(v) {
-  if (isObject(v)) return v;
-  if (typeof v !== 'string' || !v) return null;
+  if (isObject(v)) return JSON.stringify(v).length > MAX_RECORD ? null : v;
+  if (typeof v !== 'string' || !v || v.length > MAX_RECORD) return null;
   try { const o = JSON.parse(v); return isObject(o) ? o : null; } catch { return null; }
 }
 /**
- * Is this the node firmware installed for one of its set links (ADR 0090 Decision 1)? Its author is the instance's
- * assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads one; and its
- * cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). cameFrom and installed
- * are the node's properties, as text or as objects. Never throws: anything else answers false.
+ * Is this the node firmware installed for one of its set links (ADR 0090 Decision 1)? It is a relationship letter, as
+ * the install target builds one (relationshipLetter: not labelled Set, and holding each of LETTER_TAGS); its author is
+ * the instance's assistant; its installed record has a text digest and an object parts, as lifecycle seed-firmware reads
+ * one; and its cameFrom is a file the active firmware gives a set link (firmwareNodeAddresses' letterFiles). So a set
+ * whose file is still the firmware's and whose address isn't, or any other node holding a set file's record, isn't one.
+ * cameFrom and installed are the node's properties, as text or as objects, each at most MAX_RECORD characters. Never
+ * throws: anything else answers false.
  */
 function isFirmwareSetLink(node) {
-  const { author, cameFrom, installed } = isObject(node) ? node : {};
+  const { author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
+  if (relationshipLetter !== true) return false;
   const ta = assistant();
   if (!ta || author !== ta) return false;
   const record = recordPart(installed);
@@ -170,8 +187,8 @@ function isFirmwareSetLink(node) {
 }
 /** Is this node firmware's own: a firmware concept's header, an address the target lists, or a set link's node? */
 function isFirmwareOwn(node) {
-  const { address, author, cameFrom, installed } = isObject(node) ? node : {};
-  return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed });
+  const { address, author, cameFrom, installed, relationshipLetter } = isObject(node) ? node : {};
+  return isFirmware(address) || isFirmwareNode(address) || isFirmwareSetLink({ author, cameFrom, installed, relationshipLetter });
 }
 
 // ── the refusals ──
@@ -952,7 +969,7 @@ module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, cleanInputs, anyBadInput, createItems,
+  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, LETTER_TAGS, MAX_RECORD, cleanInputs, anyBadInput, createItems,
   conceptNodes, readJson, headerOf, ownConcepts, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, recheck, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, firmwareHeadersIn,

@@ -46,7 +46,7 @@ const MAX_TAG_OF = 10;
 // What one item holds (review finding 2): a tag value or a section's name past MAX_VALUE characters is cut, saying so;
 // a firmware record past MAX_RECORD characters isn't answered, and is reported.
 const MAX_VALUE = 2000;
-const MAX_RECORD = 10000;
+const MAX_RECORD = 10000; // _concepts.js's MAX_RECORD: no node is marked firmware's by a record not answered here
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const count = (n) => Number(n).toLocaleString('en-US');
@@ -336,10 +336,11 @@ async function describe(read, key, pov, D) {
      ${R.trust('n')}
      RETURN counts`, { key, ...R.trustParams(pov) });
   const counts = !!(t && t.counts === true);
-  const firmware = K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed });
   const labels = [...facts.labels].sort(byKey);
 
-  const { fields, tags } = await fieldsPart(read, key, facts, label, report, D);
+  const { fields, tags, letterTags } = await fieldsPart(read, key, facts, label, report, D);
+  // A set link's node is firmware's by its shape and its install record (ADR graph-operations-first-slice/0090).
+  const firmware = K.isFirmwareOwn({ address: facts.uuid, author: facts.author, cameFrom: row.cameFrom, installed: row.installed, relationshipLetter: row.isSet !== true && letterTags });
   const concepts = await conceptsPart(read, key, D);
   const partOf = await partOfPart(read, key, kind, facts, label, report, D);
   const relationships = await relationshipsPart(read, key, pov, D);
@@ -392,12 +393,15 @@ async function describe(read, key, pov, D) {
 
 /**
  * The node's JSON and its tags, read as the writes read them (_memberships.js's readNode, keptIn and jsonRead), refusing
- * nothing: what can't be read is fields.problem and a report (Decision 2). → { fields, tags: { list, more } }
+ * nothing: what can't be read is fields.problem and a report (Decision 2). → { fields, tags: { list, more }, letterTags },
+ * letterTags whether the node holds each of _concepts.js's LETTER_TAGS, read from all its tags
  */
 async function fieldsPart(read, key, facts, label, report, D) {
   const M = require('./_memberships');
   const { row, tags } = await M.readNode(read, key, { values: true });
   const kept = M.keptIn(facts);
+  const { LETTER_TAGS } = require('./_concepts');
+  const letterTags = LETTER_TAGS.every((t) => tags.some((x) => x.type === t));
   const got = M.jsonRead(row, tags, kept, { letter: true });
   const offloaded = got.jsonTags.some((x) => typeof x.value === 'string' && x.value.startsWith('lmdb:'));
   const others = tags.filter((x) => x.type !== 'json')
@@ -413,7 +417,7 @@ async function fieldsPart(read, key, facts, label, report, D) {
   if (got.why) {
     out.problem = `${label}'s JSON can't be read: ${got.why}`;
     report('unreadable-json', `${out.problem}. fields.json is null; every write that reads the node's JSON refuses it (unreadable-json) until that is mended.`);
-    return { fields: out, tags: listed };
+    return { fields: out, tags: listed, letterTags };
   }
   const size = Math.max(sizeOf(got.view), kept === 'beside' ? sizeOf(got.base) : 0);
   if (size > D.MAX_JSON) {
@@ -422,12 +426,12 @@ async function fieldsPart(read, key, facts, label, report, D) {
     out.sections = sections.slice(0, D.MAX_SECTIONS);
     out.sectionsMore = sections.length > D.MAX_SECTIONS;
     report('json-too-large', `${out.problem}. fields.json is null; fields.sections gives each top-level section with its size.`);
-    return { fields: out, tags: listed };
+    return { fields: out, tags: listed, letterTags };
   }
   out.json = got.view;
   out.letter = kept === 'beside' ? got.base : null;
   out.ownSections = kept === 'beside' ? got.own : {};
-  return { fields: out, tags: listed };
+  return { fields: out, tags: listed, letterTags };
 }
 
 /**

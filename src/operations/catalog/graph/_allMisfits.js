@@ -121,7 +121,7 @@ async function walkAll(read, { pov, limit, from = null }, { bounds = WALK, now =
   const firmwarePage = [];
 
   // Firmware's own nodes, marked as graph describe-node marks one (K.isFirmwareOwn: its address, or for a set link's
-  // node its install record, WG1's cameFrom and installed; ADR 0090), the sets worked out once a call: with no assistant
+  // node its shape and install record, WG1's relationshipLetter, cameFrom and installed; ADR 0090), the sets worked out once a call: with no assistant
   // key or an unreadable firmware folder they are empty, and the first problem is answered (Decision 3).
   const firmwareNodes = K.firmwareNodeAddresses();
   const isFirmwareOwn = (row) => (typeof row.address === 'string' && !!row.address && (K.isFirmware(row.address) || firmwareNodes.addresses.has(row.address)))
