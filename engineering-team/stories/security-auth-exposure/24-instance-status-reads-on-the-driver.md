@@ -1,6 +1,6 @@
 # Story 24: The instance status reads run on the Bolt driver
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -196,7 +196,7 @@ how each applies here.
       constraints route answer the counts they answered before, the control panels list the constraints and indexes
       Neo4j holds, and the index check answers `ok`. No instance image is built on the development machine, so this
       runs in the epic's measurement record (the last story of the breakdown in `docs/loom/`).
-- [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+- [x] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
 - [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
@@ -214,7 +214,13 @@ how each applies here.
   `test/answer-failure.test.js` 55, `test/host-state-reads.test.js` 16, `test/count-routes-on-the-driver.test.js` 28,
   `test/event-sync-on-the-driver.test.js` 31 and `test/operations/run-from-checkout.test.js` 67 (AC-11), each with
   none failed. `scripts/harness-lint.sh` is clean.
-- AC-12 is owed to the epic's measurement record. AC-13 waits for a gate run.
+- AC-12 is owed to the epic's measurement record.
+- AC-13: gate run `20261211T173709Z-78463-1d2d` on fa359c2d, 11604 passed, 3 failed, 670 skipped, 609 of 609 suites.
+  The three failures are `router-stream-limit-on-connect`, which fails the same way on unchanged staging on macOS
+  (BSD `sed`).
+- Review: PASS WITH FIXES, 95 mutations, 81 killed, 12 argued equivalent, 2 findings. The should-fix (no test showed
+  that "set up" needs every expected index) has its case in the suite, now 26 passed; it fails with `ready` reading the
+  constraints alone.
 
 ## Changes a caller can see
 
@@ -268,7 +274,10 @@ None. No concept, event kind, tag or firmware file is read or written differentl
 - **`getNeo4jStatus`'s service check.** Waiting for it before the reads would let a stopped Neo4j answer at once with
   `service: stopped` and no reads. That changes an answer, so it waits for the product owner's ruling.
 - **The service check without a shell**, with `execFile`, as story 23 noted for `systemctl`.
-- **One read for the instance status's counts.** It makes 23 reads across its parts, each a pooled connection.
+- **One read for the instance status's counts.** It makes 23 reads across its parts, each a pooled connection. The
+  driver's pool holds 20, so three wait on every call, and with Neo4j slow a write can wait for a connection.
+- **The review's nits.** `.then(on).catch(onFailure)` in `getNeo4jStatus`'s reads; a test that presses "Check Neo4j"
+  twice on `control-panel.html`, so the list is cleared before it is filled again.
 
 ## Open questions
 

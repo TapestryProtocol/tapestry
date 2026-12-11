@@ -436,6 +436,15 @@ test('AC-4 the constraints route answers set up, with the current time, when eve
   assert(same(result, want), `answered ${show(result)}, expected ${show(want)}`);
 });
 
+test('AC-4 the constraints route answers not set up, naming the index, when every constraint is held and one index is not', async () => {
+  const missing = EXPECTED_INDEXES[EXPECTED_INDEXES.length - 1];
+  scenario({ driver: rules({ constraintNames: EXPECTED_CONSTRAINTS.map((name) => ({ name })), onlineIndexNames: EXPECTED_INDEXES.filter((n) => n !== missing).map((name) => ({ name })) }) });
+  const { result } = await call('constraints');
+  const body = result && result.body;
+  assert(body && body.status === 'not set up', `answered ${show(result)}, expected status 'not set up'`);
+  assert(body && same(body.missingIndexes, [missing]) && same(body.missingConstraints, []), `missing lists were ${show(body)}, expected the index ${missing} alone`);
+});
+
 test('AC-4 a count that is not a whole number of 0 or more, or with no row, stays at 0 in both answers', async () => {
   const problems = [];
   const countKeys = Object.keys(ALIAS);

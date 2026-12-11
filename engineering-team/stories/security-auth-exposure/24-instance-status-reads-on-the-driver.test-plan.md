@@ -98,16 +98,16 @@ Checked against the code, and run before and after the code commit.
 
 ## Edge cases
 
-- [ ] **The recorded output.** Rows named `c` and `i`, as story 13's stand-in printed, answer `["c"]` and `["i"]`.
-- [ ] **Rows as the driver gives them.** A count as a number, `null`, `-1`, `2.5`, missing, and no row: the count stays
+- [x] **The recorded output.** Rows named `c` and `i`, as story 13's stand-in printed, answer `["c"]` and `["i"]`.
+- [x] **Rows as the driver gives them.** A count as a number, `null`, `-1`, `2.5`, missing, and no row: the count stays
       at 0. A row whose `name` is not a string is left out of a list.
-- [ ] **A name with markup**, `<img src=x onerror=alert(1)>`, shows as text on both pages.
-- [ ] **Neo4j 5's two type names** for a uniqueness constraint, `UNIQUENESS` and `NODE_PROPERTY_UNIQUENESS`, and a
+- [x] **A name with markup**, `<img src=x onerror=alert(1)>`, shows as text on both pages.
+- [x] **Neo4j 5's two type names** for a uniqueness constraint, `UNIQUENESS` and `NODE_PROPERTY_UNIQUENESS`, and a
       `NODE_KEY` on the same property, which is not one.
-- [ ] **An expected index that is not online** (`POPULATING`) reads as missing.
-- [ ] **Failure at each of `handleNeo4jStatus`'s reads**, so the partial status and the reads not made are both shown.
-- [ ] **Both constraints route reads failing at once**: one answer and one line.
-- [ ] **A pass that only looks right.** Each "no driver call" or "no child process" assertion is paired with one that
+- [x] **An expected index that is not online** (`POPULATING`) reads as missing.
+- [x] **Failure at each of `handleNeo4jStatus`'s reads**, so the partial status and the reads not made are both shown.
+- [x] **Both constraints route reads failing at once**: one answer and one line.
+- [x] **A pass that only looks right.** Each "no driver call" or "no child process" assertion is paired with one that
       the handler answered.
 
 ## Known limits
