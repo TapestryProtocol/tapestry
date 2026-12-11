@@ -9,14 +9,14 @@
 
 ## What this is
 
-The fifth block finishes the frame and checks the whole Explorer: the list panel and the preview panel, the terms panel and hints, the page that cannot read the graph with every part's three states, and appearance, a narrow window, the keyboard and assistive technology.
+The fifth block finishes the frame and checks the whole Explorer: the list panel and the preview panel, the terms panel and hints (deferred to a later phase, PRD D58), the page that cannot read the graph with every part's three states, and appearance, a narrow window, the keyboard and assistive technology.
 
 ## Stories
 
 `stories/tapestry-explorer-finish/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
 1. **The list panel and the preview panel** (queue story 25). Not yet promoted.
-2. **The terms panel and hints** (queue story 26). Not yet promoted.
+2. **The terms panel and hints** (queue story 26). Deferred to a later phase on 2026-12-11 (PRD D58), so this epic ships three stories. When it comes, the terms live in each instance's graph.
 3. **The page that cannot read the graph, and every part's three states** (queue story 27). Not yet promoted.
 4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Not yet promoted.
 

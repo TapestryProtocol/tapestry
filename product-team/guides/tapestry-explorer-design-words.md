@@ -47,8 +47,8 @@ The W and B ids, one by one:
 
 | Id | Words | Where they stand | Section |
 |---|---|---|---|
-| W1 | "How the Explorer tells a word" | the title of the block under T2 in the terms panel | 3.3 |
-| W2 | "Seen from" | the term button of the switch on a word's page | 3.4 |
+| W1 | "How the Explorer tells a word" | the title of the block under T2 in the terms panel, in a later phase (PRD D58) | 3.3 |
+| W2 | "Seen from" | the term button of the switch on a word's page; plain text until the hints' later phase (PRD D58) | 3.4 |
 | W3 | "Passes" · "Fails" · "Could not be checked" | the word inside each of the three marks | 4.2 |
 | W5 | "the whole graph" · "the tapestry {tapestry}" | the two values of {graph} in K25, X53, X57 and X58. The first also fills {name} in X189 | 4.1 |
 | W6 | "1 set" · "1 property" · "1 element" | a count of one with its noun, the singular forms of X94 | 2.8 |
@@ -93,7 +93,7 @@ These rules bind the Explorer's own voice: every string in this file and every s
 
 Labels use the terms of the owner's brief exactly: Node, Relationship, Word, Concept, element, set, superset, property, core nodes, concept header, JSON Schema, Validation node, Graph, tapestry, brain, and Tier 1, Tier 2 and Tier 3 with "generic", "schema-driven" and "custom".
 
-A person who has never met these terms must get through each step. Section 3 says how the Explorer explains each term.
+A person who has never met these terms must get through each step. Section 3 says how the Explorer explains each term. The first version explains a term only by the kind line and the sentence under the title, because the terms panel and the hints wait for a later phase (PRD D58).
 
 The style guide of the Second Brain product bars some of these terms. That ban stays with that product. The Explorer uses the terms.
 
@@ -178,6 +178,8 @@ The rules above bind the Explorer's own words only. The Explorer shows text read
 ## 3. The terms
 
 ### 3.1 How the Explorer explains a term
+
+**The panel and the hints wait for a later phase (PRD D58).** The first version shows the kind line and the sentence under the title (1 below), and builds no hint and no panel. The terms table in 3.2 is a draft that binds nothing. When the later phase comes, each instance's terms live in its own graph, as elements of a concept, and not in this file.
 
 The brief's terms stand in labels, exactly. The Explorer explains each term in the panel, and on the pages in up to two more ways.
 
@@ -539,7 +541,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 | AN10 | "Show details" in a failure | "Show details of this failure" |
 | AN11 | the account button | X5 |
 | L4 | the row of tabs, a landmark | "Tabs of {name}", where {name} is the page's title, as in "Tabs of dog" |
-| L5 | "Close" in the terms panel | "Close what the terms mean" |
+| L5 | "Close" in the terms panel, in a later phase (PRD D58) | "Close what the terms mean" |
 | L6 | the search panel | "Search results for “{words}”", where {words} is what the reader typed |
 | L7 | the box of a stored text in Advanced | "The {place} of {name}", where {place} is json tag node, tapestryValue or Tapestry JSON, and {name} is the node's name |
 | L8 | the box of a picture, which scrolls | "Picture of {name}", where {name} is as in X189: "the whole graph", a tapestry or a concept |
@@ -595,10 +597,10 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X1 | top bar, the page's name | "Explorer" | none |
 | X2 | top bar, role line, for an instance's owner | "Your instance" | none |
 | X3 | top bar, role line, for an admin | "You are an admin here" | none |
-| X4 | top bar link, and the title of the terms panel | "What the terms mean" | none |
+| X4 | top bar link, and the title of the terms panel, in a later phase (PRD D58) | "What the terms mean" | none |
 | X5 | the account button's accessible name | "Account menu" | none |
 | X6 | account menu, under "Searching as" | "The Explorer shows everything this graph holds, whichever you choose." | none |
-| X7 | first line of the terms panel | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
+| X7 | first line of the terms panel, in a later phase (PRD D58) | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
 | X8 | picker button; first step of the trail; the link beside the picker inside a tapestry | "Whole graph" | none |
 | X9 | picker button inside a tapestry | "Tapestry: {tapestry}" | {tapestry}: its name |
 | X10 | label of the search box | "Search the whole graph" | none |
@@ -610,7 +612,7 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X16 | the list toggle in the context row | "Show list" · "Hide list" | none |
 | X17 | trail, a button in place of hidden middle steps | "… {n} more" | {n}: hidden steps |
 | X18 | trail, in place of steps the address did not keep | "… earlier steps not kept" | none |
-| X19 | a hint, before the example | "Example: " | none |
+| X19 | a hint, before the example, in a later phase (PRD D58) | "Example: " | none |
 | X20 | list panel, the row of the page in view | "You are here" | none |
 
 ### 5.2 Role check and refusal
