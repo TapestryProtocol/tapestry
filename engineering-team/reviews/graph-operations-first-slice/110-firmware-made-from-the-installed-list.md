@@ -98,3 +98,80 @@ Every refusal decision in the `listed` state is killed: C1 to C5, E1, E2, S1 to 
 ## Verdict
 
 **FAIL.** Findings 1 and 2 make firmware's protection weaker than at the base in the `listed` state, on the instances this story migrates. Fix both, with tests over the state the migration leaves, then fix 3 and 4 before the next round.
+
+## Round 2
+
+**Date:** 2026-12-11
+**Diff:** `git diff be50f5585..445674e6e` (tests `2cbe50475`, fixes `445674e6e`).
+
+### Gates
+
+- [x] Ten suites the fixes touch, one at a time: `installed-firmware-made` 9, `graph/firmware-guards-over-today` 3, `graph/firmware-from-list` 33, `graph/unlink-set` 21, `graph/remove-from-concept` 36, `firmware-install-leaves-a-list` 11, `lifecycle/migrate-job` 14, `lifecycle/migrate` 34, `rules/word-types-hold-concept-keys` 10, and `brains-launcher-repo` through its `run()` 46. All passed.
+- [ ] `npm test` and the full `test/operations.test.js`: not run here.
+- [x] The round 1 write probe run again by the reviewer in four states, and at the base in the fourth. The on-boot script run against a stub `curl` with seven sets of answers.
+- [x] 34 fresh mutations on the new lines: 19 killed, 15 survived.
+- [x] `~/.tapestry` absent. The tree holds this file's change and nothing else.
+
+### The thirteen findings
+
+1. **Closed.** Over the state the migration leaves, with each element in a second concept, `remove-from-concept` refuses all 88: 76 `firmware-membership`, 12 `made-elsewhere`, as the base does. The same in `unread`. MB1 (no climb) is killed by FG1.
+2. **Closed.** `unlink-set` of the curator's superset answers 409 `firmware-link` in `listed` and in `unread`, and `firmware-unlisted` in the window. MR1, MR6, MR8 and SL1 are killed by FG2.
+3. **Closed.** The route's real 500 body writes no marker and the install is tried again, up to `FIRMWARE_ON_BOOT_TRIES`. The install's own answer puts `success` first, so a good install still starts `{"success":true`.
+4. **Closed.** N1 to N3 killed by IR9 and IR3.
+5. **Closed as asked, with a new cost.** See finding R2-1.
+6. **Closed.** `tapestry-keys` runs first (B11 killed by BT1). See the script's checks below.
+7. **Closed.** FG3 calls the three operations in `unread` and reads the words.
+8. **Closed.** The ADR's table now gives the code's answers, and IM1 to IM4 pin them.
+9. **Closed.** W4 killed by WT1.
+10 to 13. **Closed.** SF1's other-run lock, SF3's fresh snapshot, IR10 and IR11, MG11 to MG13 and HD4 to HD7 are there and pass.
+
+### The `none` state
+
+The builder's probe is right about the numbers. Over today's install with every kernel header taken out, the head allows 239 of 330 writes (88 renames, 88 deletes, 62 `remove-from-concept`, the reference's `unlink-set`) and the base refuses all of them from the files. So the base is stronger over that graph.
+
+A real instance doesn't reach it. Today's install writes all 41 headers in manifest order before any element, set or link, and the second header it writes is `superset`, a kernel concept. The only graph with firmware and no kernel header is the one between the first header (`node-type`) and the second of an interrupted first install. It holds no element, set or link, and writes to a firmware header answer `not-installed` at the base and at the head while the kernel is missing (25 of 25 in the probe, both sides). Seed-firmware writes in one transaction, so it leaves no half state, and a list that names no header falls through to F3. With any kernel header present the state is `unlisted` and every write is refused. Not blocking. The ADR should say this in Decision 1, since "expected" is all it says now.
+
+### The on-boot script
+
+- **The success match.** `already-applied`, `running` and `done` all start `{"success":true`. Every refusal and failure starts `{"success":false`. An error text can't hold a bare `"success":true` or `"code":"busy"`, since JSON escapes the quotes; the probe confirmed one call and a logged failure for both.
+- **The retry loop is bounded.** Busy throughout with `MIGRATE_TRIES=4`: four calls, then the failure is logged and the script exits 0. Only `busy` is asked again; `run-tapestry-keys-first`, `failed` and silence are logged once.
+- **It can't hold the boot.** The entrypoint starts the script in the background. Its own worst case is two calls of 660 s and 120 short ones 5 s apart.
+- **Order.** `tapestry-keys`, then `installed-firmware-list`, both only after the firmware is installed and the marker matches.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+R2-1. **A reused backup has no limit on its age, and what ends the reuse isn't tested (medium).** `keptBackup` asks only that the last finished run of this migration failed and that its backup is whole. Nothing compares the backup with the graph. So a backup is reused after the graph changed: after weeks of imports, or after the owner restored a different backup in between. A run that then succeeds records that old backup as its own, and `lifecycle status` shows it as the backup taken before the migration. The ADR names the cost for imports and chooses it. It doesn't cover a restore in between, and it sets no bound. Seven of the nine mutants here survive: K1 (a successful run's backup reused), K2 (a backup no longer whole), K3 (another migration's failed run), K4 (the first run, not the last), K8 (no files carried), J1 and J2 (the run record or the answer not naming the backup). MG14 shows only that reuse happens. **Fix:** stop the reuse when a restore finished after the backup, and past a stated age; say in the run's note that the backup was reused and when it was taken; add cases for each condition that ends the reuse.
+
+R2-2. **`madeReference` outside `listed` is untested (low).** MR2, MR3 and MR7 loosen the `unlisted` and `unread` test (either end anyone's, any far node) and survive. They guard more, never less. MR4 (the referenced concept's kind not checked) and SL2 (the reference's own wording) survive too. **Fix:** in FG2's unread case, assert that the owner's own link to another author's set that isn't a superset still goes.
+
+R2-3. **Two script lines aren't pinned (low).** B10 (the migration's answer matched anywhere) and B13 (the default of 120 tries) survive. B10 can't differ for a real answer.
+
+#### Left
+
+1. Running `tapestry-keys` on every boot means the oldest instances take that migration's backup, with the graph offline, on the first boot after this ships. The ADR gives the reason for running it and doesn't name this cost.
+2. A persistent `list-not-written` now repeats the whole install up to 120 times in a boot, as Decision 7.6 intends.
+3. MB3 (no guard against a cycle) is equivalent unless the list holds a cycle of supersets.
+4. The rebase notes of round 1 (Left 6 and 7) still stand.
+
+### Mutations
+
+| File | Run | Killed | Survived |
+|---|---|---|---|
+| `src/api/firmware/installRoute.js` | 3 | 3 | |
+| `src/lib/installedFirmware.js` | 8 | 4 | MR2, MR3, MR4, MR7 |
+| `graph/_memberships.js` | 3 | 2 | MB3 |
+| `graph/_sets.js` | 2 | 1 | SL2 |
+| `lifecycle/_jobs.js` | 2 | 0 | J1, J2 |
+| `lifecycle/_migrations.js` | 8 | 3 | K1, K2, K3, K4, K8 |
+| `rules/word-types-hold-concept-keys.js` | 1 | 1 | |
+| `tools/firmware-on-boot.sh` | 7 | 5 | B10, B13 |
+
+### Verdict
+
+**PASS WITH FIXES.** Both blocking findings of round 1 are closed in all four states, and the `none` state isn't one an instance reaches with anything to guard. R2-1 needs a fix or the owner's ruling before the story is Done: the backup this migration names can be far older than the run, and the rules that end its reuse have no test. The story's status is left as it is.
