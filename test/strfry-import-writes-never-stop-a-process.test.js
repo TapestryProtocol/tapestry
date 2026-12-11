@@ -13,7 +13,7 @@
  * seven uses anything else from its module, and four of them aren't exported (two of the scripts run on load).
  *
  *   SW0  (guard) a Writable failing with EPIPE and no listener stops its process: the suite sees a stop as one
- *   SW1  (guard) each function is found in its file, once
+ *   SW1  (guard) each function is found in its file, once, and its file's exec is child_process.exec
  *   <site> real   the real exec with no strfry on PATH, over 64 KiB written: settles as a failed import, lives  [AC1-3, AC5]
  *   <site> write  stand-in: the write fails, then the exit is reported: the same                            [AC1, AC2, AC5]
  *   <site> exit   stand-in: the exit is reported, then the write fails: the same                            [AC1, AC2, AC5]
@@ -84,7 +84,7 @@ function standInExec(mode, seen) {
   return (command, options, callback) => {
     const cb = typeof options === 'function' ? options : callback;
     let called = false;
-    const callOnce = (...args) => { if (!called) { called = true; cb(...args); } };
+    const callOnce = (...args) => { if (!called) { called = true; seen.calledBack = true; cb(...args); } };
     seen.commands.push(String(command));
     const child = new EventEmitter();
     let written = '';
@@ -141,7 +141,7 @@ async function runCase(siteName, mode) {
 
   const site = SITES[siteName];
   if (!site) throw new Error(`no site ${siteName}`);
-  const seen = { commands: [], written: [] };
+  const seen = { commands: [], written: [], calledBack: false };
   let exec;
   if (mode === 'real') {
     process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-no-strfry-'));
@@ -154,17 +154,18 @@ async function runCase(siteName, mode) {
   const fn = compile(site, exec);
   const events = input(site, mode);
   const arg = site.kind === 'server' ? events[0] : events;
-  let settled = 0;
   let outcome;
   try {
     const value = await fn(arg);
-    settled++;
     outcome = { resolved: true, value: value === undefined ? '<undefined>' : value };
   } catch (err) {
-    settled++;
     outcome = { rejected: true, message: String(err && err.message), code: err && err.code };
   }
-  return report({ alive: true, settled, outcome, ids: events.map((e) => e.id), commands: seen.commands, written: seen.written });
+  // Whether the stand-in import had called back (its exit) when the function settled: a function that settles from
+  // the failed write instead would let a script go on to process.exit before the import's error is logged.
+  const afterExit = seen.calledBack;
+  if (mode === 'real') fs.rmdirSync(process.env.PATH);
+  return report({ alive: true, afterExit, outcome, ids: events.map((e) => e.id), commands: seen.commands, written: seen.written });
 }
 
 /* ─────────────── In the parent: the tests ─────────────── */
@@ -180,11 +181,12 @@ function assertLived(name, run) {
   assert.strictEqual(run.status, 0, `${name}: exited ${run.status}`);
 }
 
-/** The site's function settled once, as a failed import, and the reason is the import's exit, not the write. */
-function assertOneFailure(name, site, run) {
+/** The site's function settled as a failed import, after the exit when the stand-in can tell, and the reason is the
+ *  import's exit, not the write. */
+function assertOneFailure(name, site, run, standIn) {
   assertLived(name, run);
-  const { settled, outcome } = run.result;
-  assert.strictEqual(settled, 1, `${name}: settled ${settled} times`);
+  const { afterExit, outcome } = run.result;
+  if (standIn) assert.strictEqual(afterExit, true, `${name}: settled before the import's exit was reported`);
   if (site.kind === 'server') {
     assert(outcome.rejected, `${name}: resolved ${JSON.stringify(outcome.value)} after a failed import`);
     assert(!/EPIPE/.test(outcome.message), `${name}: the reason is the failed write, not the import's exit: ${outcome.message}`);
@@ -201,8 +203,8 @@ function assertOneFailure(name, site, run) {
 
 function assertGoodImport(name, site, run) {
   assertLived(name, run);
-  const { settled, outcome, ids, commands, written } = run.result;
-  assert.strictEqual(settled, 1, `${name}: settled ${settled} times`);
+  const { afterExit, outcome, ids, commands, written } = run.result;
+  assert.strictEqual(afterExit, true, `${name}: settled before the import called back`);
   assert(outcome.resolved, `${name}: rejected a good import: ${outcome.message}`);
   const want = site.kind === 'server' ? (site.okValue === undefined ? '<undefined>' : site.okValue) : SCRIPT_OK;
   assert.deepStrictEqual(outcome.value, want, `${name}: resolved ${JSON.stringify(outcome.value)}`);
@@ -223,8 +225,10 @@ test('SW0 (guard) a Writable failing with EPIPE and no listener stops its proces
   assert(/EPIPE/.test(run.stderr), 'SW0: no EPIPE on stderr');
 });
 
-test('SW1 (guard) each function is found in its file, once', () => {
+test('SW1 (guard) each function is found in its file, once, and its exec is child_process.exec', () => {
   for (const [name, site] of Object.entries(SITES)) {
+    const src = fs.readFileSync(path.join(REPO, site.file), 'utf8');
+    assert(src.includes(`${NL}const { exec } = require('child_process');${NL}`), `SW1 ${name}: ${site.file} doesn't bind exec to child_process.exec at its top level`);
     const text = functionText(site.file, site.fn);
     assert(text.startsWith(`function ${site.fn}(`), `SW1 ${name}: found ${JSON.stringify(text.slice(0, 40))}`);
     assert(text.includes(`exec('${site.command}'`) || text.includes(`'${site.command}',`), `SW1 ${name}: ${site.fn} doesn't run ${site.command}`);
@@ -239,10 +243,10 @@ for (const [name, site] of Object.entries(SITES)) {
     assertOneFailure(`${name} real`, site, inChild(name, 'real'));
   });
   test(`${name} write: ${where}, the write fails, then the exit: one failed import, the process lives`, () => {
-    assertOneFailure(`${name} write`, site, inChild(name, 'write'));
+    assertOneFailure(`${name} write`, site, inChild(name, 'write'), true);
   });
   test(`${name} exit: ${where}, the exit, then the write fails: one failed import, the process lives`, () => {
-    assertOneFailure(`${name} exit`, site, inChild(name, 'exit'));
+    assertOneFailure(`${name} exit`, site, inChild(name, 'exit'), true);
   });
   test(`${name} ok (guard): ${where}, a good import settles as today and writes each event once`, () => {
     assertGoodImport(`${name} ok`, site, inChild(name, 'ok'));

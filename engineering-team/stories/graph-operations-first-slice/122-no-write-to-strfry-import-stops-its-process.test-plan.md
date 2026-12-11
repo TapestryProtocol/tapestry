@@ -19,7 +19,7 @@ As story 121's: `exec` returns a child whose `stdin` is a real `stream.Writable`
 
 The seven sites: `io` (`src/api/io.js` `writeToStrfry`), `profileState` (`importToLocalRelay`), `normalizeIndex` and `normalizeHelpers` (each `publishToStrfry`), `nip85`, `brainstormNip85` and `customersNip85` (each `importToStrfry`). Each row runs once per site. A test marked **guard** passes on staging and names the change it stops; every other test fails there.
 
-"One failed import" means: the process lives and exits 0, the function settled once, and
+"One failed import" means: the process lives and exits 0, in the `write` and `exit` modes the function settled only after the stand-in reported the exit, and
 
 - a server function rejected, the message doesn't mention `EPIPE`, and it is the import's exit as that function words it today (`strfry import: Command failed…` for `io`, `strfry import failed: Command failed…` for both `publishToStrfry`, and the exec error itself, `code` 127, for `importToLocalRelay`);
 - a script's function resolved `{ success: true, output: '' }`, and its stderr line `strfry import error: …` gives the exit's message (`Command failed…`), not the write's.
@@ -27,11 +27,11 @@ The seven sites: `io` (`src/api/io.js` `writeToStrfry`), `profileState` (`import
 | Criterion | Test | Holds | Fails on staging because |
 |---|---|---|---|
 | (harness) | **SW0** (**guard**) | a child that makes a `Writable` fail with `EPIPE` and has no listener stops, with `EPIPE` on its stderr and a non-zero exit | it shows the suite sees a stopped process as one |
-| (harness) | **SW1** (**guard**) | each function is found in its file once, runs its command, and compiles | it stops a rename or a second definition from leaving a case testing nothing |
+| (harness) | **SW1** (**guard**) | each function is found in its file once, runs its command, and compiles, and its file binds `exec` with `const { exec } = require('child_process');` at the top level | it stops a rename or a second definition from leaving a case testing nothing, and a file whose `exec` is something else (such as `execFile`) from passing on the suite's `exec` |
 | AC1, AC2, AC3, AC5 | **`<site> real`** | the real `exec` with `PATH` an empty directory; a server function given one event of 70,000 characters, a script's given 100 events of 1,000 characters: one failed import | the write past the pipe's 64 KiB buffer fails with `EPIPE` after the shell's exit, every run (5 runs of 5 on staging, all seven sites) |
 | AC1, AC2, AC5 | **`<site> write`** | stand-in, the write fails then the exit: one failed import | the child stops with `write EPIPE` |
 | AC1, AC2, AC5 | **`<site> exit`** | stand-in, the exit then the write fails: one failed import | the same |
-| AC4 | **`<site> ok`** (**guard**) | stand-in, a good import: settled once, resolved as today (`''` for `io`, `undefined` for the other three server functions, `{ success: true, output: '' }` for the scripts), ran the site's command, and wrote each event once, in order, as one JSON line each with a newline after the last (one event for a server function, three for a script's) | it stops a fix that loses, doubles or reorders an event, or changes what a good import resolves |
+| AC4 | **`<site> ok`** (**guard**) | stand-in, a good import: settled only after the stand-in called back, resolved as today (`''` for `io`, `undefined` for the other three server functions, `{ success: true, output: '' }` for the scripts), ran the site's command, and wrote each event once, in order, as one JSON line each with a newline after the last (one event for a server function, three for a script's) | it stops a fix that loses, doubles or reorders an event, or changes what a good import resolves |
 | AC1, AC2 | **`<site> source`** | by source: the function adds an `error` listener to `child.stdin` before its first write | there is none |
 
 Seven sites, five tests each, and the two harness guards: 37 tests. On staging 28 fail and 9 pass.
@@ -41,7 +41,10 @@ Seven sites, five tests each, and the two harness guards: 37 tests. On staging 2
 1. A site's listener removed: that site's `real`, `write`, `exit` and `source`.
 2. A site's listener added after the write, or after `end()`: that site's `source` only, since the stream emits `error` on a later turn.
 3. A server function's listener rejecting with the stream's error in place of dropping it: that site's `write` (the reason is `EPIPE`). `exit` can't see it: there the exit rejects first, and a second reject is ignored. In `real` which comes first varies.
-4. A script's listener logging or resolving with the stream's error: `write` (the logged error is the write's, or the value isn't `{ success: true, output: '' }`).
+4. A script's listener logging or resolving with the stream's error: `write` (the logged error is the write's, the value isn't `{ success: true, output: '' }`, or the function settled before the exit was reported). A script goes on to `process.exit` after its import, so settling before the exit could lose the import's error.
 5. An event not written, written twice, or the run written out of order: `ok`.
 6. A server function resolving when the callback has an error: `real`, `write`, `exit`.
 7. `functionText` taking the wrong text (a second definition, a nested function's brace): SW1.
+8. A file binding `exec` to something other than `child_process.exec`: SW1.
+
+Each `real` case makes an empty folder for `PATH` and removes it once the function has settled.
