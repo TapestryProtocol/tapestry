@@ -9,8 +9,12 @@
  * set, Strays among them), as set-has-a-parent-check.test.js runs it, and over test/helpers/propertyParentsGraph.js's
  * graph for a check of more than one page; and catalog/rules/_rules.js's pure part, called here.
  *
- *   RT1  no rules named: the two that are left run; set-has-a-parent is in notRun as retired, by number; not complete
- *   RT2  one rule named: the retired one is still retired, the other not-asked; every page the same; no scope finds it
+ *   RT1  no rules named: the rules that are left run; set-has-a-parent is in notRun as retired, by number; not complete
+ *   RT2  the one rule named: the retired one is still retired; every page the same; no scope finds it
+ *
+ * Story graph-operations-first-slice #106 (ADR graph-operations-first-slice/0106) puts the four other dropped rules on the
+ * list, property-has-one-parent among them, so one rule is left: word-types-hold-concept-keys. The paged checks run over
+ * test/helpers/wordTypesGraph.js's seed, where that rule finds more than one page.
  *   RT3  naming the retired rule is refused not-checkable, alone or beside another, in words that say why
  *   RT4  RETIRED, coverageOf's retired reason, rulesAsked
  *   RT5  rulesNamed is as it was, so the install's check runs its three rules                           [guard]
@@ -25,7 +29,7 @@ const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
 const P = require('../../helpers/propertyGraph');
-const PG = require('../../helpers/propertyParentsGraph');
+const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
 
 const { ROOT, assert, show, tmp } = S;
@@ -36,7 +40,8 @@ const REPAIR = '/api/tapestry/rules/repair';
 const RETIRED = 'set-has-a-parent';
 const PARENT = 'property-has-one-parent';
 const WORDS = 'word-types-hold-concept-keys';
-const LEFT = [PARENT, WORDS];
+// Story #106 (ADR 0106 Decision 1): property-has-one-parent is retired too, so one rule is left.
+const LEFT = [WORDS];
 const TASK_ID = /\b[A-Z]\d+\.\d+/;
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
 const DECL = (n) => require(path.join(ROOT, `src/operations/catalog/rules/${n}.js`));
@@ -69,10 +74,10 @@ async function mainRun() {
   const oldId = found.length ? X().idOf(rule, found[0]) : `${RETIRED}:${g.keys.Strays}:000000000000`;
   const r = runOn(file, [
     get('all', { scope: 'graph', limit: 200 }),
-    get('named', { scope: 'graph', rules: [PARENT], limit: 200 }),
+    get('named', { scope: 'graph', rules: [WORDS], limit: 200 }),
     get('strays', { scope: g.keys.Strays }),
     get('retired', { scope: 'graph', rules: [RETIRED] }),
-    get('retired-beside', { scope: 'graph', rules: [PARENT, RETIRED] }),
+    get('retired-beside', { scope: 'graph', rules: [WORDS, RETIRED] }),
     post('repair-rule', { rule: RETIRED, scope: 'graph' }),
     post('repair-violation', { violation: oldId }),
     { id: 'list-rules', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' },
@@ -82,26 +87,27 @@ async function mainRun() {
   return MAIN;
 }
 
-/** A check over more than one page, over the property-parents graph (as check-not-run.test.js's CR3). */
+/** A check over more than one page, over the word-types graph, where the one rule left finds nine (story #106). */
 let PAGED = null;
 async function paged() {
   if (PAGED) return PAGED;
-  const ctx = await PG.preparePropertyParents('check-retired');
+  const ctx = await W.seedWordTypes('check-retired');
   const file = path.join(tmp('check-retired-paged-'), 'graph.json');
   G.writeState(file, S.readState(ctx.file));
-  const first = P.runOn(file, [get('page1', { scope: 'graph', rules: [PARENT], limit: 1 }, 'admin'), get('all1', { scope: 'graph', limit: 1 }, 'admin')]);
+  const first = P.runOn(file, [get('page1', { scope: 'graph', rules: [WORDS], limit: 1 }, 'admin'), get('all1', { scope: 'graph', limit: 1 }, 'admin')]);
   const c1 = first.req('page1').body.data && first.req('page1').body.data.cursor;
   const c2 = first.req('all1').body.data && first.req('all1').body.data.cursor;
-  const second = P.runOn(file, [get('page2', { scope: 'graph', rules: [PARENT], limit: 1, cursor: c1 || 'none' }, 'admin'), get('all2', { scope: 'graph', limit: 1, cursor: c2 || 'none' }, 'admin')]);
+  const second = P.runOn(file, [get('page2', { scope: 'graph', rules: [WORDS], limit: 1, cursor: c1 || 'none' }, 'admin'), get('all2', { scope: 'graph', limit: 1, cursor: c2 || 'none' }, 'admin')]);
   PAGED = { first, second };
   return PAGED;
 }
 
 const retiredEntry = (d) => (d.notRun || []).find((x) => x.rule === RETIRED);
 
-test('RT1 [AC10]: with no rules named, the two that are left run; set-has-a-parent is in notRun, retired, number 6; not complete', async () => {
+test('RT1 [AC10]: with no rules named, the rules that are left run; set-has-a-parent is in notRun, retired, number 6; not complete', async () => {
   const d = ok((await mainRun()).r, 'all');
-  assert(show([...d.rules].sort()) === show([...LEFT].sort()), `rules is the two; got ${show(d.rules)}`);
+  const left = X().rulesAsked().map((r) => r.name);
+  assert(show([...d.rules].sort()) === show([...left].sort()) && show(left) === show(LEFT), `rules is what rulesAsked() gives, ${show(LEFT)}; got ${show(d.rules)}`);
   assert(!d.violations.some((v) => v.rule === RETIRED), `no violation of ${RETIRED}; got ${show(d.violations.map((v) => v.rule))}`);
   assert(show(retiredEntry(d)) === show({ rule: RETIRED, number: 6, why: 'retired' }), `notRun holds { rule: ${RETIRED}, number: 6, why: retired }; got ${show(retiredEntry(d))}`);
   const numbers = d.notRun.map((x) => (x.number === null ? Infinity : x.number));
@@ -109,10 +115,10 @@ test('RT1 [AC10]: with no rules named, the two that are left run; set-has-a-pare
   assert(d.complete === false, 'complete is false');
 });
 
-test('RT2 [AC10]: naming one rule leaves the retired one retired and the other not-asked, on every page; no scope finds a parentless set', async () => {
+test('RT2 [AC10]: naming the one rule leaves the retired one retired, on every page; no scope finds a parentless set', async () => {
   const { r } = await mainRun();
   const d = ok(r, 'named');
-  assert(why(d)[RETIRED] === 'retired' && why(d)[WORDS] === 'not-asked', `${RETIRED} retired, ${WORDS} not-asked; got ${show(d.notRun)}`);
+  assert(why(d)[RETIRED] === 'retired' && !(WORDS in why(d)), `${RETIRED} retired, and ${WORDS} ran; got ${show(d.notRun)}`);
   const s = ok(r, 'strays');
   assert(!s.violations.some((v) => v.rule === RETIRED) && why(s)[RETIRED] === 'retired', `scope Strays: no violation of ${RETIRED}, and it is retired; got ${show(s)}`.slice(0, 900));
   const { first, second } = await paged();
@@ -128,14 +134,15 @@ test('RT3 [AC10]: naming set-has-a-parent is refused not-checkable, input rules,
     const b = refused(r, id, 409, 'not-checkable');
     assert(b.input === 'rules', `${id}: input rules; got ${show(b)}`);
     assert(b.error.includes(RETIRED) && /dropped/.test(b.error) && /rules check-brain/.test(b.error), `${id}: it names the rule, says the firmware's rules dropped it and names rules check-brain; got ${show(b.error)}`);
-    assert(b.error.includes(`Today a check runs ${LEFT.join(', ')}.`), `${id}: it names the two rules the check runs, and not the retired one, in the sentence that lists them; got ${show(b.error)}`);
+    assert(b.error.includes(`Today a check runs ${LEFT.join(', ')}.`), `${id}: it names the one rule the check runs, and not the retired ones, in the sentence that lists them; got ${show(b.error)}`);
     assert(!TASK_ID.test(b.error), `${id}: no task id; got ${show(b.error)}`);
   }
 });
 
 test('RT4 [AC10, AC12]: RETIRED, coverageOf\'s retired reason, and rulesAsked', () => {
   const x = X();
-  assert(Array.isArray(x.RETIRED) && Object.isFrozen(x.RETIRED) && show(x.RETIRED) === show([RETIRED]), `RETIRED is frozen and is [${RETIRED}]; got ${show(x.RETIRED)}`);
+  // Story #106 (ADR 0106 Decision 1): the list holds the five dropped rules, set-has-a-parent among them.
+  assert(Array.isArray(x.RETIRED) && Object.isFrozen(x.RETIRED) && x.RETIRED.includes(RETIRED) && x.RETIRED.length === 5, `RETIRED is frozen and holds ${RETIRED} among five; got ${show(x.RETIRED)}`);
   const scan = () => [];
   const book = [{ name: 'a', number: 1, status: 'active' }, { name: 'b', number: 2, status: 'active' }, { name: 'c', number: 3, status: 'active' }, { name: 'd', number: 4, status: 'active' }];
   const loaded = [{ name: 'a', scan }, { name: 'c', scan }];
@@ -151,7 +158,7 @@ test('RT4 [AC10, AC12]: RETIRED, coverageOf\'s retired reason, and rulesAsked', 
   assert(typeof x.rulesAsked === 'function', '_rules.js exports rulesAsked');
   const names = (rs) => rs.map((r) => r.name);
   assert(show(names(x.rulesAsked())) === show(names(x.rulesNamed()).filter((n) => !x.RETIRED.includes(n))), `rulesAsked() is rulesNamed() less RETIRED; got ${show(names(x.rulesAsked()))}`);
-  assert(show(names(x.rulesAsked([PARENT]))) === show(names(x.rulesNamed([PARENT]))), 'rulesAsked of one rule is rulesNamed of it');
+  assert(show(names(x.rulesAsked([WORDS]))) === show(names(x.rulesNamed([WORDS]))), 'rulesAsked of one rule is rulesNamed of it');
   const codeOf = (fn) => { try { fn(); return null; } catch (e) { return e.code || e.message; } };
   assert(codeOf(() => x.rulesAsked(['no-such-rule'])) === 'unknown-rule', 'an unknown name is still unknown-rule');
   assert(codeOf(() => x.rulesAsked(['class-thread-acyclic'])) === 'not-checkable', 'a rule with no scan is still not-checkable');
@@ -161,7 +168,7 @@ test('RT4 [AC10, AC12]: RETIRED, coverageOf\'s retired reason, and rulesAsked', 
 test('RT5 [AC13] (guard): rulesNamed is as it was, so the install\'s check runs its three rules', () => {
   const x = X();
   const names = (rs) => rs.map((r) => r.name);
-  assert(show(names(x.rulesNamed()).sort()) === show([RETIRED, ...LEFT].sort()), `rulesNamed() names the three rules with a scan; got ${show(names(x.rulesNamed()))}`);
+  assert(show(names(x.rulesNamed()).sort()) === show([RETIRED, PARENT, WORDS].sort()), `rulesNamed() names the three rules with a scan; got ${show(names(x.rulesNamed()))}`);
   const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
   assert(show(SEED_RULES) === show([RETIRED, PARENT, WORDS]), `SEED_RULES is as it was; got ${show(SEED_RULES)}`);
   const seeded = x.rulesNamed([...SEED_RULES]);
@@ -179,10 +186,10 @@ test('RT6 [AC11]: rules repair refuses set-has-a-parent, by rule and by a violat
   assert(JSON.stringify(m.after.nodes) === JSON.stringify(m.before.nodes) && JSON.stringify(m.after.rels) === JSON.stringify(m.before.rels), 'nothing changed, and nothing was recorded');
 });
 
-test('RT7 [AC11]: rules list-rules: checked is false for set-has-a-parent and true for the two others alone; its refusals are its file\'s', async () => {
+test('RT7 [AC11]: rules list-rules: checked is false for set-has-a-parent and true for the one rule left alone; its refusals are its file\'s', async () => {
   const d = ok((await mainRun()).r, 'list-rules');
   const checked = d.rules.filter((r) => r.checked).map((r) => r.name);
-  assert(show(checked) === show(LEFT), `checked: the two; got ${show(checked)}`);
+  assert(show(checked) === show(LEFT), `checked: the one rule left; got ${show(checked)}`);
   const row = d.rules.find((r) => r.name === RETIRED);
   assert(row && row.checked === false, `${RETIRED}: checked false; got ${show(row)}`);
   assert(row.refuses === true && row.refusals.some((x) => x.code === 'last-parent'), `its refuses and refusals are still its file's (a guard); got ${show(row)}`);
@@ -195,9 +202,9 @@ test('RT8 [AC14]: why has five values, retired last; the texts of check, repair,
   assert(/retired/.test(e.description), `why's description says what retired means; got ${show(e.description)}`);
   const check = DECL('check').description;
   const sentence = check.split(/(?<=[.!?])\s+/).find((s) => s.includes('`retired`') && s.includes(RETIRED));
-  assert(sentence && /\bone\b/i.test(sentence), `a sentence with \`retired\` counts one rule and names ${RETIRED}; got ${show(sentence)}`);
-  assert(/runs two\b/.test(check) && /\bten\b/.test(check), `it counts two rules run and ten not run; got ${show(check)}`);
-  assert(/`rules check-brain` judges the fifteen/.test(check), `it says rules check-brain judges the fifteen; got ${show(check)}`);
+  // Story #106: the counts are retired-rules.test.js RF13's; this test keeps the name.
+  assert(sentence, `a sentence with \`retired\` names ${RETIRED}; got ${show(check)}`);
+  assert(/`rules check-brain`/.test(check), `it names rules check-brain; got ${show(check)}`);
   assert(!DECL('repair').description.includes(RETIRED), `rules repair's description doesn't name ${RETIRED}`);
   assert(/rules check-brain/.test(x.NOT_CHECKABLE.when) && /retired/.test(x.NOT_CHECKABLE.when), `not-checkable's when names rules check-brain and a retired rule; got ${show(x.NOT_CHECKABLE.when)}`);
   const catalog = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n');

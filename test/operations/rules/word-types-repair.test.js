@@ -29,7 +29,8 @@
  *   WR3  each fixed node's wordTypes: the keys added at the end, sorted, every entry kept (AC1, Decision 2)
  *   WR4  a node with no list, an empty one or no word block gets its keys (AC2, Decision 2)
  *   WR5  what it leaves, with why and the way on, and leaves as it was (AC3)
- *   WR6  firmwareOverride: true doesn't reach firmware's own nodes (AC3)
+ *   WR6  firmware's own nodes are left, and firmwareOverride is refused unknown-input (AC3; story #106 took the input
+ *        out with rule 11's fix, ADR graph-operations-first-slice/0106 Decision 7)
  *   WR7  one violation adds its one key; the node's other finding stays, with its id (AC1, Decision 4)
  *   WR8  in the graph only, and recorded: one change entry, nothing signed or sent, the letter and the cache left and
  *        said to differ (AC4)
@@ -41,9 +42,12 @@
  *        12, firmware's graph rule item, and the catalog (AC6, Decision 6)
  *   WR13 nextWordTypes, Decision 2's table, stack-free and with no graph
  *   WR14 a firmware node with sections kept beside it is left as firmware's own, the way on a reinstall, with and
- *        without firmwareOverride (AC3, Decision 1; review round 1, blocking 1)
+ *        and firmwareOverride is refused unknown-input (AC3, Decision 1; review round 1, blocking 1; story #106)
  *   WR15 a property tree graph and a property, two of the kinds AC1 names, get their keys (review round 1, item 6)
- *   WR16 another author's node is left with firmwareOverride: true as without it (AC3; review round 1, item 6)
+ *   WR16 another author's node is left, and firmwareOverride is refused unknown-input (AC3; review round 1, item 6;
+ *        story #106)
+ *   WR17 a scope repair locks each node it fixes, in tapestryKey order, before it judges again and before it writes
+ *        (story #106's review, finding 2: the lock tests went with rule 11's fix)
  */
 
 const fs = require('fs');
@@ -178,6 +182,12 @@ async function mainRun() {
 
 // ── the tests ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Story graph-operations-first-slice #106 (ADR 0106 Decision 7): firmwareOverride is refused unknown-input. */
+function unknownOverride(r, id) {
+  const x = r.req(id);
+  assert(x.status === 400 && x.body && x.body.code === 'unknown-input' && x.body.input === 'firmwareOverride', `${id}: firmwareOverride is refused unknown-input; got ${x.status} ${show(x.body).slice(0, 400)}`);
+}
+
 test('WR1 [AC1, AC3, Decision 1]: rules check plans each finding: a fix on the instance\'s own nodes, a choice on the rest', async () => {
   const { k, r } = await mainRun();
   const d = ok(r, 'before');
@@ -270,16 +280,18 @@ test('WR5 [AC3]: what it leaves: firmware\'s own nodes, another author\'s, a per
   for (const n of Object.keys(left)) assert(show(jsonIn(after, k[n])) === show(jsonIn(before, k[n])), `${n}'s JSON is as it was; got ${show(jsonIn(after, k[n]))}`);
 });
 
-test('WR6 [AC3]: firmwareOverride: true doesn\'t reach firmware\'s own nodes: they are left, and nothing changes', async () => {
+test('WR6 [AC3]: firmware\'s own nodes are left, and firmwareOverride is refused unknown-input; nothing changes', async () => {
   const { k, file } = await copy();
   const before = S.readState(file);
-  const r = runOn(file, [post('header', { rule: RULE, scope: k.cngHeader, firmwareOverride: true }), post('schema', { rule: RULE, scope: k.fwSchema, firmwareOverride: true })]);
+  // Story graph-operations-first-slice #106 (ADR 0106 Decision 7): firmwareOverride went with rule 11's fix.
+  const r = runOn(file, [post('header', { rule: RULE, scope: k.cngHeader }), post('schema', { rule: RULE, scope: k.fwSchema }), post('override', { rule: RULE, scope: k.cngHeader, firmwareOverride: true })]);
   const after = S.readState(file);
   for (const id of ['header', 'schema']) {
     const d = ok(r, id);
     assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.left.length === 1 && /reinstall/i.test(d.left[0].wayOn) && d.change === null,
-      `with the override, ${id === 'header' ? 'core nodes graph\'s header' : 'superset\'s JSON schema'} is still left, the way on a reinstall, nothing recorded; got ${show(d).slice(0, 600)}`);
+      `${id === 'header' ? 'core nodes graph\'s header' : 'superset\'s JSON schema'} is left, the way on a reinstall, nothing recorded; got ${show(d).slice(0, 600)}`);
   }
+  unknownOverride(r, 'override');
   assert(P.same(P.graphOf(before), P.graphOf(after)), 'the graph is as it was');
 });
 
@@ -507,11 +519,11 @@ test('WR14 [AC3, Decision 1; review round 1, blocking 1]: a firmware node with s
   assert(v.length === 1 && v[0].key === 'graphType', `core nodes graph's header, with a section kept beside it, still lacks graphType; got ${show(v.map((x) => x.key))}`);
   assert(v[0].fix === null && v[0].choice && /firmware/i.test(v[0].choice.why) && /reinstall/i.test(v[0].choice.wayOn) && !/new letter/i.test(v[0].choice.wayOn),
     `rules check gives it firmware's choice: why it is firmware's own, the way on a reinstall, not an author's letter; got ${show(v[0].choice)}`);
-  for (const id of ['repair', 'override']) {
-    const d = ok(r, id);
-    assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /firmware/i.test(d.left[0].why) && /reinstall/i.test(d.left[0].wayOn),
-      `${id === 'override' ? 'with firmwareOverride: true, ' : ''}rules repair leaves it as firmware's own, the way on a reinstall; got ${show(d).slice(0, 600)}`);
-  }
+  const d = ok(r, 'repair');
+  assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /firmware/i.test(d.left[0].why) && /reinstall/i.test(d.left[0].wayOn),
+    `rules repair leaves it as firmware's own, the way on a reinstall; got ${show(d).slice(0, 600)}`);
+  // Story #106 (ADR 0106 Decision 7): firmwareOverride is no input of rules repair.
+  unknownOverride(r, 'override');
   assert(P.same(P.graphOf(before), P.graphOf(S.readState(file))), 'the graph is as it was');
 });
 
@@ -530,14 +542,41 @@ test('WR15 [AC1; review round 1, item 6]: a property tree graph and a property, 
   assert(ok(r, 'prop').outcome === 'repaired' && show(wordTypesIn(s, k.definition)) === show(['word', 'property']), `a property gets its key; got ${show(wordTypesIn(s, k.definition))}`);
 });
 
-test('WR16 [AC3; review round 1, item 6]: another author\'s node is left with firmwareOverride: true as without it, and nothing changes', async () => {
+test('WR16 [AC3; review round 1, item 6]: another author\'s node is left, firmwareOverride is refused unknown-input, and nothing changes', async () => {
   const { k, file } = await copy();
   const before = S.readState(file);
-  const r = runOn(file, [post('override', { rule: RULE, scope: k.otherLacks, firmwareOverride: true })]);
-  const d = ok(r, 'override');
+  const r = runOn(file, [post('plain', { rule: RULE, scope: k.otherLacks }), post('override', { rule: RULE, scope: k.otherLacks, firmwareOverride: true })]);
+  const d = ok(r, 'plain');
   assert(d.outcome === 'left' && show(d.fixed) === show([]) && d.change === null && d.left.length === 1 && /author/i.test(`${d.left[0].why} ${d.left[0].wayOn}`),
-    `with the override, another author's node is still left, as its author's; got ${show(d).slice(0, 600)}`);
+    `another author's node is left, as its author's; got ${show(d).slice(0, 600)}`);
+  // Story #106 (ADR 0106 Decision 7): firmwareOverride is no input of rules repair.
+  unknownOverride(r, 'override');
   assert(P.same(P.graphOf(before), P.graphOf(S.readState(file))), 'the graph is as it was');
+});
+
+test('WR17 [story #106 review, finding 2]: a scope repair locks each node it fixes, in tapestryKey order, before it judges again and before it writes', async () => {
+  const { ctx, file } = await copy();
+  const before = S.readState(file);
+  const d = ok(runOn(file, [post('hound', { rule: RULE, scope: ctx.k.hound })]), 'hound');
+  const fixed = [...new Set(d.fixed.map((x) => x.node.tapestryKey))].sort(byKey);
+  assert(fixed.length > 1, `the scope has more than one node to fix, so an order can be seen; got ${show(fixed)}`);
+  const txns = P.transactions(S.readState(file).log, before.log.length).filter((t) => t.end === 'commit');
+  assert(txns.length === 1, `one committed write; got ${txns.length}`);
+  const steps = txns[0].steps;
+  const runs = steps.map((st, i) => [st, i]).filter(([st]) => st.call === 'tx.run');
+  // lockNode sets and clears a property on the node, two statements of the copies shape, each naming the node alone.
+  const want = fixed.flatMap((key) => [[key], [key]]);
+  const locks = runs.slice(0, want.length);
+  assert(show(locks.map(([st]) => [st.kind, st.keys])) === show(want.map((keys) => ['copies', keys])), `the write's first statements set and clear the lock on each node it fixes, in tapestryKey order; got ${show(runs.slice(0, want.length + 2).map(([st]) => [st.kind, st.keys]))}`);
+  const lastLock = locks[locks.length - 1][1];
+  const firstWrite = runs[want.length] ? runs[want.length][1] : -1;
+  assert(firstWrite > lastLock, `a write comes after the locks; got ${show(runs.map(([st]) => st.kind))}`);
+  // The second judging reads what the first did: the last read before the first lock is read again after the last.
+  const firstLock = locks[0][1];
+  const judged = steps.slice(0, firstLock).filter((st) => st.call === 'tx.read').pop();
+  assert(judged, 'the findings were read before the locks');
+  const again = steps.slice(lastLock + 1, firstWrite).filter((st) => st.call === 'tx.read' && st.query === judged.query);
+  assert(again.length > 0, `the findings are read again after the last lock and before the first write; got ${show(steps.slice(lastLock + 1, firstWrite).map((st) => st.query.slice(0, 60)))}`);
 });
 
 module.exports = { run };

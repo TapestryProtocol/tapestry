@@ -149,3 +149,13 @@ sink escaping close the injection for every tier, and ledger row
 `ledger/2026-09-28-router-plugin-value-hardening.md` chose not to adopt owner-only-for-plugins.
 That ledger row still stands. This entry re-opens it as a policy question: should plugin selection
 be owner-only?
+
+## A property operation that takes the extra link off a tangled tree
+
+**Surfaced during:** story graph-operations-first-slice #106 (ADR graph-operations-first-slice/0106 Decision 12), 2026-12-11.
+
+**The stopgap:** `rules repair` no longer takes a property's extra `IS_A_PROPERTY_OF` link to its own concept's JSON schema node, since `rules check` and `rules repair` retired `property-has-one-parent`. Every property write still refuses a concept whose tree is tangled (`tangled-tree`, ADR 0018), and `graph delete-concept` refuses a concept with a shared property, so a concept that holds the shape can't have its properties changed. `graph describe-concept` and `graph describe-node` name the property. No operation takes the link off.
+
+**Idea:** a property operation, in `catalog/graph/` beside the other property writes, that takes the extra link off when the property also hangs under one parent in its concept's tree, keeping that one. It follows the policy ADR graph-operations-first-slice/0045 Decision 7 set for `rules repair`: the instance's own concepts; firmware's only on an explicit choice; never another author's, which is left with why and the way on. It records one change entry, signs nothing, and names the relationship elements that still record the removed link. The need is the property writes' own, so the operation names no rule.
+
+**Where the shape comes from:** two old routes made it until story 45 changed them (ADR 0045 Context 8 and 9). No write of the operations makes it, so it is old data; ADR 0045 Context 11 found one on a live instance.

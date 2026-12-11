@@ -5,7 +5,8 @@
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0050-check-says-which-rules-it-didnt-run.md
  *   Plan:  engineering-team/stories/graph-operations-first-slice/50-check-says-which-rules-it-didnt-run.test-plan.md
  *
- * Stack-free: the real catalog over the graph test/helpers/propertyParentsGraph.js seeds, as check.test.js does.
+ * Stack-free: the real catalog over the graph test/helpers/propertyParentsGraph.js seeds, as check.test.js does; the
+ * pages run over test/helpers/wordTypesGraph.js's seed, where the one rule the check runs finds more than a page.
  *
  * Story graph-operations-first-slice #111 (ADR graph-operations-first-slice/0111 Decisions 1 and 2): the rulebook is
  * read from the graph by the installed-firmware reader. CR5, CR6 and CR9 load the reader in a child before they read
@@ -17,6 +18,7 @@ const path = require('path');
 const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const PG = require('../../helpers/propertyParentsGraph');
+const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
 const rulebook = require('../../helpers/rulebook');
 const H = require('../../helpers/installedFirmwareGraph');
@@ -29,9 +31,11 @@ const ROUTE = '/api/tapestry/rules/check';
 const PARENT = 'property-has-one-parent';
 const WORDS = 'word-types-hold-concept-keys';
 // Story graph-operations-first-slice #53 (ADR 0053 Decision 6) gave set-has-a-parent a scan; story #101 (ADR 0101
-// Decisions 12 and 14) retires it, so two rules run and it is in notRun as retired.
+// Decisions 12 and 14) retires it, and story #106 (ADR 0106 Decision 1) the four other rules the firmware's dropped,
+// property-has-one-parent among them: one rule runs, and the five are in notRun as retired.
 const SETS = 'set-has-a-parent';
-const RAN = [PARENT, WORDS];
+const RETIRED = ['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', SETS, PARENT];
+const RAN = [WORDS];
 const X = () => require(path.join(ROOT, 'src/operations/catalog/rules/_rules.js'));
 
 /** X.rulebook() in a child, after the reader loads over `state` → its answer. */
@@ -69,14 +73,17 @@ async function mainRun() {
   G.writeState(file, S.readState(ctx.file));
   const first = P.runOn(file, [
     get('all', { scope: 'graph', limit: 200 }),
-    get('named', { scope: 'graph', rules: [PARENT], limit: 200 }),
+    get('named', { scope: 'graph', rules: [WORDS], limit: 200 }),
     get('node', { scope: ctx.el.lapsang }),
-    get('page1', { scope: 'graph', limit: 3 }),
     { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'owner' },
   ], [{ id: 'cli', argv: ['rules', 'check', '--scope', 'graph', '--limit', '200'] }]);
-  const cursor = first.req('page1').body.data.cursor;
-  const second = P.runOn(file, [get('page2', { scope: 'graph', limit: 3, cursor })]);
-  main = { ctx, r: first, second };
+  const words = await W.seedWordTypes('check-not-run');
+  const wfile = path.join(tmp('check-not-run-words-'), 'graph.json');
+  G.writeState(wfile, S.readState(words.file));
+  const paged = P.runOn(wfile, [get('page1', { scope: 'graph', limit: 3 })]);
+  const cursor = paged.req('page1').body.data.cursor;
+  const second = P.runOn(wfile, [get('page2', { scope: 'graph', limit: 3, cursor })]);
+  main = { ctx, r: first, paged, second };
   return main;
 }
 const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 400)}`); return x.body.data; };
@@ -84,24 +91,25 @@ const ok = (r, id) => { const x = r.req(id); assert(x.status === 200 && x.body &
 test('CR1: over the whole graph it names each rule it didn\'t run, by number, with why, and isn\'t complete', async () => {
   const d = ok((await mainRun()).r, 'all');
   const book = entries();
-  const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: e.name === SETS ? 'retired' : ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
+  const want = book.filter((e) => !RAN.includes(e.name)).map((e) => ({ rule: e.name, number: e.number, why: RETIRED.includes(e.name) ? 'retired' : ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(e.name) ? 'no-code' : 'no-scan' }));
   assert(show(d.notRun) === show(want), `the others, by number (Decision 2); got ${show(d.notRun)}, wanted ${show(want)}`);
   assert(d.complete === false, `so it isn't complete; got ${show(d.complete)}`);
-  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the two that have a scan and aren't retired, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
+  assert(show([...d.rules].sort()) === show(RAN) && want.length === rulebook.RULES - RAN.length, `it ran the one that has a scan and isn't retired, and names the other ${rulebook.RULES - RAN.length}; got ${show(d.rules)}`);
 });
 
-test('CR2: a call that names one rule says the other it could have run wasn\'t asked for', async () => {
-  const { r, ctx } = await mainRun();
+test('CR2: a call that names the one rule the check runs leaves none not-asked; not-asked is CR4\'s, through coverageOf', async () => {
+  const { r } = await mainRun();
   const d = ok(r, 'named');
-  assert(d.notRun.length === rulebook.RULES - 1 && why(d)[WORDS] === 'not-asked' && why(d)[SETS] === 'retired' && !(PARENT in why(d)), `all but one, ${WORDS} not-asked and ${SETS} retired; got ${show(d.notRun)}`);
-  assert(d.complete === false && d.found === ctx.FINDINGS.length, `its findings are as they were; got ${show({ complete: d.complete, found: d.found })}`);
+  // Story #106: with one rule to run, a call that names it leaves no rule unasked.
+  assert(d.notRun.length === rulebook.RULES - 1 && !d.notRun.some((x) => x.why === 'not-asked') && why(d)[SETS] === 'retired' && why(d)[PARENT] === 'retired', `all but one, none not-asked, ${SETS} and ${PARENT} retired; got ${show(d.notRun)}`);
+  assert(d.complete === false && show(d.notRun) === show(ok(r, 'all').notRun), `the same as when no rule is named; got ${show({ complete: d.complete })}`);
   const n = ok(r, 'node');
   assert(n.notRun.length === rulebook.RULES - RAN.length && n.complete === false, `a node's check says the same; got ${show(n.notRun)}`);
 });
 
 test('CR3: every page has them', async () => {
-  const { r, second } = await mainRun();
-  const one = ok(r, 'page1');
+  const { paged, second } = await mainRun();
+  const one = ok(paged, 'page1');
   const two = ok(second, 'page2');
   assert(typeof one.cursor === 'string', 'the first page has a cursor, so the path under test ran');
   assert(show(one.notRun) === show(two.notRun) && one.notRun.length === rulebook.RULES - RAN.length && one.complete === false && two.complete === false, `the same on each; got ${show([one.notRun.length, two.notRun && two.notRun.length])}`);

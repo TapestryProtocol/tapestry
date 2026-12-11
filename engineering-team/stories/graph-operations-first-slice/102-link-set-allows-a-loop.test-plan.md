@@ -111,7 +111,7 @@ Every call runs after all six loops are made. "Once" means the answer is compare
 | SW17 | `graph link-set` Side under Tri B | `linked`, `loop: null`: Side was below Tri B already, and Tri B isn't below Side |
 | SW18 | `graph unlink-set` Tri A from Tri C | `unlinked`, `reached: true`, with locks on none: Tri A is directly under Cats |
 | SW19 | `rules check-brain` | no finding names a set of Ring, Self, Tri, Knot, Toys or Waters; R6 on Adrift A and on Adrift B; R1 and R10 on Stray; `word-types-hold-concept-keys` names Nemo and Coral for bird's key and for fish's |
-| SW20 | `rules check` | it returns; no node is judged twice; `class-thread-acyclic` is in `notRun` as `no-scan` |
+| SW20 | `rules check` | it returns; no node is judged twice; `class-thread-acyclic` is in `notRun` as `retired` since the story that retires the five dropped rules (it was `no-scan` before) |
 | SW21 | `export nostr` scoped to cat | each letter once; Ring A and Ring B go out together, by tapestryKey |
 | SW22 | the class-thread pull of a peer's cat with Ring | each set fetched once, both loop links merged, `truncated: false` |
 | SW23 | the derive step for Ring A | Ring A lists Ring B and itself among its indirect sets |

@@ -17,15 +17,15 @@
  *   WC4  order and pages: by node, then rule, then id; pages of one walk every finding once, walker's two included,
  *        with a cursor of three parts; a cursor from another scope is refused
  *   WC5  scopes: hound's concept and a node's: what each judges, finds and couldn't judge
- *   WC6  rules: leaving them out runs both rules with a scan; naming this one runs it alone
+ *   WC6  rules: leaving them out runs this rule alone, the one the check runs (story #106); naming it runs it alone
  *   WC7  rules repair over hound's scope fixes each of its findings, every one on the instance's own nodes, and a check
  *        afterwards names none (story #54)
  *   WC8  rules repair of one violation finds it by its id among the node's findings and adds that one key (story #54,
  *        ADR 0054 Decision 4); one that no longer matches is changed-since-check, naming the node's finding as it is
  *        now; one gone is nothing-to-repair
  *   WC9  check changes nothing and records nothing
- *   WC10 the declarations: check's result declares notJudged and a finding's key, check's description names both rules,
- *        and repair's names this rule
+ *   WC10 the declarations: check's result declares notJudged and a finding's key, check's description names the rule it
+ *        runs and rule 11 as retired (story #106), and repair's names this rule
  */
 
 const fs = require('fs');
@@ -186,14 +186,15 @@ test('WC5 [AC2, AC4, Decision 3]: a concept\'s scope and a node\'s: what each ju
   assert(wordOnly.found === 0 && show(wordOnly.notJudged) === show([]), `a node only word reaches has nothing expected of it: no finding, nothing unjudged, though it has no JSON; got ${show(wordOnly)}`);
 });
 
-test('WC6 [Decision 5]: rules left out run both rules with a scan; naming this one runs it alone', async () => {
+test('WC6 [Decision 5]: rules left out run this rule alone, the one the check runs; naming this one runs it alone', async () => {
   const { r } = await mainRun();
   const all = ok(r, 'graph-all');
-  // Story graph-operations-first-slice #101 (ADR 0101 Decision 13): set-has-a-parent is retired from the check.
-  assert(show(all.rules) === show([OTHER_RULE, RULE]), `left out, rules are every rule with a scan but the retired one; got ${show(all.rules)}`);
+  // Stories graph-operations-first-slice #101 and #106 (ADR 0101 Decision 13, ADR 0106 Decision 2): set-has-a-parent and
+  // property-has-one-parent are retired from the check, so this rule is the one it runs.
+  assert(show(all.rules) === show([RULE]), `left out, rules are every rule with a scan but the retired ones: this one; got ${show(all.rules)}`);
   assert(show(ok(r, 'graph').rules) === show([RULE]), 'naming this rule runs it alone');
   const mine = all.violations.filter((v) => v.rule === RULE).map((v) => v.id);
-  assert(show(mine) === show(ok(r, 'graph').violations.map((v) => v.id)), 'run with the other rule, this rule finds what it finds alone');
+  assert(show(mine) === show(ok(r, 'graph').violations.map((v) => v.id)), 'left out, this rule finds what it finds named');
 });
 
 test('WC7 [story #54, AC1]: rules repair over hound\'s scope fixes each of its findings, and a check afterwards names none', async () => {
@@ -240,7 +241,7 @@ test('WC9 [AC1, AC2]: check changes nothing and records nothing', async () => {
   assert(after.nodes.filter((n) => n.labels.includes('GraphChange')).length === before.nodes.filter((n) => n.labels.includes('GraphChange')).length, 'no change entry was recorded');
 });
 
-test('WC10 [Decisions 5 and 6]: check declares notJudged and a finding\'s key, its description names both rules; repair\'s names this rule', async () => {
+test('WC10 [Decisions 5 and 6]: check declares notJudged and a finding\'s key, its description names this rule and rule 11 as retired; repair\'s names this rule', async () => {
   const { r } = await mainRun();
   const ops = (ok(r, 'list') || {}).operations || [];
   const check = ops.find((o) => o.group === 'rules' && o.name === 'check');
@@ -251,7 +252,8 @@ test('WC10 [Decisions 5 and 6]: check declares notJudged and a finding\'s key, i
   const finding = schema.properties && schema.properties.violations && schema.properties.violations.items;
   assert(finding && finding.properties && finding.properties.key, `a finding declares its key; got ${show(finding && Object.keys(finding.properties || {}))}`);
   const desc = `${check.description || ''} ${check.summary || ''}`;
-  assert(desc.includes(OTHER_RULE) && desc.includes(RULE), `check's description names the rules it runs, both; got ${show(desc.slice(0, 500))}`);
+  assert(desc.includes(RULE), `check's description names the rule it runs; got ${show(desc.slice(0, 500))}`);
+  assert(desc.split(/(?<=[.!?])\s+/).some((x) => x.includes(OTHER_RULE) && x.includes('`retired`')), `and names ${OTHER_RULE} as retired (story #106); got ${show(desc)}`);
   assert((repair.description || '').includes(RULE), `repair's description says what it does with this rule's findings; got ${show((repair.description || '').slice(0, 500))}`);
 });
 

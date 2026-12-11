@@ -43,7 +43,8 @@
  * Review round 1 (engineering-team/reviews/graph-operations-first-slice/111-rules-read-the-rulebook-from-the-graph.md):
  *   RB7b  finding 4: a graphRule section's fields one by one: an empty name, a number that is no integer, a status that
  *         is no string, a node's name with spaces around it, and a graphRule that is no object
- *   RB14b finding 3: the violations of two rules come in the graph's order, and move when the graph renumbers one
+ *   RB14b finding 3: rules run in the graph's order, and move when the graph renumbers one (story #106: through inOrder,
+ *         since a check runs one rule)
  *   RB22  finding 6: a scenario's own rulebook 'graph' answers as the spec's does
  *   RB26  findings 1, 5 and 6: lifecycle seed-firmware judges in the order of the rulebook it just wrote (6, 11, 12),
  *         though the reader loaded over the graph before it; then list-rules and check answer that rulebook, numbered
@@ -60,7 +61,6 @@ const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
 const CT = require('../../helpers/classThreadSeed');
 const F = require('../../helpers/seedFirmwareFixtures');
-const PG = require('../../helpers/propertyParentsGraph');
 const W = require('../../helpers/wordTypesGraph');
 
 const { ROOT, TA, assert, show, tmp } = S;
@@ -346,10 +346,12 @@ function runOver(state, requests, { rulebook = null, folder = null, scenarioRule
   return { a: S.answered(r), log: (G.readState(file).log || []), reader: (r.data && r.data.reader) || null };
 }
 const reads = (log) => log.filter((e) => e.call === 'read' || e.call === 'tx.read' || e.call === 'tx.run');
-// Story graph-operations-first-slice #101 retires set-has-a-parent from rules check (ADR 0101 Decisions 12 to 14), so
-// these checks name a rule the check runs; null names none, and every rule the check can run runs (ADR 0111, Amendment).
+// Story graph-operations-first-slice #101 retires set-has-a-parent from rules check (ADR 0101 Decisions 12 to 14), and
+// story #106 the four other rules the firmware's rules dropped, property-has-one-parent among them (ADR 0106 Decision
+// 1), so these checks name the one rule the check runs; null names none, and that rule runs (ADR 0111, Amendment).
 const WORDS = 'word-types-hold-concept-keys';
 const PARENT = 'property-has-one-parent';
+const RETIRED = ['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', 'set-has-a-parent', PARENT];
 const ruleCheck = (id = 'check', rules = [WORDS]) => get(id, CHECK, { scope: 'graph', ...(rules ? { rules } : {}), limit: 200 });
 let RULE_GRAPH = null;
 /** A copy of one ruleGraph()'s state, the same keys every time, with the rulebook seeded as opts say (none when opts is null). */
@@ -365,7 +367,7 @@ test('RB13 [AC4]: rules check over the graph\'s rulebook: notRun has the eleven 
   const d = ok(runOver(rulesState(), [ruleCheck()], { rulebook: 'graph' }).a, 'check');
   const want = H.RULES.filter((r) => r.name !== WORDS).map((r) => ({
     rule: r.name, number: r.number,
-    why: r.name === 'set-has-a-parent' ? 'retired' : r.name === PARENT ? 'not-asked' : ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(r.name) ? 'no-code' : 'no-scan',
+    why: RETIRED.includes(r.name) ? 'retired' : ['tapestry-key-unique', 'tapestry-link-names-a-node'].includes(r.name) ? 'no-code' : 'no-scan',
   }));
   assert(show(d.notRun) === show(want), `the eleven, by number; got ${show(d.notRun)}`);
 });
@@ -434,14 +436,14 @@ test('RB18 [AC7]: rules list-rules with the firmware folder empty answers what i
 
 test('RB19 [AC7]: rules check with the firmware folder empty answers notRun with numbers, set-has-a-parent retired among them, as with firmware/active', () => {
   // Story graph-operations-first-slice #101 retires set-has-a-parent, the one rule whose violations needed no firmware
-  // folder; the two left mark a violation through isFirmware (RB21). So the check runs both over a graph where neither
-  // finds one (ADR 0111, Amendment).
+  // folder; story #106 retires property-has-one-parent, and the one rule left marks a violation through isFirmware
+  // (RB21). So the check runs it over a graph where it finds none (ADR 0111, Amendment).
   const state = rulesState();
   const empty = runOver(state, [ruleCheck('check', null)], { rulebook: 'graph', folder: 'empty' });
   const active = runOver(state, [ruleCheck('check', null)], { rulebook: 'graph' });
   const e = ok(empty.a, 'check');
   const retired = e.notRun.find((x) => x.rule === 'set-has-a-parent');
-  assert(e.notRun.length === 10 && e.notRun.every((x) => Number.isInteger(x.number)) && retired && retired.number === 6 && retired.why === 'retired', `notRun with numbers, set-has-a-parent 6 retired; got ${show([e.found, e.notRun])}`);
+  assert(e.notRun.length === 11 && e.notRun.every((x) => Number.isInteger(x.number)) && retired && retired.number === 6 && retired.why === 'retired', `notRun with numbers, set-has-a-parent 6 retired; got ${show([e.found, e.notRun])}`);
   assert(show(e) === show(ok(active.a, 'check')), `the same whole answer; got ${show(e).slice(0, 300)}`);
 });
 
@@ -465,12 +467,12 @@ test('RB20 [AC7]: _rules.js, list-rules.js and check.js leave the files module a
   assert(loaded.length === 0, `neither the files module nor element-sync was loaded; got ${show(loaded)}`);
 });
 
-test('RB21 [AC7]: what still fails with the firmware folder empty: a finding of property-has-one-parent answers 500 naming the manifest', async () => {
-  // property-has-one-parent marks a finding as firmware's through _concepts.js's isFirmware, which still reads the
-  // firmware's manifest. This story moves the rulebook, not that lookup; the story that moves what firmware made turns
-  // this assertion over to 200.
-  const ctx = await PG.preparePropertyParents('rulebook-from-graph-parents');
-  const r = runOver(S.readState(ctx.file), [ruleCheck('check', ['property-has-one-parent'])], { folder: 'empty' });
+test('RB21 [AC7]: what still fails with the firmware folder empty: a finding of word-types-hold-concept-keys answers 500 naming the manifest', async () => {
+  // word-types-hold-concept-keys marks a finding as firmware's through _concepts.js's isFirmware, which still reads the
+  // firmware's manifest. Story 111 moves the rulebook, not that lookup; the story that moves what firmware made turns
+  // this assertion over to 200. Story #106 retires property-has-one-parent, which this test ran before.
+  const ctx = await W.seedWordTypes('rulebook-from-graph-words-empty');
+  const r = runOver(S.readState(ctx.file), [ruleCheck('check', [WORDS])], { folder: 'empty' });
   const x = r.a.req('check');
   assert(x.status === 500 && /manifest\.json/.test(String(x.body && x.body.error)), `500, naming manifest.json; got ${x.status} ${show(x.body).slice(0, 300)}`);
 });
@@ -568,28 +570,23 @@ test('RB7b [AC2; review round 1, finding 4]: a graphRule section is read field b
   assert(bad.length === 1 && bad[0].message.includes(at('string-rule')), `one unreadable-rule, naming string-rule's element; got ${show(a.problems)}`);
 });
 
-test('RB14b [AC4; review round 1, finding 3]: the violations of two rules come in the graph\'s order, and move when the graph renumbers one', async () => {
-  // Story graph-operations-first-slice #101 retires set-has-a-parent, so the two are the rules the check runs.
-  const two = [PARENT, WORDS];
-  const order = (d) => [...new Set(d.violations.map((v) => v.rule))];
-  // property-has-one-parent's findings, and one element of cat whose wordTypes lack cat, for word-types-hold-concept-keys'.
-  const base = S.readState((await PG.preparePropertyParents('rulebook-from-graph-order')).file);
-  const over = (opts) => {
-    const state = JSON.parse(JSON.stringify(base));
-    let eid = 1 + Math.max(...state.nodes.map((n) => n.eid), ...state.rels.map((r) => r.eid));
-    const cats = state.nodes.find((n) => n.props && n.props.uuid === `39999:${TA}:cat-superset`);
-    const cat = { eid: eid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { uuid: `39999:${TA}:a-cat-lacking-its-key`, name: 'a cat lacking its key', kind: 39999, pubkey: TA, tapestryKey: '00000000-0000-4000-8000-0000000000ee' } };
-    const tag = { eid: eid++, labels: ['NostrEventTag'], props: { type: 'json', value: JSON.stringify({ word: { slug: 'a-cat-lacking-its-key', name: 'a cat lacking its key', wordTypes: ['word'] } }) } };
-    state.nodes.push(cat, tag);
-    state.rels.push({ eid: eid++, type: 'HAS_TAG', from: cat.eid, to: tag.eid, props: {} }, { eid: eid++, type: 'HAS_ELEMENT', from: cats.eid, to: cat.eid, props: {} });
-    state.nextEid = eid;
+test('RB14b [AC4; review round 1, finding 3]: rules run in the graph\'s order, and move when the graph renumbers one', () => {
+  // A check runs one rule since story #106 (ADR 0106 Decision 2), so two rules' violations can't be put side by side
+  // through it. inOrder, which orders the rules a check and the install judge, is held here over the graph's rulebook;
+  // RB26 holds it through the install.
+  const two = [WORDS, PARENT];
+  const order = (opts) => {
+    const state = G.emptyState();
     H.seedRulebook(state, opts);
-    return ok(runOver(state, [ruleCheck('check', two)], { rulebook: 'graph' }).a, 'check');
+    return inChild((ctx, names) => ctx.R.ensure(ctx.read).then(() => {
+      const X = ctx.req('src/operations/catalog/rules/_rules.js');
+      return X.inOrder(X.rulesNamed(names)).map((r) => r.name);
+    }), { state, args: two });
   };
-  const book = over({});
-  assert(show(order(book)) === show(two), `property-has-one-parent (11) before word-types-hold-concept-keys (12); got ${show(order(book))}`);
-  const moved = over({ change: { [PARENT]: { graphRule: { number: 60 } } } });
-  assert(show(order(moved)) === show([...two].reverse()), `with property-has-one-parent numbered 60 it comes after word-types-hold-concept-keys; got ${show(order(moved))}`);
+  const book = order({});
+  assert(show(book) === show([PARENT, WORDS]), `property-has-one-parent (11) before word-types-hold-concept-keys (12); got ${show(book)}`);
+  const moved = order({ change: { [PARENT]: { graphRule: { number: 60 } } } });
+  assert(show(moved) === show([WORDS, PARENT]), `with property-has-one-parent numbered 60 it comes after word-types-hold-concept-keys; got ${show(moved)}`);
 });
 
 test('RB26 [AC3; review round 1, findings 1, 5 and 6]: seed-firmware judges in the order of the rulebook it just wrote; then list-rules and check answer that rulebook', () => {

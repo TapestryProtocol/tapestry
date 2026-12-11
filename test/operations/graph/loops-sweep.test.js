@@ -399,13 +399,13 @@ test('SW19 [AC12, AC15]: rules check-brain names no set of a loop a superset rea
   assert(same(lacking('fish'), ['Coral', 'Nemo']), `and for fish's key the same two; got ${show(lacking('fish'))}`);
 });
 
-test('SW20 [AC12]: rules check returns, judges no node twice, and names class-thread-acyclic not run, no-scan', () => {
+test('SW20 [AC12]: rules check returns, judges no node twice, and names class-thread-acyclic not run, retired', () => {
   const d = ruleAnswer('check');
   // A node may lack two concepts' keys: one finding for each, told apart by the key it lacks.
   const seen = d.violations.map((v) => `${v.rule} ${v.code} ${show(v.subject || v.item || null)} ${show(v.key === undefined ? null : v.key)}`);
   assert(once(seen), `no node is judged twice by one rule; got ${show(seen.filter((x, i) => seen.indexOf(x) !== i))}`);
   const nr = (d.notRun || []).find((x) => x.rule === 'class-thread-acyclic' || x.name === 'class-thread-acyclic');
-  assert(nr && nr.why === 'no-scan', `class-thread-acyclic is in notRun as no-scan; got ${show(d.notRun)}`);
+  assert(nr && nr.why === 'retired', `class-thread-acyclic is in notRun as retired; got ${show(d.notRun)}`);
 });
 
 // ── the three readers the harness can't reach over a fake ──

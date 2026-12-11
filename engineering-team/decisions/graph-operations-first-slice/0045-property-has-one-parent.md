@@ -228,6 +228,10 @@ So both routes, before they sign anything, read whether a node holds the new pro
 
 The other choice was the property writes' versioning nonce (`~1` to `~99`, ADR 0018 Decision 5), so a slug-alike name becomes a second node. That keeps the call working, but it leaves two near-namesakes under one parent. A refusal is the cheap fix D15 allows, and it changes nothing that exists. Tests OR8 and OR9.
 
+## Amendment 3 (2026-12-11, story graph-operations-first-slice #106): rules check and rules repair retire this rule
+
+The firmware's rules dropped `property-has-one-parent`, and ADR graph-operations-first-slice/0106 retires it from `rules check` and `rules repair`. Decisions 5 to 10 no longer run. A check names the rule `retired` in `notRun`, and a repair of it, by `rule` or by a violation's id, is refused `not-checkable` before anything is read. The fix that took a property's link off its own concept's JSON schema node left `repair.js`, with the input `firmwareOverride` and the refusal `firmware-concept` (ADR 0106 Decision 7). The rule's file, its scan and the fix its findings plan stay, and the install's own check still runs the rule over what it installs. The property writes keep their own `tangled-tree` check (ADR 0018), and `graph describe-concept` reports the property. Taking the extra link off is a follow-up in `engineering-team/follow-ups.md` (ADR 0106 Decision 12). The text above stays as it was decided.
+
 ## Out of scope
 
 - `rules list-rules`, and `scan` for the other rules (A10.31).
