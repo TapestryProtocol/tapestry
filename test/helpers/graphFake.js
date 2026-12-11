@@ -124,7 +124,8 @@
  * REMOVE of one property on a node found by uuid), which Neo4j makes wait as it makes lockNode's statement wait. So two
  * create-concept calls can run "at once": the second waits at the concept lock, then reads what the first committed.
  * `at` isn't read in this mode, and the log gets { call: 'meanwhile', at: 'lock' }. Everything else is as above: it
- * fires once, a rollback keeps the other write's graph, and it throws when this transaction has already written.
+ * fires once, a rollback keeps the other write's graph, and when this transaction has already written it goes on over
+ * `after` if it is given, and throws if it isn't.
  *
  * Story graph-operations-first-slice #23 (its test plan; ADR graph-operations-first-slice/0023 Decision 8) adds
  * failures.beforeRelDelete { drop, add }: another write that doesn't lock the node, as today's delete-relationship and
