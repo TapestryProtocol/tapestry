@@ -1,6 +1,6 @@
 # Story 111: The rules group reads the rulebook from the graph
 
-**Status:** Built, review round 1 fixed, awaiting re-review
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 

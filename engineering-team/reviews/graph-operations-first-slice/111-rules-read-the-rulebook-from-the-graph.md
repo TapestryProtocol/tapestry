@@ -184,3 +184,85 @@ The rulebook comes from the graph as the nine decisions say, the protected rule 
 ## After the fixes
 
 - [ ] Findings 1 to 8 settled, story `**Status:**` set to `Done` in the same commit.
+
+## Round 2
+
+**Reviewer:** the same Claude agent. It wrote none of the fixes.
+**Date:** 2026-12-10
+**Diff:** `git diff 5a5aeb329..fd3410344` (tests `92b2f5938`, fixes `fd3410344`).
+
+### Gates
+
+- [ ] The full gate: not run here.
+- [x] One at a time: `rules/rulebook-from-graph.test.js` 34 passed, `rules/list-rules` 8, `rules/check-not-run` 8, `rules/check-by-rule` 16, `graph/names-from-reader` 18, `help-matches-answers` 23, `firmware-files-readers` 6, `installed-firmware` 26, `catalog-counts` 15, `rules/rules-agent-through-cli` 2.
+- [x] The seed-firmware suites, since `seed-firmware.js` changed: `seed-firmware` 40, `-rules` 4, `-plan` 9, `-record` 9, `-target` 34, `-oracles` 8, `-agent-through-cli` 1. All passed.
+- [x] 32 mutations, each file written back and `git status` clean after the last: the 13 of round 1 that mattered rerun (7 killed, 6 survived as before), and 19 fresh (15 killed, 4 survived).
+- [x] The diff touches two files under `src/`, `seed-firmware.js` and `list-rules.js`, and no protected path. No person's name and no task-board id in an added line or a commit message. `git stash list` is empty.
+- [x] `bash scripts/harness-lint.sh`: its one violation was L1 for this story, and it is gone with the status set to `Done`.
+- [x] `~/.tapestry` doesn't exist after the runs.
+
+### The eight findings
+
+1. **Met.** `seed-firmware.js` gains one comment and three statements between `refreshCache` and `rulesCheck`: it requires the reader, calls `invalidate()`, and awaits `ensure` over `graph.read` with a `.catch` that lets a failed load go. The lines are contiguous, touch no existing line, and `_seed.js` is unchanged, so another story's edit to the file merges around them. RB26 loads the reader before the install, runs the install, and holds the order 6, 11, 12. Taking out `invalidate()`, the load, all three lines, the `await`, or moving the load after `rulesCheck` each fails it (S1 to S4, S8, S9). Decision 2 states the path and the amendment.
+2. **Met.** `run` throws while the reader reports `load-failed`, and the answer is 500 `failed`. RB27 holds it with no snapshot and with an older one. N1 to N4 are killed. A reader problem of another kind doesn't refuse (N8, killed by LR1). The record clears at the next good load, and a call's own load runs whenever the snapshot isn't fresh, so the refusal can't outlast the fault. Decision 4 and "Changes an answer?" state it.
+3. **Met.** RB14b asks for two rules and holds the order of `violations`, then renumbers one and holds the other order. X4 now fails in the new suite.
+4. **Met.** RB7b. R8, R10, R11, R22 and R23 are killed.
+5. **Met.** RB26 reads the rulebook a real install wrote: twelve rules numbered 1 to 12, `notRun` numbered, no rule problem.
+6. **Met.** RB22's second run and RB26 pass the option on the scenario. H3 is killed.
+7. **A note for the rebase, still open.** Nothing in this round counts the kernel's slugs.
+8. **Met.** The description opens with the rulebook the graph holds, and RB25 holds that and the sentence on failing (N6, N7).
+
+### Left
+
+1. **Three properties of the seed-firmware lines have no test.** None is wrong in the code.
+   - S5: without the `.catch`, a failed load would fail the install. No suite runs an install whose load fails.
+   - S6: the read handed to `ensure` can answer nothing. The harness replaces `ensure`'s read with its own, so no run without `firmwareLoad: 'through-graph'` can see it.
+   - S7: the load made only when the install wrote. RB26's install writes; a rerun that writes nothing in a process with no snapshot is the case it would break.
+
+   One more request in RB26 would close S7: a second install after a pause, with the order recorded again.
+2. **N5.** The error without the reader's message survives. RB27 matches `/failed/`, which the operation's own prefix satisfies. Decision 4 says the answer names the failure; an assertion on the driver's text would hold it.
+3. **Round 1's Left 1 and 2 stand.** R16, R18, R20, T6, L7 and C2 survive as before, for the reasons given there.
+4. **Decision 4's last sentence** says the catalog's row for `list-rules` "says the same" straight after the sentence on failing. The row says where the rulebook comes from and nothing of failing, which is what the sentence meant before the amendment. A reader could take it the other way.
+5. **Cost.** Every install now loads the reader once more, three reads, whether or not it wrote.
+
+### Mutations
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| R8 | the node's name not trimmed | killed | RB7b |
+| R10 | a number that is no integer passed through | killed | RB7b |
+| R11 | a status that is no string passed through | killed | RB7b |
+| R22 | a `graphRule` that is no object taken as readable | killed | RB7b |
+| R23 | an empty `graphRule.name` taken as the name | killed | RB7b |
+| H3 | a scenario's own `rulebook` ignored | killed | RB22 |
+| X4 | `inOrder` ignores the numbers | killed | RB14b |
+| R16, R18, R20, T6, L7, C2 | as in round 1 | survived | |
+| S1 | no `invalidate()` before the load | killed | RB26 |
+| S2 | `invalidate()` and no load | killed | RB26 |
+| S3 | the three statements gone | killed | RB26 |
+| S4 | the load before `invalidate()` | killed | RB26 |
+| S5 | a failed load fails the install (no `.catch`) | survived | |
+| S6 | the load's read answers nothing | survived | |
+| S7 | the load only when the install wrote | survived | |
+| S8 | the load not awaited | killed | RB26 |
+| S9 | the load after `rulesCheck` | killed | RB26 |
+| N1 | `list-rules` never refuses | killed | RB27 |
+| N2 | it looks for another problem code | killed | RB27 |
+| N3 | it refuses only with no rule in the snapshot | killed | RB27 |
+| N4 | it refuses only with rules in the snapshot | killed | RB27 |
+| N5 | the error leaves out the reader's message | survived | |
+| N6 | the description without the sentence on failing | killed | RB25 |
+| N7 | the description opens with the file again | killed | RB25 |
+| N8 | it refuses on any problem of the reader | killed | LR1 |
+| F1 | `runSeed` drops the scenario's `rulebook` | killed | RB26 |
+| F2 | `runSeed` drops `preload` | killed | RB26 |
+
+S1 to S9 ran against the new suite and `seed-firmware-rules`, S5 also against `seed-firmware`. N1 to N8 ran against the new suite and `list-rules`. The reruns and F1, F2 ran against the new suite.
+
+### Verdict
+
+**PASS**
+
+## On PASS
+
+- [x] Story `**Status:**` set to `Done`; its twelve criteria were already ticked. Left 1 to 5 of this round and Left 1 to 8 of the first stand as written. Finding 7 is for whoever rebases onto staging. Nothing was run against a real Neo4j, and the pull request's CI is still to come.
