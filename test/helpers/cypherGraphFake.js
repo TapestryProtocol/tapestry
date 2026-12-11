@@ -46,11 +46,30 @@
  *                           line, matches it too. So a suite can let another transaction commit a node at an address just
  *                           before one write naming that address, its placeholder statement, and not an earlier one that
  *                           names it too, such as the write of a b tag whose value is the address
+ *
+ * The state's `driver` (story firmware-from-file #1, review round 1), never used up:
+ *   integers: true          every read's rows come back shaped as neo4j-driver and src/lib/neo4j-driver.js's toJS hand
+ *                           them over: a whole number that is a row's value, or an element of a list that is, is a plain
+ *                           number (toJS converts it), but one anywhere inside a map, including a node's or relationship's
+ *                           properties, is the driver's Integer (toJS returns maps as they are). Off, every number is
+ *                           plain, as the engine keeps it. The engine can't tell an integer from a whole float, so with the
+ *                           switch on every whole number inside a map is an Integer.
  */
 
 const fs = require('fs');
 const crypto = require('crypto');
 const engine = require('./cypherEngine');
+
+/** A row's value as the real driver's rows hold it once toJS has run (the state's driver.integers; see above). */
+function driverShaped(v, inMap = false) {
+  if (typeof v === 'number' && Number.isInteger(v)) return inMap ? require('neo4j-driver').int(v) : v;
+  if (Array.isArray(v)) return v.map((x) => driverShaped(x, inMap));
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, driverShaped(x, true)]));
+  }
+  return v;
+}
+const shapedRows = (s, rows) => (s && s.driver && s.driver.integers ? rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, driverShaped(v)]))) : rows);
 
 const oneLine = (q) => String(q).replace(/\s+/g, ' ').trim();
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -169,7 +188,7 @@ function fakeGraph(stateFile) {
         try {
           fire(cypher, params);
           const r = exec(s, cypher, params || {}, { write });
-          return call === 'tx.read' ? r.rows : { rows: r.rows, counters: r.counters };
+          return call === 'tx.read' ? shapedRows(committed, r.rows) : { rows: r.rows, counters: r.counters };
         } catch (e) {
           failed = e;
           throw e;
@@ -209,7 +228,7 @@ function fakeGraph(stateFile) {
         writeState(stateFile, { ...s, failures: f });
         throw unreachableError();
       }
-      const rows = exec(s, cypher, params || {}, { write: false }).rows;
+      const rows = shapedRows(s, exec(s, cypher, params || {}, { write: false }).rows);
       const after = readState(stateFile);
       after.log = [...(after.log || []), { call: 'read', kind: kindOf(cypher), query: oneLine(cypher).slice(0, 200) }];
       writeState(stateFile, after);
@@ -232,4 +251,4 @@ function transactions(log, from = 0) {
   return out;
 }
 
-module.exports = { fakeGraph, transactions, readState, writeState, exec };
+module.exports = { fakeGraph, transactions, readState, writeState, exec, driverShaped };

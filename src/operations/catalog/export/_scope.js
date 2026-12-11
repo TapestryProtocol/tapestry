@@ -21,6 +21,8 @@
  *                                                 below it to six levels and their elements, the instance's own only, as
  *                                                 today's export-set gathers them
  *                                     everything  every node of the instance's own of kind 39998 or 39999 with an address
+ *   propertyTreesOf(read, keys)  → the Property nodes of each concept header's property tree (export file's, and import
+ *                                   file's for what a newer version no longer holds)
  *   entriesOf(read, keys)           → each node's facts, with its rank and depth, in rank order: concept headers;
  *                                   supersets; sets, by their depth below a superset, parents first; everything else;
  *                                   ties by tapestryKey. Person nodes, tag nodes, change entries and placeholders are
@@ -281,6 +283,27 @@ async function scopeOf(read, { form, key, own }) {
   return { keys: [...keys], reports };
 }
 
+// ── a concept's property tree (export file's; shared with import file, story firmware-from-file #3) ──
+const PROPERTY_DEPTH = 32; // src/operations/catalog/graph/_properties.js's MAX_DEPTH
+
+/** The Property nodes that reach each concept header's primary property, within PROPERTY_DEPTH steps → [tapestryKey]. */
+async function propertyTreesOf(read, keys) {
+  const R = rel();
+  const out = new Set();
+  for (const part of chunks(keys, BATCH)) {
+    const rows = await read(
+      `UNWIND $keys AS k
+       MATCH (h:TapestryNode {tapestryKey: k}) WHERE h:ConceptHeader
+       MATCH (pp:TapestryNode)-[:${R.PRIMARY}]->(h)
+       MATCH (p:Property)-[:${R.MEMBER}*1..${PROPERTY_DEPTH}]->(pp)
+       RETURN DISTINCT p.tapestryKey AS key`,
+      { keys: part },
+    );
+    for (const r of rows) if (typeof r.key === 'string') out.add(r.key);
+  }
+  return [...out];
+}
+
 // ── rank, depth and the cursor (Decision 2) ──
 function rankOf(labels) {
   if (labels.includes('ConceptHeader') || labels.includes('ListHeader')) return 0;
@@ -428,7 +451,7 @@ function namesOf(tags) {
 
 module.exports = {
   READ, START, NAMING_TAGS,
-  isGraphElement, scopeOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
+  isGraphElement, scopeOf, propertyTreesOf, entriesOf, factsOf, factsOfRow, canBeLetter, isOwn, storedJson, nodesNamed,
   // graph list-tapestries reads a tapestry's list as export reads it (ADR tapestry-explorer-read/0003 Decision 4).
   jsonOf, listed,
   fingerprint, encodeCursor, decodeCursor, isAfter, positionOf, sendOrder, namesOf, rel,

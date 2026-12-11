@@ -1,6 +1,6 @@
 ---
 name: tapestry-operations
-description: "Use when you, an admin agent, need to read or change a Tapestry instance's concept graph: call the operations the instance declares with the `tapestry` CLI, signed in with your own nostr key. Covers installing it, your key, being made an admin, the cold start, finding and calling operations, and reading answers, refusals and exit codes."
+description: "Use when you, an admin agent, need to read or change a Tapestry instance's concept graph: call the operations the instance declares with the `tapestry` CLI, signed in with your own nostr key. Covers installing it, your key, being made an admin, the cold start, finding and calling operations, which operations find, read, make, change, remove and check, and reading answers, refusals and exit codes."
 metadata: {"openclaw": {"requires": {"bins": ["tapestry"]}}}
 ---
 
@@ -112,6 +112,56 @@ stdout carries only the instance's JSON answer: `{ "success": true, "data": … 
 | 2 | usage | the command line is wrong, or something isn't set up: read stderr |
 | 3 | failed | the instance failed, couldn't be reached, timed out (`TAPESTRY_TIMEOUT`, in seconds, 300 by default) or answered something that isn't its JSON: read stderr. A read may be tried once more. A write may have run before it failed, so read back what it would have changed before you try it again |
 
+## The operations, by job
+
+Each operation does one of six jobs: find, read, make, change, remove or check. A few more share the graph or look after the instance. The sections below name the operations of each job and say when to use which. An operation's `--help` still has the last word on its inputs, its answer and its refusals, so read it before your first call. This instance may offer an operation that isn't named here, or lack one that is: `tapestry` lists what it has.
+
+Two habits save the most calls:
+
+- Operations take nodes by tapestryKey, not by name. When you have a name, find its key first (Find, below), and keep the keys each answer gives you.
+- Run the checks once before you write anything, and keep their answers. A fresh install already breaks some of the rules. When you check again after your work, compare with the first answers and fix only what your writes added (Check, below).
+
+| Job | Operations |
+|---|---|
+| Find | `graph resolve`, `graph search`, `graph list-concepts`, `graph list-tapestries`, `graph history` |
+| Read | `graph describe-concept`, `graph describe-node`, `graph list-elements`, `graph list-sets`, `graph list-properties`, `graph list-core-nodes`, `graph list-relationships`, `graph list-concept-relationships`, `graph walk` |
+| Make | `graph create-concept`, `graph create-element`, `graph create-set`, `graph link-set`, `graph add-to-concept`, `graph add-property`, `graph enumerate`, `graph mark-field`, `graph add-relationship`, `graph batch` |
+| Change | `graph update-node`, `graph update-concept`, `graph update-property`, `graph set-schema`, `graph move-element`, `graph map-fields` |
+| Remove | `graph delete-node`, `graph delete-set`, `graph delete-concept`, `graph remove-from-concept`, `graph unlink-set`, `graph remove-relationship`, `graph remove-property`, `graph unenumerate`, `graph unmark-field` |
+| Check | `graph list-misfits`, `rules check`, `rules check-brain`, `rules list-rules`, `rules repair` |
+| Share and look after | `graph declare-shared`, `graph defer-sharing`, `graph wire-to-shared`, `graph adopt`, `import nostr`, `export nostr`, `lifecycle status`, `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup`, `lifecycle upload-backup`, `lifecycle restore`, `lifecycle migrate`, `lifecycle seed-firmware`, `lifecycle auto-adopt`, `lifecycle auto-adopt-results` |
+
+### `brain`'s verbs and the operations they call
+
+A table here will map each verb of `brain`, the harness's memory command, to the operations it calls. It waits on how those verbs are divided.
+
+## Find
+
+- You have a name, a slug, an address or a key: `graph resolve`. It answers every node the reference names. A name can name more than one node, so read each answer's concepts before you pick one.
+- You have some words, not a name: `graph search`. It finds concepts and elements whose names and fields hold the words, best first.
+- You want the concepts there are: `graph list-concepts`, every concept header with its names, its description and its tapestryKey. Look here before you make a concept, to see whether one like it is already there.
+- You want the tapestries: `graph list-tapestries`.
+- You want what changed, who changed it or since when: `graph history`.
+
+## Read
+
+- A concept, whole: `graph describe-concept` gives its schema, its properties, its sets, its elements and its `superset`, the key that sets and links hang from. Read it before you make elements of a concept, so you know which fields its schema asks for.
+- One node, whole: `graph describe-node` gives its fields, its tags, its relationships and its concepts, each with whether it fits.
+- The members of a concept or a set: `graph list-elements`. Give it a set to list only that set's elements.
+- A concept's parts, one kind at a time: `graph list-sets`, `graph list-properties` and `graph list-core-nodes`.
+- Relationships: `graph list-relationships` for one node's, in and out. `graph list-concept-relationships` for the ones a concept's graphs list. `graph walk` follows chosen types out from a node, step by step.
+
+## Make
+
+- A concept: `graph create-concept`. Read "Before you make a concept", below, first. Its answer gives the concept's header and its other core nodes, the superset among them: keep both keys.
+- An element: `graph create-element`, with the concept's header as `concept`. Give `set` as well to put it straight into one of the concept's sets. Its `fields` must fit the concept's schema, which `graph describe-concept` gives.
+- A set inside a concept: `graph create-set`, with the concept's superset, or another of its sets, as `parent`.
+- A narrower concept under a broader one: `graph link-set`, with the narrower concept's superset as `set` and the broader one's superset as `parent`. Then follow "A node in more than one concept", below.
+- A node into one more concept or set: `graph add-to-concept`.
+- A property, or a property whose values are another concept's elements: `graph add-property`, then `graph enumerate`. `graph mark-field` copies a field's value onto each element's own node.
+- A relationship: `graph add-relationship`, with the two nodes' keys and a `type` the graph declares. Declare a type of your own before its first relationship: an element of firmware's relationship type concept, made with `graph create-element`, whose fields hold `alias` with the type's name, such as `{"alias": "HAS_BREED", "description": "a pet to its breed"}`. The name takes letters, digits and underscores and starts with a letter. `graph add-relationship` reads the type from `alias` alone, never from the element's name or slug. Find the relationship type concept's header with `graph resolve`, and look at firmware's own types with `graph list-elements` before you declare one that may already be there.
+- Many elements and relationships at once: `graph batch` runs a list of create-element and add-relationship steps in one transaction, all or nothing.
+
 ## Before you make a concept
 
 Firmware is the set of concepts every instance is installed with, such as `set`, `list` and `image`. A person's word may be close to one of them. You may make elements and sets under a firmware concept. Its schema, its properties and its names are closed: a write to them is refused `firmware-concept`.
@@ -153,6 +203,44 @@ So with `pet dog` and `pet cat` both under `pet`, each dog and each cat needs a 
 The link goes on working. An element made later with `graph create-element` under the narrower concept gets that concept's section only, so it needs the same `graph add-to-concept` call for each concept above that it doesn't fit. The answer's `concepts` says which those are: each whose `fits` is false.
 
 To check one node, `graph describe-node` lists its `concepts`, each with `fits`: true, false, or null when it can't be judged. To check the whole graph, run `graph list-misfits` with no `concept`. It names each node once, with each concept it fails, and lists firmware's own nodes apart, under `firmware`. An entry marked `no-json` has no JSON to judge and is no misfit. Follow `cursor` as above.
+
+## Change
+
+- An element's name, description or fields: `graph update-node`.
+- A concept's names, slug or description: `graph update-concept`. A concept's core nodes, its superset and its graphs among them, are made and changed only through the concept: `graph update-node` and `graph add-to-concept` refuse them (`made-elsewhere`), and the refusal names the operation that does.
+- A property: `graph update-property`. `graph set-schema` makes a concept's properties match a whole JSON Schema at once.
+- An element from one set of its concept to another: `graph move-element`.
+- A concept's elements, brought in line with its marked fields: `graph map-fields`.
+
+## Remove
+
+Each delete takes `dryRun`. Run it first: its answer lists what the delete would take with it and anything in its way.
+
+- An element: `graph delete-node`, with its relationships and tags.
+- A set: `graph delete-set`, once nothing is in it.
+- A concept: `graph delete-concept`, with its core nodes and properties, once nothing depends on it.
+- A node out of one concept or set, the node kept: `graph remove-from-concept`.
+- A set out from under one of its parents: `graph unlink-set`.
+- A relationship: `graph remove-relationship`.
+- A property, or its link to another concept: `graph remove-property`, or `graph unenumerate` for the link alone. `graph unmark-field` takes a mark back.
+
+## Check
+
+Run these before your first write and again after your last, and compare.
+
+- Elements that don't fit their concepts' schemas: `graph list-misfits`, over one concept or, with no `concept`, over the whole graph. Follow `cursor` to the last page. The counts on each page run on from the page before, and the last page holds the totals.
+- The rulebook's rules: `rules check`, with `scope` set to `graph` for the whole graph, or to one node's key. Each violation comes with `fix`, what `rules repair` would do about it, or with `choice`, why nothing is planned. `rules list-rules` gives the rules.
+- The firmware's rules over the whole graph: `rules check-brain`, with `scope` set to `graph`.
+- One node: `graph describe-node` says which of its concepts it fits.
+
+If a violation names only nodes you didn't write and the first check already showed it, report it and leave it. Some fixes are the owner's alone, `lifecycle migrate` among them: name the fix and stop. No operation of yours changes a concept's core node, so a misfit there goes in your report too.
+
+## Share and look after the instance
+
+- Offer a concept for other authors to affiliate with: `graph declare-shared`, then `export nostr`. `graph defer-sharing` marks a concept as kept to itself on purpose. `graph wire-to-shared` affiliates one of yours with another author's shared concept.
+- Bring in other authors' work: `import nostr` records nostr events as nodes. `graph adopt` makes an item of a list the owner watches an element of the owner's concept.
+- Publish: `export nostr`, with `dryRun` first.
+- The instance itself: `lifecycle status` before anything else. Backups: `lifecycle backup`, `lifecycle list-backups`, `lifecycle download-backup` and `lifecycle upload-backup`. Automatic adopting: `lifecycle auto-adopt` and `lifecycle auto-adopt-results`. `lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are the owner's alone.
 
 ## Never
 

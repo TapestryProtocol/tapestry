@@ -25,7 +25,8 @@
  *                (with or without MATCH, and with a WITH [DISTINCT] v, … [WHERE …] [MATCH … [WHERE …]] after its first
  *                MATCH, story graph-operations-first-slice #102) and COUNT { … } (with or without MATCH), and the
  *                functions in FUNCTIONS; the aggregates count (also
- *                count(*)), collect, sum, min, max and avg, each with DISTINCT
+ *                count(*)), collect, sum, min, max and avg, each with DISTINCT; valueType reads a whole number as
+ *                INTEGER, since the fake keeps a literal's and a parameter's numbers alike
  *
  * As Neo4j 5 does:
  *   - the uniqueness rules Tapestry's Neo4j has (setup/neo4jConstraintsAndIndexes.sh; lifecycle migrate's
@@ -106,7 +107,7 @@ const KEYWORDS = new Set(['MATCH', 'OPTIONAL', 'WHERE', 'WITH', 'RETURN', 'ORDER
 const AGGREGATES = new Set(['count', 'collect', 'sum', 'min', 'max', 'avg']);
 const FUNCTIONS = new Set(['coalesce', 'keys', 'head', 'last', 'size', 'tostring', 'tointeger', 'tofloat', 'tolower', 'toupper',
   'trim', 'split', 'replace', 'substring', 'labels', 'type', 'elementid', 'properties', 'startnode', 'endnode', 'randomuuid',
-  'timestamp', 'range', 'reverse', 'abs']);
+  'timestamp', 'range', 'reverse', 'abs', 'valuetype']);
 const UPDATE_CLAUSES = ['CREATE', 'MERGE', 'SET', 'REMOVE', 'DELETE', 'DETACH', 'FOREACH'];
 const desc = (t) => (t ? String(t.raw || t.v) : 'the end');
 
@@ -815,8 +816,23 @@ function callFunction(e, args, ctx) {
     case 'range': { const [a, b, s = 1] = args.map(num); const out = []; for (let i = a; s > 0 ? i <= b : i >= b; i += s) out.push(i); return out; }
     case 'reverse': if (nil) return null; if (typeof x === 'string') return [...x].reverse().join(''); if (Array.isArray(x)) return [...x].reverse(); throw typeError('something that is not a string or a list');
     case 'abs': if (nil) return null; return Math.abs(num(x));
+    // valueType (story firmware-from-file #1): Neo4j's type names. The fake keeps a whole number as a JavaScript number
+    // whether a literal or a parameter wrote it, so a whole number reads INTEGER and any other FLOAT.
+    case 'valuetype': return valueTypeOf(x, g);
     default: throw cantRun(`the function ${e.fn}()`, ctx.q);
   }
+}
+
+function valueTypeOf(x, g) {
+  if (x === null || x === undefined) return 'NULL';
+  if (isStoredInt(x) || isNeoInt(x)) return 'INTEGER NOT NULL';
+  if (typeof x === 'number') return Number.isInteger(x) ? 'INTEGER NOT NULL' : 'FLOAT NOT NULL';
+  if (typeof x === 'string') return 'STRING NOT NULL';
+  if (typeof x === 'boolean') return 'BOOLEAN NOT NULL';
+  if (Array.isArray(x)) { const inner = [...new Set(x.map((y) => valueTypeOf(y, g)))]; return `LIST<${inner.length === 1 ? inner[0] : 'ANY'}> NOT NULL`; }
+  if (g.isNode(x)) return 'NODE NOT NULL';
+  if (g.isRel(x)) return 'RELATIONSHIP NOT NULL';
+  return 'MAP NOT NULL';
 }
 
 const hasAgg = (e) => !!e && typeof e === 'object' && (e.k === 'agg' || Object.values(e).some((x) => (Array.isArray(x) ? x.some(hasAgg) : x && typeof x === 'object' && hasAgg(x))));
