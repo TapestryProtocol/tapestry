@@ -72,7 +72,7 @@ A value after `--<input>` is sent as typed, whatever it starts with. There is no
 
 - **The path** is resolved against the working folder. The CLI expands nothing in it; the shell has already expanded `~` at the start of the word.
 - **Whatever opens is read,** to its end: a regular file, a FIFO, `/dev/fd/N` from a process substitution. A folder is an error. A file named `-` is given as `./-`.
-- **The CLI's own files are never sent.** In the external CLI, a path that resolves with `fs.realpathSync` to the home (`TAPESTRY_HOME`) or anything in it, or to the key file the run uses, is a usage error. A file form sends a file's text to an instance, and the key must never be that text, by mistake or by a script's bad variable.
+- **The CLI's own files are never sent.** In the external CLI, a path that resolves with `fs.realpathSync` to the home (`TAPESTRY_HOME`) or anything in it, or to the key file the run uses, is a usage error. A file form sends a file's text to an instance, and the key must never be that text, by mistake or by a script's bad variable. Amendments 2, 6 and 7 widen the check: a hard link, standard input that is one of those files, every key file the CLI is given, and a file reached through a linked folder in the home.
 - **No second reading.** The text of a file or of standard input is a value and nothing else. A text that starts with `--` is sent as it is, so a value the flag rules would read as the next flag can now be given from a file.
 
 ### Decision 4. The text
@@ -226,3 +226,22 @@ Decision 11's signature has no way to name the operation, which Decision 9's not
 - Decision 15 has the skill name `graph batch` under "Find and call an operation". `test/operations/help-matches-answers.test.js` HM23 held that outside story 92's two sections the skill names only `import nostr`, `export nostr` and `graph declare-shared`. HM23 now admits `graph batch` beside them, and SK5 holds the name and its input `steps` to the catalog.
 - The new suite also has FV21, for the plan's edge cases.
 
+## Amendment 6 (2026-12-10, at review round 1): every key file, and standard input that is a file
+
+- **Every key file the CLI is given is guarded,** whether this run signs with it or not: `--key-file`'s, `TAPESTRY_KEY_FILE`'s, `config.json`'s `keyFile`, each profile's `keyFile`, and `<home>/key`. `keyFilesOf` in `clients/cli/src/identity.js` lists them, reading `config.json` once more, and `guarded` is now `{ home, keyFiles }`. `TAPESTRY_SECRET_KEY` and a signer name no file. Amendment 1's `keyFile` on the identity is gone, since the list holds it. A run that signed with `TAPESTRY_SECRET_KEY` sent `config.json`'s key file, or another profile's, when that file lay outside the home.
+- **Standard input that is a regular file is checked as a path is,** by device and inode, before a byte of it is read. `tapestry graph batch --steps-file - < "$FILE"` is the same mistake as `--steps-file "$FILE"`, and it sent the key file. A pipe or a socket has nothing to compare and is read as before. The message is Decision 12's, with `standard input` as the path: `--<input>-file -: standard input is in this CLI's home or is its key file, and the CLI sends neither.`
+
+## Amendment 7 (2026-12-10, at review round 1): the path as typed, and linked folders in the home
+
+A home whose `keys` folder is a link to a folder elsewhere held a profile's key that both checks missed: its real path lay outside the home, and the walk of the home's files didn't follow the link. Two checks are added:
+
+- The path as typed, made absolute with `path.resolve` and no link followed, is refused when it is the home or under it, the home taken as given and as it resolves. So `<home>/keys/<name>` is refused even when the linked folder can't be listed.
+- The walk of the home's files follows a linked folder, and walks each folder once by its real path, so a link that loops ends. So the same file named by its path outside the home is found by its device and inode.
+
+## Amendment 8 (2026-12-10, at review round 1): the paths that name standard input
+
+`/dev/stdin`, `/dev/fd/0` and `/proc/self/fd/0`, after `path.resolve`, read standard input as `-` does, so Decisions 6 and 8 hold for them: standard input is read once, never from a terminal, and kept for a file body. Before, they opened as files, so `--text-file - --tags-file /dev/stdin` read it twice, and inside the instance `--note-file /dev/stdin` took the file body's bytes as the note. Decision 12's terminal and file-body messages give the path as typed in place of `-`, which reads the same for `-`. The file-body check now runs before `opts.stdin` is touched, as Decision 11's order already put it.
+
+## Amendment 9 (2026-12-10, at review round 1): a body too large
+
+When the instance, or a proxy in front of it, answers 413, `send` throws a `Failed` (exit 3): `<origin> answered <the call> with HTTP 413: the instance, or a proxy in front of it, refused the request's body (<n> bytes) as too large.` Before, a long `--steps-file` against a proxy with a 1 MB limit was told the answer wasn't JSON and asked whether the address was a Tapestry instance. The 414 and 431 message stays a read's alone: a write answered 414 or 431 keeps the older words.

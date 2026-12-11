@@ -781,7 +781,9 @@ test('FV23 [AC9, review round 1 finding 2]: in a home whose keys folder is a lin
   fs.symlinkSync(vault, path.join(home, 'keys'));
   fs.writeFileSync(path.join(vault, 'other'), 'marker-vault-71c');
   fs.chmodSync(path.join(vault, 'other'), 0o600);
+  // Two links back to the home: a walk that doesn't stop at a folder it has seen branches without end.
   fs.symlinkSync(home, path.join(vault, 'loop'));
+  fs.symlinkSync(home, path.join(vault, 'loop2'));
   const d = work();
   for (const p of [path.join(home, 'keys', 'other'), path.join(vault, 'other'), path.join(home, 'keys', 'loop', 'keys', 'other')]) {
     const x = await ext(['graph', 'echo-write', '--text-file', p], { cwd: d, home });

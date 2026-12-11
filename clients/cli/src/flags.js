@@ -8,8 +8,10 @@
  *
  * resolveValues, called after parseFlags, reads the file form (ADR graph-operations-first-slice/0115):
  * --<input>-file <path> gives the input's value as the text of that file, and --<input>-file - as the text on standard
- * input, for an input the operation declares. A typed value is never read as anything but text. resolveValues is a copy
- * of the internal command's too, and test/external-cli.test.js K13 holds the two to each other.
+ * input (or /dev/stdin, /dev/fd/0 and /proc/self/fd/0, which name it), for an input the operation declares. A typed
+ * value is never read as anything but text, and the CLI's home and every key file it is given are never sent.
+ * resolveValues is a copy of the internal command's too, and test/external-cli.test.js K13 holds the two to each other,
+ * as text and on the same argument lists.
  *
  * parseGlobal takes the CLI's own flags, which come before the command words, so they never meet an operation's inputs.
  */
@@ -41,6 +43,9 @@ function parseFlags(args) {
 const MAX_VALUE_BYTES = 16777216;
 const MAX_VALUE_WORDS = '16,777,216 bytes';
 const READ_CHUNK = 1024 * 1024;
+/** The paths that name standard input: a file form that gives one reads standard input, as - does (ADR 0115 Amendment 8). */
+const STDIN_PATHS = new Set(['/dev/stdin', '/dev/fd/0', '/proc/self/fd/0']);
+const OWN_FILE = "is in this CLI's home or is its key file, and the CLI sends neither.";
 
 /** Why a file couldn't be opened or read, in a few words. */
 function reasonOf(e) {
@@ -59,32 +64,44 @@ function textOf(bytes) {
   return text;
 }
 
-/** Every file under a folder, its links not followed. */
-function filesIn(dir) {
+/**
+ * Every file under a folder. A linked folder is followed too (ADR 0115 Amendment 7), and each folder is walked once,
+ * by its real path, so a link that loops ends.
+ */
+function filesIn(dir, seen = new Set()) {
+  let real;
+  try { real = fs.realpathSync(dir); } catch { return []; }
+  if (seen.has(real)) return [];
+  seen.add(real);
   let entries;
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
   return entries.flatMap((e) => {
     const p = path.join(dir, e.name);
-    return e.isDirectory() ? filesIn(p) : [p];
+    let folder = e.isDirectory();
+    if (e.isSymbolicLink()) { try { folder = fs.statSync(p).isDirectory(); } catch { folder = false; } }
+    return folder ? filesIn(p, seen) : [p];
   });
 }
 
 /**
- * Whether an opened file is the CLI's own: its real path is the home or under it, or is the key file, or it is one of
- * those files by another name (the same device and inode, as a hard link is). `guarded` is { home, keyFile }, either
- * left out; the command inside the instance gives none.
+ * Whether an opened file is the CLI's own. `abs` is the path as typed, made absolute with no link followed, or null for
+ * standard input; `stat` is the opened file's. It is the CLI's own when that path or its real path is the home or under
+ * it, the home taken as given and as it resolves (ADR 0115 Amendment 7); when its real path is a key file; or when it
+ * is one of those files by another name, the same device and inode, as a hard link is (Amendment 2). `guarded` is
+ * { home, keyFiles }, either left out (Amendment 6); the command inside the instance gives none.
  */
 function isGuarded(abs, stat, guarded) {
-  if (!guarded || (!guarded.home && !guarded.keyFile)) return false;
+  const keyFiles = (guarded && guarded.keyFiles) || [];
+  if (!guarded || (!guarded.home && !keyFiles.length)) return false;
   const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
-  const target = real(abs);
-  const home = guarded.home ? (real(guarded.home) || path.resolve(guarded.home)) : null;
-  const key = guarded.keyFile ? real(guarded.keyFile) : null;
-  if (target && home && (target === home || target.startsWith(home + path.sep))) return true;
-  if (target && key && target === key) return true;
+  const within = (p, root) => !!p && (p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep));
+  const homes = guarded.home ? [path.resolve(guarded.home), real(guarded.home)].filter(Boolean) : [];
+  const target = abs ? real(abs) : null;
+  if (homes.some((h) => within(abs, h) || within(target, h))) return true;
+  if (target && keyFiles.some((k) => real(k) === target)) return true;
   if (!stat.isFile()) return false;
   const sameFile = (p) => { try { const s = fs.statSync(p); return s.dev === stat.dev && s.ino === stat.ino; } catch { return false; } };
-  return (guarded.keyFile && sameFile(guarded.keyFile)) || (home ? filesIn(home).some(sameFile) : false);
+  return keyFiles.some(sameFile) || (guarded.home ? filesIn(guarded.home).some(sameFile) : false);
 }
 
 /** A file's bytes, read to its end or one byte past the cap: { bytes } or { problem }. */
@@ -94,7 +111,7 @@ async function readFileValue(abs, guarded) {
   try {
     const stat = await fh.stat();
     if (stat.isDirectory()) return { problem: `can't read ${abs} (it is a folder).` };
-    if (isGuarded(abs, stat, guarded)) return { problem: `${abs} is in this CLI's home or is its key file, and the CLI sends neither.` };
+    if (isGuarded(abs, stat, guarded)) return { problem: `${abs} ${OWN_FILE}` };
     const chunks = [];
     let total = 0;
     for (;;) {
@@ -114,8 +131,17 @@ async function readFileValue(abs, guarded) {
   }
 }
 
-/** Standard input's bytes, read to its end or one byte past the cap: { bytes } or { problem }. */
-async function readStdinValue(stream) {
+/**
+ * Standard input's bytes, read to its end or one byte past the cap: { bytes } or { problem }. When standard input is
+ * a regular file, as a shell's < gives, it is checked as a path is, by device and inode, before a byte is read (ADR
+ * 0115 Amendment 6). A pipe or a socket has nothing to compare.
+ */
+async function readStdinValue(stream, guarded) {
+  if (guarded && typeof stream.fd === 'number') {
+    let stat = null;
+    try { stat = fs.fstatSync(stream.fd); } catch { stat = null; }
+    if (stat && stat.isFile() && isGuarded(null, stat, guarded)) return { problem: `standard input ${OWN_FILE}` };
+  }
   const chunks = [];
   let total = 0;
   try {
@@ -133,20 +159,21 @@ async function readStdinValue(stream) {
 
 /**
  * The file form (ADR graph-operations-first-slice/0115): after parseFlags, each key that ends in -file and whose base
- * is a declared input is read, from the file it names or from standard input for -, and its text put under the base
- * name, where the key stood. Every other key goes as it came; one that ends in -file but whose base isn't declared adds
- * a note. All the checks run before anything is read, then the files in the order typed, then standard input; the
- * first problem ends the call.
+ * is a declared input is read, from the file it names or from standard input for - (or a path that names standard
+ * input, Amendment 8), and its text put under the base name, where the key stood. Every other key goes as it came; one
+ * that ends in -file but whose base isn't declared adds a note. All the checks run before anything is read, and none
+ * touches opts.stdin; then the files are read in the order typed, then standard input. The first problem ends the call.
  *
  * @param {object} inputs  parseFlags' inputs
  * @param {{ declared: string[], stdin?: import('stream').Readable, cwd: string, fileBody?: boolean,
- *           guarded?: { home?: string, keyFile?: string }, words: string, operation: string }} opts
+ *           guarded?: { home?: string, keyFiles?: string[] }, words: string, operation: string }} opts
  * @returns {Promise<{ inputs: object, notes: string[] } | { usage: string }>}
  */
 async function resolveValues(inputs, opts) {
   const { declared, cwd, fileBody, guarded, words, operation } = opts;
   const { suffix, stdin: mark } = FILE_FORM;
   const known = new Set(declared || []);
+  const readsStdin = (v) => v === mark || (typeof v === 'string' && v !== '' && STDIN_PATHS.has(path.resolve(cwd, v)));
   const out = {};
   const notes = [];
   const forms = [];
@@ -168,15 +195,16 @@ async function resolveValues(inputs, opts) {
   for (const f of forms) {
     if (Object.prototype.hasOwnProperty.call(inputs, f.base)) return { usage: `--${f.base} and ${f.flag} are both given. Give the input one way, so its values keep their order.` };
   }
-  const fromStdin = forms.filter((f) => f.values.includes(mark));
-  const twice = fromStdin.find((f) => f.values.filter((v) => v === mark).length > 1);
+  const fromStdin = forms.filter((f) => f.values.some(readsStdin));
+  const twice = fromStdin.find((f) => f.values.filter(readsStdin).length > 1);
   if (twice) return { usage: `${twice.flag} reads standard input (${mark}) twice, and it is read once.` };
   if (fromStdin.length > 1) return { usage: `${fromStdin[0].flag} and ${fromStdin[1].flag} both read standard input (${mark}), which is read once. Give one of them a file.` };
   const reader = fromStdin[0];
+  const typedIn = reader ? reader.values.find(readsStdin) : undefined;
+  if (reader && fileBody) return { usage: `${operation} takes a file as its body, and standard input is kept for it, so ${reader.flag} can't read ${typedIn}. Give it a file: ${reader.flag} <path>.` };
   // opts.stdin is read here and no sooner, so a call that reads no standard input never touches it.
   const stdin = reader ? opts.stdin : undefined;
-  if (reader && fileBody) return { usage: `${operation} takes a file as its body, and standard input is kept for it, so ${reader.flag} can't read ${mark}. Give it a file: ${reader.flag} <path>.` };
-  if (reader && (!stdin || stdin.isTTY)) return { usage: `${reader.flag} ${mark} reads standard input, not from a terminal. Send the text in:\n  ${words} < <file>` };
+  if (reader && (!stdin || stdin.isTTY)) return { usage: `${reader.flag} ${typedIn} reads standard input, not from a terminal. Send the text in:\n  ${words} < <file>` };
 
   const texts = forms.map((f) => f.values.map(() => undefined));
   const take = (fi, vi, got) => {
@@ -191,14 +219,14 @@ async function resolveValues(inputs, opts) {
   for (let fi = 0; fi < forms.length; fi++) {
     for (let vi = 0; vi < forms[fi].values.length; vi++) {
       const typed = forms[fi].values[vi];
-      if (typed === mark) continue;
+      if (readsStdin(typed)) continue;
       const problem = take(fi, vi, await readFileValue(path.resolve(cwd, typed), guarded));
       if (problem) return { usage: problem };
     }
   }
   if (reader) {
     const fi = forms.indexOf(reader);
-    const problem = take(fi, reader.values.indexOf(mark), await readStdinValue(stdin));
+    const problem = take(fi, reader.values.findIndex(readsStdin), await readStdinValue(stdin, guarded));
     if (problem) return { usage: problem };
   }
   forms.forEach((f, fi) => { out[f.base] = f.list ? texts[fi] : texts[fi][0]; });

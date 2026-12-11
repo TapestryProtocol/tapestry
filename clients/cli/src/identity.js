@@ -111,12 +111,10 @@ function readKeyFile(file) {
   return secretFrom(fs.readFileSync(file, 'utf8'), file);
 }
 
-/** An identity from a key; `keyFile` is the file it was read from, if any, which a file form never sends (ADR 0115). */
-function withKey(sk, source, keyFile = null) {
+function withKey(sk, source) {
   const pubkey = getPublicKey(sk);
   return {
     source,
-    keyFile,
     pubkey,
     npub: nip19.npubEncode(pubkey),
     sign: async (t) => finalizeEvent({ kind: t.kind, created_at: t.created_at, tags: t.tags, content: t.content }, sk),
@@ -212,7 +210,7 @@ function profileIdentity({ name, via }, { keyFile, env, home, io }) {
     throw new Usage(`No profile '${name}' in ${file}. Profiles there: ${names.join(', ')}.`);
   }
   const entry = entryOf(name, profiles[name], home, file);
-  if (entry.keyFile) return { ...withKey(readProfileKey(entry.keyFile, name, file), `key file ${entry.keyFile} (profile ${name})`, entry.keyFile), profile: name };
+  if (entry.keyFile) return { ...withKey(readProfileKey(entry.keyFile, name, file), `key file ${entry.keyFile} (profile ${name})`), profile: name };
   return { ...withSigner(entry.signer, entry.pubkey, `signer (profile ${name})`, io), profile: name };
 }
 
@@ -239,16 +237,37 @@ function resolveIdentity({ keyFile, profile, env, home, io }) {
 
 /** With no profile: the first of the six sources, as before profiles. */
 function firstSource({ keyFile, env, home, io }) {
-  if (keyFile) { const f = path.resolve(keyFile); return withKey(readKeyFile(f), `key file ${f}`, f); }
-  if (env.TAPESTRY_KEY_FILE) { const f = path.resolve(env.TAPESTRY_KEY_FILE); return withKey(readKeyFile(f), `key file ${f}`, f); }
+  if (keyFile) { const f = path.resolve(keyFile); return withKey(readKeyFile(f), `key file ${f}`); }
+  if (env.TAPESTRY_KEY_FILE) { const f = path.resolve(env.TAPESTRY_KEY_FILE); return withKey(readKeyFile(f), `key file ${f}`); }
   if (env.TAPESTRY_SECRET_KEY) return withKey(secretFrom(env.TAPESTRY_SECRET_KEY, 'TAPESTRY_SECRET_KEY'), 'TAPESTRY_SECRET_KEY');
   if (env.TAPESTRY_SIGNER) return withSigner(env.TAPESTRY_SIGNER, env.TAPESTRY_PUBKEY, 'signer (TAPESTRY_SIGNER)', io);
   const config = readConfig(home);
-  if (config.keyFile) { const f = path.resolve(home, config.keyFile); return withKey(readKeyFile(f), `key file ${f} (config.json)`, f); }
+  if (config.keyFile) { const f = path.resolve(home, config.keyFile); return withKey(readKeyFile(f), `key file ${f} (config.json)`); }
   if (config.signer) return withSigner(config.signer, config.pubkey, 'signer (config.json)', io);
   const made = path.join(home, 'key');
-  if (fs.existsSync(made)) return withKey(readKeyFile(made), `key file ${made}`, made);
+  if (fs.existsSync(made)) return withKey(readKeyFile(made), `key file ${made}`);
   throw new Setup(noKeyHelp(home));
+}
+
+/**
+ * Every key file this run is given, whether it signs with it or not (ADR graph-operations-first-slice/0115 Amendment
+ * 6): --key-file's, TAPESTRY_KEY_FILE's, config.json's keyFile, each profile's keyFile, and <home>/key. A file form
+ * never sends one. TAPESTRY_SECRET_KEY and a signer name no file. A config.json that can't be read names none here: a
+ * run that needs it has already stopped on it, and it lies in the home, which is guarded whole.
+ */
+function keyFilesOf({ keyFile, env, home }) {
+  const files = [];
+  if (keyFile) files.push(path.resolve(keyFile));
+  if (env.TAPESTRY_KEY_FILE) files.push(path.resolve(env.TAPESTRY_KEY_FILE));
+  let config = {};
+  try { config = readConfig(home); } catch { config = {}; }
+  const isPath = (v) => typeof v === 'string' && v !== '' && !looksSecret(v);
+  if (isPath(config.keyFile)) files.push(path.resolve(home, config.keyFile));
+  if (isObject(config.profiles)) {
+    for (const entry of Object.values(config.profiles)) if (isObject(entry) && isPath(entry.keyFile)) files.push(path.resolve(home, entry.keyFile));
+  }
+  files.push(path.join(home, 'key'));
+  return [...new Set(files)];
 }
 
 /** The first line of `text` that parses as a JSON object, or null. */
@@ -431,5 +450,5 @@ function listProfiles(home) {
 
 module.exports = {
   homeDir, ensureHome, writePrivate, readConfig, writeConfig, resolveIdentity, pickProfile, picksProfile, newKey,
-  newProfileKey, listProfiles, pubkeyFrom,
+  newProfileKey, listProfiles, pubkeyFrom, keyFilesOf,
 };

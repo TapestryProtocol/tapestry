@@ -10,8 +10,8 @@
  *   tapestry <group> <operation> --help             its inputs, result, refusals, who may call it and its route
  *   tapestry <group> <operation> [--name value …]   call it: the instance's JSON answer, alone on stdout
  *   tapestry <group> <operation> --name-file <path>  an input's value from a file, or from standard input with -
- *            (ADR graph-operations-first-slice/0115); a typed value is sent as typed, and the CLI's home and key are
- *            never sent
+ *            (ADR graph-operations-first-slice/0115); a typed value is sent as typed, and the CLI's home and every
+ *            key file it is given are never sent
  *   tapestry whoami | login | logout | use <url> | key new [--file <path> | --profile <name>] | key show | key list
  *            | help | --version
  *
@@ -178,7 +178,7 @@ async function operation(io, env, home, g, group, rest) {
     get stdin() { return io.stdin(); },
     cwd: process.cwd(),
     fileBody: !!(op.body && op.body.file),
-    guarded: { home, keyFile: ctx.identity.keyFile },
+    guarded: { home, keyFiles: identity.keyFilesOf({ keyFile: g.keyFile, env, home }) },
     words: ['tapestry', ...io.argv].join(' '),
     operation: `${group} ${name}`,
   });
