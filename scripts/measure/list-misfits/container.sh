@@ -22,7 +22,9 @@ case "${1:-}" in
       -e NEO4J_server_memory_pagecache_size=384m \
       neo4j:5.26 >/dev/null
     for _ in $(seq 1 90); do
-      if docker exec "$NAME" cypher-shell -a bolt://localhost:7687 'RETURN 1' >/dev/null 2>&1; then
+      # Neo4j logs "Started." once bolt is listening. Waiting on the log needs no shell into the database, so no
+      # credentials are handed to anything, auth being off here.
+      if docker logs "$NAME" 2>&1 | grep -q 'Started\.'; then
         echo "$NAME is up on 127.0.0.1:${PORT}"
         exit 0
       fi
