@@ -173,7 +173,12 @@ function withMany(state, n) {
 // ── the route, on the lifecycle fake ──
 const migrate = (id, migration = NAME) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body: { migration } });
 const status = (id) => ({ id, method: 'GET', url: STATUS, caller: 'owner' });
-const taEnv = () => ({ TA_PUBKEY: TA });
+/** The concepts made by the instance's own assistant: the seed's TA becomes the instance's key (its backup checks it). */
+const asInstance = (inst) => {
+  const st = F.readState(inst.state);
+  st.graph.concepts = JSON.parse(JSON.stringify(st.graph.concepts).split(TA).join(inst.identity.pubkey));
+  F.writeState(inst.state, st);
+};
 const migratedWith = (concepts) => F.nodeGraph({ nodes: [{ labels: ['NostrEvent', 'TapestryNode'], key: '00000000-0000-4000-8000-000000000001', id: 'e-1', uuid: 'e-1', tags: 1 }], relationships: 1, schema: F.migratedSchema(), concepts });
 const conceptLog = (inst) => F.calls(inst.state, 'cypher').filter((e) => e.what === 'concepts' || e.what === 'concepts-meanwhile');
 function migrationOf(data, name) {
@@ -190,7 +195,7 @@ async function routeRun() {
   const { seed } = await seeds();
   return S.setup('route', {
     instance: { graph: migratedWith(seed) },
-    env: taEnv,
+    before: asInstance,
     scenario: () => ({ requests: [status('before'), migrate('run'), migrate('again'), status('after'), migrate('unknown', 'copy-names')] }),
   });
 }
@@ -209,7 +214,7 @@ test('WM2 [AC10]: asked while tapestry-keys isn\'t applied: run-tapestry-keys-fi
   const { seed } = await seeds();
   const { inst, run } = await S.setup('too-soon', {
     instance: { graph: F.nodeGraph({ nodes: [{ labels: ['NostrEvent'], key: null, id: 'e-1', uuid: 'e-1', tags: 1 }], relationships: 1, concepts: seed }) },
-    env: taEnv,
+    before: asInstance,
     scenario: () => ({ requests: [migrate('too-soon')] }),
   });
   const b = refused(run, 'too-soon', 409, 'run-tapestry-keys-first');
@@ -292,9 +297,10 @@ test('WM9 [AC13]: after a run, plan answers applied, no links, no backup; lifecy
   const firstDone = log.map((e, i) => (e.write ? i : -1)).filter((i) => i >= 0).pop();
   void firstDone;
   assert(F.backupIds(inst.backupsDir).length === 1, `one backup, the first run's; got ${F.backupIds(inst.backupsDir).length}`);
-  // WL24's graph: WORDS, migrated, then Shelf taken from under pet's superset, so nested falls outside.
+  // WL24's graph: WORDS, migrated, then Shelf taken from under pet's superset. In WORDS Shelf is also under firmware
+  // set's superset, which word's reaches, so that link is taken out too, and nested falls outside.
   const first = direct(words, ['plan', 'apply']);
-  const shelfOut = cutLinks(copy(first.concepts), wordKeys.wordSupersets.pet, wordKeys.shelf);
+  const shelfOut = cutLinks(cutLinks(copy(first.concepts), wordKeys.wordSupersets.pet, wordKeys.shelf), wordKeys.supersets.set, wordKeys.shelf);
   const again = direct(shelfOut, ['plan', 'apply']);
   const p2 = stepOf(again, 0).plan;
   assert(p2.applied === false && p2.changes.links === 1 && show(p2.details.unreached) === show(['nested']), `one link, nested's; got ${show(p2)}`);
@@ -359,7 +365,7 @@ test('WM14 [AC15]: with no word concept, plan answers applied, details.word null
   assert(p.applied === true && p.details && p.details.word === null && /lifecycle seed-firmware/.test(String(p.note)), `applied, word null, a note; got ${show(p)}`);
   const { inst, run } = await S.setup('no-word', {
     instance: { graph: migratedWith(noWord) },
-    env: taEnv,
+    before: asInstance,
     scenario: () => ({ requests: [migrate('no-word')] }),
   });
   const d = S.okData(run, 'no-word');

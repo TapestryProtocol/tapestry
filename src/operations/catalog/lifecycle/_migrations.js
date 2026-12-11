@@ -455,6 +455,117 @@ function describeList(report) {
   return `Wrote the installed-firmware list (${report.list}) for firmware ${report.version}, through seed-firmware: ${report.note || ''}`.trim();
 }
 
+// ── word-over-concepts (story graph-operations-first-slice #104, ADR graph-operations-first-slice/0104 Decisions 12
+//  and 13) ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+// The firmware's R10 asks that each element of a concept whose intension is a JSON schema be an instance of word, which
+// the link from word's superset to the concept's superset makes it. create-concept writes that link; this mends the
+// concepts made before it, and those the old routes left outside word's superset. Every statement names a class-thread
+// relationship type, read from the installed firmware.
+const WORD_BATCH = 500;
+const WORD_SHOWN = 20;
+const WORD_KINDS = ['firmware', 'no-json-schema', 'no-superset'];
+const concepts = () => require('../graph/_concepts');
+
+/**
+ * What the graph holds: word's superset, and each own concept's supersets, judged. → { word, unreached: [{ superset,
+ * name }] by tapestryKey, leftOut: { firmware, no-json-schema, no-superset } }, or { word: null, why } when the graph
+ * has no word concept, or it has no superset, or the instance has no assistant key. A concept is left out only when
+ * word's superset doesn't reach it; one it reaches needs nothing, whatever it is.
+ */
+async function surveyWord(system) {
+  const K = concepts();
+  const R = K.rel();
+  const ta = K.assistant();
+  if (!ta) return { word: null, why: 'the instance has no assistant key' };
+  const q = (cypher, params) => read(system, cypher, params);
+  const word = await K.wordSuperset(q);
+  if (!word) return { word: null, why: `the graph has no word concept with a superset at ${K.firmwareUuid('word')}` };
+  const reached = new Set((await q(
+    `MATCH (w:Superset {tapestryKey: $word})-[:${R.PROP}*0..]->(n:Superset) RETURN DISTINCT n.tapestryKey AS key`,
+    { word },
+  )).map((r) => r.key));
+  const schemas = new Set((await q(
+    `MATCH (jh {uuid: $js})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(x)-[:${R.TERM}]->(j)-[:${R.SCHEMA}]->(h)
+     WHERE h.pubkey = $ta
+     RETURN DISTINCT h.uuid AS uuid`,
+    { js: K.firmwareUuid('json-schema'), ta },
+  )).map((r) => r.uuid));
+  const rows = await q(
+    `MATCH (h) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
+     OPTIONAL MATCH (h)-[:${R.INIT}]->(s:Superset)
+     RETURN h.uuid AS uuid, h.name AS name, s.tapestryKey AS superset`,
+    { ta },
+  );
+  const leftOut = Object.fromEntries(WORD_KINDS.map((k) => [k, 0]));
+  const unreached = new Map();
+  for (const r of rows) {
+    if (typeof r.superset === 'string' && reached.has(r.superset)) continue;
+    if (K.isFirmware(r.uuid)) leftOut.firmware++;
+    else if (typeof r.superset !== 'string') leftOut['no-superset']++;
+    else if (!schemas.has(r.uuid)) leftOut['no-json-schema']++;
+    else if (!unreached.has(r.superset)) unreached.set(r.superset, { superset: r.superset, name: typeof r.name === 'string' ? r.name : null });
+  }
+  return { word, unreached: [...unreached.values()].sort((a, b) => (a.superset < b.superset ? -1 : a.superset > b.superset ? 1 : 0)), leftOut };
+}
+const namesSorted = (list) => list.map((x) => x.name || x.superset).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const WORD_NOTE = (why) => `The graph has no word concept to put concepts under (${why}), so R10 asks nothing of it. Install the firmware with lifecycle seed-firmware; this migration can run after that.`;
+
+async function planWord(system) {
+  const sv = await surveyWord(system);
+  if (!sv.word) return { applied: true, needsBackup: false, changes: { links: 0 }, details: { word: null, leftOut: null, unreached: [] }, note: WORD_NOTE(sv.why) };
+  const n = sv.unreached.length;
+  return { applied: n === 0, needsBackup: n > 0, changes: { links: n }, details: { word: sv.word, leftOut: sv.leftOut, unreached: namesSorted(sv.unreached).slice(0, WORD_SHOWN) } };
+}
+
+/**
+ * The unreached supersets in tapestryKey order, WORD_BATCH to a statement. Each statement locks its supersets as
+ * _sets.js's lockNodes does, all of them before it reads (the collect), reads again which of them word's superset
+ * reaches, and merges the link for the rest; a superset deleted since the survey matches nothing.
+ */
+async function applyWord(plan, system, progress) {
+  const sv = await surveyWord(system);
+  const report = { linked: 0, alreadyReached: 0, leftOut: sv.leftOut || null, first: [] };
+  if (!sv.word) return report;
+  const { PROP } = concepts().rel();
+  const names = new Map(sv.unreached.map((x) => [x.superset, x.name]));
+  const keys = sv.unreached.map((x) => x.superset);
+  const linked = [];
+  for (let i = 0; i < keys.length; i += WORD_BATCH) {
+    const batch = keys.slice(i, i + WORD_BATCH);
+    progress({ stage: 'link', done: i, of: keys.length });
+    const rows = await write(system, `UNWIND $keys AS k
+      MATCH (s:Superset {tapestryKey: k}) WHERE NOT s:GraphChange
+      SET s.tapestryLock = true
+      REMOVE s.tapestryLock
+      WITH collect(s) AS locked
+      MATCH (w:Superset {tapestryKey: $word})
+      UNWIND locked AS s
+      WITH w, s, EXISTS { MATCH (w)-[:${PROP}*0..]->(s) } AS reached
+      FOREACH (x IN CASE WHEN reached THEN [] ELSE [1] END | MERGE (w)-[:${PROP}]->(s))
+      RETURN s.tapestryKey AS key, reached`, { keys: batch, word: sv.word });
+    for (const r of rows || []) {
+      if (r.reached) report.alreadyReached++;
+      else linked.push(r.key);
+    }
+  }
+  report.linked = linked.length;
+  report.first = namesSorted(linked.map((k) => ({ superset: k, name: names.get(k) }))).slice(0, WORD_SHOWN);
+  return report;
+}
+
+function describeWord(report) {
+  const n = report.linked;
+  const words = [`Put ${n} concept${n === 1 ? "'s superset" : "s' supersets"} under word's superset, so the elements of each are instances of word, as the firmware's rule R10 asks${report.first.length ? `: ${report.first.join(', ')}${n > report.first.length ? ', and more' : ''}` : ''}.`];
+  if (report.alreadyReached) words.push(`${report.alreadyReached} more ${report.alreadyReached === 1 ? 'was' : 'were'} under it already by the time the run reached ${report.alreadyReached === 1 ? 'it' : 'them'}.`);
+  const left = report.leftOut ? WORD_KINDS.filter((k) => report.leftOut[k]) : [];
+  if (left.length) {
+    const said = { firmware: "firmware's own", 'no-json-schema': 'with no JSON schema for an intension', 'no-superset': 'with no superset' };
+    words.push(`Left out, outside word's superset: ${left.map((k) => `${report.leftOut[k]} ${said[k]}`).join('; ')}.`);
+  }
+  return words.join(' ');
+}
+
 // ── The list ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const MIGRATIONS = [
@@ -483,6 +594,14 @@ const MIGRATIONS = [
     // Before its backup, an attempt deletes the failed attempts' backups but the first from before a write (failedAttemptBackups).
     oneFailedBackup: true,
     describe: describeList,
+  },
+  {
+    name: 'word-over-concepts',
+    summary: "Put the superset of each of this instance's own concepts whose intension is a JSON schema under word's superset, where word's doesn't reach it already, as the firmware's rule R10 asks",
+    requires: ['tapestry-keys'],
+    plan: planWord,
+    apply: applyWord,
+    describe: describeWord,
   },
 ];
 

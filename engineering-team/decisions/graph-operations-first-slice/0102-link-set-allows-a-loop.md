@@ -271,3 +271,7 @@ Three points are new and are the owner's to rule on. Under his standing instruct
 - **`docs/GRAPH_OPERATIONS_CATALOG.md`:** rows `link-set` and `unlink-set`.
 - **`clients/cli/skill/SKILL.md`:** the paragraph that begins "To put one concept under a broader one".
 - **The fake graph.** Whether `graphFake.js` runs `S.lockNodes` after a DELETE in one transaction, and whether `failures.meanwhile` can be given a graph that already holds this transaction's delete, was not checked. The test designer adds what is missing and says so in the plan.
+
+## Amendment 1 (2026-12-11, story graph-operations-first-slice #104): word's superset
+
+The consequence on word's superset holds, by ADR graph-operations-first-slice/0104 Decision 8. With create-concept's link, every concept made since is under word's superset, so word's superset under a concept's superset is a loop through word's, and link-set refuses it `firmware-prunes` through `S.firmwareLoops`, which is unchanged. The Out of scope line on `firmware-prunes` for a link from word's superset is closed by ADR graph-operations-first-slice/0104 Decision 7. The text above stays as it was written.

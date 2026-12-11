@@ -164,6 +164,8 @@ The build measures the rest on Neo4j 5.26 and records it here:
 - `graph link-set` between two owed concepts with 1,000 concepts in the graph: its reads, against the same call on the base;
 - `graph list-misfits` over the whole graph and `rules check-brain`, before and after the migration, on the same large graph.
 
+None of these five was taken by the build. It ran no Neo4j container, since the harness answered every question the tests ask; the figures stay open for the owner's review, with Question 1. What the harness gives instead: `graph link-set` of one plain set under another inside an owed concept reads as often with 300 more concepts under word's superset as without (word-link.test.js, WL13), and the migration over 1,205 unreached supersets runs three statements of 500, 500 and 205 (word-over-concepts.test.js, WM11).
+
 ## Out of scope
 
 - Any change under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, to `docs/GRAPH_RULES.md` or to `src/operations/catalog/lifecycle/_seed.js`.

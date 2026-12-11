@@ -49,6 +49,12 @@ const CORE = Object.freeze({
   conceptGraph: { suffix: 'concept-graph', o: 'concept-graph', label: null },
   coreNodesGraph: { suffix: 'core-nodes-graph', o: 'core-nodes-graph', label: null },
 });
+/**
+ * The firmware concepts whose superset a new concept's superset goes under, by an IS_A_SUPERSET_OF link (story
+ * graph-operations-first-slice #104, ADR graph-operations-first-slice/0104 Decision 1): word's, which the firmware's R10
+ * asks of every concept whose intension is a JSON schema.
+ */
+const UNDER = Object.freeze(['word']);
 /** The firmware concepts a new concept's nodes name: each z tag's, and concept-header for the header. All must be installed. */
 const FIRMWARE_SLUGS = Object.freeze(['concept-header', 'superset', 'set', 'word', 'json-schema', 'primary-property', 'property', 'properties-set', 'property-tree-graph', 'graph', 'concept-graph', 'core-nodes-graph']);
 /**
@@ -470,8 +476,10 @@ function conceptNodes({ names, d, ta, description = null, coreD = d, zOf = null,
     { from: 'conceptGraph', type: R.GRAPH, to: 'conceptHeader' },
     { from: 'propertyTreeGraph', type: R.TREE, to: 'conceptHeader' },
   ];
-  // D9: each node an element of the concepts a reinstall leaves it in (Amendment 2).
-  return { nodes, wiring, memberships: MEMBERSHIPS, membershipType: R.TERM };
+  // D9: each node an element of the concepts a reinstall leaves it in (Amendment 2). `under` names the firmware
+  // concepts whose superset holds the new superset (story graph-operations-first-slice #104, ADR 0104 Decision 1):
+  // word's, so the firmware's R10 holds for each element of the new concept.
+  return { nodes, wiring, memberships: MEMBERSHIPS, membershipType: R.TERM, under: UNDER };
 }
 
 // ── reading concepts ──
@@ -812,6 +820,39 @@ async function headersAt(read, addresses) {
   return { present, withLetters: present.filter((a) => found.get(a)) };
 }
 
+// ── word's link (story graph-operations-first-slice #104, ADR graph-operations-first-slice/0104 Decision 2) ──
+/** The tapestryKey of word's superset, the superset of the concept at word's address; null with none, or no assistant. */
+async function wordSuperset(read) {
+  const uuid = firmwareUuid('word');
+  if (!uuid) return null;
+  const rows = await read(
+    `MATCH (h:${FIRMWARE_HEADER_LABELS})-[:${rel().INIT}]->(s:Superset) WHERE h.uuid = $uuid RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1`,
+    { uuid },
+  );
+  return rows.length && typeof rows[0].superset === 'string' ? rows[0].superset : null;
+}
+/**
+ * Which of `supersets`, tapestryKeys, are the superset of a concept owed word's link: its header the instance's own
+ * (by the assistant), its address not a firmware concept's, and its JSON schema node, the start of an
+ * IS_THE_JSON_SCHEMA_FOR link to the header, an element of the JSON schema concept or of a set below its superset.
+ * → Set of those keys; empty with no assistant or no JSON schema concept.
+ */
+async function owedWordLink(read, supersets) {
+  const ta = assistant();
+  const js = firmwareUuid('json-schema');
+  const keys = [...new Set((supersets || []).filter((k) => typeof k === 'string' && k))];
+  if (!ta || !js || !keys.length) return new Set();
+  const R = rel();
+  const rows = await read(
+    `MATCH (h)-[:${R.INIT}]->(s:Superset)
+     WHERE s.tapestryKey IN $keys AND (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta
+     MATCH (jh {uuid: $js})-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(x)-[:${R.TERM}]->(j)-[:${R.SCHEMA}]->(h)
+     RETURN DISTINCT s.tapestryKey AS superset, h.uuid AS uuid`,
+    { keys, ta, js },
+  );
+  return new Set(rows.filter((r) => typeof r.superset === 'string' && !isFirmware(r.uuid)).map((r) => r.superset));
+}
+
 /** C3: the superset of each firmware concept named, by slug; refuses not-installed, naming the first missing. */
 async function supersetsOf(read, slugs) {
   const uuids = Object.fromEntries(slugs.map((s) => [s, firmwareUuid(s)]));
@@ -997,7 +1038,7 @@ module.exports = {
   BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
-  rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
+  rel, assistant, firmwareUuid, isFirmware, wordSuperset, owedWordLink, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,
   conceptNodes, readJson, derivedOf, headerOf, ownConcepts, standingAt, keyHolder, headersByKey, rolesOf, answerOf, describeConcept, conceptFacts, nearMatches,
   supersetsOf, addressesOf, freeD, lock, renameRows, diffPaths,
   FIRMWARE_HEADER_LABELS, headersAt,

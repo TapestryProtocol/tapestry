@@ -59,6 +59,24 @@ As an agent or a person building a concept graph through the operations, I want 
 - The rulebook, `rules list-rules`, and the five rule files the fifteen dropped.
 - The derive step's cached JSON.
 
+## Notes
+
+**Question 1 of ADR 0104 is answered against the story: on an instance the old install set up, the elements of a new concept read as misfits of word.** Measured in the harness only (ADR 0104, Measured): on an instance `lifecycle seed-firmware` set up, word's schema holds no allowed list and the elements fit; on one the old install set up, and on one where `lifecycle seed-firmware` ran over the old install, word's `wordTypes` holds an allowed list of concept keys that a new concept's key isn't in, so `graph list-misfits`, `graph describe-node` and `graph create-element`'s `concepts` name each element as a misfit of word. The status stays Draft, and the merge waits for the owner's ruling.
+
+Where the build parted from the test plan, and why. Each is the smallest change that kept the planned check.
+
+- **WORDS** also puts the seed's firmware concepts under word's superset, as firmware 1.0.0 does, with the JSON schema concept standing for validation-tool, so that `dog` is the one firmware concept word's superset doesn't reach. Firmware `set`'s superset is then under word's, and `Shelf`, which is under it too, stays reached after WL24: WM9 also takes that link out to leave `nested` outside.
+- **MAIN** makes Desk lamps by hand: `graph create-set` refuses `no-schema` on SEED, whose firmware `set` has no JSON schema node.
+- **WL8** runs on `graphFake.js`, since `cypherGraphFake.js` has no `failures.meanwhile`.
+- **WL28** compares unlink-set's reads and locks after its delete with word's links in place and with them taken out, for 1, 5 and 15 levels; `sets-reached.test.js`'s figures come from another seed.
+- **WL29.** SEED's word has no JSON schema node, so `graph create-element` answers its verdict on word as null with a problem. The test asks only that word is listed and not as a misfit; Question 1's figures are in ADR 0104. This line of the test changed after the failing-tests commit.
+- **unlink-set** reads word's superset and whether `set` is owed the link only when `set` is a superset, so a plain set's reads and locks are as before.
+- **`S.firmwarePrunes`** tells word's superset by the descriptors it already reads, with no read more.
+- **The migration's plan** answers `details: { word, leftOut, unreached }` and, with no word concept, a `note`. `leftOut` counts only concepts word's superset doesn't reach, by kind: `firmware`, `no-json-schema`, `no-superset`. `apply` reads the graph again rather than carrying every key in the plan, which `lifecycle status` also reads.
+- **A batch is one statement:** it sets and clears the lock on each superset in tapestryKey order, collects them, so every lock is taken before the read, reads again with `EXISTS` which word's superset reaches, and merges the link for the rest in a `FOREACH`. Whether Neo4j 5.26 holds the locks through that read as `cypherEngine.js` does is not measured: no container was run.
+- **Existing suites.** `describe-concept.test.js` DC7, DC11, DC13 and DC21 now count word's superset among what bot's superset is under and among the concepts that reach its sets, since create-concept puts it there. `status.test.js` P2 lists three migrations. `help-matches-answers.test.js` gains rows for `word-link`, `wordLink`, `restored` and `tapestry lifecycle status` in the skill's second section, which names no `tapestry lifecycle migrate` command, as HM19 asks; link-set's new sentences join its third paragraph, as HM21 holds it to three. `loops-sweep.test.js` SW24 lists `_migrations.js` among the files that walk a class thread. The create-concept, delete-concept, link-set, unlink-set and migrate suites pass unchanged.
+- **The lifecycle fake** runs each query that names `IS_THE_CONCEPT_FOR` or `IS_A_SUPERSET_OF` through `cypherEngine.js` over the graph's `concepts`, and answers no rows when there are none, so the existing lifecycle suites see the migration as applied. The route tests give the seed the instance's assistant key, since the backup checks it; WM15, with no assistant key, calls the entry alone.
+
 ## Linked artifacts
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0104-a-concepts-superset-goes-under-words.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/104-a-concepts-superset-goes-under-words.test-plan.md`

@@ -648,6 +648,11 @@ const CITED_SECOND = Object.freeze([
   { span: 'firmware', kind: 'result', ops: [LM], path: 'firmware' },
   { span: 'fits', kind: 'result', ops: [['graph', 'create-element'], ['graph', 'describe-node']], path: 'concepts[].fits' },
   { span: 'no-json', kind: 'enum', ops: [LM], path: 'elements[].outcome' },
+  // Story graph-operations-first-slice #104: word's link stays, unlink-set refuses it and gives it back.
+  { span: 'word-link', kind: 'refusal', ops: [['graph', 'unlink-set']] },
+  { span: 'wordLink', kind: 'result', ops: [['graph', 'unlink-set']], path: 'wordLink' },
+  { span: 'restored', kind: 'enum', ops: [['graph', 'unlink-set']], path: 'wordLink' },
+  { span: 'tapestry lifecycle status', kind: 'cli' },
   ...['pet', 'pet dog', 'pet cat'].map((s) => ({ span: s, kind: 'example' })),
 ]);
 const SECTIONS = Object.freeze([[FIRST, CITED_FIRST], [SECOND, CITED_SECOND]]);

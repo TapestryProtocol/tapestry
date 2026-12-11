@@ -196,3 +196,7 @@ The text above stays as it was written.
 ## Amendment 2 (2026-12-11, story graph-operations-first-slice #106): the list holds five
 
 Decision 12 said story 106 would add `property-has-one-parent` to `RETIRED` and change nothing else to retire it. Under the owner's ruling of 2026-12-10, ADR graph-operations-first-slice/0106 adds four names, so the list holds the five rules the firmware's rules dropped, in the rulebook's order. It also takes rule 11's fix out of `rules repair` (ADR 0106 Decision 7), and gives `rules list-rules` a `retired` field, with `repaired` false for a retired rule (ADR 0106 Decision 8). `rulesAsked`, `coverageOf` and `rulesNamed` read the list as this ADR left them. The text above stays as it was decided.
+
+## Amendment 3 (2026-12-11, story graph-operations-first-slice #104): R10
+
+The Out of scope line on R10 is closed by ADR graph-operations-first-slice/0104 Decisions 9 to 11. unlink-set refuses `word-link` to take a concept's superset out from under word's, and gives the link back when a removal leaves an owed superset outside word's. R6's judging here is unchanged and comes first. The text above stays as it was written.

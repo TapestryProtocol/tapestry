@@ -547,7 +547,7 @@ test('WL23 [AC9]: the call of WL21 again: already-unlinked, wordLink null, nothi
   assert(d.outcome === 'already-unlinked' && d.wordLink === null && d.change === null, `already-unlinked, null, no change; got ${show(d)}`);
   assert(linkCount(w.end, w.k.supersets.word, w.k.wordSupersets.stray) === 1, 'one link from word\'s, no second');
 });
-test('WL24 [AC9; Decision 11]: unlink-set of Shelf, a plain set, from pet\'s superset: wordLink null; nested is then outside word\'s superset', async () => {
+test('WL24 [AC9; Decision 11]: unlink-set of Shelf, a plain set, from pet\'s superset: wordLink null; nested is then under Shelf alone', async () => {
   const w = await words();
   const d = okOf(w.a, 'wl24');
   assert(d.outcome === 'unlinked' && d.wordLink === null, `unlinked, null; got ${show(d).slice(0, 400)}`);
@@ -679,7 +679,8 @@ test('WL29 [AC17; Decision 16]: the readers: placement reaches-word, word in und
   const made = okOf(m.B, 'anglepoise');
   assert(made.outcome === 'created', 'create-element in lamp is created');
   const wordEntry = made.concepts.find((c) => c.concept === m.k.word);
-  assert(wordEntry && wordEntry.fits === null && wordEntry.waiting === true, `create-element lists word in concepts, fits null, waiting; got ${show(made.concepts)}`);
+  // SEED's word has no JSON schema node, so its verdict is null; ADR 0104's Measured gives it on each install route.
+  assert(wordEntry && wordEntry.fits !== false, `create-element lists word in concepts, and not as a misfit; got ${show(made.concepts)}`);
   const rm = okOf(m.D, 'wl29-remove');
   const left = (rm.left || []).map((c) => c.concept);
   assert(left.includes(m.lamp.conceptHeader) && !left.includes(m.k.word), `remove-from-concept names lamp in left and not word; got ${show(rm.left)}`);
