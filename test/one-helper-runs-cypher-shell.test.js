@@ -8,7 +8,7 @@
  * Stack-free: no Neo4j, no strfry, no network. child_process is replaced by test/helpers/cypherShellStandIn.js, which
  * records every call and answers it from rules, building a failure the way Node builds it, so the suite sees what the
  * code would get from a real child process. The
- * eight scripts run in a child with the stand-in as a preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
+ * six scripts left on the helper run in a child with the stand-in as a preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
  * console method and any direct write is caught.
  *
  * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so the one in
@@ -23,7 +23,8 @@
  * No route handler runs cypher-shell now: event sync's two sites moved to the Bolt driver in story 22, the count routes'
  * in story 23, and the instance status reads' eight in story 24, with their recorded answers
  * (test/fixtures/instance-status-reads-on-the-driver/answers-before.json). So AC-4 and AC-6, which were about route
- * answers, hold no test here any more.
+ * answers, hold no test here any more. The customer GrapeRank scripts' four sites moved in story 25, with their texts
+ * (test/fixtures/customer-graperank-on-the-driver/before.json).
  */
 
 const fs = require('fs');
@@ -48,8 +49,6 @@ const NOW = 1765360800000;
 
 const PK_A = 'a1'.repeat(32);
 const PK_B = 'b2'.repeat(32);
-const OWNER_PK = 'c3'.repeat(32);
-const CUSTOMER_PK = 'd4'.repeat(32);
 
 const NL = '\n';
 const tests = [];
@@ -156,7 +155,7 @@ const has = (re) => (t) => re.test(body(t));
 const SITES = [
   // Route handlers: none. Event sync's two sites moved to the Bolt driver (story 22), the count routes' eight (story 23)
   // and the instance status reads' eight (story 24).
-  // Scripts: 18 sites in 8 files.
+  // Scripts: 14 sites in 6 files. The customer GrapeRank scripts' four moved to the Bolt driver (story 25).
   { id: 'createReconciliationQueue count', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*query: countQuery)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
   { id: 'createReconciliationQueue page', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*label: 'reconcile page of users')(?=[^}]*query[,\s}])(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
   { id: 'createReconciliationQueue file', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*file: queryFile)(?=[^}]*outFile: neo4jIdsFile)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
@@ -167,10 +166,6 @@ const SITES = [
   { id: 'processReconciliationQueue event id update', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/SET u\.kind3EventId/), and: (t) => body(t).includes(PK_B), shellQuoting: true, failMatch: `${PK_B}[\\s\\S]*SET u\\.kind3EventId` },
   { id: 'logNeo4jMetrics executeCypher', file: 'src/neo4jDbHealth/logNeo4jMetrics.js', runs: ['metrics'], pick: all, failMatch: '' },
   { id: 'neo4jMaintenance executeCypher', file: 'src/neo4jDbHealth/neo4jMaintenance.js', runs: ['maintenance'], pick: all, failMatch: '' },
-  { id: 'initializeScorecards own scores', file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/NostrUserWotMetricsCard/), failMatch: 'NostrUserWotMetricsCard' },
-  { id: 'initializeScorecards owner reachable', file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/shortestPath/), failMatch: 'shortestPath' },
-  { id: "initializeScorecards owner's scores", file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/RETURN u\.pubkey AS pubkey/), failMatch: 'RETURN u\\.pubkey AS pubkey' },
-  { id: 'updateNeo4jWithApoc file', file: 'src/algos/customers/personalizedGrapeRank/updateNeo4jWithApoc.js', runs: ['apoc'], pick: all, failMatch: '' },
   { id: 'deleteAllRelationships count', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
   { id: 'deleteAllRelationships batch', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/DELETE r RETURN/), failMatch: 'as deleted' },
   { id: 'deleteFollows count', file: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', runs: ['deleteFollows'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
@@ -180,11 +175,6 @@ const sitePicks = (site) => (t) => site.pick(t) && (!site.and || site.and(t));
 
 /* ─────────────── scripts, in a child ─────────────── */
 
-const SOURCE_CONF = (key, value) => ({ cypher: false, match: `echo \\$${key}\\b`, stdout: `${value}${NL}` });
-const CONF_RULES = [
-  SOURCE_CONF('NEO4J_URI', ADDRESS), SOURCE_CONF('NEO4J_USER', USER), SOURCE_CONF('NEO4J_PASSWORD', ENV_PASSWORD),
-  SOURCE_CONF('BRAINSTORM_OWNER_PUBKEY', OWNER_PK),
-];
 const SCRIPTS = {
   reconcile: {
     rel: 'src/pipeline/reconcile/processReconciliationQueue.js', args: [],
@@ -204,31 +194,6 @@ const SCRIPTS = {
   },
   metrics: { rel: 'src/neo4jDbHealth/logNeo4jMetrics.js', args: [], rules: [{ cypher: true, match: '', stdout: `heapUsed | heapMax${NL}1 | 2${NL}` }] },
   maintenance: { rel: 'src/neo4jDbHealth/neo4jMaintenance.js', args: ['all'], rules: [{ cypher: true, match: '', stdout: `name | type${NL}"i" | "RANGE"${NL}` }] },
-  scorecards: {
-    rel: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', args: [CUSTOMER_PK, '7', 'csi-customer', 'warmStart'],
-    prepare(root) {
-      const t = path.join(root, 'var/lib/brainstorm/algos/personalizedGrapeRank/tmp');
-      fs.mkdirSync(path.join(t, 'csi-customer'), { recursive: true });
-      fs.writeFileSync(path.join(t, 'ratees.csv'), `ratee_pubkey${NL}"${'e5'.repeat(32)}"${NL}`);
-    },
-    rules: [
-      ...CONF_RULES,
-      { cypher: true, match: 'NostrUserWotMetricsCard', stdout: `pubkey, influence, average, confidence, input${NL}` },
-      { cypher: true, match: 'shortestPath', stdout: `hops${NL}2${NL}` },
-      { cypher: true, match: 'RETURN u\\.pubkey AS pubkey', stdout: `pubkey, influence, average, confidence, input${NL}"${'e5'.repeat(32)}", 0.5, 0.4, 0.3, 2${NL}` },
-    ],
-  },
-  apoc: {
-    rel: 'src/algos/customers/personalizedGrapeRank/updateNeo4jWithApoc.js', args: [CUSTOMER_PK, '7', 'csi-customer'],
-    prepare(root) {
-      fs.mkdirSync(path.join(root, 'var/log/brainstorm/customers/csi-customer'), { recursive: true });
-      fs.mkdirSync(path.join(root, 'var/lib/neo4j/import'), { recursive: true });
-      const t = path.join(root, 'var/lib/brainstorm/algos/personalizedGrapeRank/tmp/csi-customer');
-      fs.mkdirSync(t, { recursive: true });
-      fs.writeFileSync(path.join(t, 'scorecards.json'), JSON.stringify({ [CUSTOMER_PK]: [1, 1, 1, 9999] }));
-    },
-    rules: [...CONF_RULES, { cypher: true, match: '', stdout: `batches | total${NL}1 | 1${NL}` }],
-  },
   deleteAll: {
     rel: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', args: [],
     // A batch deletes nothing, so the loop stops after one batch even when the count fails (it loops until then).
@@ -501,15 +466,11 @@ for (const site of SITES) {
 
 /* ─────────────── each site's timeout, buffer limit and environment ─────────────── */
 
-const MB = 1024 * 1024;
 // The timeout and maxBuffer each site gave exec or execSync before the change (none where a site gave none). Read from
-// the code before the change; the helper passes them to execFile as given.
-const SITE_LIMITS = {
-  'initializeScorecards owner reachable': { timeout: 30000, maxBuffer: 1 * MB },
-  'initializeScorecards own scores': { timeout: 300000, maxBuffer: 500 * MB },
-  "initializeScorecards owner's scores": { timeout: 300000, maxBuffer: 500 * MB },
-  'updateNeo4jWithApoc file': { maxBuffer: 10 * MB },
-};
+// the code before the change; the helper passes them to execFile as given. The four sites that had any, the customer
+// GrapeRank scripts', moved to the Bolt driver in story 25, where their timeouts are transaction configs
+// (test/customer-graperank-on-the-driver.test.js); every site left gave none.
+const SITE_LIMITS = {};
 
 test("each site keeps the timeout and buffer limit it had before the change", async () => {
   const bySite = await callsBySite();

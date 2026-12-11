@@ -335,6 +335,9 @@ const suites = [
   // security-auth-exposure #24: the instance status reads run on the Bolt driver (ADR 0010 and its amendment). Stack-free:
   // the driver helper, child_process and the control panels' DOM are stand-ins; the engine form runs the counts.
   { file: 'instance-status-reads-on-the-driver.test.js' },
+  // security-auth-exposure #25: the customer GrapeRank scripts run on the Bolt driver (ADR 0010 and its amendment).
+  // Stack-free: each script runs in a child with child_process and the driver helper as preloaded stand-ins.
+  { file: 'customer-graperank-on-the-driver.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },
