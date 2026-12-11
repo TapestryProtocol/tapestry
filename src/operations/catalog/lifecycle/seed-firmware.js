@@ -73,7 +73,9 @@ module.exports = {
   group: 'lifecycle',
   name: 'seed-firmware',
   kind: 'write',
-  access: 'owner-and-admins',
+  // The owner and a local caller only: what it writes passes no check of the owner's protected concepts, so an admin
+  // may not run it (story graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decision 1).
+  access: 'owner-only',
   summary: 'Install or update the built-in concepts as the instance\'s own nodes, unsigned, keeping local edits',
   description: [
     'Installs the firmware the instance carries as nodes of its own, at the addresses today\'s install gives them, under the instance\'s assistant, with no letter: nothing is signed or sent to any relay, and no guard runs. Today\'s install, POST /api/firmware/install, stays the install, and signs as it writes.',

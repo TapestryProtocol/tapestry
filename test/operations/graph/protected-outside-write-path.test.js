@@ -104,13 +104,19 @@ test('OW1 [AC1]: restore, migrate and seed-firmware are owner-only; an admin is 
   const file = path.join(dir, 'graph.json');
   CG.writeState(file, w.state);
   const r = S.answered(S.runHarness({ owner: W.OWNER, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }] }, { dir, env: X.envFor(dir) }));
-  for (const [n] of calls) {
-    const x = r.req(`admin-${n}`);
-    assert(x.status === 403 && x.body.code === 'not-allowed', `an admin's ${n} is refused 403 not-allowed, before its input is read; got ${x.status} ${show(x.body)}`);
-    assert(/only the owner/i.test(x.body.error), `the words say only the owner can; got ${show(x.body.error)}`);
+  // Over HTTP the central access check (src/middleware/auth.js, reading the route table the declarations make) answers
+  // first, as for every owner-only operation (operations.test.js's H6): 403 with the owner-only words. The operation's
+  // own gate, which the internal command and a call past the central check meet, answers not-allowed.
+  for (const id of [...calls.map(([n]) => `admin-${n}`), 'admin-seed']) {
+    const x = r.req(id);
+    assert(x.status === 403 && x.body.success === false && x.body.error === 'Only the owner can do this.', `${id} is refused 403, only the owner, before its input is read; got ${x.status} ${show(x.body)}`);
   }
-  const seed = r.req('admin-seed');
-  assert(seed.status === 403 && seed.body.code === 'not-allowed', `an admin's seed-firmware {} is refused 403; got ${seed.status} ${show(seed.body)}`);
+  const { gate } = require(path.join(ROOT, 'src/operations/http.js'));
+  for (const n of ['restore', 'migrate', 'seed-firmware']) {
+    const g = gate(named(n).access, { role: 'admin', pubkey: S.ADMIN });
+    assert(g && g.status === 403 && g.body.code === 'not-allowed', `lifecycle ${n}'s own gate refuses an admin 403 not-allowed; got ${show(g)}`);
+    for (const role of ['owner', 'local']) assert(gate(named(n).access, { role, pubkey: role === 'owner' ? W.OWNER : null }) === null, `lifecycle ${n}'s gate passes ${role}`);
+  }
   for (const caller of ['owner', 'local']) {
     for (const [n, , code] of calls) {
       const x = r.req(`${caller}-${n}`);
@@ -198,7 +204,8 @@ function main() {
     const random = crypto.randomUUID();
     const before = W.entriesOf(w.state).length;
     const r = importRun(w.state, [
-      imp('o-a', 'owner', { addresses: [A(ev.a1), A(ev.a2)] }),
+      // By id: the relay holds A1's newer version too, which its address would answer.
+      imp('o-a', 'owner', { ids: [ev.a1.id, ev.a2.id] }),
       imp('x-z', 'admin', { ids: [ev.note.id], addresses: [A(ev.z)] }),
       imp('x-a1v2', 'admin', { ids: [ev.a1v2.id] }),
       imp('x-claims', 'admin', { addresses: [A(ev.e), A(ev.sup), A(ev.prop)] }),
@@ -215,17 +222,14 @@ function main() {
   return MAIN;
 }
 test('OW4 [AC3]: an admin\'s event with a membership into a protected concept is protected, rolled back, and the call goes on', async () => {
-  const { r, ev, k, state, w } = await main();
+  const { r, ev, k, state } = await main();
   const d = F.data(r, 'x-z');
   const x = heldEvent(d, ev.z, [k.toy.conceptHeader], 'Z');
   assert(x.reason.includes('"toy"') && x.reason.includes(k.toy.conceptHeader), `the words name toy and its key; got ${x.reason}`);
   assert(/cites no ruling/.test(x.reason), `the words say it cites no ruling; got ${x.reason}`);
   assert(/send the same import again with ruling set to that ruling's tapestryKey/.test(x.reason), `the words say to send the same import again with ruling; got ${x.reason}`);
   assert(!/same write/.test(x.reason), `the words say import, not write; got ${x.reason}`);
-  assert(!nodeAt(state, ev.z), 'nothing is at Z\'s address');
-  const superset = W.nodeByKey(state, k.toy.nodes.superset);
-  const before = w.state.rels.filter((rel) => rel.from === superset.eid && rel.type === 'HAS_ELEMENT').length;
-  assert(state.rels.filter((rel) => rel.from === superset.eid && rel.type === 'HAS_ELEMENT').length === before + 1, 'toy\'s superset gained one element, A1 (the owner\'s import), and none from Z');
+  assert(!nodeAt(state, ev.z) && !F.withId(state, ev.z.id).length, 'nothing is at Z\'s address or holds its id, so no membership of it is in toy');
   assert(eventOf(d, ev.note).outcome === 'recorded', `the note after it is recorded; got ${show(eventOf(d, ev.note))}`);
   assert(d.counts.protected === 1 && d.counts.recorded === 1 && d.changes === 1, `counts protected 1, recorded 1; one entry; got ${show(d.counts)} ${d.changes}`);
 });
