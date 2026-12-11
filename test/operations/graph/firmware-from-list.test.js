@@ -167,14 +167,17 @@ test('WT1 [the owner\'s ruling 4]: the rule word-types-hold-concept-keys prints 
   const rel = 'src/operations/rules/word-types-hold-concept-keys.js';
   const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   assert(!text.includes('Mend the firmware folder') && !text.includes("Firmware's definition can't be read"), `${rel} holds neither phrase`);
+  // Review round 1, finding 9: the line itself, why and wayOn, wayOn a full sentence.
+  const LINE = "    return { why: firmware.problems[0].replace(/\\.$/, ''), wayOn: 'Repair again once the problem is mended.' };";
+  assert(text.split('\n').includes(LINE), `${rel} holds the ruled line ${show(LINE)}`);
+  // On the branch that made the ruled change, the diff from staging is that one line. Once it has merged, a branch
+  // that leaves the protected file alone has no diff, and any other change to it is still refused here.
   const base = spawnSync('git', ['merge-base', 'HEAD', 'origin/staging'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
   const diff = spawnSync('git', ['diff', '-U0', base, '--', rel], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n');
   const minus = diff.filter((l) => l.startsWith('-') && !l.startsWith('---'));
   const plus = diff.filter((l) => l.startsWith('+') && !l.startsWith('+++'));
-  assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && /^\+\s*return /.test(plus[0]), `one line changes, the return of the firmware.problems branch; got ${show({ minus, plus })}`);
-  // Review round 1, finding 9: the line itself, why and wayOn, wayOn a full sentence.
-  const LINE = "+    return { why: firmware.problems[0].replace(/\\.$/, ''), wayOn: 'Repair again once the problem is mended.' };";
-  assert(plus[0] === LINE, `the changed line is ${show(LINE)}; got ${show(plus[0])}`);
+  if (!minus.length && !plus.length) return;
+  assert(minus.length === 1 && plus.length === 1 && /firmware\.problems/.test(minus[0]) && plus[0] === `+${LINE}`, `only the ruled line changes; got ${show({ minus, plus })}`);
 });
 
 // ── the operations over a list ──
