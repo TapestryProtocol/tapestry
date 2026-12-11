@@ -26,6 +26,13 @@
  *   RF13 the words of check, repair, NOT_RUN and the catalog's rows
  *   RF14 no help points to a mend that is gone: delete-concept, list-misfits, changes.js, the source, the catalog
  *   RF15 the property writes still refuse a tangled tree, and describe-concept still reports it          [guard]
+ *
+ * The review (engineering-team/reviews/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.md):
+ *   RF7  finding 3: the repair by rule names a node as its scope, and no statement names that node
+ *   RF13 findings 5, 6 and 11: the sentences the story wrote, the finding's descriptions, no task id in repair's words
+ *   RF14 findings 1 and 6: check-brain's help counts the one rule; list-misfits names no retired rule as run
+ *   RF16 finding 10: a rule the graph's rulebook calls retired by its status, not on the list, is run and answers
+ *        retired false; list-rules' words tell the field from the status
  */
 
 const fs = require('fs');
@@ -206,14 +213,19 @@ test('RF7 [AC4]: rules repair refuses property-has-one-parent, by rule and scope
   const file = copyOf(ctx, 'retired-rules-repair-');
   const before = S.readState(file);
   const oldId = await oldIdOf(ctx, before, ctx.x.grokProject);
-  const r = P.runOn(file, [post('by-rule', { rule: PARENT, scope: 'graph' }), post('by-violation', { violation: oldId })], [], true);
+  // Review finding 3: the scope is a node, which scopeOf would read, so a read before the refusal shows in the log.
+  const scope = ctx.x.grokProject;
+  const r = P.runOn(file, [post('by-rule', { rule: PARENT, scope }), post('by-violation', { violation: oldId })], [], true);
   const after = S.readState(file);
   for (const [id, input] of [['by-rule', 'rule'], ['by-violation', 'violation']]) {
     const b = refused(r, id, 409, 'not-checkable');
     assert(b.input === input && b.error.includes(PARENT) && /rules check-brain/.test(b.error), `${id}: names ${input}, the rule and rules check-brain; got ${show(b)}`);
   }
-  const reads = after.log.slice(before.log.length).filter((l) => /IS_A_PROPERTY_OF/.test(String(l.query || '')));
+  const logged = after.log.slice(before.log.length);
+  const reads = logged.filter((l) => /IS_A_PROPERTY_OF/.test(String(l.query || '')));
   assert(reads.length === 0, `nothing of the rule's was read; got ${show(reads)}`);
+  const naming = logged.filter((l) => show(l).includes(scope));
+  assert(naming.length === 0, `no statement names the scope's node, so neither the scope nor the violation's node was read; got ${show(naming)}`);
   assert(JSON.stringify(after.nodes) === JSON.stringify(before.nodes) && JSON.stringify(after.rels) === JSON.stringify(before.rels), 'the graph is as it was, and nothing was recorded');
   assert(Array.isArray(r.spy) && r.spy.length === 0, `nothing signed; the spy saw ${show(r.spy)}`);
 });
@@ -401,6 +413,22 @@ test('RF13 [AC9]: the words: check counts one run and eleven not, names the five
   assert(row('repair').includes(PARENT) && /retired/.test(row('repair')) && /not-checkable/.test(row('repair')) && !/firmwareOverride/.test(row('repair')) && /0106/.test(row('repair')), `the repair row names ${PARENT} as retired and refused, and no firmwareOverride; got ${show(row('repair'))}`);
   assert(/`retired`/.test(row('list-rules')) && /0106/.test(row('list-rules')), `the list-rules row names \`retired\`; got ${show(row('list-rules'))}`);
   for (const t of [check.description, repair.description, x.NOT_RUN.properties.why.description, row('check'), row('repair'), row('list-rules')]) assert(!TASK_ID.test(t), `no task id in ${show(String(t).slice(0, 160))}`);
+  // Review finding 6: the sentences the story wrote, each held.
+  assert(/`not-checkable`/.test(repair.description) && /\bretired\b/.test(repair.description) && /`rules check-brain`/.test(repair.description), `repair's description says a retired rule is refused not-checkable and names rules check-brain; got ${show(repair.description)}`);
+  const list = DECL('list-rules');
+  assert(/`retired`/.test(list.description) && /may no longer run it/.test(list.description) && !/no operation/i.test(list.description), `list-rules' description says what \`retired\` is, that an operation named as a guard may no longer run it, and not that no operation does; got ${show(list.description)}`);
+  assert(/`graph describe-concept`/.test(check.description) && sentences(check.description).some((t) => /`rules check-brain`/.test(t) && /\bfifteen\b/.test(t)), `check's description names graph describe-concept, and rules check-brain for the fifteen; got ${show(check.description)}`);
+  const finding = x.FINDING.properties;
+  for (const [f, d] of Object.entries(finding)) assert(!show(d).includes(PARENT) && !/more-than-one-parent/.test(show(d)), `FINDING's ${f} doesn't speak of ${PARENT}; got ${show(d)}`);
+  // Review finding 5: no word of rule 11's parents where the one rule left has none.
+  assert(!/parents/.test(x.CHANGED_SINCE_CHECK.when) && /key/.test(x.CHANGED_SINCE_CHECK.when), `changed-since-check's when speaks of the key the node lacks, not its parents; got ${show(x.CHANGED_SINCE_CHECK.when)}`);
+  assert(!/node's parents/.test(check.description), `check's description doesn't say an id changes with the node's parents; got ${show(check.description)}`);
+  assert(finding.concepts.description.includes(WORDS) && !/whose trees hold it/.test(finding.concepts.description), `FINDING's concepts says what it holds for ${WORDS}; got ${show(finding.concepts.description)}`);
+  assert(/false/.test(finding.primary.description), `FINDING's primary says it is false on what runs today; got ${show(finding.primary.description)}`);
+  // Review finding 11: no task id in any string of repair.js: its descriptions, its refusals and its note.
+  const strings = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/rules/repair.js'), 'utf8').match(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g) || [];
+  const ids = strings.filter((t) => TASK_ID.test(t));
+  assert(ids.length === 0, `no string of repair.js names a task id; got ${show(ids)}`);
 });
 
 test('RF14 [AC10]: no help points to a mend that is gone: delete-concept names describe-concept; list-misfits and changes.js; the source and the catalog', async () => {
@@ -412,6 +440,12 @@ test('RF14 [AC10]: no help points to a mend that is gone: delete-concept names d
   assert(/graph describe-concept/.test(b.error) && !/rules check/.test(b.error) && !/rules repair/.test(b.error), `delete-concept's refusal for a shared property names graph describe-concept, and neither rules check nor rules repair; got ${show(b.error)}`);
   const misfits = require(path.join(ROOT, 'src/operations/catalog/graph/list-misfits.js')).description;
   assert(!/rules that have a scan/.test(misfits) && misfits.includes(WORDS), `list-misfits names the one rule rules check runs; got ${show(misfits)}`);
+  // Review finding 6: no retired rule named as one the check runs.
+  assert(!NAMES.some((n) => misfits.includes(n)), `list-misfits names none of the five; got ${show(misfits)}`);
+  // Review finding 1: rules check-brain's help says what rules check runs now.
+  const brain = DECL('check-brain').description;
+  assert(!/runs the three rules of the old rulebook/.test(brain) && !/rules that have a scan/.test(brain) && !/runs the old rulebook, as before/.test(brain), `check-brain's help no longer counts three rules, or says rules check runs the old rulebook as before; got ${show(brain)}`);
+  assert(sentences(brain).some((t) => /`rules check`/.test(t) && t.includes(WORDS) && /\bone\b/.test(t)), `check-brain's help says rules check runs ${WORDS}, the one rule of the old rulebook it still runs; got ${show(brain)}`);
   const { CHANGE_ENTRY } = require(path.join(ROOT, 'src/operations/changes.js'));
   const ruleText = show(CHANGE_ENTRY).match(/"rule":\{[^}]*\}/);
   assert(ruleText && ruleText[0].includes(WORDS) && !ruleText[0].includes(PARENT), `changes.js's rule names ${WORDS} as a repair's rule; got ${show(ruleText && ruleText[0])}`);
@@ -450,6 +484,25 @@ test('RF15 [AC12] (guard): a property write is refused tangled-tree on grok bot,
   const tangled = d.problems.filter((p) => p.code === 'tangled-tree');
   assert(show(tangled) === show([{ code: 'tangled-tree', message: `grok bot (39998:${TA}:grok-bot)'s property tree isn't a tree: "project" (39999:${TA}:project-d0a7e94d): it hangs under 2 nodes, where a property hangs under one. It is left out of properties, with what hangs under it.` }]),
     `describe-concept reports the tangled tree, naming project, as it did; got ${show(tangled)}`);
+});
+
+test('RF16 [AC6; review finding 10]: a rule the graph\'s rulebook calls retired by its status, not on the list, is run and answers retired false; the words tell the two apart', () => {
+  // No rule of the rulebook has the status today; the graph's rulebook gives word-types-hold-concept-keys that status.
+  const state = G.emptyState();
+  H.seedRulebook(state, { change: { [WORDS]: { graphRule: { status: 'retired' } } } });
+  const dir = tmp('retired-rules-status-');
+  const file = path.join(dir, 'graph.json');
+  G.writeState(file, state);
+  const r = S.answered(S.runHarness({ rulebook: 'graph', scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: [{ id: 'list-rules', method: 'GET', url: '/api/tapestry/rules/list-rules', caller: 'owner' }, get('check', { scope: 'graph', limit: 200 })] }] }, { dir }));
+  const rows = Object.fromEntries(ok(r, 'list-rules').rules.map((x) => [x.name, x]));
+  assert(rows[WORDS].status === 'retired' && rows[WORDS].retired === false && rows[WORDS].checked === true && rows[WORDS].repaired === true, `${WORDS}: status retired, as the graph's rulebook says, and retired false, checked and repaired; got ${show(rows[WORDS])}`);
+  for (const name of NAMES) assert(rows[name].status === 'enforced' && rows[name].retired === true, `${name}: status enforced, retired true; got ${show([rows[name].status, rows[name].retired])}`);
+  const c = ok(r, 'check');
+  assert(show(c.rules) === show([WORDS]) && !c.notRun.some((x) => x.rule === WORDS), `rules check runs it; got ${show([c.rules, c.notRun.filter((x) => x.rule === WORDS)])}`);
+  const list = DECL('list-rules');
+  const field = list.result.schema.properties.rules.items.properties.retired.description;
+  assert(/dropped from the firmware's rules/.test(field) && /no longer checked here/.test(field) && /`status`/.test(field), `the field's description says it means dropped from the firmware's rules and no longer checked here, and that it isn't \`status\`; got ${show(field)}`);
+  assert(/whose `status` is retired/.test(list.description) && sentences(list.description).some((t) => /`retired`/.test(t) && /`status`/.test(t)), `the description says rules whose \`status\` is retired are listed, and tells \`retired\` from \`status\`; got ${show(list.description)}`);
 });
 
 module.exports = { run };

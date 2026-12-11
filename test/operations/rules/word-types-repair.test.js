@@ -46,6 +46,8 @@
  *   WR15 a property tree graph and a property, two of the kinds AC1 names, get their keys (review round 1, item 6)
  *   WR16 another author's node is left, and firmwareOverride is refused unknown-input (AC3; review round 1, item 6;
  *        story #106)
+ *   WR17 a scope repair locks each node it fixes, in tapestryKey order, before it judges again and before it writes
+ *        (story #106's review, finding 2: the lock tests went with rule 11's fix)
  */
 
 const fs = require('fs');
@@ -550,6 +552,31 @@ test('WR16 [AC3; review round 1, item 6]: another author\'s node is left, firmwa
   // Story #106 (ADR 0106 Decision 7): firmwareOverride is no input of rules repair.
   unknownOverride(r, 'override');
   assert(P.same(P.graphOf(before), P.graphOf(S.readState(file))), 'the graph is as it was');
+});
+
+test('WR17 [story #106 review, finding 2]: a scope repair locks each node it fixes, in tapestryKey order, before it judges again and before it writes', async () => {
+  const { ctx, file } = await copy();
+  const before = S.readState(file);
+  const d = ok(runOn(file, [post('hound', { rule: RULE, scope: ctx.k.hound })]), 'hound');
+  const fixed = [...new Set(d.fixed.map((x) => x.node.tapestryKey))].sort(byKey);
+  assert(fixed.length > 1, `the scope has more than one node to fix, so an order can be seen; got ${show(fixed)}`);
+  const txns = P.transactions(S.readState(file).log, before.log.length).filter((t) => t.end === 'commit');
+  assert(txns.length === 1, `one committed write; got ${txns.length}`);
+  const steps = txns[0].steps;
+  const runs = steps.map((st, i) => [st, i]).filter(([st]) => st.call === 'tx.run');
+  // lockNode sets and clears a property on the node, two statements of the copies shape, each naming the node alone.
+  const want = fixed.flatMap((key) => [[key], [key]]);
+  const locks = runs.slice(0, want.length);
+  assert(show(locks.map(([st]) => [st.kind, st.keys])) === show(want.map((keys) => ['copies', keys])), `the write's first statements set and clear the lock on each node it fixes, in tapestryKey order; got ${show(runs.slice(0, want.length + 2).map(([st]) => [st.kind, st.keys]))}`);
+  const lastLock = locks[locks.length - 1][1];
+  const firstWrite = runs[want.length] ? runs[want.length][1] : -1;
+  assert(firstWrite > lastLock, `a write comes after the locks; got ${show(runs.map(([st]) => st.kind))}`);
+  // The second judging reads what the first did: the last read before the first lock is read again after the last.
+  const firstLock = locks[0][1];
+  const judged = steps.slice(0, firstLock).filter((st) => st.call === 'tx.read').pop();
+  assert(judged, 'the findings were read before the locks');
+  const again = steps.slice(lastLock + 1, firstWrite).filter((st) => st.call === 'tx.read' && st.query === judged.query);
+  assert(again.length > 0, `the findings are read again after the last lock and before the first write; got ${show(steps.slice(lastLock + 1, firstWrite).map((st) => st.query.slice(0, 60)))}`);
 });
 
 module.exports = { run };

@@ -544,8 +544,13 @@ test('DC23: a firmware concept is refused firmware-concept, and one the server f
 
 test('DC24: a part that is another concept\'s too, or isn\'t the kind of node its wiring says, is refused shared-part', async () => {
   const { p } = await ref();
-  for (const id of ['hut', 'igloo']) assert(namesNode(err(await refused(`ac3-${id}`, 409, 'shared-part')), nodeOf(p.state, p.made.hut.nodes.conceptGraph)), `${id}: names the concept graph wired to both headers`);
-  assert(namesNode(err(await refused('ac3-tent', 409, 'shared-part')), nodeOf(p.state, p.node.tentTapestry)), 'tent: names the tapestry wired as a second concept graph');
+  // Story #106's review, finding 6: the sentence on graph describe-concept is for a shared property alone.
+  for (const id of ['hut', 'igloo']) {
+    const e = err(await refused(`ac3-${id}`, 409, 'shared-part'));
+    assert(namesNode(e, nodeOf(p.state, p.made.hut.nodes.conceptGraph)) && !/describe-concept/.test(e), `${id}: names the concept graph wired to both headers, and no graph describe-concept; got ${show(e)}`);
+  }
+  const tent = err(await refused('ac3-tent', 409, 'shared-part'));
+  assert(namesNode(tent, nodeOf(p.state, p.node.tentTapestry)) && !/describe-concept/.test(tent), `tent: names the tapestry wired as a second concept graph, and no graph describe-concept; got ${show(tent)}`);
   const villa = err(await refused('ac3-villa', 409, 'shared-part'));
   // Story graph-operations-first-slice #106 (ADR 0106 Decision 12): rules check and rules repair no longer run
   // property-has-one-parent, so the refusal names graph describe-concept, which reports a tangled tree.
