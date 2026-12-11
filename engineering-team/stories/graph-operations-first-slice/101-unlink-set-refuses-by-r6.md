@@ -73,3 +73,5 @@ Where the build parted from the test plan, and why. Each is the smallest change 
 - **UL16.** Its command line now unlinks `House cats` and is compared with UL21's route answer, since the set it used holds nothing and is now unlinked.
 - **create-element's CE12** passed before the build as well: before it there was no second lock to check.
 - **CR9 and BR10**, which the plan didn't name, failed after the build. Each shows that a check can be `complete`, over a stubbed book in which every rule has a scan, and with `set-has-a-parent` now `retired` no such book is complete. Each now leaves the rules on `RETIRED` out of its stubbed book and its stubbed rules, so the path to `complete: true` is still shown.
+
+- After the story that lets a concept's slug repeat merged first, its test SR16 counted three rules that `rules check` runs. With `set-has-a-parent` retired here, `rules check` runs two, and SR16 now says so.
