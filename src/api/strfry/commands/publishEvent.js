@@ -113,6 +113,10 @@ async function handlePublishEvent(req, res) {
             resolve();
           }
         });
+        // strfry import may exit before it reads the event (where strfry isn't installed, the shell exits at once):
+        // the write then fails with EPIPE, which with no listener would stop the server. Its exit, in the callback
+        // above, is what reports; the stream's error is dropped (story graph-operations-first-slice #121).
+        child.stdin.on('error', () => {});
         child.stdin.write(eventJson + '\n');
         child.stdin.end();
       });
