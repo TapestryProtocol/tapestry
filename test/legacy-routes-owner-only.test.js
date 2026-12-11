@@ -30,7 +30,7 @@
  *   LR12  the firmware install's in-process bridge request, as it builds it, passes the central check on every
  *         /api/normalize/ and /api/tapestry-key/ route the install posts to                                     [AC5]
  *   LR13  no operation's description or refusal names one of the 72 routes in a sentence that doesn't say it is
- *         the owner's                                                                                            [AC6]
+ *         the owner's, but for a sentence that is a rule's own words (src/operations/rules/ is left alone)       [AC6]
  *
  * The suite names each route of Decisions 1 and 3 as a literal, so a route that drops out of the lists fails it.
  */
@@ -418,7 +418,20 @@ function sentenceAround(line, at, length) {
   return line.slice(start, end);
 }
 
-test('LR13 [AC6]: no operation\'s description or refusal names one of the 72 routes in a sentence that doesn\'t say it is the owner\'s', () => {
+/** The text of every rule under src/operations/rules/, with its whitespace folded. */
+function rulesText() {
+  const dir = path.join(ROOT, 'src/operations/rules');
+  return catalogFiles(dir).map((f) => fs.readFileSync(f, 'utf8')).join(NL).replace(/\s+/g, ' ');
+}
+/** The words of `sentence` from the last quote before the route on: a refusal's text, without the code before it. */
+function wordsOf(sentence, route) {
+  const at = sentence.indexOf(route);
+  const before = sentence.slice(0, at);
+  const q = Math.max(before.lastIndexOf('"'), before.lastIndexOf("'"), before.lastIndexOf('`'), before.lastIndexOf('; '), before.lastIndexOf(': '));
+  return sentence.slice(q + 1).replace(/["'`;)}\s]+$/, '').replace(/\s+/g, ' ').trim();
+}
+
+test('LR13 [AC6]: no operation\'s description or refusal names one of the 72 routes in a sentence that doesn\'t say it is the owner\'s, but for a rule\'s own words', () => {
   const patterns = ALL_72.filter((k) => split(k).method !== 'USE').map((key) => {
     const { method, path: p } = split(key);
     // The method is optional in text; when given, it must be the route's.
@@ -427,6 +440,9 @@ test('LR13 [AC6]: no operation\'s description or refusal names one of the 72 rou
   patterns.push({ key: QUEUES, method: null, re: /(?<![\w./-])\/admin\/queues(?![\w-])/g });
   const wrong = [];
   let named = 0;
+  // graph mark-field's refusals are its rule's, word for word (field-mark-allowed, under src/operations/rules/, which
+  // this story leaves alone; ADR 0125 Amendment 1): a sentence that is a rule's own is let through here.
+  const rules = rulesText();
   for (const file of catalogFiles()) {
     const lines = fs.readFileSync(file, 'utf8').split(NL);
     lines.forEach((line, i) => {
@@ -439,6 +455,8 @@ test('LR13 [AC6]: no operation\'s description or refusal names one of the 72 rou
           if (m[1] && method && m[1] !== method) continue;
           named++;
           const sentence = sentenceAround(line, m.index, m[0].length);
+          const words = wordsOf(sentence, m[0]);
+          if (words.length > 40 && rules.includes(words)) continue;
           if (!/\bowner\b/i.test(sentence)) wrong.push(`${path.relative(ROOT, file)}:${i + 1} names ${key}: ${sentence.trim().slice(0, 240)}`);
         }
       }

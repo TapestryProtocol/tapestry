@@ -182,7 +182,7 @@ test('N1: each of the 20 normalize routes has an entry under its method, tagged 
   assert(bad.length === 0, `normalize entries missing or incomplete:${list(bad)}`);
 });
 
-test('N2: each says who may call it, as the route table decides — owner actions answer 401 and 403, public reads neither', () => {
+test('N2: each says who may call it, as the route table decides — owner actions (owner-only ones say never an admin) answer 401 and 403, public reads neither', () => {
   const { resolveRouteAccess } = require(path.join(ROOT, 'src/middleware/routeAccess.js'));
   const bad = [];
   for (const [m, p] of NORMALIZE_ROUTES) {
@@ -191,10 +191,12 @@ test('N2: each says who may call it, as the route table decides — owner action
     const access = resolveRouteAccess(m, p);
     const text = opText(o);
     const codes = Object.keys(o.responses || {});
-    if (access === 'owner') {
+    if (access === 'owner' || access === 'owner-only') {
       for (const [re, w] of [[/\bowner\b/i, 'the owner'], [/\badmins?\b/i, 'admins'], [/direct-local/i, 'direct-local callers']]) {
         if (!re.test(text)) bad.push(`${m} ${p}  (owner action: does not name ${w})`);
       }
+      // Owner-only since ADR graph-operations-first-slice/0125: the text must say an admin may not.
+      if (access === 'owner-only' && !/never an admin|an admin gets 403/i.test(text)) bad.push(`${m} ${p}  (owner-only action: does not say an admin may not call it)`);
       for (const c of ['401', '403']) if (!codes.includes(c)) bad.push(`${m} ${p}  (owner action: no ${c} answer)`);
     } else if (access === 'public') {
       if (!/\bpublic\b|\banyone\b/i.test(text)) bad.push(`${m} ${p}  (public read: does not say anyone may call it)`);

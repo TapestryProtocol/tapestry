@@ -1,6 +1,6 @@
 # Story 125: the legacy routes that write the concept graph, run code or sign, owner-only
 
-**Status:** Ready
+**Status:** In progress
 **Created:** 2026-12-11
 **Type:** Feature
 
@@ -14,12 +14,12 @@ As the owner, I want an agent's admin key to write the concept graph only throug
 
 ## Acceptance criteria
 
-- [ ] **AC1: The concept-graph routes are owner-only.** The 51 entries of ADR 0125 Decision 1 are `owner-only` in `ROUTE_ACCESS`. An admin gets 403 "Only the owner can do this." and the handler never runs. The owner's session and a direct-local caller reach the handler.
-- [ ] **AC2: Write Cypher is the owner's and a local caller's.** On `POST /api/neo4j/query`, an admin's write gets 403 and nothing runs. The owner's session and a direct-local caller write as today. A read answers every caller as today, an admin's included.
-- [ ] **AC3: The other routes the owner named are owner-only.** The 21 entries of ADR 0125 Decision 3 are `owner-only`. An admin gets 403 and the handler never runs; the owner's session and a direct-local caller reach it, except `USE /admin/queues`, whose own guard still refuses a direct-local caller.
-- [ ] **AC4: Nothing else moves.** Every other entry in `ROUTE_ACCESS` keeps its access and kind. The table has the same keys as before.
-- [ ] **AC5: The firmware install still installs.** Its in-process bridge calls the `/api/normalize/` routes as a direct-local caller and passes the central check.
-- [ ] **AC6: The words.** An operation's description or refusal that sends its caller to one of these routes says that only the owner can call it.
+- [x] **AC1: The concept-graph routes are owner-only.** The 51 entries of ADR 0125 Decision 1 are `owner-only` in `ROUTE_ACCESS`. An admin gets 403 "Only the owner can do this." and the handler never runs. The owner's session and a direct-local caller reach the handler.
+- [x] **AC2: Write Cypher is the owner's and a local caller's.** On `POST /api/neo4j/query`, an admin's write gets 403 and nothing runs. The owner's session and a direct-local caller write as today. A read answers every caller as today, an admin's included.
+- [x] **AC3: The other routes the owner named are owner-only.** The 21 entries of ADR 0125 Decision 3 are `owner-only`. An admin gets 403 and the handler never runs; the owner's session and a direct-local caller reach it, except `USE /admin/queues`, whose own guard still refuses a direct-local caller.
+- [x] **AC4: Nothing else moves.** Every other entry in `ROUTE_ACCESS` keeps its access and kind. The table has the same keys as before.
+- [x] **AC5: The firmware install still installs.** Its in-process bridge calls the `/api/normalize/` routes as a direct-local caller and passes the central check.
+- [x] **AC6: The words.** An operation's description or refusal that sends its caller to one of these routes says that only the owner can call it.
 
 ## Approach
 
@@ -33,3 +33,4 @@ ADR 0125 Out of scope.
 - ADR: `engineering-team/decisions/graph-operations-first-slice/0125-legacy-routes-owner-only.md`
 - ADR 0124: `engineering-team/decisions/graph-operations-first-slice/0124-writes-outside-the-write-path.md`
 - Test plan: `engineering-team/stories/graph-operations-first-slice/125-legacy-routes-owner-only.test-plan.md`
+- Tests: `test/legacy-routes-owner-only.test.js` (LR1 to LR13), with the snapshot `test/fixtures/legacy-routes-owner-only/route-table-before.json`

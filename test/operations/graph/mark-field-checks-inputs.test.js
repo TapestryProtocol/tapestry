@@ -57,8 +57,10 @@ const NOBODY = '00000000-0000-4000-8000-0000000000dd';
 const EIGHT = ['not-installed', 'unknown-concept', 'unknown-field', 'no-property-node', 'not-plain', 'unusable-name', 'property-taken', 'property-in-use'];
 const NINE = [...EIGHT, 'too-many-elements'];
 const TASK_ID = [/\b[A-Z]\d+\.\d+/, /\bP-\d+/];
-/** mark-field's description at staging 35e6e8b03, as a sha256 of the string (AC7: it doesn't change). */
-const DESCRIPTION_SHA256 = 'bc199b0db7a54d2a1e9de7cd85c37f1b5b13047d29fd22e1f2bf9f4a5e39a07b';
+/** mark-field's description as a sha256 of the string (AC7: it doesn't change). It was bc199b0d… at staging 35e6e8b03; ADR
+ *  graph-operations-first-slice/0125 Decision 4 changed it once, to say only the owner can call POST
+ *  /api/normalize/generate-property-tree and to name graph set-schema first. */
+const DESCRIPTION_SHA256 = 'c3ce51d6e1b491e0a3808a853ec667df34a70c539606c3af0f9b57f3dbf107f3';
 
 const post = (id, body) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', body });
 const mark = P.post('mark');

@@ -131,8 +131,10 @@ const E401 = 'Not authenticated';
 const E403 = 'Owner or admin access required';
 const EXSITE = 'cross-site request refused';
 /** The auth middleware's bodies (src/middleware/auth.js refuse(); ADR 0006 § Context). */
-const MW_401 = { success: false, error: 'Sign in as the owner or an admin to do this.' };
-const MW_403 = { success: false, error: 'Only the owner or an admin can do this.' };
+// /api/run-task is owner-only since ADR graph-operations-first-slice/0125 Decision 3 (it runs code), so the central check
+// answers with its owner-only words, and refuses an admin too.
+const MW_401 = { success: false, error: 'Sign in as the owner to do this.' };
+const MW_403 = { success: false, error: 'Only the owner can do this.' };
 /** D7's fixed messages. */
 const LINED_UP_MESSAGE = 'A gap-filling pass was lined up.';
 const BUSY_MESSAGE = 'A pass is already waiting or running. Nothing new was lined up.';
@@ -1762,7 +1764,7 @@ test('PX32: an admin is admitted with only pass.js\'s defaults — in a child pr
 // PX33–PX37 — POST /api/run-task through the real middleware and the real handleRunTask (child process)
 // ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-test('PX33: on /api/run-task?taskName=reconcileTaggingEdges through the real auth middleware and the real handleRunTask, a signed-out request is refused 401 { success: false, error: "Sign in as the owner or an admin to do this." } and a signed-in stranger 403 { success: false, error: "Only the owner or an admin can do this." } — the middleware\'s bodies, with no message — the delegate is never reached, and nothing is lined up, recorded or launched; the owner\'s request through the same app does reach the delegate and lines up one pass [AC-4 "A signed-out caller or a signed-in stranger is refused by the middleware with no sentence"; ADR tagging-edges/0006 D7 "Who never reaches the delegate", § Seams "The run-task route through the middleware"]', () => {
+test('PX33: on /api/run-task?taskName=reconcileTaggingEdges through the real auth middleware and the real handleRunTask, a signed-out request is refused 401 { success: false, error: "Sign in as the owner to do this." } and a signed-in stranger 403 { success: false, error: "Only the owner can do this." } (owner-only since ADR graph-operations-first-slice/0125) — the middleware\'s bodies, with no message — the delegate is never reached, and nothing is lined up, recorded or launched; the owner\'s request through the same app does reach the delegate and lines up one pass [AC-4 "A signed-out caller or a signed-in stranger is refused by the middleware with no sentence"; ADR tagging-edges/0006 D7 "Who never reaches the delegate", § Seams "The run-task route through the middleware"]', () => {
   const p = [];
   for (const [id, want] of [['signed-out', { status: 401, body: MW_401 }], ['stranger', { status: 403, body: MW_403 }]]) {
     const x = mwGet(id);
@@ -1775,10 +1777,13 @@ test('PX33: on /api/run-task?taskName=reconcileTaggingEdges through the real aut
   report(p);
 });
 
-test('PX34: through the real middleware, the owner and an admin each line up this pass with D7\'s 200 and are recorded with role and shortened key; the owner from another site is refused by the delegate 403 { success: false, error: "cross-site request refused", message } with nothing lined up or recorded; a direct local call (loopback, no forwarding header) lines up a pass recorded as { kind: "local" }; a local call carrying another site\'s Origin is refused 403 cross-site [AC-4 "it refuses … a request from another site", "Requests the app already trusts as direct local calls stay exempt from the who-may check … but not from the rest"; AC-5 "a local call"; ADR tagging-edges/0006 D7]', () => {
+test('PX34: through the real middleware, the owner lines up this pass with D7\'s 200 and is recorded with role and shortened key, and an admin is refused by the middleware 403 with nothing lined up (the route is owner-only since ADR graph-operations-first-slice/0125; an admin runs the pass from /api/tagging-edges/pass/run); the owner from another site is refused by the delegate 403 { success: false, error: "cross-site request refused", message } with nothing lined up or recorded; a direct local call (loopback, no forwarding header) lines up a pass recorded as { kind: "local" }; a local call carrying another site\'s Origin is refused 403 cross-site [AC-4 "it refuses … a request from another site", "Requests the app already trusts as direct local calls stay exempt from the who-may check … but not from the rest"; AC-5 "a local call"; ADR tagging-edges/0006 D7]', () => {
   const p = [];
   p.push(...mwLinedUpProblems('the owner', mwGet('owner'), H.whoOf('owner')));
-  p.push(...mwLinedUpProblems('an admin', mwGet('admin'), H.whoOf('admin')));
+  const admin = mwGet('admin');
+  if (admin.status !== 403 || exact(admin.body) !== exact(MW_403)) p.push(`an admin: should answer 403 ${show(MW_403)} (the middleware's own body; owner-only since ADR graph-operations-first-slice/0125); it answered ${admin.status} ${show(admin.body)}`);
+  if (admin.delegateCalls) p.push(`an admin: reached the delegate ${admin.delegateCalls} time(s)`);
+  p.push(...mwNothingProblems('an admin', admin));
   p.push(...mwLinedUpProblems('a direct local call', mwGet('local'), { kind: 'local' }));
   for (const id of ['owner-other-site', 'local-other-site']) {
     const x = mwGet(id);

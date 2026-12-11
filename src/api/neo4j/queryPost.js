@@ -11,7 +11,7 @@
  */
 
 const { runCypher, explainCypher, writeCypher } = require('../../lib/neo4j-driver');
-const { isOwner } = require('../../middleware/auth');
+const { isOwner, isOwnerSession } = require('../../middleware/auth');
 
 // Detect write operations that require WRITE access mode
 const WRITE_KEYWORDS = /\b(CREATE|MERGE|DELETE|SET|REMOVE|DETACH|DROP|CALL\s*\{)\b/i;
@@ -71,15 +71,17 @@ async function queryPost(req, res) {
     try {
         const isWrite = WRITE_KEYWORDS.test(cypherCommand);
 
-        // Write Cypher (CREATE/MERGE/DELETE/SET/…) mutates the graph, so it is
-        // owner-only. Reads stay open — this endpoint is the read backbone of the
-        // browsing UI. A genuinely-local request (req.localTrusted, stamped by the
-        // auth middleware for the in-process bridge and direct-local operator) is
-        // authorized too. (ADR security-auth-exposure/0001.)
-        const isPublic = !isOwner(req) && !req.localTrusted;
-        if (isWrite && isPublic) {
+        // Write Cypher (CREATE/MERGE/DELETE/SET/…) changes the graph past the protected-concepts guard, so it is the
+        // owner's session's and a genuinely-local request's (req.localTrusted, stamped by the auth middleware for the
+        // in-process bridge and the direct-local operator), never an admin's: an admin writes the graph through the
+        // operations (ADR security-auth-exposure/0001; ADR graph-operations-first-slice/0125 Decision 2). Reads stay
+        // open: this endpoint is the read backbone of the browsing UI.
+        if (isWrite && !isOwnerSession(req) && !req.localTrusted) {
             return res.status(403).json({ success: false, error: 'Write queries require owner authentication' });
         }
+
+        // The owner's side (the owner and admins) and a direct-local caller read without the public plan check.
+        const isPublic = !isOwner(req) && !req.localTrusted;
 
         // A public read must be a plain read of the graph: plan it first, and refuse anything that
         // reaches outside it (security-auth-exposure #12).
