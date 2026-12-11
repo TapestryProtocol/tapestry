@@ -10,9 +10,11 @@
  *     unit per *.test.js under test/<folder>/ (test/helpers/discoverSuites.js), and its own module is called
  *     as run({ discovered: 'separately' }), so it leaves those files to the engine (Decision 3).
  *   - Each unit runs in a fresh child process (test/helpers/gateUnit.js), up to GATE_JOBS at once; by default
- *     one per CPU, os.availableParallelism() (Decisions 1 and 2). Side by side, the largest test file starts first;
- *     one at a time, unit order (Amendment 2). With GATE_PART=<i>/<n> it runs only part i of n: largest file first,
- *     each unit goes to the part whose files total the fewest bytes, and no unit is in two parts (Amendment 3). The
+ *     one per CPU, os.availableParallelism() (Decisions 1 and 2). Each unit weighs its measured time in
+ *     test/gate-timings.json, or the file's median if the file doesn't name it (GATE_TIMINGS=<path> names another
+ *     file; Amendment 5). Side by side, the heaviest unit starts first; one at a time, unit order (Amendment 2).
+ *     With GATE_PART=<i>/<n> it runs only part i of n: heaviest first, each unit goes to the part whose units weigh
+ *     the least so far, and no unit is in two parts (Amendments 3 and 5). Ties go by file size, then unit order. The
  *     units never see GATE_PART. This process never loads a suite. The child
  *     keeps today's rules for its one suite: a guarded load, process.exit trapped, process.env checked at load
  *     and after the run (ADR test-suite-hermeticity/0002), escaped errors recorded as its strays, counts
@@ -45,6 +47,7 @@ const path = require('path');
 const cp = require('child_process');
 const R = require('./gateRecord');
 const { discoverSuites } = require('./discoverSuites');
+const T = require('./gateTimings');
 
 const TEST_DIR = path.resolve(__dirname, '..');
 const UNIT_RUNNER = path.join(__dirname, 'gateUnit.js');
@@ -200,20 +203,31 @@ function partSetting(raw) {
   return { error: `GATE_PART=${JSON.stringify(raw)} is not <i>/<n> with whole numbers 1 ≤ i ≤ n — it picks which part of the gate this run is (unset, the whole gate)` };
 }
 
-/** A unit's test file size in bytes, 0 for a unit with no file: what decides where it starts and which part it is in. */
+/** A unit's test file size in bytes, 0 for a unit with no file: the tie-break after measured time. */
 function sizeOf(u) { try { return u.file ? fs.statSync(u.file).size : 0; } catch { return 0; } }
 
 /**
- * The units of each of `count` parts (Amendment 3): largest file first, each into the part whose files total the fewest
- * bytes so far, ties to the lower part. Every unit is in exactly one part, whatever GATE_JOBS is.
+ * Units heaviest first (Amendment 5): by measured time (test/gate-timings.json, or its median for a unit it doesn't
+ * name), then by file size, then unit order. With no times at all every unit weighs the same, so file size decides, as
+ * in Amendments 2 and 3. Both the split and the order units start in side by side use this one order.
  */
-function partsOf(units, count) {
-  const parts = Array.from({ length: count }, () => ({ bytes: 0, units: [] }));
-  const bySize = units.map((u) => ({ u, size: sizeOf(u) })).sort((a, b) => b.size - a.size || a.u.index - b.u.index);
-  for (const x of bySize) {
+function heaviestFirst(units, timings) {
+  return units
+    .map((u) => ({ u, weight: T.weightOf(timings, u), size: sizeOf(u) }))
+    .sort((a, b) => b.weight - a.weight || b.size - a.size || a.u.index - b.u.index);
+}
+
+/**
+ * The units of each of `count` parts (Amendments 3 and 5): heaviest first, each into the part whose units weigh the
+ * least so far, ties to the lower part. Every unit is in exactly one part, whatever GATE_JOBS is. Every part reads the
+ * same commit's times file, so every part computes the same split.
+ */
+function partsOf(units, count, timings) {
+  const parts = Array.from({ length: count }, () => ({ weight: 0, units: [] }));
+  for (const x of heaviestFirst(units, timings)) {
     let best = 0;
-    for (let k = 1; k < count; k++) if (parts[k].bytes < parts[best].bytes) best = k;
-    parts[best].bytes += x.size;
+    for (let k = 1; k < count; k++) if (parts[k].weight < parts[best].weight) best = k;
+    parts[best].weight += x.weight;
     parts[best].units.push(x.u);
   }
   return parts.map((p) => p.units.sort((a, b) => a.index - b.index));
@@ -238,9 +252,11 @@ async function runGate({ suites, recordDir, label } = {}) {
   const setting = jobsSetting(process.env.GATE_JOBS, cpus);
   const partWanted = partSetting(process.env.GATE_PART);
   const part = partWanted.part ? { ...partWanted.part, of: units.length } : null;
-  // The units this run runs: all of them, or its part's (Amendment 3). Each keeps its place in the whole run's unit order.
-  const mine = part ? partsOf(units, part.count)[part.index - 1] : units;
-  const settingError = setting.error || partWanted.error || null;
+  const timesWanted = T.timingsSetting(process.env.GATE_TIMINGS);
+  const timings = timesWanted.timings || null;
+  // The units this run runs: all of them, or its part's (Amendments 3 and 5). Each keeps its place in the whole run's unit order.
+  const mine = part ? partsOf(units, part.count, timings)[part.index - 1] : units;
+  const settingError = setting.error || partWanted.error || timesWanted.error || null;
   const h = R.createRecord({
     dir: R.recordDir(recordDir),
     label: label || process.env.GATE_LABEL,
@@ -270,7 +286,13 @@ async function runGate({ suites, recordDir, label } = {}) {
 
   const where = `${setting.jobs ? `${setting.jobs} at a time on ` : 'on '}${cpus} CPU${cpus === 1 ? '' : 's'}${model ? ` (${model})` : ''}`;
   const which = part ? `part ${part.index} of ${part.count}: ${mine.length} of ${unitsText(units, suites.length, expanded)}` : unitsText(units, suites.length, expanded);
-  say(`Gate run ${h.rec.runId} — record: ${shown} · ${which} · ${where}`);
+  let times = '';
+  if (timings) {
+    const missing = units.filter((u) => !Object.prototype.hasOwnProperty.call(timings.ms, u.name)).length;
+    const file = timings.file.startsWith(`${R.REPO}${path.sep}`) ? posix(path.relative(R.REPO, timings.file)) : timings.file;
+    times = ` · times: ${file}, ${missing} of ${units.length} suite${units.length === 1 ? '' : 's'} not in it`;
+  }
+  say(`Gate run ${h.rec.runId} — record: ${shown} · ${which}${times} · ${where}`);
 
   let settled = false;
   let completed = 0;
@@ -353,12 +375,10 @@ async function runGate({ suites, recordDir, label } = {}) {
     }
     if (mine.length) logDir = fs.mkdtempSync(path.join(os.tmpdir(), `gate-${h.rec.runId}-`));
     const jobs = Math.max(1, Math.min(setting.jobs, mine.length || 1));
-    // The order units start in (Amendment 2). Side by side, the largest test file first, so a long suite listed late
-    // doesn't run alone at the end; ties keep unit order. One at a time, unit order, as nothing runs beside it.
+    // The order units start in (Amendments 2 and 5). Side by side, the heaviest unit first, so a long suite listed late
+    // doesn't run alone at the end. One at a time, unit order, as nothing runs beside it.
     // Either way, each unit keeps its place in unit order for [i/N], the record and the summary.
-    const queue = jobs > 1
-      ? mine.map((u) => ({ u, size: sizeOf(u) })).sort((a, b) => b.size - a.size || a.u.index - b.u.index).map((x) => x.u)
-      : mine;
+    const queue = jobs > 1 ? heaviestFirst(mine, timings).map((x) => x.u) : mine;
 
     await new Promise((resolve, reject) => {
       let next = 0;
@@ -492,6 +512,8 @@ async function runGate({ suites, recordDir, label } = {}) {
 
 module.exports = {
   runGate,
+  // For test/gate-timings.js, which keeps only the registry's units when it reads CI logs.
+  unitsOf,
   // For test/helpers/gateUnit.js, which applies them to its one suite.
   errorText, normalize, settle, snapshotEnv, envChangesSince, restoreEnv, describeEnvChanges,
 };

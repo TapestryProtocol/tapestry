@@ -105,3 +105,11 @@ The owner chose to split the gate across two runners (story `test-gate-speed` #1
   - no retries;
   - the concurrency group;
   - the 40-minute hang guard, now on each part.
+
+## Amendment 4 (2026-12-11): six parts
+
+The gate runs in six parts, up from two, balanced by each suite's measured time (ADR `test-gate-speed/0001`, Amendment 5). With 623 suites, each of the two parts took 16 to 19 minutes.
+
+- The matrix is `part: [1, 2, 3, 4, 5, 6]`, and each leg runs `npm test` with `GATE_PART: <part>/6`.
+- `stack-free` is unchanged. It needs every part and fails unless all of them succeeded, and `main`'s ruleset still finds it by name.
+- W10 checks that the matrix counts 1 to n and that `GATE_PART` names the same n.
