@@ -14,12 +14,16 @@
  *   batchId     for an entry graph batch recorded, the batch's id: a UUID made once for each run of the batch, so every
  *               entry one run recorded holds the same; absent on an entry a single call recorded
  *   batchIndex  beside batchId, the index of the step that recorded it in the batch's steps, from 0, an integer
+ *   ruling      for an admin's write that changed a concept the owner protects, the tapestryKey of the owner's ruling
+ *               it cited, which opened it; absent on every other entry (story graph-operations-first-slice #100, ADR
+ *               graph-operations-first-slice/0100 Decision 4)
  * and no tapestryValue, no uuid and no edge: an entry links to nothing, so it never shows among a node's neighbors.
  * No graph write may name one (catalog/graph/_nodes.js leaves them out).
  *
  * Answered, an entry is { id, at, by: { role, pubkey }, operation, changes }, with batch: { id, index } when it holds
  * batchId: the same shape from the write that recorded it and from graph history (story graph-operations-first-slice
- * #79, ADR graph-operations-first-slice/0079 Decision 8 and the owner's ruling 1).
+ * #79, ADR graph-operations-first-slice/0079 Decision 8 and the owner's ruling 1); and with ruling, the ruling's key,
+ * when it holds one (ADR graph-operations-first-slice/0100 Decision 4).
  */
 
 const { refusal } = require('./refusal');
@@ -155,6 +159,7 @@ const ENTRY = Object.freeze({
         index: { type: 'integer', minimum: 0, description: "The index of the step that recorded the entry in the batch's steps, from 0" },
       },
     },
+    ruling: { type: 'string', description: "For an admin's write that changed a concept the owner protects, the tapestryKey of the owner's ruling it cited, which let it through; absent on every other entry" },
   },
 });
 
@@ -184,33 +189,42 @@ function byOf(caller) {
  *
  * `batch`, { id, index }, is given only by graph batch, for each of its steps: it is stored as batchId and batchIndex
  * and answered as batch. With none, the statement and its parameters are those of every entry before batch existed.
+ * `ruling`, a tapestryKey, is given only by write.js for an admin's write that passed by the ruling it cited (ADR
+ * graph-operations-first-slice/0100 Decision 4): it is stored as ruling and answered as ruling. With none, nothing of it
+ * is in the statement.
  * @param {{ run: Function }} tx
- * @param {{ at: string, caller: object, operation: string, changes: object[], batch?: { id: string, index: number }|null }} what
+ * @param {{ at: string, caller: object, operation: string, changes: object[], batch?: { id: string, index: number }|null, ruling?: string|null }} what
  */
-async function recordChange(tx, { at, caller, operation, changes, batch = null }) {
+async function recordChange(tx, { at, caller, operation, changes, batch = null, ruling = null }) {
   const by = byOf(caller);
   const params = { at, role: by.role, pubkey: by.pubkey, operation, keys: keysOf(changes), changes: JSON.stringify(changes) };
-  let inBatch = '';
+  let more = ''; // the SET's further items: a batch's, then a ruling's
   if (batch !== null && batch !== undefined) {
     if (!batch || typeof batch.id !== 'string' || !batch.id || !Number.isSafeInteger(batch.index) || batch.index < 0) {
       throw new Error(`a change entry's batch is { id, index }, a text and a whole number from 0; got ${JSON.stringify(batch)}`);
     }
-    inBatch = ', c.batchId = $batchId, c.batchIndex = $batchIndex';
+    more = ', c.batchId = $batchId, c.batchIndex = $batchIndex';
     // neo4j.int, so the driver sends an integer: a JavaScript number goes as a float.
     Object.assign(params, { batchId: batch.id, batchIndex: require('neo4j-driver').int(batch.index) });
+  }
+  if (ruling !== null && ruling !== undefined) {
+    if (typeof ruling !== 'string' || !ruling) throw new Error(`a change entry's ruling is a tapestryKey; got ${JSON.stringify(ruling)}`);
+    more += ', c.ruling = $ruling';
+    params.ruling = ruling;
   }
   const { rows } = await tx.run(
     // keyNode('c') gives the entry the shared label and its random key, as for every node a statement makes (ADR
     // graph-operations-foundation/0003 Decision 8).
     `CREATE (c:GraphChange {at: $at, byRole: $role, operation: $operation, keys: $keys, changes: $changes})
      ${keyNode('c')}
-     SET c.byPubkey = $pubkey${inBatch}
+     SET c.byPubkey = $pubkey${more}
      RETURN c.tapestryKey AS id`,
     params,
   );
   if (!rows.length || typeof rows[0].id !== 'string') throw new Error('the change entry was written, but its id did not come back');
   const entry = { id: rows[0].id, at, by, operation, changes };
-  if (inBatch) entry.batch = { id: batch.id, index: batch.index };
+  if (params.batchId !== undefined) entry.batch = { id: batch.id, index: batch.index };
+  if (params.ruling !== undefined) entry.ruling = ruling;
   return entry;
 }
 
@@ -229,6 +243,7 @@ function entryOf(row) {
   if (typeof row.batchId === 'string' && row.batchId && Number.isSafeInteger(row.batchIndex) && row.batchIndex >= 0) {
     entry.batch = { id: row.batchId, index: row.batchIndex };
   }
+  if (typeof row.ruling === 'string' && row.ruling) entry.ruling = row.ruling;
   return entry;
 }
 
@@ -273,7 +288,7 @@ async function readHistory(read, { node = null, by = null, since = null, limit =
        AND ($since IS NULL OR c.at >= $since)
        AND ($cursorAt IS NULL OR c.at < $cursorAt OR (c.at = $cursorAt AND c.tapestryKey < $cursorKey))
      RETURN c.tapestryKey AS id, c.at AS at, c.byRole AS byRole, c.byPubkey AS byPubkey, c.operation AS operation, c.changes AS changes,
-            c.batchId AS batchId, c.batchIndex AS batchIndex
+            c.batchId AS batchId, c.batchIndex AS batchIndex, c.ruling AS ruling
      ORDER BY c.at DESC, c.tapestryKey DESC
      LIMIT ${limit + 1}`,
     params,

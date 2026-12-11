@@ -20,6 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/deleteConceptGraph');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER, NOBODY, post, nodeOf, partsOf, without, diff } = G;
@@ -515,7 +516,8 @@ test('DC20: it is listed with no guard, repeatKey [concept], its three inputs an
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'delete-concept');
   assert(e, `graph delete-concept is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === '[]' && show(e.repeatKey) === show(['concept']), `a write for the owner and admins, no guard, repeatKey [concept] (Decision 1); got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(sorted(Object.keys(e.inputs))) === show(['concept', 'dryRun', 'withLinks']) && e.inputs.concept.required === true && !e.inputs.withLinks.required && !e.inputs.dryRun.required && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: concept, required, and withLinks and dryRun, booleans; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(sorted(Object.keys(PG.ownInputs(e.inputs)))) === show(['concept', 'dryRun', 'withLinks']) && e.inputs.concept.required === true && !e.inputs.withLinks.required && !e.inputs.dryRun.required && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: concept, required, and withLinks and dryRun, booleans; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = { 'not-installed': 409, 'unknown-concept': 404, 'person-node': 409, 'placeholder-node': 409, 'not-own-node': 409, 'firmware-concept': 409, 'name-keyed': 409, 'shared-part': 409, 'no-superset': 409, 'too-many-relationships': 409, 'not-empty': 409, 'in-use': 409, claimed: 409, 'still-linked': 409 };
   for (const [code, st] of Object.entries(want)) assert(status[code] === st, `its refusals include ${code} (${st}); got ${show(status)}`);

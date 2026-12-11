@@ -1,0 +1,251 @@
+'use strict';
+/**
+ * The owner's protected concepts, held on the write path (story graph-operations-first-slice #100, ADR
+ * graph-operations-first-slice/0100). write.js's writeStep calls it around a write's apply, for an admin's write.
+ *
+ *   The mark       a concept is marked when its header is an element of the instance's own concept whose slug is
+ *                  `protected` (found through that concept's class thread). A marked concept is protected, and so is
+ *                  every concept whose superset the marked concept's superset reaches along the class thread.
+ *   Its nodes      a protected concept's header, its core nodes, its superset and sets (the class thread, so a
+ *                  subconcept's superset and sets too), its property tree and its elements.
+ *   The controls   the own concepts whose slugs are `protected` and `ruling`. The header, core nodes, superset, sets and
+ *                  property tree of each, and the elements of `ruling`, change only for the owner or a local caller.
+ *                  No ruling opens them.
+ *   A ruling       an element of the own concept `ruling` whose section for it holds `concepts`, a list of concept
+ *                  headers' tapestryKeys. It opens a protected node when it names a protected concept the node belongs
+ *                  to, or a protected concept that one is below.
+ *
+ *   isGuarded(caller)          whether a write by this caller is held: every caller but the owner and a local one
+ *   stateOf(read)              the protected state, read through `read` (Decision 4, steps 1 and 4); EMPTY when the
+ *                              instance has neither a `protected` nor a `ruling` concept of its own, after one read
+ *   rulingOf(read, key, state) the cited ruling: { key, concepts: Set } for an element of `ruling` that the state holds,
+ *                              its concepts read from its section; null for a key that names no ruling
+ *   changedKeys(changes)       the keys a write's changes say it changed: node, from, concept and every one in nodes.
+ *                              A key that is only a change's `to` isn't one, so a relationship into a protected node is free
+ *   judge({ ... })             throws the refusal protected-concept when a changed key touches a control concept, or a
+ *                              protected concept the ruling doesn't open; answers whether the ruling opened anything
+ *
+ * It holds no state between calls and opens nothing when it loads: the graph helpers are required when first called.
+ */
+
+const { refusal } = require('./refusal');
+const { KEY } = require('./changes');
+
+const PROTECTED = 'protected';
+const RULING = 'ruling';
+const CODE = 'protected-concept';
+
+/** The refusal, as the built-in refusals list it (declaration.js). */
+const PROTECTED_CONCEPT = Object.freeze({
+  code: CODE,
+  status: 403,
+  when: "An admin's write that would change a concept the owner protects, citing no ruling of the owner's that names it; or one that would change the owner's protected list or rulings, which no ruling opens",
+});
+
+/** The input every write through the write path takes (index.js adds it where the operation is loaded). */
+const RULING_INPUT = Object.freeze({
+  schema: Object.freeze({ type: 'string', pattern: KEY.source }),
+  description: "The tapestryKey of a ruling of the owner's (an element of the owner's concept ruling) that names the protected concepts this write may change. Only an admin's write needs one; the owner's and a local caller's are never held",
+});
+
+const EMPTY = Object.freeze({ empty: true, control: new Map(), byNode: new Map(), up: new Map(), rulings: new Set(), rulingKeys: [] });
+
+/** Whether `caller`'s writes are held: every caller but the owner and a local one (Decision 3). */
+function isGuarded(caller) {
+  return !(caller && (caller.role === 'owner' || caller.role === 'local'));
+}
+
+const addTo = (map, key, value) => {
+  if (typeof key !== 'string' || !key || typeof value !== 'string' || !value) return;
+  if (!map.has(key)) map.set(key, new Set());
+  map.get(key).add(value);
+};
+const unique = (xs) => [...new Set(xs)];
+
+/** The nodes of each concept in `keys`: concept → the keys of its header, core nodes, class thread and property tree, and its elements apart. */
+async function nodesOf(read, keys) {
+  const K = require('./catalog/graph/_concepts');
+  const P = require('./catalog/graph/_properties');
+  const R = K.rel();
+  const nodes = new Map();
+  const elements = new Map();
+  if (!keys.length) return { nodes, elements };
+  for (const k of keys) addTo(nodes, k, k);
+  const core = await read(
+    `MATCH (h:TapestryNode)<-[:${[R.SCHEMA, R.PRIMARY, R.PROPERTIES, R.TREE, R.CORE, R.GRAPH].join('|')}]-(c:TapestryNode)
+     WHERE h.tapestryKey IN $keys
+     RETURN DISTINCT h.tapestryKey AS concept, c.tapestryKey AS node`,
+    { keys },
+  );
+  for (const r of core) addTo(nodes, r.concept, r.node);
+  const thread = await read(
+    `MATCH (h:TapestryNode)-[:${R.INIT}]->(s:Superset)
+     WHERE h.tapestryKey IN $keys
+     MATCH (s)-[:${R.PROP}*0..]->(x:TapestryNode)
+     OPTIONAL MATCH (x)-[:${R.TERM}]->(e:TapestryNode)
+     RETURN DISTINCT h.tapestryKey AS concept, x.tapestryKey AS node, e.tapestryKey AS element`,
+    { keys },
+  );
+  for (const r of thread) { addTo(nodes, r.concept, r.node); addTo(elements, r.concept, r.element); }
+  const tree = await read(
+    `MATCH (h:TapestryNode)<-[:${R.PRIMARY}]-(pp:TapestryNode)
+     WHERE h.tapestryKey IN $keys
+     MATCH (p:TapestryNode)-[:${R.MEMBER}*0..${P.MAX_DEPTH + 1}]->(pp)
+     RETURN DISTINCT h.tapestryKey AS concept, p.tapestryKey AS node`,
+    { keys },
+  );
+  for (const r of tree) addTo(nodes, r.concept, r.node);
+  return { nodes, elements };
+}
+
+/**
+ * The protected state (Decision 4, steps 1 and 4) →
+ *   { empty, control: Map(key → Set(control concept)), byNode: Map(key → Set(protected concept)),
+ *     up: Map(protected concept → Set(itself and each protected concept it is below)), rulings: Set(ruling keys),
+ *     rulingKeys: [the `ruling` concepts' section keys] }
+ * One read when the instance has neither control concept; five when it has one.
+ */
+async function stateOf(read) {
+  const K = require('./catalog/graph/_concepts');
+  const own = await K.ownConcepts(read);
+  const of = (slug) => own.filter((h) => h.slug === slug && typeof h.key === 'string' && h.key);
+  const marks = of(PROTECTED).map((h) => h.key);
+  const rulingConcepts = of(RULING);
+  const rulingHeaders = rulingConcepts.map((h) => h.key);
+  if (!marks.length && !rulingHeaders.length) return EMPTY;
+  const R = K.rel();
+
+  // Each pair of protected concepts, the one above and the one below it (itself included): the marked concepts, and
+  // every concept whose superset a marked concept's superset reaches. Each step is a MATCH of its own, so a zero-length
+  // step may come back along the relationship it went out by (one pattern never uses a relationship twice).
+  const up = new Map();
+  if (marks.length) {
+    const pairs = await read(
+      `MATCH (p:TapestryNode)-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(:TapestryNode)-[:${R.TERM}]->(m:TapestryNode)
+       WHERE p.tapestryKey IN $marks AND (m:ConceptHeader OR m:ListHeader)
+       MATCH (m)-[:${R.INIT}]->(ms:Superset)
+       MATCH (ms)-[:${R.PROP}*0..]->(sa:Superset)
+       MATCH (sa)<-[:${R.INIT}]-(a:TapestryNode)
+       WHERE a:ConceptHeader OR a:ListHeader
+       MATCH (sa)-[:${R.PROP}*0..]->(sb:Superset)
+       MATCH (sb)<-[:${R.INIT}]-(b:TapestryNode)
+       WHERE b:ConceptHeader OR b:ListHeader
+       RETURN DISTINCT a.tapestryKey AS above, b.tapestryKey AS below`,
+      { marks },
+    );
+    for (const r of pairs) { addTo(up, r.below, r.below); addTo(up, r.below, r.above); }
+  }
+  const controls = unique([...marks, ...rulingHeaders]);
+  const isControl = new Set(controls);
+  const protectedKeys = [...up.keys()].filter((k) => !isControl.has(k));
+  const { nodes, elements } = await nodesOf(read, unique([...controls, ...protectedKeys]));
+
+  const control = new Map();
+  for (const c of controls) for (const k of nodes.get(c) || []) addTo(control, k, c);
+  const rulings = new Set();
+  for (const c of rulingHeaders) for (const k of elements.get(c) || []) { addTo(control, k, c); rulings.add(k); }
+  const byNode = new Map();
+  for (const c of protectedKeys) {
+    for (const k of nodes.get(c) || []) addTo(byNode, k, c);
+    for (const k of elements.get(c) || []) addTo(byNode, k, c);
+  }
+  return {
+    empty: false,
+    control,
+    byNode,
+    up,
+    rulings,
+    rulingKeys: unique(rulingConcepts.map((h) => h.oKey).filter((x) => typeof x === 'string' && x)),
+  };
+}
+
+/**
+ * The ruling keyed `key`, read before the write (Decision 2): { key, concepts: Set } for an element of `ruling` the
+ * state holds, its concepts the strings in its section's `concepts` (none when it has no such list, or its JSON can't
+ * be read); null for a key that names no ruling.
+ */
+async function rulingOf(read, key, state) {
+  if (typeof key !== 'string' || !state || !state.rulings.has(key)) return null;
+  const N = require('./catalog/graph/_nodes');
+  const M = require('./catalog/graph/_memberships');
+  const facts = await N.whoseNode(read, key);
+  if (!facts) return null;
+  const { row, tags } = await M.readNode(read, key);
+  const got = M.jsonRead(row, tags, M.keptIn(facts), { letter: true });
+  const concepts = new Set();
+  if (!got.why) {
+    for (const oKey of state.rulingKeys) {
+      const section = got.view && got.view[oKey];
+      const list = section && typeof section === 'object' && Array.isArray(section.concepts) ? section.concepts : [];
+      for (const c of list) if (typeof c === 'string' && c) concepts.add(c);
+    }
+  }
+  return { key, concepts };
+}
+
+/** The keys a write's changes say it changed (Decision 4, step 3): node, from, concept and every one in nodes, each once. */
+function changedKeys(changes) {
+  const seen = new Set();
+  for (const c of Array.isArray(changes) ? changes : []) {
+    if (!c || typeof c !== 'object') continue;
+    for (const f of ['node', 'from', 'concept']) if (typeof c[f] === 'string' && c[f]) seen.add(c[f]);
+    if (Array.isArray(c.nodes)) for (const k of c.nodes) if (typeof k === 'string' && k) seen.add(k);
+  }
+  return [...seen];
+}
+
+/** The concepts' names, for the refusal's words: key → a name, or the key itself when no header answers one. */
+async function namesOf(read, keys) {
+  const K = require('./catalog/graph/_concepts');
+  const names = new Map();
+  try {
+    for (const h of await K.headersByKey(read, keys)) if (h.key) names.set(h.key, h.names.singular || h.name || h.key);
+  } catch { /* the keys stand for the names */ }
+  return names;
+}
+
+const inWords = (keys, names) => {
+  const each = keys.map((k) => (names.get(k) && names.get(k) !== k ? `"${names.get(k)}" (${k})` : k));
+  return each.length <= 1 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
+};
+
+/**
+ * Decision 4, steps 3 to 5: the write by `operation` changed `changed`; `before` and `after` are the state read before
+ * apply and again after it; `cited` the ruling's key as sent (or undefined), and `ruling` what rulingOf answered for it.
+ * Throws protected-concept, naming the concepts in `concepts`. Answers true when the ruling opened a protected node the
+ * write changed, so its entry names the ruling; false otherwise.
+ */
+async function judge({ read, operation, changed, before, after, cited, ruling }) {
+  const controls = new Set();
+  const closed = new Set();
+  let opened = false;
+  for (const key of changed) {
+    for (const s of [before, after]) for (const c of s.control.get(key) || []) controls.add(c);
+    const concepts = new Set();
+    for (const s of [before, after]) for (const c of s.byNode.get(key) || []) concepts.add(c);
+    if (!concepts.size) continue;
+    const openers = new Set();
+    for (const c of concepts) for (const s of [before, after]) for (const o of s.up.get(c) || [c]) openers.add(o);
+    if (ruling && [...openers].some((o) => ruling.concepts.has(o))) { opened = true; continue; }
+    for (const c of concepts) closed.add(c);
+  }
+  if (controls.size) {
+    const keys = [...controls].sort();
+    const names = await namesOf(read, keys);
+    throw refusal(CODE, `${operation} would change ${inWords(keys, names)}, the owner's own list of protected concepts and rulings. Only the owner changes them, and no ruling opens them. Stop, and ask the owner to make this change.`, { concepts: keys });
+  }
+  if (closed.size) {
+    const keys = [...closed].sort();
+    const names = await namesOf(read, keys);
+    const them = inWords(keys, names);
+    const ask = `Stop, ask the owner for a ruling that names ${keys.length > 1 ? 'them' : 'it'}, and send the same write again with ruling set to that ruling's tapestryKey.`;
+    let why;
+    if (cited === undefined || cited === null) why = 'and it cites no ruling.';
+    else if (!ruling) why = `and ${cited}, the ruling it cites, is no ruling of the owner's: no element of the owner's concept ruling has that key.`;
+    else why = `and the ruling it cites, ${cited}, doesn't name ${keys.length > 1 ? 'them' : 'it'}.`;
+    throw refusal(CODE, `${operation} would change ${them}, which the owner protects, ${why} ${ask}`, { concepts: keys });
+  }
+  return opened;
+}
+
+module.exports = { PROTECTED, RULING, PROTECTED_CONCEPT, RULING_INPUT, EMPTY, isGuarded, stateOf, rulingOf, changedKeys, judge };

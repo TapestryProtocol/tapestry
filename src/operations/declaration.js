@@ -32,6 +32,7 @@ const Ajv = require('ajv');
 const { GROUPS, REFUSED_GROUPS } = require('./groups');
 const { hasFileBody } = require('./files');
 const { findRule } = require('./rules');
+const { PROTECTED_CONCEPT } = require('./protected');
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // No input's name holds a hyphen, so --<input>-file is never an input's own name: both commands read it as the file
@@ -57,6 +58,9 @@ const BUILT_IN_REFUSALS = Object.freeze([
   // Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decision 6): every write of the graph
   // and rules groups, while the instance's firmware has no installed-firmware list.
   { code: 'firmware-unlisted', status: 409, when: "The graph holds firmware and no installed-firmware list, so the instance's own nodes can't be told from firmware's; the refusal names the migration that writes the list", applies: (d) => d.kind === 'write' && (d.group === 'graph' || d.group === 'rules') },
+  // Every write through the write path, which holds an admin's write to the owner's protected concepts (story
+  // graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 4).
+  { ...PROTECTED_CONCEPT, applies: (d) => typeof d.apply === 'function' },
 ]);
 // Two codes are reserved only where they apply: a read that answers with a file may declare its own `too-large` (ADR
 // graph-operations-foundation/0002 Decision 1), and `wrong-content-type` is every write's (ADR 0004 Decision 8).
@@ -182,6 +186,8 @@ function validateDeclaration(decl, where) {
 function writePathProblems(decl) {
   const problems = [];
   const inputs = isObject(decl.inputs) ? Object.keys(decl.inputs) : [];
+  // Every write through the path takes `ruling`, added where it is loaded (ADR graph-operations-first-slice/0100 Decision 2).
+  if (inputs.includes('ruling')) problems.push("it declares an input named ruling, which every write through the write path takes already: the ruling of the owner's it cites for a protected concept (ADR graph-operations-first-slice/0100 Decision 2)");
   if (decl.repeatKey === undefined) problems.push('it has no repeatKey: the inputs that make two calls the same write (ADR graph-operations-foundation/0004 Decision 2)');
   else if (!Array.isArray(decl.repeatKey) || !decl.repeatKey.length) problems.push('its repeatKey must name at least one of its inputs');
   else {

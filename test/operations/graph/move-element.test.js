@@ -48,6 +48,7 @@ const C = require('../../helpers/conceptGraph');
 const ME = require('../../helpers/moveElementGraph');
 const MG = require('../../helpers/membershipGraph');
 const G = require('../../helpers/graphFake');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER } = ME;
@@ -534,7 +535,8 @@ test('ME19 [AC7, Decisions 1 and 14]: listed as a write for the owner and admins
   assert(e, `graph move-element is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['node', 'from', 'to']),
     `a write for the owner and admins, no guard (Decision 7), repeatKey [node, from, to]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  const ins = e.inputs || {};
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  const ins = PG.ownInputs(e.inputs);
   assert(show(Object.keys(ins).sort()) === show(['from', 'node', 'to']) && ['node', 'from', 'to'].every((n) => ins[n].required === true), `node, from and to, each required, and nothing else; got ${show(ins)}`);
   const listed = (e.refusals || []).map((x) => [x.code, x.status]);
   const mine = listed.filter(([code]) => REFUSALS.some(([c]) => c === code));

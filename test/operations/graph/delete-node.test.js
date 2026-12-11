@@ -67,6 +67,7 @@ const S = require('../../helpers/graphOpsSuite');
 const D = require('../../helpers/deleteNodeGraph');
 const { addSeedList } = require('../../helpers/firmwareListSeed');
 const LIST = `39999:${S.TA}:installed-firmware`;
+const PG = require('../../helpers/protectedGraph');
 const { readerOver, exec, fakeGraph } = require('../../helpers/graphFake');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
@@ -550,7 +551,8 @@ test('DN13: it is listed with no guard, repeatKey [node], its one input and ever
   assert(e, `graph delete-node is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['node']),
     `a write for the owner and admins, no guard, repeatKey [node] (Decision 1); got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(Object.keys(e.inputs || {})) === show(['node']) && e.inputs.node.required === true, `one input, node, required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['node']) && e.inputs.node.required === true, `one input, node, required; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = {
     'not-installed': 409, 'unknown-node': 404, 'person-node': 409, 'placeholder-node': 409, 'not-own-node': 409, 'made-elsewhere': 409,
