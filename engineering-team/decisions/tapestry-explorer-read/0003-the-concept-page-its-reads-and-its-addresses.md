@@ -266,3 +266,9 @@ Review round 2 found that the code fixes every round 1 finding, and asked one mo
 2. **One component draws the links of parts.** `Parts.jsx` draws a bold part with a key as a link to that concept's "Overview". The Concepts table's "Sits under" cells and the lines of "Under which concepts" both draw through it, so the two stay in step (round 2, Note 2).
 
 *Note, 2026-12-11, at the gate after review round 5 and the check of its fixes:* the owner ratified Amendments 1 and 2.
+
+## Amendment 3 (2026-12-11, the merge of staging before the PR): tapestry joins the reader's table
+
+Staging's story `graph-operations-first-slice` #93 moved `firmwareUuid(slug)` onto the installed-firmware reader's `conceptAddress`. The reader answers an address with no read only for the slugs of its table, `KERNEL.slugs` in `src/lib/installedFirmware.js`. That table is the list of concept slugs code names (ADR `graph-operations-first-slice/0080`, Decision 2). It is apart from the firmware's kernel of four concept headers. Decision 4's rows start from `firmwareUuid('tapestry')`, and `tapestry` was outside the table. So on an instance with no installed list, the read would answer no rows, and GN9 of `names-from-reader` fails on a slug code names outside the table.
+
+The owner ruled at the merge: `tapestry` joins the table, which holds seventeen slugs. Decision 4 stands as written. The suites that pin the table's size take seventeen (test plan, "The merge of staging"), and the ledger row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` closes.

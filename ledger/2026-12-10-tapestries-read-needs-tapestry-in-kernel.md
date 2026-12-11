@@ -3,8 +3,8 @@
 **Id:** 2026-12-10-tapestries-read-needs-tapestry-in-kernel
 **Type:** bug
 **Opened:** 2026-12-10 (tapestry-explorer-read #3, review round 1, Non-blocking 6)
-**Status:** OPEN
-**Done:** —
+**Status:** DONE
+**Done:** 2026-12-11 (tapestry-explorer-read #3, at the merge of staging): the owner ruled to add `tapestry` to the reader's table, `KERNEL.slugs` in `src/lib/installedFirmware.js`, which now holds seventeen slugs (ADR tapestry-explorer-read/0003, Amendment 3).
 
 `graph list-tapestries` (`src/operations/catalog/graph/list-tapestries.js`) finds the firmware concept tapestry through `firmwareUuid('tapestry')` from `./_concepts`. With no such header it answers no rows and no refusal (ADR tapestry-explorer-read/0003 Decision 4).
 

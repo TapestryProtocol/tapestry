@@ -157,6 +157,8 @@ These are the build's own small calls, each logged at Implementation.
 
 **Review round 5's fixes** add no call of their own. They correct this story's count of round 4's corrections and its account of the runs with no log. In the plan they correct which files changed after round 4's gate run started, and they repeat two checks with a log. The review passed, and the owner ruled to fix its findings before the story ships.
 
+**The merge of staging before the PR** brought staging's story `graph-operations-first-slice` #93, which moved `firmwareUuid` onto the installed-firmware reader. The tapestries read then found no tapestry on an instance with no installed list, as the ledger row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` foresaw. The owner ruled to add `tapestry` to the reader's table of slugs code names (ADR 0003, Amendment 3). The table is apart from the firmware's kernel of four concept headers.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md`

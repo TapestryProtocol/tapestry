@@ -417,3 +417,5 @@ The owner ruled to add `tapestry` to the reader's table, `KERNEL.slugs` in `src/
 | `operations/graph/names-from-reader` | GN3, GN5 | seventeen kernel slugs; 24 of firmware 1.0.0's 41 concepts outside them |
 
 **Verification, before the change.** The five suites that read the table, with `list-tapestries`, read 87 passed, 14 failed (`tmp/explorer-3/review/kernel-red.log`). Each failure names `tapestry`: the seven LT tests and GN9 as above; IF2 and GN3, `tapestry`'s address null; IF3 and IH2, the table without it; IH3 and GN11, the refusal "no tapestry concept with a superset".
+
+**After the change:** the five suites read 101 passed, 0 failed (`tmp/explorer-3/review/kernel-green.log`).
