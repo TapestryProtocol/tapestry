@@ -348,6 +348,9 @@ const suites = [
   // security-auth-exposure #27: the scripts nothing runs are gone, and no caller or living doc names them. Stack-free:
   // it reads the tree with git ls-files.
   { file: 'scripts-nothing-runs-are-gone.test.js' },
+  // security-auth-exposure #28: the cypher-shell helper is retired; story 13's scan stays with no exception. Stack-free:
+  // it reads the tree with git ls-files and loads three modules.
+  { file: 'cypher-shell-helper-retired.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },

@@ -151,3 +151,13 @@ shell syntax.
 ## Out of scope
 
 The shell scripts, `bin/update.js` and the move to the driver: see the story.
+
+## Amendment 2026-12-11: the helper is gone
+
+Story 28 (`engineering-team/stories/security-auth-exposure/28-retire-the-cypher-shell-helper.md`) deleted
+`src/lib/cypher-shell.js`, with `runCypherShell`, `runCypherShellSync` and `CypherShellError`. Stories 22 to 26 had moved
+every caller onto the Bolt driver (ADR 0010), and story 27 deleted the scripts nothing ran, so nothing required it.
+Decision 1's rule now reads with no exception: no JavaScript under `src/`, `lib/` or `bin/` starts `cypher-shell`, and
+story 13's scan (`test/one-helper-runs-cypher-shell.test.js`, AC-7) allows no file to. Decisions 2 to 5 described the
+helper and go with it. `src/lib/process-label.js` keeps its `cypher-shell` label, since 24 tasks in the task registry
+still run shell scripts that start the program; those scripts are the follow-up named under "Out of scope".
