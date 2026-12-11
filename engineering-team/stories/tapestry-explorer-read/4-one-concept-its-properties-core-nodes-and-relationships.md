@@ -99,7 +99,7 @@ On 2026-12-10, with the reads that `tapestry-explorer-read` #3 records, the Prod
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md`
 - Test plan: `engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md`
-- Review: (filled in after Review phase)
+- Review: `engineering-team/reviews/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md` (round 1: CHANGES_REQUESTED)
 
 ## Deviations
 
