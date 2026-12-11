@@ -354,3 +354,15 @@ None new.
 **PASS.** The code has needed no change since round 2, round 3's code reviewer found nothing to change in it, and the scoped gate passes. Every acceptance criterion has its tests in the plan's table, and each passes. The records now agree with the code and the logs. Three non-blocking findings remain, each a word or a clause.
 
 **Completion detection.** The story's book, `tapestry-explorer-first-version`, holds 28 queue stories in five epics. Stories 1 to 3 of `tapestry-explorer-read` are done, and story 4 waits to be built. The book is not complete, so there is no close to offer.
+
+### Check of round 5's fixes (2026-12-11)
+
+The owner ruled to fix round 5's findings before the story ships. `a834d6108` changes words in the story and the test plan and changes no line of code or test. One independent reviewer checked it against round 5's asks, the logs and the file times. Each of round 5's three findings is addressed:
+
+1. Round 4's paragraph in the story counts three corrected sentences, as `75f9b6b8d` shows.
+2. The plan says the story and the plan changed after round 4's gate run started.
+3. Two checks repeat with a log. CG15's guard, run by hand with the regex the test file holds, reads as round 3 says (`tmp/explorer-3/review/cg15-guard.log`). harness-lint reads clean on the final tree (`r5-lint.log`).
+
+The check found one more count off by one. The story's "Three runs kept no log" spoke of every run the plan cites, and round 1's browser run kept none either. `c96f074e7` limits the sentence to suite runs and checks, which the three it names are; the story's next sentences cover the browser runs. It also rewords two phrases the check found unclear. harness-lint is clean after it.
+
+The code has not changed since round 2, so the scoped gate of round 5 stands. The verdict stays **PASS**.
