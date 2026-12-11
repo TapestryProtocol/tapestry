@@ -38,11 +38,19 @@
  *   CK18 readSchema gives schemaOf's schema for a json tag's value, and { problem } for no JSON; schemaOf answers as before
  *   CK19 validatorOf without detail gives errors of { keyword, schemaPath } alone; with detail each adds instancePath
  *        and params
+ *   CK20 a store entry the store can't decode (wordGraph.js's spoil): json unreadable, each check with a usable JSON
+ *        Schema unchecked, cause unreadable-json, one with an unusable one still cause schema; Spot beside it as before;
+ *        a store that can't open still fails the read (review round 1, Non-blocking 3)
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/check-node.js does not exist yet, _schemas.js
  * exports no readSchema, validatorOf takes no detail, and the catalog's §1 has no check-node row (ADR
  * tapestry-explorer-read/0005 Decisions 2 and 3). CK9's guard (judge().check passes the newcomer) and CK19's first
  * half (validatorOf without detail) pass today; each test fails after them.
+ *
+ * EXPECTED NOW (review round 1, on the built read): CK20 fails. tapestryJsonOf calls the store's get, which throws for an
+ * entry it can't decode, so the whole read fails and the page shows X36 for that word (Non-blocking 3). Its guards
+ * pass: the store's own get throws for the spoiled entries, and a store that can't open fails the read. Every other
+ * test passes.
  */
 
 const fs = require('fs');
@@ -149,11 +157,58 @@ function main() {
 }
 
 /**
+ * The store's get of each key in `dir`'s store, in a child of childEnv(dir): { threw } with its message, or { data }.
+ * A guard that an entry spoil() put really can't be decoded.
+ */
+function storeGets(dir, keys) {
+  const child = spawnSync(process.execPath, ['-e', `
+    const store = require(${JSON.stringify(STORE)});
+    const out = {};
+    for (const key of ${JSON.stringify(keys)}) {
+      try { const e = store.get(key); out[key] = { data: e && typeof e === 'object' ? e.data : e }; } catch (err) { out[key] = { threw: String(err && err.message) }; }
+    }
+    process.stdout.write('RESULT:' + JSON.stringify(out));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 60000 });
+  const out = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(out, `the store in ${dir} reads in a child; ${(child.stderr || '').slice(-600)}`);
+  return out;
+}
+
+/**
+ * CK20's two runs (review round 1, Non-blocking 3). In the first, the store holds for Rover and for broken held bytes it
+ * can't decode (wordGraph.js's spoil), and every other entry as the seed puts it. In the second, the store can't open:
+ * its path lies under a file, so the folder can't be made.
+ */
+let SPOILED = null;
+function spoiled() {
+  if (SPOILED) return SPOILED;
+  const seed = seedWord();
+  const k = seed.keys;
+  const dir = tmp(`${NAME}-spoiled-`);
+  const file = seed.file(dir);
+  seed.storeIn(dir);
+  seed.spoil(dir, ['rover', 'broken-held']);
+  const gets = storeGets(dir, [k.rover, k['broken-held'], k.spot]);
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [
+    get('rover', { node: k.rover, pov: 'everyone' }),
+    get('broken-held', { node: k['broken-held'], pov: 'everyone' }),
+    get('spot', { node: k.spot, pov: 'everyone' }),
+  ] }] }, { dir }));
+  const shut = tmp(`${NAME}-shut-`);
+  const shutFile = seed.file(shut);
+  fs.writeFileSync(path.join(shut, 'not-a-folder'), 'a file where the store\'s folder would go');
+  const b = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: shutFile }, requests: [
+    get('rover', { node: k.rover, pov: 'everyone' }),
+  ] }] }, { dir: shut, env: { ...S.childEnv(shut), TAPESTRY_LMDB_PATH: path.join(shut, 'not-a-folder', 'lmdb') } }));
+  SPOILED = { a, b, seed, k, gets };
+  return SPOILED;
+}
+
+/**
  * Node `id`'s answer against its hand answer: built, builtAt by Date.parse, json, then each check in order, whole. A
  * hand problem of 'a string' asks only for a nonempty string.
  */
-function compare(d, seed, id) {
-  const want = seed.expected.checks[id];
+function compare(d, seed, id, want = seed.expected.checks[id]) {
   assert(d.node === seed.keys[id], `${id}: node is the key asked (test plan, "graph check-node"); got ${show(d.node)}`);
   assert(d.built === want.built, `${id}: built is ${want.built}, whether the node carries tapestryJsonUpdatedAt (${ADR} Decision 3); got ${show(d.built)}`);
   if (want.builtAt === null) assert(d.builtAt === null, `${id}: builtAt is null (${ADR} Decision 3); got ${show(d.builtAt)}`);
@@ -441,6 +496,33 @@ test('CK19: validatorOf(schema) gives errors of { keyword, schemaPath } alone, a
   assert(Array.isArray(plain) && plain.length === p.ajv.length && plain.every((e) => same(Object.keys(e).sort(), ['keyword', 'schemaPath'])), `guard: without detail each error is { keyword, schemaPath } alone (graph enumerate's refuses-references); got ${show(plain).slice(0, 400)}`);
   const detailed = p.validatorOf.detailed;
   assert(Array.isArray(detailed) && same(detailed, p.ajv), `with detail: true each error also carries instancePath and params (${ADR} Decision 3), for check-node's findings; got ${show(detailed).slice(0, 600)}, want ${show(p.ajv).slice(0, 600)}`);
+});
+
+test('CK20: a store entry the store can\'t decode is a Tapestry JSON the Explorer can\'t read, for that node alone: json unreadable, and each check whose JSON Schema can be used unchecked, cause unreadable-json (D59, rule 3); a JSON Schema it can\'t use still reads cause schema (rule 1 first); every other node reads as before; a store that can\'t open still fails the read (review round 1, Non-blocking 3)', () => {
+  const { a, b, seed, k, gets } = spoiled();
+  for (const id of ['rover', 'broken-held']) {
+    assert(gets[k[id]] && typeof gets[k[id]].threw === 'string', `guard: the store's own get can't decode ${id}'s entry, so it throws (wordGraph.js's UNDECODABLE); got ${show(gets[k[id]])}`);
+  }
+  assert(gets[k.spot] && gets[k.spot].data && typeof gets[k.spot].data === 'object', `guard: Spot's entry reads as the seed put it; got ${show(gets[k.spot]).slice(0, 300)}`);
+  const shut = b.req('rover');
+  assert(shut.status >= 500 && shut.body && shut.body.success === false, `guard: a store that can't open fails the read, and the card shows X36 (${ADR} Decision 3: "A store that cannot open fails the read"); got ${shut.status} ${show(shut.body).slice(0, 400)}`);
+  needDecl();
+  const NB3 = `review round 1, Non-blocking 3: one entry the store can't decode reads json unreadable, as D59's third rule asks ("Could not be checked" with RS10 for that word alone), not a failed read and X36`;
+  /** The hand answer with the entry unreadable: rule 1 still first, then rule 3. */
+  const unreadable = (id) => {
+    const want = seed.expected.checks[id];
+    return { ...want, json: 'unreadable', checks: want.checks.map((c) => (c.cause === 'schema' ? c : { ...c, outcome: 'unchecked', cause: 'unreadable-json', problem: null, findings: [] })) };
+  };
+  for (const id of ['rover', 'broken-held']) {
+    const x = a.req(id);
+    assert(x.status === 200 && x.body && x.body.data && Array.isArray(x.body.data.checks), `${id}'s store entry can't be decoded: check-node answers 200 with json unreadable (${NB3}); got ${x.status} ${show(x.body).slice(0, 600)}`);
+    compare(x.body.data, seed, id, unreadable(id));
+  }
+  const rover = a.req('rover').body.data.checks[0];
+  assert(rover.outcome === 'unchecked' && rover.cause === 'unreadable-json', `Rover's check of dog's JSON Schema reads unchecked, cause unreadable-json (D59, rule 3); got ${show(rover)}`);
+  assert(a.req('broken-held').body.data.checks.every((c) => c.cause === 'schema'), `broken held's three JSON Schemas the Explorer can't use still read cause schema: rule 1 comes before the store is read (${ADR} Decision 3); got ${show(a.req('broken-held').body.data.checks.map((c) => c.cause))}`);
+  assert(a.req('spot').status === 200, `Spot, whose entry reads, answers 200 beside them; got ${a.req('spot').status} ${show(a.req('spot').body).slice(0, 400)}`);
+  compare(a.req('spot').body.data, seed, 'spot');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

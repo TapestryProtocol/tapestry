@@ -56,10 +56,12 @@
  *   outside          orphan set, a set no concept reaches; tag node, a keyed NostrEventTag on it; change entry, a keyed
  *                    GraphChange.
  *
- * seedWord() → { state, keys, addresses, names, expected, entries, file(dir), storeIn(dir) }. keys maps each named node to
- * its tapestryKey, addresses each to its uuid, names each to its name as an answer gives it. entries are the store's
- * [tapestryKey, data] pairs; storeIn(dir) puts them into <dir>/lmdb, the store a child of graphOpsSuite.js's childEnv(dir)
- * opens. expected holds the hand answers, by the seed's ids (below).
+ * seedWord() → { state, keys, addresses, names, expected, entries, file(dir), storeIn(dir), spoil(dir, ids) }. keys maps
+ * each named node to its tapestryKey, addresses each to its uuid, names each to its name as an answer gives it. entries
+ * are the store's [tapestryKey, data] pairs; storeIn(dir) puts them into <dir>/lmdb, the store a child of
+ * graphOpsSuite.js's childEnv(dir) opens. spoil(dir, ids) then puts over each named node's entry bytes the store can't
+ * decode (UNDECODABLE; review round 1 of story 5, Non-blocking 3). expected holds the hand answers, by the seed's ids
+ * (below).
  */
 
 const path = require('path');
@@ -468,7 +470,36 @@ function seedWord({ owner = S.OWNER, ta = S.TA } = {}) {
     file(dir) { const f = path.join(dir, 'graph.json'); writeState(f, s); return f; },
     /** Put the store's entries into <dir>/lmdb, as a child of childEnv(dir) opens it. */
     storeIn(dir) { require('./fieldGraph').seedLmdb(dir, entries); },
+    /** Put over each named node's entry in <dir>/lmdb bytes the store can't decode (UNDECODABLE, below). */
+    spoil(dir, ids) { putUndecodable(dir, ids.map((id) => keys[id])); },
   };
 }
 
-module.exports = { seedWord, BUILT_AT, BUILT_ISO, PAIR_KEYS, WORD_TYPES, BREEDS, oldWordSchema };
+/**
+ * Bytes the store's own encoding can't decode: the start of a MessagePack array of five items, with none of them. The
+ * store opens its LMDB with lmdb-js's default encoding, MessagePack (src/lib/tapestry-store.js, OPTIONS), and its get of
+ * such an entry throws "Unexpected end of MessagePack data" (lmdb 3.5.2, msgpackr 1.11.9; checked 2026-12-11). A suite
+ * that puts one checks that get throws for it before it counts on it.
+ */
+const UNDECODABLE = Object.freeze([0xdc, 0x00, 0x05]);
+
+/**
+ * Put UNDECODABLE under each key of the store in <dir>/lmdb, the store a child of childEnv(dir) opens: through a handle
+ * on the same path with the store's own options and the encoding 'binary', so the bytes go in as they are. Review round
+ * 1 of story tapestry-explorer-read #5, Non-blocking 3: one entry the store can't decode is one word's Tapestry JSON the
+ * Explorer can't read, not a read that fails.
+ */
+function putUndecodable(dir, keys) {
+  const { spawnSync } = require('child_process');
+  const script = `
+    const { open } = require('lmdb');
+    const { OPTIONS } = require(${JSON.stringify(path.join(S.ROOT, 'src/lib/tapestry-store.js'))});
+    const db = open({ path: process.env.TAPESTRY_LMDB_PATH, ...OPTIONS, encoding: 'binary' });
+    for (const k of ${JSON.stringify(keys)}) db.putSync(k, Buffer.from(${JSON.stringify(UNDECODABLE)}));
+    db.close();
+    process.stdout.write('SPOILED');`;
+  const r = spawnSync(process.execPath, ['-e', script], { cwd: S.ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 60000 });
+  if (!String(r.stdout).includes('SPOILED')) throw new Error(`the undecodable entries weren't put: ${(r.stderr || '').slice(-400)}`);
+}
+
+module.exports = { seedWord, BUILT_AT, BUILT_ISO, PAIR_KEYS, WORD_TYPES, BREEDS, oldWordSchema, UNDECODABLE, putUndecodable };

@@ -24,10 +24,16 @@
  *   NC7 refusals, and every answer validates against the declared result
  *   NC8 a node no concept reaches: no concepts
  *   NC9 it only reads, the store included; the command prints the route's body; no 64-character hex; the catalog row
+ *   NC10 a store entry the store can't decode (wordGraph.js's spoil): Rover's concepts and sets as before, wordTypes
+ *       null; Spot beside it as before (review round 1, Non-blocking 3)
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/list-node-concepts.js does not exist yet, _walk.js
  * exports no setsByElement, and the catalog's §1 has no list-node-concepts row (ADR tapestry-explorer-read/0005
  * Decisions 1 and 4). NC5's guard (list-elements' own sets for Squeaky) passes today; the test fails after it.
+ *
+ * EXPECTED NOW (review round 1, on the built read): NC10 fails. tapestryJsonOf calls the store's get, which throws for
+ * an entry it can't decode, so the whole read fails and the card shows X43 (Non-blocking 3). Its guards pass. Every
+ * other test passes.
  */
 
 const fs = require('fs');
@@ -132,9 +138,39 @@ function main() {
   return MAIN;
 }
 
+/**
+ * NC10's run (review round 1, Non-blocking 3): the store holds for Rover bytes it can't decode (wordGraph.js's spoil),
+ * and every other entry as the seed puts it. gets is the store's own get of Rover's and Spot's keys, a guard.
+ */
+let SPOILED = null;
+function spoiled() {
+  if (SPOILED) return SPOILED;
+  const seed = seedWord();
+  const k = seed.keys;
+  const dir = tmp(`${NAME}-spoiled-`);
+  const file = seed.file(dir);
+  seed.storeIn(dir);
+  seed.spoil(dir, ['rover']);
+  const child = spawnSync(process.execPath, ['-e', `
+    const store = require(${JSON.stringify(STORE)});
+    const out = {};
+    for (const key of ${JSON.stringify([k.rover, k.spot])}) {
+      try { const e = store.get(key); out[key] = { data: e && typeof e === 'object' ? e.data : e }; } catch (err) { out[key] = { threw: String(err && err.message) }; }
+    }
+    process.stdout.write('RESULT:' + JSON.stringify(out));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 60000 });
+  const gets = JSON.parse((child.stdout || '').split('RESULT:')[1] || 'null');
+  assert(gets, `the store in ${dir} reads in a child; ${(child.stderr || '').slice(-600)}`);
+  const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: [
+    get('rover', { node: k.rover, pov: 'everyone' }),
+    get('spot', { node: k.spot, pov: 'everyone' }),
+  ] }] }, { dir }));
+  SPOILED = { a, seed, k, gets };
+  return SPOILED;
+}
+
 /** Node `id`'s answer against its hand answer: node, the concepts in order with their sets, and wordTypes. */
-function compare(d, seed, id) {
-  const want = seed.expected.nodeConceptsAnswer(id);
+function compare(d, seed, id, want = seed.expected.nodeConceptsAnswer(id)) {
   const idOf = new Map(Object.entries(seed.keys).map(([i, key]) => [key, i]));
   const brief = (cs) => cs.map((c) => `${idOf.get(c.tapestryKey) || c.tapestryKey}[${(c.sets || []).map((s) => idOf.get(s.tapestryKey) || `${s.tapestryKey}:${s.name}`).join(', ')}]`);
   assert(d.node === seed.keys[id], `${id}: node is the key asked (test plan, "graph list-node-concepts"); got ${show(d.node)}`);
@@ -273,6 +309,18 @@ test('NC9: it only reads, the store included; the command graph list-node-concep
   }
   const counted = OC.countedProblems(catalog, 'Graph reads', [NAME]);
   assert(counted.length === 0, `"At a glance" counts ${NAME} among the graph reads; ${counted.join('; ')}`);
+});
+
+test('NC10: a store entry the store can\'t decode is a Tapestry JSON the Explorer can\'t read, for that node alone: Rover still answers its concepts and sets, with wordTypes null, not a failed read; Spot beside it reads as before (review round 1, Non-blocking 3)', () => {
+  const { a, seed, k, gets } = spoiled();
+  assert(gets[k.rover] && typeof gets[k.rover].threw === 'string', `guard: the store's own get can't decode Rover's entry, so it throws (wordGraph.js's UNDECODABLE); got ${show(gets[k.rover])}`);
+  assert(gets[k.spot] && gets[k.spot].data && typeof gets[k.spot].data === 'object', `guard: Spot's entry reads as the seed put it; got ${show(gets[k.spot]).slice(0, 300)}`);
+  needDecl();
+  const x = a.req('rover');
+  assert(x.status === 200 && x.body && x.body.data && Array.isArray(x.body.data.concepts), `Rover's store entry can't be decoded: list-node-concepts answers 200 with wordTypes null (${ADR} Decision 4: "Null covers ... one the Explorer cannot read"; review round 1, Non-blocking 3: one entry the store can't decode reads as no word types, not a failed read and X43 on the card); got ${x.status} ${show(x.body).slice(0, 600)}`);
+  compare(x.body.data, seed, 'rover', { ...seed.expected.nodeConceptsAnswer('rover'), wordTypes: null });
+  assert(a.req('spot').status === 200, `Spot, whose entry reads, answers 200 beside it; got ${a.req('spot').status} ${show(a.req('spot').body).slice(0, 400)}`);
+  compare(a.req('spot').body.data, seed, 'spot');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

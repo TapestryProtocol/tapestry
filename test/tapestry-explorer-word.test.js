@@ -64,8 +64,11 @@
  *   WP13 check-node fails: X36 with "Try again" in the list's place, which repeats check-node alone; the head and the
  *        second card stay; nothing under the title
  *   WP14 no row: X133, and check-node is not called
- *   WP15 the second card's read: bars under its title, then X43 "The Explorer could not read the concepts this word
- *        belongs to." with "Try again", which repeats that read alone while "Validation nodes" stays
+ *   WP15 the second card's read: its status region right after its title, reading X85 "Reading the concepts this
+ *        word belongs to…" a render after it stood empty, over bars; the region stays mounted, empty, once the read
+ *        lands and when it fails; X43 "The Explorer could not read the concepts this word belongs to." with "Try
+ *        again", which repeats that read alone while "Validation nodes" stays, and the caption lands again in the
+ *        region that stood (review round 1, Blocking 2)
  *   WP16 a row whose check the marks read does not hold reads X39 "No mark"
  *   WP17 a 401 or a 403 on any of the three reads goes to the gate through onReadStatus
  *   WP18 the page's five files exist, the files that send the reads go through readAll.js and spell no Explorer
@@ -77,6 +80,10 @@
  * check too: WordPage.jsx, ValidationNodes.jsx, WordConcepts.jsx, Mark.jsx and SquareTag.jsx do not exist (Decision 7).
  * The checks past that first one were run, while this suite was written, against a throwaway stand-in page outside the
  * repository (all 18 passed) and against broken copies of it (each break failed the tests that name it).
+ *
+ * EXPECTED NOW (review round 1, on the built page): WP15 fails because WordConcepts.jsx gives its card no status region,
+ * so while the read runs a screen reader hears the title and then nothing (Blocking 2; design guide, Skeleton with its
+ * caption, B34). Every other test passes.
  */
 
 const fs = require('fs');
@@ -713,6 +720,16 @@ function heldBack(p, caption, from = 0) {
   const where = p.statuses[i].find(([, w]) => w === caption)[0];
   return p.statuses[i - 1].some(([w, ws]) => w === where && ws === '');
 }
+/** A card's status regions: how many it holds, whether the first stands right after the card's title, and its words
+ *  (story 3's, test/tapestry-explorer-concept.test.js: a region that keeps its place keeps its node, so a caption that
+ *  arrives later lands in a region that already stood). */
+function cardRegion(card, title) {
+  const regions = all(card, (x) => isNode(x) && x.props.role === 'status');
+  const kids = (card.children || []).filter(isNode);
+  const afterTitle = kids.length > 1 && /^h[1-6]$/.test(kids[0].type) && flat(text(kids[0])) === title && kids[1].props.role === 'status';
+  return { count: regions.length, afterTitle, words: regions.length ? flat(text(regions[0])) : null };
+}
+const regionWrong = (r, want) => (r.count === 1 && r.afterTitle && r.words === want ? null : `one status region right after the title, reading ${show(want)}; got ${r.count} region(s)${r.count ? `, ${r.afterTitle ? 'after the title' : 'not right after the title'}, reading ${show(r.words)}` : ''}`);
 /** The alert that reads `sentence`, and its Try again. */
 function failure(scope, sentence) {
   const alerts = visibleAll(scope, (x) => x.props.role === 'alert' && flat(vtext(x)).includes(sentence));
@@ -1186,29 +1203,46 @@ test('WP14: a word whose concepts have no JSON Schema node: "Validation nodes" h
   });
 });
 
-test('WP15: while "Which concepts it belongs to" reads, its title stands over still bars; a failed read shows "The Explorer could not read the concepts this word belongs to." (X43) with "Try again", which repeats that read alone while "Validation nodes" stays', async () => {
+test('WP15: while "Which concepts it belongs to" reads, its title stands over its status region and still bars, the region reading "Reading the concepts this word belongs to…" (X85, FILLS.wordConcepts) a render after it stood empty; the region stays mounted, empty, once the read lands and when it fails; a failed read shows "The Explorer could not read the concepts this word belongs to." (X43) with "Try again", which repeats that read alone while "Validation nodes" stays, and the caption lands again in the region that stood (review round 1, Blocking 2)', async () => {
   const w = W();
   const held = hold();
   const rover = nodePath(key('rover'), CPT.dog.tapestryKey);
   const row = plain(fill(w.X135, { concept: 'dog', sets: 'superset for the concept of dogs' }));
+  // B34: "The caption always says what the Explorer is reading, and assistive technology announces it as a status"
+  // (design guide, Skeleton with its caption); X85's fourth form with FILLS.wordConcepts, as Overview's cards fill it.
+  const caption = plain(fill(w.X85[3], { name: w.wordConcepts }));
+  const B2 = `B34; design guide, Skeleton with its caption; review round 1, Blocking 2: the card keeps a status region as ConceptOverview.jsx's cards do`;
   await onWord({ at: rover, answers: { concepts: held } }, 'WP15', async (p) => {
     const card = wordCard(p.env.tree, w.X134);
     assert(card && hiddenBars(card).length >= 1 && !hasText(card, row) && !hasText(card, w.X136), `WP15: while it reads, the card holds its title "${w.X134}" over still bars hidden from assistive technology, and no row (${ADR} Decision 7: "the title, then bars"); got ${card ? `${hiddenBars(card).length} bar(s)` : 'no card'}`);
     const at = orderOf(p.env.tree);
     const title = visibleAll(card, (x) => /^h[1-6]$/.test(x.type))[0];
     assert(hiddenBars(card).every((b) => at.get(b) > at.get(title)), 'WP15: the bars stand under the title');
+    const reading = regionWrong(cardRegion(card, w.X134), caption);
+    assert(!reading, `WP15: while it reads, the card "${w.X134}" holds ${reading} (${B2})`);
+    assert(heldBack(p, caption), `WP15: the caption "${caption}" arrives in the card's status region a render after the region stood empty, so a screen reader hears it (${B2}); the regions read ${show(p.statuses.slice(-4))}`);
     held.release(null);
     await calm(p);
     assert(hasText(p.env.tree, row), 'WP15: then the row shows');
+    const landed = regionWrong(cardRegion(wordCard(p.env.tree, w.X134), w.X134), '');
+    assert(!landed, `WP15: once the read lands, the card keeps ${landed} (${B2})`);
   });
-  await onWord({ at: rover, answers: { concepts: [R500, null] } }, 'WP15', async (p) => {
+  const again = hold();
+  await onWord({ at: rover, answers: { concepts: [R500, again] } }, 'WP15', async (p) => {
     const sentence = fill(w.X43, { name: w.wordConcepts });
     const card = wordCard(p.env.tree, w.X134);
     const f = card ? failure(card, sentence) : { alert: null };
     assert(f.alert && f.retry, `WP15: the card "${w.X134}" shows "${sentence}" (X43, FILLS.wordConcepts) with "${w.X33[0]}"`);
     const keep = rowsWrong(p.env.tree, wordOf(p, 'rover'), CPT.dog.tapestryKey, { reasons: false });
     assert(keep.length === 0 && show(h1s(p.env.tree)) === show(['Rover']), `WP15: the head and "Validation nodes" stay (B34): ${keep.join('; ')}`);
+    const failed = regionWrong(cardRegion(card, w.X134), '');
+    assert(!failed, `WP15: the failed card keeps ${failed} (${B2})`);
+    const from = p.statuses.length;
     await press(p, f.retry, `"${w.X33[0]}"`);
+    const retried = regionWrong(cardRegion(wordCard(p.env.tree, w.X134), w.X134), caption);
+    assert(!retried && heldBack(p, caption, from), `WP15: after Try again, the card's region right after its title takes the caption "${caption}" a render after it stood empty (${B2}); ${retried || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
+    again.release(null);
+    await calm(p);
     assert(reads(p, 'concepts').length === 2 && reads(p, 'page').length === 1 && reads(p, 'check').length === 1 && hasText(p.env.tree, row), `WP15: Try again repeats that read alone, and the row shows; page ${reads(p, 'page').length}, check ${reads(p, 'check').length}, concepts ${reads(p, 'concepts').length}`);
   });
 });

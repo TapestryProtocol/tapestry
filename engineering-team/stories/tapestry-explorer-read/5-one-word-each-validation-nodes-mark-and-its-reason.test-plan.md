@@ -25,7 +25,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 
 - `node` is the key asked.
 - `built` is a boolean: whether the node carries `tapestryJsonUpdatedAt`. `builtAt` is an ISO 8601 string or null. A number above 10^12 reads as milliseconds, any other positive number as seconds. A value that is no positive number gives `builtAt: null` with `built: true`.
-- `json` is `'held'`, `'missing'` (no entry, or an entry with no data) or `'unreadable'` (data that is no object).
+- `json` is `'held'`, `'missing'` (no entry, or an entry with no data) or `'unreadable'` (data that is no object, or an entry the store can't decode). An entry the store can't decode is that node's alone: its checks read by D59's rules like any other unreadable entry. A store that can't open still fails the read (ADR Decision 3; review round 1, Non-blocking 3).
 - `checks`: one for each JSON Schema node that `list-validation-nodes` would list, by concept name, then schema name, then schema tapestryKey. Each is `{ schema, concept, outcome, cause, problem, findings }`:
   - `schema` is `{ tapestryKey, name }`; `concept` is `{ tapestryKey, name, key }`, `key` the header's `oKey` (`_concepts.js`'s `headersByKey`), or null;
   - `outcome` is `'passes'`, `'fails'` or `'unchecked'`;
@@ -38,7 +38,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 
 - `node` is the key asked.
 - `concepts` is a list of `{ tapestryKey, name, key, sets }`, by name, then tapestryKey. `sets` is a list of `{ tapestryKey, name }`: each set of that concept's class thread that holds the node directly, the concept's own superset first, then by name, as `list-elements` orders an element's sets. A set keyed `{}` or with no key reads a null `tapestryKey`.
-- `wordTypes` is the Tapestry JSON's `word.wordTypes`: a list as stored, a string as a list of one, else null.
+- `wordTypes` is the Tapestry JSON's `word.wordTypes`: a list as stored, a string as a list of one, else null. An entry the store can't decode gives null, and the concepts as before (review round 1, Non-blocking 3).
 
 **`graph list-concept-relationships`** (Decision 6). Each end gains `element`, a boolean, required: whether the class thread's rows reach that node as an element the point of view keeps.
 
@@ -53,7 +53,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 CommonJS with no requires, behind `@tapestry/explorerWord` (`ui/vite.config.js`, alias and `optimizeDeps.include`). It returns ids and fills, never markup.
 
 - `markOf(check)` → `'passes'`, `'fails'` or `'unchecked'` from `check.outcome`; null for anything else.
-- `reasonsOf(check, answer, WORDS)` → a list of reasons `{ id, form, fills, mono, details }`. `id` is the words file's id. `form` is the index into a list value of WORDS (RS6 and RS7: 0 or 1), else 0. `fills` maps each slot to its text. `mono` lists the slots shown in mono: `path` for RS2 and RS6, `name` for RS3. `details` is the finding's `words` for RS8, else null. `answer` is the whole `check-node` answer, for `builtAt` and RS7's second form.
+- `reasonsOf(check, answer, WORDS)` → a list of reasons `{ id, form, fills, mono, details }`. `id` is the words file's id. `form` is the index into a list value of WORDS (RS6 and RS7: 0 or 1), else 0. `fills` maps each slot to its text. `mono` lists the slots shown in mono, in no order: `path` for RS2 and RS6, `name` for RS3, and each value slot whose value is a list or an object, as JSON: RS6's `{value}` and `{what it holds}` (ADR Decision 5, "a list or an object as JSON in mono"; Amendment 1; review round 1, Blocking 1). A string, a number, true, false or null stays plain. RS6's `{items}` and an enum's `{value}` are words that join values, not one JSON value, and stay plain. `details` is the finding's `words` for RS8, else null. `answer` is the whole `check-node` answer, for `builtAt` and RS7's second form.
 - `lineOf(reason)` → the reason's line id: `'RL1'` for RS4 and RS5, `'RL4'` for RS10, `'RL5'` for RS11, `'RL6'` for RS2, RS3, RS6, RS7 and RS8, null for RS1.
 - `linesOf(reasons)` → a list as long as `reasons`: each reason's line id where it shows, null elsewhere. A line shared by several reasons of one row shows once, under the last of them.
 - `sentenceOf(reason, WORDS)` → parts `[{ text, bold, mono }]`: the template's `**` marks give bold, each slot in `reason.mono` is a part of its own with `mono: true`.
@@ -65,10 +65,10 @@ CommonJS with no requires, behind `@tapestry/explorerWord` (`ui/vite.config.js`,
 - `dateText(iso)` → "16 Nov 2026", in UTC.
 - `kindLine(concepts)` → `{ id: 'K5', fills: { concept } }` for one concept, `{ id: 'K6', fills: { n } }` for several, null for none.
 - `seenFrom(concepts, from)` → `from` when it is a concept's tapestryKey, else the first concept's, else null.
-- `orderChecks(validationNodes, checks)` → a list as long as `validationNodes`: for each row, the check whose `schema.tapestryKey` equals the row's, else null.
+- `orderChecks(validationNodes, checks)` → a list as long as `validationNodes`: for each row, the check whose `schema.tapestryKey` equals the row's `tapestryKey` and whose `concept.tapestryKey` equals the row's `concept`, else null. One JSON Schema node under two concepts is two rows, each with its own concept's check (review round 1, Non-blocking 2).
 - `titleFail(rows, seen, answer, WORDS)` → for `rows` from `orderChecks` paired with their nodes as `[{ node, check }]`: the first row of concept `seen` whose check reads fails, as `{ row, reason, line }` with its first reason and that reason's line; else null.
 - `typesNote(wordTypes, keys)` → null, or `{ id: 'X137', form, fills }`: form 1 with `{ name }` for one word type that equals no key, form 0 with `{ names }` (`joinNames`) for several, in stored order, each once.
-- `wordOutcome(status, body)` → `'refused'` for 401 and 403, `'not-found'` for 404 and for 400, `'word'` for a 200 whose `data.concepts` has a row, `'not-word'` for a 200 with none, `'failed'` otherwise.
+- `wordOutcome(status, body)` → `'refused'` for 401 and 403; `'not-found'` only for a 404 with the code `unknown-node`, or a 400 `invalid-input` whose `input` is `node`, as story 3's `pageOutcome` reads them; `'word'` for a 200 whose `data.concepts` has a row, `'not-word'` for a 200 with none; `'failed'` otherwise, a 404 with no code or another code and a 400 naming another input among them (review round 1, Non-blocking 1).
 
 **The reason rules** (`reasonsOf`), in order:
 
@@ -122,6 +122,7 @@ CommonJS with no requires, behind `@tapestry/explorerWord` (`ui/vite.config.js`,
 - **chicken.** Hen's and egg's supersets each hold the other: a loop. Chicken is directly in hen's superset. Its word types are the string "hen".
 - **plain.** An element of box and crate. Box has a JSON Schema node, a node pointing to box's header through `IS_THE_JSON_SCHEMA_FOR` with no `JSONSchema` label, and a `JSONSchema` node keyed `{}`. Crate has no JSON Schema node, and its header's tapestryValue differs from its name.
 - **outside.** A set no concept reaches, a keyed tag node, and a keyed change entry.
+- **spoiled** (review round 1). `seed.spoil(dir, ids)` puts over each named node's entry bytes the store can't decode: `UNDECODABLE`, the start of a MessagePack array of five with none of its items, through a handle on the same path with the store's own options and the encoding `binary`. The store's get of it throws "Unexpected end of MessagePack data" (lmdb 3.5.2, msgpackr 1.11.9). CK20 spoils Rover and broken held; NC10 spoils Rover. Each suite checks first that the store's own get throws for the spoiled key.
 
 The hand answers were checked apart, from scratch scripts outside the repository: ajv agrees with all 43 hand-worked checks, and `list-elements` through the harness agrees with every concept, set order and store entry.
 
@@ -159,6 +160,10 @@ The hand answers were checked apart, from scratch scripts outside the repository
 | Decision 2: two JSON Schema nodes are two rows | VN4; CK6 |
 | Decision 3: `readSchema`, `validatorOf` with and without `detail` | CK18, CK19 |
 | Decision 3: the build date's units and an unreadable one | CK8 |
+| Decision 3: an entry the store can't decode reads unreadable; a store that can't open fails the read | CK20; NC10 |
+| Decision 5: a value slot holding a list or an object in mono | WL6, WL24 |
+| Decisions 2 and 5: one JSON Schema node under two concepts, each row its own check | WL23 |
+| Decision 5: not found only as `pageOutcome` reads it | WL22 |
 | Decision 5: the fills (`valueText`, `listText`, `oneOfText`, `kindText`, `dateText`) | WL16 to WL19 |
 | Decision 6: `element` on each end of the Relationships read | RL21 |
 | Decision 7: a node no concept reaches; a row with no check (X39) | WP3, WP16 |
@@ -203,6 +208,7 @@ The hand answers were checked apart, from scratch scripts outside the repository
 - CK17: the command prints the route's body; no 64-character hex; the catalog row.
 - CK18: `readSchema` gives `schemaOf`'s schema for an inline json tag, and `{ problem }` for no JSON; `schemaOf` answers as before.
 - CK19: `validatorOf` without `detail` gives errors of `{ keyword, schemaPath }` alone; with it, each error adds `instancePath` and `params`.
+- CK20 (review round 1, Non-blocking 3): Rover's and broken held's entries can't be decoded: each answers 200, `json` `unreadable`; Rover's check of dog's JSON Schema reads `unchecked`, cause `unreadable-json`; broken held's three unusable schemas still read cause `schema` (rule 1 first); Spot beside them reads its hand answer. Guards: the store's own get throws for the spoiled keys, and a store that can't open (its path under a file) fails the read.
 
 ### `test/operations/graph/list-node-concepts.test.js` (NC)
 
@@ -215,6 +221,7 @@ The hand answers were checked apart, from scratch scripts outside the repository
 - NC7: refusals, and every answer validates.
 - NC8: a node no concept reaches: no concepts.
 - NC9: it only reads; the command; no 64-character hex; the catalog row.
+- NC10 (review round 1, Non-blocking 3): Rover's entry can't be decoded: it answers 200 with dog and its sets, and `wordTypes` null; Spot beside it reads its hand answer. Guard: the store's own get throws for Rover's key.
 
 ### `test/operations/graph/list-concept-relationships.test.js` (RL21)
 
@@ -231,7 +238,7 @@ The hand answers were checked apart, from scratch scripts outside the repository
 - WL1: `markOf`.
 - WL2 to WL4: D59's causes: RS11, RS10, RS4, RS5 with `dateText`; rule 1 before rule 2.
 - WL5: RS2 and RS3, with `mono`.
-- WL6: RS6's two forms; `oneOfText` for an enum.
+- WL6: RS6's two forms; `oneOfText` for an enum. Changed in review round 1: an empty list and an enum against a list give `{what it holds}` in mono.
 - WL7: RS7's first form with `kindText`; item findings folded; RS7's second form when the constant's concept passes, and the first when it fails or is no concept of the word.
 - WL8: `if` never shows; a fails left with no reason gives RS8.
 - WL9: RS8 with `details`.
@@ -244,8 +251,9 @@ The hand answers were checked apart, from scratch scripts outside the repository
 - WL16 to WL19: `valueText`, `listText`, `joinNames`, `kindText`, `dateText`, `oneOfText` past five values (X82).
 - WL20: WORDS holds each id of Decision 8 equal to its row; RS9, RL2 and RL3 stay out.
 - WL21: FILLS' two new values.
-- WL22: `wordOutcome`.
-- WL23: `orderChecks`.
+- WL22: `wordOutcome`. Changed in review round 1: a 404 with no code or another code, and a 400 naming another input or with another code, read failed.
+- WL23: `orderChecks`. Changed in review round 1: one JSON Schema node under dog and animal gives each row its own concept's check; a check of the row's node for another concept is no check of that row.
+- WL24 (review round 1, Blocking 1): value slots in mono. RS6's `{what it holds}` for an enum against a list or an object and for a const against `[]`; its `{value}` for a const whose constant is an object or a list (the second form's `{items}` stays plain); a text, a number, true, false and null stay plain; RS2's path and RS3's name as before. `sentenceOf` over the reason `reasonsOf` gives renders each such slot as a part of its own in mono.
 
 ### `test/tapestry-explorer-word.test.js` (WP)
 
@@ -265,7 +273,7 @@ The page mounted at `/explorer/node/{key}`, a fake answering the three reads by 
 - WP12: X104 "Checking…" in each mark's place while `check-node` reads, never "Could not be checked".
 - WP13: `check-node` fails: X36 with "Try again", which repeats `check-node` alone; the head and the second card stay.
 - WP14: no row: X133, and `check-node` is not called.
-- WP15: the second card's read: bars under the title, then X43 "The Explorer could not read the concepts this word belongs to." with "Try again", which repeats that read alone.
+- WP15: the second card's read: bars under the title, then X43 "The Explorer could not read the concepts this word belongs to." with "Try again", which repeats that read alone. Changed in review round 1 (Blocking 2; design guide B34, "The caption always says what the Explorer is reading, and assistive technology announces it as a status"): while the read runs, the card holds one status region right after its title, reading "Reading the concepts this word belongs to…" (X85's fourth form with `FILLS.wordConcepts`) a render after it stood empty; the region stays mounted and empty once the read lands and when it fails; after "Try again" the caption lands again in the region that stood. Found as story 3's CG8 finds Overview's regions.
 - WP16: a row whose check is missing reads X39 "No mark".
 - WP17: 401 or 403 on any of the three reads goes to the gate.
 - WP18: the page's files exist and each read's query is `node` then `pov=everyone`.
@@ -288,6 +296,9 @@ The page mounted at `/explorer/node/{key}`, a fake answering the three reads by 
 - An `enum` against a list: RS6's first form, the list as JSON (WL6).
 - A word type that is no text shows as JSON and never matches a key (WL15, WP10).
 - `from` and no concepts: the not-a-word page, and no rewrite (WP3).
+- One JSON Schema node pointing to two headers: two rows, each paired with its own concept's check (WL23).
+- A store entry the store can't decode, beside entries it can (CK20, NC10).
+- A 404 from a route that never loaded: a failed read, not "No node in this graph has this tapestryKey." (WL22).
 
 ## Left to review
 
@@ -297,6 +308,8 @@ The page mounted at `/explorer/node/{key}`, a fake answering the three reads by 
 - **The rewritten address (WP4).** Decision 6 says the address is rewritten with replace when `from` names no concept of the word. WP4 accepts `from` set to the first concept or dropped.
 - **Several sets in X135.** The fixtures give one set per concept on the page, so how several are joined is not pinned. `joinNames` is the likely reading.
 - **The month in `dateText`.** The words file shows "Nov" alone. WL19 adds one "Dec" case. "Sep" or "Sept" is not pinned.
+- **An enum whose allowed values hold a list or an object.** Its `{value}` is `oneOfText`'s words with JSON inside them, and a slot is mono or not as a whole, so it stays plain. No JSON Schema on the owner's instance shows it.
+- **Which module catches an entry the store can't decode.** CK20 and NC10 pin the answers, not the place. The store's own `get` throws for such an entry and for a store that can't open alike, so the catch has to tell them apart; CK20's guard fails if it catches both.
 - **How the pure-module suite reads four open points.** `titleFail`'s `row` is the `{ node, check }` entry given. `markOf(null)` is null. A reason with no slots has `fills: {}` and `mono: []`. RS7's second form needs every check of the constant's concept to pass, so one that could not be checked gives the first form.
 
 ## Manual checks
@@ -358,3 +371,33 @@ Every failing test names the missing part in its message and cites the ADR. No o
 - The pure-module suite passed 26 of 26 against a throwaway build of this plan's names, kept outside the repository. Twenty-four bugs planted in that build one at a time were each caught by the test aimed at it.
 - The word page's suite passed 18 of 18 against a throwaway page outside the repository, and 23 planted breaks were each caught. A copy of the concept page with the links added passed CG1 to CG28, and four planted breaks were caught. WP1 to WP18 stop at their first check, the route, until the route exists, so their later checks first run at Implementation.
 - The operation suites' seed was checked apart, as "The seed" says.
+
+### Review round 1
+
+The review (`engineering-team/reviews/tapestry-explorer-read/5-one-word-each-validation-nodes-mark-and-its-reason.md`) asked for changes. Each ask that a test can hold now has one, and each of those tests fails on the built code for the reason the review gives. Confirmed on 2026-12-11, on branch `A11.4-one-word-marks` at `e3697defe` with this round's test changes on top. Each suite ran alone through the safe wrapper, with `curl` and `docker` stubbed first on `PATH`, a dead conf and every endpoint on a dead port. No output line came from a stub.
+
+```
+tapestry-explorer-word-lib   23 passed, 4 failed  WL6, WL24: reasonsOf marks only path and name as mono, so [] and
+                                                  {"name":"Ann"} read in body text (Blocking 1); WL22: a 404 with no
+                                                  code, a 404 unknown-concept and a 400 naming pov read not-found
+                                                  (Non-blocking 1); WL23: both rows of a shared JSON Schema node take
+                                                  animal's check (Non-blocking 2)
+tapestry-explorer-word       17 passed, 1 failed  WP15: "Which concepts it belongs to" holds no status region while
+                                                  it reads (Blocking 2)
+check-node                   19 passed, 1 failed  CK20: 500 "graph check-node failed: Unexpected end of MessagePack
+                                                  data" (Non-blocking 3); its two guards pass
+list-node-concepts            9 passed, 1 failed  NC10: 500 "graph list-node-concepts failed: Unexpected end of
+                                                  MessagePack data" (Non-blocking 3); its guard passes
+
+Guard, unchanged: list-validation-nodes 11/0 (it loads wordGraph.js too). harness-lint: clean.
+```
+
+No test was written for Non-blocking 4 (CSS, checked in the browser), 5, 6 or 7, as the review asks none.
+
+**How far this round's red run reaches.** Throwaway copies of the code, kept outside the repository, show that each new expectation can be met. They also show that the tests catch the likely wrong fixes:
+
+- `explorerWord.js` with the three fixes (mono for a list or an object, `wordOutcome` as `pageOutcome`, `orderChecks` matching the concept too): the pure-module suite passed 27 of 27. Three planted breaks each failed WL24: every value in mono, `sentenceOf` dropping mono on a value slot, and an enum's `{value}` in mono.
+- `WordConcepts.jsx` with Reading.jsx's `Status` right after the title: the page suite passed 18 of 18. Four planted breaks each failed WP15: the region after the body, a region mounted only while reading, the wrong fill, and a region whose caption stands on its first render.
+- `_schemas.js`'s `tapestryJsonOf` opening the store first, then catching the entry's `get`: check-node passed 20 of 20 and list-node-concepts 10 of 10. The store that can't open answered 500 with `ENOTDIR … mkdir`. Four planted breaks each failed CK20 or NC10: catching a store that can't open too, reading an undecodable entry as missing, reading the store's entry before the schema, and making up word types.
+
+The logs are in the session's scratchpad, `r2tests/` (`final-*.log`, `mirror-*.log`, `mutant-*.log`), which is not kept.

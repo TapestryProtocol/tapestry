@@ -26,7 +26,7 @@
  *   WL4   D59's order: rule 1 before rule 2, a cause before the outcome and its findings, RS1 for a pass
  *   WL5   RS2 and RS3, with mono: the record's missing section, graphContext as a section, a field in a section
  *   WL6   RS6's two forms: dog's concept header twice, the record's word types, a value, an empty list, an enum with
- *         oneOfText, an enum against a list as JSON
+ *         oneOfText, an enum against a list as JSON; a list as JSON in mono (review round 1, Blocking 1)
  *   WL7   RS7: the first form with kindText, item findings folded before or after, the second form when the
  *         constant's concept passes, and the first when it fails, could not be checked or is no concept of the word
  *   WL8   "if" never shows; a fails left with no reason gives RS8
@@ -43,8 +43,14 @@
  *   WL19  oneOfText up to five values and past five (X82), and RS6 for an enum of 47 (Decision 9, case 2)
  *   WL20  WORDS holds each id of Decision 8 equal to its row, a row of several strings as a list; RS9, RL2, RL3 out
  *   WL21  FILLS gains thisWord and wordConcepts, the fills of the story's X85 and X43
- *   WL22  wordOutcome: the page read's outcomes
- *   WL23  orderChecks: each row's check by its JSON Schema node's tapestryKey, null for a row with none
+ *   WL22  wordOutcome: the page read's outcomes, as pageOutcome reads them: not-found only for a 404 unknown-node or a
+ *         400 invalid-input naming node; a 404 with no code or another code, or a 400 naming another input, reads failed
+ *         (review round 1, Non-blocking 1)
+ *   WL23  orderChecks: each row's check by its JSON Schema node's tapestryKey and its concept's, null for a row with
+ *         none; one JSON Schema node under two concepts gives each row its own concept's check (review round 1,
+ *         Non-blocking 2)
+ *   WL24  a value slot holding a list or an object is in mono, as JSON: RS6's {what it holds} and {value}; a text, a
+ *         number, true, false or null stays plain; sentenceOf renders each such slot in mono (review round 1, Blocking 1)
  *
  * The words gap ADR 0005 Decision 5 names, RS6's {value} for a fixed list, has no row: the plan fixes its joiners
  * "one of " and " or " (ONE_OF and OR below), and the book's close sends them back to the product team.
@@ -55,6 +61,12 @@
  * exist yet (Decision 5). WL20 fails because WORDS holds none of Decision 8's ids. WL21 fails because FILLS holds no
  * thisWord and no wordConcepts (Decision 8). Each message names what is missing, with the ADR decision and the plan's
  * section. No test here is a guard that passes now.
+ *
+ * EXPECTED NOW (review round 1, on the built module): WL6 and WL24 fail because reasonsOf marks only path and name as
+ * mono, so a list or an object as JSON reads in body text (Blocking 1; ADR Decision 5, "a list or an object as JSON in
+ * mono"). WL22 fails because wordOutcome reads every 404 and every 400 as not-found (Non-blocking 1). WL23 fails
+ * because orderChecks matches a row by its JSON Schema node alone, so both rows of a shared node take the first
+ * concept's check (Non-blocking 2). Every other test passes.
  */
 
 const fs = require('fs');
@@ -451,12 +463,14 @@ test('WL1: explorerWord.js is plain CommonJS with no require and no import; mark
   assert(wrong.length === 0, `WL1: ${wrong.join('; ')} (${ADR} Decision 5: "markOf(check)", and Constraints: "The pure modules stay CommonJS with no requires"; ${PLAN_WORD})`);
 });
 
+/** Reasons with each one's mono slots sorted: `mono` lists the slots shown in mono, in no order (the plan). */
+const monoSorted = (rs) => (Array.isArray(rs) ? rs.map((r) => (r && Array.isArray(r.mono) ? { ...r, mono: [...r.mono].sort() } : r)) : rs);
 /** reasonsOf over each case [what, check, answer, want], the wrongs pushed. */
 function reasonsCases(M, WORDS, cases, wrong) {
   for (const [what, c, answer, want] of cases) {
     let got;
     try { got = M.reasonsOf(c, answer, WORDS); } catch (err) { wrong.push(`${what}: reasonsOf threw ${err.message}`); continue; }
-    if (!same(got, want)) wrong.push(`${what}: reasonsOf gave ${show(got)}, want ${show(want)}`);
+    if (!same(monoSorted(got), monoSorted(want))) wrong.push(`${what}: reasonsOf gave ${show(got)}, want ${show(want)}`);
   }
 }
 /** sentenceOf's text for one reason, or a note of what went wrong. */
@@ -559,7 +573,7 @@ test('WL5: RS3 for a name the top requires, its name in mono (the record\'s "The
   assert(wrong.length === 0, `WL5: ${wrong.join('; ')} (${ADR} Decision 5: "required at the top: RS3 ... required inside a section: RS2 ... graphContext is now one more section"; ${PLAN_RULES}, 3)`);
 });
 
-test('WL6: RS6\'s second form for a const whose word holds a list (dog\'s concept header twice, the record\'s one word type, each as the words file and the story read), its first form for a value or an empty list, and for an enum with oneOfText, an enum against a list as JSON', () => {
+test('WL6: RS6\'s second form for a const whose word holds a list (dog\'s concept header twice, the record\'s one word type, each as the words file and the story read), its first form for a value or an empty list, and for an enum with oneOfText, an enum against a list as JSON; a list as JSON in mono (review round 1, Blocking 1)', () => {
   const M = wordLib('WL6', 'reasonsOf', 'sentenceOf');
   const { WORDS } = wordsLib('WL6', 'RS6', 'X82');
   const [sample1, sample2] = rs6Samples();
@@ -578,7 +592,7 @@ test('WL6: RS6\'s second form for a const whose word holds a list (dog\'s concep
   const sizes = ['small', 'medium', 'large'];
   const enumScalar = check(C.dog, S.dog, 'fails', null, [F.enumOf('dog.size', sizes, 'huge', '#/properties/dog/properties/size/enum')]);
   const enumList = check(C.dog, S.dog, 'fails', null, [F.enumOf('dog.tags', ['a', 'b'], ['a', 'b'], '#/properties/dog/properties/tags/enum')]);
-  const R6 = (fills, form) => R('RS6', fills, { form, mono: ['path'] });
+  const R6 = (fills, form, mono = ['path']) => R('RS6', fills, { form, mono });
   const wrong = [];
   reasonsCases(M, WORDS, [
     ['dog\'s concept header against word', dh.word, dh.answer,
@@ -586,11 +600,13 @@ test('WL6: RS6\'s second form for a const whose word holds a list (dog\'s concep
     ['the record against word', rec.word, rec.answer, [R6(listFills('word', ['word']), 1)]],
     ['a const against a text', scalar, answerOf([scalar]), [R6({ path: 'dog.kind', value: Q('dog'), 'what it holds': Q('cat') }, 0)]],
     ['a const against a number', number, answerOf([number]), [R6({ path: 'dog.legs', value: '4', 'what it holds': '3' }, 0)]],
-    ['a const against an empty list', empty, answerOf([empty]), [R6({ path: WT, value: Q('word'), 'what it holds': '[]' }, 0)]],
+    // Review round 1, Blocking 1: a list as JSON is in mono, as ADR Decision 5 shows it ("a list or an object as JSON in mono").
+    ['a const against an empty list, the list as JSON in mono (review round 1, Blocking 1)', empty, answerOf([empty]),
+      [R6({ path: WT, value: Q('word'), 'what it holds': '[]' }, 0, ['path', 'what it holds'])]],
     ['an enum against a text', enumScalar, answerOf([enumScalar]),
       [R6({ path: 'dog.size', value: `${ONE_OF}${Q('small')}, ${Q('medium')}${OR}${Q('large')}`, 'what it holds': Q('huge') }, 0)]],
-    ['an enum against a list: the first form, the list as JSON', enumList, answerOf([enumList]),
-      [R6({ path: 'dog.tags', value: `${ONE_OF}${Q('a')}${OR}${Q('b')}`, 'what it holds': '["a","b"]' }, 0)]],
+    ['an enum against a list: the first form, the list as JSON in mono (review round 1, Blocking 1)', enumList, answerOf([enumList]),
+      [R6({ path: 'dog.tags', value: `${ONE_OF}${Q('a')}${OR}${Q('b')}`, 'what it holds': '["a","b"]' }, 0, ['path', 'what it holds'])]],
   ], wrong);
   // The sentences the story's check figures read.
   const figures = [
@@ -605,7 +621,7 @@ test('WL6: RS6\'s second form for a const whose word holds a list (dog\'s concep
     if (textOf(parts) !== want) wrong.push(`${what}: reads ${show(textOf(parts))}, want ${show(want)}`);
     else if (!same(parts, wantParts)) wrong.push(`${what}: parts ${show(parts)}, want ${show(wantParts)} (the path in mono)`);
   }
-  assert(wrong.length === 0, `WL6: ${wrong.join('; ')} (${ADR} Decision 5: "const and enum: RS6. The second form serves a const whose holds is a list with items", and "{value} for an enum"; ${PLAN_RULES}, 3)`);
+  assert(wrong.length === 0, `WL6: ${wrong.join('; ')} (${ADR} Decision 5: "const and enum: RS6. The second form serves a const whose holds is a list with items", "{value} for an enum", and "a list or an object as JSON in mono"; ${PLAN_RULES}, 3; ${PLAN_WORD}, mono)`);
 });
 
 test('WL7: RS7 for "must contain" on the word types: its first form with kindText ("Its word types do not say it is a validation tool."), the item findings folded before or after it; its second form when the constant\'s concept passes (the words file\'s graph and tapestry); the first form when that concept fails, could not be checked, has a row that fails, or is no concept of the word', () => {
@@ -1039,14 +1055,23 @@ test('WL21: FILLS gains thisWord, the fill of the story\'s "Reading this word…
   assert(wrong.length === 0, `WL21: ${wrong.join('; ')} (${ADR} Decision 8: "FILLS gains thisWord ("this word") ... and wordConcepts ("the concepts this word belongs to")"; ${PLAN_WORDS})`);
 });
 
-test('WL22: wordOutcome(status, body) reads the page read\'s answer: refused for 401 and 403, not-found for 404 and 400, word for a 200 with a concept, not-word for a 200 with none, and failed for anything else', () => {
+test('WL22: wordOutcome(status, body) reads the page read\'s answer as pageOutcome reads the concept page\'s: refused for 401 and 403; not-found only for a 404 unknown-node, or a 400 invalid-input naming the input node; word for a 200 with a concept, not-word for a 200 with none; failed for anything else, a 404 with no code or another code, and a 400 naming another input or with another code among them (review round 1, Non-blocking 1)', () => {
   const M = wordLib('WL22', 'wordOutcome');
   const ok = (concepts) => ({ success: true, data: { node: { tapestryKey: key(900) }, pov: 'everyone', concepts, validationNodes: [] } });
   const cases = [
     [401, null, 'refused'],
     [403, { success: false, code: 'not-allowed' }, 'refused'],
     [404, { success: false, code: 'unknown-node', error: 'x' }, 'not-found'],
+    [404, { success: false, code: 'unknown-node', error: 'x', input: 'node' }, 'not-found'],
     [400, { success: false, code: 'invalid-input', input: 'node', error: 'x' }, 'not-found'],
+    // Review round 1, Non-blocking 1: a route that never loaded answers 404 with no code, which says nothing of the word.
+    [404, null, 'failed'],
+    [404, { success: false, error: 'Not found' }, 'failed'],
+    [404, { success: false, code: 'unknown-concept', error: 'x' }, 'failed'],
+    [400, { success: false, code: 'invalid-input', input: 'pov', error: 'x' }, 'failed'],
+    [400, { success: false, code: 'unknown-input', input: 'from', error: 'x' }, 'failed'],
+    [400, { success: false, code: 'missing-input', input: 'node', error: 'x' }, 'failed'],
+    [400, null, 'failed'],
     [200, ok([{ tapestryKey: C.dog.tapestryKey, name: 'dog' }]), 'word'],
     [200, ok([{ tapestryKey: C.conceptHeader.tapestryKey, name: 'concept header' }, { tapestryKey: C.word.tapestryKey, name: 'word' }]), 'word'],
     [200, ok([]), 'not-word'],
@@ -1062,10 +1087,10 @@ test('WL22: wordOutcome(status, body) reads the page read\'s answer: refused for
     try { got = M.wordOutcome(status, body); } catch (err) { got = `threw ${err.message}`; }
     if (got !== want) wrong.push(`wordOutcome(${status}, ${show(body)}) is ${show(got)}, want ${show(want)}`);
   }
-  assert(wrong.length === 0, `WL22: ${wrong.join('; ')} (${ADR} Decision 5: "wordOutcome(status, body): the page read's outcomes", and Decision 9, case 4; ${PLAN_WORD}, wordOutcome)`);
+  assert(wrong.length === 0, `WL22: ${wrong.join('; ')} (${ADR} Decision 5: "wordOutcome(status, body): the page read's outcomes, as pageOutcome gives the concept page's", and Decision 9, case 4; review round 1, Non-blocking 1: not-found only from unknown-node, or invalid-input naming node; ${PLAN_WORD}, wordOutcome)`);
 });
 
-test('WL23: orderChecks(validationNodes, checks) gives a list as long as the rows: for each row the check whose schema\'s tapestryKey equals the row\'s, null for a row with none, a check no row names left out', () => {
+test('WL23: orderChecks(validationNodes, checks) gives a list as long as the rows: for each row the check whose schema\'s tapestryKey and concept\'s tapestryKey equal the row\'s, null for a row with none, a check no row names left out; one JSON Schema node under two concepts is two rows, each with its own concept\'s check (review round 1, Non-blocking 2)', () => {
   const M = wordLib('WL23', 'orderChecks');
   const rows = [vnRow(S.irishSetter, C.irishSetter), vnRow(S.dog, C.dog), vnRow(S.animal, C.animal), vnRow(S.word, C.word)];
   const ch = {
@@ -1077,19 +1102,87 @@ test('WL23: orderChecks(validationNodes, checks) gives a list as long as the row
   };
   // check-node answers by concept name: animal, dog, irish setter, word.
   const byName = [ch.animal, ch.dog, ch.irishSetter, ch.word];
+  // One JSON Schema node that points to the headers of dog and animal: list-validation-nodes gives two rows, check-node two
+  // checks, animal's first by concept name (ADR Decision 2: "Every JSON Schema node is a row").
+  const shared = schemaNode(111, 'JSON schema shared by dogs and animals');
+  const sharedRows = [vnRow(shared, C.dog), vnRow(shared, C.animal)];
+  const sharedDog = check(C.dog, shared, 'fails', null, [F.required('dog', 'name', '#/properties/dog/required')]);
+  const sharedAnimal = check(C.animal, shared, 'passes');
   const cases = [
     ['spot, the checks by concept name', rows, byName, [ch.irishSetter, ch.dog, ch.animal, ch.word]],
     ['a row whose check is missing, and a check no row names', rows, [ch.other, ch.word, ch.irishSetter], [ch.irishSetter, null, null, ch.word]],
     ['no check', rows, [], [null, null, null, null]],
     ['no row', [], byName, []],
+    ['one JSON Schema node under dog and animal: each row its own concept\'s check, though animal\'s comes first (review round 1, Non-blocking 2)',
+      sharedRows, [sharedAnimal, sharedDog], [sharedDog, sharedAnimal]],
+    ['a check of the row\'s JSON Schema node for another concept is no check of that row (review round 1, Non-blocking 2)',
+      [vnRow(shared, C.dog)], [sharedAnimal], [null]],
   ];
+  const label = (c) => (c ? `${c.schema && c.schema.name} for ${c.concept && c.concept.name}` : null);
   const wrong = [];
   for (const [what, vn, checks, want] of cases) {
     let got;
     try { got = M.orderChecks(vn, checks); } catch (err) { wrong.push(`${what}: orderChecks threw ${err.message}`); continue; }
-    if (!same(got, want)) wrong.push(`${what}: orderChecks gives ${show(Array.isArray(got) ? got.map((c) => c && c.schema && c.schema.name) : got)}, want ${show(want.map((c) => c && c.schema.name))}`);
+    if (!same(got, want)) wrong.push(`${what}: orderChecks gives ${show(Array.isArray(got) ? got.map(label) : got)}, want ${show(want.map(label))}`);
   }
-  assert(wrong.length === 0, `WL23: ${wrong.join('; ')} (${ADR} Decision 1: "the page places their rows by key", and Decision 7, "A row": "A row whose check the marks read does not hold ... reads No mark"; ${PLAN_WORD}, orderChecks)`);
+  assert(wrong.length === 0, `WL23: ${wrong.join('; ')} (${ADR} Decision 1: "the page places their rows by key", Decision 2: "Every JSON Schema node is a row", and Decision 7, "A row": "A row whose check the marks read does not hold ... reads No mark"; review round 1, Non-blocking 2: match the concept too; ${PLAN_WORD}, orderChecks)`);
+});
+
+test('WL24: a value slot whose value is a list or an object is in mono, as JSON (ADR Decision 5: "a list or an object as JSON in mono"): RS6\'s {what it holds} for an enum against a list or an object and for a const against an empty list, its {value} for a const whose constant is an object or a list; a text, a number, true, false or null stays plain; RS2\'s path and RS3\'s name stay in mono; sentenceOf renders each such slot as a part of its own in mono (review round 1, Blocking 1)', () => {
+  const M = wordLib('WL24', 'reasonsOf', 'sentenceOf');
+  const { WORDS } = wordsLib('WL24', 'RS2', 'RS3', 'RS6', 'X82');
+  const at = (field, kw) => `#/properties/dog/properties/${field}/${kw}`;
+  const R6 = (fills, mono, form = 0) => R('RS6', fills, { form, mono });
+  const cases = [
+    // A list or an object as JSON: in mono.
+    ['an enum against a list', F.enumOf('dog.tags', ['a', 'b'], ['a', 'b'], at('tags', 'enum')),
+      R6({ path: 'dog.tags', value: `${ONE_OF}${Q('a')}${OR}${Q('b')}`, 'what it holds': '["a","b"]' }, ['path', 'what it holds'])],
+    ['an enum against an object', F.enumOf('dog.owner', ['ann', 'bob'], { name: 'Ann' }, at('owner', 'enum')),
+      R6({ path: 'dog.owner', value: `${ONE_OF}${Q('ann')}${OR}${Q('bob')}`, 'what it holds': '{"name":"Ann"}' }, ['path', 'what it holds'])],
+    ['a const against an empty list', F.constOf(WT, 'word', [], thenConst(1)),
+      R6({ path: WT, value: Q('word'), 'what it holds': '[]' }, ['path', 'what it holds'])],
+    ['a const whose constant is an object, against an object', F.constOf('dog.owner', { name: 'Ann' }, { name: 'Bob' }, at('owner', 'const')),
+      R6({ path: 'dog.owner', value: '{"name":"Ann"}', 'what it holds': '{"name":"Bob"}' }, ['path', 'value', 'what it holds'])],
+    ['a const whose constant is an object, against a text', F.constOf('dog.owner', { name: 'Ann' }, 'Ann', at('owner', 'const')),
+      R6({ path: 'dog.owner', value: '{"name":"Ann"}', 'what it holds': Q('Ann') }, ['path', 'value'])],
+    ['a const whose constant is a list, against a list: the second form, its items in words', F.constOf(WT, ['word', 'dog'], ['word', 'cat'], '#/properties/word/properties/wordTypes/const'),
+      R6({ path: WT, value: '["word","dog"]', items: `${Q('word')} and ${Q('cat')}` }, ['path', 'value'], 1)],
+    // A text, a number, true, false or null: plain.
+    ['a const against a text', F.constOf('dog.kind', 'dog', 'cat', at('kind', 'const')),
+      R6({ path: 'dog.kind', value: Q('dog'), 'what it holds': Q('cat') }, ['path'])],
+    ['a const against a number', F.constOf('dog.legs', 4, 3, at('legs', 'const')),
+      R6({ path: 'dog.legs', value: '4', 'what it holds': '3' }, ['path'])],
+    ['a const true against false', F.constOf('dog.good', true, false, at('good', 'const')),
+      R6({ path: 'dog.good', value: 'true', 'what it holds': 'false' }, ['path'])],
+    ['a const against nothing held (null)', F.constOf('dog.name', 'Rex', null, at('name', 'const')),
+      R6({ path: 'dog.name', value: Q('Rex'), 'what it holds': 'null' }, ['path'])],
+    ['an enum against a number', F.enumOf('dog.legs', [3, 4], 5, at('legs', 'enum')),
+      R6({ path: 'dog.legs', value: `${ONE_OF}3${OR}4`, 'what it holds': '5' }, ['path'])],
+    ['an enum against a text', F.enumOf('dog.size', ['small', 'large'], 'huge', at('size', 'enum')),
+      R6({ path: 'dog.size', value: `${ONE_OF}${Q('small')}${OR}${Q('large')}`, 'what it holds': Q('huge') }, ['path'])],
+    // The path and the name, as before.
+    ['RS2, the path', F.required('graph', 'graphType', '#/properties/graph/required'), R('RS2', { path: 'graph.graphType' }, { mono: ['path'] })],
+    ['RS3, the name', F.required('', 'relationship', '#/required'), R('RS3', { name: 'relationship' }, { mono: ['name'] })],
+  ];
+  const wrong = [];
+  for (const [what, finding, want] of cases) {
+    const c = check(C.dog, S.dog, 'fails', null, [finding]);
+    let got;
+    try { got = M.reasonsOf(c, answerOf([c]), WORDS); } catch (err) { wrong.push(`${what}: reasonsOf threw ${err.message}`); continue; }
+    if (!same(monoSorted(got), monoSorted([want]))) {
+      const g = Array.isArray(got) && got[0] ? got[0] : {};
+      wrong.push(`${what}: mono ${show(g.mono)}, want ${show(want.mono)}${same({ ...g, mono: null }, { ...want, mono: null }) ? '' : `; reasonsOf gave ${show(got)}, want ${show([want])}`}`);
+      continue;
+    }
+    // sentenceOf over the reason reasonsOf gave: each such slot a part of its own in mono.
+    const entry = WORDS[want.id];
+    const template = Array.isArray(entry) ? entry[want.form] : entry;
+    let parts;
+    try { parts = norm(M.sentenceOf(got[0], WORDS)); } catch (err) { wrong.push(`${what}: sentenceOf threw ${err.message}`); continue; }
+    const wantParts = partsOf(template, want.fills, want.mono);
+    if (!same(parts, wantParts)) wrong.push(`${what}: sentenceOf gives ${show(parts)}, want ${show(wantParts)}`);
+  }
+  assert(wrong.length === 0, `WL24: ${wrong.join('; ')} (${ADR} Decision 5, "The fills": "A value: a string in curly quotes, “word”; a number, true, false or null as JSON; a list or an object as JSON in mono"; review round 1, Blocking 1; ${PLAN_WORD}, mono)`);
 });
 
 // ── runner ─────────────────────────────────────────────────────────────────────────────────────────────────────────
