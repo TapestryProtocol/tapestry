@@ -1,6 +1,6 @@
 # ADR 0095: A set-link node is firmware's own by its install record
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/95-firmware-set-links-are-firmwares.md`
 **Builds on:** ADR graph-operations-first-slice/0078 (Decision 3, Measured, open question 6), 0066 (how `graph describe-node` marks firmware's nodes), 0054 (Decision 5, `firmwareNodeAddresses`), 0037 (the install record, Decisions 4, 6, 7 and 9, Amendment 3), 0069 (Amendment 2, what an install by import must write), 0043 (firmware leaves the repo)

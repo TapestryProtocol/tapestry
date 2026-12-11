@@ -241,6 +241,25 @@ A second script called each read through `callOperation` in its node process, wi
 
 **Against Decision 11's bound.** The cold Elements read took 1.34 s in all, under the 2 s bound. So Implementation goes on, and the concept's tables keep every row in the page. The graph holds one size, the owner's. Each walk starts at the concept's header and never reaches the elements outside word.
 
+**On staging (2026-12-11, after the story's merge).** The staging instance ran the merge commit `35e6e8b03` on Neo4j 5.26.10, the stack's version. On the owner's yes, one read-only SSH session called the four reads through the container's loopback, with `pov=everyone`, for seven concepts. It followed each table to its last page. All 39 calls answered 200. `graph list-concepts` with counts and placement answered 57 concepts in 865 ms over HTTP inside the container. The script timed 32 of the calls, and no other timed call took more than 381 ms.
+
+| Concept | Reading | Elements, counted and listed | Sets, counted, listed and total | Tapestries that list it |
+|---|---|---|---|---|
+| word | is-word | 507 and 507, in three pages | 53, 53 and 53 | test tap, test tapestry |
+| json schema | reaches-word, through validation tool | 46 and 46 | 1, 1 and 1 | none |
+| tapestry | reaches-word, through graph | 4 and 4 | 1, 1 and 1 | none |
+| nostr relay | reaches-word | 12 and 12 | 14, 14 and 14 | none |
+| graph rule | under-none | 12 and 12 | 1, 1 and 1 | none |
+| cat | under-none | 0 and 0 | 1, 1 and 1 | Tapestry for Cat, Tapestry for Organism |
+| bengal cat | under-none | 0 and 0 | 1, 1 and 1 | Tapestry for Cat |
+
+- Each concept's row from `list-concepts` with `concept` equals its row in the full list.
+- Each count equals the rows its table lists (Decision 7). Every element carries its sets, one to four for word's. Each concept's sets hold one superset.
+- `graph list-tapestries` with no `lists` answered staging's four tapestries. With `lists`, none was unread, and the owner's point of view gave the same rows as everyone's.
+- word's Elements read took 234, 240 and 74 ms for its three pages of 200, 548 ms in all, under Decision 11's bound of 2 s.
+
+So the four reads run on 5.26.10 and give answers of the shape the measured runs gave. The check read the answers alone: it did not rebuild staging's graph to compare each row. An earlier run of the same calls read the answers' `{success, data}` wrapper wrongly and counted no rows; its calls answered 200 too.
+
 ## Amendment 1 (2026-12-10, review round 1): what the fixes settled
 
 Review round 1 found two places where the build contradicts the story's own words, and seven smaller ones. The owner ruled at the round 1 gate: fix every finding. The fixes settle four points this ADR's text leaves open or states otherwise. The fix rounds after reviews 2 and 3 corrected the record of items 1, 2 and 4. The owner ratifies this amendment with Amendment 2 at the gate where the review passes. The gates after rounds 2 and 3 ruled to fix every finding and settled neither amendment.
