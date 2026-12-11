@@ -43,6 +43,8 @@
  *   exits, a Neo4j integer parameter written as { "$int": "<digits>" }. The first call opens a timer that holds the
  *   event loop until closeDriver, as the driver's open connections hold it, so a script that never closes the driver
  *   never ends here either.
+ *   With a `graph` in the scenario (story #26), a statement no rule answers runs on the Cypher engine over it, as with
+ *   install's engine, and the graph the run leaves is written to `graphRecord` when the process exits.
  */
 
 const path = require('path');
@@ -244,4 +246,6 @@ if (process.env.SDRIVER_SCENARIO && require.main !== module) {
     all.push(...api.takeCalls());
     if (scenario.record) fs.writeFileSync(scenario.record, JSON.stringify(writableInts(all)));
   });
+  if (scenario.graph) api.setEngine({ state: scenario.graph });
+  if (scenario.graph && scenario.graphRecord) process.on('exit', () => fs.writeFileSync(scenario.graphRecord, JSON.stringify(scenario.graph)));
 }

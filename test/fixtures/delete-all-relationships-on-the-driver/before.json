@@ -1,0 +1,267 @@
+{
+  "recorded": "against the code before story security-auth-exposure #26, by recordBefore() in test/delete-all-relationships-on-the-driver.test.js; sites copied from test/fixtures/one-helper-runs-cypher-shell/before.json",
+  "sites": {
+    "deleteAllRelationships count": [
+      "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
+      "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
+    ],
+    "deleteAllRelationships batch": [
+      "{\"query\":\"MATCH ()-[r]->() WITH r LIMIT 400000 DELETE r RETURN count(r) as deleted\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
+    ]
+  },
+  "runs": {
+    "an empty graph": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Counting total relationships...",
+        "<time>: Found 0 relationships to delete",
+        "<time>: Processing batch #1...",
+        "<time>: No more relationships to delete or an error occurred",
+        "<time>: All relationships have been deleted",
+        "<time>: Counting total relationships...",
+        "<time>: Found 0 relationships to delete",
+        "<time>: SUCCESS: All relationships have been deleted"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Starting ALL RELS relationship deletion process",
+          "<time>: Counting total relationships...",
+          "<time>: Found 0 relationships to delete",
+          "<time>: Processing batch #1...",
+          "<time>: No more relationships to delete or an error occurred",
+          "<time>: All relationships have been deleted",
+          "<time>: Counting total relationships...",
+          "<time>: Found 0 relationships to delete",
+          "<time>: SUCCESS: All relationships have been deleted"
+        ]
+      },
+      "cypherShellCalls": [
+        "count",
+        "batch",
+        "count"
+      ]
+    },
+    "several batches": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Counting total relationships...",
+        "<time>: Found 1000000 relationships to delete",
+        "<time>: Processing batch #1...",
+        "<time>: Deleted 400,000 relationships in this batch",
+        "<time>: Progress: 400,000 / 1,000,000 (40.00%)",
+        "<time>: Time elapsed: <n> minutes",
+        "<time>: Estimated time remaining: <n> minutes",
+        "<time>: Deletion rate: <n> relationships per minute",
+        "<time>: Processing batch #2...",
+        "<time>: Deleted 400,000 relationships in this batch",
+        "<time>: Progress: 800,000 / 1,000,000 (80.00%)",
+        "<time>: Time elapsed: <n> minutes",
+        "<time>: Estimated time remaining: <n> minutes",
+        "<time>: Deletion rate: <n> relationships per minute",
+        "<time>: Processing batch #3...",
+        "<time>: Deleted 400,000 relationships in this batch",
+        "<time>: Progress: 1,200,000 / 1,000,000 (120.00%)",
+        "<time>: Time elapsed: <n> minutes",
+        "<time>: Estimated time remaining: <n> minutes",
+        "<time>: Deletion rate: <n> relationships per minute",
+        "<time>: All relationships have been deleted",
+        "<time>: Counting total relationships...",
+        "<time>: Found 1000000 relationships to delete",
+        "<time>: WARNING: 1000000 relationships still remain"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Starting ALL RELS relationship deletion process",
+          "<time>: Counting total relationships...",
+          "<time>: Found 1000000 relationships to delete",
+          "<time>: Processing batch #1...",
+          "<time>: Deleted 400,000 relationships in this batch",
+          "<time>: Progress: 400,000 / 1,000,000 (40.00%)",
+          "<time>: Time elapsed: <n> minutes",
+          "<time>: Estimated time remaining: <n> minutes",
+          "<time>: Deletion rate: <n> relationships per minute",
+          "<time>: Processing batch #2...",
+          "<time>: Deleted 400,000 relationships in this batch",
+          "<time>: Progress: 800,000 / 1,000,000 (80.00%)",
+          "<time>: Time elapsed: <n> minutes",
+          "<time>: Estimated time remaining: <n> minutes",
+          "<time>: Deletion rate: <n> relationships per minute",
+          "<time>: Processing batch #3...",
+          "<time>: Deleted 400,000 relationships in this batch",
+          "<time>: Progress: 1,200,000 / 1,000,000 (120.00%)",
+          "<time>: Time elapsed: <n> minutes",
+          "<time>: Estimated time remaining: <n> minutes",
+          "<time>: Deletion rate: <n> relationships per minute",
+          "<time>: All relationships have been deleted",
+          "<time>: Counting total relationships...",
+          "<time>: Found 1000000 relationships to delete",
+          "<time>: WARNING: 1000000 relationships still remain"
+        ],
+        "var/lib/brainstorm/manage/deleteRels/progress.json": "{\n  \"deleted\": 1200000,\n  \"totalCount\": 1000000,\n  \"startTime\": \"<time>\"\n}"
+      },
+      "cypherShellCalls": [
+        "count",
+        "batch",
+        "batch",
+        "batch",
+        "count"
+      ]
+    },
+    "resumed from progress.json": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Processing batch #1...",
+        "<time>: Deleted 400,000 relationships in this batch",
+        "<time>: Progress: 800,000 / 1,000,000 (80.00%)",
+        "<time>: Time elapsed: <n> minutes",
+        "<time>: Estimated time remaining: <n> minutes",
+        "<time>: Deletion rate: <n> relationships per minute",
+        "<time>: Processing batch #2...",
+        "<time>: Deleted 400,000 relationships in this batch",
+        "<time>: Progress: 1,200,000 / 1,000,000 (120.00%)",
+        "<time>: Time elapsed: <n> minutes",
+        "<time>: Estimated time remaining: <n> minutes",
+        "<time>: Deletion rate: <n> relationships per minute",
+        "<time>: All relationships have been deleted",
+        "<time>: Counting total relationships...",
+        "<time>: Found 1000000 relationships to delete",
+        "<time>: WARNING: 1000000 relationships still remain"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Starting ALL RELS relationship deletion process",
+          "<time>: Processing batch #1...",
+          "<time>: Deleted 400,000 relationships in this batch",
+          "<time>: Progress: 800,000 / 1,000,000 (80.00%)",
+          "<time>: Time elapsed: <n> minutes",
+          "<time>: Estimated time remaining: <n> minutes",
+          "<time>: Deletion rate: <n> relationships per minute",
+          "<time>: Processing batch #2...",
+          "<time>: Deleted 400,000 relationships in this batch",
+          "<time>: Progress: 1,200,000 / 1,000,000 (120.00%)",
+          "<time>: Time elapsed: <n> minutes",
+          "<time>: Estimated time remaining: <n> minutes",
+          "<time>: Deletion rate: <n> relationships per minute",
+          "<time>: All relationships have been deleted",
+          "<time>: Counting total relationships...",
+          "<time>: Found 1000000 relationships to delete",
+          "<time>: WARNING: 1000000 relationships still remain"
+        ],
+        "var/lib/brainstorm/manage/deleteRels/progress.json": "{\n  \"deleted\": 1200000,\n  \"totalCount\": 1000000,\n  \"startTime\": \"<time>\"\n}"
+      },
+      "cypherShellCalls": [
+        "batch",
+        "batch",
+        "count"
+      ]
+    },
+    "a failed count": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Counting total relationships...",
+        "<time>: Error counting relationships: cypher-shell failed (count relationships): exit 1",
+        "<time>: Processing batch #1...",
+        "<time>: No more relationships to delete or an error occurred",
+        "<time>: Counting total relationships...",
+        "<time>: Error counting relationships: cypher-shell failed (count relationships): exit 1"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Starting ALL RELS relationship deletion process",
+          "<time>: Counting total relationships...",
+          "<time>: Error counting relationships: cypher-shell failed (count relationships): exit 1",
+          "<time>: Processing batch #1...",
+          "<time>: No more relationships to delete or an error occurred",
+          "<time>: Counting total relationships...",
+          "<time>: Error counting relationships: cypher-shell failed (count relationships): exit 1"
+        ],
+        "var/lib/brainstorm/manage/deleteRels/progress.json": "{\n  \"deleted\": 0,\n  \"totalCount\": null,\n  \"startTime\": \"<time>\"\n}"
+      },
+      "cypherShellCalls": [
+        "count",
+        "batch",
+        "count"
+      ]
+    },
+    "a failed batch": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Counting total relationships...",
+        "<time>: Found 5 relationships to delete",
+        "<time>: Processing batch #1...",
+        "<time>: Error deleting batch: cypher-shell failed (delete relationships batch): exit 1",
+        "<time>: No more relationships to delete or an error occurred",
+        "<time>: Counting total relationships...",
+        "<time>: Found 5 relationships to delete",
+        "<time>: WARNING: 5 relationships still remain"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Starting ALL RELS relationship deletion process",
+          "<time>: Counting total relationships...",
+          "<time>: Found 5 relationships to delete",
+          "<time>: Processing batch #1...",
+          "<time>: Error deleting batch: cypher-shell failed (delete relationships batch): exit 1",
+          "<time>: No more relationships to delete or an error occurred",
+          "<time>: Counting total relationships...",
+          "<time>: Found 5 relationships to delete",
+          "<time>: WARNING: 5 relationships still remain"
+        ],
+        "var/lib/brainstorm/manage/deleteRels/progress.json": "{\n  \"deleted\": 0,\n  \"totalCount\": 5,\n  \"startTime\": \"<time>\"\n}"
+      },
+      "cypherShellCalls": [
+        "count",
+        "batch",
+        "count"
+      ]
+    },
+    "a folder that can't be made": {
+      "status": 1,
+      "stdout": [
+        "<time>: Fatal error: ENOTDIR: not a directory, mkdir '<root>/var/lib/brainstorm/manage/deleteRels'"
+      ],
+      "stderr": [],
+      "files": {
+        "log/deleteAllRelationships.log": [
+          "<time>: Fatal error: ENOTDIR: not a directory, mkdir '<root>/var/lib/brainstorm/manage/deleteRels'"
+        ],
+        "var/lib/brainstorm/manage": "a file where the folder goes\n"
+      },
+      "cypherShellCalls": []
+    }
+  },
+  "answer": {
+    "commands": [
+      "/usr/local/lib/node_modules/brainstorm/src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.sh"
+    ],
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "answer": {
+      "success": true,
+      "continueInBackground": true,
+      "message": "Delete all relationships completed",
+      "output": [
+        "<time>: Starting ALL RELS relationship deletion process",
+        "<time>: Counting total relationships...",
+        "<time>: Found 0 relationships to delete",
+        "<time>: Processing batch #1...",
+        "<time>: No more relationships to delete or an error occurred",
+        "<time>: All relationships have been deleted",
+        "<time>: Counting total relationships...",
+        "<time>: Found 0 relationships to delete",
+        "<time>: SUCCESS: All relationships have been deleted"
+      ]
+    }
+  }
+}
