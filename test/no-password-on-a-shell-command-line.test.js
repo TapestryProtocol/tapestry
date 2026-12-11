@@ -34,6 +34,14 @@ const SETUP = 'setup/neo4jConstraintsAndIndexes.sh';
 const ENSURE = 'src/algos/personalizedGrapeRank/ensureRawDataCsv.sh';
 const MONITOR = 'src/manage/monitor/neo4jPerformanceMonitor.sh';
 const INTEGRATION = 'deploy/launcher/test/integration.sh';
+// Scripts that start their own throwaway Neo4j with auth off and run cypher-shell in it through docker exec, so there
+// is no password to give. Each holds while its file starts the container with NEO4J_AUTH=none; if auth is turned on
+// there, the allowance no longer applies and rule 6 reads the script like any other.
+const AUTH_OFF = {
+  'scripts/measure/list-misfits/container.sh': 'the list-misfits measurement runs on the plain neo4j image with auth off',
+};
+const AUTH_OFF_START = /\bdocker\s+run\b[\s\S]*?-e\s+NEO4J_AUTH=none\b/;
+const authOff = (rel, src) => Object.prototype.hasOwnProperty.call(AUTH_OFF, rel) && AUTH_OFF_START.test(src);
 
 const SCRIPTS = [
   'setup/neo4jConstraintsAndIndexes.sh',
@@ -249,7 +257,8 @@ function sweep(files) {
       }
     }
     // Rule 6: an export of both names before the first line that runs cypher-shell outside docker exec -e.
-    const runs = reader.cypherShellCommands(src, lexed).filter((c) => !(c.kind === 'docker' && dockerExecWithEnv(c.cmd)));
+    const runs = reader.cypherShellCommands(src, lexed)
+      .filter((c) => !(c.kind === 'docker' && (dockerExecWithEnv(c.cmd) || authOff(rel, src))));
     if (runs.length) {
       const first = Math.min(...runs.map((c) => c.line));
       const ex = exportsBefore(lines, first);
@@ -478,7 +487,7 @@ test('AC-2 no line after the export assigns either name, except in front of a co
   assert(problems.length === 0, list(problems));
 });
 
-test('AC-2 the 54 scripts are the scripts that run cypher-shell, and integration.sh is the one that runs it through docker exec', () => {
+test('AC-2 the 54 scripts are the scripts that run cypher-shell, and integration.sh and the auth-off scripts are the ones that run it through docker exec', () => {
   const direct = [];
   const docker = [];
   for (const rel of shellFiles()) {
@@ -491,9 +500,22 @@ test('AC-2 the 54 scripts are the scripts that run cypher-shell, and integration
   const extra = direct.filter((r) => !SCRIPTS.includes(r));
   const missing = SCRIPTS.filter((r) => !direct.includes(r));
   assert(!extra.length && !missing.length, `run cypher-shell but not listed: ${show(extra)}; listed but run none: ${show(missing)}`);
-  assert(show(docker) === show([INTEGRATION]), `through docker exec: ${show(docker)}`);
+  assert(show(docker) === show([INTEGRATION, ...Object.keys(AUTH_OFF)]), `through docker exec: ${show(docker)}`);
   const total = SCRIPTS.reduce((n, rel) => n + reader.cypherShellCommands(readShell(rel).src, readShell(rel).lexed).length, 0);
   assert(total === 165, `${total} cypher-shell commands in the 54 scripts, expected 165`);
+});
+
+test('AC-2 each auth-off allowance names a script that starts its Neo4j with NEO4J_AUTH=none, and holds only while it does', () => {
+  for (const rel of Object.keys(AUTH_OFF)) {
+    assert(fs.existsSync(path.join(ROOT, rel)), `${rel} is allowed as auth-off but does not exist`);
+    assert(authOff(rel, fs.readFileSync(path.join(ROOT, rel), 'utf8')), `${rel} no longer starts its container with NEO4J_AUTH=none`);
+  }
+  const rel = Object.keys(AUTH_OFF)[0];
+  const on = 'docker run -d --name m -e NEO4J_AUTH=neo4j/secret neo4j:5.26\ndocker exec m cypher-shell "RETURN 1"\n';
+  const off = 'docker run -d --name m -e NEO4J_AUTH=none neo4j:5.26\ndocker exec m cypher-shell "RETURN 1"\n';
+  assert(authOff(rel, off), 'an auth-off start is not recognised');
+  assert(!authOff(rel, on), 'a start with a password is taken for auth off');
+  assert(!authOff('scripts/other.sh', off), 'a script not on the list is taken for auth off');
 });
 
 /* ─────────────── AC-3: each script gives cypher-shell the credentials it gave before ─────────────── */
