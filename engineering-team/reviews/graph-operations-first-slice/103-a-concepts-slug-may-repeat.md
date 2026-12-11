@@ -174,4 +174,24 @@ Findings 4 to 12 are tests, sentences and one comment. They can follow.
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once findings 1, 2, 3 and 13 are closed as the Verdict lists them.
+- [x] Story `**Status:**` flipped to `Done`, once findings 1, 2, 3 and 13 are closed as the Verdict lists them.
+
+## Fixes
+
+Made by a Claude agent acting as Developer, on the same branch, after the review. Four commits: `14e70524a` (the tests, four of them failing on the build before it: SR26, SR27, SR39, SR40), `fcc84fdb0` (the code, the catalog's row and two texts), `32af6e99f` (ADR 0103 accepted, ADR 0016's Amendment 6, the story and the test plan), and this section. The new suite has 42 tests, all passing; `create-concept` 46, `update-concept` 13, `concept-writes-take-header-lock` 8, `describe-concept` 21, `help-matches-answers` 23, `catalog-counts` 15 and the 21 suites under `test/operations/rules/` pass; `scripts/harness-lint.sh` is clean with the story Done; the full gate, `node test/operations.test.js`, passes with 2662 passed, 0 failed and 20 skipped. Thirteen mutations on the fixed build, each put back after its run, are killed: K06, K07 and K08 (SR12, SR36), K15 and K16 (SR14), K17 (SR38), K21 (SR37, SR39), C16 (SR41), U13 (SR33), and four on the rename: its key check dropped (SR39), the answer's key or slug from before the write (SR40), and the own concepts read on every rename (SR5).
+
+| Finding | What it became |
+|---|---|
+| 1 | By the owner's ruling that a key stays unique among the instance's own concepts, update-concept refuses `key-in-use` (409, create-concept's code and message shape, `input: 'name'`, no `rule`) when a rename of a header whose JSON holds no `oKeys` would give it a key another own concept holds. It reads the own concepts once, after both locks, and only when the rename moves the key; a header with `oKeys` reads nothing more (SR5). The answer gives the key and slug the header holds after the write (`K.derivedOf`, the fallbacks `headerOf` uses). SR39: `plainhead` to `cat` is refused naming cat, and `plainhead` again answers it. SR40: `plainhead` to `foohead` answers `foohead` for both, and `foohead` is then refused naming it. ADR 0103 records it as Decision 6's "A rename keeps keys apart" and "The answer is the concept after the write", a decision that follows from the ruling, with Context 6, Decision 3 and Consequences corrected; AC3 says the same. `K.CONCEPT.key`, update-concept's description and the catalog's row say so. |
+| 2 | SR12 asks `c#` again and gets `c~2`. PAIR gains `far` at `far~99` and `twin` at `twin~1` and `twin`; SR36 holds the repeat at the last nonce and the plain address first. |
+| 3 | ADR 0103 Context 9, the plan's AC12 row and mutation target 18 say no test holds the protected paths for this story, and that the reviewer holds them on the diff with `git diff --name-only`. No test was added. |
+| 4 | PAIR gains a second holder of the key `gadget` at `abroad`, read after `elsewhere`; SR14 asserts the message names `abroad`. |
+| 5 | SR37: after `web3`'s slug becomes `w3`, `web 3`'s message says `whose slug is w3`, word for word. |
+| 6 | SR38: `tearoom` after `Tea Room` is `created`. |
+| 7 | SR41: over a graph that lacks the core nodes graph superset, `web 3` after `web3` is refused `key-in-use` and `fresh` `not-installed`. SR33 adds a rename onto `tapestry owner goal` with the slug `set`: `firmware-slug`, before `name-keyed`. ADR 0103 Decisions 5 and 6 place both. |
+| 8 | SR26 looks for each sentence Decision 8 lists, word for word, `SIMILAR`'s description, both refusals' `when`, `K.CONCEPT.key`, and `key-in-use` and `firmware-slug` in the catalog's rows. Its two checks on the CLI skill are marked guards. |
+| 9 | SR16 keys each finding on the node's tapestryKey and asserts the 11 rules check-brain runs and the three rules check runs; its name, the plan and the story's deviation say 11. |
+| 10 | The plan marks SR18 and SR19 guards and says why, and says SR33 failed before the build on `word`, refused `slug-in-use` by the guard. The story's second deviation is corrected, and a new one names SR27's routes. |
+| 11 | `graph describe-concept`'s help: "A name or a slug two concepts share is refused ambiguous-ref". |
+| 12 | `_schemas.js`'s comment names step 2 of `src/operations/write.js`. |
+| 13 | ADR 0103 is Accepted (the owner ruled on its open questions on 2026-12-10). ADR 0016 has Amendment 6, appended, pointing to ADR 0103 for Decisions 5 to 9. The story's criteria are ticked and its Status is Done. |
