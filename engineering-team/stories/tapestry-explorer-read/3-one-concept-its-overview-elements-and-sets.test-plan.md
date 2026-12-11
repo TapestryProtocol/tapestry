@@ -49,9 +49,9 @@ The ADR names the modules and sketches their functions. A test needs exact names
 
 - `countWords(which, n, WORDS)`: `which` is `sets`, `properties` or `elements`. X94 with `n` in en-US form, or W6 for one.
 - `namesLine(names, WORDS)`: X93's second string with both forms; its half before or after ` · ` with one; null with none or no names.
-- `underLines(placement, name, WORDS)`: a list of lines, each a list of parts `{ text, bold }`. One X96 line a step, then X97 for `outside` and `under-none`; X88 alone for `is-word`; none for `no-superset`. A name the read could not give reads X84.
+- `underLines(placement, name, WORDS)`: a list of lines, each a list of parts `{ text, bold }`. One X96 line a step, then X97 for `outside` and `under-none`; X88 alone for `is-word`; none for `no-superset`. A name the read could not give reads X84. *Corrected in review round 1:* it takes a fourth argument, the placement answer's `word`, and each bold part that names another concept carries `key` (Review round 1 additions).
 - `moreWords(names, WORDS)`: `names` is a list of strings or null. `''` for none, the names joined by `, ` for one or two, else the first two and X82 with the rest's number. A null reads X84.
-- `pageOutcome(status, body)`: `concept`, `no-superset`, `not-found`, `other-kind`, `refused` or `failed`. A 200 with no row, a 404 without `unknown-node`, a 400, a 500 and status 0 are `failed`.
+- `pageOutcome(status, body)`: `concept`, `no-superset`, `not-found`, `other-kind`, `refused` or `failed`. A 200 with no row, a 404 without `unknown-node`, a 400, a 500 and status 0 are `failed`. *Corrected in review round 1:* a 400 with `invalid-input` on `concept` is `not-found` (Review round 1 additions).
 - `byName(rows)`: a new list, by name A to Z without case, then as written, then by tapestryKey, a row with no name last. Its input stays as it was.
 
 **`src/lib/explorerWords.js`.**
@@ -281,7 +281,7 @@ Review round 1 found two places where the build contradicts the story's own word
 - While the page read runs, the main area holds the status region with X85 "Reading this concept…", one bar for the title outside any card, and a mounted card (the design system's Card) with three bars.
 - Each caption above arrives in its status region one render after the region, as the tables' captions do.
 - A table cell that holds a button carries the class `explorer-cell-control`. A cell with no button carries none.
-- The page suite's `open()` records, for each render, the words of every status region (`p.statuses`). `heldBack(p, caption)` reads that record. *Corrected in the fix round:* the record first held the regions' words alone, and `heldBack` compared two renders by their count of regions. When a card's caption arrives, the other card's read can finish and its region leave in the same render, so the count differs. Each region is now named by the title of the card that holds it, or "page", and `heldBack` asks that the same region stood empty a render before. On round 1's source files the suite still fails CG3, CG8, CG9, CG10 and CG16.
+- The page suite's `open()` records, for each render, the words of every status region (`p.statuses`). `heldBack(p, caption)` reads that record. *Corrected in the fix round:* the record first held the regions' words alone, and `heldBack` compared two renders by their count of regions. When a card's caption arrives, the other card's read can finish and its region leave in the same render, so the count differs. The record now names each region by the title of the card that holds it, or "page", and `heldBack` asks that the same region stood empty a render before. On round 1's source files the suite still fails CG3, CG8, CG9, CG10 and CG16.
 
 | Finding | Tests | File | Level |
 |---|---|---|---|
@@ -311,19 +311,24 @@ tapestry-explorer-concept     11 passed, 5 failed  CG3: the key dog reads X43 "c
 list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the chunk loop
 ```
 
-**After the fix round:** `tapestry-explorer-concept-lib` 14 passed, 0 failed; `tapestry-explorer-concept` 16 passed, 0 failed; `list-tapestries` 15 passed, 0 failed. The scoped gate over the branch, run `20261211T000128Z-2551-e604` with round 1's list of 93 suites, reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites.
+*Recorded in review round 2:* this run kept no log. Round 2 ran the same tree again, `0c5a3b0ca`, and kept `tmp/explorer-3/review/r1-tests-on-r1-source.log`. It reads the same figures and the same failing tests.
+
+**After the fix round:** `tapestry-explorer-concept-lib` 14 passed, 0 failed; `tapestry-explorer-concept` 16 passed, 0 failed; `list-tapestries` 15 passed, 0 failed. The scoped gate, run `20261211T000128Z-2551-e604` with round 1's list of 93 suites, reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `0c5a3b0ca` with the fix round's files uncommitted, each last changed before the run started. `3fe8bea20` commits those files and adds only this plan's results.
 
 **The browser run after the fix round**, against a fresh `vite build` served with a fake API, in Dark, at 1440 px unless named:
 
-- custom nip's card "Under which concepts" links "written content" and both bold "word"s of X97, each to its concept's address; its own name stays bold text;
-- a mounted card has 24 px of padding, and its title is an `h2` in `h4`, 20 px, with no margin;
-- with the placement read slowed, the card reads "Reading the concepts this concept sits under…" over bars of 320, 240 and 96 px, each 16 px high, their tops 28 px apart;
-- with the page read slowed, the main area reads "Reading this concept…" over a 320 by 16 px bar and a card with the three bars;
-- `/explorer/concept/dog` shows X49, X50 with "dog", and "Go to Concepts", with no "Try again";
-- the K3 sentence stops at 768 px (`--container-prose`) in a 976 px main area;
-- a closed row whose names fit one line stands 49 px with the button; its names and the button's words start 16 px from the cell's edge, as plain cells do; a row whose names wrap stands 69 px, every line of names inset 16 px; an open row of five names stands 89 px.
+- custom nip's card "Under which concepts" links "written content" and both bold "word"s of X97, each to its concept's address. Its own name stays bold text.
+- A mounted card has 24 px of padding. Its title is an `h2` in `h4`, 20 px, with no margin.
+- With the placement read slowed, the card reads "Reading the concepts this concept sits under…" over bars of 320, 240 and 96 px. Each bar is 16 px high, and their tops stand 28 px apart.
+- With the page read slowed, the main area reads "Reading this concept…" over a 320 by 16 px bar and a card with the three bars.
+- `/explorer/concept/dog` shows X49, X50 with "dog", and "Go to Concepts", with no "Try again".
+- The K3 sentence stops at 768 px (`--container-prose`) in a 976 px main area.
+- A closed row whose names fit one line stands 49 px with the button. Its names and the button's words start 16 px from the cell's edge, as plain cells do.
+- A row whose names wrap stands 69 px, every line of names inset 16 px. An open row of five names stands 89 px.
 
-At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).
+At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in the main checkout's `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).
+
+*Corrected in review round 2:* this run kept no record of its widths. A 976 px main area is the main area of a window 1,024 px wide; at 1,440 px it is 1,232 px. The run after round 2's fix, below, names the width of each measure and keeps a log.
 
 ## Review round 2 additions
 
@@ -340,3 +345,27 @@ The node harness renders each state afresh and does not model React's timing of 
 **Verification, before the fix round:** the page suite reads 13 passed, 3 failed (CG8, CG9, CG15), each on its own check (`tmp/explorer-3/review/r2-tests-before.log`). The suite runs whole on CG8's first slug only, so the failed card's checks wait for the fix.
 
 **The run round 2 asked for.** Round 1's own tests, on round 1's source files: a tree of `0c5a3b0ca`, which adds the tests to `1fe123f9e` and changes no source file. `tapestry-explorer-concept-lib` reads 12 passed, 2 failed (CC5, CC7). `tapestry-explorer-concept` reads 11 passed, 5 failed (CG3, CG8, CG9, CG10, CG16). `list-tapestries` reads 15 passed, 0 failed. The log is `tmp/explorer-3/review/r1-tests-on-r1-source.log`.
+
+**After the fix round:** the page suite reads 16 passed, 0 failed. The Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r2-fix-suites.log`). The scoped gate, run `20261211T002833Z-30657-844d`, took the branch's diff again and derived round 1's 93 suites. It reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. Round 2's tests extend CG8, CG9, CG10 and CG15 and add none, so the count holds. It stood on `536aea39a` with round 2's fix uncommitted, each file last changed before the run started. The fix commit holds those files and adds only this plan's results.
+
+**The browser run after round 2's fix**, against a fresh `vite build` (`dist5`) served with the same fake API. Each JSON answer is in `tmp/explorer-3/browser/r2-measures.log`.
+
+At a window of 1,440 by 900 px:
+
+- The main area is 1,232 px wide. The K3 sentence stops at 768 px.
+- custom nip's card "Under which concepts" links "written content" and both bold "word"s of X97, each to its concept's address. Its own name stays bold text.
+- A mounted card has 24 px of padding. Its title is an `h2` in `h4`, 20 px, weight 500, with no margin.
+- Each Overview card holds one status region right after its title. Once the card has read, the region is empty, out of the flow and 0 px high. The title and the first line stand 12 px apart, the card's gap.
+- The placement read failed: the card's region stands empty beside the alert. After "Try again", with the read slowed, the caption "Reading the concepts this concept sits under…" stands in the same node, over bars of 320, 240 and 96 px, each 16 px high, their tops 28 px apart. Once the read answers, the region is empty again and the lines show.
+- The tapestries read answers the same way: the same node, then its caption, then the names.
+- With the page read slowed, the main area reads "Reading this concept…" over a 320 by 16 px title bar and a card of 24 px padding with the three bars. Once the page read answers, the title reads "custom nip", and no bar of the title or the reading card stays.
+- `/explorer/concept/dog` shows X49, X50 with "dog", and the link "Go to Concepts". It shows no button.
+- Elements: the row with the button stands 49 px closed, its names on one line. Its names and the plain cells' words start 16 px from their cells' edges and stand level, 16 and 15 px down. Open, the row stands 89 px.
+- Sets: the row with the button wraps to two lines and stands 69 px, closed or open.
+- In a row taller than one line, the names start 4 px under the cell's top, and the other cells' words stand mid-row, since table cells align to the middle.
+
+At a window of 1,024 by 768 px:
+
+- The main area is 976 px wide. The K3 sentence stops at 768 px. Each Overview card holds its empty region right after its title.
+- Elements: the row with the button wraps to two lines and stands 69 px closed, and 89 px open, its names on three lines. Sets: the row stands 69 px.
+- Every line of names starts 16 px from the cell's edge.

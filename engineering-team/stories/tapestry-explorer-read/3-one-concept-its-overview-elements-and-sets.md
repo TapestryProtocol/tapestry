@@ -136,14 +136,20 @@ These are the build's own small calls, each logged at Implementation.
 - **`ExplorerTable` shows no choice row for one choice or none.** The two concept tables pass none.
 - **The address `/explorer` sends to the Concepts table once the gate opens.** Its redirect is a child route now, so it waits for the role check as every Explorer page does.
 
-**Review round 1's fixes** add these calls. ADR 0003's Amendment 1 records what the fixes settled in its Decisions.
+**Review round 1's fixes** add these calls. ADR 0003's Amendment 1 records what the fixes settled in its Decisions. The owner ruled to fix every finding: the two blocking and seven non-blocking ones. The review's ten Notes stay for the book's close, apart from the tenth note's `readAll.js` comment.
 
 - **One correction to a round 1 test.** `heldBack` in `tapestry-explorer-concept.test.js` first compared each render's status regions by count. When a card's caption arrives, another card's read can finish and its region leave in the same render, so the count differs. The helper now names each region by the title of the card that holds it, or "page". It still fails on the code before the fix, where no card had a status region and the page's caption stood in its first render. The owner accepts or returns it at the gate into review round 2.
-- **A page file beyond the Implementation notes.** `Reading.jsx` draws a mounted card's reading state: the status region, its caption held back one render, and the three bars. The page's reading card draws its bars too.
+- **A page file beyond the Implementation notes.** `Reading.jsx` draws a mounted card's reading state: the status region, its caption held back one render, and the three bars. The page's reading card draws its bars too. Round 2 changed what it exports (below).
 - **`explorer-overview-card` is now `explorer-mounted-card`,** since the page's reading state draws the same card.
 - **The page's title bar stands on the page ground,** as the Page frame gives it, though the Skeleton's rule puts bars on a card only.
-- **A list of names past two stays inline text.** Its names take the button's side padding on every line they wrap to. A cell whose names fit one line stands 49 px with the button. One whose names wrap stands 69 px, as wrapped text would.
+- **A list of names past two stays inline text.** Its names take the button's side padding on every line they wrap to. A row whose names fit one line stands 49 px with the button: a cell of 48 px and the row's line. One whose names wrap stands 69 px, as wrapped text would. In a row taller than one line, the names start at the cell's top, under 2 px of padding, and the other cells' words stand mid-row. The book's close takes this up (round 2, Non-blocking 2).
 - **`readAll.js`'s header no longer claims each address stands in one file.** The review's tenth note found the address of `graph list-concepts` in three.
+
+**Review round 2's fixes** add these calls. ADR 0003's Amendment 2 records them. The owner ruled to fix every finding again: the blocking one, six non-blocking ones, and Notes 1 and 2. Note 3 asks nothing.
+
+- **Each Overview card keeps its status region in every state.** `Reading.jsx` now exports `Status` and `Bars` and no default. Each card holds `Status` right after its title, and the bars while it reads.
+- **`Parts.jsx` draws the links of a part with a key.** The Concepts table's `SitsUnder` and the Overview's `UnderLine` are gone, and both draw through `Parts`. This touches story 2's `ConceptsTable.jsx`; its suites pass unchanged.
+- **The records name what each run stood on.** The test plan names each browser width and the tree of each gate run, and keeps a log of each run it cites.
 
 ## Linked artifacts
 

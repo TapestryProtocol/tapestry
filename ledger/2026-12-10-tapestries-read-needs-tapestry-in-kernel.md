@@ -8,9 +8,9 @@
 
 `graph list-tapestries` (`src/operations/catalog/graph/list-tapestries.js`) finds the firmware concept tapestry through `firmwareUuid('tapestry')` from `./_concepts`. With no such header it answers no rows and no refusal (ADR tapestry-explorer-read/0003 Decision 4).
 
-A planned change moves `firmwareUuid` onto `src/lib/installedFirmware.js`'s `conceptAddress`. That reader answers a slug outside its kernel of 16 slugs only when the instance's installed-firmware list names the header, and `tapestry` is outside the kernel. On an instance with no installed list, `firmwareUuid('tapestry')` would then answer null. The read would return nothing, and every concept's Overview would read "No tapestry lists this concept." (X98), which is false there.
+A planned change moves `firmwareUuid` onto `src/lib/installedFirmware.js`'s `conceptAddress`, the installed-firmware reader of ADR `graph-operations-first-slice/0080`. Whoever makes that change starts from that reader. It answers a slug outside its kernel of 16 slugs only when the instance's installed-firmware list names the header, and `tapestry` is outside the kernel. On an instance with no installed list, `firmwareUuid('tapestry')` would then answer null. The read would return nothing, and every concept's Overview would read "No tapestry lists this concept." (X98), which is false there.
 
-Today's tests guard it in part: `test/helpers/conceptPageGraph.js` seeds the header at `39998:<SBA>:tapestry` and writes no installed list, so `test/operations/graph/list-tapestries.test.js` LT2 to LT7 fail under that change unless its seed writes a list.
+Today's tests guard it in part: `test/helpers/conceptPageGraph.js` seeds the header at `39998:<SBA>:tapestry` and writes no installed list, so the tests of `test/operations/graph/list-tapestries.test.js` that expect rows fail under that change unless the seed writes a list: LT2 to LT5, LT7 and LT15. LT6 expects no rows and passes either way.
 
 Fix shape, for the author of that change: add `tapestry` to the kernel, or keep a path that finds the header on an instance with no installed list. Then close this row.
 

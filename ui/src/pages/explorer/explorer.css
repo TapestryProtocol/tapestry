@@ -386,8 +386,8 @@
   box-decoration-break: clone;
 }
 
-/* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground and
-   stands on a card only. */
+/* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground. It
+   stands on a card, apart from the page's title bar while the page read runs (Page frame). */
 .explorer .explorer-table-card .explorer-status {
   padding: 0 var(--space-4);
 }
@@ -710,7 +710,8 @@
   margin-left: 0;
 }
 /* A mounted card's reading state: the caption, then three bars 12 px apart, 320, 240 and 96 px wide (Mounted card;
-   Skeleton with its caption). The page's title bar is the long one. A bar never runs past its card. */
+   Skeleton with its caption). The page's title bar is the long one. A bar never runs past what holds it: its card, or
+   the main area for the title bar. */
 .explorer .explorer-card-lines {
   display: flex;
   flex-direction: column;

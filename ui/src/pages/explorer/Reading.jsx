@@ -1,24 +1,22 @@
 import { useEffect, useState } from 'react';
 
 /**
- * The reading state of a part that is no table (design guide, Skeleton with its caption and Mounted card; review round
- * 1 of tapestry-explorer-read #3): the caption X85 in a status region, then three still bars, 320, 240 and 96 px wide
- * and 12 px apart, hidden from assistive technology. The region stands from the first render and takes the caption a
- * render later, so a screen reader hears it (B34), as the tables' captions do. Each mount holds the caption back
- * again, so a "Try again" that reads afresh is heard too.
+ * The reading state of a part that is no table (design guide, Skeleton with its caption and Mounted card; review rounds
+ * 1 and 2 of tapestry-explorer-read #3).
+ *
+ * Status is a mounted card's status region. It stands in every state of the card, right after the card's title, so
+ * React keeps its node from one state to the next, as the tables keep theirs. It takes its caption a render after it
+ * first stands, so a screen reader hears the first caption (B34). A caption that comes after "Try again" lands in a
+ * region that already stood, and is heard too.
  */
-export default function Reading({ caption }) {
+export function Status({ caption }) {
   const [on, setOn] = useState(false);
   useEffect(() => { setOn(true); }, []);
-  return (
-    <>
-      <p role="status" className="explorer-status body-small">{on ? caption : null}</p>
-      <Bars />
-    </>
-  );
+  return <p role="status" className="explorer-status body-small">{on && caption ? caption : null}</p>;
 }
 
-/** Three still bars for the lines a mounted card will hold. */
+/** Three still bars for the lines a mounted card will hold: 320, 240 and 96 px wide, 12 px apart, hidden from assistive
+ *  technology. */
 export function Bars() {
   return (
     <div className="explorer-card-lines" aria-hidden="true">

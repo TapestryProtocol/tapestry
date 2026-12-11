@@ -9,6 +9,7 @@ import {
 import { readView, withView } from '@tapestry/explorerTable';
 import { Card } from './ds/Card';
 import ExplorerTable from './ExplorerTable';
+import Parts from './Parts';
 import Skeleton from './Skeleton';
 import FailurePanel from './FailurePanel';
 import NothingToShow from './NothingToShow';
@@ -48,15 +49,6 @@ const NOUN = { one: WORDS.L20[1], many: WORDS.L20[0], thing: FILLS.thing, things
 
 const nameOf = (row) => (typeof row.name === 'string' && row.name !== '' ? row.name : null);
 const descriptionOf = (row) => (typeof row.description === 'string' && row.description !== '' ? row.description : null);
-
-// A "Sits under" cell's parts, each bold part with a key a link to that concept's "Overview".
-function SitsUnder({ of }) {
-  return of.map((p, i) => {
-    if (!p.bold) return <span key={i}>{p.text}</span>;
-    if (!p.key) return <strong key={i}>{p.text}</strong>;
-    return <Link key={i} to={conceptPath(p.key)} className="explorer-link"><strong>{p.text}</strong></Link>;
-  });
-}
 
 export default function ConceptsTable({ onReadStatus }) {
   const [names, setNames] = useState(NAMES.reading);
@@ -187,7 +179,7 @@ export default function ConceptsTable({ onReadStatus }) {
     };
     const sitsCell = (row) => {
       const state = sitsState(row, placement);
-      if (state === COUNTS.in) return <SitsUnder of={sitsUnderParts(row.placement, WORDS, word)} />;
+      if (state === COUNTS.in) return <Parts of={sitsUnderParts(row.placement, WORDS, word)} />;
       if (state === COUNTS.pending) return <span className="explorer-bar explorer-bar-sits" aria-hidden="true" />;
       return WORDS.X40[1];
     };
