@@ -123,6 +123,13 @@ Review round 2 added these:
 | 37 | R12 also checks that a task whose process is alive reads as running | handler |
 | 37 | `R37 every chunked answer reached its last chunk, and each stream answered an event` | walk |
 
+A failed CI run added one more. Node 22 split a stream's two writes into two chunks where Node 24 had sent one, and
+the walk recorded the size lines as part of the body:
+
+| Case | Test name | Level |
+|---|---|---|
+| Chunk framing | `the walk records a chunked answer's body without its framing, however Node splits it into chunks`, with a control that writes one event in two chunks, a tick apart | walk |
+
 Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk's AC-7 in
 `test/failure-answers-walk.test.js`; AC-3, AC-4's sign-in check, AC-5, the handlers' AC-7 and AC-8 in
 `test/failure-answers-handlers.test.js`; AC-4's scan and AC-9 in `test/failure-answers-scan.test.js`; AC-6 in
@@ -184,7 +191,8 @@ Where each test lives: AC-1 in `test/answer-failure.test.js`; AC-2 and the walk'
   the same scenario, so each Assistant publish reaches the stored key.
 - **A chunked answer ends at its last chunk.** The walk's client used to wait for the socket to close; a stream that
   sets its own `Connection: keep-alive` kept it open past the request's time. The client reads the chunks one by
-  one and records whether the last one arrived.
+  one and records whether the last one arrived. The body it records is the chunks' data without the size lines, so
+  the same writes give the same body on every Node version.
 - **What a request does after it answers.** The walk waits a second after its last request, then takes each
   request's output and child processes. Its controls include one that answers at once and logs a failed child's
   message 300 ms later.
@@ -327,3 +335,19 @@ Also passing: `one-helper-runs-cypher-shell` (105), `admin-action-sweep` (9), `t
 changes, each through its exported `run()`: 3,817 tests, none failed. `harness-lint` (85) ran on its own, since it
 takes longer than the batch runner allows, and `bash scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` does not
 exist after the runs.
+
+Run on 2026-12-10 after a failed CI run. On Node 22, AC-8 failed for the profile search stream, public and signed-in:
+the stream writes each event's two lines in two writes, Node 22 sent them as two chunks where Node 24 had sent one,
+and the walk recorded the chunk size lines as part of the body. Once the size lines are gone, the two bodies are the
+same. The new chunk framing test failed before the fix (21 tests: 20 passed, 1 failed), since the body held its size
+lines. After the fix, the walk records a chunked body without them. The fixture was recorded again from the unchanged
+code with the fixed walk. Only the chunked answers changed: the two streams' success bodies, the scan stream's body
+keys (`error,success` where the framing read as text, and empty where it read as a number).
+
+- `failure-answers-walk`: 21 passed, five times out of five.
+- `failure-answers-handlers`: 34 passed, five times out of five.
+- `answer-failure` (52), `failure-answers-scan` (31) and `host-state-reads` (16) passed once each.
+- On Node 26, `failure-answers-walk` (21) and `failure-answers-handlers` (34) also pass. This Mac has no Node 22.
+- `harness-lint` (85) passed, and `bash scripts/harness-lint.sh` is clean.
+
+`~/.tapestry/lmdb` does not exist after the runs.

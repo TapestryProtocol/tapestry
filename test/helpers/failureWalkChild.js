@@ -333,8 +333,27 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   SERVER_PORT = server.address().port;
 
+  /** The data of a chunked body that starts at byte `from`: every whole chunk, and what arrived of the last one. */
+  const dechunk = (buf, from) => {
+    const parts = [];
+    let at = from;
+    for (;;) {
+      const eol = buf.indexOf('\r\n', at, 'latin1');
+      if (eol < 0) break;
+      const size = /^[0-9a-f]+/i.exec(buf.toString('latin1', at, eol));
+      if (!size) break;
+      const n = parseInt(size[0], 16);
+      if (n === 0) break;
+      parts.push(buf.subarray(eol + 2, Math.min(eol + 2 + n, buf.length)));
+      at = eol + 2 + n + 2;
+      if (at > buf.length) break;
+    }
+    return Buffer.concat(parts).toString('utf8');
+  };
+
   // A raw HTTP/1.1 exchange, so an answer Node's own client would refuse to parse (a handler that sets both
-  // Transfer-Encoding and Content-Length, say) is still read and judged. The body is everything after the headers.
+  // Transfer-Encoding and Content-Length, say) is still read and judged. The body is everything after the headers,
+  // less a chunked answer's size lines.
   const send = (req) => new Promise((resolve) => {
     const query = new URLSearchParams(req.query || {}).toString();
     const bodyText = req.body === undefined ? '' : JSON.stringify(req.body);
@@ -353,14 +372,17 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
       if (done) return;
       done = true;
       clearTimeout(t);
-      const raw = Buffer.concat(chunks).toString('utf8');
+      const bytes = Buffer.concat(chunks);
+      const raw = bytes.toString('utf8');
       const split = raw.indexOf('\r\n\r\n');
       const headers = split < 0 ? raw : raw.slice(0, split);
       const status = /^HTTP\/1\.[01] (\d{3})/.exec(headers);
       out.status = status ? Number(status[1]) : null;
       const type = /\r\ncontent-type:\s*([^\r\n]*)/i.exec(headers);
       out.contentType = type ? type[1] : null;
-      out.body = split < 0 ? '' : raw.slice(split + 4);
+      // A chunked answer's body is its chunks' data, without the size lines: how Node splits a body into chunks
+      // differs between versions, and a client sees the same bytes either way.
+      out.body = split < 0 ? '' : (out.chunked ? dechunk(bytes, bytes.indexOf('\r\n\r\n') + 4) : raw.slice(split + 4));
       if (!out.chunked && !out.timedOut && split >= 0) out.complete = true;
       const store = stores.get(req.key);
       out.answeredAt = store ? store.output.length : 0;

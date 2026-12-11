@@ -554,101 +554,101 @@
     "GET /api/strfry/scan/stream as public": {
       "missing": {
         "status": 500,
-        "keys": "(text)"
+        "keys": "error,success"
       },
       "missing, no stderr": {
         "status": 500,
-        "keys": "(text)"
+        "keys": "error,success"
       },
       "exit": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "exit, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "timeout": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "timeout, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "signal": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "signal, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "maxbuffer": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "maxbuffer, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "invalid": {
         "status": 500,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "invalid, no stderr": {
         "status": 500,
-        "keys": "(number)"
+        "keys": "(empty)"
       }
     },
     "GET /api/strfry/scan/stream as signed-in": {
       "missing": {
         "status": 500,
-        "keys": "(text)"
+        "keys": "error,success"
       },
       "missing, no stderr": {
         "status": 500,
-        "keys": "(text)"
+        "keys": "error,success"
       },
       "exit": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "exit, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "timeout": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "timeout, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "signal": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "signal, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "maxbuffer": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "maxbuffer, no stderr": {
         "status": 200,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "invalid": {
         "status": 500,
-        "keys": "(number)"
+        "keys": "(empty)"
       },
       "invalid, no stderr": {
         "status": 500,
-        "keys": "(number)"
+        "keys": "(empty)"
       }
     },
     "GET /api/strfry/scan/count as public": {
@@ -4360,13 +4360,13 @@
     },
     "GET /api/strfry/scan/stream as public": {
       "status": 200,
-      "keys": "(number)",
-      "body": "0\r\n\r\n"
+      "keys": "(empty)",
+      "body": ""
     },
     "GET /api/strfry/scan/stream as signed-in": {
       "status": 200,
-      "keys": "(number)",
-      "body": "0\r\n\r\n"
+      "keys": "(empty)",
+      "body": ""
     },
     "GET /api/strfry/scan/count as public": {
       "status": 200,
@@ -4421,12 +4421,12 @@
     "GET /api/search/profiles/stream as public": {
       "status": 200,
       "keys": "(text)",
-      "body": "44\r\nevent: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\n\r\n37\r\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\n\r\n33\r\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n\r\n0\r\n\r\n"
+      "body": "event: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n"
     },
     "GET /api/search/profiles/stream as signed-in": {
       "status": 200,
       "keys": "(text)",
-      "body": "44\r\nevent: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\n\r\n37\r\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\n\r\n33\r\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n\r\n0\r\n\r\n"
+      "body": "event: start\ndata: {\"searchType\":\"kind0\",\"searchString\":\"fa-name\"}\n\nevent: phase\ndata: {\"phase\":\"initial_done\",\"count\":0}\n\nevent: done\ndata: {\"reason\":\"complete\",\"total\":0}\n\n"
     },
     "GET /api/search/profiles/keyword as public": {
       "status": 200,
