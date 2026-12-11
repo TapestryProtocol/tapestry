@@ -39,6 +39,8 @@
  *                             ordered by name, from the graph-rule concept's elements; [] before the first load, with
  *                             no assistant key, and over a graph with no rule. Its problems are unreadable-rule and
  *                             duplicate-rule
+ *   ownsHeader(address)       whether address is a concept header under the assistant, 39998:<assistant>:<slug> with a
+ *                             slug; false with no assistant key (ADR graph-operations-first-slice/0113 Decision 3)
  *
  * Which relationship-type elements are firmware's (Decision 3): with an installed list, those whose address it names;
  * with none, those the assistant signed whose relationshipType.slug the kernel holds. An element of anyone else's is
@@ -397,6 +399,19 @@ function conceptAddress(slug) {
   return current().listed.has(address) ? address : null;
 }
 
+/**
+ * Whether `address` is a concept header of this instance's assistant: it starts with the kernel rule's address for the
+ * assistant and an empty slug, and has a slug after it (ADR graph-operations-first-slice/0113 Decision 3). False with no
+ * assistant key, and for anything not a string.
+ */
+function ownsHeader(address) {
+  if (typeof address !== 'string') return false;
+  const ta = assistant();
+  if (!ta) return false;
+  const prefix = addressOf(ta, '');
+  return address.startsWith(prefix) && address.length > prefix.length;
+}
+
 function installed() {
   const l = current().list;
   return { source: l.source, version: l.version, at: l.at, nodes: new Set(l.nodes), relationships: l.relationships.map((r) => ({ ...r })) };
@@ -439,4 +454,4 @@ function graphRules() {
   return current().rules.slice();
 }
 
-module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis, graphRules };
+module.exports = { KERNEL, MAX_AGE_MS, ensure, invalidate, relName, rel, relationshipTypes, conceptAddress, installed, problems, concepts, basis, graphRules, ownsHeader };

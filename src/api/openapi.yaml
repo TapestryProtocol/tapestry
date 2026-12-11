@@ -6615,8 +6615,10 @@ paths:
         Public: anyone may call it. Returns every ConceptHeader node the graph holds as
         `{ handle, name, json }`, whether or not a nostr event stands behind it. `json` is the
         header's JSON, read inline or from the Tapestry LMDB store, and is `null` when the header
-        has none or it does not parse. The Tapestries concept picker reads its options from here
-        (ADR tapestries/0008).
+        has none or it does not parse. `own` is true when the header is the instance's assistant's
+        (the installed-firmware reader's ownsHeader). The Tapestries concept picker reads its
+        options from here, keeping the headers marked own (ADR tapestries/0008, ADR
+        graph-operations-first-slice/0113).
       responses:
         '200':
           description: The concept headers
@@ -6642,6 +6644,100 @@ paths:
                         json:
                           type: object
                           nullable: true
+                        own:
+                          type: boolean
+                          description: The header is under the instance's assistant
+        '500':
+          description: The graph could not be read
+
+  /api/concept-graph/node-json:
+    get:
+      tags: [Neo4j]
+      summary: The JSON of nodes, by their own addresses
+      description: >-
+        Public: anyone may call it. Answers the JSON of each distinct address given, in the order
+        first asked, read inline or from the Tapestry LMDB store. `json` is `null` when the graph
+        holds no node there, the node has no json tag, or its value is not a JSON object. A
+        Tapestry's page resolves its imports here before it asks the relay (ADR
+        graph-operations-first-slice/0113).
+      parameters:
+        - name: uuid
+          in: query
+          required: true
+          description: A node's address; repeat the key for more, up to 50 distinct
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              minLength: 1
+              maxLength: 512
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: One entry per distinct address
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        uuid:
+                          type: string
+                        json:
+                          type: object
+                          nullable: true
+        '400':
+          description: No uuid, one that is empty or longer than 512 characters, or more than 50 distinct
+        '500':
+          description: The graph could not be read
+
+  /api/concept-graph/firmware-concept/{slug}:
+    get:
+      tags: [Neo4j]
+      summary: Where a concept of the kernel table sits on this instance
+      description: >-
+        Public: anyone may call it. Answers from the installed-firmware reader: the kernel rule's
+        address for the slug, given only when the graph holds a concept header there, and the
+        reader's basis (`list` or `kernel`). The Tapestries pages take the `tapestry` concept's
+        address from here (ADR graph-operations-first-slice/0113).
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The concept's place on this instance
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  slug:
+                    type: string
+                  installed:
+                    type: boolean
+                  address:
+                    type: string
+                    nullable: true
+                  basis:
+                    type: string
+                    enum: [list, kernel]
+        '404':
+          description: The kernel table names no such concept
         '500':
           description: The graph could not be read
 

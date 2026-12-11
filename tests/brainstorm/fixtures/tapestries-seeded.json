@@ -1,0 +1,2802 @@
+{
+  "ta": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "seeded": {
+    "conceptHeaders": {
+      "success": true,
+      "count": 41,
+      "headers": [
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:class-thread",
+          "name": "class thread",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-class-threads",
+              "name": "concept header for the concept of class threads",
+              "title": "Concept Header for the Concept of Class Threads",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A class thread is Tapestry's core structural pattern for a fully-normalized concept in the Neo4j graph. It is a directed path: ConceptHeader –[IS_THE_CONCEPT_FOR]→ Superset –[IS_A_SUPERSET_OF]→ (0 or more Supersets/Sets) –[HAS_ELEMENT]→ Elements. The thread has three phases: initiation (ConceptHeader → Superset), propagation (Superset → sub-Supersets or Sets, 0+ hops), and termination (Superset/Set → Element). Every concept must have at least one complete class thread to be considered fully normalized.",
+              "oNames": {
+                "singular": "class thread",
+                "plural": "class threads"
+              },
+              "oSlugs": {
+                "singular": "class-thread",
+                "plural": "class-threads"
+              },
+              "oKeys": {
+                "singular": "classThread",
+                "plural": "classThreads"
+              },
+              "oTitles": {
+                "singular": "Class Thread",
+                "plural": "Class Threads"
+              },
+              "oLabels": {
+                "singular": "ClassThread",
+                "plural": "ClassThreads"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:concept-graph",
+          "name": "concept graph",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-concept-graphs",
+              "name": "concept header for the concept of concept graphs",
+              "title": "Concept Header for the Concept of Concept Graphs",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "graphType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph recording the class thread structure of a concept.",
+              "oNames": {
+                "singular": "concept graph",
+                "plural": "concept graphs"
+              },
+              "oSlugs": {
+                "singular": "concept-graph",
+                "plural": "concept-graphs"
+              },
+              "oKeys": {
+                "singular": "conceptGraph",
+                "plural": "conceptGraphs"
+              },
+              "oTitles": {
+                "singular": "Concept Graph",
+                "plural": "Concept Graphs"
+              },
+              "oLabels": {
+                "singular": "ConceptGraph",
+                "plural": "ConceptGraphs"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:concept-header",
+          "name": "concept header",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-concept-headers",
+              "name": "concept header for the concept of concept headers",
+              "title": "Concept Header for the Concept of Concept Headers",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The origin node of a concept's class threads.",
+              "oNames": {
+                "singular": "concept header",
+                "plural": "concept headers"
+              },
+              "oSlugs": {
+                "singular": "concept-header",
+                "plural": "concept-headers"
+              },
+              "oKeys": {
+                "singular": "conceptHeader",
+                "plural": "conceptHeaders"
+              },
+              "oTitles": {
+                "singular": "Concept Header",
+                "plural": "Concept Headers"
+              },
+              "oLabels": {
+                "singular": "ConceptHeader",
+                "plural": "ConceptHeaders"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:core-nodes-graph",
+          "name": "core nodes graph",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-core-nodes-graphs",
+              "name": "concept header for the concept of core nodes graphs",
+              "title": "Concept Header for the Concept of Core Nodes Graphs",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "graphType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph recording the core nodes and their wiring.",
+              "oNames": {
+                "singular": "core nodes graph",
+                "plural": "core nodes graphs"
+              },
+              "oSlugs": {
+                "singular": "core-nodes-graph",
+                "plural": "core-nodes-graphs"
+              },
+              "oKeys": {
+                "singular": "coreNodesGraph",
+                "plural": "coreNodesGraphs"
+              },
+              "oTitles": {
+                "singular": "Core Nodes Graph",
+                "plural": "Core Nodes Graphs"
+              },
+              "oLabels": {
+                "singular": "CoreNodesGraph",
+                "plural": "CoreNodesGraphs"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog",
+          "name": "dog",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-dogs",
+              "name": "concept header for the concept of dogs",
+              "title": "Concept Header for the Concept of Dogs",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "Dog is a concept.",
+              "oNames": {
+                "singular": "dog",
+                "plural": "dogs"
+              },
+              "oSlugs": {
+                "singular": "dog",
+                "plural": "dogs"
+              },
+              "oKeys": {
+                "singular": "dog",
+                "plural": "dogs"
+              },
+              "oTitles": {
+                "singular": "Dog",
+                "plural": "Dogs"
+              },
+              "oLabels": {
+                "singular": "Dog",
+                "plural": "Dogs"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-breed",
+          "name": "dog breed",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-dog-breeds",
+              "name": "concept header for the concept of dog breeds",
+              "title": "Concept Header for the Concept of Dog Breeds",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "Dog Breed is a concept.",
+              "oNames": {
+                "singular": "dog breed",
+                "plural": "dog breeds"
+              },
+              "oSlugs": {
+                "singular": "dog-breed",
+                "plural": "dog-breeds"
+              },
+              "oKeys": {
+                "singular": "dogBreed",
+                "plural": "dogBreeds"
+              },
+              "oTitles": {
+                "singular": "Dog Breed",
+                "plural": "Dog Breeds"
+              },
+              "oLabels": {
+                "singular": "DogBreed",
+                "plural": "DogBreeds"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graperank",
+          "name": "graperank",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-graperanks",
+              "name": "concept header for the concept of graperanks",
+              "title": "Concept Header for the Concept of Graperanks",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "GrapeRank is a contextual Web of Trust scoring algorithm for Nostr created by Dave Strayhorn (wds4). Described as 'PageRank for people', it computes personalized trust scores by processing social graph data from nostr follow events (kind 3) and mute lists (kind 10000). Outputs per-user metrics including a GrapeRank score, a PageRank score, and degrees-of-separation, which can be exported as kind 30382 events (NIP-85). Used in Tapestry to determine which concept definitions and curations achieve community 'loose consensus'.",
+              "oNames": {
+                "singular": "graperank",
+                "plural": "graperanks"
+              },
+              "oSlugs": {
+                "singular": "graperank",
+                "plural": "graperanks"
+              },
+              "oKeys": {
+                "singular": "graperank",
+                "plural": "graperanks"
+              },
+              "oTitles": {
+                "singular": "Graperank",
+                "plural": "Graperanks"
+              },
+              "oLabels": {
+                "singular": "GrapeRank",
+                "plural": "GrapeRanks"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graph",
+          "name": "graph",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-graphs",
+              "name": "concept header for the concept of graphs",
+              "title": "Concept Header for the Concept of Graphs",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph instance associated with a concept.",
+              "oNames": {
+                "singular": "graph",
+                "plural": "graphs"
+              },
+              "oSlugs": {
+                "singular": "graph",
+                "plural": "graphs"
+              },
+              "oKeys": {
+                "singular": "graph",
+                "plural": "graphs"
+              },
+              "oTitles": {
+                "singular": "Graph",
+                "plural": "Graphs"
+              },
+              "oLabels": {
+                "singular": "Graph",
+                "plural": "Graphs"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graph-rule",
+          "name": "graph rule",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-graph-rules",
+              "name": "concept header for the concept of graph rules",
+              "title": "Concept Header for the Concept of Graph Rules",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph rule is one sentence that a graph or an event meets or breaks. The test: a program can check it and answer pass or fail. A rule either refuses a write or only reports. Each rule's wording is written once, in the rulebook, docs/GRAPH_RULES.md in TapestryProtocol/tapestry. Each element of this concept is made from its entry there and from the rule's code, never kept by hand, so a rule is changed in the rulebook, not here.",
+              "oNames": {
+                "singular": "graph rule",
+                "plural": "graph rules"
+              },
+              "oSlugs": {
+                "singular": "graph-rule",
+                "plural": "graph-rules"
+              },
+              "oKeys": {
+                "singular": "graphRule",
+                "plural": "graphRules"
+              },
+              "oTitles": {
+                "singular": "Graph Rule",
+                "plural": "Graph Rules"
+              },
+              "oLabels": {
+                "singular": "GraphRule",
+                "plural": "GraphRules"
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graph-type",
+          "name": "graph type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-graph-types",
+              "name": "concept header for the concept of graph types",
+              "title": "Concept Header for the Concept of Graph Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The types of graphs associated with each concept.",
+              "oNames": {
+                "singular": "graph type",
+                "plural": "graph types"
+              },
+              "oSlugs": {
+                "singular": "graph-type",
+                "plural": "graph-types"
+              },
+              "oKeys": {
+                "singular": "graphType",
+                "plural": "graphTypes"
+              },
+              "oTitles": {
+                "singular": "Graph Type",
+                "plural": "Graph Types"
+              },
+              "oLabels": {
+                "singular": "GraphType",
+                "plural": "GraphTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:image",
+          "name": "image",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-images",
+              "name": "concept header for the concept of images",
+              "title": "Concept Header for the Concept of Images",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "nodeType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A node whose content is a binary image file.",
+              "oNames": {
+                "singular": "image",
+                "plural": "images"
+              },
+              "oSlugs": {
+                "singular": "image",
+                "plural": "images"
+              },
+              "oKeys": {
+                "singular": "image",
+                "plural": "images"
+              },
+              "oTitles": {
+                "singular": "Image",
+                "plural": "Images"
+              },
+              "oLabels": {
+                "singular": "Image",
+                "plural": "Images"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:image-type",
+          "name": "image type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-image-types",
+              "name": "concept header for the concept of image types",
+              "title": "Concept Header for the Concept of Image Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The types of image formats.",
+              "oNames": {
+                "singular": "image type",
+                "plural": "image types"
+              },
+              "oSlugs": {
+                "singular": "image-type",
+                "plural": "image-types"
+              },
+              "oKeys": {
+                "singular": "imageType",
+                "plural": "imageTypes"
+              },
+              "oTitles": {
+                "singular": "Image Type",
+                "plural": "Image Types"
+              },
+              "oLabels": {
+                "singular": "ImageType",
+                "plural": "ImageTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:image-validation-script",
+          "name": "image validation script",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-image-validation-scripts",
+              "name": "concept header for the concept of image validation scripts",
+              "title": "Concept Header for the Concept of Image Validation Scripts",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "validationToolType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A script that validates image file integrity.",
+              "oNames": {
+                "singular": "image validation script",
+                "plural": "image validation scripts"
+              },
+              "oSlugs": {
+                "singular": "image-validation-script",
+                "plural": "image-validation-scripts"
+              },
+              "oKeys": {
+                "singular": "imageValidationScript",
+                "plural": "imageValidationScripts"
+              },
+              "oTitles": {
+                "singular": "Image Validation Script",
+                "plural": "Image Validation Scripts"
+              },
+              "oLabels": {
+                "singular": "ImageValidationScript",
+                "plural": "ImageValidationScripts"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:json-data-type",
+          "name": "json data type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-json-data-types",
+              "name": "concept header for the concept of json data types",
+              "title": "Concept Header for the Concept of Json Data Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The primitive data types of JSON Schema.",
+              "oNames": {
+                "singular": "json data type",
+                "plural": "json data types"
+              },
+              "oSlugs": {
+                "singular": "json-data-type",
+                "plural": "json-data-types"
+              },
+              "oKeys": {
+                "singular": "jsonDataType",
+                "plural": "jsonDataTypes"
+              },
+              "oTitles": {
+                "singular": "Json Data Type",
+                "plural": "Json Data Types"
+              },
+              "oLabels": {
+                "singular": "JsonDataType",
+                "plural": "JsonDataTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:json-schema",
+          "name": "json schema",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-json-schemas",
+              "name": "concept header for the concept of json schemas",
+              "title": "Concept Header for the Concept of Json Schemas",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "validationToolType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A JSON Schema that validates word-based concept elements.",
+              "oNames": {
+                "singular": "json schema",
+                "plural": "json schemas"
+              },
+              "oSlugs": {
+                "singular": "json-schema",
+                "plural": "json-schemas"
+              },
+              "oKeys": {
+                "singular": "jsonSchema",
+                "plural": "jsonSchemas"
+              },
+              "oTitles": {
+                "singular": "Json Schema",
+                "plural": "Json Schemas"
+              },
+              "oLabels": {
+                "singular": "JSONSchema",
+                "plural": "JSONSchemas"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:list",
+          "name": "list",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-lists",
+              "name": "concept header for the concept of lists",
+              "title": "Concept Header for the Concept of Lists",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A list header with associated list items.",
+              "oNames": {
+                "singular": "list",
+                "plural": "lists"
+              },
+              "oSlugs": {
+                "singular": "list",
+                "plural": "lists"
+              },
+              "oKeys": {
+                "singular": "list",
+                "plural": "lists"
+              },
+              "oTitles": {
+                "singular": "List",
+                "plural": "Lists"
+              },
+              "oLabels": {
+                "singular": "List",
+                "plural": "Lists"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:neo4j-property",
+          "name": "neo4j property",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-neo4j-properties",
+              "name": "concept header for the concept of neo4j properties",
+              "title": "Concept Header for the Concept of Neo4j Properties",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A property that Neo4j nodes carry, so that Cypher can find nodes by it. It has two sets. Neo4j properties that are also fields holds fields of concepts, marked with graph mark-field: each element of the field's concept carries the field's value from its JSON on its node, as the property <concept key>_<field>, such as dog_breed. Neo4j-only properties holds properties a node carries that are no field of its concept, such as search strings or an event's kind, each with the source its value comes from. These values are optional data and cost space on every node, so a property goes in only when a read needs it. A fully reduced graph keeps the memberships, which are edges, and drops the values on the nodes, which can be made again: a field's from the element's JSON, a Neo4j-only property's from its source.",
+              "oNames": {
+                "singular": "neo4j property",
+                "plural": "neo4j properties"
+              },
+              "oSlugs": {
+                "singular": "neo4j-property",
+                "plural": "neo4j-properties"
+              },
+              "oKeys": {
+                "singular": "neo4jProperty",
+                "plural": "neo4jProperties"
+              },
+              "oTitles": {
+                "singular": "Neo4j Property",
+                "plural": "Neo4j Properties"
+              },
+              "oLabels": {
+                "singular": "Neo4jProperty",
+                "plural": "Neo4jProperties"
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:node-type",
+          "name": "node type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-node-types",
+              "name": "concept header for the concept of node types",
+              "title": "Concept Header for the Concept of Node Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The types of nodes in the tapestry concept graph.",
+              "oNames": {
+                "singular": "node type",
+                "plural": "node types"
+              },
+              "oSlugs": {
+                "singular": "node-type",
+                "plural": "node-types"
+              },
+              "oKeys": {
+                "singular": "nodeType",
+                "plural": "nodeTypes"
+              },
+              "oTitles": {
+                "singular": "Node Type",
+                "plural": "Node Types"
+              },
+              "oLabels": {
+                "singular": "NodeType",
+                "plural": "NodeTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-event",
+          "name": "nostr event",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-events",
+              "name": "concept header for the concept of nostr events",
+              "title": "Concept Header for the Concept of Nostr Events",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A Nostr event is the fundamental data unit of the Nostr protocol — a cryptographically signed JSON object with fields: id (SHA256 of serialized content), pubkey (author's public key), created_at (Unix timestamp), kind (integer classifying the event type), tags (array of metadata arrays), content (arbitrary string payload), and sig (Schnorr signature). Defined in NIP-01.",
+              "oNames": {
+                "singular": "nostr event",
+                "plural": "nostr events"
+              },
+              "oSlugs": {
+                "singular": "nostr-event",
+                "plural": "nostr-events"
+              },
+              "oKeys": {
+                "singular": "nostrEvent",
+                "plural": "nostrEvents"
+              },
+              "oTitles": {
+                "singular": "Nostr Event",
+                "plural": "Nostr Events"
+              },
+              "oLabels": {
+                "singular": "NostrEvent",
+                "plural": "NostrEvents"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-event-tag",
+          "name": "nostr event tagging",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-event-taggings",
+              "name": "concept header for the concept of nostr event taggings",
+              "title": "Concept Header for the Concept of Nostr Event Taggings",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A nostr-event-tag is an event that applies a specific Tag to a specific event (referenced by the e or a tag). The descriptor (which Tag) is referenced indirectly via a z-tag pointing at the Tag's per-tag tagging header, leaving e/a free for the target. Optional polarity is expressed as an event-tag (1 = applied, -1 = disputed; absent = applied). Publishing is permissionless; whether a tagging counts is computed per point-of-view at read time.",
+              "oNames": {
+                "singular": "nostr event tagging",
+                "plural": "nostr event taggings"
+              },
+              "oSlugs": {
+                "singular": "nostr-event-tagging",
+                "plural": "nostr-event-taggings"
+              },
+              "oKeys": {
+                "singular": "nostrEventTagging",
+                "plural": "nostrEventTaggings"
+              },
+              "oTitles": {
+                "singular": "Nostr Event Tagging",
+                "plural": "Nostr Event Taggings"
+              },
+              "oLabels": {
+                "singular": "NostrEventTag",
+                "plural": "NostrEventTags"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-kind",
+          "name": "nostr kind",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-kinds",
+              "name": "concept header for the concept of nostr kinds",
+              "title": "Concept Header for the Concept of Nostr Kinds",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A Nostr kind is an integer field on a Nostr event (0–65535) that classifies the event's purpose and replaceability. Key kinds: 0 (user metadata/profile), 1 (short text note), 3 (follow/contact list), 7 (reaction), 10000 (mute list). Replaceable events (10000–19999, 20000–29999) may be overwritten by a newer event from the same pubkey. Parameterized-replaceable events (30000–39999) are addressed by kind:pubkey:d-tag and include DList events (39998/39999) used by Tapestry.",
+              "oNames": {
+                "singular": "nostr kind",
+                "plural": "nostr kinds"
+              },
+              "oSlugs": {
+                "singular": "nostr-kind",
+                "plural": "nostr-kinds"
+              },
+              "oKeys": {
+                "singular": "nostrKind",
+                "plural": "nostrKinds"
+              },
+              "oTitles": {
+                "singular": "Nostr Kind",
+                "plural": "Nostr Kinds"
+              },
+              "oLabels": {
+                "singular": "NostrKind",
+                "plural": "NostrKinds"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-relay",
+          "name": "nostr relay",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-relays",
+              "name": "concept header for the concept of nostr relays",
+              "title": "Concept Header for the Concept of Nostr Relays",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A Nostr relay is a server that relays Nostr messages to and from the Nostr network.",
+              "oNames": {
+                "singular": "nostr relay",
+                "plural": "nostr relays"
+              },
+              "oSlugs": {
+                "singular": "nostr-relay",
+                "plural": "nostr-relays"
+              },
+              "oKeys": {
+                "singular": "nostrRelay",
+                "plural": "nostrRelays"
+              },
+              "oTitles": {
+                "singular": "Nostr Relay",
+                "plural": "Nostr Relays"
+              },
+              "oLabels": {
+                "singular": "NostrRelay",
+                "plural": "NostrRelays"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-user",
+          "name": "nostr user",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-users",
+              "name": "concept header for the concept of nostr users",
+              "title": "Concept Header for the Concept of Nostr Users",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A Nostr user is an account, identified by a public key, that uses the Nostr protocol.",
+              "oNames": {
+                "singular": "nostr user",
+                "plural": "nostr users"
+              },
+              "oSlugs": {
+                "singular": "nostr-user",
+                "plural": "nostr-users"
+              },
+              "oKeys": {
+                "singular": "nostrUser",
+                "plural": "nostrUsers"
+              },
+              "oTitles": {
+                "singular": "Nostr User",
+                "plural": "Nostr Users"
+              },
+              "oLabels": {
+                "singular": "NostrUser",
+                "plural": "NostrUsers"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:nostr-user-tag",
+          "name": "nostr user tag",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-nostr-user-tags",
+              "name": "concept header for the concept of nostr user tags",
+              "title": "Concept Header for the Concept of Nostr User Tags",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A nostr-user-tag is an assertion that a specific nostr user (pubkey) belongs to a tag category. Each element links a target pubkey to a tag event ID (kind 39999 in the tag concept), with optional polarity expressed as an event-tag (1 = applied, -1 = disputed; absent = applied). Authors publish these assertions to express their opinion about which categories a profile fits or doesn't fit; aggregated across a web of trust, these assertions build reputation and power trust-weighted profile categorization.",
+              "oNames": {
+                "singular": "nostr user tag",
+                "plural": "nostr user tags"
+              },
+              "oSlugs": {
+                "singular": "nostr-user-tag",
+                "plural": "nostr-user-tags"
+              },
+              "oKeys": {
+                "singular": "nostrUserTag",
+                "plural": "nostrUserTags"
+              },
+              "oTitles": {
+                "singular": "Nostr User Tag",
+                "plural": "Nostr User Tags"
+              },
+              "oLabels": {
+                "singular": "NostrUserTag",
+                "plural": "NostrUserTags"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:primary-property",
+          "name": "primary property",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-primary-properties",
+              "name": "concept header for the concept of primary properties",
+              "title": "Concept Header for the Concept of Primary Properties",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The root container property for a concept.",
+              "oNames": {
+                "singular": "primary property",
+                "plural": "primary properties"
+              },
+              "oSlugs": {
+                "singular": "primary-property",
+                "plural": "primary-properties"
+              },
+              "oKeys": {
+                "singular": "primaryProperty",
+                "plural": "primaryProperties"
+              },
+              "oTitles": {
+                "singular": "Primary Property",
+                "plural": "Primary Properties"
+              },
+              "oLabels": {
+                "singular": "PrimaryProperty",
+                "plural": "PrimaryProperties"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:properties-set",
+          "name": "properties set",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-properties-sets",
+              "name": "concept header for the concept of properties sets",
+              "title": "Concept Header for the Concept of Properties Sets",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The set of all properties for a concept.",
+              "oNames": {
+                "singular": "properties set",
+                "plural": "properties sets"
+              },
+              "oSlugs": {
+                "singular": "properties-set",
+                "plural": "properties-sets"
+              },
+              "oKeys": {
+                "singular": "propertiesSet",
+                "plural": "propertiesSets"
+              },
+              "oTitles": {
+                "singular": "Properties Set",
+                "plural": "Properties Sets"
+              },
+              "oLabels": {
+                "singular": "PropertiesSet",
+                "plural": "PropertiesSets"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:property",
+          "name": "property",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-properties",
+              "name": "concept header for the concept of properties",
+              "title": "Concept Header for the Concept of Properties",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A field or attribute of a concept's elements.",
+              "oNames": {
+                "singular": "property",
+                "plural": "properties"
+              },
+              "oSlugs": {
+                "singular": "property",
+                "plural": "properties"
+              },
+              "oKeys": {
+                "singular": "property",
+                "plural": "properties"
+              },
+              "oTitles": {
+                "singular": "Property",
+                "plural": "Properties"
+              },
+              "oLabels": {
+                "singular": "Property",
+                "plural": "Properties"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:property-tree-graph",
+          "name": "property tree graph",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-property-tree-graphs",
+              "name": "concept header for the concept of property tree graphs",
+              "title": "Concept Header for the Concept of Property Tree Graphs",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "graphType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph recording the property tree structure of a concept.",
+              "oNames": {
+                "singular": "property tree graph",
+                "plural": "property tree graphs"
+              },
+              "oSlugs": {
+                "singular": "property-tree-graph",
+                "plural": "property-tree-graphs"
+              },
+              "oKeys": {
+                "singular": "propertyTreeGraph",
+                "plural": "propertyTreeGraphs"
+              },
+              "oTitles": {
+                "singular": "Property Tree Graph",
+                "plural": "Property Tree Graphs"
+              },
+              "oLabels": {
+                "singular": "PropertyTreeGraph",
+                "plural": "PropertyTreeGraphs"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:relationship",
+          "name": "relationship",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-relationships",
+              "name": "concept header for the concept of relationships",
+              "title": "Concept Header for the Concept of Relationships",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "An explicit directed relationship between two nodes.",
+              "oNames": {
+                "singular": "relationship",
+                "plural": "relationships"
+              },
+              "oSlugs": {
+                "singular": "relationship",
+                "plural": "relationships"
+              },
+              "oKeys": {
+                "singular": "relationship",
+                "plural": "relationships"
+              },
+              "oTitles": {
+                "singular": "Relationship",
+                "plural": "Relationships"
+              },
+              "oLabels": {
+                "singular": "Relationship",
+                "plural": "Relationships"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:relationship-type",
+          "name": "relationship type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-relationship-types",
+              "name": "concept header for the concept of relationship types",
+              "title": "Concept Header for the Concept of Relationship Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The types of directed relationships that can exist between nodes.",
+              "oNames": {
+                "singular": "relationship type",
+                "plural": "relationship types"
+              },
+              "oSlugs": {
+                "singular": "relationship-type",
+                "plural": "relationship-types"
+              },
+              "oKeys": {
+                "singular": "relationshipType",
+                "plural": "relationshipTypes"
+              },
+              "oTitles": {
+                "singular": "Relationship Type",
+                "plural": "Relationship Types"
+              },
+              "oLabels": {
+                "singular": "RelationshipType",
+                "plural": "RelationshipTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:set",
+          "name": "set",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-sets",
+              "name": "concept header for the concept of sets",
+              "title": "Concept Header for the Concept of Sets",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A subset of elements within a concept.",
+              "oNames": {
+                "singular": "set",
+                "plural": "sets"
+              },
+              "oSlugs": {
+                "singular": "set",
+                "plural": "sets"
+              },
+              "oKeys": {
+                "singular": "set",
+                "plural": "sets"
+              },
+              "oTitles": {
+                "singular": "Set",
+                "plural": "Sets"
+              },
+              "oLabels": {
+                "singular": "Set",
+                "plural": "Sets"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:superset",
+          "name": "superset",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-supersets",
+              "name": "concept header for the concept of supersets",
+              "title": "Concept Header for the Concept of Supersets",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The universal set for a concept — the superset of all X.",
+              "oNames": {
+                "singular": "superset",
+                "plural": "supersets"
+              },
+              "oSlugs": {
+                "singular": "superset",
+                "plural": "supersets"
+              },
+              "oKeys": {
+                "singular": "superset",
+                "plural": "supersets"
+              },
+              "oTitles": {
+                "singular": "Superset",
+                "plural": "Supersets"
+              },
+              "oLabels": {
+                "singular": "Superset",
+                "plural": "Supersets"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tag",
+          "name": "tag",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-tags",
+              "name": "concept header for the concept of tags",
+              "title": "Concept Header for the Concept of Tags",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A tag is a first-class concept representing a category assertion. Tags categorize things — initially nostr relays, but eventually also profiles, notes, and other concepts. A tag is a 0–5 star rating without the stars field: an assertion that something belongs to a category.",
+              "oNames": {
+                "singular": "tag",
+                "plural": "tags"
+              },
+              "oSlugs": {
+                "singular": "tag",
+                "plural": "tags"
+              },
+              "oKeys": {
+                "singular": "tag",
+                "plural": "tags"
+              },
+              "oTitles": {
+                "singular": "Tag",
+                "plural": "Tags"
+              },
+              "oLabels": {
+                "singular": "Tag",
+                "plural": "Tags"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tag-pinning",
+          "name": "tag pinning",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-tag-pinnings",
+              "name": "concept header for the concept of tag pinnings",
+              "title": "Concept Header for the Concept of Tag Pinnings",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A tag-pinning is an assertion by a nostr user that they personally pin a specific tag — i.e., they opt that tag into their personal curated set, to be used as the basis for downstream features such as periodic Trusted List publication (Story 12) and 'most pinned' aggregation (Story 13). Each element links the pinning user (event author) to a tag event id and carries a curation-method describing how the user wants the eventual Trusted List computed. Pinning is permissionless: any user may pin any tag; unpinning is performed by publishing a NIP-09 kind-5 deletion targeting the pin event.",
+              "oNames": {
+                "singular": "tag pinning",
+                "plural": "tag pinnings"
+              },
+              "oSlugs": {
+                "singular": "tag-pinning",
+                "plural": "tag-pinnings"
+              },
+              "oKeys": {
+                "singular": "tagPinning",
+                "plural": "tagPinnings"
+              },
+              "oTitles": {
+                "singular": "Tag Pinning",
+                "plural": "Tag Pinnings"
+              },
+              "oLabels": {
+                "singular": "TagPinning",
+                "plural": "TagPinnings"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tagging-with-specific-tag",
+          "name": "tagging with specific tag",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-taggings-with-specific-tags",
+              "name": "concept header for the concept of taggings with specific tags",
+              "title": "Concept Header for the Concept of Taggings With Specific Tags",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A tagging-with-specific-tag is the type whose members are per-tag tagging headers — one per Tag, declaring how events are tagged as that Tag. Each member points at the Tag it is for via an a-tag (preferred) or an e-tag. The member has no target, so the a/e slot is free for the Tag reference (unlike a tagging assertion, where a/e holds the target and the Tag is reached indirectly via a z-tag).",
+              "oNames": {
+                "singular": "tagging with specific tag",
+                "plural": "taggings with specific tags"
+              },
+              "oSlugs": {
+                "singular": "tagging-with-specific-tag",
+                "plural": "taggings-with-specific-tags"
+              },
+              "oKeys": {
+                "singular": "taggingWithSpecificTag",
+                "plural": "taggingsWithSpecificTags"
+              },
+              "oTitles": {
+                "singular": "Tagging With Specific Tag",
+                "plural": "Taggings With Specific Tags"
+              },
+              "oLabels": {
+                "singular": "TaggingWithSpecificTag",
+                "plural": "TaggingsWithSpecificTags"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry",
+          "name": "tapestry",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-tapestries",
+              "name": "concept header for the concept of tapestries",
+              "title": "Concept Header for the Concept of Tapestries",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "graphType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A graph of concept graphs that validates against normalization rules.",
+              "oNames": {
+                "singular": "tapestry",
+                "plural": "tapestries"
+              },
+              "oSlugs": {
+                "singular": "tapestry",
+                "plural": "tapestries"
+              },
+              "oKeys": {
+                "singular": "tapestry",
+                "plural": "tapestries"
+              },
+              "oTitles": {
+                "singular": "Tapestry",
+                "plural": "Tapestries"
+              },
+              "oLabels": {
+                "singular": "Tapestry",
+                "plural": "Tapestries"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": true
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:validation-tool",
+          "name": "validation tool",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-validation-tools",
+              "name": "concept header for the concept of validation tools",
+              "title": "Concept Header for the Concept of Validation Tools",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A node that defines how to validate elements of a concept.",
+              "oNames": {
+                "singular": "validation tool",
+                "plural": "validation tools"
+              },
+              "oSlugs": {
+                "singular": "validation-tool",
+                "plural": "validation-tools"
+              },
+              "oKeys": {
+                "singular": "validationTool",
+                "plural": "validationTools"
+              },
+              "oTitles": {
+                "singular": "Validation Tool",
+                "plural": "Validation Tools"
+              },
+              "oLabels": {
+                "singular": "ValidationTool",
+                "plural": "ValidationTools"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:validation-tool-type",
+          "name": "validation tool type",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-validation-tool-types",
+              "name": "concept header for the concept of validation tool types",
+              "title": "Concept Header for the Concept of Validation Tool Types",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The types of validation tools.",
+              "oNames": {
+                "singular": "validation tool type",
+                "plural": "validation tool types"
+              },
+              "oSlugs": {
+                "singular": "validation-tool-type",
+                "plural": "validation-tool-types"
+              },
+              "oKeys": {
+                "singular": "validationToolType",
+                "plural": "validationToolTypes"
+              },
+              "oTitles": {
+                "singular": "Validation Tool Type",
+                "plural": "Validation Tool Types"
+              },
+              "oLabels": {
+                "singular": "ValidationToolType",
+                "plural": "ValidationToolTypes"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:web-of-trust",
+          "name": "web of trust",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-webs-of-trust",
+              "name": "concept header for the concept of webs of trust",
+              "title": "Concept Header for the Concept of Webs Of Trust",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A Web of Trust (WoT) is a decentralized reputation system where trust propagates through human relationships rather than central authorities. In Nostr, WoT is derived from follow lists (kind 3) and mute lists (kind 10000): users you follow are implicitly trusted, and their follows extend trust transitively. WoT enables user-controlled content moderation, spam filtering, and curation — each user sees a personalized view of the network weighted by the people they trust. In Tapestry, WoT (via GrapeRank) determines which concept definitions achieve 'loose consensus' across the community.",
+              "oNames": {
+                "singular": "web of trust",
+                "plural": "webs of trust"
+              },
+              "oSlugs": {
+                "singular": "web-of-trust",
+                "plural": "webs-of-trust"
+              },
+              "oKeys": {
+                "singular": "webOfTrust",
+                "plural": "websOfTrust"
+              },
+              "oTitles": {
+                "singular": "Web Of Trust",
+                "plural": "Webs Of Trust"
+              },
+              "oLabels": {
+                "singular": "WebOfTrust",
+                "plural": "WebsOfTrust"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word",
+          "name": "word",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-words",
+              "name": "concept header for the concept of words",
+              "title": "Concept Header for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "conceptHeader",
+                "nodeType"
+              ]
+            },
+            "conceptHeader": {
+              "description": "A node whose content is structured JSON data.",
+              "oNames": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oSlugs": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oKeys": {
+                "singular": "word",
+                "plural": "words"
+              },
+              "oTitles": {
+                "singular": "Word",
+                "plural": "Words"
+              },
+              "oLabels": {
+                "singular": "Word",
+                "plural": "Words"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-wrapper",
+          "name": "word wrapper",
+          "json": {
+            "word": {
+              "slug": "concept-header-for-the-concept-of-word-wrappers",
+              "name": "concept header for the concept of word wrappers",
+              "title": "Concept Header for the Concept of Word Wrappers",
+              "wordTypes": [
+                "word",
+                "conceptHeader"
+              ]
+            },
+            "conceptHeader": {
+              "description": "The word-wrapper is Tapestry's canonical JSON format for the 'json' tag of any core node or firmware concept event. It has two sections: (1) a universal 'word' key with slug, name, title, wordTypes array, and coreMemberOf array; (2) one or more type-specific keys (conceptHeader, superset, set, property, primaryProperty, graph, conceptGraph, coreNodesGraph, propertyTreeGraph) containing the node's structured data. The format allows a single event to simultaneously represent multiple node types by having multiple type-specific sections. Element data outside firmware uses the concept's camelCase key (e.g., 'dog') as its namespace.",
+              "oNames": {
+                "singular": "word wrapper",
+                "plural": "word wrappers"
+              },
+              "oSlugs": {
+                "singular": "word-wrapper",
+                "plural": "word-wrappers"
+              },
+              "oKeys": {
+                "singular": "wordWrapper",
+                "plural": "wordWrappers"
+              },
+              "oTitles": {
+                "singular": "Word Wrapper",
+                "plural": "Word Wrappers"
+              },
+              "oLabels": {
+                "singular": "WordWrapper",
+                "plural": "WordWrappers"
+              },
+              "x-tapestry": {
+                "neo4j": {
+                  "nodeLabelRequired": false
+                }
+              }
+            }
+          },
+          "own": true
+        }
+      ]
+    },
+    "tapestryConcept": {
+      "success": true,
+      "slug": "tapestry",
+      "installed": true,
+      "address": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry",
+      "basis": "list"
+    },
+    "nodeJson": {
+      "success": true,
+      "count": 2,
+      "nodes": [
+        {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-concept-graph",
+          "json": {
+            "word": {
+              "slug": "concept-graph-for-the-concept-of-words",
+              "name": "concept graph for the concept of words",
+              "title": "Concept Graph for the Concept of Words",
+              "wordTypes": [
+                "word",
+                "graph",
+                "conceptGraph"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                }
+              ]
+            },
+            "graph": {
+              "nodes": [
+                {
+                  "slug": "concept-header-for-the-concept-of-words",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word"
+                },
+                {
+                  "slug": "superset-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-superset"
+                }
+              ],
+              "relationshipTypes": [
+                {
+                  "slug": "IS_THE_CONCEPT_FOR",
+                  "uuid": ""
+                },
+                {
+                  "slug": "IS_A_SUPERSET_OF",
+                  "uuid": ""
+                },
+                {
+                  "slug": "HAS_ELEMENT",
+                  "uuid": ""
+                }
+              ],
+              "relationships": [
+                {
+                  "nodeFrom": {
+                    "slug": "concept-header-for-the-concept-of-words"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CONCEPT_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "superset-for-the-concept-of-words"
+                  }
+                }
+              ],
+              "imports": [
+                {
+                  "slug": "property-tree-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-property-tree-graph"
+                },
+                {
+                  "slug": "core-nodes-graph-for-the-concept-of-words",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-core-nodes-graph"
+                }
+              ]
+            },
+            "conceptGraph": {
+              "description": "The concept graph for the concept of words",
+              "cypher": "MATCH classPath = (conceptHeader)-[:IS_THE_CONCEPT_FOR]->(superset:Superset)-[:IS_A_SUPERSET_OF *0..5]->()-[:HAS_ELEMENT]->() WHERE conceptHeader.uuid = '39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word' RETURN classPath"
+            }
+          }
+        },
+        {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-concept-graph",
+          "json": {
+            "word": {
+              "slug": "concept-graph-for-the-concept-of-dogs",
+              "name": "concept graph for the concept of dogs",
+              "title": "Concept Graph for the Concept of Dogs",
+              "wordTypes": [
+                "word",
+                "graph",
+                "conceptGraph"
+              ],
+              "coreMemberOf": [
+                {
+                  "slug": "concept-header-for-the-concept-of-dogs",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                }
+              ]
+            },
+            "graph": {
+              "nodes": [
+                {
+                  "slug": "concept-header-for-the-concept-of-dogs",
+                  "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                },
+                {
+                  "slug": "superset-for-the-concept-of-dogs",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-superset"
+                }
+              ],
+              "relationshipTypes": [
+                {
+                  "slug": "IS_THE_CONCEPT_FOR",
+                  "uuid": ""
+                },
+                {
+                  "slug": "IS_A_SUPERSET_OF",
+                  "uuid": ""
+                },
+                {
+                  "slug": "HAS_ELEMENT",
+                  "uuid": ""
+                }
+              ],
+              "relationships": [
+                {
+                  "nodeFrom": {
+                    "slug": "concept-header-for-the-concept-of-dogs"
+                  },
+                  "relationshipType": {
+                    "slug": "IS_THE_CONCEPT_FOR"
+                  },
+                  "nodeTo": {
+                    "slug": "superset-for-the-concept-of-dogs"
+                  }
+                }
+              ],
+              "imports": [
+                {
+                  "slug": "property-tree-graph-for-the-concept-of-dogs",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-property-tree-graph"
+                },
+                {
+                  "slug": "core-nodes-graph-for-the-concept-of-dogs",
+                  "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-core-nodes-graph"
+                }
+              ]
+            },
+            "conceptGraph": {
+              "description": "The concept graph for the concept of dogs",
+              "cypher": "MATCH classPath = (conceptHeader)-[:IS_THE_CONCEPT_FOR]->(superset:Superset)-[:IS_A_SUPERSET_OF *0..5]->()-[:HAS_ELEMENT]->() WHERE conceptHeader.uuid = '39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog' RETURN classPath"
+            }
+          }
+        }
+      ]
+    },
+    "coreNodes": {
+      "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog": {
+        "success": true,
+        "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog",
+        "found": true,
+        "nodes": {
+          "header": {
+            "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog",
+            "name": "dog",
+            "json": {
+              "word": {
+                "slug": "concept-header-for-the-concept-of-dogs",
+                "name": "concept header for the concept of dogs",
+                "title": "Concept Header for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "conceptHeader"
+                ]
+              },
+              "conceptHeader": {
+                "description": "Dog is a concept.",
+                "oNames": {
+                  "singular": "dog",
+                  "plural": "dogs"
+                },
+                "oSlugs": {
+                  "singular": "dog",
+                  "plural": "dogs"
+                },
+                "oKeys": {
+                  "singular": "dog",
+                  "plural": "dogs"
+                },
+                "oTitles": {
+                  "singular": "Dog",
+                  "plural": "Dogs"
+                },
+                "oLabels": {
+                  "singular": "Dog",
+                  "plural": "Dogs"
+                },
+                "x-tapestry": {
+                  "neo4j": {
+                    "nodeLabelRequired": false
+                  }
+                }
+              }
+            }
+          },
+          "superset": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-superset",
+            "name": "superset for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "superset-for-the-concept-of-dogs",
+                "name": "superset for the concept of dogs",
+                "title": "Superset for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "set",
+                  "superset"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "set": {
+                "slug": "dogs",
+                "name": "dogs",
+                "title": "Dogs",
+                "description": "This is a set of dogs."
+              },
+              "superset": {
+                "slug": "dogs",
+                "name": "dogs",
+                "title": "Dogs",
+                "description": "This is the superset of all known dogs."
+              }
+            }
+          },
+          "schema": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-schema",
+            "name": "JSON schema for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "json-schema-for-the-concept-of-dogs",
+                "name": "JSON schema for the concept of dogs",
+                "title": "JSON Schema for the Concept of Dogs",
+                "description": "the json schema for the concept of dogs",
+                "wordTypes": [
+                  "word",
+                  "validationTool",
+                  "jsonSchema"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "jsonSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "name": "dog",
+                "title": "Dog",
+                "required": [
+                  "word",
+                  "dog"
+                ],
+                "properties": {
+                  "word": {
+                    "type": "object",
+                    "properties": {
+                      "wordTypes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    }
+                  },
+                  "dog": {
+                    "type": "object",
+                    "name": "dog",
+                    "title": "Dog",
+                    "slug": "dog",
+                    "description": "Metadata about this dog node",
+                    "required": [
+                      "slug",
+                      "name"
+                    ],
+                    "properties": {
+                      "slug": {
+                        "type": "string",
+                        "name": "slug",
+                        "title": "Slug",
+                        "slug": "slug",
+                        "description": "Unique identifier for this dog"
+                      },
+                      "breed": {
+                        "type": "string",
+                        "name": "dog breed",
+                        "title": "Dog Breed",
+                        "slug": "dog-breed",
+                        "description": "The breed for this dog",
+                        "enum": [
+                          "goldenRetriever",
+                          "irishSetter"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "name": "name",
+                        "title": "Name",
+                        "slug": "name",
+                        "description": "The name for this dog"
+                      }
+                    },
+                    "x-tapestry": {
+                      "unique": [
+                        "slug"
+                      ]
+                    }
+                  }
+                },
+                "allOf": [
+                  {
+                    "$comment": "Forward: if breed is goldenRetriever, wordTypes must contain it",
+                    "if": {
+                      "properties": {
+                        "dog": {
+                          "properties": {
+                            "breed": {
+                              "const": "goldenRetriever"
+                            }
+                          },
+                          "required": [
+                            "breed"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "word": {
+                          "properties": {
+                            "wordTypes": {
+                              "contains": {
+                                "const": "goldenRetriever"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$comment": "Reverse: if wordTypes contains goldenRetriever, breed must be goldenRetriever",
+                    "if": {
+                      "properties": {
+                        "word": {
+                          "properties": {
+                            "wordTypes": {
+                              "contains": {
+                                "const": "goldenRetriever"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "dog": {
+                          "properties": {
+                            "breed": {
+                              "const": "goldenRetriever"
+                            }
+                          },
+                          "required": [
+                            "breed"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$comment": "Forward: if breed is irishSetter, wordTypes must contain it",
+                    "if": {
+                      "properties": {
+                        "dog": {
+                          "properties": {
+                            "breed": {
+                              "const": "irishSetter"
+                            }
+                          },
+                          "required": [
+                            "breed"
+                          ]
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "word": {
+                          "properties": {
+                            "wordTypes": {
+                              "contains": {
+                                "const": "irishSetter"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "$comment": "Reverse: if wordTypes contains irishSetter, breed must be irishSetter",
+                    "if": {
+                      "properties": {
+                        "word": {
+                          "properties": {
+                            "wordTypes": {
+                              "contains": {
+                                "const": "irishSetter"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "dog": {
+                          "properties": {
+                            "breed": {
+                              "const": "irishSetter"
+                            }
+                          },
+                          "required": [
+                            "breed"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "primaryProperty": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-primary-property",
+            "name": "primary property for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "primary-property-for-the-concept-of-dogs",
+                "name": "primary property for the concept of dogs",
+                "description": "the primary property for the concept of dogs",
+                "wordTypes": [
+                  "word",
+                  "property",
+                  "primaryProperty"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "property": {
+                "key": "dog",
+                "title": "Dog",
+                "type": "object",
+                "required": [
+                  "name",
+                  "slug",
+                  "description"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              },
+              "primaryProperty": {
+                "description": "the primary property for the concept of dogs"
+              }
+            }
+          },
+          "properties": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-properties",
+            "name": "the set of properties for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "the-set-of-properties-for-the-concept-of-dogs",
+                "name": "the set of properties for the concept of dogs",
+                "title": "The Set of Properties for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "set",
+                  "propertiesSet"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "set": {
+                "slug": "properties-for-the-concept-of-dogs",
+                "name": "properties for the concept of dogs"
+              },
+              "propertiesSet": {
+                "description": "the set of all properties for the concept of dogs"
+              }
+            }
+          },
+          "ptGraph": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-property-tree-graph",
+            "name": "property tree graph for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "property-tree-graph-for-the-concept-of-dogs",
+                "name": "property tree graph for the concept of dogs",
+                "title": "Property Tree Graph for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "graph",
+                  "propertyTreeGraph"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "graph": {
+                "nodes": [
+                  {
+                    "slug": "json-schema-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-schema"
+                  },
+                  {
+                    "slug": "primary-property-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-primary-property"
+                  },
+                  {
+                    "slug": "the-set-of-properties-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-properties"
+                  }
+                ],
+                "relationshipTypes": [
+                  {
+                    "slug": "IS_A_PROPERTY_OF"
+                  }
+                ],
+                "relationships": [
+                  {
+                    "nodeFrom": {
+                      "slug": "primary-property-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_A_PROPERTY_OF"
+                    },
+                    "nodeTo": {
+                      "slug": "json-schema-for-the-concept-of-dogs"
+                    }
+                  }
+                ],
+                "imports": []
+              },
+              "propertyTreeGraph": {
+                "description": "the collection of the JSON schema node, all property nodes and all of their connections for the concept of dogs"
+              }
+            }
+          },
+          "coreGraph": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-core-nodes-graph",
+            "name": "core nodes graph for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "core-nodes-graph-for-the-concept-of-dogs",
+                "name": "core nodes graph for the concept of dogs",
+                "title": "Core Nodes Graph for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "graph",
+                  "coreNodesGraph"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "graph": {
+                "nodes": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  },
+                  {
+                    "slug": "superset-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-superset"
+                  },
+                  {
+                    "slug": "json-schema-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-schema"
+                  },
+                  {
+                    "slug": "primary-property-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-primary-property"
+                  },
+                  {
+                    "slug": "the-set-of-properties-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-properties"
+                  },
+                  {
+                    "slug": "property-tree-graph-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-property-tree-graph"
+                  },
+                  {
+                    "slug": "concept-graph-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-concept-graph"
+                  },
+                  {
+                    "slug": "core-nodes-graph-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-core-nodes-graph"
+                  }
+                ],
+                "relationshipTypes": [
+                  {
+                    "slug": "IS_THE_CONCEPT_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_JSON_SCHEMA_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_PRIMARY_PROPERTY_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_PROPERTIES_SET_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_PROPERTY_TREE_GRAPH_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_CORE_GRAPH_FOR"
+                  },
+                  {
+                    "slug": "IS_THE_CONCEPT_GRAPH_FOR"
+                  }
+                ],
+                "relationships": [
+                  {
+                    "nodeFrom": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_CONCEPT_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "superset-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "json-schema-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_JSON_SCHEMA_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "primary-property-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_PRIMARY_PROPERTY_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "the-set-of-properties-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_PROPERTIES_SET_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "property-tree-graph-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_PROPERTY_TREE_GRAPH_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "core-nodes-graph-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_CORE_GRAPH_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  },
+                  {
+                    "nodeFrom": {
+                      "slug": "concept-graph-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_CONCEPT_GRAPH_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    }
+                  }
+                ],
+                "imports": []
+              },
+              "coreNodesGraph": {
+                "slug": "core-nodes-graph-for-the-concept-of-dogs",
+                "description": "the set of core nodes for the concept of dogs",
+                "constituents": {
+                  "conceptHeader": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog",
+                  "superset": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-superset",
+                  "jsonSchema": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-schema",
+                  "primaryProperty": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-primary-property",
+                  "properties": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-properties",
+                  "propertyTreeGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-property-tree-graph",
+                  "conceptGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-concept-graph",
+                  "coreNodesGraph": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-core-nodes-graph"
+                }
+              }
+            }
+          },
+          "conceptGraph": {
+            "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-concept-graph",
+            "name": "concept graph for the concept of dogs",
+            "json": {
+              "word": {
+                "slug": "concept-graph-for-the-concept-of-dogs",
+                "name": "concept graph for the concept of dogs",
+                "title": "Concept Graph for the Concept of Dogs",
+                "wordTypes": [
+                  "word",
+                  "graph",
+                  "conceptGraph"
+                ],
+                "coreMemberOf": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  }
+                ]
+              },
+              "graph": {
+                "nodes": [
+                  {
+                    "slug": "concept-header-for-the-concept-of-dogs",
+                    "uuid": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog"
+                  },
+                  {
+                    "slug": "superset-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-superset"
+                  }
+                ],
+                "relationshipTypes": [
+                  {
+                    "slug": "IS_THE_CONCEPT_FOR",
+                    "uuid": ""
+                  },
+                  {
+                    "slug": "IS_A_SUPERSET_OF",
+                    "uuid": ""
+                  },
+                  {
+                    "slug": "HAS_ELEMENT",
+                    "uuid": ""
+                  }
+                ],
+                "relationships": [
+                  {
+                    "nodeFrom": {
+                      "slug": "concept-header-for-the-concept-of-dogs"
+                    },
+                    "relationshipType": {
+                      "slug": "IS_THE_CONCEPT_FOR"
+                    },
+                    "nodeTo": {
+                      "slug": "superset-for-the-concept-of-dogs"
+                    }
+                  }
+                ],
+                "imports": [
+                  {
+                    "slug": "property-tree-graph-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-property-tree-graph"
+                  },
+                  {
+                    "slug": "core-nodes-graph-for-the-concept-of-dogs",
+                    "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-core-nodes-graph"
+                  }
+                ]
+              },
+              "conceptGraph": {
+                "description": "The concept graph for the concept of dogs",
+                "cypher": "MATCH classPath = (conceptHeader)-[:IS_THE_CONCEPT_FOR]->(superset:Superset)-[:IS_A_SUPERSET_OF *0..5]->()-[:HAS_ELEMENT]->() WHERE conceptHeader.uuid = '39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog' RETURN classPath"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "kernel": {
+    "conceptHeaders": {
+      "success": true,
+      "count": 17,
+      "headers": [
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:concept-graph",
+          "name": "concept graph",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:concept-header",
+          "name": "concept header",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:core-nodes-graph",
+          "name": "core nodes graph",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graph",
+          "name": "graph",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:graph-rule",
+          "name": "graph rule",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:json-schema",
+          "name": "json schema",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:primary-property",
+          "name": "primary property",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:properties-set",
+          "name": "properties set",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:property",
+          "name": "property",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:property-tree-graph",
+          "name": "property tree graph",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:relationship",
+          "name": "relationship",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:relationship-type",
+          "name": "relationship type",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:set",
+          "name": "set",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:superset",
+          "name": "superset",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry",
+          "name": "tapestry",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:validation-tool",
+          "name": "validation tool",
+          "json": null,
+          "own": true
+        },
+        {
+          "handle": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word",
+          "name": "word",
+          "json": null,
+          "own": true
+        }
+      ]
+    },
+    "tapestryConcept": {
+      "success": true,
+      "slug": "tapestry",
+      "installed": true,
+      "address": "39998:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:tapestry",
+      "basis": "kernel"
+    }
+  },
+  "empty": {
+    "conceptHeaders": {
+      "success": true,
+      "count": 0,
+      "headers": []
+    },
+    "tapestryConcept": {
+      "success": true,
+      "slug": "tapestry",
+      "installed": false,
+      "address": null,
+      "basis": "kernel"
+    },
+    "nodeJson": {
+      "success": true,
+      "count": 2,
+      "nodes": [
+        {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:word-concept-graph",
+          "json": null
+        },
+        {
+          "uuid": "39999:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:dog-concept-graph",
+          "json": null
+        }
+      ]
+    }
+  }
+}

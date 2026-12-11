@@ -26,24 +26,27 @@ export function slugifyTitle(title) {
  *        descriptiveSlug = the concept-header `word.slug` — used as the node slug so it dedups
  *                          with the resolved `*-concept-graph` import at read time (ADR Decision 2-A).
  * @param {string} args.taPubkey              runtime-resolved TA pubkey (never hardcode).
+ * @param {string} args.tapestryConcept       the tapestry concept's address as the server answers it
+ *        (ADR graph-operations-first-slice/0113 Decision 12), written as the z tag; none throws.
  * @param {string} [args.authorPubkey=taPubkey] who SIGNS the element — the owner's key for own-key
  *        publishing, the TA for assistant publishing. Namespaces the tapestry's own coordinate (uuid).
  * @param {string} args.dTagSuffix            short unique suffix for the parameterized-replaceable d-tag.
  * @returns {{dTag, uuid, word, tapestry, graph, unsignedEvent}}
  */
-export function buildTapestryDraft({ title, description = '', members, taPubkey, authorPubkey = taPubkey, dTagSuffix }) {
+export function buildTapestryDraft({ title, description = '', members, taPubkey, tapestryConcept, authorPubkey = taPubkey, dTagSuffix }) {
   const cleanTitle = String(title || '').trim();
   if (!cleanTitle) throw new Error('A tapestry needs a title.');
   if (!Array.isArray(members) || members.length === 0) {
     throw new Error('A tapestry needs at least one member concept.');
   }
   if (!taPubkey) throw new Error('A tapestry needs the instance TA pubkey.');
+  if (typeof tapestryConcept !== 'string' || !tapestryConcept) throw new Error("A tapestry needs the instance's tapestry concept.");
 
   const slug = slugifyTitle(cleanTitle);
   const dTag = `tapestry-${slug}-${dTagSuffix || ''}`;
   // The tapestry's own coordinate is namespaced to whoever SIGNS it (owner key for own-key
   // publishing, the TA for assistant publishing) — the directory + Exploration page resolve it by
-  // author. The z-tag below stays TA-namespaced (it is the concept handle, always TA).
+  // author. The z-tag below is the tapestry concept's address the server gave, whoever signs.
   const uuid = `39999:${authorPubkey}:${dTag}`;
 
   const tapestry = { slug, title: cleanTitle, description: String(description || '') };
@@ -81,8 +84,9 @@ export function buildTapestryDraft({ title, description = '', members, taPubkey,
     tags: [
       ['d', dTag],
       ['name', cleanTitle],
-      // The z-tag to the tapestry concept handle is what the directory reads (queryRelay #z).
-      ['z', `39998:${taPubkey}:tapestry`],
+      // The z-tag to the tapestry concept is what the directory reads (queryRelay #z). Its address
+      // comes from the server (ADR graph-operations-first-slice/0113 Decision 12), never built here.
+      ['z', tapestryConcept],
       ['json', JSON.stringify({ word, tapestry, graph })],
     ],
   };

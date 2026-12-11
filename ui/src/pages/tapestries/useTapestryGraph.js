@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { queryRelay } from '../../api/relay';
-import { fetchConceptCoreNodes } from '../../api/conceptCoreNodes';
+import { fetchNodeJson } from '../../api/nodeJson';
 import { composeGraph } from './tapestryGraphModel';
-import { importGraphsFromCoreNodes } from './conceptOptions.mjs';
+import { importGraphsFromNodeJson } from './conceptOptions.mjs';
 
 /** Split an addressable uuid "kind:pubkey:d-tag" without breaking on d-tag colons. */
 export function parseUuid(uuid) {
@@ -28,19 +28,20 @@ async function readByUuid(uuid) {
 /**
  * Read a tapestry element from strfry by uuid, resolve its graph.imports one level, and
  * compose an as-authored graph model. Per ADR tapestries/0002. An import resolves from the
- * graph first — through the core nodes of the tapestry's member concepts, so a concept with
- * no event behind it shows with its own graph — and from strfry for whatever the graph does
- * not hold (ADR tapestries/0008 Decision 2-A).
+ * graph first, by its own address through the node-json read, so a concept with no letter shows
+ * with its own graph and an older letter is never read; strfry is asked only for what the graph
+ * does not hold (ADR graph-operations-first-slice/0113 Decision 5). When the graph read fails,
+ * every import comes from strfry and `graphFailed` is true (Decision 7).
  * Returns { loading, error, tapestry, rawGraph, composed, imports, degraded, notFound,
- * event, reload }. A missing/invalid graph block → degraded; a failed import is skipped,
- * not fatal. `event` is the raw fetched element (the add-a-concept transform's input) and
+ * graphFailed, event, reload }. A missing/invalid graph block → degraded; a failed import is
+ * skipped, not fatal. `event` is the raw fetched element (the add-a-concept transform's input) and
  * `reload()` re-reads the same coordinate from strfry — post-save visibility is by re-read,
  * not optimism (ADR tapestries/0005 Decision 4).
  */
 export default function useTapestryGraph(uuid) {
   const [state, setState] = useState({
     loading: true, error: null, tapestry: null, rawGraph: null,
-    composed: null, imports: [], degraded: false, notFound: false, event: null,
+    composed: null, imports: [], degraded: false, notFound: false, graphFailed: false, event: null,
   });
   const [reloadCount, setReloadCount] = useState(0);
   const reload = useCallback(() => setReloadCount((c) => c + 1), []);
@@ -55,7 +56,7 @@ export default function useTapestryGraph(uuid) {
         if (cancelled) return;
 
         if (!ev) {
-          setState({ loading: false, error: null, tapestry: null, rawGraph: null, composed: null, imports: [], degraded: false, notFound: true, event: null });
+          setState({ loading: false, error: null, tapestry: null, rawGraph: null, composed: null, imports: [], degraded: false, notFound: true, graphFailed: false, event: null });
           return;
         }
 
@@ -64,19 +65,22 @@ export default function useTapestryGraph(uuid) {
         const graph = content.graph;
 
         if (!graph || !Array.isArray(graph.nodes)) {
-          setState({ loading: false, error: null, tapestry, rawGraph: graph || null, composed: null, imports: [], degraded: true, notFound: false, event: ev });
+          setState({ loading: false, error: null, tapestry, rawGraph: graph || null, composed: null, imports: [], degraded: true, notFound: false, graphFailed: false, event: ev });
           return;
         }
 
-        // Resolve imports one level, in parallel, best-effort. Graph first: each member
-        // concept's core nodes carry its concept graph (a failed read counts as not found).
+        // Resolve imports one level, in parallel, best-effort. Graph first, by each import's own
+        // address; a failed graph read sends every import to strfry and is said on the page.
         const importList = Array.isArray(graph.imports) ? graph.imports : [];
-        const memberHandles = graph.nodes
-          .filter((n) => n && typeof n.uuid === 'string' && n.uuid.startsWith('39998:'))
-          .map((n) => n.uuid);
-        const fromGraph = importGraphsFromCoreNodes(await Promise.all(
-          memberHandles.map((handle) => fetchConceptCoreNodes(handle).catch(() => null)),
-        ));
+        let fromGraph = new Map();
+        let graphFailed = false;
+        if (importList.length) {
+          try {
+            fromGraph = importGraphsFromNodeJson(await fetchNodeJson(importList.map((imp) => imp && imp.uuid)));
+          } catch {
+            graphFailed = true;
+          }
+        }
         if (cancelled) return;
         const resolved = await Promise.all(importList.map(async (imp) => {
           if (imp && fromGraph.has(imp.uuid)) return { slug: imp.slug, uuid: imp.uuid, graph: fromGraph.get(imp.uuid) };
@@ -90,10 +94,10 @@ export default function useTapestryGraph(uuid) {
 
         const imports = resolved.filter(Boolean);
         const composed = composeGraph(graph, imports.map((i) => i.graph));
-        setState({ loading: false, error: null, tapestry, rawGraph: graph, composed, imports, degraded: false, notFound: false, event: ev });
+        setState({ loading: false, error: null, tapestry, rawGraph: graph, composed, imports, degraded: false, notFound: false, graphFailed, event: ev });
       } catch (err) {
         if (!cancelled) {
-          setState({ loading: false, error: err.message, tapestry: null, rawGraph: null, composed: null, imports: [], degraded: false, notFound: false, event: null });
+          setState({ loading: false, error: err.message, tapestry: null, rawGraph: null, composed: null, imports: [], degraded: false, notFound: false, graphFailed: false, event: null });
         }
       }
     })();

@@ -252,7 +252,11 @@ test('TR13 [AC4, AC12]: the file registers node-json, firmware-concept/:slug and
 
 test('TR14 [AC9, AC10]: the five files of these reads read none of the firmware\'s files, and none is on the allowed list', () => {
   const files = ['src/api/concept-graph/index.js', 'src/lib/conceptHeaders.js', 'src/lib/conceptCoreNodes.js', 'src/lib/nodeJson.js', 'src/lib/installedFirmware.js'];
-  const list = fs.readFileSync(READERS_TEST, 'utf8');
+  // The allowed list is the LISTED array of the readers suite, read as text; its comments name the reader's file.
+  const text0 = fs.readFileSync(READERS_TEST, 'utf8');
+  const start = text0.indexOf('const LISTED');
+  assert(start >= 0, 'the readers suite has a LISTED array');
+  const list = text0.slice(start, text0.indexOf(']);', start));
   for (const f of files) {
     const abs = path.join(ROOT, f);
     assert(fs.existsSync(abs), `${f} exists`);

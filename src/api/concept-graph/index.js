@@ -11,7 +11,16 @@
  *     All ConceptHeaders as compact summaries (name, description snippet, counts).
  *
  *   GET /api/concept-graph/concept-headers
- *     Every ConceptHeader with its JSON, { handle, name, json } (ADR tapestries/0008).
+ *     Every ConceptHeader with its JSON, { handle, name, json, own } (ADR tapestries/0008). `own` is the
+ *     installed-firmware reader's ownsHeader (ADR graph-operations-first-slice/0113 Decision 3).
+ *
+ *   GET /api/concept-graph/node-json?uuid=<address>&uuid=…
+ *     The JSON of up to 50 nodes by their own addresses, [{ uuid, json }] (ADR graph-operations-first-slice/0113
+ *     Decision 4).
+ *
+ *   GET /api/concept-graph/firmware-concept/:slug
+ *     Where a concept of the kernel table sits on this instance, from the installed-firmware reader:
+ *     { slug, installed, address, basis } (ADR graph-operations-first-slice/0113 Decision 12).
  *
  *   GET /api/concept-graph/node/:handle
  *     Full content for a single node identified by its uuid handle.
@@ -26,6 +35,11 @@
 const { runCypher } = require('../../lib/neo4j-driver');
 const { getConceptCoreNodes } = require('../../lib/conceptCoreNodes');
 const { listConceptHeaders } = require('../../lib/conceptHeaders');
+const { readNodeJson } = require('../../lib/nodeJson');
+const installedFirmware = require('../../lib/installedFirmware');
+
+/** The read the installed-firmware reader loads through (ADR 0096 Decision 3). */
+const read = (cypher, params) => runCypher(cypher, params);
 
 // ─── Summaries ────────────────────────────────────────────────────────────────
 
@@ -165,10 +179,67 @@ async function handleCoreNodes(req, res) {
 
 async function handleConceptHeaders(req, res) {
   try {
-    const headers = await listConceptHeaders();
+    await installedFirmware.ensure(read);
+    const headers = (await listConceptHeaders()).map((h) => ({ ...h, own: installedFirmware.ownsHeader(h.handle) }));
     res.json({ success: true, count: headers.length, headers });
   } catch (err) {
     console.error('[concept-graph] concept-headers error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── Node JSON ───────────────────────────────────────────────────────────────
+// The JSON of nodes by their own addresses: how a Tapestry's page resolves its imports from the graph
+// (ADR graph-operations-first-slice/0113 Decisions 4 and 5).
+
+const NODE_JSON_MAX = 50;
+const ADDRESS_MAX_LENGTH = 512;
+
+async function handleNodeJson(req, res) {
+  const raw = req.query.uuid;
+  const given = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+  if (given.length === 0) {
+    return res.status(400).json({ success: false, error: 'Give at least one uuid.' });
+  }
+  if (!given.every((u) => typeof u === 'string' && u.length > 0 && u.length <= ADDRESS_MAX_LENGTH)) {
+    return res.status(400).json({ success: false, error: `Each uuid must be a string of 1 to ${ADDRESS_MAX_LENGTH} characters.` });
+  }
+  const uuids = [...new Set(given)];
+  if (uuids.length > NODE_JSON_MAX) {
+    return res.status(400).json({ success: false, error: `At most ${NODE_JSON_MAX} distinct uuids at a time.` });
+  }
+  try {
+    await installedFirmware.ensure(read);
+    const nodes = await readNodeJson(uuids);
+    res.json({ success: true, count: nodes.length, nodes });
+  } catch (err) {
+    console.error('[concept-graph] node-json error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+}
+
+// ─── A kernel concept's address ──────────────────────────────────────────────
+// The pages ask here for the tapestry concept's address and build none (ADR graph-operations-first-slice/0113
+// Decision 12). The address is the reader's conceptAddress; it is given only when the graph holds a concept header
+// there.
+
+const HEADER_AT_CYPHER = `MATCH (h:NostrEvent|TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader
+RETURN h.uuid AS uuid LIMIT 1`;
+
+async function handleFirmwareConcept(req, res) {
+  const slug = req.params.slug;
+  if (!installedFirmware.KERNEL.slugs.includes(slug)) {
+    return res.status(404).json({ success: false, error: `The kernel table names no concept ${JSON.stringify(slug)}.` });
+  }
+  try {
+    await installedFirmware.ensure(read);
+    const basis = installedFirmware.basis();
+    const address = installedFirmware.conceptAddress(slug);
+    const rows = address ? await runCypher(HEADER_AT_CYPHER, { uuid: address }) : [];
+    const installed = rows.length > 0;
+    res.json({ success: true, slug, installed, address: installed ? address : null, basis });
+  } catch (err) {
+    console.error('[concept-graph] firmware-concept error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
 }
@@ -238,6 +309,8 @@ async function handleSubgraph(req, res) {
 function registerConceptGraphRoutes(app) {
   app.get('/api/concept-graph/summaries',             handleSummaries);
   app.get('/api/concept-graph/concept-headers',       handleConceptHeaders);
+  app.get('/api/concept-graph/node-json',             handleNodeJson);
+  app.get('/api/concept-graph/firmware-concept/:slug', handleFirmwareConcept);
   app.get('/api/concept-graph/node/:handle/neighbors', handleNeighbors);
   app.get('/api/concept-graph/node/:handle/core-nodes', handleCoreNodes);
   app.get('/api/concept-graph/node/:handle',           handleNode);
