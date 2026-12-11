@@ -277,7 +277,7 @@ A `steps.json`:
 - **`src/operations/catalog/graph/_batch.js`:** `KINDS`, `MAX_STEPS`, `MAX_CHARS`, `LABEL`, the refusals' declarations and words, `parseSteps`, `keyInputsOf(op)`, `checkSteps` (pass 1) and `resolve` (pass 2's references). No Cypher.
 - **`src/operations/catalog/graph/batch.js`:** the declaration and `apply`: pass 1, then for each step `resolve`, `checkInputs`, `at`, `writeStep`, the label. It requires `../../write`, `../../inputs` and `../../index` inside `apply`, never at load.
 - **`docs/GRAPH_OPERATIONS_CATALOG.md`:** the row is added with this ADR, as New. The build sets its Today column to Built with the route.
-- **The builder measures,** on a throwaway Neo4j 5.26 with firmware installed and no hosted instance: 500 `create-element` steps in one batch and as 500 single calls; 250 elements with 250 links between them; and a batch of 500 elements of 10,000 characters each. Each with its time and the transaction's peak memory, written into a Measured section here.
+- **The measurements** are taken on the first large real use through a hosted instance (the owner's ruling 2): 500 `create-element` steps in one batch and as 500 single calls; 250 elements with 250 links between them; and a batch of 500 elements of 10,000 characters each. Each with its time and the transaction's peak memory, written into the Measured section here.
 - **Tests:** `test/operations/graph/batch.test.js` and `test/operations/graph/batch-agent-through-cli.test.js`, as the test plan lists them. `test/helpers/graphFake.js` already keeps a transaction's writes only when its work resolves.
 
 ## Measured

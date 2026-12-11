@@ -329,3 +329,10 @@ Two notes on what the table shows. Mutants 30 and 33 each fail one test, GB48 an
 A single call's entry is the old one: the same statement, the same parameters, the same stored node and the same answer, from the write and from `graph history`. A batch's entries hold one id for the run and each step's own index, the index is stored as an integer, and a run again leaves only its own entries. Every mutant that changed one of those failed. ADR 0079's Decision 8 and ruling 1 say what the code does.
 
 The four findings are low and none waits on the merge: one reworded pair of sentences, two tests, and one guard in `entryOf` with its test. They can follow.
+
+### The builder's fixes for round 2
+
+1. Finding 1: the ADR's Implementation notes and the test plan's last paragraph now send the measurements to the first large real use through a hosted instance, as the owner's ruling 2 says.
+2. Finding 2: CE7 sends a batch with an extra key and holds that the entry's `batch` is `id` and `index` alone, and that only `batchId` and `batchIndex` are stored. Mutants 24 and 34 now fail it.
+3. Finding 3: CE6 holds the description's sentence on `batch` and that it declares `id` and `index` alone. Mutant 35 now fails it.
+4. Finding 4: `entryOf` answers `batch` only when the row holds a non-empty `batchId` and a whole `batchIndex` from 0. CE6 has rows with a null, fractional, negative and text index, and an empty id. Dropping the guard fails CE6.

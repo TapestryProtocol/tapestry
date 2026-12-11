@@ -17,7 +17,7 @@
  *       #4, review round 1; ADR dlist-watchlist/0004 Amendment 3, item 5)
  *   CE5 ENTRY declares batch, { id, index }, optional, described; CHANGE_ENTRY with it (story
  *       graph-operations-first-slice #79; ADR graph-operations-first-slice/0079 Decision 8, the owner's ruling 1)
- *   CE6 entryOf answers batch only for a row that holds batchId, and no batch key otherwise
+ *   CE6 entryOf answers batch only for a row that holds batchId and a whole batchIndex, and no batch key otherwise
  *   CE7 recordChange with no batch sends the statement and parameters it sent before; with one, batchId as text and
  *       batchIndex as an integer, and answers batch; a batch of any other shape is thrown
  */
@@ -99,6 +99,14 @@ test('CE6: entryOf answers batch only for a row that holds batchId', () => {
   assert(!('batch' in entryOf({ ...row, batchId: null, batchIndex: null })), 'nulls, as a read of a missing property gives, answer no batch key');
   const one = entryOf({ ...row, batchId: K(9), batchIndex: 3 });
   assert(show(one.batch) === show({ id: K(9), index: 3 }), `a row with batchId answers { id, index }; got ${show(one.batch)}`);
+  for (const odd of [{ batchIndex: null }, { batchIndex: 1.5 }, { batchIndex: -1 }, { batchIndex: '3' }, { batchId: '' }]) {
+    const e = entryOf({ ...row, batchId: K(9), batchIndex: 3, ...odd });
+    assert(!('batch' in e), `a row with batchId and ${show(odd)} answers no batch key, both or none; got ${show(e.batch)}`);
+  }
+  const { ENTRY } = changes();
+  const d = ENTRY.properties.batch.description;
+  assert(/graph batch/.test(d) && /absent on an entry a single call recorded/.test(d), `ENTRY's batch says which entries hold it; got ${show(d)}`);
+  assert(show(Object.keys(ENTRY.properties.batch.properties).sort()) === show(['id', 'index']), `batch declares id and index alone; got ${show(Object.keys(ENTRY.properties.batch.properties))}`);
 });
 
 test('CE7: recordChange with no batch sends what it sent before; with one, batchId and an integer batchIndex, and answers batch', async () => {
@@ -114,6 +122,9 @@ test('CE7: recordChange with no batch sends what it sent before; with one, batch
   assert(!/batch/i.test(sent[0].cypher), `the statement names no batch; got ${show(sent[0].cypher)}`);
   const inBatch = await recordChange(tx, { at, caller, operation: 'graph add-relationship', changes: changesMade, batch: { id: K(9), index: 2 } });
   assert(show(inBatch.batch) === show({ id: K(9), index: 2 }), `answers batch; got ${show(inBatch.batch)}`);
+  const extra = await recordChange(tx, { at, caller, operation: 'graph add-relationship', changes: changesMade, batch: { id: K(9), index: 4, step: 'x' } });
+  assert(show(Object.keys(extra.batch).sort()) === show(['id', 'index']), `an entry's batch is id and index alone; got ${show(extra.batch)}`);
+  assert(!('step' in sent[2].params) && show(Object.keys(sent[2].params).filter((k) => /batch/i.test(k)).sort()) === show(['batchId', 'batchIndex']), `only batchId and batchIndex are stored; got ${show(Object.keys(sent[2].params))}`);
   const p = sent[1].params;
   assert(p.batchId === K(9), `batchId as text; got ${show(p.batchId)}`);
   const neo4j = require(require.resolve('neo4j-driver', { paths: [ROOT] }));

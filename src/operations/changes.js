@@ -224,7 +224,10 @@ function entryOf(row) {
     operation: row.operation,
     changes: Array.isArray(changes) ? changes : [],
   };
-  if (typeof row.batchId === 'string') entry.batch = { id: row.batchId, index: row.batchIndex };
+  // Both, or none: an entry is a batch's only when it holds its id and a whole step index (review round 2, finding 4).
+  if (typeof row.batchId === 'string' && row.batchId && Number.isSafeInteger(row.batchIndex) && row.batchIndex >= 0) {
+    entry.batch = { id: row.batchId, index: row.batchIndex };
+  }
   return entry;
 }
 
