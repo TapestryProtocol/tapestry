@@ -21,13 +21,13 @@ Each row says what the test holds and why it fails on staging before this story'
 | AC1, AC4 | **SE1** write fails, then the exit: the child lives, the handler answered once, status 200, `{ success: false, error: 'The event could not be saved on this relay.' }`, the brain-write hook ran 0 times, and the failure line on stderr gives the reason `exit 127`. Fails on staging: the child stops with `write EPIPE`. |
 | AC1, AC4 | **SE2** the exit first, then the write fails: as SE1. Fails on staging the same way. |
 | AC3 | **SE3** (**guard**) the stand-in takes the event and calls back with no error: one answer, `{ success: true }`, its `event.id` the sent event's, the stand-in got exactly that event as one JSON line, the brain-write hook ran once. It stops a fix that loses or doubles the event. |
-| AC2 | **SE4** the real `exec`, `PATH` an empty directory: 200 publishes one after another, as a class-thread pull makes them, each answer AC1's failure, and the child is alive after the last. On staging it stopped the child in 4 runs of 4 on 2026-12-11, but it is the race the story describes, so a run may miss it; SE1 and SE2 are the cases that fail every time. |
+| AC2 | **SE4** the real `exec`, `PATH` an empty directory: 200 publishes of small events one after another, as a class-thread pull makes them, then 20 whose content is 70,000 characters, each answer AC1's failure, and the child is alive after the last. Fails on staging every run: an event over a pipe's 64 KiB buffer is written in parts, and the part after the shell's exit fails with EPIPE. The small ones fail on staging only on some runs. |
 | AC1 | **SE5** by source: `publishEvent.js` adds an `error` listener to `child.stdin` before it writes the event. Fails on staging: there is none. |
 
 ## Mutation targets for the review
 
-1. The `error` listener removed: SE1, SE2, SE5 (SE4 on most runs).
+1. The `error` listener removed: SE1, SE2, SE4, SE5.
 2. The listener added after the write: SE1 and SE2 still pass, since the stream emits on a later turn; SE5 fails.
-3. The listener rejecting the promise with the stream's error in place of dropping it: SE1 and SE2 (the reason logged is `unexpected`, not `exit 127`).
+3. The listener rejecting the promise with the stream's error in place of dropping it: SE1 (the reason logged is `unexpected`, not `exit 127`). SE2 can't see it: there the exit rejects first, and a second reject is ignored.
 4. The event not written, or written twice: SE3.
 5. `resolve()` when the callback has an error: SE1, SE2, SE4 (`success: true`), and the brain-write count.

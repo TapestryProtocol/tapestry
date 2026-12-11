@@ -1,6 +1,6 @@
 # Story 121: a strfry import that can't be written to never stops the server
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Fix
 
@@ -10,7 +10,7 @@
 
 On an instance run from a checkout (`node scripts/run-from-checkout.js up`) strfry isn't installed, so `/bin/sh` answers "strfry: command not found" and exits at once. When it has exited before the event is written, the write fails with `EPIPE`. The stream emits `error` with no listener, node treats it as an uncaught exception, and the whole server stops.
 
-Seen on 2026-12-10, on an instance run from a checkout with local trust off, during a class-thread pull (`POST /api/concept/<handle>/pull-community-class-thread`). The pull calls the publish route once for each letter it walks. Twenty-three publishes failed as they should, each answered "The event could not be saved on this relay."; the twenty-fourth stopped the server with `Error: write EPIPE` thrown from `publishEvent.js:116`. It is a race between the shell's exit and the write, so it comes and goes. Container builds have strfry, and haven't been seen to hit it.
+Seen on 2026-12-10, on an instance run from a checkout with local trust off, during a class-thread pull (`POST /api/concept/<handle>/pull-community-class-thread`). The pull calls the publish route once for each letter it walks. Twenty-three publishes failed as they should, each answered "The event could not be saved on this relay."; the twenty-fourth stopped the server with `Error: write EPIPE` thrown from `publishEvent.js:116`. Whether the write fails depends on the event's size. An event larger than a pipe's buffer (64 KiB on macOS and on Linux) is written in parts, and the part written after the shell's exit fails every time. A smaller one goes into the buffer whole and fails only when the shell has already exited, which happens on some runs and not others. Container builds have strfry, and haven't been seen to hit it.
 
 ## User-facing description
 
@@ -18,10 +18,10 @@ As the owner or an agent running an instance from a checkout, I want a publish t
 
 ## Acceptance criteria
 
-- [ ] **AC1: A failed write is one failed answer.** When `strfry import` stops before it reads the event and writing to it fails with `EPIPE`, `POST /api/strfry/publish` answers once, status 200, `{ success: false, error: 'The event could not be saved on this relay.' }`, the answer every other failed import gives. The brain-write hook isn't run. The process keeps running. This holds whichever comes first, the failed write or the import's exit.
-- [ ] **AC2: A run of publishes with no strfry.** With no `strfry` on `PATH`, 200 publishes in a row through the real `exec` each answer AC1's failure, and the process is still running after the last one.
-- [ ] **AC3: A good import answers as today.** When the import takes the event and exits 0, the route answers `{ success: true, event }` and runs the brain-write hook once, as it does now.
-- [ ] **AC4: The failure is the import's exit.** A failed write is never the reason given: the import's exit is. The stream's `error` is taken and dropped, as `src/lib/cypher-shell.js` and `src/operations/catalog/export/_send.js` already do for their children, since the exit code says why the child stopped reading.
+- [x] **AC1: A failed write is one failed answer.** When `strfry import` stops before it reads the event and writing to it fails with `EPIPE`, `POST /api/strfry/publish` answers once, status 200, `{ success: false, error: 'The event could not be saved on this relay.' }`, the answer every other failed import gives. The brain-write hook isn't run. The process keeps running. This holds whichever comes first, the failed write or the import's exit.
+- [x] **AC2: A run of publishes with no strfry.** With no `strfry` on `PATH`, 200 publishes of small events in a row, then 20 of events over 64 KiB, through the real `exec`, each answer AC1's failure, and the process is still running after the last one.
+- [x] **AC3: A good import answers as today.** When the import takes the event and exits 0, the route answers `{ success: true, event }` and runs the brain-write hook once, as it does now.
+- [x] **AC4: The failure is the import's exit.** A failed write is never the reason given: the import's exit is. The stream's `error` is taken and dropped, as `src/lib/cypher-shell.js` and `src/operations/catalog/export/_send.js` already do for their children, since the exit code says why the child stopped reading.
 
 ## Approach
 
@@ -42,6 +42,8 @@ Checked under `src/` on 2026-12-11. Each can stop its process the same way when 
 | `src/algos/nip85/publish_kind30382.js` | `strfry import` | its own script |
 | `src/algos/nip85/brainstorm-publish-kind30382.js` | `strfry import` | its own script |
 | `src/algos/customers/nip85/publish_kind30382.js` | `strfry import` | its own script |
+
+The three nip85 scripts write every event of a run into one standard input, so on an instance with no strfry a run of more than about 64 KiB stops the script every time. The four in the server stop it for any one event over that size, and for a smaller one on some runs. `brainstorm-publish-kind30382.js` is started by a server route, but as a process of its own.
 
 Already listening: `src/api/trustedList/index.js`, `src/operations/catalog/export/_send.js`, `src/operations/catalog/lifecycle/_system.js`, `src/lib/cypher-shell.js`.
 
