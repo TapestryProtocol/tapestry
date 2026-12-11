@@ -88,6 +88,13 @@ ADR 0100 gets Amendment 4, which points here: the five operations are either own
 - **Protected paths.** Nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js` changes.
 - **Firmware reinstall required?** No.
 
+## Amendment 1 (the build, 2026-12-11)
+
+Two things Context 3 and Decision 1 say were wrong, and the build does what the code allows:
+
+1. **The admin's 403 over HTTP.** The central check in `src/middleware/auth.js` refuses an admin on an owner-only route before the operation runs, with 403 and the words "Only the owner can do this.", and no `code`. That is how every owner-only route answers today. `gate`'s 403 `not-allowed` is what the internal command and a job see.
+2. **`/docs`.** The page is built once, when the control panel starts (`bin/control-panel.js`), and is the same for every caller. It lists the three for "the owner only", as it lists every owner-only operation. The list route and the external CLI's list leave them out for an admin.
+
 ## Out of scope
 
 - **The routes under `/api`.** The route table (`src/middleware/routeAccess.js`) opens 135 actions to the owner and admins, among them `POST /api/firmware/install`, `POST /api/normalize/restore-brain`, `POST /api/io/imports/:tempId/execute` and `POST /api/neo4j/event-update`. They write without the operations and without the guard.
