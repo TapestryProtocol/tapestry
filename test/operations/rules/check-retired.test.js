@@ -128,7 +128,7 @@ test('RT3 [AC10]: naming set-has-a-parent is refused not-checkable, input rules,
     const b = refused(r, id, 409, 'not-checkable');
     assert(b.input === 'rules', `${id}: input rules; got ${show(b)}`);
     assert(b.error.includes(RETIRED) && /dropped/.test(b.error) && /rules check-brain/.test(b.error), `${id}: it names the rule, says the firmware's rules dropped it and names rules check-brain; got ${show(b.error)}`);
-    assert(LEFT.every((n) => b.error.includes(n)), `${id}: it names the two rules the check runs; got ${show(b.error)}`);
+    assert(b.error.includes(`Today a check runs ${LEFT.join(', ')}.`), `${id}: it names the two rules the check runs, and not the retired one, in the sentence that lists them; got ${show(b.error)}`);
     assert(!TASK_ID.test(b.error), `${id}: no task id; got ${show(b.error)}`);
   }
 });
@@ -212,6 +212,9 @@ test('RT9 [AC12]: one list: rulesAsked, coverageOf and list-rules\' listed each 
   const other = [WORDS];
   const names = (rs) => rs.map((r) => r.name);
   assert(show(names(x.rulesAsked(undefined, 'rules', other)).sort()) === show([RETIRED, PARENT].sort()), `rulesAsked with [${WORDS}]: ${RETIRED} runs, ${WORDS} doesn't; got ${show(names(x.rulesAsked(undefined, 'rules', other)))}`);
+  const codeOf = (fn) => { try { fn(); return null; } catch (e) { return e.code || e.message; } };
+  assert(codeOf(() => x.rulesAsked([WORDS], 'rules', other)) === 'not-checkable', `rulesAsked with [${WORDS}], naming ${WORDS}: not-checkable, by the list it was given`);
+  assert(codeOf(() => x.rulesAsked([RETIRED], 'rules', other)) === null, `and naming ${RETIRED}, not on that list: it runs`);
   const { loadRules } = require(path.join(ROOT, 'src/operations/rules'));
   const L = loadRules();
   const cov = Object.fromEntries(x.coverageOf({ ran: [RETIRED, PARENT], book: x.rulebook(), loaded: L.rules, problems: L.problems, retired: other }).notRun.map((n) => [n.rule, n.why]));

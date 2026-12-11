@@ -12,8 +12,9 @@
  * Each expectation names the case of the firmware specification's engine it takes its answer from (ADR 0101, Context 3;
  * the plan's table). The engine isn't in this repository, so no test loads it.
  *
- *   RS1  reachedBySuperset over REACH, called directly: reached, with the superset met, or not, and why not
- *   RS2  holdsOf: the elements and the sets a node holds, counted, and the first five of each by tapestryKey
+ *   RS1  reachedBySuperset over REACH, called directly: reached or not, every parent of a level followed
+ *   RS2  holdsOf: the elements and the sets a node holds, each counted once, and the first five of each by tapestryKey
+ *   RS25 holdsOf reads the element link by the name the reader gives it
  *   RS23 the walk reads one level at a time, each node once, and ends on a loop
  *   RS3  (O1) an empty set leaves its last parent: unlinked, reached: false, the entry; the node stays as it was
  *   RS4  (O14) link-set puts it under a parent again, and create-element puts an element in it
@@ -116,6 +117,7 @@ const MAIN_REQUESTS = () => {
     unlink('rs15-twice-side', 'Twice', 'Side'),
     unlink('rs15-extra', 'Extra', 'Cats'),
     unlink('rs15-extra-again', 'Extra', 'Cats'),
+    unlink('rs15-lost', 'Lost', 'Cats'),
     post('rs16-strays', 'create-set', { parent: k.Strays, name: 'Under strays' }),
     post('rs16-adrift', 'create-set', { parent: k['Adrift A'], name: 'Under adrift' }),
     linkSet('rs17-bin', 'Bin', 'Strays'),
@@ -223,7 +225,7 @@ function direct() {
   const file = reachFile('direct');
   const k = seed().k;
   const nobody = crypto.randomUUID();
-  const reach = ['Empties', 'Holders', 'Twice', 'Ring A', 'Ring B', 'Knot A', 'Self', 'D14', 'House cats', 'Cats', 'Dogs', 'Strays', 'Lost', 'Lost child', 'Adrift A', 'Adrift B', 'Card set C', 'Old note', 'Headless', 'G'];
+  const reach = ['Empties', 'Holders', 'Twice', 'Ring A', 'Ring B', 'Knot A', 'Self', 'D14', 'House cats', 'Ghost', 'Hybrid', 'Cats', 'Dogs', 'Strays', 'Lost', 'Lost child', 'Adrift A', 'Adrift B', 'Card set C', 'Old note', 'Headless', 'G'];
   const holds = ['Holders', 'Keepers', 'Crowd', 'Self', 'Empties', 'Kittens', 'Nest'];
   const script = `'use strict';
 const ROOT = ${JSON.stringify(ROOT)};
@@ -348,18 +350,21 @@ const metAt = (state, from, at) => transactions(state.log, from).some((t) => t.s
 // ── AC1: reached, and what a node holds ──
 test('RS1 [AC1]: reachedBySuperset reads reached as the engine does: an IS_THE_CONCEPT_FOR link at the node or above it, no label read', () => {
   const d = needDirect('RS1');
-  const cats = keyOf('Cats');
-  for (const n of ['Empties', 'Holders', 'Twice', 'Ring B', 'Knot A', 'Self', 'D14', 'House cats']) {
+  // The answer is { reached } and nothing else: no operation reads which superset the walk met (ADR 0101 Decision 2).
+  const only = (r) => r && same(Object.keys(r).filter((x) => x !== 'reads').sort(), ['reached']);
+  // Ghost and Hybrid list Old note, an element under nothing, as their first parent and Cats as their second: a walk
+  // that follows only the first parent of a level reads them as unreached.
+  for (const n of ['Empties', 'Holders', 'Twice', 'Ring B', 'Knot A', 'Self', 'D14', 'House cats', 'Ghost', 'Hybrid']) {
     const r = d.reach[n];
-    assert(r && r.reached === true && r.superset === cats, `${n} is reached, Cats' superset met first; got ${show(r)}`);
+    assert(only(r) && r.reached === true, `${n} is reached, and the answer says only that; got ${show(r)}`);
   }
   for (const n of ['Cats', 'Dogs']) {
     const r = d.reach[n];
-    assert(r && r.reached === true && r.superset === keyOf(n), `${n}, a concept's superset, is reached at itself (O9); got ${show(r)}`);
+    assert(only(r) && r.reached === true, `${n}, a concept's superset, is reached at itself (O9); got ${show(r)}`);
   }
   for (const n of ['Strays', 'Lost', 'Lost child', 'Adrift A', 'Adrift B', 'Card set C', 'Old note', 'Headless', '(no node)', 'G']) {
     const r = d.reach[n];
-    assert(r && r.reached === false && r.superset === null, `${n} is not reached, superset null${n === 'Headless' ? ' (labelled Superset, which isn\'t read: no header points to it)' : ''}; got ${show(r)}`);
+    assert(only(r) && r.reached === false, `${n} is not reached${n === 'Headless' ? ' (labelled Superset, which isn\'t read: no header points to it)' : ''}; got ${show(r)}`);
   }
 });
 
@@ -368,7 +373,7 @@ test('RS2 [AC1]: holdsOf counts the elements and the sets a node holds, whoever 
   const h = d.holds;
   const firstNames = (x) => (x.first || []).map((f) => f.name);
   const firstKeys = (x) => (x.first || []).map((f) => f.tapestryKey);
-  assert(h.Holders.elements.count === 1 && h.Holders.sets.count === 0 && same(firstNames(h.Holders.elements), ['Tom']) && same(firstKeys(h.Holders.elements), [keyOf('Tom')]), `Holders: one element, Tom, and no set; got ${show(h.Holders)}`);
+  assert(h.Holders.elements.count === 1 && h.Holders.sets.count === 0 && same(firstNames(h.Holders.elements), ['Tom']) && same(firstKeys(h.Holders.elements), [keyOf('Tom')]), `Holders: one element, Tom, counted once though two copies of its link run to it, and no set; got ${show(h.Holders)}`);
   assert(h.Keepers.elements.count === 0 && h.Keepers.sets.count === 1 && same(firstNames(h.Keepers.sets), ['Kittens']), `Keepers: no element, one set, Kittens; got ${show(h.Keepers)}`);
   assert(h.Crowd.elements.count === 7 && h.Crowd.sets.count === 0 && same(firstNames(h.Crowd.elements), ['C1', 'C2', 'C3', 'C4', 'C5']), `Crowd: seven elements, C1 to C5 named; got ${show(h.Crowd)}`);
   assert(h.Self.elements.count === 0 && h.Self.sets.count === 1 && same(firstNames(h.Self.sets), ['Self']), `Self: one set, itself (O7); got ${show(h.Self)}`);
@@ -383,6 +388,47 @@ test('RS23 [AC1]: the walk reads a level at a time, each node once, and ends on 
   assert(d.reach.D14.reads <= 15, `D14, two levels below Cats through Side and fourteen through D01: at most fifteen reads; got ${d.reach.D14.reads}`);
   assert(d.reach.Cats.reads === 1, `Cats' superset: one read; got ${d.reach.Cats.reads}`);
   for (const n of ['Ring A', 'Knot A', 'Self']) assert(d.reach[n] && d.reach[n].reached === true, `${n}, on a loop under Cats, ends reached; got ${show(d.reach[n])}`);
+});
+
+// ADR 0093: a statement reads its relationship types from the reader. A firmware that calls the element link HOLDS, over
+// the Cypher engine in a child of its own, so the reader loads fresh.
+test('RS25 [AC1, AC3]: holdsOf counts the element link by the name the reader gives it, not HAS_ELEMENT', () => {
+  const dir = tmp('sets-reached-term-');
+  const script = `'use strict';
+const ROOT = ${JSON.stringify(ROOT)};
+(async () => {
+  const out = {};
+  try {
+    const E = require(ROOT + '/test/helpers/cypherEngine');
+    const H = require(ROOT + '/test/helpers/installedFirmwareGraph');
+    const { emptyState } = require(ROOT + '/test/helpers/graphFake');
+    const R = require(ROOT + '/src/lib/installedFirmware.js');
+    const Sets = require(ROOT + '/src/operations/catalog/graph/_sets.js');
+    const state = emptyState();
+    H.seedFirmware(state, { change: { CLASS_THREAD_TERMINATION: { alias: 'HOLDS' } } });
+    const add = (name, labels) => { const n = { eid: state.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode', ...labels], props: { tapestryKey: name + '-key', name, uuid: '39999:' + H.TA + ':' + name } }; state.nodes.push(n); return n; };
+    const link = (a, type, b) => state.rels.push({ eid: state.nextEid++, type, from: a.eid, to: b.eid, props: {} });
+    const box = add('Box', ['Set']);
+    link(box, 'HOLDS', add('Pebble', []));
+    link(box, 'IS_A_SUPERSET_OF', add('Inner', ['Set']));
+    const read = async (cypher, params) => E.run(state, cypher, params || {}, { write: false }).rows;
+    await R.ensure(read);
+    out.term = Sets.aliases().TERM;
+    out.held = await Sets.holdsOf(read, 'Box-key');
+  } catch (err) { out.error = String(err && err.stack || err); }
+  process.stdout.write('RESULT:' + JSON.stringify(out));
+})();
+`;
+  const env = { ...S.childEnv(dir), TAPESTRY_FIRMWARE_DIR: path.join(ROOT, 'firmware/active') };
+  const child = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env, timeout: 120000, maxBuffer: 1 << 26 });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  assert(line, `the child wrote no result: ${(child.stderr || '').slice(-800)}`);
+  const out = JSON.parse(line);
+  assert(!out.error, `the child failed: ${out.error}`);
+  assert(out.term === 'HOLDS', `(the reader names the element link HOLDS after its load; got ${show(out.term)})`);
+  const h = out.held;
+  assert(h.elements.count === 1 && same(h.elements.first.map((x) => x.name), ['Pebble']), `Box holds one element, Pebble, by its HOLDS link; got ${show(h)}`);
+  assert(h.sets.count === 1 && same(h.sets.first.map((x) => x.name), ['Inner']), `and one set, Inner; got ${show(h)}`);
 });
 
 // ── AC2: an empty set leaves its last parent ──
@@ -462,6 +508,7 @@ test('RS8 [AC3]: Crowd, seven elements: the message counts seven and names C1 to
   assert(counts(b.error, 7, 'element'), `it counts seven elements; got ${show(b.error)}`);
   for (const n of ['C1', 'C2', 'C3', 'C4', 'C5']) assert(names(b.error, n), `it names ${n}; got ${show(b.error)}`);
   for (const n of ['C6', 'C7']) assert(!names(b.error, n), `it doesn't name ${n}; got ${show(b.error)}`);
+  assert(/the first 5 by tapestryKey/.test(b.error), `it says it names only the first 5 by tapestryKey; got ${show(b.error)}`);
 });
 
 test('RS9 [AC3, AC16]: for each refused case, R6 over the graph with the link taken out by hand names the set; over REACH it doesn\'t', () => {
@@ -556,6 +603,8 @@ test('RS15 [AC6]: reached is declared, required, and answered on both outcomes',
     ['rs15-twice-side', 'already-unlinked', true],
     ['rs15-extra', 'unlinked', false],
     ['rs15-extra-again', 'already-unlinked', false],
+    // Lost, which an old route left under no superset, holds Waif and Lost child: reached false need not mean empty.
+    ['rs15-lost', 'already-unlinked', false],
   ];
   for (const [id, outcome, reached] of cases) {
     const d = mainOk(id);
@@ -705,6 +754,11 @@ test('RS22 [AC14]: the descriptions, the refusals\' when, the catalog\'s rows an
   assert(/`not-empty`/.test(ul.description) && /`reached`/.test(ul.description), `unlink-set's description names not-empty and reached; got ${show(ul.description)}`);
   assert(/last parent once it holds nothing|holds nothing/.test(ul.description), `it says a set may leave its last parent once it holds nothing; got ${show(ul.description)}`);
   assert(!/set-has-a-parent|last-parent/.test(ul.description), `it names neither set-has-a-parent nor last-parent; got ${show(ul.description)}`);
+  // reached: false means the set holds nothing only after `unlinked`: a set an old route left unreached can hold something.
+  const reachedWords = ul.result.schema.properties.reached.description;
+  for (const [what, text] of [['the description', ul.description], ['the result\'s reached', reachedWords]]) {
+    assert(/after `?unlinked`?/.test(text) && /old route/.test(text) && /link-set/.test(text), `${what} says false means it holds nothing after unlinked, and that a set an old route left unreached may hold something, which graph link-set mends; got ${show(text)}`);
+  }
   for (const n of ['link-set', 'create-set']) {
     const e = of('graph', n);
     assert(/`unreached-parent`/.test(e.description), `${n}'s description names unreached-parent; got ${show(e.description)}`);

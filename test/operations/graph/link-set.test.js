@@ -61,7 +61,7 @@
  *        declares concepts and note
  *   LS31 the write walks up from parent and from set to read their concepts, two reads each starting from one end and
  *        pointing only up, and reads nothing below set: no element link, no tag, no schema, no walk down from set; the
- *        transaction runs a fixed number of statements
+ *        transaction runs a fixed number of statements, and only the guard's reads come before the lock on parent
  *   LS32 a concept's name is its header's tapestryValue, else its name, else null for an empty one; two concepts of one
  *        name are both answered, by key; names sort as conceptsOf sorts them, a capital before a lower-case letter
  */
@@ -621,6 +621,10 @@ test('LS30: the description says what a link claims, not that it makes one conce
 // firmware's prune read before and after, the MERGE, the rule's re-check and the change entry (20 reads, 4 writes). A
 // new read or write in link-set's transaction changes this number: account for it here, and in LS31's checks.
 const LINK_STATEMENTS = 24;
+// The reads the guard, class-thread-acyclic, makes before apply runs, Pet dogs under Pets: the two ends, then one level
+// of its walk above parent. Nothing in apply reads before the lock on parent (ADR 0101 Decision 11), so these three are
+// all the reads before it.
+const GUARD_READS = 3;
 
 test('LS31: the write walks up from parent and from set to read their concepts, and reads nothing below set', () => {
   const g = CT.linkSetGraph();
@@ -648,6 +652,7 @@ test('LS31: the write walks up from parent and from set to read their concepts, 
   const firstRun = inTx.findIndex((l) => l.call === 'tx.run');
   assert(firstRun >= 0 && inTx[firstRun].kind === 'copies' && show(inTx[firstRun].keys) === show([parent]) && inTx.slice(0, firstRun).every((l) => l.call === 'tx.read'),
     `the first statement after the guard's reads is the lock on parent (story #101, ADR 0101 Decision 11); got ${show(inTx.slice(0, firstRun + 1).map((l) => `${l.call} ${l.kind}`))}`);
+  assert(firstRun === GUARD_READS, `the guard's ${GUARD_READS} reads, and no read of apply's, come before the lock on parent (ADR 0101 Decision 11); got ${firstRun}: ${show(inTx.slice(0, firstRun).map((l) => l.query.replace(/\s+/g, ' ').slice(0, 90)))}`);
   const reach = reads.filter((l) => (l.rels || []).some((r) => /IS_THE_CONCEPT_FOR/.test(r.rel)) && !/ AS concept\b/.test(l.query));
   assert(reach.length >= 1 && reach.every((l) => l.rels.filter((r) => /IS_A_SUPERSET_OF/.test(r.rel)).every((r) => r.dir === 'up')), `the walk above parent that asks whether it is reached reads only up; got ${show(reach.map((l) => ({ query: l.query, rels: l.rels })))}`);
   assert(inTx.length === LINK_STATEMENTS, `the transaction runs ${LINK_STATEMENTS} statements; it ran ${inTx.length}. A new read or write in link-set's transaction must be accounted for in LINK_STATEMENTS and in LS31's checks: ${show(inTx.map((l) => `${l.call} ${l.query.slice(0, 90)}`))}`);

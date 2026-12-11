@@ -559,7 +559,7 @@ function keysInOrder(b, names) {
  * superset, as create-set leaves one. Loops are seeded, as an old route could make them.
  *   cat "Cats", with a JSON schema that takes any object, so an element of it can be made; firmware's set, superset,
  *     word, json-data-type and concept-header concepts (addFirmware, pruned; delete-set reads concept-header)
- *   Cats ─▶ Empties; Cats ─▶ Holders (Tom); Cats ─▶ Keepers ─▶ Kittens (a HAS_ELEMENT to G, a change entry, which
+ *   Cats ─▶ Empties; Cats ─▶ Holders (Tom, by two copies of one link); Cats ─▶ Keepers ─▶ Kittens (a HAS_ELEMENT to G, a change entry, which
  *     counts for nothing); Cats ─▶ Crowd (C1 to C7, their keys in that order); Cats ─▶ Shelf; Cats ─▶ Twice and
  *     Shelf ─▶ Twice (Felix); Cats ─▶ Ring A ─▶ Ring B ─▶ Ring A (Rex in Ring B); Cats ─▶ Knot A ─▶ Knot B ─▶ Knot A
  *     and Cats ─▶ Knot B (Max in Knot B); Cats ─▶ Self ─▶ Self; Cats ─▶ D01 ─▶ … ─▶ D14 and Cats ─▶ Side ─▶ D14 (Deep
@@ -589,6 +589,8 @@ function reachGraph() {
   set('Empties', ['Cats']);
   set('Holders', ['Cats']);
   b.element('Tom', { under: ['Holders'] });
+  // A second copy of Holders' link to Tom, as older paths could make one: Tom is still one element.
+  b.rel('HAS_ELEMENT', 'Holders', 'Tom');
   set('Keepers', ['Cats']);
   set('Kittens', ['Keepers']);
   set('Crowd', ['Cats']);
