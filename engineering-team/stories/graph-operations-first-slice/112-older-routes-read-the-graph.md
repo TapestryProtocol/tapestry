@@ -1,6 +1,6 @@
 # Story 112: The older routes read the installed firmware from the graph
 
-**Status:** Built, review round 1 fixed, awaiting re-review
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature (readers move from the firmware's files to the graph)
 

@@ -123,3 +123,54 @@ The code does what the story and the decisions say, a server with no firmware fo
 ## After the fixes
 
 - [ ] Findings 1 to 8 settled, story `**Status:**` set to `Done` in the same commit.
+
+## Round 2
+
+**Reviewer:** the same Claude agent. It wrote none of the fixes.
+**Diff:** `git diff a650a5406..fd9f5fce3` (two commits: tests `124483ada`, fixes `fd9f5fce3`).
+
+### Checks
+
+- [x] Suites at `fd9f5fce3`, one at a time: `route-firmware` 11 passed, `older-routes-read-graph` 48, `graph/install-refusals-name-seed-firmware` 2, `firmware-files-readers` 6, `firmware-install-refuses-without-local-trust` 15, `firmware-routes-read-graph` 30, `relationship-primitives` 15, `event-less-create-set` 14, `trusted-dictionary` 15, `dictionary-edit-concept` 35, `dictionary-concepts` 22, `community-class-thread-pull` 10, `firmware-nodes-hold-their-concepts-keys` 11, `word-elements-fit-the-installed-word-schema` 9, `openapi-coverage` 13, `admin-action-sweep` 9.
+- [x] The source diff is two lines of code: the pull's match and the condition on the no-files line. No protected path, no name and no task id.
+- [x] 32 mutations, one at a time, the tree checked clean after each: the 15 round 1 survivors and 17 fresh. 29 killed, 3 survived.
+- [x] `~/.tapestry` doesn't exist after the runs.
+
+### Round 1 findings
+
+1. **Closed.** IR2 runs the pull through the routes child over a list that names the concept, a pointer `b` on its header and no community superset. It requires two route reads, the references and then the anchor, and no write, fetch or import. Six fresh mutations of the pull's anchor block are all killed by it (F12 to F17).
+2. **Closed.** The match is `c.slug === handle || c.address === handle`. PL8 sends another author's address with an installed slug and gets the 400. U2 is killed, and so are the slug-only, address-only and ends-with variants (F1, F2, F3, F5). The `slug` variable above the lookup block is now unused; leaving it keeps the edit inside the block.
+3. **Closed.** A2, A3, A4 and A11 are killed by AU4, AU9, AU5 and AU11.
+4. **Closed.** MK8 and MK9 run both Dictionary reads through the child with a relay stand-in, and again with the references read failing. M4 and M5 are killed.
+5. **Closed.** AU8 kills A10.
+6. **Closed.** The line is logged only when no switch was read and no version is carried. EN5 holds a manifest with no version, and EN3 now requires the line to be absent. N7 is killed, and five of six variants of the condition are (F6, F8 to F11).
+7. **Closed.** R17 and R18 are killed by RF11, U8 by IR2's read count and PL1's, L4 by NR3, O1 by AU10. A14 is left, under the next heading.
+8. **Closed.** The plan's table is corrected, the ADR's paragraph on ADR 0096 is gone, and the count is no longer written out.
+
+### A14
+
+Left as equivalent, and that holds. The fallback runs for a row whose address starts `39998:` or `9998:` and that has no `z` tag. The rows come from the eight nodes of one concept's skeleton: its header and seven core nodes. The routes write core nodes as kind 39999, so in a concept they built only the header reaches the fallback and the schema is read once either way. A graph that wired a header-kind node in as a core node would cost one more read and answer the same.
+
+### New notes
+
+1. **F7 survives, and doesn't block.** With the line decided by the switches alone, a carried manifest that has a version and no `enumerations` section would be told it carries no files, and the suites hold no manifest like that. Firmware 1.0.0 has the section.
+2. **F4 survives and is equivalent.** A concept with no address has no references, so the answer is the same 400.
+
+### Mutations
+
+32 run, 29 killed, 3 survived.
+
+| Area | Ids | Run | Killed | Survived |
+|---|---|---|---|---|
+| Round 1 survivors, rerun | R17, R18, N7, L4, A2, A3, A4, A10, A11, A14, M4, M5, U2, U8, O1 | 15 | 14 | A14 |
+| The pull's match | F1 to F5 | 5 | 4 | F4 |
+| The enumerations logging | F6 to F11 | 6 | 5 | F7 |
+| The pull's anchor block, held by IR2 | F12 to F17 | 6 | 6 | |
+
+### Verdict
+
+**PASS**
+
+All eight findings are closed. The story's status is set to Done.
+
+- [x] Findings 1 to 8 settled, story `**Status:**` set to `Done`.
