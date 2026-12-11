@@ -62,6 +62,8 @@ const KERNEL = deepFreeze({
     'word', 'relationship', 'graph', 'set', 'concept-header', 'property', 'superset', 'primary-property',
     'core-nodes-graph', 'concept-graph', 'validation-tool', 'relationship-type', 'property-tree-graph', 'json-schema',
     'properties-set', 'graph-rule',
+    // graph list-tapestries names tapestry (ADR tapestry-explorer-read/0003, Amendment 3).
+    'tapestry',
   ],
   types: [
     { slug: 'CLASS_THREAD_INITIATION', alias: 'IS_THE_CONCEPT_FOR', category: 'classThread' },

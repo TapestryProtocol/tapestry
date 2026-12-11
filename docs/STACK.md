@@ -28,7 +28,7 @@ The firmware agreed in December keeps the rules R0 to R11, plus three rules of t
 ### API
 
 - One file per operation in `src/operations/catalog/<group>/<name>.js`. From each declaration, `src/operations/index.js` makes the route (`http.js`), its access entry (`routeTable.js`), its `/docs` entry (`openapi.js`), a command of the internal CLI (`cli.js`), and a line in `GET /api/tapestry/operations`.
-- 50 operations are built: graph 36, rules 4, import 1, export 1, lifecycle 8. [GRAPH_OPERATIONS_CATALOG.md](GRAPH_OPERATIONS_CATALOG.md) plans 68.
+- 57 operations are built: graph 41, rules 4, import 1, export 1, lifecycle 10. [GRAPH_OPERATIONS_CATALOG.md](GRAPH_OPERATIONS_CATALOG.md) plans 77.
 - Rules are checked inside the write's transaction (`src/operations/write.js`), from the modules in `src/operations/rules/`. Those modules come from the earlier rulebook; none of them checks R0 to R11 as written.
 - A caller is `local` (loopback, the internal CLI), the `owner`, or an `admin` (`http.js`, `callerOf`). Every built operation is open to the owner and admins. Sign-in is a signed challenge that returns a session cookie.
 

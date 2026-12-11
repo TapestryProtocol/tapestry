@@ -232,3 +232,5 @@ The helper reads nothing under `firmware/` and requires nothing under `src/`. It
 - Showing `problems()` in `lifecycle status`.
 - A list for today's install or for a file import.
 - Any change to what `import nostr` or `export nostr` accept or answer, apart from the report above.
+
+*Note, 2026-12-11:* the table's concept slugs are seventeen. `tapestry` joined them because `graph list-tapestries` names it (ADR `tapestry-explorer-read/0003`, Amendment 3). Of firmware 1.0.0's 41 concepts, 24 are now outside the table.

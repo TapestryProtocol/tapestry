@@ -1032,7 +1032,9 @@ test('LW23 [AC10, Decision 5]: a read: the graph unchanged, no change entry, not
   assert(c.code === 0, `tapestry graph list-misfits exits 0; got ${c.code} ${String(c.stderr).slice(-300)}`);
   assert(show(JSON.parse(c.stdout).data) === show(await main('w-owner')), 'the command answers the route\'s answer');
   const cliDir = path.join(ROOT, 'clients/cli');
-  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f)) : [];
+  // The skill is no code of the CLI's, and since ADR graph-operations-first-slice/0092 it names operations, each held to
+  // the catalog by help-matches-answers' HM19, HM20 and HM23.
+  const files = fs.existsSync(cliDir) ? require('../../helpers/discoverSuites').filesUnder(cliDir).filter((f) => /\.(js|mjs|cjs|ts|md|json)$/.test(f) && f !== path.join(cliDir, 'skill', 'SKILL.md')) : [];
   const lines = files.flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => /list-misfits/.test(l)).map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`));
   assert(lines.length === 0, `the external CLI needs no change: nothing in clients/cli names list-misfits; got ${show(lines.slice(0, 3))}`);
 });
@@ -1061,7 +1063,10 @@ test('LW25 [AC7, Decision 1; review 78, finding 1]: the point of view picks node
   }
 });
 
-test('LW26 [AC3, Decision 3; review 78, finding 2]: a node at an address firmware\'s install gives a set\'s relationship letter isn\'t marked firmware\'s yet (ADR 0078 open question 6): with no json tag it is named in the top-level list as no-json and counted there', async () => {
+// The install never puts a node at a set link's stand-in address: it gives the real node a random d-tag, and marks it
+// firmware's by the install record it writes on it (ADR graph-operations-first-slice/0095). So a node at the stand-in
+// address with no record is the person's, and stays in the top-level list.
+test('LW26 [AC3, Decision 3; review 78, finding 2; ADR 0095]: a node at the stand-in address firmware\'s target gives a set\'s link, with no install record, is the person\'s, since the install never puts a node there: with no json tag it is named in the top-level list as no-json and counted there', async () => {
   const { fw } = await seedRun();
   const { p, a } = await probeRun();
   assert(fw.letters.length > 0 && fw.letters.includes(p.setLinkAddress), `setup: the address is one firmware's install gives a set's relationship letter; got ${show(p.setLinkAddress)}`);

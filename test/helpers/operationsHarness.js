@@ -58,6 +58,11 @@
  * graph seam. Either way the result's `reader` is { ensureCalls, quietReads, problems }: how many times ensure was
  * called, how many reads the harness's own read answered, and the reader's problems() at the end.
  *
+ * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
+ * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
+ * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
+ * held still.
+ *
  * spec.spy (ADR 0004 Decision 10) records, in the result's `spy`, every call of what signs or reads a key: nostr-tools'
  * finalizeEvent (from 'nostr-tools' or 'nostr-tools/pure'), src/api/normalize/helpers.js's loadTAKey and
  * signAndFinalize, any method of src/utils/secureKeyStorage.js's SecureKeyStorage, and any child process whose command
@@ -160,6 +165,11 @@ function installSpies() {
 if (spec.spy) installSpies();
 // Story graph-operations-first-slice #34: the assistant's key, before anything loads the module that answers it.
 if (Object.prototype.hasOwnProperty.call(spec, 'assistantKeys')) require(path.join(__dirname, 'assistantKeysFake.js')).install({ root: ROOT, keys: spec.assistantKeys });
+// Story graph-operations-first-slice #79: the suite's own preloads. One that fails to load stops the run with the reason.
+let preloadError = null;
+for (const p of Array.isArray(spec.preload) ? spec.preload : []) {
+  try { require(path.resolve(p)); } catch (e) { preloadError = `the preload ${p} failed to load: ${String((e && e.message) || e).split('\n')[0]}`; break; }
+}
 
 const timer = setTimeout(() => { result.error = `the harness timed out after ${spec.timeoutMs || 60000} ms`; finish(1); }, spec.timeoutMs || 60000);
 timer.unref();
@@ -423,6 +433,7 @@ for (const k of QUIETED) ORIGINAL_CONSOLE[k] = console[k];
   for (const k of QUIETED) console[k] = (...a) => process.stderr.write(a.join(' ') + '\n');
   const apps = {};
   try {
+    if (preloadError) throw new Error(preloadError);
     installFirmwareLoad();
     for (const scenario of spec.scenarios || []) {
       applyStubs(scenario.statusStubs);

@@ -312,6 +312,11 @@ const suites = [
   // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan
   // reads every tracked .sh file; the scripts' own text runs in bash with a stand-in cypher-shell first on PATH.
   { file: 'no-password-on-a-shell-command-line.test.js' },
+  // security-auth-exposure #17: the legacy update path is retired, and no doc shows cypher-shell given a password.
+  { file: 'legacy-update-path-retired.test.js' },
+  // security-auth-exposure #19: the container start's node programs read the Neo4j password from their environment.
+  // Stack-free: each program runs against a stand-in neo4j-driver.
+  { file: 'entrypoint-password-off-node-command-line.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
@@ -495,6 +500,12 @@ const suites = [
   // input placement has its own suite under test/operations/graph/. Stack-free.
   { file: 'tapestry-explorer-table-lib.test.js' },
   { file: 'tapestry-explorer-table.test.js' },
+  // tapestry-explorer-read #3 (ADR tapestry-explorer-read/0003): one concept's page. Its pure modules (the address, the
+  // page's rules and the new words), and the page through its route table, rendered in Node through
+  // test/helpers/jsxRender.js with a stand-in router. The reads list-sets and list-tapestries, and the new inputs of
+  // list-concepts and list-elements, have their own suites under test/operations/graph/. Stack-free.
+  { file: 'tapestry-explorer-concept-lib.test.js' },
+  { file: 'tapestry-explorer-concept.test.js' },
   // dlist-watchlist #5: the automatic adopt — its files (switch, results record, status), its engine over fakes and a
   // fake clock, and its supervisord wrapper in child processes (ADR dlist-watchlist/0005). Stack-free and
   // connection-free. The two lifecycle operations' suites live under test/operations/lifecycle/.

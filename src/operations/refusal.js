@@ -8,10 +8,23 @@
  * (`rule`), or the input it is about (`input`) (ADR graph-operations-foundation/0004 Decision 3); and, for a ref that
  * names more than one node, the `candidates` it names, a list, and whether there are `more` of them, true or false
  * (ADR graph-operations-first-slice/0009 Decision 5 and Amendment 1); and, for a node that is not the kind asked for,
- * the `concepts` to ask for instead, a list of tapestryKeys (ADR graph-operations-first-slice/0065 Decision 5).
+ * the `concepts` to ask for instead, a list of tapestryKeys (ADR graph-operations-first-slice/0065 Decision 5); and,
+ * for a refusal of graph batch about one of its steps, the `step`: { index, op, as }, with index a whole number from
+ * 0, op the step's kind as text, or null when it gave none as text, and as its label, or null (ADR
+ * graph-operations-first-slice/0079 Decision 6 and Amendment 2). A step of any other shape is left out.
  */
 
 const EXTRA_FIELDS = Object.freeze(['rule', 'input']);
+
+/** The step a batch's refusal is about, of its shape, or null. */
+function stepOf(step) {
+  if (!step || typeof step !== 'object' || Array.isArray(step)) return null;
+  const { index, op, as } = step;
+  if (!Number.isInteger(index) || index < 0) return null;
+  if (op !== null && typeof op !== 'string') return null;
+  if (as !== null && typeof as !== 'string') return null;
+  return { index, op, as };
+}
 
 class Refusal extends Error {
   constructor(code, message, extra = {}) {
@@ -24,6 +37,8 @@ class Refusal extends Error {
     if (extra && Array.isArray(extra.candidates)) this.extra.candidates = extra.candidates;
     if (extra && typeof extra.more === 'boolean') this.extra.more = extra.more;
     if (extra && Array.isArray(extra.concepts)) this.extra.concepts = extra.concepts;
+    const step = extra ? stepOf(extra.step) : null;
+    if (step) this.extra.step = step;
   }
 }
 
