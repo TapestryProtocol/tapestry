@@ -97,7 +97,7 @@ When a write is refused `protected-concept`:
 2. Tell the owner what you meant to change and why, name each concept in `concepts`, and ask for a ruling that names them.
 3. The owner gives you a ruling's tapestryKey. Run the same command again with it: `tapestry <group> <operation> --ruling <key>`, with the inputs you gave before. In a batch, one `--ruling` stands for every step, or a step can give `ruling` in its own inputs.
 
-A ruling opens only the concepts it names and the concepts below them, and it lasts until the owner withdraws it. If the refusal says the key is no ruling, or that the ruling doesn't name the concept, go back to the owner; don't try another ruling you know of. The owner's list of protected concepts and the rulings themselves are the owner's alone: a write to them is refused whatever you cite, since no ruling opens them. A write a ruling let through names it in its change entry, as `ruling`.
+A ruling opens only the concepts it names and the concepts below them, and it lasts until the owner withdraws it. A node in two protected concepts, neither below the other, needs a ruling that names both. If the refusal says the key is no ruling, or that the ruling doesn't name the concept, go back to the owner; don't try another ruling you know of. The owner's list of protected concepts and the rulings themselves are the owner's alone: a write to them is refused whatever you cite, since no ruling opens them. A write a ruling let through names it in its change entry, as `ruling`.
 
 ## Answers, refusals and exit codes
 

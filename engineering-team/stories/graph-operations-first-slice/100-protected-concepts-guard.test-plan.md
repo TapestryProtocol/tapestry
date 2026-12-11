@@ -19,19 +19,21 @@ Each test runs the harness over a fresh copy of one, and reads the state file af
 
 | Criterion | Tests |
 |---|---|
-| AC1 | PC2, PC9 |
-| AC2 | PC4, PC9 |
-| AC3 | PC5, PC7 |
-| AC4 | PC6, PC15 |
-| AC5 | PC3 |
+| AC1 | PC2, PC9, PC20, PC22, PC23 |
+| AC2 | PC4, PC9, PC25 |
+| AC3 | PC5, PC7, PC21, PC25 |
+| AC4 | PC6, PC15, PC20, PC21 |
+| AC5 | PC3, PC24, PC28 |
 | AC6 | PC8 |
-| AC7 | PC10, PC11, PC12 |
+| AC7 | PC10, PC11, PC12, PC20, PC26, PC27 |
 | AC8 | PC13 |
 | AC9 | PC1, PC14 |
-| AC10 | PC18, and the catalog's and help's suites unchanged |
+| AC10 | PC18, PC26, PC28, PC29, and the catalog's and help's suites unchanged |
 | AC11 | PC19 |
 | ADR Decision 4, item 7 | PC16 |
-| ADR Decision 4, item 3 | PC17 |
+| ADR Decision 4, item 3 | PC17, PC20 |
+| ADR Decision 4, items 4 and 5 | PC21, PC27 |
+| ADR Decision 5, `graph adopt` | `graph/adopt.test.js`'s AD69 |
 
 ## Tests
 
@@ -56,13 +58,27 @@ Each test runs the harness over a fresh copy of one, and reads the state file af
 - **PC14** An admin's `create-element` of Teddy in toy again, with no ruling, answers 200 `already-exists` with `change` null.
 - **PC15** An admin's write into toy citing toyRuling passes; the owner deletes toyRuling with `delete-node` (200); the same citation is then refused as no ruling of the owner's.
 - **PC16** A preload replaces `protected.js`'s `stateOf` so its second call in the child throws (the read after `apply`). An admin's write into toy citing toyRuling answers 500 `failed` with the read's words, and nothing was kept.
-- **PC17** In process, `changedKeys` over one change of each kind: relationship-added and relationship-removed give `from` alone; element-created gives `node`, `from` and `concept`; membership-added gives `from` and `concept`, not `to`; set-linked gives `from`; node-deleted gives `node` and its `nodes`; concept-created gives `concept` and its `nodes`; copies-set gives `concept` and its `nodes`; field-changed gives `node`; a change with `node` and `to` gives `node`. Two changes sharing keys give each once; nothing, or entries that aren't changes, give none.
+- **PC17** In process, `changedKeys` over one change of each kind: relationship-added and relationship-removed give `from` alone; element-created gives `node`, `from` and `concept`; membership-added gives `from` and `concept`, not `to`; set-linked and set-unlinked give `from` and `to`; node-deleted gives `node` and its `nodes`; concept-created gives `concept` and its `nodes`; copies-set gives `concept` and its `nodes`; field-changed gives `node`; a change with `node` and `to` gives `node`. Two changes sharing keys give each once; nothing, or entries that aren't changes, give none.
 - **PC18** Over the shipped catalog, loaded clean: each of the 29 operations with `apply` has the input `ruling` (text, optional) and lists `protected-concept` at 403, its declaration names no `ruling`, and its list entry shows `ruling`; every other operation has neither. A fixture write declaration with its own `ruling` input breaks a rule; the same input on an operation with `run` doesn't; a declaration that lists `protected-concept` itself repeats a built-in code.
 - **PC19** The external CLI's skill has one heading "A concept the owner protects", after "Find and call an operation" and before "Answers, refusals and exit codes" (HM18 in `help-matches-answers.test.js` keeps the headings from there to "Never" together). In it come, in order: `protected-concept`, `concepts`, Stop, ask for a ruling, and `--ruling <key>`; and it says no ruling opens the owner's list and rulings. The CLI's README names `protected-concept`, ask the owner and `--ruling <key>`.
 
+Review round 1 (`engineering-team/reviews/graph-operations-first-slice/100-protected-concepts-guard.md`) added:
+
+- **PC20** (finding 1) Over WORLD with shelf marked too, citing shelfRuling: `create-element` in toy, `link-set` of toy's superset under shelf's and `create-element` in toy again are each refused naming toy, and `link-set` of `ruling`'s superset under shelf's is refused naming `ruling`; nothing is linked or recorded. Over WORLD with shelf free, no ruling: toy's superset under shelf's is refused naming toy, `ruling`'s naming `ruling`, shelf's under toy's naming toy and shelf; citing shelfRuling, shelf's under toy's is refused naming toy; citing toyRuling it passes, its entry naming the ruling. After the owner links toy's superset under shelf's, an admin's `unlink-set` of it is refused naming toy with no ruling and with shelfRuling, and passes with toyRuling.
+- **PC21** (finding 2) Shelf marked, and a ruling the owner makes naming toy and shelf: `add-to-concept` of Oak into toy citing toyRuling is refused naming shelf, with the words that the ruling doesn't name it; Teddy into shelf citing shelfRuling is refused naming toy; Oak into toy citing the ruling on both passes, its entry naming it. Over WORLD: Teddy into ball citing ballRuling is refused naming toy; `update-node` of Red citing ballRuling passes; Teddy into ball citing toyRuling passes.
+- **PC22** (finding 3) The owner marks a seed `widget` header, which has no superset: an admin's relationship out of it is refused naming it, and one into it passes.
+- **PC23** (finding 4) Over WORLD with a set under toy's superset and a property, wheels, under toy's primary property, both built by hand (`protectedGraph.js`'s `withParts`): an admin's relationship out of toy's JSON schema node, its superset, the set and wheels is each refused naming toy, and out of wheels citing toyRuling passes.
+- **PC24** (finding 5) In process, `isGuarded`: `owner` and `local` pass; `admin`, `signed-in`, `{}`, `null` and `undefined` are held.
+- **PC25** (finding 9) The owner makes marble and links it under ball: an admin's `create-element` in marble passes citing ballRuling and citing toyRuling, and is refused naming marble citing shelfRuling.
+- **PC26** (finding 9) An admin's relationship out of toyRuling, citing it, is refused naming `ruling`; `create-element` in free shelf citing shelfRuling passes with no `ruling` in its entry; `ruling: "x"` is 400 `invalid-input` naming `ruling`.
+- **PC27** (finding 9) In process, `judge` over hand-made states: a node only the state before holds, one only the state after holds, and a control node only the state before holds are each refused; a concept only the state after puts below c1 is opened by a ruling on c1 and refused for a ruling on another; a node of ball and toy, ball below toy, is opened by a ruling on ball, and with none the refusal names ball alone; a node of no protected concept opens nothing. Then, over WORLD after the owner deletes the four rulings, an admin's `delete-concept` of `ruling` is refused naming it.
+- **PC28** (finding 9) In process, `writeStep` with a fixture write and an admin caller: the declared guard's `items` and `apply` get the inputs without `ruling`; `apply`'s context holds the ruling cited.
+- **PC29** (finding 9) In process, `recordChange` with a fake transaction refuses a ruling of 5, `''`, `{}` and a list before it writes; with a key it answers it, and every key of the entry it answers is in `ENTRY`'s properties.
+- **AD69** in `graph/adopt.test.js` (finding 8): the owner makes `protected` and marks beagle; an admin's adoption of Lionhead fails with reason `protected-concept` and records nothing; a local caller's adopts it.
+
 ## Existing suites
 
-`write-path.test.js`, `change-entry-fields.test.js`, `help-matches-answers.test.js`, `catalog-counts.test.js`, `graph-fake.test.js`, `external-cli.test.js`, and every suite under `test/operations/graph/` and `test/operations/rules/`, run unchanged and pass. Their graphs hold no `protected` or `ruling` concept, so an admin's write there costs the guard's first read and nothing more. `graph/batch.test.js`'s GB10 holds `keyInputsOf` to `concept` and `set` for create-element, which is why `ruling` is left out of it.
+`write-path.test.js`, `change-entry-fields.test.js`, `help-matches-answers.test.js`, `catalog-counts.test.js`, `graph-fake.test.js`, `external-cli.test.js`, and every suite under `test/operations/graph/` and `test/operations/rules/`, pass. Their graphs hold no `protected` or `ruling` concept, so an admin's write there costs the guard's first read and nothing more. `graph/batch.test.js`'s GB10 holds `keyInputsOf` to `concept` and `set` for create-element, which is why `ruling` is left out of it. Fourteen of them changed (ADR, "What was checked", item 4): CE12 and CS14 leave out the guard's first read, known by its own statement, when it comes first, and nothing else, so a write that reads the own concepts before its lock still fails them; twelve compare a write's listed inputs without `ruling`.
 
 ## Not covered here
 

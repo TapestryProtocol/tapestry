@@ -1,6 +1,6 @@
 # Story 100: The owner's protected concepts are held on the write path
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
