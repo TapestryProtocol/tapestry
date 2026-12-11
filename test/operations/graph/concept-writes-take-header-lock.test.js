@@ -298,10 +298,12 @@ async function raceMark(name, which) {
   const r = P.runOn(file, [mark('race', 'owner', { concept: M.LAMP, field: 'color' })]);
   return { M, file, from, r, after: S.readState(file) };
 }
+/** The marks from the first set (found by its uuid, as P.SET1 is) to the node `color` keys; both must be there. */
 const markEdges = (s, color) => {
-  const set = P.node(s, P.SET1);
+  const set = s.nodes.find((n) => n.props.uuid === P.SET1);
   const p = P.node(s, color);
-  return set && p ? s.rels.filter((x) => x.type === 'HAS_ELEMENT' && x.from === set.eid && x.to === p.eid).length : 0;
+  assert(set && p, `the first set and color's node are in the graph; got ${show({ set: !!set, color: !!p })}`);
+  return s.rels.filter((x) => x.type === 'HAS_ELEMENT' && x.from === set.eid && x.to === p.eid).length;
 };
 
 /** What a read in a mark's transaction is, by the statement's shape (_fields.js's S1–S5). */
@@ -339,6 +341,7 @@ test('HL6: a mark beside update-property\'s change of the field to an object is 
   const other = S.readState(M.toObject);
   assert(P.same(P.graphOf(after), P.graphOf(other)), 'the graph is as the type change left it: no mark, no copies, no change entry');
   assert(markEdges(after, M.color) === 0, `no mark from the first set to color; got ${markEdges(after, M.color)}`);
+  assert(markEdges(S.readState(M.markAlone), M.color) === 1, 'the count finds the mark where one was made (the mark of color alone)');
 });
 
 test('HL7: a mark beside remove-property of the field is refused unknown-field, and writes nothing', async () => {

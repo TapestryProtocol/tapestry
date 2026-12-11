@@ -11,7 +11,8 @@
  *
  * FIELDS is test/helpers/fieldGraph.js's seedFields(), with the seed options the rule's own suite
  * (test/operations/rules/field-mark-allowed.test.js) gives each of its cases; CASES copies that suite's case table, so
- * the rule's suite stays untouched. Each seed is made once, and both the rule's file (in a child, over the seed as the
+ * the rule's suite stays untouched, and adds six the rule's suite doesn't ask: constructor as a field, and five fields
+ * whose schema (SCHEMAS, through the seed's dogFields) isn't plain in one of notPlain's other ways. Each seed is made once, and both the rule's file (in a child, over the seed as the
  * rule's suite reads it) and the route (in one harness run per seed) are asked about it.
  *
  * LAMP is test/helpers/propertyGraph.js's seed, as concept-writes-take-header-lock.test.js prepares it: lamp with a
@@ -20,8 +21,8 @@
  *
  *   MC1  no operation lists field-mark-allowed as a guard; mark-field lists none, and neither it nor _fields.js
  *        requires the rule
- *   MC2  each refusing case of the rule's suite: the status the rule gives the code, the code, no `rule`, and nothing
- *        changed
+ *   MC2  each refusing case of the rule's suite, a field named constructor, and a field for each of notPlain's other
+ *        five wordings: the status the rule gives the code, the code, no `rule`, and nothing changed
  *   MC3  the words: each refusal's error is the rule's message for the same input, and each listed refusal has the
  *        rule's status and `when` (a guard on the copy, deleted with the rule's file)
  *   MC4  a field that breaks two checks is refused with the earlier one (a guard on the order)
@@ -63,7 +64,25 @@ const post = (id, body) => ({ id, method: 'POST', url: ROUTE, caller: 'owner', b
 const mark = P.post('mark');
 const add = P.post('add');
 
-// ── CASES, copied from the rule's suite: each names its seed, its item, and the code it is refused with ──
+/** Dog's fields, five of them given a schema that isn't plain in a way the rule suite's seeds never ask (finding 4). */
+const SCHEMAS = {
+  ...FG.DOG_FIELDS,
+  age: {},
+  weight: { type: ['string', 'integer'] },
+  vaccinated: { type: 'date' },
+  scores: { type: 'array', items: { type: ['string', 'number'] } },
+  checks: { type: 'array' },
+};
+/** What notPlain says each of those five holds. */
+const HOLDS = {
+  noType: 'no type its schema names',
+  twoTypes: 'more than one type (string, integer)',
+  otherType: 'a date',
+  mixedItems: 'a list of string or number',
+  untypedItems: 'a list whose items have no type',
+};
+
+// ── CASES, copied from the rule's suite and added to: each names its seed, its item, and the code it is refused with ──
 const item = (concept, field) => ({ concept, field });
 const CASES = {
   noConcept: { item: item('@dog', 'breed'), seed: { noConcept: true }, code: 'not-installed' },
@@ -81,6 +100,14 @@ const CASES = {
   unusable: { item: item('@weird', 'color'), code: 'unusable-name' },
   taken: { item: item('@dog', 'name'), seed: { marks: [['otherDog', 'name']] }, code: 'property-taken' },
   inUse: { item: item('@dog', 'slug'), seed: { copies: { spot: { dog_slug: 'written-by-hand' } } }, code: 'property-in-use' },
+  // Not the rule suite's: a field named like a member of Object.prototype is no field of dog.
+  protoName: { item: item('@dog', 'constructor'), code: 'unknown-field' },
+  // Not the rule suite's: notPlain's other five wordings, each on a field of dog's tree whose schema this seed changes.
+  noType: { item: item('@dog', 'age'), seed: { dogFields: SCHEMAS }, code: 'not-plain' },
+  twoTypes: { item: item('@dog', 'weight'), seed: { dogFields: SCHEMAS }, code: 'not-plain' },
+  otherType: { item: item('@dog', 'vaccinated'), seed: { dogFields: SCHEMAS }, code: 'not-plain' },
+  mixedItems: { item: item('@dog', 'scores'), seed: { dogFields: SCHEMAS }, code: 'not-plain' },
+  untypedItems: { item: item('@dog', 'checks'), seed: { dogFields: SCHEMAS }, code: 'not-plain' },
   // The rule suite's FR11: each breaks the two checks named, and is refused with the first.
   order1: { item: item(NOBODY, 'breed'), seed: { noConcept: true }, code: 'not-installed', later: 'unknown-concept' },
   order2: { item: item('@dog', 'collar'), code: 'no-property-node', later: 'not-plain' },
@@ -88,7 +115,7 @@ const CASES = {
   order4: { item: item('@weird', 'color'), seed: { marks: [['otherWeird', 'color']] }, code: 'unusable-name', later: 'property-taken' },
   order5: { item: item('@dog', 'name'), seed: { marks: [['otherDog', 'name']], copies: { spot: { dog_name: 'written-by-hand' } } }, code: 'property-taken', later: 'property-in-use' },
 };
-const REFUSING = ['noConcept', 'noFirstSet', 'unknownKey', 'notAHeader', 'wordSection', 'leftSchema', 'noNode', 'createPropertyOnly', 'noPrimaryProperty', 'object', 'listOfObjects', 'listOfLists', 'unusable', 'taken', 'inUse'];
+const REFUSING = ['noConcept', 'noFirstSet', 'unknownKey', 'notAHeader', 'wordSection', 'leftSchema', 'protoName', 'noNode', 'createPropertyOnly', 'noPrimaryProperty', 'object', 'listOfObjects', 'listOfLists', ...Object.keys(HOLDS), 'unusable', 'taken', 'inUse'];
 const ORDERS = ['order1', 'order2', 'order3', 'order4', 'order5'];
 
 /** `body` run in a child with the run's environment; it fills `out`, which comes back. */
@@ -266,6 +293,7 @@ test('MC3 [AC2, AC3; Decisions 2 and 4] guard: each refusal\'s error is the rule
     const x = route[name];
     assert(x.body.code === v.code, `${name}: the route's code is the rule's, ${v.code}; got ${show(x.body.code)}`);
     assert(x.body.error === v.message, `${name}: the route's error is the rule's message, character for character;\n  rule:  ${show(v.message)}\n  route: ${show(x.body.error)}`);
+    if (HOLDS[name]) assert(String(x.body.error).startsWith(`${CASES[name].item.field} holds ${HOLDS[name]}, `), `${name}: it says the field holds ${HOLDS[name]}; got ${show(x.body.error)}`);
   }
   const e = markField();
   for (const code of EIGHT) {

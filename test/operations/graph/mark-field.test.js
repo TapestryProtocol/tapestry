@@ -174,7 +174,7 @@ test('MF2: the same call again changes nothing, records nothing, and answers alr
   assert(forBreed.length === 1, `one entry for marking breed, not two; got ${forBreed.length}`);
 });
 
-test('MF3: on a repeat, with the mark already there, it writes nothing else, even where a copy is stale', () => {
+test('MF3: on a repeat, with the mark already there, it writes nothing else, even where a copy is stale, and counts the elements that carry the property', () => {
   needDecl();
   const stale = runOver({
     marks: [['dog', 'breed']],
@@ -183,6 +183,7 @@ test('MF3: on a repeat, with the mark already there, it writes nothing else, eve
   }, (k) => [post('again', 'owner', { concept: k.dog, field: 'breed' })]);
   const d = ok(stale.a, 'again');
   assert(d.outcome === 'already-marked' && d.change === null, `already-marked, change null; got ${show(d)}`);
+  assert(d.carried === 1, `carried counts the elements that carry dog_breed: rover alone; got ${show(d.carried)}`);
   const g = S.readState(stale.file);
   assert(FG.copiesOn(g, stale.k.rover, 'dog_').dog_breed === 'goldenRetriever', 'rover\'s stale copy is left for map-fields: mark-field wrote nothing else');
   assert(!('dog_breed' in FG.copiesOn(g, stale.k.spot, 'dog_')), 'and no other copy was made');
