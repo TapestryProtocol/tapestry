@@ -44,7 +44,7 @@ module.exports = {
   description: [
     "Takes out the class-thread link from the superset or set `parent` to the set or superset `set`, each named by its tapestryKey: every copy of it there is, with their count in the change entry when there is more than one. `set` stays under its other parents, and an element that `parent`'s concepts reached only through this link is no longer one of their elements. Called again, or when `set` isn't directly under `parent`, it changes nothing, records nothing and answers `already-unlinked`.",
     "It judges the graph the call would leave by the firmware's rule R6: every element link and every class-thread link starts at a set, and a set is a superset or a node a superset reaches through class-thread links. So a set may leave its last parent once it holds nothing. When no superset would reach `set` without this link and `set` holds an element or a set, whoever wrote it, the call is refused `not-empty`, naming what it holds: link the set under another parent first (graph link-set), or empty it. A concept's superset is reached at itself, so it leaves its last parent whatever it holds.",
-    "`reached` says whether a superset still reaches `set`, on both outcomes. `false` means none does: it holds nothing, no class thread reaches it, and no write puts anything under it until `graph link-set` puts it under a parent again; `graph delete-set` deletes it. A repeat of the call that left it so answers `already-unlinked` with `reached: false`.",
+    "`reached` says whether a superset still reaches `set`, on both outcomes. `false` after `unlinked` means none does and the set holds nothing: no class thread reaches it, and no write puts anything under it until `graph link-set` puts it under a parent again; `graph delete-set` deletes it. A repeat of the call that left it so answers `already-unlinked` with `reached: false`. On `already-unlinked`, `false` can also be a set an old route left under no superset with elements or sets in it, which `graph link-set` mends by putting it under a parent a superset reaches.",
     "It leaves alone a link firmware's definition makes, and a link another author's event claims, which the instance records as theirs. When the set's own letter, an event this instance signed, still names `parent` in its `s` tag, `letters` says so. Nothing is signed.",
   ].join('\n\n'),
   inputs: {
@@ -59,7 +59,7 @@ module.exports = {
       properties: {
         link: S.LINK,
         outcome: { type: 'string', enum: ['unlinked', 'already-unlinked'], description: "unlinked, or already-unlinked when the set wasn't directly under the parent" },
-        reached: { type: 'boolean', description: "Whether a superset reaches the set now: an IS_THE_CONCEPT_FOR link ends at it or at a node above it. false: it holds nothing, and graph link-set puts it under a parent again or graph delete-set deletes it" },
+        reached: { type: 'boolean', description: "Whether a superset reaches the set now: an IS_THE_CONCEPT_FOR link ends at it or at a node above it. false after unlinked: it holds nothing, and graph link-set puts it under a parent again or graph delete-set deletes it. false on already-unlinked can also be a set an old route left unreached that holds elements or sets, which graph link-set mends" },
         letters: LETTERS,
         change: CHANGE_ENTRY,
       },

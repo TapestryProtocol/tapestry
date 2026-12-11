@@ -46,10 +46,10 @@
  *
  * And what the firmware's R6 asks of the set writes (story graph-operations-first-slice #101, ADR
  * graph-operations-first-slice/0101): whether a superset reaches a node, and what a node holds.
- *   reachedBySuperset(read, key)                   { reached, superset }: whether an IS_THE_CONCEPT_FOR link ends at the
- *                                                  node or above it, one read a level (Decisions 1 and 2)
- *   holdsOf(read, key)                             the element and class-thread links that start at it, counted, the
- *                                                  first five of each named (Decision 3)
+ *   reachedBySuperset(read, key)                   { reached }: whether an IS_THE_CONCEPT_FOR link ends at the node or
+ *                                                  above it, one read a level (Decisions 1 and 2)
+ *   holdsOf(read, key)                             the nodes its element and class-thread links run to, each counted
+ *                                                  once, the first five of each named (Decision 3)
  *   heldWords(held)                                what holdsOf found, in words, for messages
  *   requireReached(read, node, input)              unreached-parent when no superset reaches node (Decision 9)
  */
@@ -615,11 +615,10 @@ const UNREACHED_PARENT = Object.freeze({ code: 'unreached-parent', status: 409, 
  * Whether a superset reaches the node `key` (Decisions 1 and 2): an IS_THE_CONCEPT_FOR link ends at it, or at a node
  * above it by class-thread links, however many. Labels aren't read. It walks up a level at a time, one read a level,
  * each node read once, and stops at the first level that holds such a node; a loop nothing reaches ends once each of its
- * nodes is read. → { reached, superset }, superset the tapestryKey of the superset met (the lowest key, when one level
- * holds two), or null. A key that names no node, or a change entry, isn't reached.
+ * nodes is read. → { reached }. A key that names no node, or a change entry, isn't reached.
  */
 async function reachedBySuperset(read, key) {
-  if (typeof key !== 'string' || !key) return { reached: false, superset: null };
+  if (typeof key !== 'string' || !key) return { reached: false };
   const { INIT, PROP } = aliases();
   const seen = new Set([key]);
   let level = [key];
@@ -633,8 +632,7 @@ async function reachedBySuperset(read, key) {
        RETURN key, EXISTS { MATCH (h)-[:${INIT}]->(n) } AS top, u.tapestryKey AS parent`,
       { keys: level },
     );
-    const tops = [...new Set(rows.filter((r) => r.top === true).map((r) => r.key))].sort();
-    if (tops.length) return { reached: true, superset: tops[0] };
+    if (rows.some((r) => r.top === true)) return { reached: true };
     const next = [];
     for (const r of rows) {
       if (typeof r.parent !== 'string' || !r.parent || seen.has(r.parent)) continue;
@@ -643,20 +641,21 @@ async function reachedBySuperset(read, key) {
     }
     level = next;
   }
-  return { reached: false, superset: null };
+  return { reached: false };
 }
 
 /** How many of a node's links holdsOf names, at most. */
 const HELD_NAMED = 5;
 /**
- * What the node `key` holds (Decision 3): how many HAS_ELEMENT links and how many class-thread links start at it, change
- * entries left out, whoever wrote the node at the end, and the first five nodes of each by tapestryKey, with their names.
- * A link from the node to itself is a set it holds. → { elements: { count, first: [{ tapestryKey, name }] }, sets: … }
+ * What the node `key` holds (Decision 3): how many nodes its element links and its class-thread links run to, change
+ * entries left out, whoever wrote the node at the end, and the first five of each by tapestryKey, with their names. A
+ * node two copies of one link run to, as older paths could make, counts once. A link from the node to itself is a set it
+ * holds. Both types are the reader's names (ADR 0093). → { elements: { count, first: [{ tapestryKey, name }] }, sets: … }
  */
 async function holdsOf(read, key) {
-  const { PROP } = aliases();
+  const { PROP, TERM } = aliases();
   const rows = await read(
-    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:HAS_ELEMENT|${PROP}]->(m:TapestryNode)
+    `MATCH (n:TapestryNode {tapestryKey: $key})-[r:${TERM}|${PROP}]->(m:TapestryNode)
      WHERE NOT n:GraphChange AND NOT m:GraphChange
      RETURN type(r) AS type, m.tapestryKey AS key, m.name AS name`,
     { key },
@@ -666,9 +665,9 @@ async function holdsOf(read, key) {
     const byKey = new Map();
     for (const r of links) if (!byKey.has(r.key)) byKey.set(r.key, { tapestryKey: r.key, name: typeof r.name === 'string' && r.name ? r.name : null });
     const first = [...byKey.values()].sort((a, b) => (a.tapestryKey < b.tapestryKey ? -1 : a.tapestryKey > b.tapestryKey ? 1 : 0)).slice(0, HELD_NAMED);
-    return { count: links.length, first };
+    return { count: byKey.size, first };
   };
-  return { elements: of('HAS_ELEMENT'), sets: of(PROP) };
+  return { elements: of(TERM), sets: of(PROP) };
 }
 
 /** "1 element", "7 sets", "no sets", for messages. */
