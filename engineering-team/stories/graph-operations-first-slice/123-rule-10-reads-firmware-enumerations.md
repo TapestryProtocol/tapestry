@@ -90,6 +90,7 @@ Where the build differs from the test plan, and why:
 2. Suite 1's setup makes word's JSON schema node by hand, since the seed gives word none, and reads project's slugs from `P.slugOf`, which gives `owner-s-plan` for "Owner's Plan".
 3. FI6 finds rule 10's problem by its message: `graph describe-node`'s problems name no rule.
 4. FI7 reads not-a-source-value from the message and the way on: check-brain's answer carries each violation's way on, not its `reasons`. The rule's own findings carry `reasons`, which SL22, BS3 and CB40 read.
+5. The full gate found two suites the plan didn't name. `loops-sweep.test.js` counts each file's class-thread walks, and the source read is a third in `_enumerations.js`: its count is 3, and a new call, SW10b, runs the read over a source on a loop. `graph-rules-builder.test.js` (GB3) pins rule 10's Source field, which AC10 doesn't ask to change, so it stays as it was.
 
 ## Linked artifacts
 
