@@ -164,4 +164,19 @@ Findings 4 to 8 are tests and sentences. They can follow, finding 6 in the same 
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done`, once findings 1, 2 and 3 are closed as the Verdict lists them.
+- [x] Story `**Status:**` flipped to `Done`, once findings 1, 2 and 3 are closed as the Verdict lists them.
+
+## Fixes
+
+Made by a Claude agent acting as Developer, on the same branch, after the review. Two commits: `3811ded78` (the tests) and `74f2529d5` (ADR 0105, the story and the test plan); the commit that adds this section sets the story to Done. No code changed: every finding was a test or a sentence. The new tests pass on the build, and each was run against the mutants it was written for, on a copy of the tree; each mutant was killed.
+
+| Finding | Fix | Commit |
+|---|---|---|
+| 1 | ADR 0105's status line: accepted on 2026-12-11 under the owner's standing instruction for this work. The checks' order and codes follow his ruling of 2026-12-10, and Option B is the design's default, listed for his review; if he prefers Option A, an amendment brings back the run before the lock. The two amendments stay. | `74f2529d5` |
+| 2 | MF3 expects `carried` to be 1, rover being the one element with a `dog_breed` copy. Kills K24 and M07. | `3811ded78` |
+| 3 | AC5, the Deviations entry and the ADR's Consequences say that `checkMark` and `apply` read the concept once themselves, and that `marksOf` reads each marked concept's header once in the checks and once in the mapping. | `74f2529d5` |
+| 4 | CASES gets `noType`, `twoTypes`, `otherType`, `mixedItems` and `untypedItems`, fields of dog's tree whose schema the seed's `dogFields` changes, so MC2 and MC3 hold all of `notPlain`'s wordings. Kills K10, K11, and a pass for each of the other three wordings. | `3811ded78` |
+| 5 | CASES gets `protoName`, `constructor` on dog, refused `unknown-field`. Kills K05. | `3811ded78` |
+| 6 | HL6's `markEdges` finds the first set by uuid, as MC7 does, and asserts both nodes are there; HL6 also checks that it counts 1 where color was marked alone. With the old lookup put back, HL6 fails. | `3811ded78` |
+| 7 | ADR 0105 names the story that lets a concept's slug repeat in place of ADR 0103. | `74f2529d5` |
+| 8 | The test plan's MC8 row counts up to the MERGE, its MC9 row says the seed places the copy, and its MC2, MC3, MF3 and HL6 rows name the new cases. AC1 to AC9 are ticked. | `74f2529d5` |

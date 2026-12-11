@@ -1,6 +1,6 @@
 # Story 105: mark-field checks its own inputs
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature
 
