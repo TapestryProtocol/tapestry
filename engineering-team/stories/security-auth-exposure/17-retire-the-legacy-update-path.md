@@ -1,6 +1,6 @@
 # Story 17: Retire the legacy update path, and the docs stop showing a password on a command line
 
-**Status:** In Progress
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Security fix
 **Epic:** `security-auth-exposure`
@@ -58,32 +58,41 @@ machine or leaves it in my shell history.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 `bin/update.js` is gone.** The file is not in the tree and `git ls-files` does not list it.
-- [ ] **AC-2 Nothing runs it.** `package.json` has no `update` script and no script that names `bin/update.js`.
-- [ ] **AC-3 Nothing outside the history names it.** No tracked text file outside `engineering-team/`, `ledger/`,
+- [x] **AC-1 `bin/update.js` is gone.** The file is not in the tree and `git ls-files` does not list it.
+- [x] **AC-2 Nothing runs it.** `package.json` has no `update` script and no script that names `bin/update.js`.
+- [x] **AC-3 Nothing outside the history names it.** No tracked text file outside `engineering-team/`, `ledger/`,
       `OPEN.md`, `public/` and `docs/legacy/UPDATE_INSTRUCTIONS.md` names `bin/update` or tells an operator to
       `npm run update` or `npm run-script update`, and no file under `bin/` names `update.js` or requires
       `./update`. Each search is checked against forms it must catch and forms it must pass.
-- [ ] **AC-4 The legacy doc says it is retired.** `docs/legacy/UPDATE_INSTRUCTIONS.md` says `bin/update.js` is
+- [x] **AC-4 The legacy doc says it is retired.** `docs/legacy/UPDATE_INSTRUCTIONS.md` says `bin/update.js` is
       retired on the one line that names it, no longer shows the script run, and links to `docs/QUICKSTART.md`,
       which exists.
-- [ ] **AC-5 Story 13's scan allows nothing in `bin/update.js`.** Its allowance table has no entry for the file.
-- [ ] **AC-6 No doc shows `cypher-shell` given a password.** No `.md`, `.markdown` or `.txt` file outside the
+- [x] **AC-5 Story 13's scan allows nothing in `bin/update.js`.** Its allowance table has no entry for the file.
+- [x] **AC-6 No doc shows `cypher-shell` given a password.** No `.md`, `.markdown` or `.txt` file outside the
       history has a line that gives `cypher-shell` a password on a command line: `-p` (in any spelling) or
       `--password`, `NEO4J_PASSWORD=<value>` set on the same line, or a `SET PASSWORD` statement as its argument. The
       scan is checked against the four old lines, against each form, and against forms that give no password.
-- [ ] **AC-7 The new doc commands work.** Each is run against a container of the current image, and the host's and
+- [x] **AC-7 The new doc commands work.** Each is run against a container of the current image, and the host's and
       the container's process lists are sampled while they run. Each command answers, the rotation changes the
       password, and no sampled line holds either password. Typed on a terminal, the rotation leaves no password in a
       cypher-shell history file, or `OPERATIONS.md` says how to clear it.
-- [ ] **AC-8 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+- [x] **AC-8 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-9 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-9 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Test evidence
 
-Filled in when the criteria are met.
+- `node test/legacy-update-path-retired.test.js`: 1 passed, 7 failed before the change (only the scan's control
+  passed); 10 passed, 0 failed after the review's fixes (2026-12-10).
+- `node test/one-helper-runs-cypher-shell.test.js`: 105 passed after its allowance for `bin/update.js` went.
+- AC-7: the live check in the review. Each doc command answered, the rotation changed the password, and none of
+  2,908 sampled process lines held a password. Typed on a terminal, the rotation left both passwords in
+  cypher-shell's history file; `OPERATIONS.md` now deletes it, and run again with that step the file holds none.
+- AC-8: `npm test` on the fixed branch (record `20261211T000837Z-96834-0d55`, read with `npm run gate:status`):
+  every suite that passes on `staging` passes. `router-stream-limit-on-connect` fails on both on macOS (GNU `sed`).
+  `harness-lint`'s two failures in that run were this story's status, set to Done here.
+- AC-9: `git diff --name-only origin/staging` names nothing under the protected paths.
 
 ## Concepts touched
 
