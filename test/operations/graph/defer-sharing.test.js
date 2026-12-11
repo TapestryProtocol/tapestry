@@ -37,6 +37,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const H = require('../../helpers/sharingGraph');
 const CG = require('../../helpers/cypherGraphFake');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph defer-sharing');
@@ -223,7 +224,8 @@ test('DF11 [AC5, Decision 7]: declared once: listed with its input, repeatKey [c
   assert(mine.length === 1 && (data.problems || []).length === 0, `one declaration, and the catalog loads with no problems; got ${mine.length}, problems ${show(data.problems)}`);
   const e = mine[0];
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && e.method === 'POST' && e.route === ROUTE && e.command === 'tapestry graph defer-sharing', `a write for the owner and admins at ${ROUTE}; got ${show({ kind: e.kind, access: e.access, route: e.route, command: e.command })}`);
-  assert(show(Object.keys(e.inputs || {})) === show(['concept']) && e.inputs.concept.required === true, `one input, concept, required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['concept']) && e.inputs.concept.required === true, `one input, concept, required; got ${show(e.inputs)}`);
   assert(show(e.repeatKey) === show(['concept']), `repeatKey ['concept'] (Decision 7); got ${show(e.repeatKey)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = { affiliated: 409, 'unknown-concept': 404, 'not-own-concept': 409, 'firmware-concept': 409, 'not-installed': 409 };

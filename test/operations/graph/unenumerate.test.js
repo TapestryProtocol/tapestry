@@ -46,6 +46,7 @@ const S = require('../../helpers/graphOpsSuite');
 const P = require('../../helpers/propertyGraph');
 const EG = require('../../helpers/enumerationGraph');
 const G = require('../../helpers/graphFake');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph unenumerate');
@@ -310,7 +311,8 @@ test('UE15 [AC7]: listed with its guard, repeatKey, its one input and every refu
   assert(e, `graph unenumerate is listed; problems: ${show((u2.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['property']),
     `a write for the owner and admins, guard ${RULE}, repeatKey [property]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(Object.keys(e.inputs || {})) === show(['property']) && e.inputs.property.required === true, `one input, property, required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['property']) && e.inputs.property.required === true, `one input, property, required; got ${show(e.inputs)}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of [...PROPERTY_WRITE_CODES, 'missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
   const child = spawnSync(process.execPath, ['-e', `

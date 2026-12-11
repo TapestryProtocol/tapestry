@@ -20,6 +20,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const G = require('../../helpers/deleteConceptGraph');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
 const { OTHER, NOBODY, post, nodeOf, without, diff } = G;
@@ -481,7 +482,8 @@ test('DS27: it is listed with no guard, repeatKey [set], its three inputs and ev
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'delete-set');
   assert(e, `graph delete-set is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === '[]' && show(e.repeatKey) === show(['set']), `a write for the owner and admins, no guard, repeatKey [set]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(sorted(Object.keys(e.inputs))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(sorted(Object.keys(PG.ownInputs(e.inputs)))) === show(['dryRun', 'set', 'withLinks']) && e.inputs.set.required === true && e.inputs.withLinks.schema.type === 'boolean' && e.inputs.dryRun.schema.type === 'boolean', `its inputs: set, withLinks and dryRun; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   for (const code of ['not-installed', 'person-node', 'placeholder-node', 'not-own-node', 'not-a-set', 'firmware-node', 'too-many-relationships', 'not-empty', 'in-use', 'claimed', 'still-linked']) assert(status[code] === 409, `its refusals include ${code} (409); got ${show(status)}`);
   assert(status['unknown-set'] === 404 || status['unknown-node'] === 404, `and one for a set that names no node (404); got ${show(status)}`);

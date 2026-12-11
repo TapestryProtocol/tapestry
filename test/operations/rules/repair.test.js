@@ -28,6 +28,7 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const W = require('../../helpers/wordTypesGraph');
 const G = require('../../helpers/graphFake');
+const PC = require('../../helpers/protectedGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: rules repair');
@@ -156,7 +157,7 @@ test('RP16 [AC8]: listed as a write with no guards, its repeatKey, inputs and re
   // Story #106 (ADR 0106 Decision 7): firmwareOverride and firmware-concept went with rule 11's fix.
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['violation', 'rule', 'scope']),
     `a write for the owner and admins, no guards, repeatKey [violation, rule, scope]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(Object.keys(e.inputs || {}).sort()) === show(['rule', 'scope', 'violation']), `inputs violation, rule and scope; got ${show(Object.keys(e.inputs || {}))}`);
+  assert(show(Object.keys(PC.ownInputs(e.inputs)).sort()) === show(['rule', 'scope', 'violation']), `inputs violation, rule and scope; got ${show(Object.keys(e.inputs || {}))}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of ['bad-target', 'unknown-violation', 'unknown-rule', 'not-checkable', 'unknown-node', 'changed-since-check', 'wrong-content-type', 'sign-in-required', 'not-allowed']) assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
   assert(!codes.includes('firmware-concept'), `its refusals don't include firmware-concept; got ${show(codes)}`);

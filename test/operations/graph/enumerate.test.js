@@ -72,6 +72,7 @@ const P = require('../../helpers/propertyGraph');
 const EG = require('../../helpers/enumerationGraph');
 const G = require('../../helpers/graphFake');
 const OC = require('../../helpers/operationsCatalog');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph enumerate');
@@ -571,7 +572,8 @@ test('EN26 [AC7]: listed with its guard, repeatKey, inputs and every refusal, an
   assert(e, `graph enumerate is listed; problems: ${show((b.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['property', 'source']),
     `a write for the owner and admins, guard ${RULE}, repeatKey [property, source]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  const ins = e.inputs || {};
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  const ins = PG.ownInputs(e.inputs);
   assert(show(Object.keys(ins).sort()) === show(['property', 'source']) && ins.property.required === true && ins.source.required === true, `two inputs, property and source, both required; got ${show(ins)}`);
   const codes = (e.refusals || []).map((x) => x.code);
   for (const code of [...PROPERTY_WRITE_CODES, 'unknown-concept', ...NEW_CODES, 'missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) {

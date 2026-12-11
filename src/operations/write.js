@@ -15,6 +15,13 @@
  * The change and its entry are kept together or not at all. The context carries nothing that signs or publishes
  * (Decision 10): graph writes never sign (design D1).
  *
+ * The owner's protected concepts (story graph-operations-first-slice #100, ADR graph-operations-first-slice/0100
+ * Decision 4) hold every write here by a caller other than the owner and a local one: writeStep reads the protected
+ * state through the transaction before the guards, takes the write's `ruling` off its inputs (a batch's step that cites
+ * none takes the batch's, from the context), and after apply reads the state again and judges the keys its changes
+ * name (protected.js). A refusal there rolls the write back like any other. An entry of a write that passed by its
+ * ruling names the ruling.
+ *
  * When the first attempt fails with Neo4j's Neo.ClientError.Statement.EntityNotFound, the error a statement gets when a
  * node it needs was deleted by another write meanwhile, the write runs once more, from the start, in a new transaction.
  * A second failure is thrown, and no other error is tried again (story graph-operations-first-slice #26, AC2; ADR
@@ -28,6 +35,7 @@ const graph = require('./graph');
 const { findRule } = require('./rules');
 const { recordChange } = require('./changes');
 const { refusal } = require('./refusal');
+const PC = require('./protected');
 
 const CHANGE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // What Neo4j gives a statement when a node it needs was deleted by another transaction meanwhile (ADR 0026 Decision 6;
@@ -65,19 +73,31 @@ async function writeStep(tx, op, inputs, context, at, batch = null) {
   const decl = op.declaration;
   const operation = `${op.group} ${op.name}`;
   const read = (cypher, params) => tx.read(cypher, params);
+  // The ruling a write cites is no input of its apply: a step that cites none takes its batch's (ADR 0100 Decision 2).
+  const { ruling: own, ...given } = inputs || {};
+  const cited = own !== undefined ? own : context && context.ruling;
+  const guarded = PC.isGuarded(context && context.caller);
+  const before = guarded ? await PC.stateOf(read) : null;
+  const ruling = guarded && cited !== undefined && cited !== null ? await PC.rulingOf(read, cited, before) : null;
   for (const g of decl.guards || []) {
     const rule = findRule(g.rule);
     if (!rule) throw new Error(`its guard names the rule ${g.rule}, which isn't loaded`);
-    const found = await rule.violations(g.items(inputs), read);
+    const found = await rule.violations(g.items(given), read);
     if (found && found.length) throw refusal(found[0].code, found[0].message, { rule: rule.name });
   }
-  const out = await decl.apply(inputs, { ...context, tx });
+  const out = await decl.apply(given, { ...context, tx, ruling: cited });
   const changes = out && Array.isArray(out.changes) ? out.changes : [];
   for (const c of changes) {
     if (!c || !CHANGE_NAME.test(String(c.change))) throw new Error(`it answered a change with no kebab-case \`change\`: ${JSON.stringify(c)}`);
   }
+  let passedBy = null;
+  if (guarded && changes.length) {
+    const changed = PC.changedKeys(changes);
+    const after = await PC.stateOf(read);
+    if (await PC.judge({ read, operation, changed, before, after, cited, ruling })) passedBy = ruling.key;
+  }
   const data = out && out.data && typeof out.data === 'object' ? { ...out.data } : {};
-  data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch }) : null;
+  data.change = changes.length ? await recordChange(tx, { at, caller: context.caller, operation, changes, batch, ruling: passedBy }) : null;
   return data;
 }
 

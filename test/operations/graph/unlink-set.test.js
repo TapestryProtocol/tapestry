@@ -55,6 +55,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const CT = require('../../helpers/classThreadSeed');
+const PG = require('../../helpers/protectedGraph');
 
 const { ROOT, OWNER, ADMIN, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: graph unlink-set');
@@ -418,7 +419,7 @@ test('UL17: it is listed for an admin with no guard, its repeatKey, inputs and r
   assert(e, `graph unlink-set is listed for an admin; problems: ${show(list.body.data && list.body.data.problems)}`);
   assert(e.kind === 'write' && e.method === 'POST' && e.access === 'owner-and-admins' && e.route === ROUTE, `a POST write at ${ROUTE}, for the owner and admins; got ${show({ kind: e.kind, method: e.method, access: e.access, route: e.route })}`);
   assert(same(e.guards, []) && same(e.repeatKey, ['set', 'parent']), `no guard (story #101), repeatKey [set, parent]; got ${show({ guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(same(Object.keys(e.inputs).sort(), ['parent', 'set']) && e.inputs.set.required === true && e.inputs.parent.required === true, `two required inputs, set and parent; got ${show(e.inputs)}`);
+  assert(same(Object.keys(PG.ownInputs(e.inputs)).sort(), ['parent', 'set']) && e.inputs.set.required === true && e.inputs.parent.required === true, `two required inputs, set and parent; got ${show(e.inputs)}`);
   const codes = e.refusals.map((x) => `${x.code}:${x.status}`);
   assert(!codes.includes('last-parent:409'), `last-parent is no longer one of its refusals (story #101); got ${show(codes)}`);
   assert(e.result.schema.required.includes('reached') && e.result.schema.properties.reached.type === 'boolean', `its result declares reached, a boolean, required; got ${show(e.result.schema.required)}`);

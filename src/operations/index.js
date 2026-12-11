@@ -24,6 +24,7 @@ const { checkInputs } = require('./inputs');
 const { isRefusal, refusal } = require('./refusal');
 const { hasFileResult } = require('./files');
 const { findRule } = require('./rules');
+const { RULING_INPUT } = require('./protected');
 
 const DEFAULT_DIR = path.join(__dirname, 'catalog');
 const PREFIX = '/api/tapestry';
@@ -59,7 +60,9 @@ function describe(decl, file) {
     command: `tapestry ${decl.group} ${decl.name}`,
     summary: decl.summary,
     description: decl.description || '',
-    inputs: decl.inputs || {},
+    // A write through the write path also takes `ruling`, the owner's ruling it cites for a protected concept (story
+    // graph-operations-first-slice #100, ADR graph-operations-first-slice/0100 Decision 2), so every surface shows it.
+    inputs: typeof decl.apply === 'function' ? { ...(decl.inputs || {}), ruling: RULING_INPUT } : (decl.inputs || {}),
     result: hasFileResult(decl)
       ? { description: decl.result.description || '', file: { contentType: decl.result.file.contentType } }
       : { description: decl.result.description || '', schema: decl.result.schema },
