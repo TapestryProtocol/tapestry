@@ -45,6 +45,11 @@
  *        two concepts one below the other; an admin's delete-concept of an emptied ruling concept is held
  *   PC28 (finding 9) writeStep hands neither apply nor the declared guards the input ruling; apply's context has it
  *   PC29 (finding 9) recordChange refuses a ruling that isn't text; every key of an answered entry is in ENTRY's schema
+ *   Review round 2:
+ *   PC30 (finding 10) a protected concept whose place under protected concepts changes must be opened in each state:
+ *        with marked toy under free shelf, crate's ruling can't link shelf under marked crate, nor then write into toy
+ *        or unlink shelf; linking shelf under a free concept stays free
+ *   PC31 (finding 11) a node in two protected concepts, neither below the other, in one state needs a ruling on both
  */
 
 const fs = require('fs');
@@ -667,6 +672,81 @@ test('PC29: recordChange refuses a ruling that isn\'t text; every key of an answ
   assert(entry.ruling === key, `the entry answers the ruling; got ${show(entry)}`);
   for (const f of Object.keys(entry)) assert(Object.prototype.hasOwnProperty.call(C.ENTRY.properties, f), `the entry's ${f} is described in its schema`);
   assert(C.ENTRY.properties.ruling.type === 'string', 'ruling is text in the entry schema');
+});
+
+// ── PC30 (review round 2, finding 10) ──
+test('PC30: with marked toy under free shelf, a ruling on crate can\'t link shelf under crate, write into toy after it, or unlink shelf from crate', async () => {
+  const k0 = (await world()).k;
+  const setup = [
+    post('toyUnderShelf', 'link-set', { set: k0.toy.nodes.superset, parent: k0.shelf.nodes.superset }),
+    post('crate', 'create-concept', { name: 'crate' }),
+  ];
+  const { a, s, state } = await after(world, setup, (st, k) => {
+    const crate = st.req('crate').body.data.concept;
+    return [
+      mark('markCrate', crate.conceptHeader, k),
+      post('crateRuling', 'create-element', W.element(k.ruling.conceptHeader, 'crate ruling', { concepts: [crate.conceptHeader] })),
+    ];
+  });
+  passed(a.req('markCrate'), 'markCrate');
+  passed(a.req('crateRuling'), 'crateRuling');
+  const k = k0;
+  const crate = s.req('crate').body.data.concept;
+  const crateRuling = a.req('crateRuling').body.data.element.tapestryKey;
+  const { dir, file } = put(state);
+  const b = go(file, dir, [
+    post('inToy', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: crateRuling }), 'admin'),
+    post('shelfUnderCrate', 'link-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset, ruling: crateRuling }, 'admin'),
+    post('inToyAfter', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: crateRuling }), 'admin'),
+    post('toyDescription', 'update-concept', { concept: k.toy.conceptHeader, description: 'Toys, kept in a crate.', ruling: crateRuling }, 'admin'),
+  ]);
+  refused(b.req('inToy'), 'inToy', [k.toy.conceptHeader]);
+  refused(b.req('shelfUnderCrate'), 'shelfUnderCrate', [k.toy.conceptHeader]);
+  refused(b.req('inToyAfter'), 'inToyAfter', [k.toy.conceptHeader]);
+  refused(b.req('toyDescription'), 'toyDescription', [k.toy.conceptHeader]);
+  const afterB = readState(file);
+  assert(!linked(afterB, crate.nodes.superset, k.shelf.nodes.superset), 'shelf\'s superset was not linked under crate\'s');
+
+  // A ruling that opens toy and crate links shelf under crate; linking shelf under a free concept stays free.
+  const both = go(file, dir, [
+    post('both', 'create-element', W.element(k.ruling.conceptHeader, 'toy and crate ruling', { concepts: [k.toy.conceptHeader, crate.conceptHeader] })),
+    post('pine', 'create-concept', { name: 'pine' }),
+  ]);
+  passed(both.req('both'), 'both');
+  passed(both.req('pine'), 'pine');
+  const bothRuling = both.req('both').body.data.element.tapestryKey;
+  const pine = both.req('pine').body.data.concept;
+  const c = go(file, dir, [
+    post('shelfUnderPine', 'link-set', { set: k.shelf.nodes.superset, parent: pine.nodes.superset }, 'admin'),
+    post('shelfUnderCrateBoth', 'link-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset, ruling: bothRuling }, 'admin'),
+  ]);
+  passed(c.req('shelfUnderPine'), 'shelfUnderPine: toy keeps the protected concepts above it');
+  passed(c.req('shelfUnderCrateBoth'), 'shelfUnderCrateBoth');
+
+  // Shelf under crate now: unlinking it changes what toy is under, so it needs a ruling that opens toy in both states.
+  const d = go(file, dir, [
+    post('unlinkCrateRuling', 'unlink-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset, ruling: crateRuling }, 'admin'),
+    post('unlinkNoRuling', 'unlink-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset }, 'admin'),
+    post('unlinkBoth', 'unlink-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset, ruling: bothRuling }, 'admin'),
+  ]);
+  refused(d.req('unlinkCrateRuling'), 'unlinkCrateRuling', [k.toy.conceptHeader]);
+  refused(d.req('unlinkNoRuling'), 'unlinkNoRuling');
+  assert(d.req('unlinkNoRuling').body.concepts.includes(k.toy.conceptHeader), `unlinkNoRuling names toy; got ${show(d.req('unlinkNoRuling').body.concepts)}`);
+  passed(d.req('unlinkBoth'), 'unlinkBoth');
+});
+
+// ── PC31 (review round 2, finding 11) ──
+test('PC31: a node in two protected concepts, neither below the other, needs a ruling on both', async () => {
+  const k0 = (await world()).k;
+  const { a } = await after(world, [
+    mark('markShelf', k0.shelf.conceptHeader, k0),
+    post('oakInToy', 'add-to-concept', { node: k0.oak, concept: k0.toy.conceptHeader, fields: { description: 'a toy shelf' } }),
+  ], (st, k) => [
+    post('byToy', 'add-relationship', { from: k.oak, to: k.teddy, type: 'CITES', ruling: k.toyRuling }, 'admin'),
+    post('byShelf', 'add-relationship', { from: k.oak, to: k.teddy, type: 'CITES', ruling: k.shelfRuling }, 'admin'),
+  ]);
+  refused(a.req('byToy'), 'byToy', [k0.shelf.conceptHeader]);
+  refused(a.req('byShelf'), 'byShelf', [k0.toy.conceptHeader]);
 });
 
 module.exports = { run };
