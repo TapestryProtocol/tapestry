@@ -12,26 +12,26 @@
 
 | File | New or changed | Holds |
 |---|---|---|
-| `test/operations/route-firmware.test.js` | new | RF1 to RF10 |
-| `test/operations/older-routes-read-graph.test.js` | new | NR1 to NR8, EN1 to EN4, ST1 to ST4, AU1 to AU7, MK1 to MK7, PL1 to PL7, SL1 to SL3 |
-| `test/helpers/olderRoutesChild.js` | new | runs the older routes' handlers in a child |
+| `test/operations/route-firmware.test.js` | new | RF1 to RF10; RF11 from review round 1 |
+| `test/operations/older-routes-read-graph.test.js` | new | NR1 to NR8, EN1 to EN4, ST1 to ST4, AU1 to AU7, MK1 to MK7, PL1 to PL7, SL1 to SL3; from review round 1, EN5, AU8 to AU11, MK8, MK9 and PL8 |
+| `test/helpers/olderRoutesChild.js` | new | runs the older routes' handlers in a child; from review round 1, a `strfry scan` stand-in and answers that throw |
 | `test/operations/firmware-files-readers.test.js` | changed | FL1 at 12, FL6 |
 | `test/relationship-primitives.test.js` | changed | its pin of the file's imports names `../../lib/routeFirmware` where it named `./firmware`; its stand-in goes where that file resolves |
 | `test/event-less-create-set.test.js` | changed | the same for `nodes.js`; its stand-in drops `conceptSlugFromUuid` |
 | `test/trusted-dictionary.test.js` | changed | its source check of the marker asks for `routeFirmware` and `concepts(` where it asked for the files module and `getManifest(` |
 | `test/dictionary-edit-concept.test.js` | changed | its source check of `handleConceptFirmware` asks for `(await firmwareCoords()).has(coord)` |
-| `test/community-class-thread-pull.test.js` | changed | cases that stand on the manifest lookup stand on PL's graph states |
 | `test/firmware-nodes-hold-their-concepts-keys.test.js` | changed | FN1 reads the list from `src/lib/jsonSchemaWordTypes.js` and holds the files module's export to the same array |
+| `test/operations/graph/install-refusals-name-seed-firmware.test.js` | changed (review round 1) | IR2 runs the pull through the routes child over a graph state: a list naming the concept, a pointer `b` on its header, no community superset |
 | `test/operations/firmware-install-refuses-without-local-trust.test.js` and `test/helpers/firmwareInstallRouteChild.js` | changed | the install route is loaded through `registerFirmwareApiRoutes` with files carried; FR4 and FR5 become one case: that registration passes `installRoute.js`'s export, and `src/api/normalize/index.js` names no install route |
 
-Unchanged and still passing: `test/helpers/todaysCreateConcept.js`, `test/helpers/todaysFirmwareRoutes.js` and every suite that uses them (AC3), `test/operations/firmware-routes-read-graph.test.js` (AC12), `test/word-elements-fit-the-installed-word-schema.test.js` (AC4, with files carried).
+Unchanged and still passing: `test/community-class-thread-pull.test.js` (none of its cases stands on the manifest lookup), `test/helpers/todaysCreateConcept.js`, `test/helpers/todaysFirmwareRoutes.js` and every suite that uses them (AC3), `test/operations/firmware-routes-read-graph.test.js` (AC12), `test/word-elements-fit-the-installed-word-schema.test.js` (AC4, with files carried).
 
 ## The states
 
 Every state is in `test/helpers/graphFake.js`'s shape and is built with `test/helpers/installedFirmwareGraph.js`, which reads no firmware file. In the route-module suite `TA` is that helper's. In the routes child the assistant signs letters, so its private key is `'11'.repeat(32)`, `TA` is the public key `nostr-tools` derives from it, and the suite passes it to `seedFirmware` as `ta`.
 
 - **EMPTY**: no nodes.
-- **KERNEL**: `seedFirmware(state)`. Sixteen headers, their supersets, the fourteen relationship-type elements, no list.
+- **KERNEL**: `seedFirmware(state)`. The kernel's headers, their supersets, the fourteen relationship-type elements, no list.
 - **LISTED**: `seedFirmware(state, { list: { version: '1.0.0', at: '2026-12-01T00:00:00Z' } })`.
 - **RENAMED(slug, alias)**: LISTED with `change: { [slug]: { alias } }`. The suite uses `RENAMED('CLASS_THREAD_TERMINATION', 'HOLDS')` and `RENAMED('CLASS_THREAD_INITIATION', 'STARTS')`.
 - **LISTED-PLUS(slugs)**: LISTED with `list.nodes` holding `39998:<TA>:<slug>` for each slug, and one node per address added by the suite: labels `ListHeader`, `ConceptHeader`, `TapestryNode`, props `uuid` and `pubkey: TA`.
@@ -94,7 +94,7 @@ The reader keeps one snapshot per process, so each case runs in a child of its o
 - **RF7** `loadFirst({}, res, next)`, with `res` a recorder: `next` is called exactly once, with no argument, after the load settled, and `res` is never touched. The same with the driver throwing.
 - **RF8** `communityReferences([])` answers an empty `Map` and runs no statement. Over LISTED with header `H1 = 39998:<TA>:set` carrying `addB` of `REF`, of `REF2` with marker `inherit`, of `H1` itself, of `b-tag-deferred`, and of `'ab'.repeat(32)`, and `H2 = 39998:<TA>:graph` carrying none: `communityReferences([H1, H2])` is a `Map` with one entry, `H1 → [REF]`.
 - **RF9** `JSON_SCHEMA_WORD_TYPES` is the same array (`===`) as `require('src/lib/jsonSchemaWordTypes.js').JSON_SCHEMA_WORD_TYPES` and as the files module's export, is frozen, and equals `['word', 'validationTool', 'jsonSchema']`.
-- **RF10** The text of `src/lib/routeFirmware.js`, comments stripped (`graphOpsSuite.stripComments`), matches neither `/3999[89]/` nor `/normalize\/firmware/`, and contains none of the kernel's sixteen slugs as a quoted string.
+- **RF10** The text of `src/lib/routeFirmware.js`, comments stripped (`graphOpsSuite.stripComments`), matches neither `/3999[89]/` nor `/normalize\/firmware/`, and contains none of the kernel's slugs as a quoted string.
 
 ## The normalize routes: `test/operations/older-routes-read-graph.test.js`
 

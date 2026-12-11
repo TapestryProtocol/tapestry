@@ -1,6 +1,6 @@
 # Story 112: The older routes read the installed firmware from the graph
 
-**Status:** Built, awaiting review
+**Status:** Built, review round 1 fixed, awaiting re-review
 **Created:** 2026-12-10
 **Type:** Feature (readers move from the firmware's files to the graph)
 
@@ -22,7 +22,7 @@ The owner starts an instance that carries no firmware folder. The server comes u
 
 On an instance that carries files, today's install still runs into an empty graph through the normalize routes, and writes what it wrote before.
 
-On an instance with no installed-firmware list, three answers are narrower until it has one: the Firmware marker, the class-thread pull and the audit's firmware check count the kernel's sixteen concepts (AC6, AC7, AC8).
+On an instance with no installed-firmware list, three answers are narrower until it has one: the Firmware marker, the class-thread pull and the audit's firmware check count the kernel's concepts (AC6, AC7, AC8).
 
 ## Acceptance criteria
 
@@ -42,7 +42,7 @@ On an instance with no installed-firmware list, three answers are narrower until
 ## Out of scope
 
 - `src/api/firmware/installRoute.js` and what the install does after it writes. Another story of this epic owns them.
-- Giving today's installs an installed-firmware list. Until an instance has one, AC6 to AC8 answer for the kernel's sixteen concepts.
+- Giving today's installs an installed-firmware list. Until an instance has one, AC6 to AC8 answer for the kernel's concepts.
 - A home in the graph for the enumeration switch and for a community reference's relay hint.
 - `conceptNodes` in `src/operations/catalog/graph/_concepts.js`, which keeps reading the constant through the files module, and removing exports from the files module.
 - The relationship names the audit and the pull write out in their statements.

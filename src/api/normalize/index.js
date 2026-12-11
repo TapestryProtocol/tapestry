@@ -5996,9 +5996,11 @@ async function handleApplyEnumerations(req, res) {
     // The enumeration switches are an instruction to today's install, read from the firmware files the instance
     // carries (src/api/firmware/carried.js; ADR graph-operations-first-slice/0112 Decision 5). With none carried, no
     // switch is read and no enumeration is enforced.
+    // The line is logged only when no switch was read and no firmware version is carried, so a manifest whose switches
+    // are enforced is never said to be missing.
     const { carried, carriedEnumerations } = require('../firmware/carried');
     const manifestEnumerations = carriedEnumerations();
-    if (!carried().version) {
+    if (!Object.keys(manifestEnumerations).length && !carried().version) {
       log.push('  The instance carries no firmware files, so no enforce-wordType-conditionals switch was read: none is enforced.');
     }
 

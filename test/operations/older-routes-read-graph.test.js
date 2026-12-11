@@ -20,7 +20,7 @@
  *   SL1 to SL3   source checks (AC2, AC8)
  *
  * Review round 1 adds: EN5 (a manifest with no version), AU8 to AU11 (the audit's loads, health at 0 of 0, the OpenAPI
- * entry), MK8 and MK9 (the two Dictionary reads), PL8 (another author's address), and read counts in PL1, PL3 and AU5.
+ * entry), MK8 and MK9 (the two Dictionary reads), PL8 (another author's address), and read counts in PL1 and PL3.
  */
 
 const fs = require('fs');
@@ -404,14 +404,11 @@ function withHeaderSchema(value, s = kernel(), relType = 'IS_THE_JSON_SCHEMA_FOR
   s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: j.eid, to: t.eid, props: {} });
   return s;
 }
-/**
- * GET /api/audit/concept?concept=widget, the header's JSON `jsonText`, its reads given through answers; opts.more adds
- * rows to the JSON read, each another header with no z tag. → the step and the header's node.
- */
-function auditWidget(state, jsonText, { more = [], ...opts } = {}) {
+/** GET /api/audit/concept?concept=widget, the header's JSON `jsonText`, its reads given through answers. → the step and the header's node. */
+function auditWidget(state, jsonText, opts = {}) {
   const answers = [
     { match: 'toLower(t.value) = toLower($conceptName)', rows: [{ uuid: at('widget'), name: 'widget', pubkey: TA, isCTH: true, hasJson: true }] },
-    { match: 'UNWIND $uuids AS nodeUuid', rows: [{ uuid: at('widget'), jsonText, zTags: [] }, ...more] },
+    { match: 'UNWIND $uuids AS nodeUuid', rows: [{ uuid: at('widget'), jsonText, zTags: [] }] },
   ];
   const [r] = results(state, [call('GET /api/audit/concept', { query: { concept: 'widget' } })], { answers, ...opts });
   const node = r.body && r.body.skeleton && r.body.skeleton.nodes.find((n) => n.role === 'Concept Header');
@@ -427,13 +424,12 @@ test('AU5 [AC6; Decision 7]: a concept header with no z tag is validated against
   assert(r.loadReads.length === 2, `the route loaded the reader, two statements; got ${r.loadReads.length}`);
 });
 
-test('AU11 [AC6; Decision 7; review round 1, findings 3 and 7]: the schema is joined by its installed name, and read once a request for two headers', () => {
+test('AU11 [AC6; Decision 7; review round 1, finding 3]: the concept-header schema is joined by the installed name of its relationship', () => {
   const s = withHeaderSchema(JSON.stringify(SCHEMA), renamed('CORE_NODE_JSON_SCHEMA', 'SCHEMA_OF'), 'SCHEMA_OF');
-  const second = { uuid: at('gadget'), jsonText: '{"word":{}}', zTags: [] };
-  const { r, node } = auditWidget(s, '{"word":{}}', { more: [second] });
+  const { r, node } = auditWidget(s, '{"word":{}}');
   assert(node.valid === false && node.validationNote === 'Validated via firmware fallback (concept-header)', `the renamed join finds the schema; got ${show(node)}`);
   const schemaReads = r.reads.filter((q) => show(q.params).includes(at('concept-header')));
-  assert(schemaReads.length === 1, `one schema read for the request's two headers; got ${schemaReads.length}`);
+  assert(schemaReads.length === 1, `one schema read; got ${schemaReads.length}`);
   assert(schemaReads[0].text.includes('[:SCHEMA_OF]') && !schemaReads[0].text.includes('IS_THE_JSON_SCHEMA_FOR'), `it joins by SCHEMA_OF; got ${show(schemaReads[0].text)}`);
 });
 

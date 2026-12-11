@@ -19,7 +19,7 @@
 10. **What the graph holds of a community reference.** Both installs put a `b` tag on the concept's own header, `['b', <the curator's header address>, 'pointer']`, stored as a `NostrEventTag` of type `b` with `value` the address and `value1` the word `pointer`. The install skips the seed when the header already carries any `b`, on the rule that the published state outranks the file. The relay hints are in no node. Every reference of firmware 1.0.0 hints the one relay, `wss://dcosl.brainstorm.world`, which three other route files already hold as a constant.
 11. **`JSON_SCHEMA_WORD_TYPES`** is a frozen list in the files module. It describes what code writes into a JSON schema's word block. `src/api/property/index.js` requires the files module for it alone. `conceptNodes` in `src/operations/catalog/graph/_concepts.js` reads it there too, and the allowed-list test's rule FL4 names that function.
 12. **Routes run outside `callOperation`**, so nothing loads the reader for them. Story 96's routes call `ensure` themselves on each request (ADR 0096 Decision 3). ADR 0093 Decision 1 lets a failed load pass: the operation goes on with the snapshot it had, or the kernel table.
-13. **Today's install writes no installed-firmware list.** Another story of this epic makes it leave one and gives existing instances one. Until that lands, an instance today's install wrote has a firmware and no list, and the reader names only the kernel's sixteen concepts there.
+13. **Today's install writes no installed-firmware list.** Another story of this epic makes it leave one and gives existing instances one. Until that lands, an instance today's install wrote has a firmware and no list, and the reader names only the kernel's concepts there.
 14. **Overlaps.** Another unmerged branch changes `src/api/concept/pullClassThread.js`. `src/api/firmware/installRoute.js` belongs to a story running now, and its suite loads the install route through `registerNormalizeRoutes`. A sibling story of this epic edits `_concepts.js`.
 
 ## Options considered
@@ -83,7 +83,7 @@ The names `relAlias`, `conceptUuid`, `getTAPubkey` and `JSON_SCHEMA_WORD_TYPES` 
 
 ### Decision 4. Addresses come from the reader, for kernel slugs
 
-- Every slug `index.js` and `nodes.js` pass to `conceptUuid` is one of the kernel's sixteen, and so is every slug of the audit's `LABEL_CHECKS`. A test reads the slug literals from the source and holds them to `KERNEL.slugs`.
+- Every slug `index.js` and `nodes.js` pass to `conceptUuid` is one of the kernel's slugs, and so is every slug of the audit's `LABEL_CHECKS`. A test reads the slug literals from the source and holds them to `KERNEL.slugs`.
 - `conceptUuid` answered null for a slug the folder's manifest lacked. For a kernel slug it now answers the address whenever the instance has an assistant key, and the graph says whether the concept is installed (ADR 0093 Decision 2).
 - `roleFromZTag` is deleted. Nothing calls it, and it was the only caller of `conceptSlugFromUuid`, which parses a slug out of an address. No reverse lookup is added.
 - The element and set addresses the routes build by hand, such as `39999:<assistant>:<d-tag>` in `handleCreateSet`, are not concept headers' and are not touched. They are among the leaks ADR 0080 Decision 2 lists.
@@ -101,8 +101,6 @@ The switch has no home in the graph. It needs one before the files leave, for ex
 `registerNormalizeRoutes` stops registering `POST /api/firmware/install` and stops requiring `../firmware/installRoute`. `registerFirmwareApiRoutes` keeps the one registration ADR 0096 Decision 12 wrote: the install route when files are carried, the 503 refusal when none are. `src/api/firmware/installRoute.js` is not edited, and neither is `src/api/firmware/index.js`.
 
 With Decisions 3 and 6, `register(app)` in `src/api/index.js` completes with no firmware folder. A test runs the real registration in the route walker (`test/helpers/routeWalk.js`), which puts no stand-in in place of `src/firmware/install.js`, with the firmware folder empty, and requires no registration error and exactly one `POST /api/firmware/install`, the refusal.
-
-This corrects ADR 0096 Decision 12's last paragraph, which gave this registration to the story that removes `firmware/`. The build amends that sentence to name this story.
 
 ### Decision 7. The audit route
 
@@ -168,12 +166,12 @@ A new file, `src/lib/jsonSchemaWordTypes.js`, exports the frozen list `['word', 
 
 | Route | No firmware folder | No installed-firmware list | No assistant key |
 |---|---|---|---|
-| The normalize routes | as with a folder: no file is read | the kernel's names and its sixteen addresses, which are firmware 1.0.0's | addresses are null, as today |
+| The normalize routes | as with a folder: no file is read | the kernel's names and addresses, which are firmware 1.0.0's | addresses are null, as today |
 | `apply-enumerations` | writes values, enforces no switch, and says so in its log | no change | no change |
 | `POST /api/firmware/install` | 503, the refusal of ADR 0096 Decision 12 | no change | no change |
 | The audit's firmware check | answers from the graph | checks eight of its twelve and lists four under `notChecked` | checks none |
 | The audit's header fallback | the installed schema | no change: `concept-header` is a kernel slug | `valid: null` |
-| The Firmware marker | answers from the graph | marks the kernel's sixteen headers and their references | marks nothing |
+| The Firmware marker | answers from the graph | marks the kernel's headers and their references | marks nothing |
 | The class-thread pull | answers from the graph | 400 for a concept outside the kernel | 400 |
 | `GET /api/firmware/versions` | ADR 0096 Decision 6 | ADR 0096 Decision 6 | ADR 0096 Decision 6 |
 
@@ -189,7 +187,7 @@ Twelve is the count over story 96's branch. Sibling stories shorten the same lis
 
 - **Enables:** a server with no firmware folder starts and answers. The older routes build their statements from the installed firmware's names. The refusal ADR 0096 Decision 12 wrote is reached.
 - **Changes an answer?** Yes, on an instance with no installed-firmware list:
-  - the Firmware marker marks sixteen headers where it marked 41 and six references;
+  - the Firmware marker marks the kernel's headers where it marked 41 and six references;
   - the class-thread pull refuses all six concepts that carry a reference, since none is a kernel concept;
   - the audit's firmware check reports eight concepts and lists four as not checked.
   All three end when the instance has a list. Every deployment is in this state until the sibling story that writes one lands, so this story should merge after it, or the owner accepts the gap. ADR 0096 accepted the same gap for status and the Firmware page.

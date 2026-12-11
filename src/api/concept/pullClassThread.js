@@ -98,11 +98,12 @@ async function handlePullCommunityClassThread(req, res) {
     }
 
     // ── Lookup communityReference from the installed firmware ───────
-    // The concept is one the installed firmware names, by slug or by its header's address; its community references
-    // are the addresses its header's pointer b tags name, read from the graph (ADR graph-operations-first-slice/0112
-    // Decision 9). With several, the first, in address order, whose community superset is in the graph.
+    // The concept is the one the installed firmware names whose slug, or whose header's whole address, is the handle:
+    // another author's address is not cut down to a slug (ADR graph-operations-first-slice/0112 Decision 9). Its
+    // community references are the addresses its header's pointer b tags name, read from the graph. With several, the
+    // first, in address order, whose community superset is in the graph.
     await routeFirmware.load();
-    const entry = installedFirmware.concepts().find(c => c.address && (c.slug === slug || c.address === handle));
+    const entry = installedFirmware.concepts().find(c => c.address && (c.slug === handle || c.address === handle));
     const refs = entry
       ? ((await routeFirmware.communityReferences([entry.address])).get(entry.address) || []).filter(r => r.startsWith('39998:'))
       : [];
