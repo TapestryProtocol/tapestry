@@ -366,3 +366,5 @@ The owner ruled to fix round 5's findings before the story ships. `a834d6108` ch
 The check found one more count off by one. The story's "Three runs kept no log" spoke of every run the plan cites, and round 1's browser run kept none either. `c96f074e7` limits the sentence to suite runs and checks, which the three it names are; the story's next sentences cover the browser runs. It also rewords two phrases the check found unclear. harness-lint is clean after it.
 
 The code has not changed since round 2, so the scoped gate of round 5 stands. The verdict stays **PASS**.
+
+**At the gate (2026-12-11):** the owner ratified ADR 0003's Amendments 1 and 2 and accepted the corrected `heldBack` helper. The story ends Done on its branch.

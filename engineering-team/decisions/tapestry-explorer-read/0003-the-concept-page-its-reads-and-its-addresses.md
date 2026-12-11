@@ -264,3 +264,5 @@ Review round 2 found that the code fixes every round 1 finding, and asked one mo
 
 1. **Each card's status region stands in every state.** Under Amendment 1, item 3, a card's region stood only while the card read. So the caption after "Try again" arrived in a new region, and B34 asks for a region that stands before its words. Each of the two cards now keeps its region right after its title, whether it reads, failed or has read, as the tables keep theirs. `Reading.jsx` exports `Status`, the region, and `Bars`, the three bars. The region takes its first caption a render after it first stands.
 2. **One component draws the links of parts.** `Parts.jsx` draws a bold part with a key as a link to that concept's "Overview". The Concepts table's "Sits under" cells and the lines of "Under which concepts" both draw through it, so the two stay in step (round 2, Note 2).
+
+*Note, 2026-12-11, at the gate after review round 5 and the check of its fixes:* the owner ratified Amendments 1 and 2.
