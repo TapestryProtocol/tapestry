@@ -1,6 +1,6 @@
 # ADR 0098: The class-thread pull makes its own anchor when the graph lacks it
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-10, by the repo owner, as written: the open questions below stay for later tasks, and this story builds without their answers)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/98-class-thread-pull-makes-its-anchor.md`
 **Builds on:** ADR community-reference/0008 (the community Superset and its link), 0010 and 0011 (the class-thread pull, its walk and its trust constraints), 0035 (import, then prune; a reference the instance curates itself); ADR graph-operations-first-slice/0037 (seed-firmware), 0043 (firmware ships as pinned releases), 0070 (local trust), 0028 (firmware's links, Decision 6), 0032 (import nostr)
