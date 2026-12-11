@@ -116,6 +116,6 @@ On 2026-12-11 the Product Owner read the owner's instance with read-only calls, 
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-read/0005-one-word-validation-nodes-marks-and-reasons.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
