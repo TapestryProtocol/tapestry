@@ -219,3 +219,65 @@ Before the story is Done:
 - Findings 6 and 7: the tests for the guard's other paths and for the last commit.
 
 Findings 4, 5 and 8 to 11 are one doc sentence or a wider guard, one message, and six tests. They can follow.
+
+## Fixes, by the builder
+
+Findings 1 to 11 are fixed, in `8e6400408` (the new tests, failing) and `0a127e88c` (the fixes, ADR 0115 Amendments 6 to 9, and a sentence each in the README and the skill). Left 1 to 7 stand as the review wrote them.
+
+1. `readStdinValue` takes `guarded`. When standard input has a numeric `fd` and `fstat` finds a regular file, it runs the same check as a path, before a byte is read, and refuses with Decision 12's own-file message, the path given as `standard input`. A pipe or a socket is read as before. FV22 redirects the run's key file and `<home>/sessions.json` to `--text-file -`, and the key file to `--text-file /dev/stdin`: each exits 2, nothing reaches the route, and neither the nsec nor the sign-in's cookie is in an address or a body. A file elsewhere on standard input is read. Amendment 6.
+2. `isGuarded` also refuses the path as typed, made absolute with no link followed, when it is the home or under it, the home taken as given and as it resolves. `filesIn` follows a linked folder and walks each folder once by its real path. FV23 makes a home whose `keys` is a link to a folder outside it, with a file there and two links in it back to the home: `<home>/keys/other`, `<vault>/other` and `<home>/keys/loop/keys/other` each exit 2 with nothing sent, and the walk ends. With that folder at mode 0300, so it can't be listed, `<home>/keys/other` is still refused, by the path as typed. Amendment 7.
+3. `readsStdin` takes `-`, and `/dev/stdin`, `/dev/fd/0` and `/proc/self/fd/0` after `path.resolve`, for the once, terminal and file-body checks and for the read. The terminal and file-body messages give the path as typed where they gave `-`, which reads the same for `-`. The file-body check now runs before `opts.stdin` is touched. FV24 holds the three rules and a plain read through the external CLI, and through the command inside the instance as a child with a redirected standard input, `take-file --note-file /dev/stdin` among them. K13 holds each rule and a plain read for each of the three paths, in both copies. Amendment 8.
+4. `keyFilesOf` in `identity.js` lists every key file the run is given: `--key-file`'s, `TAPESTRY_KEY_FILE`'s, `config.json`'s `keyFile`, each profile's `keyFile` and `<home>/key`. `guarded` is `{ home, keyFiles }`, and Amendment 1's `keyFile` on the identity is gone. FV25 runs five homes: the key from `--key-file`, from `config.json`'s `keyFile` and from a profile's `keyFile`, each outside the home, and two runs that sign with `--key-file` or `TAPESTRY_SECRET_KEY` while `TAPESTRY_KEY_FILE`, `config.json` and a profile name other files. Every one of those files is refused. Amendment 6.
+5. `send` answers 413 with a `Failed`, exit 3: the instance, or a proxy in front of it, refused the request's body, its size given in bytes, as too large. FV26 sends a 2 MB file to `echo-write` against the test instance's 1 MB limit. Amendment 9.
+6. FV27 hard-links, in the working folder, `<home>/sessions.json` and `<home>/keys/other`: each is refused and nothing is sent.
+7. FV28 calls the external CLI's `main` in this process with `io.stdin` a getter that counts its reads. A call with no file form, a file form naming a file, and the four usage errors found before the read leave it untouched; `--text-file -` reads it. K13 calls both copies of `resolveValues` with an `opts.stdin` getter that throws, for the same rows and one input naming `-` twice.
+8. K13 runs both copies on a file at the cap, a file one byte past it, a stream at the cap and a stream one byte past it.
+9. FV26 calls `send` against a server of its own: a GET answered 414 or 431 gets the read's words, and a POST answered 414 or 431 keeps the "isn't JSON" message.
+10. FV16 sends `--text-file-x marker.txt` through both commands: no file is read, and the external CLI's body holds `text-file-x` with the typed path. K13 holds the inputs' key order for `--text-file a.txt --count 3` and the reverse.
+11. K13 cuts both files from `/** The most one value may hold` to the end of `resolveValues` and compares the texts, naming the first line that differs.
+
+Each listed mutant ran once more, alone, against the suite that should kill it, and each file was put back with `git checkout`. A mutant of `resolveValues` went into both copies, so K13's text comparison couldn't kill it. D2 to D5 now live in `keyFilesOf`.
+
+| Id | Mutation | Result |
+|---|---|---|
+| F1 | the cap is one byte lower (both copies) | killed (K13) |
+| X11 | standard input has no cap (both copies) | killed (K13) |
+| F18 | the inode check covers the key files only, not the home's files | killed (FV27) |
+| F21 | `filesIn` doesn't go into folders | killed (FV27) |
+| F31 | `opts.stdin` is touched whenever a file form is given (both copies) | killed (K13) |
+| F36 | the text goes at the end of the inputs (both copies) | killed (K13) |
+| F37 | `-file` anywhere in a flag's name counts | killed (FV16) |
+| M1 | `main` reads `io.stdin` for every operation call | killed (FV28) |
+| I1 | 414 is not reported | killed (FV26) |
+| I3 | a write's 414 or 431 gets the read's message | killed (FV26) |
+| D2 | `--key-file`'s file is not listed | killed (FV25) |
+| D3 | `TAPESTRY_KEY_FILE`'s file is not listed | killed (FV15, FV25) |
+| D4 | `config.json`'s `keyFile` is not listed | killed (FV25) |
+| D5 | the profiles' `keyFile`s are not listed | killed (FV25) |
+| N1 | standard input that is a file is not checked | killed (FV22) |
+| N2 | the path as typed is not checked against the home | killed (FV23) |
+| N3 | `filesIn` walks a folder it has seen | killed (FV23, by its time limit) |
+| N4 | only `-` reads standard input (both copies) | killed (FV24) |
+| N5 | 413 is not reported | killed (FV26) |
+| N6 | the file-body check is dropped (both copies) | killed (FV24) |
+| F4 | a file is read a whole chunk past the cap before it is refused (both copies) | survived, as Left 1 says |
+| F7 | the folder check on the opened file is dropped (both copies) | survived, as Left 1 says |
+| F15 | the real-path check against the home is dropped, the typed path's kept | survived |
+| F16 | the real-path check against the key files is dropped | survived |
+
+F15 and F16 survive for Left 1's reason: the inode check behind them, and now the typed path's check, refuse every regular file they would. N1 to N6 are new, for the fixes themselves.
+
+After the fixes, each suite ran alone with 0 failed and 0 skipped:
+
+| Suite | Passed |
+|---|---|
+| `input-from-a-file-agent-through-cli` | 28 |
+| `external-cli` | 55 |
+| `graph/batch-agent-through-cli` | 3 |
+| `help-matches-answers` | 23 |
+| `write-path` | 13 |
+| `reads` | 21 |
+| `graph/batch` | 51 |
+| `run-from-checkout` | 67 |
+
+`scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` doesn't exist after any run.
