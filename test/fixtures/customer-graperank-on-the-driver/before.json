@@ -1,0 +1,407 @@
+{
+  "recorded": "against the code before story security-auth-exposure #25, by recordBefore() in test/customer-graperank-on-the-driver.test.js; sites copied from test/fixtures/one-helper-runs-cypher-shell/before.json",
+  "sites": {
+    "initializeScorecards own scores": [
+      "{\"query\":\"MATCH (u:NostrUserWotMetricsCard {customer_id: 7}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
+    ],
+    "initializeScorecards owner reachable": [
+      "{\"query\":\"MATCH p = shortestPath((c:NostrUser {pubkey: 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4'})-[:FOLLOWS*..3]->(o:NostrUser {pubkey: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'})) RETURN length(p) AS hops\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
+    ],
+    "initializeScorecards owner's scores": [
+      "{\"query\":\"MATCH (u:NostrUser) WHERE u.influence IS NOT NULL RETURN u.pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
+    ],
+    "updateNeo4jWithApoc file": [
+      "{\"query\":null,\"input\":\"\",\"file\":\"/var/lib/brainstorm/algos/personalizedGrapeRank/tmp/csi-customer/updateNeo4j.cypher\",\"format\":null,\"params\":[]}"
+    ]
+  },
+  "runs": {
+    "warm start, own scores": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: loaded 3 existing scores from Neo4j (source=self)",
+        "Successfully created scorecards_init.json: 2 warm-started, 1 cold-started, 4 total"
+      ],
+      "stderr": [],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "loaded",
+              "warm_start_source": "self",
+              "warm_start_error": null,
+              "owner_seed_hops": null,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 2,
+              "cold_started_count": 1,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0.5,\n    0.4,\n    0.3,\n    2\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0.25,\n    0,\n    0.125,\n    3\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0,\n    0,\n    0,\n    0\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 1
+    },
+    "warm start, owner within reach": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: owner is 2 hop(s) downstream; loaded 3 scores from NostrUser (source=owner)",
+        "Successfully created scorecards_init.json: 2 warm-started, 1 cold-started, 4 total"
+      ],
+      "stderr": [],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "loaded",
+              "warm_start_source": "owner",
+              "warm_start_error": null,
+              "owner_seed_hops": 2,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 2,
+              "cold_started_count": 1,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0.75,\n    0.5,\n    0.25,\n    4.5\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0.0625,\n    0.125,\n    0.5,\n    6\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 3
+    },
+    "warm start, the customer is the owner": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: customer is the owner; loaded 3 scores from NostrUser (source=owner)",
+        "Successfully created scorecards_init.json: 2 warm-started, 1 cold-started, 4 total"
+      ],
+      "stderr": [],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "loaded",
+              "warm_start_source": "owner",
+              "warm_start_error": null,
+              "owner_seed_hops": 0,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 2,
+              "cold_started_count": 1,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0.75,\n    0.5,\n    0.25,\n    4.5\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0.0625,\n    0.125,\n    0.5,\n    6\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 2
+    },
+    "warm start, owner out of reach": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: owner not within 3 hops of customer; cold start (source=cold)",
+        "Successfully created scorecards_init.json: 0 warm-started, 3 cold-started, 4 total"
+      ],
+      "stderr": [],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "no_prior_scores",
+              "warm_start_source": "cold",
+              "warm_start_error": null,
+              "owner_seed_hops": null,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 0,
+              "cold_started_count": 3,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0,\n    0,\n    0,\n    0\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 2
+    },
+    "warm start, no owner in the conf": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Successfully created scorecards_init.json: 0 warm-started, 3 cold-started, 4 total"
+      ],
+      "stderr": [
+        "Warm start: no BRAINSTORM_OWNER_PUBKEY available; cold start"
+      ],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "no_prior_scores",
+              "warm_start_source": "cold",
+              "warm_start_error": null,
+              "owner_seed_hops": null,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 0,
+              "cold_started_count": 3,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0,\n    0,\n    0,\n    0\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 1
+    },
+    "warm start, a conf value empty": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: owner not within 3 hops of customer; cold start (source=cold)",
+        "Successfully created scorecards_init.json: 0 warm-started, 3 cold-started, 4 total"
+      ],
+      "stderr": [
+        "Missing Neo4j connection details in brainstorm.conf",
+        "Missing Neo4j connection details in brainstorm.conf"
+      ],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "warmStart",
+              "warm_start_status": "no_prior_scores",
+              "warm_start_source": "cold",
+              "warm_start_error": null,
+              "owner_seed_hops": null,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 0,
+              "cold_started_count": 3,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0,\n    0,\n    0,\n    0\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 0
+    },
+    "cold start": {
+      "status": 0,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Successfully created scorecards_init.json with 4 entries (cold start)"
+      ],
+      "stderr": [],
+      "files": {
+        "log/taskQueue/events.jsonl": [
+          {
+            "eventType": "PROGRESS",
+            "taskName": "calculateCustomerGrapeRank",
+            "target": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+            "metadata": {
+              "customer_id": "7",
+              "customer_pubkey": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+              "customer_name": "cgd-customer",
+              "message": "Scorecards initialized",
+              "phase": "scorecards_initialization",
+              "step": "initialize_scorecards_summary",
+              "warm_start": "coldStart",
+              "warm_start_status": "disabled",
+              "warm_start_source": "disabled",
+              "warm_start_error": null,
+              "owner_seed_hops": null,
+              "owner_seed_max_hops": 3,
+              "warm_started_count": 0,
+              "cold_started_count": 3,
+              "total_scorecards": 4,
+              "algorithm": "personalized_graperank"
+            }
+          }
+        ],
+        "log/taskQueue/structured.log": [],
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards_init.json": "{\n  \"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\": [\n    1,\n    1,\n    1,\n    9999\n  ],\n  \"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\": [\n    0,\n    0,\n    0,\n    0\n  ],\n  \"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\": [\n    0,\n    0,\n    0,\n    0\n  ]\n}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv": "ratee_pubkey\n\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\"\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\ne6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6\n\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"\n\n\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\"\n"
+      },
+      "cypherShellCalls": 0
+    },
+    "ratees.csv missing": {
+      "status": 1,
+      "stdout": [
+        "Initializing scorecards for CUSTOMER_PUBKEY: d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4 CUSTOMER_ID: 7 CUSTOMER_NAME: cgd-customer",
+        "Warm start: loaded 3 existing scores from Neo4j (source=self)"
+      ],
+      "stderr": [
+        "Ratees file not found: /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/ratees.csv"
+      ],
+      "files": {},
+      "cypherShellCalls": 1
+    },
+    "update": {
+      "status": 0,
+      "stdout": [
+        "<time>: Starting Neo4j update with GrapeRank scores using APOC...",
+        "<time>: Using Neo4j URI: bolt://cgd-conf-host.invalid:7687",
+        "<time>: Using Neo4j username: cgd-user",
+        "<time>: Loading scorecards from /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json...",
+        "<time>: Loaded scorecards for 3 pubkeys",
+        "<time>: Creating APOC update file at /var/lib/neo4j/import/graperank_updates_cgd-customer.json...",
+        "<time>: Created APOC update file with 3 records",
+        "<time>: Starting Neo4j update using APOC periodic iterate for cgd-customer using apocFilePath: /var/lib/neo4j/import/graperank_updates_cgd-customer.json and file: graperank_updates_cgd-customer.json...",
+        "<time>: Cypher command: CALL apoc.periodic.iterate(\n  \"CALL apoc.load.json('file:///graperank_updates_cgd-customer.json') YIELD value AS update RETURN update\",\n  \"\n  MATCH (u:NostrUserWotMetricsCard {customer_id: 7})\n  WHERE u.observee_pubkey = update.pubkey\n  SET u.influence = update.influence,\n      u.average = update.average,\n      u.confidence = update.confidence,\n      u.input = update.input\n  \",\n  {batchSize: 250, parallel: false, retries: 3, errorHandler: 'IGNORE_AND_LOG'}\n) YIELD batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages\nRETURN batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages;",
+        "<time>: Executing APOC update for 3 records...",
+        "<time>: Using batch size: 1000, parallel: false, retries: 3",
+        "<time>: APOC update completed successfully",
+        "<time>: Result: batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages\n1, 3, 0, 3, 0, 0, 0, {}",
+        "<time>: Cleaned up APOC update file",
+        "<time>: Neo4j update completed successfully"
+      ],
+      "stderr": [],
+      "files": {
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json": "{\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\":[1,1,1,9999],\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\":[0.5,0.4,0.3,2],\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\":[0,0,0,0]}",
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/updateNeo4j.cypher": "CALL apoc.periodic.iterate(\n  \"CALL apoc.load.json('file:///graperank_updates_cgd-customer.json') YIELD value AS update RETURN update\",\n  \"\n  MATCH (u:NostrUserWotMetricsCard {customer_id: 7})\n  WHERE u.observee_pubkey = update.pubkey\n  SET u.influence = update.influence,\n      u.average = update.average,\n      u.confidence = update.confidence,\n      u.input = update.input\n  \",\n  {batchSize: 250, parallel: false, retries: 3, errorHandler: 'IGNORE_AND_LOG'}\n) YIELD batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages\nRETURN batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages;",
+        "var/log/brainstorm/customers/cgd-customer/updateNeo4jWithApoc.log": [
+          "<time>: Starting Neo4j update with GrapeRank scores using APOC...",
+          "<time>: Using Neo4j URI: bolt://cgd-conf-host.invalid:7687",
+          "<time>: Using Neo4j username: cgd-user",
+          "<time>: Loading scorecards from /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json...",
+          "<time>: Loaded scorecards for 3 pubkeys",
+          "<time>: Creating APOC update file at /var/lib/neo4j/import/graperank_updates_cgd-customer.json...",
+          "<time>: Created APOC update file with 3 records",
+          "<time>: Starting Neo4j update using APOC periodic iterate for cgd-customer using apocFilePath: /var/lib/neo4j/import/graperank_updates_cgd-customer.json and file: graperank_updates_cgd-customer.json...",
+          "<time>: Cypher command: CALL apoc.periodic.iterate(\n  \"CALL apoc.load.json('file:///graperank_updates_cgd-customer.json') YIELD value AS update RETURN update\",\n  \"\n  MATCH (u:NostrUserWotMetricsCard {customer_id: 7})\n  WHERE u.observee_pubkey = update.pubkey\n  SET u.influence = update.influence,\n      u.average = update.average,\n      u.confidence = update.confidence,\n      u.input = update.input\n  \",\n  {batchSize: 250, parallel: false, retries: 3, errorHandler: 'IGNORE_AND_LOG'}\n) YIELD batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages\nRETURN batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages;",
+          "<time>: Executing APOC update for 3 records...",
+          "<time>: Using batch size: 1000, parallel: false, retries: 3",
+          "<time>: APOC update completed successfully",
+          "<time>: Result: batches, total, timeTaken, committedOperations, failedOperations, failedBatches, retries, errorMessages\n1, 3, 0, 3, 0, 0, 0, {}",
+          "<time>: Cleaned up APOC update file",
+          "<time>: Neo4j update completed successfully"
+        ]
+      },
+      "cypherShellCalls": 1
+    },
+    "update, scorecards missing": {
+      "status": 1,
+      "stdout": [
+        "<time>: Starting Neo4j update with GrapeRank scores using APOC...",
+        "<time>: Using Neo4j URI: bolt://cgd-conf-host.invalid:7687",
+        "<time>: Using Neo4j username: cgd-user",
+        "<time>: Loading scorecards from /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json...",
+        "<time>: Error updating Neo4j: Scorecards file not found: /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json",
+        "<time>: Error: Scorecards file not found: /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json"
+      ],
+      "stderr": [],
+      "files": {
+        "var/log/brainstorm/customers/cgd-customer/updateNeo4jWithApoc.log": [
+          "<time>: Starting Neo4j update with GrapeRank scores using APOC...",
+          "<time>: Using Neo4j URI: bolt://cgd-conf-host.invalid:7687",
+          "<time>: Using Neo4j username: cgd-user",
+          "<time>: Loading scorecards from /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json...",
+          "<time>: Error updating Neo4j: Scorecards file not found: /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json",
+          "<time>: Error: Scorecards file not found: /var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json"
+        ]
+      },
+      "cypherShellCalls": 0
+    },
+    "update, a conf value empty": {
+      "status": 1,
+      "stdout": [
+        "<time>: Starting Neo4j update with GrapeRank scores using APOC..."
+      ],
+      "stderr": [
+        "Missing Neo4j connection details in brainstorm.conf. Please ensure NEO4J_URI, NEO4J_USER, and NEO4J_PASSWORD are defined."
+      ],
+      "files": {
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json": "{\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\":[1,1,1,9999],\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\":[0.5,0.4,0.3,2],\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\":[0,0,0,0]}",
+        "var/log/brainstorm/customers/cgd-customer/updateNeo4jWithApoc.log": [
+          "<time>: Starting Neo4j update with GrapeRank scores using APOC..."
+        ]
+      },
+      "cypherShellCalls": 0
+    },
+    "update, usage": {
+      "status": 1,
+      "stdout": [],
+      "stderr": [
+        "Usage: node updateNeo4jWithApoc.js <customer_name> <customer_pubkey>"
+      ],
+      "files": {
+        "var/lib/brainstorm/algos/personalizedGrapeRank/tmp/cgd-customer/scorecards.json": "{\"d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4\":[1,1,1,9999],\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\":[0.5,0.4,0.3,2],\"e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8e8\":[0,0,0,0]}"
+      },
+      "cypherShellCalls": 0
+    }
+  }
+}

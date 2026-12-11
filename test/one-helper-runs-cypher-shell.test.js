@@ -7,19 +7,21 @@
  *
  * Stack-free: no Neo4j, no strfry, no network. child_process is replaced by test/helpers/cypherShellStandIn.js, which
  * records every call and answers it from rules, building a failure the way Node builds it, so the suite sees what the
- * code would get from a real child process. Route
- * handlers are called in this process with mock req and res; the eight scripts run in a child with the stand-in as a
- * preload and their /var and /etc paths sent to a temp folder. stdout and stderr are captured at the stream, so every
- * console method and any direct write is caught.
+ * code would get from a real child process. stdout and stderr are captured at the stream, so every console method and
+ * any direct write is caught.
  *
- * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so the one in
- * the conf has none; the one the scripts read from their environment has a quote too). A second marker is the
- * stand-in's stderr text. No answer, log line or error may hold a trace of either.
+ * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so it has
+ * none). A second marker is the stand-in's stderr text. No answer, log line or error may hold a trace of either.
  *
- * AC-2's "same text" check compares each call site's query (or stdin, or file, with its --format and --param values)
- * with test/fixtures/one-helper-runs-cypher-shell/before.json, which collectBefore() below recorded against the code
- * before the change: each command line the old code built was run through the real /bin/sh with a cypher-shell on
- * PATH that wrote down what it received. AC-6 compares each handler's answer with the answers recorded there.
+ * No route handler runs cypher-shell now: event sync's two sites moved to the Bolt driver in story 22, the count routes'
+ * in story 23, and the instance status reads' eight in story 24, with their recorded answers
+ * (test/fixtures/instance-status-reads-on-the-driver/answers-before.json). So AC-4 and AC-6, which were about route
+ * answers, hold no test here any more. The customer GrapeRank scripts' four sites moved in story 25, with their texts
+ * (test/fixtures/customer-graperank-on-the-driver/before.json), and deleteAllRelationships.js's two in story 26, with
+ * theirs (test/fixtures/delete-all-relationships-on-the-driver/before.json). The last twelve sites, in five scripts that
+ * nothing ran, were deleted with their scripts in story 27. So no call site is left: the checks that compared each
+ * site's text, limits, environment and failure lines with test/fixtures/one-helper-runs-cypher-shell/before.json went
+ * with them, and one test checks that the fixture lists no site and that nothing requires the helper.
  */
 
 const fs = require('fs');
@@ -36,16 +38,9 @@ const FIXTURE = path.join(ROOT, 'test/fixtures/one-helper-runs-cypher-shell/befo
 
 const CORE = crypto.randomBytes(12).toString('hex');
 const PASSWORD = `Mk ${CORE} $HOME;|&`;
-const ENV_PASSWORD = `Mk ${CORE} $HOME'";|&`;
 const STDERR_MARK = `stand-in-stderr-${crypto.randomBytes(8).toString('hex')}`;
 const USER = 'csi-neo4j-user';
 const ADDRESS = 'neo4j://csi-host:7687';
-const NOW = 1765360800000;
-
-const PK_A = 'a1'.repeat(32);
-const PK_B = 'b2'.repeat(32);
-const OWNER_PK = 'c3'.repeat(32);
-const CUSTOMER_PK = 'd4'.repeat(32);
 
 const NL = '\n';
 const tests = [];
@@ -54,7 +49,6 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed
 const show = (x) => JSON.stringify(x);
 
 let TMP;
-let FAKEBIN;
 let standIn;
 
 /** The helper module, or throw the reason it can't be used yet. */
@@ -106,281 +100,10 @@ async function captured(fn) {
   }
 }
 
-/* ─────────────── rules ─────────────── */
-
-const SERVICE_RULES = [
-  { cypher: false, match: 'supervisorctl', stdout: `neo4j                            RUNNING   pid 7, uptime 1:00:00${NL}` },
-  { cypher: false, match: 'systemctl is-active', stdout: `active${NL}` },
-];
-const HANDLER_CYPHER = [
-  { cypher: true, match: 'SHOW CONSTRAINTS YIELD', stdout: `name${NL}"nostrEvent_id"${NL}"csi_constraint"${NL}` },
-  { cypher: true, match: 'SHOW INDEXES YIELD', stdout: `name${NL}"csi_index"${NL}` },
-  { cypher: true, match: 'SHOW CONSTRAINTS', stdout: `id, name, type, entityType, labelsOrTypes, properties${NL}1, "c", "UNIQUENESS", "NODE", ["NostrUser"], ["pubkey"]${NL}` },
-  { cypher: true, match: 'SHOW INDEXES', stdout: `id, name, state, type${NL}1, "i", "ONLINE", "RANGE INDEX"${NL}` },
-  { cypher: true, match: '', stdout: `count${NL}5${NL}` },
-];
-const handlerRules = (failure, only) => [
-  ...SERVICE_RULES,
-  ...(failure ? [{ cypher: true, match: only || '', fail: failure.fail, stderr: failure.stderr }] : []),
-  ...HANDLER_CYPHER,
-];
-
-/* ─────────────── route handlers ─────────────── */
-
-const mod = (rel) => require(path.join(ROOT, rel));
-
-function mkRes(done) {
-  return {
-    statusCode: 200, body: undefined,
-    status(c) { this.statusCode = c; return this; },
-    json(o) { this.body = o; done(this); return this; },
-  };
-}
-
-/** Call a handler; resolves { status, body } when it answers, or { timedOut } after a while. */
-function callHandler(handler, req) {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ timedOut: true }), 1500);
-    const res = mkRes((r) => { clearTimeout(timer); resolve({ status: r.statusCode, body: JSON.parse(JSON.stringify(r.body)) }); });
-    Promise.resolve(handler({ query: {}, body: {}, params: {}, headers: {}, session: {}, ...req }, res)).catch((e) => {
-      clearTimeout(timer); resolve({ threw: String(e && e.message) });
-    });
-  });
-}
-
-const HANDLERS = {
-  constraints: () => callHandler(mod('src/api/status/queries/neo4j-constraints.js').handleGetNeo4jConstraintsStatus, {}),
-  neo4jStatusQuery: () => callHandler(mod('src/api/status/queries/neo4j.js').handleNeo4jStatus, {}),
-  neo4jStatusApi: () => callHandler(mod('src/api/neo4j/neo4jStatus.js').getNeo4jStatus, {}),
-};
-
-// What the Neo4j status, which has no error field, answers when every cypher-shell call fails: its success answer with each
-// count left at its starting value and each status query marked 'error'. The count routes and the list, ranking and
-// network status moved to the Bolt driver (story 23), so the instance status, which runs three of them, left this suite;
-// the Neo4j status, its part that stays on cypher-shell, is the neo4jStatusApi case.
-const failedNeo4j = (x) => ({ ...x, constraints: { status: 'error' }, indexes: { status: 'error' }, users: { total: 0 }, relationships: { total: 0, recent: 0, follows: 0, reports: 0, mutes: 0 } });
-
-/** Each of the 3 handler cases, how it is driven, and its fixed answer for a failed cypher-shell call. */
-const ERR_KEYS = ['error', 'success'];
-const ROUTES = [
-  { route: 'status/queries/neo4j-constraints.js', run: 'constraints', status: 200, keys: ['constraintsTimestamp', 'error', 'setupTime', 'status', 'success'], error: 'Could not read constraints and indexes from Neo4j.' },
-  { route: 'status/queries/neo4j.js', run: 'neo4jStatusQuery', status: 200, keys: ['error', 'status', 'success'], error: 'Could not run a status query against Neo4j.' },
-  { route: 'neo4j/neo4jStatus.js', run: 'neo4jStatusApi', status: 200, sameShape: true, failed: failedNeo4j },
-];
-
-/** Keys of an object, recursively, as paths: the body's shape. */
-function shapeOf(x, at = '') {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) return [at];
-  return Object.keys(x).sort().flatMap((k) => shapeOf(x[k], `${at}.${k}`));
-}
-
-/* ─────────────── what reaches cypher-shell ─────────────── */
-
-const VALUE_FLAGS = new Set(['-a', '--address', '-u', '--username', '-p', '--password', '--format', '--param', '-P', '--file', '-f', '-d', '--database']);
-
-/** The query, stdin, file, --format and --param values in one cypher-shell argument list. */
-function textsFromArgv(argv, stdin) {
-  const t = { query: null, input: stdin || '', file: null, format: null, params: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (VALUE_FLAGS.has(a)) {
-      const v = argv[++i];
-      if (a === '--format') t.format = v;
-      else if (a === '--param' || a === '-P') t.params.push(v);
-      else if (a === '--file' || a === '-f') t.file = v;
-      continue;
-    }
-    t.query = t.query === null ? a : `${t.query} ${a}`;
-  }
-  return t;
-}
-
-let shellRuns = 0;
-/** A command line as the old code ran it: through the real /bin/sh, with the fake cypher-shell first on PATH. */
-function throughShell(command, input) {
-  const out = path.join(TMP, `argv-${++shellRuns}.json`);
-  const cmd = command.split(ENV_PASSWORD).join('pw').split(PASSWORD).join('pw');
-  const r = spawnSync('/bin/sh', ['-c', cmd], { env: { PATH: `${FAKEBIN}:${process.env.PATH}`, CSI_ARGV_OUT: out }, input: input || '', encoding: 'utf8', timeout: 15000 });
-  if (!fs.existsSync(out)) throw new Error(`the fake cypher-shell was not reached by: ${cmd.slice(0, 200)} (${r.stderr})`);
-  const { argv, stdin } = JSON.parse(fs.readFileSync(out, 'utf8'));
-  return textsFromArgv(argv, stdin);
-}
-
-/** What one recorded cypher-shell call delivered. */
-function textsOf(call) {
-  if (call.file) return textsFromArgv(call.args || [], call.input);
-  return throughShell(call.command, call.input);
-}
-
-/** The text a site's pick looks at. */
-const body = (t) => t.query || t.input || t.file || '';
-
-const all = () => true;
-const has = (re) => (t) => re.test(body(t));
-const SITES = [
-  // Route handlers: 8 sites in 3 files. Event sync's two moved to the Bolt driver (story 22), and the count routes' eight
-  // (story 23).
-  { id: 'neo4j-constraints runCypher', file: 'src/api/status/queries/neo4j-constraints.js', runs: ['constraints'], pick: all },
-  { id: 'neo4j status executeCypher', file: 'src/api/status/queries/neo4j.js', runs: ['neo4jStatusQuery'], pick: all },
-  { id: 'neo4jStatus constraints', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW CONSTRAINTS$/) },
-  { id: 'neo4jStatus indexes', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/^SHOW INDEXES$/) },
-  { id: 'neo4jStatus users', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/userCount/) },
-  { id: 'neo4jStatus relationships', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/relationshipCount/) },
-  { id: 'neo4jStatus relationship types', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/\[r:(FOLLOWS|REPORTS|MUTES)\]/) },
-  { id: 'neo4jStatus recent relationships', file: 'src/api/neo4j/neo4jStatus.js', runs: ['neo4jStatusApi'], pick: has(/recentCount/) },
-  // Scripts: 18 sites in 8 files.
-  { id: 'createReconciliationQueue count', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*query: countQuery)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
-  { id: 'createReconciliationQueue page', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*label: 'reconcile page of users')(?=[^}]*query[,\s}])(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
-  { id: 'createReconciliationQueue file', file: 'src/pipeline/reconcile/createReconciliationQueue.js', source: /runCypherShellSync\(\{(?=[^}]*file: queryFile)(?=[^}]*outFile: neo4jIdsFile)(?=[^}]*format: 'plain')(?=[^}]*connection: neo4j\(\))/ },
-  { id: 'processReconciliationQueue no-target update', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/SET u\.kind3EventId/), and: (t) => body(t).includes(PK_A), shellQuoting: true, failMatch: `${PK_A}[\\s\\S]*SET u\\.kind3EventId` },
-  { id: 'processReconciliationQueue current targets', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/RETURN target\.pubkey/), shellQuoting: true, failMatch: 'RETURN target\\.pubkey' },
-  { id: 'processReconciliationQueue add', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/UNWIND/), shellQuoting: true, failMatch: 'UNWIND' },
-  { id: 'processReconciliationQueue remove', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/DELETE r/), shellQuoting: true, failMatch: 'DELETE r\\s' },
-  { id: 'processReconciliationQueue event id update', file: 'src/pipeline/reconcile/processReconciliationQueue.js', runs: ['reconcile'], pick: has(/SET u\.kind3EventId/), and: (t) => body(t).includes(PK_B), shellQuoting: true, failMatch: `${PK_B}[\\s\\S]*SET u\\.kind3EventId` },
-  { id: 'logNeo4jMetrics executeCypher', file: 'src/neo4jDbHealth/logNeo4jMetrics.js', runs: ['metrics'], pick: all, failMatch: '' },
-  { id: 'neo4jMaintenance executeCypher', file: 'src/neo4jDbHealth/neo4jMaintenance.js', runs: ['maintenance'], pick: all, failMatch: '' },
-  { id: 'initializeScorecards own scores', file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/NostrUserWotMetricsCard/), failMatch: 'NostrUserWotMetricsCard' },
-  { id: 'initializeScorecards owner reachable', file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/shortestPath/), failMatch: 'shortestPath' },
-  { id: "initializeScorecards owner's scores", file: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', runs: ['scorecards'], pick: has(/RETURN u\.pubkey AS pubkey/), failMatch: 'RETURN u\\.pubkey AS pubkey' },
-  { id: 'updateNeo4jWithApoc file', file: 'src/algos/customers/personalizedGrapeRank/updateNeo4jWithApoc.js', runs: ['apoc'], pick: all, failMatch: '' },
-  { id: 'deleteAllRelationships count', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
-  { id: 'deleteAllRelationships batch', file: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', runs: ['deleteAll'], pick: has(/DELETE r RETURN/), failMatch: 'as deleted' },
-  { id: 'deleteFollows count', file: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', runs: ['deleteFollows'], pick: has(/count\(r\) as count/), failMatch: 'as count' },
-  { id: 'deleteFollows batch', file: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', runs: ['deleteFollows'], pick: has(/DELETE r RETURN/), failMatch: 'as deleted' },
-];
-const sitePicks = (site) => (t) => site.pick(t) && (!site.and || site.and(t));
-
-/* ─────────────── scripts, in a child ─────────────── */
-
-const SOURCE_CONF = (key, value) => ({ cypher: false, match: `echo \\$${key}\\b`, stdout: `${value}${NL}` });
-const CONF_RULES = [
-  SOURCE_CONF('NEO4J_URI', ADDRESS), SOURCE_CONF('NEO4J_USER', USER), SOURCE_CONF('NEO4J_PASSWORD', ENV_PASSWORD),
-  SOURCE_CONF('BRAINSTORM_OWNER_PUBKEY', OWNER_PK),
-];
-const SCRIPTS = {
-  reconcile: {
-    rel: 'src/pipeline/reconcile/processReconciliationQueue.js', args: [],
-    prepare(root) {
-      const q = path.join(root, 'var/lib/brainstorm/pipeline/reconcile/queue');
-      fs.mkdirSync(q, { recursive: true });
-      fs.mkdirSync(path.join(root, 'var/lib/brainstorm/pipeline/reconcile/temp'), { recursive: true });
-      fs.writeFileSync(path.join(q, `${PK_A}_3`), '');
-      fs.writeFileSync(path.join(q, `${PK_B}_3`), '');
-    },
-    rules: [
-      { cypher: false, match: `strfry scan.*${PK_A}`, stdout: `${JSON.stringify({ id: 'e1'.repeat(32), pubkey: PK_A, kind: 3, created_at: 1700000001, tags: [] })}${NL}` },
-      { cypher: false, match: `strfry scan.*${PK_B}`, stdout: `${JSON.stringify({ id: 'e2'.repeat(32), pubkey: PK_B, kind: 3, created_at: 1700000002, tags: [['p', 'f1'.repeat(32)], ['p', 'f2'.repeat(32)]] })}${NL}` },
-      { cypher: true, match: 'RETURN target\\.pubkey', stdout: `targetPubkey${NL}"${'f3'.repeat(32)}"${NL}"${'f1'.repeat(32)}"${NL}` },
-      { cypher: true, match: '', stdout: '' },
-    ],
-  },
-  metrics: { rel: 'src/neo4jDbHealth/logNeo4jMetrics.js', args: [], rules: [{ cypher: true, match: '', stdout: `heapUsed | heapMax${NL}1 | 2${NL}` }] },
-  maintenance: { rel: 'src/neo4jDbHealth/neo4jMaintenance.js', args: ['all'], rules: [{ cypher: true, match: '', stdout: `name | type${NL}"i" | "RANGE"${NL}` }] },
-  scorecards: {
-    rel: 'src/algos/customers/personalizedGrapeRank/initializeScorecards.js', args: [CUSTOMER_PK, '7', 'csi-customer', 'warmStart'],
-    prepare(root) {
-      const t = path.join(root, 'var/lib/brainstorm/algos/personalizedGrapeRank/tmp');
-      fs.mkdirSync(path.join(t, 'csi-customer'), { recursive: true });
-      fs.writeFileSync(path.join(t, 'ratees.csv'), `ratee_pubkey${NL}"${'e5'.repeat(32)}"${NL}`);
-    },
-    rules: [
-      ...CONF_RULES,
-      { cypher: true, match: 'NostrUserWotMetricsCard', stdout: `pubkey, influence, average, confidence, input${NL}` },
-      { cypher: true, match: 'shortestPath', stdout: `hops${NL}2${NL}` },
-      { cypher: true, match: 'RETURN u\\.pubkey AS pubkey', stdout: `pubkey, influence, average, confidence, input${NL}"${'e5'.repeat(32)}", 0.5, 0.4, 0.3, 2${NL}` },
-    ],
-  },
-  apoc: {
-    rel: 'src/algos/customers/personalizedGrapeRank/updateNeo4jWithApoc.js', args: [CUSTOMER_PK, '7', 'csi-customer'],
-    prepare(root) {
-      fs.mkdirSync(path.join(root, 'var/log/brainstorm/customers/csi-customer'), { recursive: true });
-      fs.mkdirSync(path.join(root, 'var/lib/neo4j/import'), { recursive: true });
-      const t = path.join(root, 'var/lib/brainstorm/algos/personalizedGrapeRank/tmp/csi-customer');
-      fs.mkdirSync(t, { recursive: true });
-      fs.writeFileSync(path.join(t, 'scorecards.json'), JSON.stringify({ [CUSTOMER_PK]: [1, 1, 1, 9999] }));
-    },
-    rules: [...CONF_RULES, { cypher: true, match: '', stdout: `batches | total${NL}1 | 1${NL}` }],
-  },
-  deleteAll: {
-    rel: 'src/manage/deleteRels/deleteAllRelationships/deleteAllRelationships.js', args: [],
-    // A batch deletes nothing, so the loop stops after one batch even when the count fails (it loops until then).
-    rules: [{ cypher: true, match: 'as count', stdout: `count${NL}5${NL}` }, { cypher: true, match: 'as deleted', stdout: `deleted${NL}0${NL}` }],
-  },
-  deleteFollows: {
-    rel: 'src/manage/deleteRels/deleteFollows/deleteFollows.js', args: [],
-    // A batch deletes nothing, so the loop stops after one batch even when the count fails (it loops until then).
-    rules: [{ cypher: true, match: 'as count', stdout: `count${NL}5${NL}` }, { cypher: true, match: 'as deleted', stdout: `deleted${NL}0${NL}` }],
-  },
-};
-
-let scriptRuns = 0;
-/** Run a script in a child with the stand-in; { calls, output, files } where files is every file it left, as text. */
-function runScript(name, extraRules = [], extraEnv = {}) {
-  const s = SCRIPTS[name];
-  const dir = path.join(TMP, `script-${++scriptRuns}`);
-  const root = path.join(dir, 'root');
-  fs.mkdirSync(root, { recursive: true });
-  if (s.prepare) s.prepare(root);
-  const scenario = path.join(dir, 'scenario.json');
-  const recordFile = path.join(dir, 'calls.json');
-  fs.writeFileSync(scenario, JSON.stringify({ rules: [...extraRules, ...s.rules], record: recordFile, fakeRoot: root, now: NOW }));
-  const env = { ...process.env, CSI_SCENARIO: scenario, NEO4J_URI: ADDRESS, NEO4J_USER: USER, NEO4J_PASSWORD: ENV_PASSWORD, BRAINSTORM_LOG_DIR: path.join(root, 'log'), BRAINSTORM_CONF_PATH: path.join(root, 'etc/brainstorm.conf'), ...extraEnv };
-  const r = spawnSync(process.execPath, ['-r', STANDIN_FILE, path.join(ROOT, s.rel), ...s.args], { cwd: root, env, encoding: 'utf8', timeout: 30000 });
-  const calls = fs.existsSync(recordFile) ? JSON.parse(fs.readFileSync(recordFile, 'utf8')) : [];
-  const files = [];
-  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else files.push({ path: path.relative(root, p), text: fs.readFileSync(p, 'utf8') }); } };
-  walk(root);
-  return { calls, output: `${r.stdout || ''}${r.stderr || ''}`, status: r.status, files };
-}
-
-/* ─────────────── collecting what each site delivers, and each handler's answer ─────────────── */
-
-/** Run one scenario in success mode; { texts: [...], calls: [...], response }, a text for each cypher-shell call. */
-async function runScenario(name, scriptEnv) {
-  if (SCRIPTS[name]) {
-    const calls = runScript(name, [], scriptEnv).calls.filter((c) => c.cypher);
-    return { texts: calls.map(textsOf), calls };
-  }
-  standIn.setRules(handlerRules(null));
-  standIn.takeCalls();
-  const { result } = await captured(() => HANDLERS[name]());
-  const calls = standIn.takeCalls().filter((c) => c.cypher);
-  return { texts: calls.map(textsOf), calls, response: result };
-}
-
-/** Each run site's recorded cypher-shell calls, for one run of every scenario. */
-async function callsBySite(scriptEnv) {
-  const byRun = {};
-  for (const site of SITES) for (const r of site.runs || []) if (!byRun[r]) byRun[r] = await runScenario(r, scriptEnv);
-  const out = {};
-  for (const site of SITES) {
-    if (!site.runs) continue;
-    out[site.id] = site.runs.flatMap((r) => byRun[r].calls.filter((c, i) => sitePicks(site)(byRun[r].texts[i])));
-  }
-  return out;
-}
-
-const canonText = (t) => JSON.stringify({ query: t.query, input: t.input, file: t.file, format: t.format, params: t.params });
-
-/** Every site's delivered texts and every handler's answer, from the code as it is. */
-async function collect() {
-  const byRun = {};
-  for (const site of SITES) for (const r of site.runs || []) if (!byRun[r]) byRun[r] = await runScenario(r);
-  const sites = {};
-  for (const site of SITES) {
-    if (!site.runs) continue;
-    sites[site.id] = site.runs.flatMap((r) => byRun[r].texts.filter(sitePicks(site))).map(canonText).sort();
-  }
-  const responses = {};
-  for (const name of Object.keys(HANDLERS)) responses[name] = byRun[name] ? byRun[name].response : (await runScenario(name)).response;
-  return { sites, responses };
-}
-
 /* ─────────────── setup ─────────────── */
 
 const SAVED_ENV = {};
 const ENV_KEYS = ['BRAINSTORM_CONF_PATH', 'BRAINSTORM_LOG_DIR', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_URI', 'NEO4J_USERNAME', 'NEO4J_ADDRESS'];
-const savedNow = Date.now;
 
 function setUp() {
   TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'one-helper-story-13-'));
@@ -389,18 +112,11 @@ function setUp() {
   fs.writeFileSync(conf, `export NEO4J_URI="bolt://localhost:7687"${NL}export NEO4J_USER="${USER}"${NL}export NEO4J_PASSWORD="${PASSWORD}"${NL}`);
   process.env.BRAINSTORM_CONF_PATH = conf;
   process.env.BRAINSTORM_LOG_DIR = path.join(TMP, 'no-logs-here');
-  FAKEBIN = path.join(TMP, 'bin');
-  fs.mkdirSync(FAKEBIN);
-  const recorder = path.join(TMP, 'fake-cypher-shell.js');
-  fs.writeFileSync(recorder, "const fs = require('fs'); let s = ''; try { s = fs.readFileSync(0, 'utf8'); } catch (e) {} fs.writeFileSync(process.env.CSI_ARGV_OUT, JSON.stringify({ argv: process.argv.slice(2), stdin: s }));\n");
-  fs.writeFileSync(path.join(FAKEBIN, 'cypher-shell'), `#!/bin/sh\nexec "${process.execPath}" "${recorder}" "$@"\n`, { mode: 0o755 });
-  Date.now = () => NOW;
-  standIn = require(STANDIN_FILE).install(handlerRules(null));
+  standIn = require(STANDIN_FILE).install([]);
 }
 
 function tearDown() {
   if (standIn) standIn.uninstall();
-  Date.now = savedNow;
   for (const k of ENV_KEYS) { if (SAVED_ENV[k] === undefined) delete process.env[k]; else process.env[k] = SAVED_ENV[k]; }
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* best effort */ }
 }
@@ -530,103 +246,6 @@ test('AC-3 a label that is not a fixed lower-case string is refused before anyth
     const { error } = await helperCall(fn, { label: `a${'b'.repeat(60)}`, query: 'RETURN 1' });
     assert(!error, `${form}: a 61-character label was refused (${error && error.message})`);
   }
-});
-
-/* ─────────────── AC-2: each site delivers the same text ─────────────── */
-
-let BEFORE = null;
-let NOW_COLLECTED = null;
-function before() {
-  if (!BEFORE) BEFORE = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
-  return BEFORE;
-}
-async function nowCollected() {
-  if (!NOW_COLLECTED) NOW_COLLECTED = await collect();
-  return NOW_COLLECTED;
-}
-
-/** The old code's quoting applied to a text: `cypher-shell "<query>" --format f --param n='v'`, through /bin/sh. */
-function oldQuoting(canon) {
-  const t = JSON.parse(canon);
-  let cmd = 'cypher-shell';
-  if (t.query !== null) cmd += ` "${t.query}"`;
-  if (t.format) cmd += ` --format ${t.format}`;
-  for (const p of t.params) { const i = p.indexOf('='); cmd += ` --param ${p.slice(0, i)}='${p.slice(i + 1)}'`; }
-  if (t.file) cmd += ` --file "${t.file}"`;
-  return canonText(throughShell(cmd, t.input));
-}
-
-for (const site of SITES) {
-  test(`AC-2 ${site.id} (${path.basename(site.file)}) reaches cypher-shell as the text it received before`, async () => {
-    if (site.source) {
-      // createReconciliationQueue.js does not parse (on staging as here), so it cannot run: its calls are checked in
-      // its source (story, "where the code differs").
-      const src = fs.readFileSync(path.join(ROOT, site.file), 'utf8');
-      assert(site.source.test(src), `${site.file}: no helper call matching ${site.source}`);
-      return;
-    }
-    const was = before().sites[site.id];
-    assert(Array.isArray(was) && was.length > 0, `the fixture has no texts for ${site.id}`);
-    const now = (await nowCollected()).sites[site.id];
-    assert(now && now.length === was.length, `${site.id}: ${now ? now.length : 0} calls now, ${was.length} before`);
-    if (site.shellQuoting) {
-      // Before, the shell removed this query's double quotes (or expanded its $parameter) on the way: the old quoting
-      // applied to today's text gives exactly what cypher-shell received before (story, "where the code differs").
-      const viaOld = now.map(oldQuoting).sort();
-      assert(show(viaOld) === show(was), `${site.id}: today's text, quoted as the old code quoted it, is not what cypher-shell received before\n        now: ${show(now)}\n        before: ${show(was)}`);
-      return;
-    }
-    assert(show(now) === show(was), `${site.id}: the text differs\n        now: ${show(now)}\n        before: ${show(was)}`);
-  });
-}
-
-/* ─────────────── each site's timeout, buffer limit and environment ─────────────── */
-
-const MB = 1024 * 1024;
-// The timeout and maxBuffer each site gave exec or execSync before the change (none where a site gave none). Read from
-// the code before the change; the helper passes them to execFile as given.
-const SITE_LIMITS = {
-  'initializeScorecards owner reachable': { timeout: 30000, maxBuffer: 1 * MB },
-  'initializeScorecards own scores': { timeout: 300000, maxBuffer: 500 * MB },
-  "initializeScorecards owner's scores": { timeout: 300000, maxBuffer: 500 * MB },
-  'updateNeo4jWithApoc file': { maxBuffer: 10 * MB },
-};
-
-test("each site keeps the timeout and buffer limit it had before the change", async () => {
-  const bySite = await callsBySite();
-  const problems = [];
-  for (const site of SITES) {
-    if (!site.runs) continue;
-    const want = SITE_LIMITS[site.id] || {};
-    const calls = bySite[site.id];
-    if (!calls.length) { problems.push(`${site.id}: no call recorded`); continue; }
-    for (const c of calls) {
-      const got = { timeout: c.options.timeout, maxBuffer: c.options.maxBuffer };
-      if (got.timeout !== want.timeout || got.maxBuffer !== want.maxBuffer) problems.push(`${site.id}: ${show(got)}, expected ${show(want)}`);
-    }
-  }
-  assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
-});
-
-test("AC-1 each site gives cypher-shell the user and password in its environment; a script gives its address and drops the inherited NEO4J_URI; a handler keeps the inherited one", async () => {
-  const handlerScripts = new Set(Object.keys(SCRIPTS));
-  // The scripts read their address from NEO4J_URI, as the conf exports it; a stale NEO4J_ADDRESS is inherited too.
-  const bySite = await withEnv({ NEO4J_URI: INHERITED_URI }, () => callsBySite({ NEO4J_ADDRESS: INHERITED_ADDRESS }));
-  const problems = [];
-  for (const site of SITES) {
-    if (!site.runs) continue;
-    const script = handlerScripts.has(site.runs[0]);
-    for (const c of bySite[site.id]) {
-      const env = c.options.env || {};
-      const want = script
-        ? { NEO4J_USERNAME: USER, NEO4J_PASSWORD: ENV_PASSWORD, NEO4J_ADDRESS: ADDRESS, NEO4J_URI: undefined }
-        : { NEO4J_USERNAME: USER, NEO4J_PASSWORD: PASSWORD, NEO4J_ADDRESS: undefined, NEO4J_URI: INHERITED_URI };
-      for (const [k, v] of Object.entries(want)) if (env[k] !== v) problems.push(`${site.id}: ${k} is ${env[k] === undefined ? 'unset' : (k === 'NEO4J_PASSWORD' ? 'not the password' : show(env[k]))}, expected ${v === undefined ? 'unset' : (k === 'NEO4J_PASSWORD' ? 'the password' : show(v))}`);
-      if (!env.PATH) problems.push(`${site.id}: the child's environment has no PATH`);
-    }
-    if (!bySite[site.id].length) problems.push(`${site.id}: no call recorded`);
-  }
-  assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
 });
 
 /* ─────────────── the helper against a real program ─────────────── */
@@ -789,87 +408,25 @@ test('the helper against a real program: statements reach stdin whole, and outFi
   assert(!c.error && c.result === '' && c.outFile === 'x\n1\n', `outFile: result ${show(c.result)}, file ${show(c.outFile)}, error ${show(c.error)}`);
 });
 
-/* ─────────────── AC-4 and AC-5: routes ─────────────── */
+/* ─────────────── AC-4: routes ─────────────── */
 
-for (const r of ROUTES) {
-  test(`AC-4 ${r.route}: a failure answers the fixed message and holds none of the connection settings`, async () => {
-    const baseline = before().responses[r.run];
-    const problems = [];
-    for (const f of FAILURES) {
-      standIn.setRules(handlerRules(f, r.only));
-      standIn.takeCalls();
-      const { result, output } = await captured(() => HANDLERS[r.run]());
-      const ran = standIn.takeCalls().filter((c) => c.cypher);
-      if (ran.length === 0) { problems.push(`${f.name}: cypher-shell was never called`); continue; }
-      if (!result || result.timedOut || result.threw) { problems.push(`${f.name}: no answer (${show(result)})`); continue; }
-      if (result.status !== r.status) problems.push(`${f.name}: status ${result.status}, expected ${r.status}`);
-      if (r.sameShape) {
-        if (show(shapeOf(result.body)) !== show(shapeOf(baseline.body))) problems.push(`${f.name}: body shape ${show(shapeOf(result.body))}, today ${show(shapeOf(baseline.body))}`);
-        else if (show(result.body) !== show(r.failed(baseline.body))) problems.push(`${f.name}: body ${show(result.body)}, expected ${show(r.failed(baseline.body))}`);
-      } else {
-        if (show(Object.keys(result.body || {}).sort()) !== show(r.keys)) problems.push(`${f.name}: body keys ${show(Object.keys(result.body || {}).sort())}, expected ${show(r.keys)}`);
-        const e = result.body && result.body.error;
-        const ok = r.error instanceof RegExp ? r.error.test(e) : e === r.error;
-        if (!ok) problems.push(`${f.name}: error ${show(e)}, expected ${show(String(r.error))}`);
-        if (result.body && result.body.success !== false) problems.push(`${f.name}: success is ${show(result.body.success)}`);
-      }
-      const inBody = traces(JSON.stringify(result.body));
-      if (inBody.length) problems.push(`${f.name}: the body holds ${inBody.join(', ')}`);
-      const inLog = traces(output);
-      if (inLog.length) problems.push(`${f.name}: the console holds ${inLog.join(', ')}`);
-    }
-    assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
-  });
-}
+// No route handler runs cypher-shell now (see the header): AC-4's failure answers are tested in the suites of stories
+// 22, 23 and 24.
 
 /* ─────────────── AC-5: scripts ─────────────── */
 
-const SCRIPT_FAILURES = FAILURES.filter((f) => ['program missing', 'non-zero exit with stderr', 'timeout'].includes(f.name));
-const SCRIPT_FILES = [...new Set(SITES.filter((s) => s.runs && SCRIPTS[s.runs[0]]).map((s) => s.file))];
-
-for (const file of SCRIPT_FILES) {
-  test(`AC-5 ${path.basename(file)}: a failed cypher-shell call logs the fixed message and none of the connection settings`, async () => {
-    const sites = SITES.filter((s) => s.file === file);
-    const problems = [];
-    for (const site of sites) {
-      for (const f of SCRIPT_FAILURES) {
-        const rules = [{ cypher: true, fail: f.fail, stderr: f.stderr, match: site.failMatch }];
-        const { calls, output, files } = runScript(site.runs[0], rules);
-        const hit = new RegExp(site.failMatch);
-        const failed = calls.filter((c) => c.cypher && hit.test(`${standIn.commandLine(c)}\n${c.input || ''}`));
-        if (failed.length === 0) { problems.push(`${site.id}, ${f.name}: the site's call never ran`); continue; }
-        const inLog = traces(output);
-        if (inLog.length) problems.push(`${site.id}, ${f.name}: stdout or stderr holds ${inLog.join(', ')}`);
-        for (const file2 of files) {
-          const inFile = traces(file2.text);
-          if (inFile.length) problems.push(`${site.id}, ${f.name}: ${file2.path} holds ${inFile.join(', ')}`);
-        }
-      }
-    }
-    assert(problems.length === 0, `\n        - ${problems.join('\n        - ')}`);
-  });
-}
-
-test('AC-5 createReconciliationQueue.js: it does not parse, so its three calls are checked in its source', () => {
-  const rel = 'src/pipeline/reconcile/createReconciliationQueue.js';
-  const r = spawnSync(process.execPath, ['--check', path.join(ROOT, rel)], { encoding: 'utf8' });
-  assert(r.status !== 0, `${rel} parses now: run its calls (story, "where the code differs")`);
-  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-  const calls = (src.match(/runCypherShellSync\(/g) || []).length;
-  assert(calls === 3, `${rel}: ${calls} helper calls, expected 3`);
-  assert(!/execSync\([^)]*cypher-shell/.test(src) && !/-p\s+"?\$\{config\.neo4jPassword/.test(src), `${rel}: a cypher-shell command line is still built`);
+// No script runs cypher-shell now (see the header): the last twelve sites went with their scripts in story 27.
+test('no script is left on the helper: the fixture lists no site, and nothing requires the helper', () => {
+  const sites = Object.keys(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).sites || {});
+  assert(sites.length === 0, `the fixture still lists ${sites.length} site(s): ${sites.join(', ')}`);
+  const requiring = sourceFiles().filter((f) => f.rel !== 'src/lib/cypher-shell.js' && HELPER_REQUIRE_ONE.test(f.src)).map((f) => f.rel);
+  assert(requiring.length === 0, `these files still require the helper:\n        - ${requiring.join('\n        - ')}`);
 });
 
 /* ─────────────── AC-6: successful answers are unchanged ─────────────── */
 
-for (const name of Object.keys(HANDLERS)) {
-  test(`AC-6 ${name} answers as before when cypher-shell succeeds`, async () => {
-    const was = before().responses[name];
-    const now = (await nowCollected()).responses[name];
-    assert(was, `the fixture has no answer for ${name}`);
-    assert(show(now) === show(was), `${name}: the answer differs\n        now: ${show(now)}\n        before: ${show(was)}`);
-  });
-}
+// No route handler runs cypher-shell now (see the header): each moved handler's answers are compared with the ones
+// recorded here in the suites of stories 22, 23 and 24.
 
 /* ─────────────── AC-7: the pattern can't come back ─────────────── */
 
@@ -967,6 +524,7 @@ function codeLines(src) {
 }
 // A require of the helper names its module, not the program, so it is taken out before a line is matched.
 const HELPER_REQUIRE = /require\(\s*(['"`])[./]*(?:[\w-]+\/)*lib\/cypher-shell(?:\.js)?\1\s*\)/g;
+const HELPER_REQUIRE_ONE = new RegExp(HELPER_REQUIRE.source);
 const named = (line) => /cypher-shell/.test(line.replace(HELPER_REQUIRE, ''));
 const STARTS = (line) => named(line);
 const SECRET_NAME = /password|secret|nsec/i;
@@ -1157,20 +715,9 @@ async function run() {
   return { pass, fail, failures };
 }
 
-/** Record the fixture from the code as it is: run once against the code before the change. */
-async function collectBefore() {
-  setUp();
-  try {
-    const { sites, responses } = await collect();
-    return { recorded: 'against the code before story security-auth-exposure #13, by collectBefore() in test/one-helper-runs-cypher-shell.test.js', sites, responses };
-  } finally {
-    tearDown();
-  }
-}
-
 if (require.main === module) {
   process.exitCode = 1; // cleared only by a summary with no failures
   run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
 }
 
-module.exports = { run, collectBefore };
+module.exports = { run };

@@ -22,22 +22,23 @@ permissions:
   contents: read
 
 jobs:
-  # The gate in two parts, each on a runner of its own; every suite runs in exactly one part (story test-gate-speed #1,
-  # ADR test-gate-speed/0001 Amendment 3). A part runs its suites side by side, as many at a time as its runner has
-  # CPUs. Both parts run to the end, so one part's failure never hides what the other finds.
+  # The gate in six parts, each on a runner of its own; every suite runs in exactly one part (story test-gate-speed #1,
+  # ADR test-gate-speed/0001 Amendments 3 and 5). The parts balance by each suite's measured time in
+  # test/gate-timings.json, and a suite missing there weighs the median. A part runs its suites side by side, as many
+  # at a time as its runner has CPUs. Every part runs to the end, so one part's failure never hides what another finds.
   stack-free-part:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4, 5, 6]
     env:
       # @scarf/scarf's postinstall phones home; suppress it. Install scripts
       # stay ENABLED overall — lmdb/msgpackr prebuild downloads need them.
       SCARF_ANALYTICS: "false"
       # Which part of the gate this runner runs. Unset, as on a contributor's machine, npm test runs the whole gate.
-      GATE_PART: ${{ matrix.part }}/2
+      GATE_PART: ${{ matrix.part }}/6
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

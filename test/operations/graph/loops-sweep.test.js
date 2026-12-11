@@ -15,7 +15,9 @@
  * of their own, each with the same kill: export nostr's scope and send order (SW21), the class-thread pull with its
  * relays and Neo4j stubbed (SW22), and the derive step with Neo4j stubbed onto the engine (SW23).
  *
- *   SW1–SW20  the calls of Decision 13's table, each answered as the plan says; SW26, graph create-set under a set on a
+ *   SW1–SW20  the calls of Decision 13's table, each answered as the plan says; SW10b, graph create-element of a value
+ *             firmware's form of an enumeration reads from a source on a loop (story graph-operations-first-slice #123);
+ *             SW26, graph create-set under a set on a
  *             loop, which SW24 found walks a class thread too; SW27, rules list-rules after the installed firmware's
  *             reader reads the graph-rule concept's rules through a loop (F3, which story graph-operations-first-slice
  *             #111 added beside F1)
@@ -65,6 +67,10 @@ function seed() {
   g.node('Sets schema', ['NostrEvent', 'ListItem', 'JSONSchema'], { uuid: `39999:${CT.TA}:set-schema`, name: 'JSON schema for the concept of sets', pubkey: CT.TA, kind: 39999, id: 'ab'.repeat(32) });
   g.tags('Sets schema', [['d', 'set-schema'], ['json', fs.readFileSync(path.join(CT.FIRMWARE, 'concepts/set/json-schema.json'), 'utf8')]]);
   g.rel('IS_THE_JSON_SCHEMA_FOR', 'Sets schema', 'fw:set');
+  // Firmware's form of an enumeration (story graph-operations-first-slice #123): from fish's superset, on the Waters
+  // loop, into cat's JSON schema at cat.friend. SW10b's create-element reads fish's class thread through the loop.
+  g.rel('ENUMERATES', 'Fish', 'Cats schema');
+  Object.assign(g.state.rels[g.state.rels.length - 1].props, { sourcePath: 'fish.slug', destinationPath: 'cat.friend' });
   // The graph-rule concept at firmware's address, its twelve rules in two sets on a loop: Graph rules ─▶ Rules ─▶
   // Rules A ─▶ Rules B ─▶ Rules A, rules 1 to 6 in Rules A and 7 to 12 in Rules B. The installed firmware's reader reads
   // them with F3 when it loads, before every operation (SW27). The loop is seeded, as an old route could make one: the
@@ -150,6 +156,7 @@ const CALLS = () => {
     post('sw16', 'delete-concept', { concept: k.bird }),
     link('sw17', 'Side', 'Tri B'),
     post('sw18', 'unlink-set', { set: k['Tri A'], parent: k['Tri C'] }),
+    post('sw10b', 'create-element', { concept: k.cat, name: 'Kat', fields: { friend: 'Coral' } }),
   ];
 };
 
@@ -289,6 +296,11 @@ test('SW9 [AC12]: graph list-concepts with placement: bird and fish read outside
   const of = (n) => d.concepts.find((c) => c.tapestryKey === keyOf(n));
   for (const n of ['bird', 'fish']) assert(of(n) && of(n).placement && of(n).placement.reading === 'outside', `${n} reads outside; got ${show(of(n) && of(n).placement)}`);
   assert(of('cat') && of('cat').placement && of('cat').placement.reading === 'under-none' && same(of('cat').placement.chain, []), `cat sits under no concept; got ${show(of('cat') && of('cat').placement)}`);
+});
+
+test('SW10b [story 123]: create-element of Kat, whose cat.friend firmware\'s form of the link enumerates from fish, a superset on a loop: made, Coral given by fish\'s class thread, in Reef below Fish', () => {
+  const made = ok('sw10b');
+  assert(made.outcome === 'created', `Kat is made, rule 10 reading fish's class thread through the loop; got ${show(made)}`);
 });
 
 test('SW10, SW11 [AC12]: create-element in Ring B and add-to-concept of Nemo with set Ring A', () => {
@@ -667,10 +679,11 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
  */
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
+  'src/operations/catalog/export/file.js': { ops: [], paths: 1, why: 'export file\'s tapestry check walks down the tapestry concept\'s class thread a bounded number of levels (CLASS_LEVELS) and stops at the first match (LIMIT 1), so a loop can\'t keep it walking; its own suites run it' },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept', 'graph list-sets', 'graph list-concept-relationships'], paths: 2 },
   'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
-  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 2 },
+  'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 3 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
   'src/operations/catalog/graph/_memberships.js': { ops: ['graph add-to-concept', 'graph remove-from-concept', 'graph move-element'], paths: 3 },
   'src/operations/catalog/graph/_removal.js': { ops: ['graph delete-set', 'graph delete-concept', 'graph remove-from-concept'], paths: 3 },

@@ -33,4 +33,4 @@ The second block lets a reader follow how the graph connects: addresses that car
 - **Strings come verbatim from the words file, by id.** The PRD binds on scope and the design guide on looks and behavior.
 - **Every author's nodes show, with no mark of the author (D2).** Whose point of view applies is PRD open question 6. The instance's assistant key is resolved at runtime and never hardcoded (house rule).
 - **Only an instance's owner and its admins open the Explorer (D1).** Sign-in is the product's existing one.
-- **The design calls the owner has not confirmed** are named in each story's notes; the owner's review of the canvas (PRD open question 56) can overturn any of them.
+- **The design calls** are named in each story's notes. The owner reviewed them with the canvas on 2026-12-11 and kept every one but call 20, whose line RL2 changed (PRD D57).

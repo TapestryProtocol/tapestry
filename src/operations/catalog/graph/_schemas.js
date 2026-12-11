@@ -35,10 +35,11 @@
  *                                 sections `record` names, those the node carries. Over a
  *                                 function sharing made, the one judge of that function's store; over any other read,
  *                                 a new one
- *   sharing(read)                 a new function that reads as `read` does, with a store of its own, { judge, fields }:
- *                                 judge reads and compiles each concept's schema once, and _enumerations.js's
- *                                 enumeratedFieldsOf keeps each concept's fields in fields. graph list-misfits' judge for
- *                                 one call makes one, so the two rules it runs share what they read (ADR
+ *   sharing(read)                 a new function that reads as `read` does, with a store of its own, { judge, fields,
+ *                                 schemaFields, sourceElements }: judge reads and compiles each concept's schema once,
+ *                                 and _enumerations.js keeps in the others each concept's fields of both forms of the
+ *                                 link and each firmware-form source's elements (story #123). graph list-misfits' judge
+ *                                 for one call makes one, so the two rules it runs share what they read (ADR
  *                                 graph-operations-first-slice/0091 Decision 1)
  *   sharedOf(r)                   the store of a function sharing made, else null
  *   recordCarried(props)          the record sections a node carries, from its properties (ADR 0037 Amendment 3, item 6)
@@ -330,14 +331,17 @@ function judge(read) {
 const SHARED = new WeakMap();
 
 /**
- * A new function that reads exactly as `read` does, with a store of its own: { judge, fields }, judge today's judge over
- * `read`, and fields a Map from a concept's key to the promise of its enumerated fields (_enumerations.js). graph
+ * A new function that reads exactly as `read` does, with a store of its own: { judge, fields, schemaFields,
+ * sourceElements }, judge today's judge over `read`, fields a Map from a concept's key to the promise of its enumerated
+ * fields, schemaFields the same for the fields firmware's form of the link makes enumerated, and sourceElements a Map
+ * from a firmware-form source and point of view to the promise of its elements (_enumerations.js; story
+ * graph-operations-first-slice #123, ADR graph-operations-first-slice/0122 Amendment 1, item 7). graph
  * list-misfits' callJudge makes one for a call and hands it to both rules as their read; a call of sharing never shares
  * what another made, even for a `read` sharing made itself (ADR graph-operations-first-slice/0091 Decisions 1 and 5).
  */
 function sharing(read) {
   const shared = (cypher, params) => read(cypher, params);
-  SHARED.set(shared, { judge: judgeOver(read), fields: new Map() });
+  SHARED.set(shared, { judge: judgeOver(read), fields: new Map(), schemaFields: new Map(), sourceElements: new Map() });
   return shared;
 }
 

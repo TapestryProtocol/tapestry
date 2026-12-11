@@ -16,7 +16,10 @@
  *                            claim's type is one structureTypes() holds
  *   structureTypes()         firmware's relationship types outside its nostr category, and IMPORT, SUPERCEDES and
  *                            PROVIDED_THE_TEMPLATE_FOR
- *   record(tx, e, ctx)       one verified event, in transaction tx (Decision 7) → { outcome, node, entry }
+ *   record(tx, e, ctx)       one verified event, in transaction tx (Decision 7) → { outcome, node, entry }; for a held
+ *                            caller, the owner's protected concepts are judged in the same transaction, and an event that
+ *                            would change one throws protected-concept, which rolls it back (story
+ *                            graph-operations-first-slice #124, ADR graph-operations-first-slice/0124 Decision 2)
  *   isUnreachable(err), words(err), UNIQUE
  *
  * Only a type from structureTypes() or the constants below, and a label from LABELS, reach a statement's text; every
@@ -27,6 +30,8 @@
 const { keyNode } = require('../../../lib/tapestry-key-cypher');
 const { classifyBValue } = require('../../../lib/bValueForms');
 const { recordChange } = require('../../changes');
+const { refusal } = require('../../refusal');
+const PC = require('../../protected');
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX128 = /^[0-9a-f]{128}$/;
@@ -40,6 +45,8 @@ const EDITORIAL = Object.freeze(['IMPORT', 'SUPERCEDES', 'PROVIDED_THE_TEMPLATE_
 const REFERENCES = 'REFERENCES';
 const INHERITS_FROM = 'INHERITS_FROM';
 const B_TAG = " {source: 'b-tag'}";
+/** The relationship types whose `to` an event may reach without changing it (ADR 0124 Decision 2, Q2). */
+const FREE_TO = Object.freeze([REFERENCES, INHERITS_FROM]);
 /** The labels a statement may write (Decisions 7.5 and 9). */
 const LABELS = Object.freeze(['NostrEvent', 'ListHeader', 'ListItem', 'Reaction', 'Superset', 'Set', 'Property', 'JSONSchema']);
 const ROLE_LABELS = Object.freeze({ superset: 'Superset', set: 'Set', property: 'Property', primaryProperty: 'Property', jsonSchema: 'JSONSchema' });
@@ -357,6 +364,15 @@ const MOVE = (type) => `MATCH (p) WHERE elementId(p) = $p
   RETURN count(*) AS moved`;
 // A plain DELETE: a placeholder holds only the references moved above, and anything else stops the commit.
 const DROP = 'MATCH (p) WHERE elementId(p) = $p DELETE p';
+/**
+ * For the guard only: the nodes whose references into a placeholder are moved onto the event's node, each the `from` of
+ * a relationship taken out and of one made (ADR 0124 Decision 2), read before MOVE.
+ */
+const MOVED_FROM = `MATCH (p) WHERE elementId(p) = $p
+  MATCH (x)-[:${REFERENCES}|${INHERITS_FROM}]->(p)
+  RETURN DISTINCT x.tapestryKey AS key`;
+/** For the guard only: the author's person node, the `from` of the AUTHORS the record made. */
+const PERSON = 'MATCH (u:NostrUser {pubkey: $pubkey}) RETURN u.tapestryKey AS key';
 
 /** 9. The supersets a concept's header IS_THE_CONCEPT_FOR, and the z wiring for one superset (Context 8). */
 const SUPERSETS = (init) => `UNWIND $headers AS h
@@ -464,14 +480,50 @@ async function supersetsOf(tx, headers) {
 }
 
 /**
+ * The owner's protected concepts, for a held caller's event (story graph-operations-first-slice #124, ADR
+ * graph-operations-first-slice/0124 Decision 2): the state and the cited ruling, read through the event's transaction
+ * before it writes, and the keys the event changes, collected as it writes. Null for the owner and a local caller.
+ *   touch(key)       a key the event changed: its own node, a placeholder it made or merged, the `from` of each
+ *                    relationship it made or took out, and that relationship's `to` too unless it is a REFERENCES or an
+ *                    INHERITS_FROM. Its tag nodes are left out: no protected concept holds a tag node.
+ *   reads            whether the extra reads that find a `from` no statement answers are worth making: only when the
+ *                    state before holds a protected or a ruling concept
+ *   verdict()        after the writes: the state again, and protected.js's hold over the keys touched. Throws
+ *                    protected-concept, its words saying "the same import", when the event is held; else answers the
+ *                    ruling's key when the ruling opened a protected node it changed, so its entry names it, or null
+ */
+async function guardOf(tx, ctx) {
+  if (!ctx.guarded) return null;
+  const read = (cypher, params) => tx.read(cypher, params);
+  const before = await PC.stateOf(read);
+  const cited = ctx.ruling === undefined ? null : ctx.ruling;
+  const ruling = cited !== null ? await PC.rulingOf(read, cited, before) : null;
+  const touched = new Set();
+  return {
+    reads: !before.empty,
+    touch: (k) => { if (isText(k)) touched.add(k); },
+    async verdict() {
+      const after = await PC.stateOf(read);
+      const v = await PC.hold({ read, operation: OPERATION, changed: [...touched], before, after, cited, ruling, again: 'import' });
+      if (v.held) throw refusal(PC.CODE, v.reason, { concepts: v.concepts });
+      return v.opened ? ruling.key : null;
+    },
+  };
+}
+
+/**
  * Record verified event `e` in transaction `tx` (Decision 7): its node, its tags, its author and its claims, and the change
- * entry when anything changed. ctx: { own: the instance's own keys, caller, slugs? }. → { outcome, node, entry }, outcome
- * one of recorded, updated, unchanged, older, own.
+ * entry when anything changed. ctx: { own: the instance's own keys, caller, slugs?, guarded?, ruling? }, guarded true for
+ * a caller the owner's protected concepts hold, with the ruling it cites. → { outcome, node, entry }, outcome one of
+ * recorded, updated, unchanged, older, own; or throws protected-concept, which rolls the transaction back.
  */
 async function record(tx, e, ctx) {
   const own = Array.isArray(ctx.own) ? ctx.own : [];
   const R = require('../../../lib/installedFirmware').rel();
   const key = keyOf(e);
+  // The guard's reads come first, before any statement of the record's own (ADR 0124 Decision 2).
+  const guard = await guardOf(tx, ctx);
+  const touch = guard ? guard.touch : () => {};
 
   // 1. Find its node: at its key, with its id, and, for an event with an address, at a uuid that is its id.
   const found = await nodesAt(tx, { uuids: key.address ? [key.uuid, e.id] : [e.id], ids: [e.id] });
@@ -501,6 +553,8 @@ async function record(tx, e, ctx) {
   // 4. Placeholders keyed by its id, merged into its node (memo #130). A node of today's that holds the event stays.
   const merged = primary ? all.filter((x) => x.eid !== primary.eid && isPlaceholder(x)) : [];
   for (const p of merged) {
+    if (guard && guard.reads) for (const r of await tx.read(MOVED_FROM, { p: p.eid })) touch(r.key);
+    touch(p.n.tapestryKey);
     for (const type of [REFERENCES, INHERITS_FROM]) await tx.run(MOVE(type), { p: p.eid, n: primary.eid });
     await tx.run(DROP, { p: p.eid });
     changed = true;
@@ -521,6 +575,7 @@ async function record(tx, e, ctx) {
     const { rows } = await tx.run(NODE_NEW(labels.filter((l) => l !== 'NostrEvent'), content), params);
     nodeKey = rows[0].key;
     nodeEid = rows[0].eid;
+    if (guard && guard.reads) for (const r of await tx.read(PERSON, { pubkey: e.pubkey })) touch(r.key);
   } else {
     const was = primary.n;
     const want = { uuid: key.uuid, id: e.id, pubkey: e.pubkey, created_at: e.created_at, kind: e.kind, aTag: key.address, name, tapestryValue: name };
@@ -531,7 +586,9 @@ async function record(tx, e, ctx) {
     nodeKey = rows[0].key;
     nodeEid = rows[0].eid;
     if (!rows[0].authored || counters.nodesCreated > 0) changed = true;
+    if (!rows[0].authored && guard && guard.reads) for (const r of await tx.read(PERSON, { pubkey: e.pubkey })) touch(r.key);
   }
+  touch(nodeKey);
 
   // 6. Its tags: written again on a newer version, or when they aren't in the recorder's shape.
   const rows = tagRows(e);
@@ -555,7 +612,7 @@ async function record(tx, e, ctx) {
     else if (c.kind === 'structure') ends.push(c.from, c.to);
   }
   const resolved = await resolveEnds(tx, ends);
-  for (const k of resolved.made) { nodes.add(k); changed = true; }
+  for (const k of resolved.made) { nodes.add(k); touch(k); changed = true; }
   const supersets = await supersetsOf(tx, claims.filter((c) => c.kind === 'z').map((c) => c.header.address));
   // Grouped by type, one statement a group. A tag's reference names only its target in the entry, not the tag.
   const groups = new Map();
@@ -586,6 +643,8 @@ async function record(tx, e, ctx) {
       if (r.had) continue;
       changed = true;
       for (const k of g.fromTag ? [r.to] : [r.from, r.to]) if (isText(k) && k !== nodeKey) nodes.add(k);
+      touch(r.from);
+      if (!FREE_TO.includes(g.type)) touch(r.to);
       if (g.type === R.INIT && !g.props) madeInit.add(`${r.from}>${r.to}`);
     }
   }
@@ -596,7 +655,7 @@ async function record(tx, e, ctx) {
     const [s] = resolved.get(c.to);
     if (!h || !s || !madeInit.has(`${h.n.tapestryKey}>${s.n.tapestryKey}`)) continue;
     const { rows: out } = await tx.run(WIRE(R.TERM), { s: s.eid, header: c.from.address, own });
-    for (const r of out) if (!r.had) { changed = true; if (isText(r.key)) nodes.add(r.key); }
+    for (const r of out) if (!r.had) { changed = true; if (isText(r.key)) nodes.add(r.key); touch(s.n.tapestryKey); touch(r.key); }
   }
 
   // 8. A newer version: the older's b, z, n and s claims it doesn't make are taken out, but a z membership whose
@@ -639,13 +698,20 @@ async function record(tx, e, ctx) {
       }
       for (const g of unlinks.values()) {
         const { rows: out } = await tx.run(UNLINK(g.type, g.props), { pairs: g.pairs });
-        for (const r of out) { changed = true; for (const k of [r.from, r.to]) if (isText(k) && k !== nodeKey) nodes.add(k); }
+        for (const r of out) {
+          changed = true;
+          for (const k of [r.from, r.to]) if (isText(k) && k !== nodeKey) nodes.add(k);
+          touch(r.from);
+          if (!FREE_TO.includes(g.type)) touch(r.to);
+        }
       }
     }
   }
 
   // 9. Its change entry, in the same transaction, whenever something changed (Decision 7.8).
   if (!changed) return { outcome: 'unchanged', node: nodeKey, entry: null };
+  // The guard's judgement, before the entry: a refusal rolls the event back; a ruling that let it through is named.
+  const passedBy = guard ? await guard.verdict() : null;
   const main = { change: mode === 'new' ? 'event-recorded' : mode === 'fill' ? 'placeholder-filled' : 'event-updated', node: nodeKey };
   if (mode === 'update' || mode === 'refresh') {
     main.was = { id: primary.n.id, created_at: primary.n.created_at };
@@ -654,7 +720,7 @@ async function record(tx, e, ctx) {
   if (nodes.size) main.nodes = [...nodes];
   const changes = [main];
   if (extra.length) changes.push({ change: 'placeholder-merged', node: nodeKey, nodes: extra });
-  const entry = await recordChange(tx, { at: new Date().toISOString(), caller: ctx.caller, operation: OPERATION, changes });
+  const entry = await recordChange(tx, { at: new Date().toISOString(), caller: ctx.caller, operation: OPERATION, changes, ruling: passedBy });
   return { outcome: mode === 'new' || mode === 'fill' ? 'recorded' : 'updated', node: nodeKey, entry };
 }
 

@@ -145,7 +145,6 @@ A run from a checkout doesn't run:
 - `lifecycle backup` and `restore`, and any migration that needs a backup first. They call `supervisorctl`, `runuser` and `neo4j-admin`, which only the container has.
 - The scripts the server starts by the container's install path: the algorithms, the pipeline, negentropy and the customer jobs.
 - `POST /api/firmware/install`, which with local trust off refuses with a 409 and installs nothing. Put firmware in with `lifecycle seed-firmware`.
-- `GET /api/status/neo4j-constraints`, which needs `cypher-shell` on the server's machine and answers "not set up". Check the constraints with `docker exec` into the Neo4j container, or trust `up`'s own check.
 
 ## Testing
 

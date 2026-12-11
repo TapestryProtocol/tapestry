@@ -69,8 +69,9 @@ function isPosition(p) {
  * One call's judge (ADR graph-operations-first-slice/0091 Decision 1) → { judgePairs(pairs) }, judgePairs below with
  * the judge's read. It makes one function with _schemas.js's sharing, kept to itself, and hands it to both rules as
  * their read: rule 7 then judges by the one schema judge of its store, reading and compiling each concept's schema the
- * first time a pair names the concept, and rule 10 reads each concept's enumerated fields once. Each batch reads its
- * nodes' JSON with the plain `read`, and rule 10 reads its values and the owner's point of view each batch, as before.
+ * first time a pair names the concept, and rule 10 reads each concept's enumerated fields of both forms once. Each
+ * batch reads its nodes' JSON with the plain `read`, and rule 10 reads graph enumerate's references and the owner's point
+ * of view each batch, and each firmware-form source once a call (story graph-operations-first-slice #123).
  * Nothing it holds outlives it: a call makes its own, never one at module level (Decision 5).
  */
 function callJudge(read) {

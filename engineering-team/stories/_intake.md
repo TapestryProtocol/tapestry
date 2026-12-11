@@ -3288,6 +3288,8 @@ They run on a test host against brains made for the test. The sweep's rules do n
 
 ## 2026-12-10 — Two tracked backups of `createReconciliationQueue.js` build a `cypher-shell -p` command (security, tidying)
 
+**RESOLVED** 2026-12-11: both deleted with the rest of `src/pipeline/reconcile/` by `security-auth-exposure` story 27 (`engineering-team/stories/security-auth-exposure/27-remove-the-scripts-nothing-runs.md`).
+
 **Raw request:** none as such. Found by the review of `security-auth-exposure` #17.
 
 **What was found:** `src/pipeline/reconcile/createReconciliationQueue.js.backup` and `.js.bak` build `cypher-shell … -p "${config.neo4jPassword}"`. Nothing names or runs them, and no scan reads them by extension. Story 15's "Out of scope" lists them with the other copies.

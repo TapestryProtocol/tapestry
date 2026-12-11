@@ -38,7 +38,7 @@ tapestry <group> <operation> --name-file <path>   # the value from a file; --nam
 The key can also come from `--key-file <path>` or `TAPESTRY_KEY_FILE`, from `TAPESTRY_SECRET_KEY`, or from a signer command of your own (`TAPESTRY_SIGNER` with `TAPESTRY_PUBKEY`), which gets the unsigned sign-in event on stdin and prints the signed one. The key signs only the instance's sign-in challenge, and the CLI never stores, prints or sends it. If a run picks a profile, with `--profile` or `TAPESTRY_PROFILE`, the profile is its only key source, and `tapestry key new` makes `keys/<name>` for it.
 
 - **Exit codes,** as with the internal command: 0 answered, 1 refused, 2 usage, 3 failed.
-- **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. The skill (`skill/SKILL.md`) says more.
+- **A concept the owner protects.** A write refused `protected-concept` would have changed a concept the owner protects. Stop, ask the owner for a ruling that names the concepts in the refusal's `concepts`, then run the same command again with `--ruling <key>`. `import nostr` and `export nostr` hold only the items that would change one: each answers outcome `protected`, with its `concepts`, and the rest of the call goes on. `lifecycle restore`, `migrate` and `seed-firmware` are the owner's alone. The skill (`skill/SKILL.md`) says more.
 - **Output:** stdout carries only the instance's JSON answer.
 
 ## A value from a file

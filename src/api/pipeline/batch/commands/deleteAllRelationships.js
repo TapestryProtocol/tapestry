@@ -35,6 +35,9 @@ function handleDeleteAllRelationships(req, res) {
     deleteProcess.on('close', (code) => {
         clearTimeout(timeoutId);
         console.log('Delete all relationships process completed with code', code);
+        // Past 2 minutes the timer has answered already. A second answer would throw ERR_HTTP_HEADERS_SENT here, in the
+        // child's listener, where nothing catches it, and end the server (security-auth-exposure #26).
+        if (res.headersSent) return;
         res.json({
             success: true,
             continueInBackground: true,

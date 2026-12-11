@@ -165,6 +165,10 @@ Story 102 lets `graph link-set` close a loop in a class thread, and its sweep re
 4. **Each walk takes each node once.** Each variable-length step of the guard's class-thread reads is followed by `WITH DISTINCT`, so Neo4j keeps each node it reaches once and the routes of one step don't multiply the next's (ADR 0102, Context 6).
 5. **The sweep holds it.** `src/operations/protected.js` is on the sweep's list with its four paths. A run of its own over the loops, with cat and bird protected, makes an admin's writes; each answers inside the time bound, and each is refused or passes as the guard says.
 
+## Amendment 4 (story 124, 2026-12-11)
+
+Decision 5 no longer stands. ADR graph-operations-first-slice/0124 records the owner's choice: `lifecycle restore`, `lifecycle migrate` and `lifecycle seed-firmware` are owner-only, and `import nostr` and `export nostr` run this guard, item by item. The first item of Out of scope below is taken up there.
+
 ## Out of scope
 
 - A guard on `import nostr`, `export nostr` and the `lifecycle` writes, and making any of them owner-only.

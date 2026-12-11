@@ -26,13 +26,10 @@ fi
 # Create the base directory structure
 BASE_DIR="/var/lib/brainstorm"
 STREAM_DIR="$BASE_DIR/pipeline/stream"
-RECONCILE_DIR="$BASE_DIR/pipeline/reconcile"
 
 # Create directories
 mkdir -p "$STREAM_DIR/queue"
 mkdir -p "$STREAM_DIR/queue_tmp"
-mkdir -p "$RECONCILE_DIR/queue"
-mkdir -p "$RECONCILE_DIR/queue_temp"
 
 # Set ownership
 chown -R "$USERNAME:$USERNAME" "$BASE_DIR"

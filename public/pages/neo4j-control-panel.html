@@ -140,18 +140,9 @@
                             muteCount.textContent = data.status.relationships.mute.toLocaleString();
                             reportCount.textContent = data.status.relationships.report.toLocaleString();
                             
-                            // Update constraints and indexes
-                            if (data.status.constraints && data.status.constraints.trim()) {
-                                displayCsvAsTable(data.status.constraints, constraintsOutput);
-                            } else {
-                                constraintsOutput.textContent = 'No constraints found';
-                            }
-                            
-                            if (data.status.indexes && data.status.indexes.trim()) {
-                                displayCsvAsTable(data.status.indexes, indexesOutput);
-                            } else {
-                                indexesOutput.textContent = 'No indexes found';
-                            }
+                            // Update constraints and indexes: lists of names
+                            displayNameList(data.status.constraints, constraintsOutput, 'No constraints found');
+                            displayNameList(data.status.indexes, indexesOutput, 'No indexes found');
                         } else {
                             neo4jServiceStatus.textContent = 'Neo4j Service: Not Running';
                             neo4jServiceStatus.style.backgroundColor = '#f2dede';
@@ -365,57 +356,23 @@
                     });
             }
             
-            // Function to parse CSV and display as table
-            function displayCsvAsTable(csvString, targetElement) {
-                // Clear previous content
+            // Show a list of names, each as a list item written as text; emptyText when there is none.
+            function displayNameList(names, targetElement, emptyText) {
                 targetElement.innerHTML = '';
-                
-                // Parse CSV
-                const lines = csvString.trim().split('\n');
-                if (lines.length < 2) {
-                    targetElement.textContent = 'No data available';
+                const list = Array.isArray(names) ? names.filter(name => typeof name === 'string') : [];
+                if (list.length === 0) {
+                    targetElement.textContent = emptyText;
                     return;
                 }
-                
-                // Create table
-                const table = document.createElement('table');
-                table.style.width = '100%';
-                table.style.borderCollapse = 'collapse';
-                table.style.fontSize = '0.9em';
-                
-                // Create header row
-                const headers = lines[0].split(',').map(header => header.trim());
-                const headerRow = document.createElement('tr');
-                headers.forEach(header => {
-                    const th = document.createElement('th');
-                    th.textContent = header;
-                    th.style.padding = '6px';
-                    th.style.backgroundColor = '#f2f2f2';
-                    th.style.borderBottom = '1px solid #ddd';
-                    th.style.textAlign = 'left';
-                    headerRow.appendChild(th);
+                const ul = document.createElement('ul');
+                ul.style.margin = '0';
+                ul.style.paddingLeft = '1.2em';
+                list.forEach(name => {
+                    const li = document.createElement('li');
+                    li.textContent = name;
+                    ul.appendChild(li);
                 });
-                table.appendChild(headerRow);
-                
-                // Create data rows
-                for (let i = 1; i < lines.length; i++) {
-                    if (!lines[i].trim()) continue;
-                    
-                    const dataRow = document.createElement('tr');
-                    const cells = lines[i].split(',').map(cell => cell.trim());
-                    
-                    cells.forEach(cell => {
-                        const td = document.createElement('td');
-                        td.textContent = cell;
-                        td.style.padding = '4px 6px';
-                        td.style.borderBottom = '1px solid #ddd';
-                        dataRow.appendChild(td);
-                    });
-                    
-                    table.appendChild(dataRow);
-                }
-                
-                targetElement.appendChild(table);
+                targetElement.appendChild(ul);
             }
             
             // Load Neo4j service status on page load

@@ -4,9 +4,14 @@
  * graph-operations-first-slice #32; ADR graph-operations-first-slice/0032).
  *
  * A write with run, not the write path (Decision 10): one call records many events, each in a transaction of its own,
- * with its change entry, so one that fails rolls back alone and no transaction holds locks across the call. No guard
- * runs (D4): every event whose id and signature verify is recorded, whoever signed it, and whether a claim counts is
- * decided at read time, per point of view. Nothing is signed or published, and nothing is sent to any relay.
+ * with its change entry, so one that fails rolls back alone and no transaction holds locks across the call. No rule's
+ * guard runs (D4): every event whose id and signature verify is recorded, whoever signed it, and whether a claim counts
+ * is decided at read time, per point of view. Nothing is signed or published, and nothing is sent to any relay.
+ *
+ * The owner's protected concepts hold an admin's import (story graph-operations-first-slice #124, ADR
+ * graph-operations-first-slice/0124 Decision 2): each event's record reads the protected state in its own transaction,
+ * and an event that would change a protected concept the cited `ruling` doesn't open, or the owner's protected or ruling
+ * concept, is rolled back and answers `protected`; the call goes on with the next event.
  *
  * Four ways in, one record of an event (_letters.js): ids and addresses (Decision 2), a graph's address, followed
  * through what its graphs list (Decision 6), or a filter, paged through the relay (Decision 5). The relay is the one
@@ -15,6 +20,7 @@
  */
 
 const { refusal } = require('../../refusal');
+const PC = require('../../protected');
 
 const MAX_REFS = 200;
 const ID_BATCH = 100;
@@ -43,7 +49,13 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const quote = (x) => JSON.stringify(x);
 const L = () => require('./_letters');
 
-const OUTCOMES = Object.freeze(['recorded', 'updated', 'unchanged', 'older', 'own', 'not-found', 'invalid', 'unread', 'failed']);
+/**
+ * The words before the judge's for a letter whose node a graph import's first reading left in the graph and whose second
+ * reading was held: recorded (or updated) earlier in this call, or already in the graph before it (unchanged).
+ */
+const AGAIN_HELD = 'This letter was recorded earlier in this call, as a node of another graph, and its node and that record stay. Only the relationships reading it again would add, through the slugs of the graphs followed since, were held: ';
+const AGAIN_HELD_KEPT = 'This letter\'s node was in the graph before this call, and it stays as it was. Only the relationships reading it again would add, through the slugs of the graphs followed since, were held: ';
+const OUTCOMES = Object.freeze(['recorded', 'updated', 'unchanged', 'older', 'own', 'not-found', 'invalid', 'unread', 'failed', 'protected']);
 const COUNT_OF = Object.freeze({ 'not-found': 'notFound' });
 
 const EVENT = {
@@ -53,9 +65,10 @@ const EVENT = {
     ref: { type: 'string', nullable: true, description: 'What was asked for, as given: an id, note, nevent, address or naddr, or what a graph listed; null for an event a filter read' },
     id: { type: 'string', nullable: true, description: "The event's id; for a ref that wasn't read or found, the id it names, if it names one" },
     address: { type: 'string', nullable: true, description: "The event's address, kind:pubkey:d-tag, for a replaceable or addressable event; null for any other" },
-    outcome: { type: 'string', enum: [...OUTCOMES], description: "recorded (a new node, or a placeholder filled), updated (a newer version, or a node today's importers made brought into the recorder's shape), unchanged, older (a version older than the one recorded), own (the instance's own node is at its address or holds its id, and nothing changed), not-found, invalid, unread (a request to the relay didn't finish) or failed (the graph refused its write twice)" },
+    outcome: { type: 'string', enum: [...OUTCOMES], description: "recorded (a new node, or a placeholder filled), updated (a newer version, or a node today's importers made brought into the recorder's shape), unchanged, older (a version older than the one recorded), own (the instance's own node is at its address or holds its id, and nothing changed), not-found, invalid, unread (a request to the relay didn't finish), failed (the graph refused its write twice) or protected (an admin's event that would change a concept the owner protects, which the ruling cited doesn't open, or the owner's protected or ruling concept: rolled back, and not tried again; node null, unless a graph import's first reading of the letter left its node in the graph, recorded earlier in the call or there before it, when node is that node and only the relationships reading it again would add were held)" },
     node: { type: 'string', nullable: true, description: "The tapestryKey of its node, or of the node that holds a newer version or is the instance's own; null for one not recorded" },
-    reason: { type: 'string', nullable: true, description: 'Why, for invalid and failed' },
+    reason: { type: 'string', nullable: true, description: 'Why, for invalid, failed and protected: for protected, what to do, in words' },
+    concepts: { type: 'array', items: { type: 'string' }, description: 'For protected only: the concepts the event would have changed, by their headers\' tapestryKeys' },
   },
 };
 
@@ -70,6 +83,7 @@ module.exports = {
     "Each event's claims become relationships, whatever order the events arrive in: its author's person node AUTHORS it; a tag node for each tag (`<event id>_<index>`) it HAS_TAG; each `e` and `a` tag REFERENCES what it names, and each `b` tag gives INHERITS_FROM or REFERENCES {source: 'b-tag'}; a `z` tag gives HAS_ELEMENT from the concept's superset; an `n` or `s` tag gives HAS_ELEMENT or IS_A_SUPERSET_OF from a set or parent in the claimant's own graph; and a relationship letter, or a graph's `graph.relationships`, gives the relationship it names between two of its author's nodes, of a type firmware declares outside its nostr category or IMPORT, SUPERCEDES or PROVIDED_THE_TEMPLATE_FOR. A claim whose other end isn't in the graph yet gets a placeholder (a NostrEvent with no created_at), which the event fills when it arrives; a z claim waits for its concept instead.",
     "Claims are recorded, never judged: no rule is checked as it writes, and each point of view decides at read time whether a claim counts. The instance's own nodes stay as the owner made them: a letter at one of their addresses, whoever signed it, answers `own` and changes nothing, and another author's claim reaches them only as a membership (z) or a reference (e, a, b).",
     `Give one source: \`ids\` and \`addresses\` (together, ${MAX_REFS} at most), \`graph\` (a graph element's address: the element, the letters its \`graph.nodes\` list and the graphs its \`graph.imports\` list, ${MAX_DEPTH} levels below it at most and ${MAX_GRAPHS} graphs a call, the rest under \`next.graphs\`), or \`filter\` (a NIP-01 filter, read newest first by until in pages of ${PAGE}, each page's oldest second swept, up to ${MAX_READ} events or the filter's limit; a call stopped by that or by time answers \`next.until\` to go on from). Each event is its own transaction, with its own change entry, so the same call again changes nothing and answers unchanged. Nothing is signed or published, and nothing is sent to any relay.`,
+    "An admin's import is held where it would change a concept the owner protects. An event whose record would change a protected node (its own node in a protected concept, a membership or a property link into one, a structure claim from one, or a newer version taking one of those out), citing no `ruling` of the owner's that names the concept, answers `protected`, with `concepts` (the concepts it would have changed, by their headers' tapestryKeys) and `reason`: its transaction is rolled back, it isn't tried again, and the call goes on with the next event. In a graph import, a letter recorded earlier in the call as another graph's node keeps that record and names its node: only what reading it again would add is held. A reference into a protected node (an e, a or b tag) is free. With `ruling`, the tapestryKey of a ruling of the owner's that names those concepts, the event is recorded and its change entry names the ruling. No ruling opens the owner's own protected and ruling concepts. The owner's and a local caller's imports are never held.",
   ].join('\n\n'),
   inputs: {
     ids: {
@@ -92,6 +106,9 @@ module.exports = {
       schema: { type: 'string', maxLength: MAX_RELAY },
       description: "The relay to read, one ws:// or wss:// URL; its host must resolve to public addresses only. Left out, this instance's own relay",
     },
+    // The ruling an admin's import cites for a protected concept, as a write through the write path takes it (ADR
+    // graph-operations-first-slice/0124 Decision 2): one ruling stands for every event of the call.
+    ruling: PC.RULING_INPUT,
   },
   result: {
     description: 'Where it read, how many events had each outcome, each event with its outcome and its node (`events`), the graphs a graph import followed (`graphs`), the seconds a filter found too crowded to read whole (`crowded`), where to go on, and how many change entries the call wrote',
@@ -161,6 +178,8 @@ module.exports = {
     const call = {
       conn, relay, read: false, changes: 0, best: new Map(), deadline: Date.now() + module.exports.BUDGET_MS, cut: false,
       own: require('../../reads').ownKeys(), caller: ctx.caller,
+      // The owner's protected concepts hold every caller but the owner and a local one (ADR 0124 Decision 2).
+      guarded: PC.isGuarded(ctx.caller), ruling: inputs.ruling,
     };
     try {
       let out;
@@ -275,16 +294,24 @@ async function ask(call, filter) {
   return answer;
 }
 
-/** Record one verified event: its own transaction, once more after a uniqueness failure (Decision 7.9). */
+/**
+ * Record one verified event: its own transaction, once more after a uniqueness failure (Decision 7.9). An event the
+ * owner's protected concepts hold was rolled back, and answers protected, with the concepts and the words, never tried
+ * again (ADR graph-operations-first-slice/0124 Decision 2).
+ */
 async function recordOne(call, event, slugs) {
   const graph = require('../../graph');
-  const ctx = { own: call.own, caller: call.caller, slugs };
+  const ctx = { own: call.own, caller: call.caller, slugs, guarded: call.guarded, ruling: call.ruling };
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await graph.writeTransaction((tx) => L().record(tx, event, ctx));
     } catch (err) {
       // The graph database gone: the call stops and fails, and what it recorded stays.
       if (L().isUnreachable(err)) throw err;
+      if (err && err.isRefusal === true && err.code === PC.CODE) {
+        const concepts = err.extra && Array.isArray(err.extra.concepts) ? err.extra.concepts : [];
+        return { outcome: 'protected', node: null, entry: null, reason: err.message, concepts };
+      }
       if (attempt === 1 && err && err.code === L().UNIQUE) continue;
       return { outcome: 'failed', node: null, entry: null, reason: L().words(err) };
     }
@@ -307,7 +334,11 @@ async function recordEvent(call, event, { slugs = null, again = false } = {}) {
 }
 
 const entry = (ref, id, address, outcome, node = null, reason = null) => ({ ref, id, address, outcome, node, reason });
-const entryOf = (ref, event, result) => entry(ref, event.id, L().keyOf(event).address, result.outcome, result.node || null, result.reason || null);
+/** An event's answer; a protected one adds the concepts it would have changed. */
+const entryOf = (ref, event, result) => ({
+  ...entry(ref, event.id, L().keyOf(event).address, result.outcome, result.node || null, result.reason || null),
+  ...(result.outcome === 'protected' ? { concepts: result.concepts || [] } : {}),
+});
 
 /** The address of anything shaped enough to have one, else null. */
 function addressOfAny(e) {
@@ -447,6 +478,13 @@ async function importGraph(call, start) {
       // since, as if read now.
       const again = await recordEvent(call, before.event, { slugs, again: true });
       if (again.outcome === 'failed') Object.assign(before.entry, { outcome: 'failed', reason: again.reason || null });
+      // Held the second time: the first record stays, with its node and entry, and only the relationships this reading
+      // would add, through the slugs of the graphs followed since, were rolled back (ADR 0124 Decision 2).
+      // A first reading that left no node (held, or failed) recorded nothing, so the second's words are the judge's own.
+      else if (again.outcome === 'protected') {
+        const kept = before.entry.node ? (before.entry.outcome === 'unchanged' ? AGAIN_HELD_KEPT : AGAIN_HELD) : '';
+        Object.assign(before.entry, { outcome: 'protected', reason: `${kept}${again.reason || ''}`, concepts: again.concepts || [] });
+      }
       else if (before.entry.outcome === 'unchanged' && again.outcome === 'updated') before.entry.outcome = 'updated';
     } else {
       await read([r]);

@@ -1,14 +1,49 @@
 /**
  * Brainstorm Neo4j status API endpoint
  * Provides information about Neo4j service status, constraints, indexes, and node counts
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010).
  */
 
 const { exec } = require('child_process');
-const { runCypherShell } = require('../../lib/cypher-shell');
 const { logFailure } = require('../../lib/answer-failure');
+const { EXPECTED_INDEXES } = require('../status/queries/expectedNeo4jSchema');
 
-// Each query's error is logged as the helper's fixed message (story security-auth-exposure #13).
-const connectionFor = (user, password) => ({ user, password });
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../lib/neo4j-driver');
+
+// Each read's text, a constant (ADR 0010 Decision 4). SHOW only reads, so it runs in a read session like the counts.
+const CONSTRAINTS = 'SHOW CONSTRAINTS YIELD name, type, labelsOrTypes, properties RETURN name, type, labelsOrTypes, properties';
+const INDEXES = 'SHOW INDEXES YIELD name, state RETURN name, state';
+const USERS = 'MATCH (n:NostrUser) RETURN count(n) AS userCount';
+const RELATIONSHIPS = 'MATCH ()-[r]->() RETURN count(r) AS relationshipCount';
+// A relationship type can't be a parameter, so each has its text, and its fixed log label (ADR 0008 Decision 3).
+const RELATIONSHIP_TYPES = {
+    FOLLOWS: 'MATCH ()-[r:FOLLOWS]->() RETURN count(r) AS count',
+    REPORTS: 'MATCH ()-[r:REPORTS]->() RETURN count(r) AS count',
+    MUTES: 'MATCH ()-[r:MUTES]->() RETURN count(r) AS count',
+};
+const COUNT_LABELS = {
+    FOLLOWS: 'counting follows relationships',
+    REPORTS: 'counting reports relationships',
+    MUTES: 'counting mutes relationships',
+};
+const RECENT = 'MATCH ()-[r]->() WHERE r.timestamp >= $since RETURN count(r) AS recentCount';
+const READ_TIMEOUT = { timeout: 15000 };
+
+/** The count in the first row under alias, when it is a whole number of 0 or more; otherwise null. */
+function countOf(rows, alias) {
+    const n = rows.length > 0 ? rows[0][alias] : undefined;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+/** Whether a SHOW CONSTRAINTS row is a uniqueness constraint on NostrUser's pubkey (Neo4j 5 types it UNIQUENESS or
+ *  NODE_PROPERTY_UNIQUENESS). */
+function isPubkeyUniqueness(row) {
+    return typeof row.type === 'string' && row.type.includes('UNIQUENESS')
+        && Array.isArray(row.labelsOrTypes) && row.labelsOrTypes.includes('NostrUser')
+        && Array.isArray(row.properties) && row.properties.includes('pubkey');
+}
 
 // Helper function to get Neo4j connection details
 function getNeo4jConnection() {
@@ -79,140 +114,62 @@ function getNeo4jStatus(req, res) {
         return;
     }
     
-    // 2. Check Neo4j constraints
-    promises.push(
-        new Promise((resolve) => {
-            const query = `SHOW CONSTRAINTS`;
-            runCypherShell({ label: 'instance constraints', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                // Check if the expected constraint exists
-                if (stdout.includes('UNIQUENESS') && stdout.includes('NostrUser') && stdout.includes('pubkey')) {
-                    result.constraints.status = 'ok';
-                } else {
-                    result.constraints.status = 'missing';
-                }
-                resolve();
-            }, () => {
-                result.constraints.status = 'error';
-                resolve();
-            });
-        })
-    );
-    
-    // 3. Check Neo4j indexes
-    promises.push(
-        new Promise((resolve) => {
-            const query = `SHOW INDEXES`;
-            runCypherShell({ label: 'instance indexes', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                // Check if the expected indexes exist
-                if (stdout.includes('INDEX')) {
-                    result.indexes.status = 'ok';
-                } else {
-                    result.indexes.status = 'missing';
-                }
-                resolve();
-            }, () => {
-                result.indexes.status = 'error';
-                resolve();
-            });
-        })
-    );
-    
-    // 4. Count NostrUser nodes
-    promises.push(
-        new Promise((resolve) => {
-            const query = `MATCH (n:NostrUser) RETURN count(n) as userCount`;
-            runCypherShell({ label: 'instance user count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                try {
-                    // Parse user count from output
-                    const match = stdout.match(/(\d+)/);
-                    if (match && match[1]) {
-                        result.users.total = parseInt(match[1], 10);
-                    }
-                } catch (e) {
-                    logFailure('parsing nostruser count', e);
-                }
-                resolve();
-            }, (error) => {
-                logFailure('counting nostruser nodes', error);
-                resolve();
-            });
-        })
-    );
-    
-    // 5. Count relationships
-    promises.push(
-        new Promise((resolve) => {
-            const query = `MATCH ()-[r]->() RETURN count(r) as relationshipCount`;
-            runCypherShell({ label: 'instance relationship count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                try {
-                    // Parse relationship count from output
-                    const match = stdout.match(/(\d+)/);
-                    if (match && match[1]) {
-                        result.relationships.total = parseInt(match[1], 10);
-                    }
-                } catch (e) {
-                    logFailure('parsing relationship count', e);
-                }
-                resolve();
-            }, (error) => {
-                logFailure('counting relationships', error);
-                resolve();
-            });
-        })
-    );
-    
-    // 6. Count relationship types
-    // Each relationship type's two log labels, fixed strings (ADR security-auth-exposure/0008 Decision 3).
-    const COUNT_LABELS = {
-        FOLLOWS: { count: 'counting follows relationships', parse: 'parsing follows count' },
-        REPORTS: { count: 'counting reports relationships', parse: 'parsing reports count' },
-        MUTES: { count: 'counting mutes relationships', parse: 'parsing mutes count' },
-    };
-    ['FOLLOWS', 'REPORTS', 'MUTES'].forEach(relType => {
+    // Each read: on gets its rows and onFailure its error, so no failure reaches Promise.all. params is an object, or a
+    // function that builds one when the read starts.
+    const read = (query, params, on, onFailure) => {
         promises.push(
-            new Promise((resolve) => {
-                const query = `MATCH ()-[r:${relType}]->() RETURN count(r) as count`;
-                runCypherShell({ label: 'instance relationship type count', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                    try {
-                        // Parse count from output
-                        const match = stdout.match(/(\d+)/);
-                        if (match && match[1]) {
-                            result.relationships[relType.toLowerCase()] = parseInt(match[1], 10);
-                        }
-                    } catch (e) {
-                        logFailure(COUNT_LABELS[relType].parse, e);
-                    }
-                    resolve();
-                }, (error) => {
-                    logFailure(COUNT_LABELS[relType].count, error);
-                    resolve();
-                });
-            })
+            Promise.resolve()
+                .then(() => driver().runCypher(query, typeof params === 'function' ? params() : params, READ_TIMEOUT))
+                .then(on, onFailure)
         );
+    };
+    /** A count read: the count, when it is a whole number of 0 or more, set by set; a failure leaves it at 0 and goes to
+     *  onFailure, which logs it under its fixed label. */
+    const count = (query, params, alias, set, onFailure) => read(query, params, (rows) => {
+        const n = countOf(rows, alias);
+        if (n !== null) set(n);
+    }, onFailure);
+
+    // 2. Check Neo4j constraints: one uniqueness constraint on NostrUser's pubkey
+    read(CONSTRAINTS, {}, (rows) => {
+        result.constraints.status = rows.some(isPubkeyUniqueness) ? 'ok' : 'missing';
+    }, (error) => {
+        logFailure('instance constraints', error);
+        result.constraints.status = 'error';
     });
-    
-    // 7. Count recent relationships (past hour)
-    promises.push(
-        new Promise((resolve) => {
-            const oneHourAgo = Math.floor(Date.now() / 1000) - 3600;
-            const query = `MATCH ()-[r]->() WHERE r.timestamp >= ${oneHourAgo} RETURN count(r) as recentCount`;
-            runCypherShell({ label: 'instance recent relationships', query, connection: connectionFor(neo4jUser, neo4jPassword) }).then((stdout) => {
-                try {
-                    // Parse count from output
-                    const match = stdout.match(/(\d+)/);
-                    if (match && match[1]) {
-                        result.relationships.recent = parseInt(match[1], 10);
-                    }
-                } catch (e) {
-                    logFailure('parsing recent relationship count', e);
-                }
-                resolve();
-            }, (error) => {
-                logFailure('counting recent relationships', error);
-                resolve();
-            });
-        })
-    );
+
+    // 3. Check Neo4j indexes: every expected index online
+    read(INDEXES, {}, (rows) => {
+        const online = new Set(rows.filter((r) => r.state === 'ONLINE').map((r) => r.name));
+        result.indexes.status = EXPECTED_INDEXES.every((name) => online.has(name)) ? 'ok' : 'missing';
+    }, (error) => {
+        logFailure('instance indexes', error);
+        result.indexes.status = 'error';
+    });
+
+    // 4. Count NostrUser nodes
+    count(USERS, {}, 'userCount', (n) => { result.users.total = n; }, (error) => {
+        logFailure('counting nostruser nodes', error);
+    });
+
+    // 5. Count relationships
+    count(RELATIONSHIPS, {}, 'relationshipCount', (n) => { result.relationships.total = n; }, (error) => {
+        logFailure('counting relationships', error);
+    });
+
+    // 6. Count relationship types
+    for (const relType of ['FOLLOWS', 'REPORTS', 'MUTES']) {
+        count(RELATIONSHIP_TYPES[relType], {}, 'count', (n) => { result.relationships[relType.toLowerCase()] = n; }, (error) => {
+            logFailure(COUNT_LABELS[relType], error);
+        });
+    }
+
+    // 7. Count recent relationships (past hour): the hour's start a Neo4j integer, as r.timestamp is one (ADR 0010
+    // Decision 5)
+    const since = Math.floor(Date.now() / 1000) - 3600;
+    count(RECENT, () => ({ since: driver().wholeNumber(since) }), 'recentCount', (n) => { result.relationships.recent = n; }, (error) => {
+        logFailure('counting recent relationships', error);
+    });
     
     // Execute all promises and return result
     Promise.all(promises)

@@ -332,6 +332,18 @@ const suites = [
   // security-auth-exposure #23: the count routes run on the Bolt driver (ADR 0010 and its amendment). Stack-free: the
   // driver helper and child_process are stand-ins; the engine form runs the old and new queries over one graph.
   { file: 'count-routes-on-the-driver.test.js' },
+  // security-auth-exposure #24: the instance status reads run on the Bolt driver (ADR 0010 and its amendment). Stack-free:
+  // the driver helper, child_process and the control panels' DOM are stand-ins; the engine form runs the counts.
+  { file: 'instance-status-reads-on-the-driver.test.js' },
+  // security-auth-exposure #25: the customer GrapeRank scripts run on the Bolt driver (ADR 0010 and its amendment).
+  // Stack-free: each script runs in a child with child_process and the driver helper as preloaded stand-ins.
+  { file: 'customer-graperank-on-the-driver.test.js' },
+  // security-auth-exposure #26: deleting all relationships runs on the Bolt driver (ADR 0010 and its amendments).
+  // Stack-free: the script runs in a child with child_process and the driver helper as preloaded stand-ins.
+  { file: 'delete-all-relationships-on-the-driver.test.js' },
+  // security-auth-exposure #27: the scripts nothing runs are gone, and no caller or living doc names them. Stack-free:
+  // it reads the tree with git ls-files.
+  { file: 'scripts-nothing-runs-are-gone.test.js' },
   // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
   // labelled. Docker-free: a stand-in docker first on PATH.
   { file: 'measure-container-stop.test.js' },
@@ -470,6 +482,7 @@ const suites = [
   // suites of their own (ADR test-gate-speed/0001). Stack-free in every run: it drives the engine in a child over
   // fixture suites in a temp dir (test/helpers/gateFixtures.js).
   { file: 'gate-side-by-side.test.js' },
+  { file: 'gate-parts-by-time.test.js' },
   // owner-assistant #1 (Loom G5.9.a, ADR owner-assistant/0002): the owner's work stays the SBA's, and customer code
   // never writes or removes the owner's key slot. Stack-free. The backup half is operations/lifecycle/owner-assistant-backup.test.js.
   { file: 'owner-assistant-authoring.test.js' },

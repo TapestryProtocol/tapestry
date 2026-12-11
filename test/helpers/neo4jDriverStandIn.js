@@ -33,6 +33,21 @@
  *
  * With an engine, a read runs on the graph; writeCypher and writeStatements run on a copy and save it only when every
  * statement succeeds and no relationship is left without its node (cypherEngine.danglingRels), as Neo4j's commit does.
+ *
+ * streamCypher records the txConfig it is given, its fourth argument (story security-auth-exposure #25).
+ *
+ * As a preload, for a script run in a child process (story #25, ADR 0010's amendment for it):
+ *   node -r test/helpers/neo4jDriverStandIn.js <script>, with SDRIVER_SCENARIO naming a JSON file
+ *   { rules, record, marker }. The rules are those install takes, `match` a pattern's source and `fail` a kind's name; a
+ *   value { "$int": "<digits>" } in a row is read as a Neo4j integer. The calls are written to `record` when the process
+ *   exits, a Neo4j integer parameter written as { "$int": "<digits>" }. The first call opens a timer that holds the
+ *   event loop until closeDriver, as the driver's open connections hold it, so a script that never closes the driver
+ *   never ends here either. closeDriver's record holds `exitCode`, process.exitCode when it was called (null when
+ *   unset), so a case can tell whether the script set its exit code before closing. With `closeFails: true` in the
+ *   scenario, closeDriver lets the loop go and then rejects with an Error whose message holds the marker and the host,
+ *   as a failed close of the real driver could (the review of story #25, should-fix 3).
+ *   With a `graph` in the scenario (story #26), a statement no rule answers runs on the Cypher engine over it, as with
+ *   install's engine, and the graph the run leaves is written to `graphRecord` when the process exits.
  */
 
 const path = require('path');
@@ -143,8 +158,8 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
 
   const mod = {
     runCypher: (cypher, params = {}, txConfig) => read('runCypher', cypher, params, txConfig),
-    async streamCypher(cypher, params = {}, onRecord) {
-      const rows = await read('streamCypher', cypher, params, undefined);
+    async streamCypher(cypher, params = {}, onRecord, txConfig) {
+      const rows = await read('streamCypher', cypher, params, txConfig);
       for (const r of rows) onRecord(r);
     },
     async explainCypher(cypher, params = {}) {
@@ -189,4 +204,55 @@ function install({ rules = [], engine = null, marker = `sd${crypto.randomBytes(6
   };
 }
 
-module.exports = { install, failure, KINDS, HELPER, HOST };
+/** A JSON value with each { $int: '<digits>' } read as a Neo4j integer. */
+function reviveInts(v) {
+  if (Array.isArray(v)) return v.map(reviveInts);
+  if (v && typeof v === 'object') {
+    const keys = Object.keys(v);
+    if (keys.length === 1 && keys[0] === '$int' && typeof v.$int === 'string') return neo4j.int(v.$int);
+    return Object.fromEntries(keys.map((k) => [k, reviveInts(v[k])]));
+  }
+  return v;
+}
+
+/** A value as JSON can hold it, with a Neo4j integer as { $int: '<digits>' }. */
+function writableInts(v) {
+  if (neo4j.isInt(v)) return { $int: v.toString() };
+  if (Array.isArray(v)) return v.map(writableInts);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).map((k) => [k, writableInts(v[k])]));
+  return v;
+}
+
+module.exports = { install, failure, KINDS, HELPER, HOST, reviveInts, writableInts };
+
+// As a preload: install from the scenario file the parent names, and hold the event loop while the driver is open.
+if (process.env.SDRIVER_SCENARIO && require.main !== module) {
+  const fs = require('fs');
+  const scenario = JSON.parse(fs.readFileSync(process.env.SDRIVER_SCENARIO, 'utf8'));
+  const rules = (scenario.rules || []).map((r) => ({ ...r, rows: r.rows === undefined ? undefined : reviveInts(r.rows) }));
+  const api = install({ rules, marker: scenario.marker || undefined });
+  const all = [];
+  let held = null;
+  for (const fn of ['runCypher', 'streamCypher', 'explainCypher', 'writeCypher', 'writeStatements']) {
+    const real = api.module[fn];
+    api.module[fn] = (...args) => {
+      if (!held) held = setInterval(() => {}, 1 << 30);
+      return real(...args);
+    };
+  }
+  const realClose = api.module.closeDriver;
+  const marker = scenario.marker || 'no-marker';
+  api.module.closeDriver = async () => {
+    await realClose();
+    all.push(...api.takeCalls());
+    all[all.length - 1].exitCode = process.exitCode === undefined ? null : process.exitCode;
+    if (held) { clearInterval(held); held = null; }
+    if (scenario.closeFails) throw new Error(`close failed at bolt://${HOST} (${marker})`);
+  };
+  process.on('exit', () => {
+    all.push(...api.takeCalls());
+    if (scenario.record) fs.writeFileSync(scenario.record, JSON.stringify(writableInts(all)));
+  });
+  if (scenario.graph) api.setEngine({ state: scenario.graph });
+  if (scenario.graph && scenario.graphRecord) process.on('exit', () => fs.writeFileSync(scenario.graphRecord, JSON.stringify(scenario.graph)));
+}
