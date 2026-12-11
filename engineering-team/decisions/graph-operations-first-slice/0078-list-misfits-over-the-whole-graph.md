@@ -279,7 +279,7 @@ Where the reads go, in shape B at `limit` 200: 10,863 reads of one concept's hea
 3. **Rules 7 and 10's Check fields.** Whether `docs/GRAPH_RULES.md` should say that this read, with no concept, judges the whole graph. For the rulebook's owner.
 4. **Marking a firmware concept.** Whether each entry of a node's `concepts` should say that the concept is firmware's. `conceptsOf` doesn't return a header's address today.
 5. **A bound on pairs.** Whether a call should also stop after a number of pairs, for a graph where nodes have many concepts each. The time bound holds it today.
-6. **Firmware's nodes for its sets' links.** Firmware 1.0.0 installs 22 nodes for the links between its sets (from `concepts/*/sets/*.json`, each with `installed` and `cameFrom`) that `K.firmwareNodeAddresses()` doesn't hold. Decision 3's mark doesn't count them as firmware's own, so they come in the top-level list as `no-json`. Whether the firmware's address list should hold them is for the firmware's owner.
+6. **Firmware's nodes for its sets' links.** Firmware 1.0.0 installs 22 nodes for the links between its sets (from `concepts/*/sets/*.json`, each with `installed` and `cameFrom`) that `K.firmwareNodeAddresses()` doesn't hold. Decision 3's mark doesn't count them as firmware's own, so they come in the top-level list as `no-json`. Whether the firmware's address list should hold them is for the firmware's owner. Answered by ADR graph-operations-first-slice/0095 (Amendment 1).
 7. **The core nodes graph `graph create-concept` makes.** Each concept `graph create-concept` makes has a core nodes graph that fails firmware's `core nodes graph` schema, which requires `coreNodesGraph.slug`. This read names one such misfit for every concept made that way. Whether `graph create-concept` or the schema changes is for their owners.
 
 ## Implementation notes
@@ -312,3 +312,15 @@ Where the reads go, in shape B at `limit` 200: 10,863 reads of one concept's hea
 - **Other suites that read the declaration** (`list-misfits-agent-through-cli.test.js`, `describe-concept.test.js:598`, `catalog-counts.test.js`): run them; none pins the summary or that `concept` is required.
 - **Tests are in the test plan.** A new suite, `test/operations/graph/list-misfits-whole-graph.test.js`, and a seed helper, `test/helpers/wholeMisfitsGraph.js`.
 - **Not touched:** `src/operations/rules/`, `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md`, `src/operations/catalog/lifecycle/_seed.js`, `clients/cli`.
+
+## Amendment 1 (2026-12-10, after ADR 0095 was accepted): firmware's nodes for its sets' links
+
+ADR graph-operations-first-slice/0095 (story 95) answers open question 6, and its fix doesn't add the 22 nodes to the firmware's address list. It marks them by their install record.
+
+**Decision 3's mark.** A walked node is firmware's own when `K.isFirmwareOwn(row)` holds: `K.isFirmware(address) || K.isFirmwareNode(address)`, as before, or `K.isFirmwareSetLink(row)`. That last test takes a relationship letter (not a `Set`, with `nodeFrom`, `nodeTo` and `relationshipType` tags) whose author is the assistant, whose `installed` record names a digest and parts within the size `graph describe-node` reads, and whose `cameFrom` names a set file of the active firmware (ADR 0095 Decisions 1 and 2). `graph describe-node` marks a node the same way (ADR 0095 Decision 4), so the two still agree. The walk's read, WG1, returns the columns the test needs (ADR 0095 Decision 5).
+
+**What changes in the answer.** On a fresh install of v1.0.0 the 22 nodes move from the top-level list to `firmware.elements`: firmware's list holds 95 entries (51 misfits and 44 with no JSON) where it held 73 (22), and `firmware.notJudged.noJson` is 44. A pass at `limit` 50 still takes two calls and at `limit` 200 one (ADR 0095, Measured). Decision 3 says these nodes come in the top-level list; that no longer holds, and story 95 reworded LW26, which held it.
+
+**What it doesn't change.** An instance installed before `seed-firmware` wrote install records has no record on these nodes, so they stay in the top-level list until it runs again. With no assistant key, or a firmware folder that can't be read, no node is marked by its record either, as Decision 3's last paragraph says of the address mark.
+
+**The other open questions.** Question 2 is answered by ADR graph-operations-first-slice/0091 (one judge for each call), question 3 by story graph-operations-first-slice #97 (rules 7 and 10's Check fields), and question 7 by ADR graph-operations-first-slice/0089 (`coreNodesGraph.slug`). Questions 1, 4 and 5 stay open.

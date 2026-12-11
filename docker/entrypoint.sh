@@ -322,12 +322,14 @@ nginx 2>/dev/null || echo "WARNING: nginx failed to start"
 # The initial password is set above, but if this is a volume-persisted DB
 # the initial password command is a no-op. We need to change it after neo4j starts.
 # We do this in the background so it doesn't block supervisord startup.
+# Both node programs read the password from their environment (NEO4J_PASSWORD is exported above), never from their
+# own text, so it is not on node's command line, and any character the conf accepts works.
 (
   # Wait for neo4j to be ready
   for i in $(seq 1 30); do
     if cd /usr/local/lib/node_modules/brainstorm && node -e "
       const neo4j = require('neo4j-driver');
-      const d = neo4j.driver('bolt://localhost:7687', neo4j.auth.basic('neo4j', '${NEO4J_PASSWORD}'));
+      const d = neo4j.driver('bolt://localhost:7687', neo4j.auth.basic('neo4j', process.env.NEO4J_PASSWORD));
       d.getServerInfo().then(() => { d.close(); process.exit(0); }).catch(() => { d.close(); process.exit(1); });
     " 2>/dev/null; then
       echo "Neo4j ready with configured password"
@@ -338,7 +340,7 @@ nginx 2>/dev/null || echo "WARNING: nginx failed to start"
       const neo4j = require('neo4j-driver');
       const d = neo4j.driver('bolt://localhost:7687', neo4j.auth.basic('neo4j', 'neo4j'));
       const s = d.session({database:'system'});
-      s.run(\"ALTER CURRENT USER SET PASSWORD FROM 'neo4j' TO '${NEO4J_PASSWORD}'\")
+      s.run('ALTER CURRENT USER SET PASSWORD FROM \$old TO \$new', { old: 'neo4j', new: process.env.NEO4J_PASSWORD })
         .then(() => { console.log('Neo4j password changed!'); s.close(); d.close(); process.exit(0); })
         .catch(() => { s.close(); d.close(); process.exit(1); });
     " 2>/dev/null; then
