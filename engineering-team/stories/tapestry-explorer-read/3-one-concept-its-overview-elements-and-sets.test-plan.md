@@ -380,7 +380,7 @@ Review round 3 found nothing to change in the code. Its Non-blocking 5 asks for 
 |---|---|
 | Non-blocking 5: CG8 and CG9's message after the press | Each message now says what the harness checks: the card's region right after its title takes the caption a render after it stood empty. The failed card's region check pins the fix. |
 | Non-blocking 5: CG10 never checks that the bars stood | While the page reads, CG10 checks that the bar classes `explorer-bar-long`, `-medium` and `-short` stand. After the answer, it checks that none does. |
-| Non-blocking 5: CG15's guard knows one name | The guard matches `<Link` with `conceptPath(` of any name's `.key`. Run by hand, it matches `3fe8bea20`'s `ConceptOverview.jsx` and `ConceptsTable.jsx` and a copy that names its part `part`. It matches neither file now, nor `conceptPath(row.tapestryKey)`. |
+| Non-blocking 5: CG15's guard knows one name | The guard matches `<Link` with `conceptPath(` of any name's `.key`. Run by hand, it matches `3fe8bea20`'s `ConceptOverview.jsx` and `ConceptsTable.jsx` and a copy that names its part `part`. It matches neither file now, nor `conceptPath(row.tapestryKey)`. That run kept no log; review round 5 repeats it with one. |
 | Non-blocking 2: CG16's title | It now says the control padding keeps a row of one line at 48 px. |
 
 **Verification:** the page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`).
@@ -393,4 +393,13 @@ Review round 4's Non-blocking 2 asks one firmer check. While the page reads, CG1
 
 **Verification.** The page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r4-tests.log`). On a copy of the tree whose title bar carries another class, it reads 15 passed, 1 failed: CG10, on the new check (`tmp/explorer-3/review/r4-bite.log`).
 
-**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r4-fix-suites.log`). The scoped gate, run `20261211T005552Z-34917-a235`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `3d46a249c` with this round's corrections uncommitted. The story's last sentence and this plan changed after the run started; harness-lint reads them clean after the change. The round changes no page code, so the browser run stands as round 2 left it.
+**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r4-fix-suites.log`). The scoped gate, run `20261211T005552Z-34917-a235`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `3d46a249c` with this round's corrections uncommitted. The story and this plan changed after the run started. harness-lint read them clean after the change, in a run that kept no log; review round 5 repeats it with one. The round changes no page code, so the browser run stands as round 2 left it.
+
+## Review round 5 additions
+
+Review round 5 passed with three non-blocking findings, and the owner ruled to fix them before the story ships. The round adds no test.
+
+**Two checks repeated with a log.**
+
+- CG15's guard, run by hand on the files round 3 named, reads as round 3 says (`tmp/explorer-3/review/cg15-guard.log`, from `tmp/explorer-3/review/cg15-guard.js`). It matches `3fe8bea20`'s `ConceptOverview.jsx` and `ConceptsTable.jsx` and the copy that names its part `part`. It matches neither file now, nor `conceptPath(row.tapestryKey)`.
+- harness-lint on this round's final tree reads clean (`tmp/explorer-3/review/r5-lint.log`).

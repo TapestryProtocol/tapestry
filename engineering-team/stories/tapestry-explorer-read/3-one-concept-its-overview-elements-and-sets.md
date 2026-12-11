@@ -149,11 +149,13 @@ These are the build's own small calls, each logged at Implementation.
 
 - **Each Overview card keeps its status region in every state.** `Reading.jsx` now exports `Status` and `Bars` and no default. Each card holds `Status` right after its title, and the bars while it reads.
 - **`Parts.jsx` draws the links of a part with a key.** The Concepts table's `SitsUnder` and the Overview's `UnderLine` are gone, and both draw through `Parts`. This touches story 2's `ConceptsTable.jsx`; its suites pass unchanged.
-- **The records name what each run stood on.** The test plan names the tree of each gate run and a log for each test run it cites. One test run kept no log, round 1's first, and the plan names the run that repeated it. Round 2's browser run records the width of each measure in its log. Round 1's browser run kept no record of its widths, and the plan says so.
+- **The records name what each run stood on.** The test plan names the tree of each gate run and a log for each run it cites. Three runs kept no log: round 1's first suite run, round 3's run by hand of the CG15 guard, and round 4's harness-lint after its last edits. The plan names the run that repeated each with a log. Round 2's browser run records the width of each measure in its log. Round 1's browser run kept no record of its widths, and the plan says so.
 
 **Review round 3's fixes** add no call of their own. They correct the records, three comments and a test title, and firm up three test checks. The owner ruled to fix every finding.
 
-**Review round 4's fixes** add no call of their own. They correct two sentences of this story and the wording of the plan and the ledger row, and CG10 checks the title bar's class. The owner ruled to fix every finding.
+**Review round 4's fixes** add no call of their own. They correct three sentences of this story and the wording of the plan and the ledger row, and CG10 checks the title bar's class. The owner ruled to fix every finding.
+
+**Review round 5's fixes** add no call of their own. They correct this story's count of round 4's corrections and its account of the runs with no log. In the plan they correct the file-time line of round 4's gate run, and they repeat two checks with a log. The review passed, and the owner ruled to fix its findings before the story ships.
 
 ## Linked artifacts
 
