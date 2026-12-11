@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Part · the top bar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header id="top" style="position: relative; box-sizing: border-box; width: 100%; min-height: 64px; display: flex; align-items: center; background: hsl(var(--card)); border-bottom: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="flex: 1 1 auto; box-sizing: border-box; min-width: 0; max-width: var(--container-app); margin: 0 auto; padding: 0 var(--space-6); display: flex; align-items: center; gap: var(--space-4);">
+<sc-if value="{{ isLight }}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Wordmark" variant="black" height="{{ wordmarkHeight }}" base-path="ds/brainstormdesignsystem_fe7976/"></x-import></sc-if>
+<sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Wordmark" variant="white" height="{{ wordmarkHeight }}" base-path="ds/brainstormdesignsystem_fe7976/"></x-import></sc-if>
+<span class="body" style="font-weight: var(--font-weight-semibold);">Explorer</span>
+<sc-if value="{{ isWide }}" hint-placeholder-val="{{ true }}"><span class="mono">home.tapestry.example</span></sc-if>
+<sc-if value="{{ isOwner }}" hint-placeholder-val="{{ true }}"><span class="body-small">Your instance</span></sc-if>
+<sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}"><span class="body-small">You are an admin here</span></sc-if>
+<span style="flex: 1 1 auto;"></span>
+<sc-if value="{{ isWide }}" hint-placeholder-val="{{ true }}"><a class="body-small" href="R3-Terms.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">What the terms mean</a></sc-if>
+<div style="position: relative; flex: none; display: flex;">
+<sc-if value="{{ closedLight }}" hint-placeholder-val="{{ true }}"><a href="R3-TopBarMenu.dc.html" aria-label="Account menu" aria-expanded="false" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: hsl(var(--muted));"></a></sc-if>
+<sc-if value="{{ closedDark }}" hint-placeholder-val="{{ false }}"><a href="R3-DarkTopBarMenu.dc.html" aria-label="Account menu" aria-expanded="false" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: hsl(var(--muted));"></a></sc-if>
+<sc-if value="{{ openLight }}" hint-placeholder-val="{{ false }}"><a href="R3-Concepts.dc.html" aria-label="Account menu" aria-expanded="true" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: hsl(var(--muted)); outline: 2px solid rgb(var(--brand-link)); outline-offset: 2px;"></a></sc-if>
+<sc-if value="{{ openDark }}" hint-placeholder-val="{{ false }}"><a href="R3-DarkConcepts.dc.html" aria-label="Account menu" aria-expanded="true" style="display: block; box-sizing: border-box; width: 44px; height: 44px; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-full); background: hsl(var(--muted)); outline: 2px solid rgb(var(--brand-link)); outline-offset: 2px;"></a></sc-if>
+<sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; top: calc(100% + var(--space-2)); right: 0; z-index: 50; box-sizing: border-box; width: 320px; padding: var(--space-2); display: flex; flex-direction: column; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lg); color: hsl(var(--foreground));">
+<sc-if value="{{ isNarrow }}" hint-placeholder-val="{{ false }}"><ul style="list-style: none; margin: 0; padding: 0 0 var(--space-2); display: flex; flex-direction: column; border-bottom: 1px solid hsl(var(--border));">
+<li><span class="mono" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3);">home.tapestry.example</span></li>
+<li><a class="body-small" href="R3-Terms.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">What the terms mean</a></li>
+</ul></sc-if>
+<sc-if value="{{ isOwner }}" hint-placeholder-val="{{ true }}"><p class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Owner</p></sc-if>
+<sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}"><p class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Admin</p></sc-if>
+<div style="padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; font-weight: var(--font-weight-semibold);">Searching as</h2>
+<div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<button type="button" class="body-small" aria-pressed="true" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-lg); background: hsl(var(--muted)); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); cursor: pointer;">House</button>
+<button type="button" class="body-small" aria-pressed="false" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); cursor: pointer;">My WoT</button>
+</div>
+<p class="caption" style="margin: 0;">The Explorer shows everything this graph holds, whichever you choose.</p>
+</div>
+<ul style="list-style: none; margin: 0; padding: var(--space-2) 0; display: flex; flex-direction: column; border-top: 1px solid hsl(var(--border));">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">My Profile</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">My Assistant&#x27;s Profile</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">My Treasure Map</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">My Assistants</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">My Trusted Agents</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Dictionaries</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Dictionary</a></li>
+</ul>
+<ul style="list-style: none; margin: 0; padding: var(--space-2) 0; display: flex; flex-direction: column; border-top: 1px solid hsl(var(--border));">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Brainstorm Landing Page</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Tapestry Dashboard</a></li>
+<sc-if value="{{ isOwner }}" hint-placeholder-val="{{ true }}"><li><span class="body-small" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Explorer</span></li></sc-if>
+<sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}"><li><span class="body-small" aria-current="page" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Explorer</span></li></sc-if>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Legacy Dashboard</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Reading Views (experimental)</a></li>
+</ul>
+<ul style="list-style: none; margin: 0; padding: var(--space-2) 0; display: flex; flex-direction: column; border-top: 1px solid hsl(var(--border));">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Account Setup</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Assistant Management</a></li>
+</ul>
+<sc-if value="{{ isLight }}" hint-placeholder-val="{{ true }}"><div style="padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; font-weight: var(--font-weight-semibold);">Appearance</h2>
+<div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<button type="button" class="body-small" aria-pressed="false" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); cursor: pointer;">System</button>
+<button type="button" class="body-small" aria-pressed="true" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-lg); background: hsl(var(--muted)); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); cursor: pointer;">Light</button>
+<button type="button" class="body-small" aria-pressed="false" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); cursor: pointer;">Dark</button>
+</div>
+</div></sc-if>
+<sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); border-top: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; font-weight: var(--font-weight-semibold);">Appearance</h2>
+<div style="display: flex; flex-wrap: wrap; gap: var(--space-2);">
+<button type="button" class="body-small" aria-pressed="false" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); cursor: pointer;">System</button>
+<button type="button" class="body-small" aria-pressed="false" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); cursor: pointer;">Light</button>
+<button type="button" class="body-small" aria-pressed="true" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-lg); background: hsl(var(--muted)); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); cursor: pointer;">Dark</button>
+</div>
+</div></sc-if>
+<ul style="list-style: none; margin: 0; padding: var(--space-2) 0 0; display: flex; flex-direction: column; border-top: 1px solid hsl(var(--border));">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Your pins</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Settings</a></li>
+<li><button type="button" class="body-small" style="display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 var(--space-3); background: transparent; border: 0; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); text-align: left; cursor: pointer;">Sign out</button></li>
+</ul>
+<sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; inset: 0; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-2xl); pointer-events: none;"></span></sc-if>
+</div></sc-if>
+</div>
+</div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"viewer":{"editor":"enum","options":["owner","admin","none"],"default":"owner"},"menu":{"editor":"enum","options":["closed","open"],"default":"closed"},"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"layout":{"editor":"enum","options":["wide","narrow"],"default":"wide"},"$preview":{"width":1440,"height":64}}'>
+class Component extends DCLogic {
+renderVals() {
+const viewer = this.props.viewer ?? "owner";
+const menu = this.props.menu ?? "closed";
+const appearance = this.props.appearance ?? "light";
+const layout = this.props.layout ?? "wide";
+return {
+wordmarkHeight: 24,
+isOwner: viewer === "owner",
+isAdmin: viewer === "admin",
+menuOpen: menu === "open",
+closedLight: menu !== "open" && appearance !== "dark",
+closedDark: menu !== "open" && appearance === "dark",
+openLight: menu === "open" && appearance !== "dark",
+openDark: menu === "open" && appearance === "dark",
+isLight: appearance !== "dark",
+isDark: appearance === "dark",
+isWide: layout !== "narrow",
+isNarrow: layout === "narrow"
+};
+}
+}
+</script>
+</body>
+</html>
