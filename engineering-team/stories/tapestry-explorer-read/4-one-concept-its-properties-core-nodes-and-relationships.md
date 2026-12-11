@@ -97,6 +97,6 @@ On 2026-12-10, with the reads that `tapestry-explorer-read` #3 records, the Prod
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: `engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md`
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
