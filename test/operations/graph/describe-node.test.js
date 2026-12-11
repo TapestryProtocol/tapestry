@@ -343,12 +343,13 @@ test('DN5 [AC1, Decision 4]: concepts are those whose class thread reaches the n
   const { ctx } = await mainRun();
   const { out } = await capsRun();
   const odd = await main('odd');
-  assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot']) && odd.conceptsMore === false, `oddOne: agent and bot, by name; got ${show(odd.concepts)}`);
+  // Word's too: create-concept puts each concept's superset under word's (story graph-operations-first-slice #104).
+  assert(show(odd.concepts.map((c) => c.tapestryKey)) === show([ctx.c.agent, ctx.c.bot, ctx.c.word]) && show(odd.concepts.map((c) => c.name)) === show(['agent', 'bot', 'word']) && odd.conceptsMore === false, `oddOne: agent, bot and word, by name; got ${show(odd.concepts)}`);
   // Each entry also says whether the node fits the concept (story 77, ADR 0077), which describe-node-fits.test.js holds.
   const refs = (list) => list.map((c) => ({ tapestryKey: c.tapestryKey, name: c.name }));
   assert(show(refs(odd.concepts)) === show(out.conceptsOf.odd), `the concepts are _walk.js's conceptsOf; got ${show([odd.concepts, out.conceptsOf.odd])}`);
   const r2 = await main('r2');
-  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 3, `R2, under android's superset under bot's under agent's: three concepts; got ${show(r2.concepts)}`);
+  assert(show(refs(r2.concepts)) === show(out.conceptsOf.r2) && r2.concepts.length === 4 && r2.concepts.some((c) => c.tapestryKey === ctx.c.word), `R2, under android's superset under bot's under agent's, and so under word's: four concepts; got ${show(r2.concepts)}`);
   assert(show((await main('plain')).concepts) === show([]), 'a node no class thread reaches has none');
 });
 
@@ -356,8 +357,9 @@ test('DN6 [AC1, Decision 6]: partOf names the concept a header heads, the concep
   const { ctx } = await mainRun();
   const parts = async (id) => (await main(id)).partOf.map((p) => [p.concept, p.as]);
   assert(show(await parts('bot')) === show([[ctx.c.bot, 'conceptHeader']]), `bot heads bot; got ${show(await parts('bot'))}`);
-  assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'superset'])), `bot's superset: bot's and agent's class threads reach it; got ${show(await parts('superset'))}`);
-  assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent]).map((k) => [k, 'set'])), `crew: bot and agent; got ${show(await parts('crew'))}`);
+  // Word's class thread reaches them too: create-concept puts each concept's superset under word's (story #104).
+  assert(show(await parts('superset')) === show(sorted([ctx.c.bot, ctx.c.agent, ctx.c.word]).map((k) => [k, 'superset'])), `bot's superset: bot's, agent's and word's class threads reach it; got ${show(await parts('superset'))}`);
+  assert(show(await parts('crew')) === show(sorted([ctx.c.bot, ctx.c.agent, ctx.c.word]).map((k) => [k, 'set'])), `crew: bot, agent and word; got ${show(await parts('crew'))}`);
   assert(show(await parts('project')) === show([[ctx.c.bot, 'property']]), `project is in bot's tree; got ${show(await parts('project'))}`);
   assert(show(await parts('primary')) === show([[ctx.c.bot, 'primaryProperty']]), `bot's primary property; got ${show(await parts('primary'))}`);
   assert(show(await parts('schema')) === show([[ctx.c.bot, 'jsonSchema']]), `bot's JSON schema node; got ${show(await parts('schema'))}`);
@@ -455,7 +457,8 @@ test('DN18 [AC3, review finding 1]: an LMDB reference too long for the store is 
   const d = await main('long-ref');
   assert(show(codesOf(d)) === show(['unreadable-json']) && d.fields.json === null && d.fields.offloaded === true, `Long Ref: described, unreadable-json; got ${show(d.problems)} ${show(d.fields).slice(0, 300)}`);
   assert(/longer than any the store holds/.test(d.fields.problem) && d.fields.problem.length < 400, `fields.problem says the key is too long, and doesn't quote it whole; got ${show(d.fields.problem).slice(0, 300)}`);
-  assert(d.concepts.length === 2 && d.concepts.some((c) => c.tapestryKey === ctx.c.bot) && d.provenance.letter !== null, `the rest of its answer is there; got ${show(d.concepts)}`);
+  // Three concepts: agent, bot and word, whose superset create-concept puts bot's under (story #104).
+  assert(d.concepts.length === 3 && d.concepts.some((c) => c.tapestryKey === ctx.c.bot) && d.concepts.some((c) => c.tapestryKey === ctx.c.word) && d.provenance.letter !== null, `the rest of its answer is there; got ${show(d.concepts)}`);
   // bot's header with such a reference: the header and Odd One under it are each described.
   const file = await copyOf('describe-node-longref-');
   const st = S.readState(file);

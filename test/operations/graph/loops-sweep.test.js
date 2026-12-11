@@ -28,6 +28,11 @@
  *   SW28      the guard on the write path (the owner's protected concepts) over the loops: an admin's writes answer in
  *             time, and each is refused or passes as the guard says, on a loop of two protected concepts too
  *   SW29      the guard's class-thread walks each take each node once (WITH DISTINCT) in the clause after the walk
+ *   SW30      word's thread over loops (story graph-operations-first-slice #104, review finding 1): on the word graph of
+ *             test/helpers/conceptGraph.js, a ring with a knot in it under pet's superset and a loop above the set that
+ *             holds mug's JSON schema node; graph unlink-set and graph link-set of owed supersets (owedWordLink, and
+ *             firmwarePrunes under word's superset), then lifecycle migrate word-over-concepts' plan and apply through
+ *             the lifecycle fake, each ending inside its time
  */
 
 const fs = require('fs');
@@ -641,7 +646,7 @@ test('SW23 [AC12]: the derive step: Ring A lists itself among its indirect child
 const READERS = Object.freeze({
   'src/operations/catalog/export/_scope.js': { ops: ['export nostr'], paths: 3 },
   'src/operations/catalog/graph/_conceptParts.js': { ops: ['graph list-concepts', 'graph describe-concept'], paths: 2 },
-  'src/operations/catalog/graph/_concepts.js': { ops: [], paths: 1, why: 'its path is text a concept graph keeps in its JSON, which no operation runs' },
+  'src/operations/catalog/graph/_concepts.js': { ops: ['graph unlink-set', 'graph link-set'], paths: 2, why: 'owedWordLink walks up from a JSON schema node to the JSON schema concept\'s superset, in graph unlink-set of a superset and in graph link-set under word\'s superset; SW30 runs both over loops. The other path is text a concept graph keeps in its JSON, which no operation runs' },
   'src/operations/catalog/graph/_elements.js': { ops: ['graph create-element', 'graph add-to-concept', 'graph move-element'], paths: 2 },
   'src/operations/catalog/graph/_enumerations.js': { ops: ['graph create-element', 'graph describe-concept'], paths: 2 },
   'src/operations/catalog/graph/_fields.js': { ops: ['graph describe-node', 'graph create-element'], paths: 3 },
@@ -659,13 +664,15 @@ const READERS = Object.freeze({
   'src/operations/catalog/graph/move-element.js': { ops: ['graph move-element'], paths: 0 },
   'src/operations/catalog/graph/search.js': { ops: ['graph search'], paths: 1 },
   'src/operations/catalog/graph/unlink-set.js': { ops: ['graph unlink-set'], paths: 0 },
+  'src/operations/catalog/lifecycle/_migrations.js': { ops: ['lifecycle migrate'], paths: 5, why: 'lifecycle migrate word-over-concepts walks down from word\'s superset, up from it and down from the JSON schema concept\'s superset, each node taken once (DISTINCT); SW30 runs its plan and apply over loops in word\'s thread and above a JSON schema node' },
   'src/operations/catalog/lifecycle/_seed.js': { ops: [], paths: 1, why: 'lifecycle seed-firmware walks firmware\'s own class threads, five levels at most, and is outside what this epic may change; its own suites run it' },
   'src/operations/protected.js': { ops: ['graph create-element', 'graph move-element', 'graph link-set'], paths: 4, why: 'the guard on the write path reads the owner\'s protected concepts\' class threads before and after an admin\'s write, so the sweep runs it in a run of its own, as an admin (SW28)' },
   'src/lib/installedFirmware.js': { ops: ['graph walk', 'rules list-rules'], paths: 2, why: 'every graph and rules operation loads the installed firmware\'s reader before it runs: F1 reads the relationship-type concept\'s thread, F3 the graph-rule concept\'s' },
 });
 /** The operation each sweep call runs. */
 const CALLED = () => {
-  const out = new Set(['export nostr', 'rules check-brain', 'rules check']);
+  // lifecycle migrate: SW30 runs word-over-concepts' plan and apply over loops.
+  const out = new Set(['export nostr', 'rules check-brain', 'rules check', 'lifecycle migrate']);
   for (const q of [...LOOPS(), ...CALLS(), ...GUARD_CALLS(seed().k)]) out.add(q.url.split('/').slice(-2).join(' ').split('?')[0]);
   return out;
 };
@@ -690,6 +697,74 @@ function callsSetChildren(text, file) {
   return named.some((re) => new RegExp(re).test(text)) || (taken && /(?<![.\w])childrenOf\(/.test(text));
 }
 const pathsIn = (text) => (text.match(VAR_PATH) || []).length;
+
+// ── SW30: word's thread over loops (story graph-operations-first-slice #104, review finding 1) ──
+test('SW30 [AC12, AC13; story 104 review finding 1]: over loops in word\'s thread and above a JSON schema node, graph unlink-set and link-set of owed supersets answer inside their time, and lifecycle migrate word-over-concepts plans and applies the links, cup\'s among them', async () => {
+  const C = require('../../helpers/conceptGraph');
+  const g = await C.seedConcepts({ wordLinks: true });
+  const st = JSON.parse(JSON.stringify(g.state));
+  const k = g.keys;
+  const ws = k.wordSupersets;
+  const eid = (key) => st.nodes.find((n) => n.props.tapestryKey === key).eid;
+  const rel = (from, type, to) => st.rels.push({ eid: st.nextEid++, type, from: eid(from), to: eid(to), props: {} });
+  const set = (name) => { const key = require('crypto').randomUUID(); st.nodes.push({ eid: st.nextEid++, labels: ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], props: { uuid: `39999:${CT.TA}:set-${name.toLowerCase()}`, name, pubkey: CT.TA, kind: 39999, tapestryKey: key } }); return key; };
+  // Under pet's superset, L1 ─▶ L2 ─▶ L3 ─▶ L1, and L3 ─▶ L2 as well: a ring with a knot in it. The engine tries every
+  // route, as Neo4j does for an unpruned walk, so a denser loop would time the engine, not the statements (the Neo4j
+  // trial of story 104's audit times five sets each under the other four).
+  const [l1, l2, l3] = ['L1', 'L2', 'L3'].map(set);
+  rel(ws.pet, CT.PROP, l1); rel(l1, CT.PROP, l2); rel(l2, CT.PROP, l3); rel(l3, CT.PROP, l1); rel(l3, CT.PROP, l2);
+  // Schemas under the JSON schema concept's superset, SA and SB under it and each under the other, mug's JSON schema node in SB.
+  const js = k.supersets['json-schema'];
+  const [schemas, sa, sb] = ['Schemas', 'SA', 'SB'].map(set);
+  rel(js, CT.PROP, schemas); rel(schemas, CT.PROP, sa); rel(sa, CT.PROP, sb); rel(sb, CT.PROP, sa);
+  const mugSchema = st.rels.find((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === eid(k.words.mug)).from;
+  st.rels = st.rels.filter((r) => !(r.type === 'HAS_ELEMENT' && r.to === mugSchema));
+  st.rels.push({ eid: st.nextEid++, type: 'HAS_ELEMENT', from: eid(sb), to: mugSchema, props: {} });
+  // cup's superset outside word's, for the migration to link.
+  st.rels = st.rels.filter((r) => !(r.type === CT.PROP && r.from === eid(k.supersets.word) && r.to === eid(ws.cup)));
+  const dir = tmp('loops-sweep-word-');
+  const file = path.join(dir, 'graph.json');
+  CG.writeState(file, { ...st, failures: {}, log: [] });
+  const r = S.runHarness({ timeoutMs: KILL_MS, scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests: [
+    post('sw28-unlink-kitten', 'unlink-set', { set: ws.kitten, parent: ws.pet }),
+    post('sw28-link-mug', 'link-set', { set: ws.mug, parent: ws.pet }),
+    post('sw28-unlink-mug', 'unlink-set', { set: ws.mug, parent: ws.pet }),
+    post('sw28-unlink-word-mug', 'unlink-set', { set: ws.mug, parent: k.supersets.word }),
+  ] }] }, { dir, timeout: KILL_MS });
+  assert(r.data && !(r.child && (r.child.signal || r.child.error)), `the calls ended inside ${KILL_MS / 1000} seconds: ${(r.child.stderr || '').slice(-600)}`);
+  const a = S.answered(r);
+  for (const [id, outcome] of [['sw28-unlink-kitten', 'unlinked'], ['sw28-link-mug', 'linked'], ['sw28-unlink-mug', 'unlinked']]) {
+    const x = a.req(id);
+    assert(x.status === 200 && x.body.data.outcome === outcome && x.ms <= CALL_MS, `${id}: ${outcome} inside ${CALL_MS / 1000} seconds; got ${x.status} ${x.ms} ms ${show(x.body).slice(0, 400)}`);
+  }
+  const w = a.req('sw28-unlink-word-mug');
+  assert(w.status === 409 && w.body.code === 'word-link', `mug's JSON schema node, in a set on a loop below the JSON schema concept's superset, makes mug owed: word-link; got ${w.status} ${show(w.body).slice(0, 300)}`);
+  // The migration over the graph the calls left, through the lifecycle fake, killed at KILL_MS.
+  const lf = path.join(dir, 'lifecycle.json');
+  const LF = require('../../helpers/lifecycleFakes');
+  // With the installed-firmware list every install leaves since story graph-operations-first-slice #110, which the
+  // harness took out again after its run: the survey reads which concepts are firmware's from it.
+  LF.newFakeState(lf, { graph: LF.nodeGraph({ nodes: [], schema: LF.migratedSchema(), concepts: C.withWordsList(CG.readState(file)) }) });
+  const script = `'use strict';
+const F = require(${JSON.stringify(path.join(ROOT, 'test/helpers/lifecycleFakes.js'))});
+const M = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/lifecycle/_migrations.js'))});
+(async () => {
+  const m = M.byName('word-over-concepts');
+  const system = F.fakeSystem(${JSON.stringify(lf)});
+  const t0 = Date.now();
+  const plan = await m.plan(system);
+  const report = await m.apply(plan, system, () => {});
+  const after = await m.plan(system);
+  return { plan, report, after, ms: Date.now() - t0 };
+})().then((o) => process.stdout.write('RESULT:' + JSON.stringify(o)), (e) => process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack) })));`;
+  const c = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: KILL_MS, maxBuffer: 1 << 26 });
+  const line = (c.stdout || '').split('RESULT:')[1];
+  assert(line, `the migration ended inside ${KILL_MS / 1000} seconds${c.signal ? ' (killed)' : ''}: ${(c.stderr || '').slice(-600)}`);
+  const o = JSON.parse(line);
+  assert(!o.error, `the migration ran: ${o.error}`);
+  assert(o.plan.details.unreached.includes('cup') && o.plan.changes.links === o.plan.details.unreached.length, `the plan links cup's superset among the unreached; got ${show(o.plan.changes)} ${show(o.plan.details.unreached)}`);
+  assert(o.report.linked === o.plan.changes.links && o.after.applied === true, `apply links each, and the plan reads as applied after; got ${show(o.report)} ${show(o.after.applied)}`);
+});
 
 test('SW24 [AC13]: every file that walks a class thread is on the sweep\'s list with its count of paths, each listed file still walks, and each listed operation has a call', () => {
   const files = [];

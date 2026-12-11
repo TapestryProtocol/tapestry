@@ -29,7 +29,9 @@
  *   requireEnds(tx, { set, parent })               link-set's and unlink-set's first two steps (Decision 1)
  *   firmwareSetOf(uuid)                            the installed-firmware list's address, when firmware made the set
  *   isFirmwareLink(read, parentNode, setNode)      { part, what } when firmware made the link, or null; reads nothing
- *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6)
+ *   firmwarePrunes(read, { parent, set, before })  the links firmware's prune would take out (Decision 6); under word's
+ *                                                  superset, all but the supersets of concepts owed word's link (ADR
+ *                                                  graph-operations-first-slice/0104 Decision 7)
  *   firmwareLoops(read, { parent, set, before })   the supersets the prune covers that are below themselves (ADR 0102
  *                                                  Decision 6)
  *   (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 3: the four firmware
@@ -349,20 +351,36 @@ async function firmwarePrunes(read, { parent, set, before = null }) {
   const self = await nodeOf(read, parent);
   if (self) nodes.set(parent, self);
   const up = await ancestors(read, parent, { nodes });
+  // Word's superset (story graph-operations-first-slice #104, ADR 0104 Decision 7): its link to the superset of a concept
+  // owed one is R10's, never a reason to refuse, so those children are left out, read in one statement. Every other node
+  // directly under it, a plain set or firmware's own superset, is judged as under any covered superset.
+  const word = wordDescriptor();
   const covered = [];
   for (const key of new Set([parent, ...up.keys()])) {
     const n = nodes.get(key);
     if (!n || kindOf(n) !== 'superset') continue;
-    if ((await descriptorsOf(read, n)).some(firmwareSuperset)) covered.push(key);
+    const ds = await descriptorsOf(read, n);
+    if (ds.some(firmwareSuperset)) covered.push({ top: key, isWord: !!word && ds.includes(word) });
   }
   const out = [];
-  for (const top of covered) {
-    for (const child of await childrenOf(read, top)) {
+  for (const { top, isWord } of covered) {
+    let children = await childrenOf(read, top);
+    if (isWord) {
+      const owed = await require('./_concepts').owedWordLink(read, children);
+      children = children.filter((c) => !owed.has(c));
+    }
+    for (const child of children) {
       if (isAbove(await ancestors(read, child, { skip: [top, child] }), top)) out.push({ parent: top, set: child, isNew: top === parent && child === set });
     }
   }
   if (!Array.isArray(before)) return out;
   return out.filter((l) => !before.some((b) => b.parent === l.parent && b.set === l.set));
+}
+
+/** The descriptor of word's superset, superset-of:<word's address>, or null with no assistant key (ADR 0104 Decision 7). */
+function wordDescriptor() {
+  const uuid = require('./_concepts').firmwareUuid('word');
+  return uuid ? `superset-of:${uuid}` : null;
 }
 
 /**
