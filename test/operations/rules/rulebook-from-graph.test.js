@@ -39,6 +39,16 @@
  *        no copy is kept from one load to the next
  *   RT3  the concept's handle is the reader's conceptAddress: null with no assistant key; the file writes no address out
  *   RT4  graph add-relationship with the firmware folder empty: a declared type is added, a reserved one refused
+ *
+ * Review round 1 (engineering-team/reviews/graph-operations-first-slice/111-rules-read-the-rulebook-from-the-graph.md):
+ *   RB7b  finding 4: a graphRule section's fields one by one: an empty name, a number that is no integer, a status that
+ *         is no string, a node's name with spaces around it, and a graphRule that is no object
+ *   RB14b finding 3: the violations of two rules come in the graph's order, and move when the graph renumbers one
+ *   RB22  finding 6: a scenario's own rulebook 'graph' answers as the spec's does
+ *   RB26  findings 1, 5 and 6: lifecycle seed-firmware judges in the order of the rulebook it just wrote (6, 11, 12),
+ *         though the reader loaded over the graph before it; then list-rules and check answer that rulebook, numbered
+ *   RB27  finding 2: over a graph that can't be read list-rules answers 500, with no snapshot and with an older one
+ *   RB25  finding 8: list-rules' description opens with the rulebook the graph holds
  */
 
 const fs = require('fs');
@@ -49,6 +59,7 @@ const H = require('../../helpers/installedFirmwareGraph');
 const P = require('../../helpers/propertyGraph');
 const G = require('../../helpers/graphFake');
 const CT = require('../../helpers/classThreadSeed');
+const F = require('../../helpers/seedFirmwareFixtures');
 const PG = require('../../helpers/propertyParentsGraph');
 
 const { ROOT, TA, assert, show, tmp } = S;
@@ -325,12 +336,12 @@ const get = (id, route, params = {}) => ({ id, method: 'GET', url: Object.keys(p
 const ok = (a, id) => { const x = a.req(id); assert(x.status === 200 && x.body && x.body.data, `${id} must answer 200; got ${x.status} ${show(x.body).slice(0, 500)}`); return x.body.data; };
 
 /** One harness run over `state` on the Cypher engine → { a (answered), log, reader }. */
-function runOver(state, requests, { rulebook = null, folder = null } = {}) {
+function runOver(state, requests, { rulebook = null, folder = null, scenarioRulebook = null } = {}) {
   const dir = tmp('rulebook-from-graph-run-');
   const file = path.join(dir, 'graph.json');
   G.writeState(file, state);
   const env = S.childEnv(dir, folder ? { firmwareFolder: folder } : {});
-  const r = S.runHarness({ ...(rulebook ? { rulebook } : {}), scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests }] }, { dir, env });
+  const r = S.runHarness({ ...(rulebook ? { rulebook } : {}), scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests, ...(scenarioRulebook ? { rulebook: scenarioRulebook } : {}) }] }, { dir, env });
   return { a: S.answered(r), log: (G.readState(file).log || []), reader: (r.data && r.data.reader) || null };
 }
 const reads = (log) => log.filter((e) => e.call === 'read' || e.call === 'tx.read' || e.call === 'tx.run');
@@ -460,6 +471,9 @@ test('RB22 [AC8]: the harness gives a graph with no rulebook firmware 1.0.0\'s t
   assert(r.reader && r.reader.quietReads === 3, `the load ran three quiet reads; got ${show(r.reader)}`);
   const g = ok(runOver(rulesState(null), [setsCheck()], { rulebook: 'graph' }).a, 'check');
   assert(g.notRun.length > 0 && g.notRun.every((x) => x.number === null), `with rulebook graph every number is null; got ${show(g.notRun)}`);
+  // Review round 1, finding 6: a scenario's own rulebook 'graph' does the same.
+  const own = ok(runOver(rulesState(null), [setsCheck()], { scenarioRulebook: 'graph' }).a, 'check');
+  assert(show(own.notRun) === show(g.notRun), `a scenario's rulebook graph answers as the spec's; got ${show(own.notRun)}`);
 });
 
 test('RB23 [AC8]: a graph that holds a rule answers its own: number 60, and the default twelve are not added', () => {
@@ -506,8 +520,108 @@ test('RB25 [AC11]: the descriptions and the catalog\'s row say the rulebook is r
   assert(a.list.includes('graph-rule concept'), `list-rules' description names the graph-rule concept; got ${show(a.list)}`);
   for (const w of ['installed', 'firmware install would find', 'files of the firmware']) assert(!a.list.includes(w), `list-rules' description holds no ${show(w)}`);
   assert(a.check.includes('graph-rule concept'), `check's description names the graph-rule concept; got ${show(a.check)}`);
+  // Review round 1, finding 8: it opens with the rulebook the graph holds, not the file.
+  const first = a.list.split('\n\n')[0];
+  assert(/^Answers each rule of the rulebook the graph holds\b/.test(first) && !first.startsWith('Answers each rule of the rulebook, `docs/GRAPH_RULES.md`'), `list-rules' description opens with the rulebook the graph holds; got ${show(first)}`);
+  // Review round 1, finding 2: and says it fails when the graph can't be read.
+  assert(/can't be read/.test(a.list) && /fails/.test(a.list), `list-rules' description says it fails when the graph can't be read; got ${show(a.list)}`);
   const row = fs.readFileSync(path.join(ROOT, 'docs/GRAPH_OPERATIONS_CATALOG.md'), 'utf8').split('\n').find((l) => l.startsWith('| `list-rules` |')) || '';
   assert(row && !row.includes('installed') && !row.includes("from the firmware's files"), `the catalog's row for list-rules holds no installed and no "from the firmware's files"; got ${show(row)}`);
+});
+
+// ── review round 1 ──
+
+test('RB7b [AC2; review round 1, finding 4]: a graphRule section is read field by field: an empty name and a node\'s name with spaces, a number that is no integer, a status that is no string; a graphRule that is no object is unreadable', () => {
+  const state = G.emptyState();
+  H.seedRulebook(state, {
+    rules: ['set-has-a-parent'],
+    extra: [
+      { name: 'spaced-rule', d: 'rule-spaced', nodeName: '  spaced-rule  ', json: JSON.stringify({ graphRule: { name: '', number: '7', status: 3 } }) },
+      { name: 'odd-number', json: JSON.stringify({ graphRule: { name: 'odd-number', number: 7.5, status: null } }) },
+      { name: 'string-rule', json: JSON.stringify({ graphRule: 'x' }) },
+    ],
+  });
+  const a = inChild(loadRules, { state });
+  isList(a.rules);
+  assert(show(names(a.rules)) === show(['odd-number', 'set-has-a-parent', 'spaced-rule', 'string-rule']), `four, by name, the node's name trimmed; got ${show(names(a.rules))}`);
+  const spaced = a.rules.find((x) => x.name === 'spaced-rule');
+  assert(spaced.number === null && spaced.status === null && spaced.json && spaced.json.graphRule && spaced.json.graphRule.number === '7', `an empty graphRule.name gives way to the node's name, trimmed; '7' and 3 are no number and no status; got ${show(spaced)}`);
+  const odd = a.rules.find((x) => x.name === 'odd-number');
+  assert(odd.number === null && odd.status === null, `7.5 is no integer; got ${show(odd)}`);
+  const str = a.rules.find((x) => x.name === 'string-rule');
+  assert(str.json === null && str.number === null && str.status === null, `a graphRule that is a string is unreadable; got ${show(str)}`);
+  const bad = a.problems.filter((p) => p.code === 'unreadable-rule');
+  assert(bad.length === 1 && bad[0].message.includes(at('string-rule')), `one unreadable-rule, naming string-rule's element; got ${show(a.problems)}`);
+});
+
+test('RB14b [AC4; review round 1, finding 3]: the violations of two rules come in the graph\'s order, and move when the graph renumbers one', async () => {
+  const two = ['set-has-a-parent', 'property-has-one-parent'];
+  const order = (d) => [...new Set(d.violations.map((v) => v.rule))];
+  // property-has-one-parent's findings, and one set under no superset for set-has-a-parent's.
+  const base = S.readState((await PG.preparePropertyParents('rulebook-from-graph-order')).file);
+  const over = (opts) => {
+    const state = JSON.parse(JSON.stringify(base));
+    const eid = 1 + Math.max(...state.nodes.map((n) => n.eid), ...state.rels.map((r) => r.eid));
+    state.nodes.push({ eid, labels: ['NostrEvent', 'ListItem', 'Set', 'TapestryNode'], props: { uuid: `39999:${TA}:a-set-under-nothing`, name: 'a set under nothing', kind: 39999, pubkey: TA, tapestryKey: '00000000-0000-4000-8000-0000000000ee' } });
+    state.nextEid = eid + 1;
+    H.seedRulebook(state, opts);
+    return ok(runOver(state, [setsCheck('check', two)], { rulebook: 'graph' }).a, 'check');
+  };
+  const book = over({});
+  assert(show(order(book)) === show(two), `set-has-a-parent (6) before property-has-one-parent (11); got ${show(order(book))}`);
+  const moved = over({ change: { 'set-has-a-parent': { graphRule: { number: 60 } } } });
+  assert(show(order(moved)) === show([...two].reverse()), `with set-has-a-parent numbered 60 it comes after property-has-one-parent; got ${show(order(moved))}`);
+});
+
+test('RB26 [AC3; review round 1, findings 1, 5 and 6]: seed-firmware judges in the order of the rulebook it just wrote; then list-rules and check answer that rulebook', () => {
+  F.needDecl();
+  const dir = tmp('rulebook-from-graph-seed-');
+  const record = path.join(dir, 'order.json');
+  const preload = path.join(dir, 'preload.js');
+  fs.writeFileSync(preload, `'use strict';
+const fs = require('fs');
+const X = require(${show(path.join(ROOT, X_FILE))});
+const judge = X.judgeNodes;
+X.judgeNodes = async (read, rules, keys) => { fs.writeFileSync(${show(record)}, JSON.stringify(X.inOrder(rules).map((r) => r.name))); return judge(read, rules, keys); };
+`);
+  // The first list-rules loads the reader over the graph before the install, with no rulebook in it.
+  const a = F.runSeed({ label: 'rulebook-from-graph-seed-', preload: [preload], rulebook: 'graph', requests: [get('before', LIST), F.seed('install', 'owner'), get('list', LIST), setsCheck('check')] });
+  assert(ok(a, 'before').bookRead === false, 'before the install the graph holds no rulebook');
+  const { SEED_RULES } = require(path.join(ROOT, 'src/operations/catalog/lifecycle/_seed.js'));
+  const want = H.RULES.filter((r) => SEED_RULES.includes(r.name)).map((r) => r.name);
+  assert(show(want) === show(['set-has-a-parent', 'property-has-one-parent', 'word-types-hold-concept-keys']), `the install's three, by number 6, 11, 12; got ${show(want)}`);
+  assert(fs.existsSync(record), `the install judged; got ${show(F.data(a, 'install').rulesCheck)}`);
+  const order = JSON.parse(fs.readFileSync(record, 'utf8'));
+  assert(show(order) === show(want), `the install's rules run as the rulebook it wrote numbers them, not by name; got ${show(order)}`);
+  const list = ok(a, 'list');
+  assert(list.bookRead === true && show(list.rules.map((x) => x.number)) === show(H.RULES.map((x) => x.number)), `list-rules answers the twelve the install wrote, 1 to 12; got ${show(list.rules.map((x) => [x.name, x.number]))}`);
+  const check = ok(a, 'check');
+  assert(check.notRun.length === 11 && check.notRun.every((x) => Number.isInteger(x.number)), `check's notRun is numbered; got ${show(check.notRun)}`);
+  const problems = ((a.raw.data && a.raw.data.reader && a.raw.data.reader.problems) || []).filter((p) => /-rule$/.test(p.code));
+  assert(problems.length === 0, `the reader found nothing wrong with the rulebook; got ${show(problems)}`);
+});
+
+/** A harness run of scenarios, each over its own state, the load through the graph → { a (answered) }. */
+function runThrough(scenarios) {
+  const dir = tmp('rulebook-from-graph-through-');
+  const spec = { firmwareLoad: 'through-graph', scenarios: scenarios.map(({ state, requests, pauseMs }, i) => {
+    const file = path.join(dir, `graph-${i}.json`);
+    G.writeState(file, state);
+    return { graphFake: { stateFile: file, engine: 'cypher' }, requests, ...(pauseMs ? { pauseMs } : {}) };
+  }) };
+  return { a: S.answered(S.runHarness(spec, { dir })) };
+}
+
+test('RB27 [AC5; review round 1, finding 2]: over a graph that can\'t be read list-rules answers 500, with no snapshot and with an older one', () => {
+  const dead = (state) => Object.assign(state, { failures: { unreachable: { after: 0 } } });
+  const none = runThrough([{ state: dead(rulesState()), requests: [get('list', LIST)] }]).a.req('list');
+  assert(none.status === 500 && none.body && none.body.code === 'failed', `with no snapshot, 500 failed; got ${none.status} ${show(none.body).slice(0, 300)}`);
+  // A good load, a pause past the snapshot's five seconds, then the graph goes.
+  const r = runThrough([{ state: rulesState(), requests: [get('good', LIST)], pauseMs: 5200 }, { state: dead(rulesState()), requests: [get('stale', LIST)] }]).a;
+  const good = r.req('good');
+  assert(good.status === 200 && good.body.data.bookRead === true, `the good load answers the rulebook; got ${good.status} ${show(good.body).slice(0, 200)}`);
+  const stale = r.req('stale');
+  assert(stale.status === 500 && stale.body && stale.body.code === 'failed' && /failed/.test(stale.body.error), `an older snapshot is not answered as current: 500 failed; got ${stale.status} ${show(stale.body).slice(0, 300)}`);
 });
 
 // ── relationship-type-allowed reads the reader (the owner's ruling of 2026-12-11 on ADR 0111 Decision 7) ──

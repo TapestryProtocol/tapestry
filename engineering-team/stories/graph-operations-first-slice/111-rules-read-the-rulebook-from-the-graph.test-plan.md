@@ -148,6 +148,19 @@ Each child runs with `S.childEnv(dir, { firmwareFolder: 'empty' })`.
 - **RB25** `rules list-rules`' description holds `graph-rule concept` and no `installed`, `firmware install would find` or `files of the firmware`. `rules check`'s description holds `graph-rule concept`. `docs/GRAPH_OPERATIONS_CATALOG.md`'s `list-rules` row holds no `installed` and no `from the firmware's files`.
 - **The help suite** (`help-matches-answers.test.js`): its child loads the reader with `rulebookRows(TA)`, as CR9's does, before it reads `X.rulebook()`. Its assertions stay.
 
+## Review round 1
+
+Tests for the review's findings (`engineering-team/reviews/graph-operations-first-slice/111-rules-read-the-rulebook-from-the-graph.md`), all in the new suite:
+
+- **RB7b** (finding 4) One more seed: an element whose `graphRule` has `name: ''`, `number: '7'` and `status: 3`, under a node named `'  spaced-rule  '`; one whose number is `7.5`; one whose `graphRule` is the string `'x'`. The first is answered as `spaced-rule`, trimmed, number and status null, its JSON kept; the second has number null; the third is unreadable, JSON null, and the one `unreadable-rule` names it.
+- **RB14b** (finding 3) Over `preparePropertyParents`' graph with one set under nothing added, `rules check` for set-has-a-parent and property-has-one-parent answers set-has-a-parent's violations first; with set-has-a-parent numbered 60 in the graph, property-has-one-parent's come first.
+- **RB22** (finding 6) gains a run with the scenario's own `rulebook: 'graph'`, which answers as the spec's.
+- **RB26** (findings 1, 5 and 6) Through `runSeed` with the scenario's `rulebook: 'graph'` and a preload that records `inOrder` of the rules `judgeNodes` is given: `rules list-rules` first (the reader loads over a graph with no rulebook), then `lifecycle seed-firmware`, then `list-rules` and `rules check`. The install judges set-has-a-parent, property-has-one-parent, word-types-hold-concept-keys (6, 11, 12); `list-rules` answers `bookRead` true and twelve rules numbered 1 to 12; `check`'s `notRun` is numbered; the reader reports no rule problem.
+- **RB27** (finding 2) With the load through the graph: over a graph unreachable from the first statement, `list-rules` answers 500 `failed`. After a good load and a pause past five seconds, over a graph that is then unreachable, it answers 500 `failed` too, not the older snapshot.
+- **RB25** (findings 2 and 8) `list-rules`' description opens "Answers each rule of the rulebook the graph holds", and says it fails when the graph can't be read.
+
+RB7b, RB14b and RB22's new run pass on the code as built: they close mutations the review found surviving (R8, R10, R11, R22, R23, H3) and hold X4 in the new suite. RB25, RB26 and RB27 fail until the fixes.
+
 ## What isn't tested here
 
 - `rules check-brain` with no firmware folder. Its code doesn't change, and a finding's way on reaches `isFirmwareNode`, which reads the files until another story.
