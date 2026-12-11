@@ -216,3 +216,116 @@ After the fixes, each of these suites ran alone with 0 failed and 0 skipped:
 | `help-matches-answers` | 7 |
 
 `~/.tapestry/lmdb` doesn't exist after any run. `scripts/harness-lint.sh` finds one violation, L1: this review's verdict is final while the story is In Progress. It came with the review's commit, not with the fixes. Whoever moves the story on sets its status.
+
+## Round 2
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-10
+**Diff:** `git diff 8bfc001a4..b7a2b29c4`, three commits: `404bf384e` (the failing tests), `bc843e06f` (the build) and `b7a2b29c4` (ADR 0079 accepted). It covers the owner's ruling 1, that each entry a batch records says which batch and which step made it, and the ADR's acceptance.
+
+### Quality gates
+
+- [x] `test/operations/graph/batch.test.js`: 51 passed, 0 failed. `change-entry-fields.test.js`: 7 passed. `graph/history.test.js`: 8 passed. `write-path.test.js`: 13 passed.
+- [x] `graph/batch-agent-through-cli.test.js`: 2 passed. `graph/create-element.test.js`: 41. `graph/add-relationship.test.js`: 13. `catalog-counts.test.js`: 15. `help-matches-answers.test.js`: 14.
+- [x] The suites of the other code that writes or reads an entry: `graph/delete-node.test.js` 40 passed, `installed-firmware.test.js` 26, `import/nostr-record.test.js` 15, `export/nostr-send.test.js` 24.
+- [x] `scripts/harness-lint.sh`: clean, 0 violations.
+- [ ] `npm test` and `node test/operations.test.js`: not run here. The pull request's CI runs them.
+- [ ] Tests first: the failing-tests commit was not run on its own.
+- [x] The reviewer read the whole diff, ADR 0079's Decision 8, Decision 10, the Owner's rulings and the Implementation notes, the story, the test plan, the catalog row, and the code an entry passes through: `recordChange`, `entryOf` and `readHistory` in `changes.js`, `writeStep` and `attempt` in `write.js`, `batch.js`'s `apply`, `toJS` in `src/lib/neo4j-driver.js`, `removalOf` in `catalog/graph/_nodes.js`, and `createEntry` in the fake.
+- [x] 37 mutation runs, one at a time, each file put back with `git checkout` after its run.
+- [x] One probe outside the suites, on `git archive` copies of `8bfc001a4` and `b7a2b29c4` side by side. It is named under adherence and in finding 4.
+- [x] `~/.tapestry/lmdb` doesn't exist after the runs. `git status` in the worktree is clean but for this file.
+- [ ] Nothing was run against Neo4j. Every transaction here is the fake's.
+
+### Spec and ADR adherence
+
+- [x] **A single call's entry is as it was.** The probe ran the old and the new `recordChange` with the same call, with no `batch`, with `batch: null` and with `batch: undefined`. Each time the Cypher text is the same string, the parameters are the same six in the same order, and the answer has the same five keys. `attempt` passes no batch, and `writeStep`'s default is null. A mutant that sets the two properties to null in a single call's statement fails 54 tests across all four suites (13), and one that gives a single write a batch fails GB5, GB27, GB49 and GB50 (27, 37). The stored node has neither property (GB50), and neither the write's answer nor `graph history` has a `batch` key (GB49, H6).
+- [x] **The other callers of `recordChange`.** `lifecycle/_seed.js`, `import/_letters.js` and `export/_record.js` are not in the diff, and each passes no `batch`, so each sends the old statement. Their suites pass.
+- [x] **One id for each run.** `apply` calls `randomUUID()` once, after pass 1 and before the first step, and hands every step `{ id, index: p.index }`. An id made once for the process, one made for each step, and one kept from the first run for the second each fail (28, 29, 33). GB51 holds a run again after `EntityNotFound` and after a deadlock the driver retries: two ids, the answer and the stored entries hold the second, and no stored entry holds the first.
+- [x] **The index is the step's.** `p.index` is the step's place in `steps`. A mutant that counts the entries recorded so far passes every test but GB48, where step 0 is a repeat and step 1's entry must say 1 (30). One too high fails GB47, GB48 and GB50 (31).
+- [x] **Stored as an integer, read as a number.** `batchIndex` goes as `neo4j.int`. CE7 holds that with the driver's own `isInt`, and GB50 holds that the fake stored an integer, not a float (4, 36). On the way back `graph.js` reads rows through `toJS`, which turns a driver integer into a number, so `entryOf` gets a plain number. That half was read, not run: the fake gives a number back by its own rule.
+- [x] **The shape check.** `recordChange` throws for an id that is no text or is empty, and for an index that is negative, a fraction, text, `NaN` or past the safe integers. The probe also gave it `0`, `''`, `false`, a text, a list and `{}`, and each threw. Each clause of the check has a mutant that CE7 kills (7 to 11).
+- [x] **History's reader.** The read returns `c.batchId` and `c.batchIndex`. A property an old entry lacks reads as null, and `entryOf` answers `batch` only for a `batchId` that is text, so an entry written before this change reads as it did. The probe gave the old and the new `entryOf` a row without the two columns, and the new one a row with both null: all three answers are the same. Dropping either column from the read fails GB24 and GB47 (18, 19).
+- [x] **The schema.** `ENTRY` declares `batch` as optional, with `id` and `index` required inside it, and `CHANGE_ENTRY` holds the same object, so `/docs`, a write's `change` and `graph history` describe it alike (CE5; 20 to 23 killed). GB28 validates a batch's whole answer against the declared result.
+- [x] **The ADR, the story and the test plan against the code.** Decision 8 says what the code does on each of its five points: the id made once in `apply`, the index, the two stored properties, the two places it is answered, and the single call left as it was. Ruling 1, AC8, the catalog row and the description say the same. Decision 10 now names the new id. Decision 5 marks option C as chosen. The test plan's table lists GB47 to GB51 and CE5 to CE7 as the suites have them. One pair of sentences about the caps disagrees with ruling 2 (finding 1).
+- [x] **Hard rules.** `git diff --stat 8bfc001a4..b7a2b29c4` over `src/operations/rules`, `src/firmware`, `firmware`, `docs/GRAPH_RULES.md`, `catalog/lifecycle/_seed.js` and `clients` is empty. No person's name, task id or private path is in the added lines.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+1. **Low. Two sentences still send the measurements to a throwaway instance.** ADR 0079's Implementation notes say the builder measures "on a throwaway Neo4j 5.26 with firmware installed and no hosted instance", into a Measured section. The test plan's last paragraph says the review checks those numbers against the caps. Ruling 2 and the Measured section say the caps stand and are measured on the first large real use through a hosted instance. Fix: reword the note and the test plan's sentence to point at ruling 2.
+
+2. **Low. No test holds that an entry's `batch` is `id` and `index` alone.** `changes.js:199` and `:211`. `recordChange` copies the two fields into the parameters and into the answer. Mutant 24 answers the object it was given, and mutant 34 has `batch.js` give a third key, `op`. Each survives alone. Together they would put a field in every batch entry's answer that `ENTRY` doesn't declare and `graph history` doesn't answer, so the write and the history would differ. The test that should kill both: in CE7, a batch of `{ id, index, extra: 1 }` answers a `batch` whose keys are `id` and `index`, with no `extra` in the parameters; and in GB51's preload, each batch `writeStep` was given has those two keys only.
+
+3. **Low. No test holds the description's words on `batch`.** `batch.js:37`. Mutant 35 takes the sentence about `batch: { id, index }` out of the description, and every suite passes. AC14 lists what the words must say, and the test for it doesn't look for this. The test: beside the other checks of the description, that it names `batch` with `{ id, index }`.
+
+4. **Low. `entryOf` answers a `batch` whose index is no number.** `changes.js:227`. The probe gave it a row with a `batchId` and a null `batchIndex`, and it answered `batch: { id, index: null }`, which `ENTRY` says can't be. `recordChange` sets both properties in one statement, so no entry it writes reads that way. A graph restored from a backup or edited by hand could. Fix: answer `batch` only when `batchIndex` is a whole number from 0 as well, with one more row in CE6.
+
+#### Left
+
+1. Mutant 12 drops the `!batch` clause of the shape check and survives. It is the same program: `0`, `''` and `false` have no `id` that is text, so the next clause throws for them.
+2. `removalOf` in `catalog/graph/_nodes.js` reads entries through a statement of its own, which returns neither property, so an entry it answers would have no `batch`. A batch's two kinds record no removal, so no entry it finds today was made by a batch. When a kind that deletes joins the table, that read needs the two columns.
+3. `changes.js` now requires `neo4j-driver` inside `recordChange`, for a batch's entry only. `catalog/graph/_fields.js` does the same for its integers, and other statements use `toInteger($x)` in the text. Either is sound, and this one keeps the single call's statement as it was.
+4. No index is added for `batchId`. `graph history` has no filter by batch, and the ADR lists that filter as a follow-up. The index belongs with it.
+5. The new statement, `SET c.byPubkey = $pubkey, c.batchId = $batchId, c.batchIndex = $batchIndex`, has run only in the fake. It is plain Cypher. Its first run on Neo4j is the first batch on an instance.
+
+### Mutations
+
+Ids 1 to 25 are in `changes.js`, 26, 27 and 37 in `write.js`, 28 to 35 in `batch.js`, and 36 in `test/helpers/graphFake.js`. Each is one small change. Each ran against all four suites: `change-entry-fields.test.js`, `graph/history.test.js`, `write-path.test.js` and `graph/batch.test.js`.
+
+37 runs, 33 killed and 4 survived.
+
+| Id | The change | Result |
+|---|---|---|
+| 1 | `recordChange` never stores a batch | killed (CE7, GB27, GB47, GB48, GB50, GB51) |
+| 2 | `batchIndex` not stored | killed (CE7, GB24, GB27, GB47, GB50) |
+| 3 | `batchId` not stored | killed (CE7, GB24, GB27, GB47, GB50, GB51) |
+| 4 | `batchIndex` sent as a JavaScript number | killed (CE7, GB50) |
+| 5 | the write's answer has no `batch` | killed (CE7, GB24, GB27, GB47 and 3 more) |
+| 6 | the write's answer says index 0 always | killed (CE7, GB24, GB47, GB48) |
+| 7 | no check of the batch's shape | killed (CE7) |
+| 8 | an id that is no text allowed | killed (CE7) |
+| 9 | an empty id allowed | killed (CE7) |
+| 10 | an index that is no whole number allowed | killed (CE7) |
+| 11 | a negative index allowed | killed (CE7) |
+| 12 | the `!batch` clause of the check dropped | survived (Left 1, the same program) |
+| 13 | a single call's statement sets both properties, to null | killed (CE7, H6, W4, W5, W10, W11 and 45 of GB) |
+| 14 | `entryOf` answers `batch` for every row | killed (CE6, H6, GB49) |
+| 15 | `entryOf` never answers `batch` | killed (CE6, GB24, GB47) |
+| 16 | `entryOf` says index 0 always | killed (CE6, GB24, GB47) |
+| 17 | `entryOf` answers `batch` for a null `batchId` | killed (CE6, H6, GB49) |
+| 18 | history's read returns neither property | killed (GB24, GB47) |
+| 19 | history's read returns no `batchIndex` | killed (GB24, GB47) |
+| 20 | `ENTRY`'s `batch.index` a number, not an integer | killed (CE5) |
+| 21 | `ENTRY` requires `batch` | killed (CE5) |
+| 22 | `ENTRY`'s `batch` requires `id` alone | killed (CE5) |
+| 23 | `ENTRY`'s `batch.index` from 1 | killed (CE5) |
+| 24 | the answer holds the object given, not a copy of `id` and `index` | survived (finding 2) |
+| 25 | the answer's index is the driver integer | killed (CE7, GB24, GB47, GB48) |
+| 26 | `writeStep` passes no batch on | killed (GB27, GB47, GB48, GB50, GB51) |
+| 27 | a single write gives a batch | killed (GB5, GB27, GB49, GB50) |
+| 28 | one id for the process | killed (GB47, GB51) |
+| 29 | a new id for each step | killed (GB47, GB51) |
+| 30 | the index counts the entries recorded, not the steps | killed (GB48) |
+| 31 | the index one too high | killed (GB47, GB48, GB50) |
+| 32 | the id is no UUID | killed (GB47, GB48, GB51) |
+| 33 | a run again reuses the first run's id | killed (GB51) |
+| 34 | the batch a step is given holds a third key | survived (finding 2) |
+| 35 | the description says nothing of `batch` | survived (finding 3) |
+| 36 | the fake stores a driver integer as a number | killed (GB50) |
+| 37 | `writeStep`'s default is a batch | killed (GB5, GB27, GB49, GB50) |
+
+Two notes on what the table shows. Mutants 30 and 33 each fail one test, GB48 and GB51, so those two tests alone hold the index of a batch with a repeat in it and the new id of a run again. And mutants 27 and 37 pass `write-path.test.js`: no W test looks for a `batch` key on a single write's entry, and the batch suite's GB49 is what holds it.
+
+### Verdict
+
+**PASS**
+
+A single call's entry is the old one: the same statement, the same parameters, the same stored node and the same answer, from the write and from `graph history`. A batch's entries hold one id for the run and each step's own index, the index is stored as an integer, and a run again leaves only its own entries. Every mutant that changed one of those failed. ADR 0079's Decision 8 and ruling 1 say what the code does.
+
+The four findings are low and none waits on the merge: one reworded pair of sentences, two tests, and one guard in `entryOf` with its test. They can follow.
