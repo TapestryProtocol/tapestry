@@ -17,13 +17,16 @@
  *        edges, and exactly the memberships a firmware reinstall leaves (ADR 0016 Amendment 2)
  *   CC3  _fields.js reads it as it reads a lettered concept: its key, its fields, and no elements yet
  *   CC4  graph history finds its entry by the header and by a core node
- *   CC5  the same name again, or the same slug in other case and spacing, answers already-exists, changes nothing,
+ *   CC5  the same name again, or in other case and spacing, answers already-exists, changes nothing,
  *        records nothing, and names the plural and description it was given that differ from what the concept holds
  *   CC6  a concept today's route made, and a firmware concept, are returned the same way, each with its keys by role
  *   CC7  near matches and shared concepts are reported, never refused: another author's same slug, this instance's
  *        own same name, a plural swap, and more than ten capped at ten with moreSimilar
- *   CC8  a name whose key another of this instance's concepts has under another slug is refused key-in-use, from
- *        concept-slug-unique, naming it; nothing changes
+ *   CC8  the name a concept was made with, after its slug changed (cat, whose slug is feline), answers
+ *        already-exists with it: the repeat is by the address the name gives and the slug the concept was made with
+ *        (story graph-operations-first-slice #103, ADR 0103 Decision 3); a name whose key another of this instance's
+ *        concepts holds (web 3 after web3) is refused key-in-use, the operation's own check, naming it, with no rule
+ *        and no citation; nothing changes
  *   CC9  an address that is held makes the concept take the next nonce, the concept-graph tag following it
  *   CC10 with every nonce to ~99 held it is refused no-free-address and nothing changes
  *   CC11 names are trimmed and their white space collapsed; each name problem is refused bad-name, and a description's
@@ -35,12 +38,12 @@
  *   CC15 nothing is signed; a visitor gets 401, a stranger 403, a text/plain body 415, and none changes anything; an
  *        admin's create is recorded as the admin's
  *   CC16 the command creates one too, recorded as the command's, and its refusal matches the route's
- *   CC17 it is listed with its guard, repeatKey and refusals, and has its /docs entry; inputs are checked
+ *   CC17 it is listed with no guard, its repeatKey and refusals, and has its /docs entry; inputs are checked
  *   (review round 2) CC21 a superset the write can't find fails the create, which keeps nothing; CC22 an invisible
  *        character after cat is refused, not made beside cat, and bad-name's published reason names it
  *   (review round 1) CC11b an invisible formatting character, and a name with no letter a–z or digit, are refused
  *        saying why; CC18 differs names the name; CC19 a plural swap the other way; CC20 a bad plural or description is
- *        refused before the rule reads the graph
+ *        refused before anything is read
  *
  * Story graph-operations-first-slice #75 (ADR graph-operations-first-slice/0075): the firmware flag, the note, and the
  * shares-word match, over conceptGraph's seed with `words` (its test plan's run, WORDS). Firmware's graph, set, property
@@ -71,7 +74,6 @@ const { test, run } = S.makeSuite('operations: graph create-concept');
 
 const ROUTE = '/api/tapestry/graph/create-concept';
 const DECL = path.join(ROOT, 'src/operations/catalog/graph/create-concept.js');
-const RULE = 'concept-slug-unique';
 const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROLE_OF_SUFFIX = { superset: 'superset', schema: 'json-schema', 'primary-property': 'primary-property', properties: 'properties-set', 'property-tree-graph': 'property-tree-graph', 'concept-graph': 'concept-graph', 'core-nodes-graph': 'core-nodes-graph' };
@@ -143,13 +145,15 @@ function main() {
       post('i-missing', 'owner', {}),
       post('i-type', 'owner', { name: 5 }),
       post('i-unknown', 'owner', { name: 'kettle', color: 'red' }),
+      post('web3', 'owner', { name: 'web3' }),
+      post('web-3', 'owner', { name: 'web 3' }),
       post('admin', 'admin', { name: 'admin lamp' }),
       { id: 'list', method: 'GET', url: '/api/tapestry/operations', caller: 'admin' },
     ], {
       spy: true,
       cli: [
         { id: 'cli', argv: ['graph', 'create-concept', '--name', 'lamp post'] },
-        { id: 'cli-refused', argv: ['graph', 'create-concept', '--name', 'cat'] },
+        { id: 'cli-refused', argv: ['graph', 'create-concept', '--name', 'web 3'] },
       ],
     });
     return { a, k, file, before };
@@ -287,7 +291,7 @@ test('CC4: graph history finds its entry by the header and by a core node', asyn
   }
 });
 
-test('CC5: the same name, or the same slug in other case and spacing, answers already-exists, changes nothing, and names what differs', async () => {
+test('CC5: the same name in other case and spacing answers already-exists, changes nothing, and names what differs', async () => {
   const first = await ok('cc1');
   const { before } = await main();
   for (const id of ['again', 'variant']) {
@@ -335,14 +339,17 @@ test('CC7: near matches and shared concepts are reported, never refused, and mor
   assert(widget.similar.every((x) => x.match === 'same-slug' && x.own === false && k.widgets.includes(x.concept)), 'each is another author\'s widget');
 });
 
-test('CC8: a name whose key another concept has under another slug is refused key-in-use, naming it; nothing changes', async () => {
+test('CC8: cat, whose slug became feline, is still found by the name it was made with; web 3 after web3 is refused key-in-use, naming it; nothing changes', async () => {
   const { k } = await main();
-  const body = await refused('cat', 409, 'key-in-use');
-  assert(body.rule === RULE, `the refusal comes from ${RULE}; got ${show(body)}`);
+  const d = await ok('cat');
+  assert(d.outcome === 'already-exists' && d.concept.conceptHeader === k.cat && d.change === null, `cat answers the seeded cat (ADR 0103 Decision 3); got ${show(d)}`);
   const g = await graph();
-  const cat = C.node(g, k.cat);
-  assert(String(body.error).includes(cat.props.uuid) || String(body.error).includes(k.cat), `it names the concept that has the key; got ${show(body.error)}`);
   assert(C.nodesAt(g, `39998:${TA}:cat~`).length === 0 && C.nodesAt(g, `39999:${TA}:cat-`).length === 7, 'no second cat was made: the seeded cat\'s seven core nodes, and no more');
+  const web3 = await ok('web3');
+  const body = await refused('web-3', 409, 'key-in-use');
+  assert(!('rule' in body) && !/BIBLE|rule 10/.test(String(body.error)), `the refusal is the operation's own, with no rule and no citation (ADR 0103 Decision 2); got ${show(body)}`);
+  assert(String(body.error).includes(web3.concept.address), `it names the concept that has the key; got ${show(body.error)}`);
+  assert(C.nodesAt(g, `39998:${TA}:web-3`).length === 0, 'nothing was made for web 3');
 });
 
 test('CC9: an address that is held makes the concept take the next nonce, the concept-graph tag following it', async () => {
@@ -388,10 +395,10 @@ test('CC11b: an invisible formatting character is refused, and a name with no le
   assert(C.nodesAt(await graph(), `39998:${TA}:bea-gle`).length === 0, 'the zero-width name made nothing');
 });
 
-test('CC18: a repeat by slug under another name names the name in differs: tea-room against tea room', async () => {
+test('CC18: a repeat by the address the name gives under another name names the name in differs: tea-room against tea room', async () => {
   const first = await ok('trim');
   const d = await ok('trim-dash');
-  assert(d.outcome === 'already-exists' && d.concept.conceptHeader === first.concept.conceptHeader, `tea-room has tea room's slug, so it is the repeat; got ${show(d)}`);
+  assert(d.outcome === 'already-exists' && d.concept.conceptHeader === first.concept.conceptHeader, `tea-room gives tea room's address and the slug it was made with, so it is the repeat; got ${show(d)}`);
   const by = Object.fromEntries((d.differs || []).map((x) => [x.input, x]));
   assert(by.name && by.name.given === 'tea-room' && by.name.holds === 'tea room', `differs names the name given and the name held; got ${show(d.differs)}`);
 });
@@ -403,11 +410,11 @@ test('CC19: a plural swap the other way: a concept whose singular is the plural 
   assert(d.outcome === 'created' && m && m.match === 'plural-swap', `mouse is reported, its singular the plural asked for; got ${show(d.similar)}`);
 });
 
-test('CC20: a bad plural or description is refused before the rule reads the graph: not key-in-use, though cat\'s key is taken', async () => {
+test('CC20: a bad plural or description is refused before anything is read', async () => {
   const p = await refused('order-plural', 400, 'bad-name');
-  assert(p.input === 'plural', `the plural's problem, before the key clash; got ${show(p)}`);
+  assert(p.input === 'plural', `the plural's problem, before the graph is read; got ${show(p)}`);
   const dsc = await refused('order-desc', 400, 'bad-description');
-  assert(dsc.input === 'description', `the description's problem, before the key clash; got ${show(dsc)}`);
+  assert(dsc.input === 'description', `the description's problem, before the graph is read; got ${show(dsc)}`);
 });
 
 test('CC21: a superset the write can\'t find when it joins a node to it fails the create, which keeps none of its nodes', async () => {
@@ -521,16 +528,16 @@ test('CC16: the command creates one too, recorded as the command\'s, and its ref
   const refusedCmd = a.cmd('cli-refused');
   assert(refusedCmd.code === 1, `a refused command exits 1; got ${refusedCmd.code}`);
   const rb = JSON.parse(refusedCmd.stdout);
-  const route = a.req('cat').body;
-  assert(rb.code === route.code && rb.error === route.error && rb.rule === route.rule, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
+  const route = a.req('web-3').body;
+  assert(rb.code === route.code && rb.error === route.error, `the command's refusal is the route's; command ${show(rb)}, route ${show(route)}`);
 });
 
-test('CC17: it is listed with its guard, repeatKey and refusals, has its /docs entry, and checks its inputs', async () => {
+test('CC17: it is listed with no guard, its repeatKey and refusals, has its /docs entry, and checks its inputs', async () => {
   needDecl();
   const { a } = await main();
   const e = ((a.req('list').body.data || {}).operations || []).find((o) => o.group === 'graph' && o.name === 'create-concept');
   assert(e, `graph create-concept is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
-  assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([RULE]) && show(e.repeatKey) === show(['name']), `a write for the owner and admins, guard ${RULE}, repeatKey [name]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
+  assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['name']), `a write for the owner and admins, no guard, repeatKey [name]; got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
   const codes = e.refusals.map((x) => x.code);
   for (const code of ['bad-name', 'bad-description', 'not-installed', 'no-free-address', 'key-in-use', 'missing-input', 'invalid-input', 'unknown-input', 'wrong-content-type', 'sign-in-required', 'not-allowed']) {
     assert(codes.includes(code), `its refusals include ${code}; got ${show(codes)}`);
