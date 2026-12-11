@@ -147,6 +147,11 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     answer names each concept whose class thread the link newly brings the nodes below `set` into, by key and name, with
     a note naming `graph list-misfits`; it walks up from both ends and reads no schema, and its help says what the link
     claims (ADR 0072 Question 4).
+103. `stories/graph-operations-first-slice/103-a-concepts-slug-may-repeat.md`: `graph create-concept` and
+    `graph update-concept` stop running the rule `concept-slug-unique`, which the firmware's fifteen rules dropped, so two
+    of the instance's concepts may hold one slug; create-concept finds a repeated call by the address the name gives and
+    refuses a key another of the instance's concepts holds (`key-in-use`) by its own check, read after its lock, and
+    update-concept checks a slug's shape alone (ADR 0103).
 
 ## Key facts / guardrails
 
