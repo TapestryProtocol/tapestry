@@ -1,0 +1,176 @@
+# Review: Story 100, the owner's protected concepts are held on the write path
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff.
+**Date:** 2026-12-10
+**Diff:** `git diff origin/staging...8f7b0ae79` (three commits: failing tests `69b818bc8`, code `eaf720ca0`, CLI documents `8f7b0ae79`). Round 1.
+
+## Quality gates
+
+- [ ] `npm test` and the full `test/operations.test.js`: not run here. The builder's run was going in the worktree while this review was written.
+- [x] `test/operations/graph/protected-concepts.test.js`: 19 passed.
+- [x] `write-path.test.js` 13, `graph/batch.test.js` 51, `catalog-counts.test.js` 15, `help-matches-answers.test.js` 23, `change-entry-fields.test.js` 7, `graph/create-element.test.js` 41, `graph/create-set.test.js` 35, `graph/delete-node.test.js` 40, `rules/repair.test.js` 16, `graph/adopt.test.js` 68. All passed.
+- [x] The reviewer read the story, its test plan, ADR 0100, the whole diff, `write.js`, `batch.js`'s `apply`, `adopt.js`'s call of `applyWrite`, and `ownConcepts` and `headerOf` in `_concepts.js`.
+- [x] 73 mutations, each on a copy of `8f7b0ae79` outside the worktree, the file put back from the clean copy after its run: 52 killed, 21 survived. Section Mutations lists them.
+- [x] Four probes outside the suites, on the same copy, over the suite's own WORLD graph on the Cypher engine: 43 admin writes the suite doesn't make (P-A); rulings used past what they name, read counts and batch edges (P-B); failing reads and an unknown assistant key (P-C); a marked header with no superset (P-D).
+- [x] No protected path is in the diff: nothing under `src/operations/rules/`, `src/firmware/`, `firmware/`, and neither `docs/GRAPH_RULES.md` nor `catalog/lifecycle/_seed.js`.
+- [x] No person's name and no task id in an added line or a commit message.
+- [ ] Nothing was run against a real Neo4j, and no Docker.
+
+## Spec and ADR adherence
+
+- [x] **AC1, for a concept with a superset.** P-A: an admin's `link-set` under toy's superset, `unlink-set` of ball from toy, `declare-shared`, `defer-sharing`, `update-concept`, `add-to-concept` of Oak into toy and of Teddy into shelf, `remove-relationship` out of Teddy and `delete-node` of an outside node linked to Teddy are each refused 403 `protected-concept` naming toy, and nothing is kept. Finding 3 is the concept with no superset.
+- [x] **AC2.** PC4 and P17.
+- [ ] **AC3 and AC4.** A ruling that names the concept passes and the entry names it (PC5; C1 to C4, W9, W12 killed). A ruling can be used on a protected concept it doesn't name (findings 1 and 2).
+- [x] **AC5.** The owner and a local caller run the statements they ran before: 13 reads for the owner's `create-element` against 23 for an admin's (P-B). A caller with no role is held by the code and by no test (finding 5).
+- [x] **AC6.** PC8; P28 and P29 killed.
+- [x] **AC7.** PC10, PC11. P-A adds: an admin's `link-set` of shelf under `ruling`'s or `protected`'s superset, `add-to-concept` of Oak into `ruling`, a relationship out of a ruling, and `update-concept` of shelf to the slug `protected` are refused. `create-concept` named `Protected` answers `already-exists` with no change.
+- [x] **AC8.** PC13; W1, W2, W10 killed. P-B: a reference in `ruling` is `invalid-input`, a batch's ruling doesn't open a control concept, and a step that links out of Teddy to a node an earlier step made is refused.
+- [x] **AC9.** PC1, PC14.
+- [x] **AC10.** PC18; I1, I2, D1 to D3, B1 killed. P-B: `ruling` given as other text or as null is `invalid-input` (the pattern itself has no test: finding 9).
+- [x] **AC11.** PC19. The skill, the README, the input's description and the refusal's `when` say the same thing. The skill's sentence "A ruling opens only the concepts it names and the concepts below them" is the one findings 1 and 2 break.
+- [x] **Decision 4, item 7.** PC16 fails the read after `apply`. P-C fails the first read and the ruling's read: each answers 500 `failed` and keeps nothing.
+- [x] **Decision 5, `graph adopt`.** By reading: each item goes through `applyWrite` with the caller, and a refusal becomes the item's `failed` with `reason: protected-concept`. No test runs it (finding 8).
+- [x] **The refusal.** 403, `protected-concept`, `concepts` sorted, the words name each concept and say how to get a ruling; in a batch it has `step`.
+- [x] **The fourteen changed suites.** Twelve compare `ownInputs`, the listed inputs without `ruling`, and PC18 holds `ruling` on all 29 writes, so nothing is lost there. CE12 and CS14 lost something (finding 6).
+
+## Findings
+
+### Blocking
+
+1. **A ruling on one protected concept can be made to open another, with `graph link-set`.** `protected.js:187` to `:195` (`changedKeys`) and `:222` to `:231` (`judge`). `link-set`'s change names the parent alone in `from`; the set that goes under it is only `to`. The parent's concept is the only one judged, and afterwards the child's concept is below the parent's, so the parent's ruling opens it. P-B, with the owner having marked shelf as well as toy, the admin citing shelfRuling each time:
+   - `create-element` in toy: 403, "doesn't name it".
+   - `link-set` of toy's superset under shelf's: 200, entry with `ruling`.
+   - `create-element` in toy, `update-concept` of toy's description, `delete-node` of Teddy: 200 each, entries with `ruling`.
+
+   So AC4's "a ruling that names other concepts is refused" doesn't hold for an admin who holds any ruling. The same gap with no ruling at all: an admin's `link-set` of toy's superset under free shelf's passes (P-A), and every element of toy is then an element of shelf too, while `add-to-concept` of one toy element into shelf is refused. `link-set` of `ruling`'s superset under shelf's passes the same way. **Fix:** count the `to` of `set-linked` (and of `set-unlinked`) as a changed key, since the set's place in the class thread changes; and judge it by finding 2's rule. **Tests:** the three steps above, with the link refused naming toy; an admin's `link-set` of toy's superset under a free concept's refused with no ruling; the same for `ruling`'s superset, refused as a control concept.
+
+2. **A node of two protected concepts is opened by a ruling on either, and the write itself may add the second.** `protected.js:224` to `:229`. `judge` joins the node's concepts from before and after the write, joins their openers, and passes when the ruling names any one. P-B:
+   - shelf marked too, toyRuling cited: `add-to-concept` of Oak (shelf's element) into toy answers 200. Oak gained a section and no ruling named shelf.
+   - ballRuling cited: `add-to-concept` of Teddy (toy's own element) into ball answers 200. AC3 says a ruling on the subconcept doesn't open the parent's nodes.
+
+   A later `update-node` or `delete-node` of the same node is refused in both cases, since those changes also name the first concept's header. **Fix:** a changed node passes only when the ruling opens every protected concept it belonged to before the write, by the `up` read before the write, and every one it belongs to after. A concept that another of the node's concepts is below needs no opener of its own (Red is in ball and, through the thread, in toy; ballRuling still opens Red). **Tests:** the two cases above, each refused and naming the concept the ruling leaves out; Red still opened by ballRuling.
+
+3. **A marked header with no superset is not protected, and nothing says so.** `protected.js:123` to `:136`. The statement that finds the protected concepts needs `(m)-[:IS_THE_CONCEPT_FOR]->(ms:Superset)`. A marked header without one gives no row, so the header itself is not in the state. P-D: the owner adds a header-only concept (another author's `widget`, as the seed has twelve) to `protected`, 200; an admin's `add-relationship` out of that header then answers 200 with no ruling, where the same write out of toy's header is 403. AC1 names the header first among a protected concept's nodes. **Fix:** every marked header is a protected concept whether or not the walk from its superset answers (add each `m` to `up` before the superset steps, with an `OPTIONAL MATCH` or a statement of its own). **Test:** P-D, refused naming the header.
+
+### Non-blocking
+
+4. **No test changes a protected concept's superset, a set, a core node or a property tree node alone.** Mutations P4, P6 and P8 drop the core nodes, the class thread's nodes and the property tree from `nodesOf` and all 19 tests pass: every write the suite makes also names the header in `concept` or an element. WORLD's seed has no schema node for firmware's `set` and `property`, so `create-set`, `add-property` and the other property writes answer `no-schema` there and can't be tried (P-A). The ADR's "What was checked", item 2, rests on these writes naming the header, and no test holds that. **Fix:** tests for `link-set` under toy's superset (kills P6), a relationship out of a core node of toy such as its JSON schema node (P4) and one out of a property of toy (P8); and a seed on which an admin's `create-set` and `add-property` on toy run and are refused.
+
+5. **A caller with no role is held by no test.** `protected.js:54`. Mutation P3 holds only `admin` and survives. Decision 3 says every caller other than the owner and a local one is guarded. **Fix:** an in-process test of `isGuarded` over `owner`, `local`, `admin`, `signed-in`, `{}`, `null` and `undefined`.
+
+6. **CE12 and CS14 no longer hold the lock-first rule for a read of the own concepts.** `test/operations/graph/create-element.test.js:426`, `create-set.test.js:404`. The new filter drops every leading read that `guardRead` matches, in every transaction, whoever the caller. Mutation X1 makes `create-element`'s `apply` call `ownConcepts` before its lock, and CE12 passes; before this story its first two entries had to be the lock. **Fix:** drop one leading guard read at most, and only in a transaction of an admin's call; an owner's or local caller's transaction starts with the lock, as before.
+
+7. **A batch reads the whole protected state twice for every step, and the ADR's cost line doesn't say so.** `write.js:80` and `:97`. P-B: three `create-element` steps cost an admin 74 reads against the owner's 39: five for the batch's own call, which changes nothing, and ten a step. At the cap of 500 steps that is about 5,000 reads, each answering every node of every protected and control concept. The state after step n is the state before step n+1. **Fix:** `writeStep` takes the state the step before it read last, through the context, and the batch's own call reads none; add the batch's cost to the ADR's Reads line. A test that counts the statements of a three-step batch.
+
+8. **`graph adopt` under the guard has no test and no word in its help.** Decision 5 says an agent's adoption into a protected concept is refused. The code does it item by item, and the answer is 200 with the item `failed`, `reason: protected-concept`. **Fix:** one test in `adopt.test.js` over a watched, protected concept, as an admin and as a local caller; a sentence in `adopt`'s description.
+
+9. **Smaller gaps the survivors show.**
+   - P41: an entry names any ruling cited, needed or not, and no test fails. Decision 4 says an entry of a write that cited a ruling it didn't need has no `ruling`. Test: an admin's write into shelf citing shelfRuling, with shelf unmarked.
+   - W7, W8: `apply` and the declared guards are handed `ruling` among the inputs and no test fails. Decision 2 says `apply` never sees it. Test: a fixture write whose `apply` answers the names of its inputs.
+   - P20: the rulings left out of the control nodes. PC10's writes all name `ruling`'s header too. Test: an admin's relationship out of a ruling (P-A has it refused).
+   - P33, P34, P35, P37: `judge` reading the control or protected nodes from one state only, either one, and the openers from the state before only. W4 and W5 show both reads are needed, and no test says for what. Tests in process, as PC17 is: `judge` over hand-made states for a node only the state before holds (a delete), one only the state after holds, and a concept only the state after puts below another. And one run: an admin's `delete-concept` of an emptied `ruling`, refused.
+   - P18: a ruling on the middle of three levels. WORLD has two. Test: a concept below ball, opened by ballRuling and by toyRuling.
+   - P47: the input's key pattern. Test: `ruling: "x"` is `invalid-input`.
+   - C5, C6: `recordChange`'s refusal of a ruling that isn't text, and the entry schema's `ruling` line. A unit test for the first; for the second, `help-matches-answers` or `change-entry-fields` should compare an answered entry with `ruling` against the schema.
+
+### Left
+
+1. **The assistant's key not known.** `ownConcepts` answers no concepts then, so the guard reads an empty state. P-C ran five admin writes that way and each refused on its own (`not-installed`, `undeclared-type`). The guard doesn't hold this by itself; a line in `stateOf`'s header would say so.
+2. **Every admin write pays, wherever it writes.** With a control concept, ten reads a write whether or not it touches anything protected (P-B: 23 against 13), and two of them answer every element of every protected concept. The ADR says this is to be measured on first use. Reading only what the changed keys reach would cost less; no change asked here.
+3. **Two writes at once.** The state before `apply` is read before the write's lock. An owner's mark that commits while an admin's write runs is seen by the read after `apply` or not at all, as for any two transactions. No finding.
+4. **Mutations that change no answer.** P15 (`up` always holds a concept above itself, since the pairs include each concept with itself), P19 (control concepts are judged first, so the filter decides nothing), P26 (an unreadable JSON gives no view, so the `if` decides nothing; no test has an unreadable ruling) and W6 (a write that changed nothing has no keys to judge; the cost is one read). P19 and P26 are code that could go.
+5. **An admin may rename a free concept to the name `ruling`** when its slug tag stays as it was (P-A). The slug decides, as the ADR has it.
+6. **The story's criteria are ticked while its status is In Progress.** AC1, AC3 and AC4 don't hold as written until findings 1 to 3 are fixed.
+
+## Mutations
+
+73 run, 52 killed, 21 survived. One more, P27, was a control that changes no behaviour and is not counted.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| P1 | `isGuarded`: the owner is held | killed | PC2 |
+| P2 | `isGuarded`: a local caller is held | killed | PC3 |
+| P3 | `isGuarded`: only `admin` is held | survived | |
+| P4 | `nodesOf`: core nodes left out | survived | |
+| P5 | `nodesOf`: the header left out | killed | PC7 |
+| P6 | `nodesOf`: superset and sets left out | survived | |
+| P7 | `nodesOf`: elements left out | killed | PC5 |
+| P8 | `nodesOf`: property tree left out | survived | |
+| P9 | `nodesOf`: the thread from one step down | killed | PC5 |
+| P10 | `stateOf`: empty with no `protected`, though `ruling` exists | killed | PC11 |
+| P11 | `stateOf`: empty unless both control concepts exist | killed | PC11 |
+| P12 | the mark concept's slug changed | killed | PC2 |
+| P13 | the ruling concept's slug changed | killed | PC5 |
+| P14 | `up`: the concept above not recorded | killed | PC7 |
+| P15 | `up`: the concept itself not recorded | survived | |
+| P16 | `up`: above and below swapped | killed | PC7 |
+| P17 | pairs: no walk down to subconcepts | killed | PC7 |
+| P18 | pairs: only the marked concept is "above" | survived | |
+| P19 | a control concept may also be a protected one | survived | |
+| P20 | the rulings are no control nodes | survived | |
+| P21 | no element of `ruling` is a ruling | killed | PC5 |
+| P22 | `byNode`: elements left out | killed | PC8 |
+| P23 | `byNode`: header, core, thread and tree left out | killed | PC7 |
+| P24 | no section key for a ruling | killed | PC5 |
+| P25 | `rulingOf`: any node may be cited | killed | PC6 |
+| P26 | `rulingOf`: an unreadable JSON is still read | survived | |
+| P28 | `changedKeys`: `from` left out | killed | PC8 |
+| P29 | `changedKeys`: `to` counted | killed | PC8 |
+| P30 | `changedKeys`: `nodes` left out | killed | PC17 |
+| P31 | `changedKeys`: `concept` left out | killed | PC7 |
+| P32 | `judge`: controls from the state before only | killed | PC11 |
+| P33 | `judge`: controls from the state after only | survived | |
+| P34 | `judge`: protected nodes from the state before only | survived | |
+| P35 | `judge`: protected nodes from the state after only | survived | |
+| P36 | `judge`: a ruling on the concept above doesn't open | killed | PC7 |
+| P37 | `judge`: openers from the state before only | survived | |
+| P38 | `judge`: an opened key is still closed | killed | PC5 |
+| P39 | `judge`: any ruling opens any protected concept | killed | PC6 |
+| P40 | `judge`: a ruling opens the control concepts | killed | PC10 |
+| P41 | `judge`: the entry names any ruling cited | survived | |
+| P42 | the two bad-citation wordings swapped | killed | PC6 |
+| P43 | `namesOf`: no names | killed | PC2 |
+| P44 | a protected concept's refusal has no `concepts` | killed | PC2 |
+| P45 | a control concept's refusal has no `concepts` | killed | PC10 |
+| P46 | the refusal's status 409 | killed | PC2 |
+| P47 | the `ruling` input has no pattern | survived | |
+| P48 | the refusal names only the first closed concept | killed | PC4 |
+| P49 | only the first concept of a closed key is named | killed | PC9 |
+| W1 | `write.js`: a step never takes its batch's ruling | killed | PC13 |
+| W2 | the batch's ruling stands over the step's | killed | PC13 |
+| W3 | no write is guarded | killed | PC2 |
+| W4 | no read before `apply` | killed | PC5 |
+| W5 | no read after `apply` | killed | PC11 |
+| W6 | a write that changed nothing is judged | survived | |
+| W7 | `apply` gets `ruling` among its inputs | survived | |
+| W8 | the declared guards get `ruling` among the inputs | survived | |
+| W9 | the entry never names the ruling | killed | PC5 |
+| W10 | the context hands no ruling to a batch's steps | killed | PC13 |
+| W11 | the ruling is never read | killed | PC5 |
+| W12 | `passedBy` never set | killed | PC5 |
+| C1 | `changes.js`: `ruling` not stored | killed | PC5 |
+| C2 | `recordChange`: `ruling` not answered | killed | PC5 |
+| C3 | `entryOf`: `ruling` not answered by history | killed | PC5 |
+| C4 | `readHistory`: `ruling` not read | killed | PC5 |
+| C5 | `recordChange`: a ruling that isn't text is taken | survived | |
+| C6 | the entry schema has no `ruling` (also run: `change-entry-fields`, `help-matches-answers`) | survived | |
+| I1 | `index.js`: every operation takes `ruling` | killed | PC18 |
+| I2 | no operation takes `ruling` | killed | PC3 |
+| D1 | `declaration.js`: every operation lists `protected-concept` | killed | PC18 |
+| D2 | a declared `ruling` input is no problem | killed | PC18 |
+| D3 | no operation lists `protected-concept` | killed | PC2 |
+| B1 | `_batch.js`: `keyInputsOf` counts `ruling` (run: `graph/batch.test.js`) | killed | GB10 |
+| X1 | `create-element.js`: `ownConcepts` read before the lock (run: `graph/create-element.test.js`) | survived | |
+
+Survivors by finding: P4, P6, P8 are finding 4. P3 is finding 5. X1 is finding 6. P18, P20, P33, P34, P35, P37, P41, P47, W7, W8, C5, C6 are finding 9. P15, P19, P26, W6 are Left 4.
+
+## Verdict
+
+**CHANGES_REQUESTED**
+
+The guard holds every write the suite and probe P-A made with no ruling, a failed read fails the write, and a batch's steps are held one by one. Three things stop it. An admin with a ruling for one protected concept can put another under it and then change that one (finding 1). A ruling on one of a node's two protected concepts opens the node (finding 2). A marked header with no superset is not protected (finding 3). Findings 4 to 9 are tests, one fix to two existing tests, and the batch's read cost.
+
+## After the fixes
+
+- [ ] Findings 1 to 3 fixed with their tests; findings 4 to 9 settled.
+- [ ] The story's status and criteria are left as they are until the next round.
