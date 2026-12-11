@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Part · the preview panel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<aside aria-label="Preview" style="box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<sc-if value="{{ showConceptDog }}" hint-placeholder-val="{{ true }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;">
+<p class="caption" style="margin: 0;"><span style="font-weight: var(--font-weight-semibold);">Concept</span></p>
+<h2 class="h4" style="margin: 0; overflow-wrap: anywhere;">dog</h2>
+</div>
+<a class="body-small" href="R3-Concepts.dc.html" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Names</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">dog (singular) · dogs (plural)</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Description</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">Dog is a concept.</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Sets</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 set</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Properties</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 property</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Elements</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 element</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Sits under</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">Under no other concept. Outside the concept <span style="font-weight: var(--font-weight-semibold);">word</span></dd>
+</div>
+</dl>
+<a class="body-small" href="R3-Dog.dc.html" aria-label="Open dog" style="display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 1px solid transparent; border-radius: var(--radius-lg); background: rgb(var(--brand-primary)); box-shadow: var(--shadow-primary-lg); color: hsl(var(--primary-foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap; text-decoration: none;">Open</a>
+</div></sc-if>
+<sc-if value="{{ showPairDog }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;">
+<p class="caption" style="margin: 0;"><span style="font-weight: var(--font-weight-semibold);">Concept</span></p>
+<h2 class="h4" style="margin: 0; overflow-wrap: anywhere;">dog</h2>
+</div>
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Names</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">dog (singular) · dogs (plural)</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Description</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">Dog is a concept.</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Sets</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 set</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Properties</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 property</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Elements</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">1 element</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Sits under</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">Under no other concept. Outside the concept <span style="font-weight: var(--font-weight-semibold);">word</span></dd>
+</div>
+</dl>
+<a class="body-small" href="R3-Dog.dc.html" aria-label="Open dog" style="display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 1px solid transparent; border-radius: var(--radius-lg); background: rgb(var(--brand-primary)); box-shadow: var(--shadow-primary-lg); color: hsl(var(--primary-foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap; text-decoration: none;">Open</a>
+</div></sc-if>
+<sc-if value="{{ showJoinGrokBotProject }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: flex-end; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Relationship</dt>
+<dd class="body-small" style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);"><span>project is set to take its values from the concept <span style="font-weight: var(--font-weight-semibold);">project</span>.</span><a class="body-small" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--brand-link));">project</a><span>The tapestry&#x27;s own list names this relationship.</span></dd>
+</div>
+</dl>
+</div></sc-if>
+<sc-if value="{{ showWordDogSchema }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;">
+<p class="caption" style="margin: 0;"><span style="font-weight: var(--font-weight-semibold);">Word</span> · JSON Schema of <span style="font-weight: var(--font-weight-semibold);">dog</span> · the rules its elements must meet</p>
+<h2 class="h4" style="margin: 0; overflow-wrap: anywhere;">JSON schema for the concept of dogs</h2>
+</div>
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Description</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">the json schema for the concept of dogs</dd>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">json schema</dt>
+<dd class="body-small" style="margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);"><span class="caption" style="display: inline-flex; align-items: center; gap: var(--space-1); box-sizing: border-box; min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--tone-red-text); border-radius: var(--radius-full); background: var(--tone-red-text); color: hsl(var(--card)); font-weight: var(--font-weight-semibold); white-space: nowrap;"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style="flex: none;"><path d="M5 0 L10 5 L5 10 L0 5 Z" style="fill: currentColor;"></path></svg>Fails</span><span class="body-small">The field <span class="mono">jsonSchema.definitions</span> is missing.</span></dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Directly in these sets</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">superset for the concept of json schemas</dd>
+</div>
+</dl>
+<a class="body-small" href="R3-Schema.dc.html" aria-label="Open JSON schema for the concept of dogs" style="display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 1px solid transparent; border-radius: var(--radius-lg); background: rgb(var(--brand-primary)); box-shadow: var(--shadow-primary-lg); color: hsl(var(--primary-foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap; text-decoration: none;">Open</a>
+</div></sc-if>
+<sc-if value="{{ showRelationshipReportsTo }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1); min-width: 0;">
+<p class="caption" style="margin: 0;"><span style="font-weight: var(--font-weight-semibold);">Relationship</span></p>
+<h2 class="h4" style="margin: 0; overflow-wrap: anywhere;">IS_A_PROPERTY_OF</h2>
+</div>
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">From</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">reportsTo</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">Relationship type</dt>
+<dd class="mono" style="margin: 0; overflow-wrap: anywhere;">IS_A_PROPERTY_OF</dd>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-0-5);">
+<dt class="caption" style="font-weight: var(--font-weight-semibold);">To</dt>
+<dd class="body-small" style="margin: 0; overflow-wrap: anywhere;">primary property for the concept of grok bots</dd>
+</div>
+</dl>
+<p class="body-small" style="margin: 0;">reportsTo sits under primary property for the concept of grok bots in the property tree.</p>
+<a class="body-small" href="#top" aria-label="Open IS_A_PROPERTY_OF" style="display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 1px solid transparent; border-radius: var(--radius-lg); background: rgb(var(--brand-primary)); box-shadow: var(--shadow-primary-lg); color: hsl(var(--primary-foreground)); font-weight: var(--font-weight-semibold); white-space: nowrap; text-decoration: none;">Open</a>
+</div></sc-if>
+<sc-if value="{{ showReading }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: flex-end; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading dog…</p>
+<div aria-hidden="true" style="display: flex; flex-direction: column; gap: var(--space-3);">
+<span style="display: block; width: 160px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 286px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 240px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showFailed }}" hint-placeholder-val="{{ false }}"><div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3);">
+<div style="display: flex; align-items: flex-start; justify-content: flex-end; gap: var(--space-2);">
+<a class="body-small" href="#top" aria-label="Close the preview" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<section role="alert" style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<h3 class="body" style="margin: 0; color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not read dog.</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</div>
+</section>
+</div></sc-if>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["concept-dog","pair-dog","join-grok-bot-project","word-dog-schema","relationship-reports-to","reading","failed"],"default":"concept-dog"},"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":320,"height":458}}'>
+class Component extends DCLogic {
+renderVals() {
+const show = this.props.show ?? "concept-dog";
+const appearance = this.props.appearance ?? "light";
+return {
+showConceptDog: show === "concept-dog",
+showPairDog: show === "pair-dog",
+showJoinGrokBotProject: show === "join-grok-bot-project",
+showWordDogSchema: show === "word-dog-schema",
+showRelationshipReportsTo: show === "relationship-reports-to",
+showReading: show === "reading",
+showFailed: show === "failed"
+};
+}
+}
+</script>
+</body>
+</html>

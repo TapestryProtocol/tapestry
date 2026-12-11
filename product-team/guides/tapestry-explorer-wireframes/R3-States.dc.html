@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet · a control&#x27;s looks, and reading, failed and nothing to show</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.t,.f{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody th,.t tbody td,.f tbody th,.f tbody td{border-top:1px solid hsl(var(--border))}
+.f tbody tr:first-child th,.f tbody tr:first-child td{border-top:0}
+</style>
+</helmet>
+<div id="top" style="color-scheme: light; box-sizing: border-box; width: 1280px; min-height: 3200px; padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<h1 class="h2" style="margin: 0;">States</h1>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">A control at rest, pointed at and focused. Then a table, a card and a panel while the Explorer reads them, after a failed read, and with nothing to show.</p>
+</div>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">A control</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">At rest</p>
+<div style="flex: none; width: 129px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Pointed at</p>
+<div style="flex: none; width: 129px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><a class="body-small" href="#top" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 2px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: rgb(var(--brand-link) / 0.10); color: rgb(var(--brand-link)); font-weight: var(--font-weight-semibold); white-space: nowrap; text-decoration: none;">Try again</a></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Focused</p>
+<div style="flex: none; width: 129px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><button type="button" class="body-small" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; padding: var(--space-2) var(--space-6); border: 2px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); background: transparent; color: rgb(var(--brand-link)); font-weight: var(--font-weight-semibold); white-space: nowrap; outline: 2px solid rgb(var(--brand-link)); outline-offset: 2px; cursor: pointer;">Try again</button></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<p class="caption" style="margin: 0;">The second and third looks are stills. A reader sees them by pointing at a control or by moving focus to it.</p>
+</div>
+</x-import>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">A table</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Reading</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><section aria-labelledby="r3-cut-reading-title" style="background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm);">
+<div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+<h2 id="r3-cut-reading-title" class="h4" style="margin: 0;">Elements</h2>
+<p class="body-small" style="margin: 0;">The words that belong to the concept <span style="font-weight: var(--font-weight-semibold);">custom nip</span>, each with the result of its check.</p>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading the elements of the concept <span style="font-weight: var(--font-weight-semibold);">custom nip</span>…</p>
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-4); border-top: 1px solid hsl(var(--border));">
+<span style="display: block; flex: none; width: 200px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="flex: 1 1 auto;"></span>
+<span style="display: block; flex: none; width: 32px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-4); border-top: 1px solid hsl(var(--border));">
+<span style="display: block; flex: none; width: 200px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="flex: 1 1 auto;"></span>
+<span style="display: block; flex: none; width: 32px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-4); border-top: 1px solid hsl(var(--border));">
+<span style="display: block; flex: none; width: 200px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="flex: 1 1 auto;"></span>
+<span style="display: block; flex: none; width: 32px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-4); border-top: 1px solid hsl(var(--border));">
+<span style="display: block; flex: none; width: 200px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="flex: 1 1 auto;"></span>
+<span style="display: block; flex: none; width: 32px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: 0 var(--space-4); border-top: 1px solid hsl(var(--border));">
+<span style="display: block; flex: none; width: 200px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="flex: 1 1 auto;"></span>
+<span style="display: block; flex: none; width: 32px; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</section></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Failed</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><section aria-labelledby="r3-cut-failed-title" style="background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm);">
+<div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+<h2 id="r3-cut-failed-title" class="h4" style="margin: 0;">Elements</h2>
+<p class="body-small" style="margin: 0;">The words that belong to the concept <span style="font-weight: var(--font-weight-semibold);">custom nip</span>, each with the result of its check.</p>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<section role="alert" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<p class="body-small" style="margin: 0; color: hsl(var(--foreground));"><span style="color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not work out the marks.</span> The rows are complete. Only the marks are missing.</p>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</section>
+</div>
+<div style="overflow-x: auto;">
+<table class="t" style="width: 100%;">
+<thead>
+<tr>
+<th scope="col" class="caption" style="width: 43%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">Name</th>
+<th scope="col" class="caption" style="width: 28%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">Directly in these sets</th>
+<th scope="col" class="caption" style="width: 29%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">Checked against the JSON Schema of <span style="font-weight: var(--font-weight-semibold);">custom nip</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-0-5) var(--space-2); text-align: left; font-weight: var(--font-weight-body);"><div style="display: flex; align-items: flex-start; gap: var(--space-1);"><div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Contextual Ratings (draft)</a></div></div></th>
+<td class="body-small" style="padding: var(--space-0-5) var(--space-2);"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">superset for the concept of draft nips</a></td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">No mark</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-0-5) var(--space-2); text-align: left; font-weight: var(--font-weight-body);"><div style="display: flex; align-items: flex-start; gap: var(--space-1);"><div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Dual Field Contexts (draft)</a></div></div></th>
+<td class="body-small" style="padding: var(--space-0-5) var(--space-2);"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">superset for the concept of draft nips</a></td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">No mark</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-0-5) var(--space-2); text-align: left; font-weight: var(--font-weight-body);"><div style="display: flex; align-items: flex-start; gap: var(--space-1);"><div style="display: flex; flex-direction: column; align-items: flex-start; min-width: 0;"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Widgets (draft)</a></div></div></th>
+<td class="body-small" style="padding: var(--space-0-5) var(--space-2);"><a href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">superset for the concept of draft nips</a></td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">No mark</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Nothing to show</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><section aria-labelledby="r3-cut-nothing-title" style="background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm);">
+<div style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1);">
+<h2 id="r3-cut-nothing-title" class="h4" style="margin: 0;">Elements</h2>
+<p class="body-small" style="margin: 0;">The words that belong to the concept <span style="font-weight: var(--font-weight-semibold);">custom nip</span>, each with the result of its check.</p>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<label for="r3-cut-nothing-filter" class="body-small">Filter these elements by name</label>
+<input id="r3-cut-nothing-filter" type="search" class="body-small" value="zebra" style="box-sizing: border-box; width: 240px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-md); background: hsl(var(--muted)); color: hsl(var(--foreground));">
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-6) var(--space-4);">
+<h3 class="body" style="margin: 0; font-weight: var(--font-weight-semibold);">No element here has “zebra” in its name.</h3>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Clear the filter</x-import>
+</div>
+</section></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">A card</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Reading</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Tapestries that list this concept</h2>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading the tapestries that list this concept…</p>
+<div aria-hidden="true" style="display: flex; flex-direction: column; gap: var(--space-3);">
+<span style="display: block; width: 320px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 240px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 96px; max-width: 100%; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</div>
+</div>
+</x-import></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Failed</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Tapestries that list this concept</h2>
+<section role="alert" style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<h3 class="body" style="margin: 0; color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not read the tapestries that list this concept.</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</div>
+</section>
+</div>
+</x-import></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Nothing to show</p>
+<div style="flex: none; width: 704px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Tapestries that list this concept</h2>
+<p class="body-small" style="margin: 0;">No tapestry lists this concept.</p>
+</div>
+</x-import></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">A panel</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Reading</p>
+<div style="flex: none; width: 256px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><div style="box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading the rows of Elements…</p>
+<div aria-hidden="true" style="display: flex; flex-direction: column; gap: var(--space-3);">
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</div>
+</div>
+</div>
+</div></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Failed</p>
+<div style="flex: none; width: 256px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><div style="box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<section role="alert" style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<h3 class="body" style="margin: 0; color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not read the elements of custom nip.</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</div>
+</section>
+</div>
+</div>
+</div></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);">
+<p class="body-small" style="margin: 0; flex: none; width: 240px; font-weight: var(--font-weight-semibold);">Nothing to show</p>
+<div style="flex: none; width: 256px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);"><div style="box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="r3-list-filter-1" class="body-small">Filter these elements by name</label>
+<input id="r3-list-filter-1" type="search" class="body-small" value="zebra" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-md); background: hsl(var(--muted)); color: hsl(var(--foreground));">
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2);">
+<p class="body-small" style="margin: 0;">No row matches “zebra”.</p>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Clear the filter</x-import>
+</div>
+</div>
+</div>
+</div></div>
+<p class="caption" style="margin: 0; flex: 1 1 240px;"><br></p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

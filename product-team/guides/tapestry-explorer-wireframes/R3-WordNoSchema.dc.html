@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A word whose concept has no JSON Schema · a sample</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.t,.f{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody th,.t tbody td,.f tbody th,.f tbody td{border-top:1px solid hsl(var(--border))}
+.f tbody tr:first-child th,.f tbody tr:first-child td{border-top:0}
+</style>
+</helmet>
+<div style="color-scheme: light; min-height: 100vh; display: flex; flex-direction: column; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="position: sticky; top: 0; z-index: 40;"><dc-import name="R3-TopBar" viewer="owner" menu="closed" appearance="light" layout="wide" hint-size="100%,64px"></dc-import></div>
+<main style="box-sizing: border-box; width: 100%; max-width: var(--container-app); margin: 0 auto; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4);">
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<button type="button" class="body-small" aria-expanded="false" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; color: rgb(var(--brand-link)); cursor: pointer;">Show list</button>
+<div style="position: relative;">
+<button type="button" class="body-small" aria-expanded="false" style="display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid rgb(var(--brand-link)); border-radius: var(--radius-lg); color: rgb(var(--brand-link)); text-decoration: none; background: transparent; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex: none; fill: none; stroke: currentColor; stroke-width: 1.5;"><path d="M4 4 L12 5 M4 4 L8 12"></path><circle cx="4" cy="4" r="2" style="fill: currentColor; stroke: none;"></circle><circle cx="12" cy="5" r="2" style="fill: currentColor; stroke: none;"></circle><circle cx="8" cy="12" r="2" style="fill: currentColor; stroke: none;"></circle></svg>Whole graph</button>
+</div>
+<nav aria-label="Where you are" style="flex: 1 1 320px; min-width: 0;">
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1);">
+<li style="display: inline-flex; align-items: center; gap: var(--space-1);"><a class="body-small" href="R3-Concepts.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--brand-link));">Whole graph</a><span class="body-small" aria-hidden="true">›</span></li>
+<li style="display: inline-flex; align-items: center; gap: var(--space-1);"><a class="body-small" href="R3-Concepts.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--brand-link));">Concepts</a><span class="body-small" aria-hidden="true">›</span></li>
+<li style="display: inline-flex; align-items: center; gap: var(--space-1);"><a class="body-small" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--brand-link));">kitchen recipe</a><span class="body-small" aria-hidden="true">›</span></li>
+<li style="display: inline-flex; align-items: center; gap: var(--space-1);"><a class="body-small" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--brand-link));">Elements</a><span class="body-small" aria-hidden="true">›</span></li>
+<li style="display: inline-flex; align-items: center;"><span class="body-small" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--font-weight-semibold);">Flatbread</span></li>
+</ol>
+</nav>
+<button type="button" class="body-small" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); background: transparent; border: 0; color: rgb(var(--brand-link)); cursor: pointer;">Copy link</button>
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<label for="r3-search" class="body-small">Search the whole graph</label>
+<input id="r3-search" type="search" class="body-small" style="box-sizing: border-box; width: 240px; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-md); background: hsl(var(--card)); color: hsl(var(--foreground));">
+</div>
+</div>
+<div style="position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4);">
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<p class="body-small" style="margin: 0;"><span style="font-weight: var(--font-weight-semibold);">Word</span> · an element of <span style="font-weight: var(--font-weight-semibold);">kitchen recipe</span></p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);">
+<h1 class="h2" style="margin: 0; min-width: 0; overflow-wrap: anywhere;">Flatbread</h1>
+</div>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">A node whose data is expected to be JSON.</p>
+<p class="body-small" style="margin: 0;"><button type="button" class="body-small" aria-expanded="false" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-1); background: transparent; border: 0; color: rgb(var(--brand-link)); text-decoration: underline dotted; text-underline-offset: var(--space-1); cursor: pointer;">Seen from</button> the concept <span style="font-weight: var(--font-weight-semibold);">kitchen recipe</span>. The graph joins this word to no other concept.</p>
+</div>
+<nav aria-label="Tabs of Flatbread" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<a class="body-small" href="R3-WordNoSchema.dc.html" aria-current="page" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-4); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;">Overview</a>
+<a class="body-small" href="#top" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Relationships</a>
+<span style="flex: 1 1 auto;"></span>
+<a class="body-small" href="#top" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));">Advanced</a>
+</nav>
+<p class="caption" style="margin: 0;">Tier 1, generic · name and description, because the concept <span style="font-weight: var(--font-weight-semibold);">kitchen recipe</span> has no JSON Schema</p>
+<section aria-labelledby="r3-f1-title" style="max-width: var(--container-prose); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm);">
+<div style="padding: var(--space-4);">
+<h2 id="r3-f1-title" class="h4" style="margin: 0;">Fields</h2>
+</div>
+<div style="overflow-x: auto;">
+<table class="f" style="width: 100%;">
+<tbody>
+<tr>
+<th scope="row" class="body-small" style="width: 30%; padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; font-weight: var(--font-weight-semibold);">Name</th>
+<td class="body-small" style="width: 70%; padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">Flatbread</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; font-weight: var(--font-weight-semibold);">Description</th>
+<td class="body-small" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">A flat bread baked on a hot stone.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<div><a class="body-small" href="#top" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Everything else this word holds is in Advanced.</a></div>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Validation nodes</h2>
+<p class="body-small" style="margin: 0;">What the Explorer checks this word against.</p>
+<p class="body-small" style="margin: 0;">Nothing checks this word.</p>
+</div>
+</x-import>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Card" padding="var(--space-6)">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<h2 class="h4" style="margin: 0;">Which concepts it belongs to</h2>
+<p class="body-small" style="margin: 0;">An element of the concept <span style="font-weight: var(--font-weight-semibold);"><a href="#top" style="color: rgb(var(--brand-link)); text-decoration: underline; text-underline-offset: var(--space-1);">kitchen recipe</a></span>. Directly in: <a href="#top" style="color: rgb(var(--brand-link)); text-decoration: underline; text-underline-offset: var(--space-1);">superset for the concept of kitchen recipes</a>.</p>
+<p class="body-small" style="margin: 0;">Word types, from this word&#x27;s own JSON</p>
+<span style="display: flex; flex-wrap: wrap; gap: var(--space-1);">
+<span class="mono" style="display: inline-block; box-sizing: border-box; padding: 0 var(--space-1); border: 1px solid hsl(var(--border)); border-radius: var(--radius-sm); color: hsl(var(--foreground));">word</span>
+<span class="mono" style="display: inline-block; box-sizing: border-box; padding: 0 var(--space-1); border: 1px solid hsl(var(--border)); border-radius: var(--radius-sm); color: hsl(var(--foreground));">kitchenRecipe</span>
+</span>
+</div>
+</x-import>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -20,11 +20,27 @@
  *                                       over a read _schemas.js's sharing made, read once for each concept and kept in
  *                                       its store (ADR graph-operations-first-slice/0091 Decision 1)
  *   judgeValues(read, pairs, pov)       rule 10's second read: which references are allowed, all in one UNWIND
- *   check(read, items, { fields, pov }) rule 10's findings for items { concept, json }, given its first read's fields;
- *                                       two options a guard leaves off, headers and codes (story #60)
+ *   schemaFieldsOf(read, concept)       rule 10's other first read: the concept's fields firmware's form of the link
+ *                                       makes enumerated (story #123); kept in sharing's store as the first read is
+ *   sourceElementsOf(read, superset, pov)  a firmware-form source's elements, each with the JSON the writes read and
+ *                                       whether it counts (story #123); kept in sharing's store
+ *   readsDestination(d)                 whether rule 10 reads a firmware-form link with this destinationPath
+ *   check(read, items, { fields, schemaFields, pov })  rule 10's findings for items { concept, json }, given its first
+ *                                       reads' fields of both forms; two options a guard leaves off, headers and codes
+ *                                       (story #60)
  *   allowedOf(read, superset, pov)      the elements a value may name, the first 50 by tapestryKey (Decision 9)
  *   valuesReport(read, concept, fields, pov)  the property's concept's elements, judged by rule 10 (Decision 9)
  *   the refusals' declarations (Amendment 1), their words (say), and SOURCE, ALLOWED, VALUES and LETTERS_ENUM
+ *
+ * Firmware's form of the link (story graph-operations-first-slice #123, ADR graph-operations-first-slice/0122 and its
+ * Amendment 1): an ENUMERATES from a source concept's superset into a concept's JSON schema node, carrying sourcePath
+ * and destinationPath, as firmware install writes its own. Rule 10 reads it beside graph enumerate's form. The field is
+ * the value at destinationPath in an item's JSON; a value is allowed when it is a string equal to one an element of the
+ * source gives that counts from the owner's point of view: what the element's JSON holds at sourcePath when that is
+ * text that isn't empty, a number or a boolean, as text (an empty string there gives no value); else the slug of its
+ * first section other than word and graphContext; else its name. The JSON is the json tag with the sections kept
+ * beside it laid over, as the writes read it, never the derived cache. The link into word.wordTypes isn't read (Decision 3), nor one from a set, nor one with no destinationPath.
+ * graph enumerate, graph describe-concept and _removal.js read graph enumerate's form alone (enumeratedFieldsOf).
  *
  * Like the other _*.js modules, it opens nothing when it loads: firmware's relationship names, ajv, the config and the
  * assistant's key are required when first called. It never signs, publishes or reads a secret key.
@@ -178,6 +194,28 @@ const ALLOWED_READ = (T, trust) => `MATCH (s:TapestryNode {tapestryKey: $superse
   RETURN ${R.nodeColumns('e')}
   ORDER BY tapestryKey
   LIMIT ${COUNTED}`;
+/**
+ * Rule 10's other first read (story #123, Amendment 1 item 5): each ENUMERATES from a superset into the concept's JSON
+ * schema node, as firmware install writes its own, with the link's two paths and the superset's concept header.
+ * schemaFieldsRead keeps those whose destinationPath it reads.
+ */
+const SCHEMA_FIELDS = (T) => `MATCH (h:TapestryNode {tapestryKey: $concept})<-[:${T.SCHEMA}]-(js:JSONSchema)<-[r:${T.ENUM}]-(sup:Superset)
+  OPTIONAL MATCH (sup)<-[:${T.INIT}]-(src)
+  WHERE src:ConceptHeader OR src:ListHeader
+  RETURN DISTINCT sup.tapestryKey AS superset, src.tapestryKey AS source, r.sourcePath AS sourcePath, r.destinationPath AS destinationPath`;
+/**
+ * A firmware-form link's source (story #123, Amendment 1 items 1 to 4): every element the superset's class thread
+ * reaches, each once, with its json tag, the sections kept beside it, its name and whether it counts from the point of
+ * view (reads.js's trust test). Every element, not the first few: a stored list of each source's values replaces this
+ * read once a source is large enough to need one (Amendment 1, item 12).
+ */
+const SOURCE_ELEMENTS = (T, trust) => `MATCH (s:TapestryNode {tapestryKey: $superset})-[:${T.PROP}*0..]->()-[:${T.TERM}]->(e)
+  WITH DISTINCT e
+  WHERE e.tapestryKey IS NOT NULL AND e.tapestryKey <> '{}'
+  ${trust}
+  OPTIONAL MATCH (e)-[:HAS_TAG]->(t:NostrEventTag {type: 'json'})
+  WITH e, counts, head(collect(t.value)) AS json
+  RETURN e.tapestryKey AS key, coalesce(e.tapestryValue, e.name) AS name, json, e.tapestryOwnSections AS own, counts`;
 const NAMES = `MATCH (n:TapestryNode)
   WHERE n.tapestryKey IN $keys
   RETURN n.tapestryKey AS key, coalesce(n.tapestryValue, n.name) AS name`;
@@ -297,6 +335,123 @@ async function judgeValues(read, pairs, pov) {
   return out;
 }
 
+// ── firmware's form of the link (story #123; ADR 0122 Decision 1, Amendment 1) ──
+/** The destinationPath rule 10 doesn't read: word-types-hold-concept-keys is in charge of word.wordTypes (Decision 3). */
+const NOT_READ = Object.freeze(['word.wordTypes']);
+/** Whether rule 10 reads a firmware-form link with this destinationPath: text that isn't empty, and not NOT_READ's. */
+const readsDestination = (d) => typeof d === 'string' && d.length > 0 && !NOT_READ.includes(d);
+
+/**
+ * Rule 10's other first read (story #123, Amendment 1 items 5 and 7): the fields of the concept keyed `concept` that
+ * firmware's form of the link makes enumerated → [{ destination, path, sourcePath, superset, source }], one for each
+ * link it reads: `destination` the destinationPath, `path` its keys, `sourcePath` (null when the link has none, and the
+ * stand-ins give the values), the superset the link starts at, and that superset's concept header (null for none). A
+ * link from a node that isn't a superset, into word.wordTypes, or with no destinationPath, isn't one. A concept with
+ * none answers [] after this one read. Over a read _schemas.js's sharing made, read once for each concept and kept in
+ * its store, as enumeratedFieldsOf's are (ADR graph-operations-first-slice/0091 Decisions 1 and 3).
+ */
+async function schemaFieldsOf(read, concept) {
+  const store = X.sharedOf(read);
+  if (!store || !(store.schemaFields instanceof Map)) return schemaFieldsRead(read, concept);
+  if (!store.schemaFields.has(concept)) {
+    const reading = schemaFieldsRead(read, concept);
+    store.schemaFields.set(concept, reading);
+    reading.catch(() => { if (store.schemaFields.get(concept) === reading) store.schemaFields.delete(concept); });
+  }
+  return store.schemaFields.get(concept);
+}
+
+/** schemaFieldsOf's read, made each time it is called. */
+async function schemaFieldsRead(read, concept) {
+  const groups = new Map();
+  for (const r of await read(SCHEMA_FIELDS(K.rel()), { concept })) {
+    if (typeof r.superset !== 'string' || !readsDestination(r.destinationPath)) continue;
+    const sourcePath = typeof r.sourcePath === 'string' && r.sourcePath.length > 0 ? r.sourcePath : null;
+    const id = `${r.superset}\u0000${r.destinationPath}\u0000${sourcePath || ''}`;
+    if (!groups.has(id)) groups.set(id, { destination: r.destinationPath, path: r.destinationPath.split('.'), sourcePath, superset: r.superset, sources: new Set() });
+    if (typeof r.source === 'string') groups.get(id).sources.add(r.source);
+  }
+  const order = (f) => `${f.destination}\u0001${f.superset}\u0001${f.sourcePath || ''}`;
+  return [...groups.values()]
+    .map(({ sources, ...f }) => ({ ...f, source: [...sources].sort()[0] || null }))
+    .sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+}
+
+/**
+ * The elements of the source whose superset is keyed `superset` (story #123, Amendment 1 items 1 to 4) → [{ key, name,
+ * view, counts }]: `view` the JSON the writes read, its json tag (inline or through its LMDB reference) with the
+ * sections kept beside it laid over, or null when it can't be read; `counts` whether it counts from the point of view
+ * `pov`. Over a read _schemas.js's sharing made, read once for each superset and point of view and kept in its store; a
+ * read that failed isn't kept.
+ */
+async function sourceElementsOf(read, superset, pov) {
+  const store = X.sharedOf(read);
+  if (!store || !(store.sourceElements instanceof Map)) return sourceElementsRead(read, superset, pov);
+  const id = `${superset}\u0000${JSON.stringify(R.trustParams(pov))}`;
+  if (!store.sourceElements.has(id)) {
+    const reading = sourceElementsRead(read, superset, pov);
+    store.sourceElements.set(id, reading);
+    reading.catch(() => { if (store.sourceElements.get(id) === reading) store.sourceElements.delete(id); });
+  }
+  return store.sourceElements.get(id);
+}
+
+/** sourceElementsOf's read, made each time it is called. */
+async function sourceElementsRead(read, superset, pov) {
+  const byKey = new Map();
+  for (const r of await read(SOURCE_ELEMENTS(K.rel(), R.trust('e')), { superset, ...R.trustParams(pov) })) {
+    if (typeof r.key !== 'string') continue;
+    const was = byKey.get(r.key);
+    // An element read twice, as two NostrUser nodes for one author give it, counts when either row does.
+    if (was) { was.counts = was.counts || r.counts === true; continue; }
+    byKey.set(r.key, { key: r.key, name: typeof r.name === 'string' && r.name ? r.name : null, view: viewOf(r), counts: r.counts === true });
+  }
+  return [...byKey.values()];
+}
+
+/** An element's JSON as the writes read it (F.elementsOf's way), from its row, or null when it can't be read. */
+function viewOf(row) {
+  const beside = F.ownSectionsOf(row.own);
+  if (beside.problem) return null;
+  if (beside.sections && (row.json === null || row.json === undefined)) return F.overlaySections({}, beside.sections);
+  const { json, problem } = F.readJson(row.json);
+  if (problem || !isObject(json)) return null;
+  return beside.sections ? F.overlaySections(json, beside.sections) : json;
+}
+
+/**
+ * The value an element gives (Amendment 1, item 3): what its JSON holds at `sourcePath` when that is a string that
+ * isn't empty, a finite number or a boolean, as text. An empty string there gives no value at all, as apply-enumerations
+ * drops one (review round 2, finding 1). Otherwise the slug of its first section, other than word and graphContext,
+ * whose slug is text that isn't empty; else its name. JSON that can't be read gives its name. Null when there is none.
+ */
+function valueOfElement(element, sourcePath) {
+  const view = element.view;
+  if (isObject(view)) {
+    if (sourcePath) {
+      const [first, ...rest] = sourcePath.split('.');
+      const v = valueAt(view, first, rest);
+      if (v === '') return null;
+      if (typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') return String(v);
+    }
+    for (const [k, section] of Object.entries(view)) {
+      if (k === 'word' || k === 'graphContext') continue;
+      if (isObject(section) && typeof section.slug === 'string' && section.slug.length > 0) return section.slug;
+    }
+  }
+  return element.name;
+}
+
+/** The values a source's elements give at `sourcePath` → Map(value → whether an element that gives it counts). */
+function valuesGiven(elements, sourcePath) {
+  const out = new Map();
+  for (const e of elements) {
+    const v = valueOfElement(e, sourcePath);
+    if (typeof v === 'string') out.set(v, out.get(v) === true || e.counts);
+  }
+  return out;
+}
+
 /** The value at a path under the concept's key in an element's JSON, or undefined; only own keys are read. */
 function valueAt(json, oKey, path) {
   let v = has(json, oKey) ? json[oKey] : undefined;
@@ -321,12 +476,13 @@ function valueAt(json, oKey, path) {
  * there isn't read again; `codes: true` adds `reasons`, one for each value not allowed: not-a-reference,
  * names-no-node, not-in-source or not-counted.
  */
-async function check(read, items, { fields, pov, headers: kept = null, codes: withCodes = false }) {
+async function check(read, items, { fields, schemaFields = null, pov, headers: kept = null, codes: withCodes = false }) {
   const fieldsOf = (c) => (fields && typeof fields.get === 'function' && fields.get(c)) || [];
-  const list = (Array.isArray(items) ? items : []).filter((i) => isObject(i) && typeof i.concept === 'string' && fieldsOf(i.concept).length);
+  const linksOf = (c) => (schemaFields && typeof schemaFields.get === 'function' && schemaFields.get(c)) || [];
+  const list = (Array.isArray(items) ? items : []).filter((i) => isObject(i) && typeof i.concept === 'string' && (fieldsOf(i.concept).length || linksOf(i.concept).length));
   if (!list.length) return [];
   const concepts = [...new Set(list.map((i) => i.concept))];
-  const sources = [...new Set(concepts.flatMap((c) => fieldsOf(c).map((f) => f.source)).filter((s) => typeof s === 'string'))];
+  const sources = [...new Set(concepts.flatMap((c) => [...fieldsOf(c), ...linksOf(c)].map((f) => f.source)).filter((s) => typeof s === 'string'))];
   const headers = kept instanceof Map ? kept : new Map();
   const unread = [...new Set([...concepts, ...sources])].filter((k) => !headers.has(k));
   if (unread.length) for (const h of await K.headersByKey(read, unread)) headers.set(h.key, h);
@@ -346,6 +502,16 @@ async function check(read, items, { fields, pov, headers: kept = null, codes: wi
         const key = refOf(x);
         if (key) pairs.set(`${key}|${field.superset}`, { key, superset: field.superset });
       }
+    }
+  }
+  // Firmware's form (story #123): each field's values; the sources they need are read below, each once.
+  const linked = [];
+  for (const item of list) {
+    for (const link of linksOf(item.concept)) {
+      const v = valueAt(item.json, link.path[0], link.path.slice(1));
+      if (v === undefined || v === null) continue;
+      const values = Array.isArray(v) ? v.filter((x) => x !== null) : [v];
+      if (values.length) linked.push({ item, link, values });
     }
   }
   const judged = await judgeValues(read, [...pairs.values()], pov);
@@ -376,6 +542,42 @@ async function check(read, items, { fields, pov, headers: kept = null, codes: wi
       ...(withCodes === true ? { reasons: codes } : {}),
       source: { concept: field.source, name, superset: field.superset },
       message: say.notAllowed({ place, reasons, src, superset: field.superset }),
+    });
+  }
+  if (!linked.length) return out;
+  const elements = new Map();
+  for (const superset of [...new Set(linked.map((l) => l.link.superset))].sort()) elements.set(superset, await sourceElementsOf(read, superset, pov));
+  const given = new Map();
+  const givenBy = (link) => {
+    const id = `${link.superset}\u0000${link.sourcePath || ''}`;
+    if (!given.has(id)) given.set(id, valuesGiven(elements.get(link.superset) || [], link.sourcePath));
+    return given.get(id);
+  };
+  for (const { item, link, values } of linked) {
+    const src = link.source ? headers.get(link.source) || null : null;
+    const name = src ? src.names.singular || null : null;
+    const allowed = givenBy(link);
+    const bad = [];
+    const reasons = [];
+    const codes = [];
+    for (const x of values) {
+      if (typeof x === 'string' && allowed.get(x) === true) continue;
+      const uncounted = typeof x === 'string' && allowed.has(x);
+      bad.push(x);
+      codes.push(uncounted ? 'not-counted' : 'not-a-source-value');
+      reasons.push(uncounted ? say.givenUncounted(x, name || link.superset) : say.notGiven(x, name || link.superset));
+    }
+    if (!bad.length) continue;
+    const counted = [...allowed.entries()].filter(([, c]) => c).map(([v]) => v).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    out.push({
+      item,
+      concept: item.concept,
+      code: 'value-not-allowed',
+      field: link.destination,
+      values: bad,
+      ...(withCodes === true ? { reasons: codes } : {}),
+      source: { concept: link.source, name, superset: link.superset },
+      message: say.notGivenBySource({ place: link.destination, reasons, src, superset: link.superset, sourcePath: link.sourcePath, counted }),
     });
   }
   return out;
@@ -495,6 +697,25 @@ const say = {
   notCounted(x, j, source) {
     return `${show(x)} names ${nodeLabel(j)}, an element of ${source} that doesn't count from the owner's point of view: its author isn't the instance's own, and the owner's web of trust doesn't score them above the verified cutoff`;
   },
+  notGiven(x, source) {
+    return typeof x === 'string'
+      ? `${show(x)} isn't a value any element of ${source} gives`
+      : `${show(x)} isn't text: a value is text equal to one an element of ${source} gives`;
+  },
+  givenUncounted(x, source) {
+    return `${show(x)} is given only by elements of ${source} that don't count from the owner's point of view: their authors aren't the instance's own, and the owner's web of trust doesn't score them above the verified cutoff`;
+  },
+  notGivenBySource({ place, reasons, src, superset, sourcePath, counted }) {
+    const values = reasons.length === 1 ? 'a value' : `${reasons.length} values`;
+    const of = src ? conceptOf(src) : `the concept whose superset is ${superset}`;
+    const at = sourcePath ? `each one's ${sourcePath}, else its slug, then its name` : "each one's slug, else its name";
+    const singular = src ? src.names.singular || 'the source' : 'the source';
+    const now = counted.length
+      ? `The values allowed now: ${counted.slice(0, MAX_LISTED).map(show).join(', ')}${counted.length > MAX_LISTED ? `, and ${count(counted.length - MAX_LISTED)} more` : ''}.`
+      : `${singular.charAt(0).toUpperCase()}${singular.slice(1)} has no element that counts from the owner's point of view, so no value is allowed yet.`;
+    const lists = src ? `graph list-elements with concept ${src.key} lists the elements ${src.names.singular || 'it'} holds` : `graph list-elements with set ${superset} lists the elements it holds`;
+    return `${place} holds ${values} its link doesn't allow: ${reasons.join('; ')}. Its link makes its values those given by the elements of ${of}: ${at}, from the owner's point of view. ${now} ${lists}, and graph create-element or graph add-to-concept there adds one that gives a value. Nothing changed.`;
+  },
   notAllowed({ place, reasons, src, superset }) {
     const values = reasons.length === 1 ? 'a value' : `${reasons.length} values`;
     const of = src ? conceptOf(src) : `the concept whose superset is ${superset}`;
@@ -582,5 +803,6 @@ module.exports = {
   NOT_ENUMERABLE, REFUSES_REFERENCES, ENUMERATED_ELSEWHERE, RESERVED_SOURCE, NO_SUPERSET,
   SOURCE, ALLOWED, VALUES, LETTERS_ENUM, SEARCHED, NOT_SEARCHED,
   refOf, holdsReference, acceptsReference, sourceOf, linksInto, enumeratedFieldsOf, judgeValues, check, allowedOf, valuesReport,
+  schemaFieldsOf, sourceElementsOf, readsDestination,
   say,
 };

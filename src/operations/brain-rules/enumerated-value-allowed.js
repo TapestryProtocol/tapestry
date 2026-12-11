@@ -9,6 +9,13 @@
  * that counts from the owner's point of view. A null, as a field's value or as an item of a list, and a field left
  * out, aren't judged. Nothing here requires the old rulebook.
  *
+ * Firmware's form of the link is read too, as the guard reads it (story graph-operations-first-slice #123, ADR
+ * graph-operations-first-slice/0122 Amendment 1, item 9): an ENUMERATES from a superset into a concept's JSON schema
+ * node, its destinationPath the field (word.wordTypes aside), whose values are those the source's elements give at its
+ * sourcePath, else their slugs, then their names (_enumerations.js's schemaFieldsOf and check). A value no element gives
+ * is not-a-source-value. On a fresh install of firmware v1.0.0 relationship is such a concept, so its elements, the
+ * nodes for firmware's set links among them, are listed, and each of those, having no JSON, is counted no-json.
+ *
  * Its items are { node }, by tapestryKey. scan(read, scope, page): over the graph, the concepts with an enumerated
  * field, read from the ENUMERATES (ENUMERATED), then their elements a page at a time, by the cheaper of two reads
  * (SIZES): from the key's index (LISTED) when the concepts hold many of the graph's nodes, else down from their headers
@@ -39,13 +46,18 @@ const MAX_DEPTH = () => require('../catalog/graph/_properties').MAX_DEPTH;
 
 // ── reads ──
 /**
- * The concepts whose primary property an enumerated property reaches by IS_A_PROPERTY_OF through property nodes, read
- * from the few ENUMERATES. A concept whose chain runs through a node that isn't a property is listed too, with no field:
- * its elements are listed, and none is judged.
+ * The concepts with an enumerated field, read from the few ENUMERATES, both forms in one read: a concept whose primary
+ * property an enumerated property reaches by IS_A_PROPERTY_OF through property nodes (`concept`), and a concept whose
+ * JSON schema node an ENUMERATES from a superset runs into (`schemaConcept`, with the link's `destination`, which
+ * enumeratedConcepts keeps when the guard reads it; story graph-operations-first-slice #123). A concept whose chain runs
+ * through a node that isn't a property is listed too, with no field: its elements are listed, and none is judged.
  */
-const ENUMERATED = (T) => `MATCH (:Superset)-[:${T.ENUM}]->(p:Property)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->(pp:Property)-[:${T.PRIMARY}]->(h:TapestryNode)
-  WHERE h:ConceptHeader OR h:ListHeader
-  RETURN DISTINCT h.tapestryKey AS concept`;
+const ENUMERATED = (T) => `MATCH (:Superset)-[r:${T.ENUM}]->(x)
+  OPTIONAL MATCH (x)-[:${T.MEMBER}*1..${MAX_DEPTH() + 1}]->(pp:Property)-[:${T.PRIMARY}]->(h:TapestryNode)
+  WHERE x:Property AND (h:ConceptHeader OR h:ListHeader)
+  OPTIONAL MATCH (x)-[:${T.SCHEMA}]->(hs:TapestryNode)
+  WHERE x:JSONSchema AND (hs:ConceptHeader OR hs:ListHeader)
+  RETURN DISTINCT h.tapestryKey AS concept, hs.tapestryKey AS schemaConcept, r.destinationPath AS destination`;
 /**
  * Over the graph, a page of the elements of the concepts in $concepts, from the key's index: each TapestryNode past
  * `after`, tags and change entries aside, that one of their class threads reaches, walked up from the node. The keys
@@ -107,10 +119,12 @@ const NODES = (columns) => `UNWIND $keys AS key
   WHERE t.type = 'json'
   RETURN key, ${columns}, n.tapestryOwnSections AS own, labels(n) AS labels, n.created_at AS createdAt, collect(DISTINCT t.value) AS json`;
 
-/** Every concept with an enumerated field, by its header's key, sorted: one read. */
+/** Every concept with an enumerated field, of either form, by its header's key, sorted: one read. */
 async function enumeratedConcepts(read) {
   const rows = await read(ENUMERATED(concepts().rel()), {});
-  return [...new Set(rows.map((r) => r.concept).filter((c) => typeof c === 'string' && c))].sort(byText);
+  const E = enumerations();
+  const keys = rows.flatMap((r) => [r.concept, E.readsDestination(r.destination) ? r.schemaConcept : null]);
+  return [...new Set(keys.filter((c) => typeof c === 'string' && c))].sort(byText);
 }
 
 const count = (x) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -169,6 +183,7 @@ const BY_REASON = Object.freeze([
   ['names-no-node', 'A key that names no node on this instance: name one of the source\'s elements (graph list-elements on the source).'],
   ['not-in-source', 'A node the source doesn\'t hold: put it in the source with graph add-to-concept, or name one of its elements (graph list-elements on the source).'],
   ['not-counted', "A node that doesn't count from the owner's point of view: name an element of the source that does."],
+  ['not-a-source-value', 'A value no element of the source gives, at the link\'s sourcePath, as its slug or as its name: give one an element gives (graph list-elements on the source), or add an element that gives it there with graph create-element or graph add-to-concept.'],
 ]);
 
 /**
@@ -251,10 +266,14 @@ const self = {
       if (!reaching.has(r.key)) reaching.set(r.key, new Set());
       reaching.get(r.key).add(r.concept);
     }
-    // 4. Their fields, the guard's own first read, one a concept.
+    // 4. Their fields of both forms, the guard's own first reads, two a concept.
     const fields = new Map();
-    for (const c of [...new Set([...reaching.values()].flatMap((s) => [...s]))].sort(byText)) fields.set(c, await E.enumeratedFieldsOf(read, c));
-    const fieldsAt = (key) => [...(reaching.get(key) || [])].filter((c) => fields.get(c).length).sort(byText);
+    const schemaFields = new Map();
+    for (const c of [...new Set([...reaching.values()].flatMap((s) => [...s]))].sort(byText)) {
+      fields.set(c, await E.enumeratedFieldsOf(read, c));
+      schemaFields.set(c, await E.schemaFieldsOf(read, c));
+    }
+    const fieldsAt = (key) => [...(reaching.get(key) || [])].filter((c) => fields.get(c).length || schemaFields.get(c).length).sort(byText);
     const judged = rest.filter((k) => fieldsAt(k).length);
     if (!judged.length) return out;
     // 5. The owner's point of view; 6. the nodes' JSON.
@@ -279,7 +298,7 @@ const self = {
     if (!checks.length) return out;
     // 7. The guard's check: the headers, then every reference, one read each.
     const headers = new Map();
-    const found = await E.check(read, checks, { fields, pov, headers, codes: true });
+    const found = await E.check(read, checks, { fields, schemaFields, pov, headers, codes: true });
     // One finding for each node, concept and field: a field judged at two supersets gives one, naming both, each source
     // once with its message.
     const merged = new Map();

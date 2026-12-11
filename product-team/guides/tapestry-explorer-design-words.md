@@ -6,7 +6,7 @@
 > Every word the Explorer says. This is the words file of the Tapestry Explorer design guide, and it binds during engineering review with that guide. It honors the product team's language guardrails.
 > Screens: [round 3 on the design canvas](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#page-round3)
 
-Contents: 1 What this file is · 2 The language rules · 3 The terms · 4 Fixed sentences, by family · 5 The strings table · 6 Words outside the string families · 7 Samples and inferred values · 8 Wording the owner has not confirmed.
+Contents: 1 What this file is · 2 The language rules · 3 The terms · 4 Fixed sentences, by family · 5 The strings table · 6 Words outside the string families · 7 Samples and inferred values · 8 Wording calls.
 
 ## 1. What this file is
 
@@ -47,8 +47,8 @@ The W and B ids, one by one:
 
 | Id | Words | Where they stand | Section |
 |---|---|---|---|
-| W1 | "How the Explorer tells a word" | the title of the block under T2 in the terms panel | 3.3 |
-| W2 | "Seen from" | the term button of the switch on a word's page | 3.4 |
+| W1 | "How the Explorer tells a word" | the title of the block under T2 in the terms panel, in a later phase (PRD D58) | 3.3 |
+| W2 | "Seen from" | the term button of the switch on a word's page; plain text until the hints' later phase (PRD D58) | 3.4 |
 | W3 | "Passes" · "Fails" · "Could not be checked" | the word inside each of the three marks | 4.2 |
 | W5 | "the whole graph" · "the tapestry {tapestry}" | the two values of {graph} in K25, X53, X57 and X58. The first also fills {name} in X189 | 4.1 |
 | W6 | "1 set" · "1 property" · "1 element" | a count of one with its noun, the singular forms of X94 | 2.8 |
@@ -93,7 +93,7 @@ These rules bind the Explorer's own voice: every string in this file and every s
 
 Labels use the terms of the owner's brief exactly: Node, Relationship, Word, Concept, element, set, superset, property, core nodes, concept header, JSON Schema, Validation node, Graph, tapestry, brain, and Tier 1, Tier 2 and Tier 3 with "generic", "schema-driven" and "custom".
 
-A person who has never met these terms must get through each step. Section 3 says how the Explorer explains each term.
+A person who has never met these terms must get through each step. Section 3 says how the Explorer explains each term. The first version explains a term only by the kind line and the sentence under the title, because the terms panel and the hints wait for a later phase (PRD D58).
 
 The style guide of the Second Brain product bars some of these terms. That ban stays with that product. The Explorer uses the terms.
 
@@ -178,6 +178,8 @@ The rules above bind the Explorer's own words only. The Explorer shows text read
 ## 3. The terms
 
 ### 3.1 How the Explorer explains a term
+
+**The panel and the hints wait for a later phase (PRD D58).** The first version shows the kind line and the sentence under the title (1 below), and builds no hint and no panel. The terms table in 3.2 is a draft that binds nothing. When the later phase comes, each instance's terms live in its own graph, as elements of a concept, and not in this file.
 
 The brief's terms stand in labels, exactly. The Explorer explains each term in the panel, and on the pages in up to two more ways.
 
@@ -280,7 +282,7 @@ Notes on single rows:
 
 **The owner's rule.** The owner's answer, as the domain document records it: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)." The design works from its short form: a node is a word if and only if its data is expected to be JSON. T2 says the same in the panel.
 
-**The Explorer's reading.** The rule speaks of what a node's data is expected to be. The Explorer has to read that from the graph. The product team reads the rule as the four lines below. The owner has not confirmed this reading, save the third line, which the owner decided on 2026-12-10 (PRD D53). The rest is an assumption, and the owner can overturn it.
+**The Explorer's reading.** The rule speaks of what a node's data is expected to be. The Explorer has to read that from the graph. The product team reads the rule as the four lines below. The owner decided the third line on 2026-12-10 (PRD D53), and confirmed the rest of this reading on 2026-12-11 (PRD D57).
 
 - An element of a concept is a word when the concept's validation node is a JSON Schema. Today that holds for every concept.
 - An element of a concept whose elements are files is not a word. The owner's instance holds none.
@@ -296,11 +298,11 @@ Under T2 the panel holds a short block with the title "How the Explorer tells a 
 | T2c | "A tag node, a change entry, a person node and a placeholder are not words." |
 | T2d | "A node that stands for a file, such as an image, is not a word. This graph holds none yet." |
 
-Section 8 lists this reading among the calls the owner has not confirmed.
+Section 8 lists this reading among the wording calls.
 
 ### 3.4 "Seen from"
 
-The owner's brief says "embedded in" and "switch the embedding". This design says "Seen from" in the brief's place. The brief's own list of terms does not hold "embedded", and a newcomer does not know the word. The owner has not confirmed the change (section 8).
+The owner's brief says "embedded in" and "switch the embedding". This design says "Seen from" in the brief's place. The brief's own list of terms does not hold "embedded", and a newcomer does not know the word. The owner kept "Seen from" on 2026-12-11 (PRD D57).
 
 No screen shows two labels. With one concept the page reads X125. With several, the switch is a menu button with the label X124. The term button "Seen from" in the switch is the string W2.
 
@@ -385,7 +387,7 @@ A concept's name in a kind line is semibold and keeps the short form "of **dog**
 | Id | Under | Line |
 |---|---|---|
 | RL1 | RS4 and RS5 | "The Explorer only reads. An instance's owner builds words from the Dashboard." |
-| RL2 | RS6 on the word types, wherever the check is against the concept **word**: under the title, and in the row of the concept **word** in the card "Validation nodes" | "Every word seen from the concept **word** fails this way on this instance. Nothing on this word needs changing." |
+| RL2 | RS6 on the word types, wherever the check is against the concept **word** and the Explorer can tell that the instance's JSON Schema of the concept **word** is older than firmware's: under the title, and in the row of the concept **word** in the card "Validation nodes". Where the Explorer cannot tell, RL6 serves. The owner chose these words on 2026-12-11 (PRD D57). | "An older JSON Schema of the concept **word** on this instance gives every word this reason. Nothing on this word needs changing. Reinstalling firmware fixes it." |
 | RL3 | RS9 | "This is not a fault in the word. The Explorer had nothing it could check." |
 | RL4 | RS10 | "The Explorer could not check this word. Advanced shows its JSON as stored." |
 | RL5 | RS11 | "The fault is in the JSON Schema. The Explorer can check no word against it." |
@@ -539,7 +541,7 @@ A control whose visible word repeats on a page has an accessible name with its o
 | AN10 | "Show details" in a failure | "Show details of this failure" |
 | AN11 | the account button | X5 |
 | L4 | the row of tabs, a landmark | "Tabs of {name}", where {name} is the page's title, as in "Tabs of dog" |
-| L5 | "Close" in the terms panel | "Close what the terms mean" |
+| L5 | "Close" in the terms panel, in a later phase (PRD D58) | "Close what the terms mean" |
 | L6 | the search panel | "Search results for “{words}”", where {words} is what the reader typed |
 | L7 | the box of a stored text in Advanced | "The {place} of {name}", where {place} is json tag node, tapestryValue or Tapestry JSON, and {name} is the node's name |
 | L8 | the box of a picture, which scrolls | "Picture of {name}", where {name} is as in X189: "the whole graph", a tapestry or a concept |
@@ -595,10 +597,10 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X1 | top bar, the page's name | "Explorer" | none |
 | X2 | top bar, role line, for an instance's owner | "Your instance" | none |
 | X3 | top bar, role line, for an admin | "You are an admin here" | none |
-| X4 | top bar link, and the title of the terms panel | "What the terms mean" | none |
+| X4 | top bar link, and the title of the terms panel, in a later phase (PRD D58) | "What the terms mean" | none |
 | X5 | the account button's accessible name | "Account menu" | none |
 | X6 | account menu, under "Searching as" | "The Explorer shows everything this graph holds, whichever you choose." | none |
-| X7 | first line of the terms panel | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
+| X7 | first line of the terms panel, in a later phase (PRD D58) | "The Explorer only reads. It changes nothing in the graph. You change your graph on the product's other pages, or an agent does." | none |
 | X8 | picker button; first step of the trail; the link beside the picker inside a tapestry | "Whole graph" | none |
 | X9 | picker button inside a tapestry | "Tapestry: {tapestry}" | {tapestry}: its name |
 | X10 | label of the search box | "Search the whole graph" | none |
@@ -610,7 +612,7 @@ See [R3-TopBarMenu](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R
 | X16 | the list toggle in the context row | "Show list" · "Hide list" | none |
 | X17 | trail, a button in place of hidden middle steps | "… {n} more" | {n}: hidden steps |
 | X18 | trail, in place of steps the address did not keep | "… earlier steps not kept" | none |
-| X19 | a hint, before the example | "Example: " | none |
+| X19 | a hint, before the example, in a later phase (PRD D58) | "Example: " | none |
 | X20 | list panel, the row of the page in view | "You are here" | none |
 
 ### 5.2 Role check and refusal
@@ -1130,54 +1132,54 @@ No saved read gives these values as they stand. "Inferred" marks a value that th
 | "House" | section 6.3 | It stands for the name of the house point of view. |
 | the state "outside physics" of a link by key | X241 | No saved read holds the target of the link. |
 
-## 8. Wording the owner has not confirmed
+## 8. Wording calls
 
-The owner has not seen the calls below. Each is an assumption that the screens show, and the owner can overturn any of them. A call that changes takes its strings with it.
+The product team chose the words below. Many rows rest on one of the design guide's calls, which the owner reviewed with round 3 of the canvas on 2026-12-11 and kept, save call 20, whose line RL2 changed (PRD D57). A row the owner answered by name says so. The owner was not asked about the other rows one by one, and can still overturn any of them. Open question 60 of the PRD asks about one. A call that changes takes its strings with it.
 
 This section lists the calls that are about words. A call on looks or behavior can change a string too, and the design guide lists those calls.
 
 | The call | Where the screens say it | What the owner could choose in its place |
 |---|---|---|
-| "Seen from" stands where the brief says "Embedded in". | X124, X125, T19 and every string that says "seen from" | "Embedded in". "Seen as" is a third candidate. |
-| The Concepts table says "Under" and "Outside the concept **word**". | X88 to X92. "subset of" stands in the hint T16, as the owner's own word. | "Subset of" in the table. |
-| How the Explorer tells a word. | T2a, T2c and T2d, stated as the Explorer's own reading (section 3.3). T2b is the owner's decision (PRD D53). | Another rule for what a word is. |
+| "Seen from" stands where the brief says "Embedded in". Kept by the owner on 2026-12-11 (PRD D57). | X124, X125, T19 and every string that says "seen from" | "Embedded in". "Seen as" is a third candidate. |
+| The Concepts table says "Under" and "Outside the concept **word**". Kept by the owner on 2026-12-11 (PRD D57). | X88 to X92. "subset of" stands in the hint T16, as the owner's own word. | "Subset of" in the table. |
+| How the Explorer tells a word. Kept by the owner on 2026-12-11 (PRD D57). | T2a, T2c and T2d, stated as the Explorer's own reading (section 3.3). T2b is the owner's decision (PRD D53). | Another rule for what a word is. |
 | The marks read "Passes", "Fails" and "Could not be checked". | Every mark. The brief says "marked pass or fail". The owner chose three marks. The forms "Passes" and "Fails" are this design's. | None named. |
 | Every reason is a sentence the Explorer builds by rule. | RS1 to RS11. A finding with no rule shows RS8 and the product's own words under "Show details". | None named. |
 | Two reason sentences have a second form. | RS6 and RS7 | None named. |
-| The line under the graphContext reason. | RL1 | None named. |
-| The line under the word types reason, seen from the concept **word**. | RL2, with no remedy and no cause | Name the cause and the remedy. The words are the owner's to give. |
+| The line under the graphContext reason. Kept by the owner on 2026-12-11 (PRD D57). | RL1 | None named. |
+| The line under the word types reason, seen from the concept **word**. Changed by the owner on 2026-12-11 (PRD D57): it names the cause and the remedy, in the owner's words, where the Explorer can tell that the cause holds. | RL2, and RL6 where the Explorer cannot tell | No cause and no remedy, as the screens drew it. |
 | Two lines under "Could not be checked" are this design's own. | RL4 and RL5. RL3 is true for a word with no JSON document only. | None named. |
 | Every reason of a fail carries a line. | RL6 under a missing field, a missing section, the word types reason and a finding with no sentence | None named. |
 | No line under a mark says whether anything is lost. | RL1 to RL6. The approved journey "The Owner Who Is Not a Developer" expects a plain statement of whether anything is lost. | Add "Nothing is lost." under each reason where it holds. |
 | What a stored place holds reads as plain text. | RA2: "Holds · JSON", "Holds · text that is not JSON", "Holds · nothing" | None named. |
 | Advanced judges each place alone, and a place that holds nothing reads "Could not be checked" there. | RA1, RA5, RA6. The owner gave the rules for two places, and this design applies them to three. | Judge the places together, or set one place aside. |
 | The author shows as "Author on record". | X199, X201, X202 | None named. |
-| A person node shows no name. | NW7, and the worked-out name "person {8 characters}…" | Show a name the graph holds for that public key. |
+| A person node shows no name. Kept by the owner on 2026-12-11 (PRD D57). | NW7, and the worked-out name "person {8 characters}…" | Show a name the graph holds for that public key. |
 | A node that is not a word has a kind line of the form "Node · a tag node, which is not a word". | K21 to K24, K27 | None named. |
 | A node that no concept reaches is called a node outside every concept: "outside every concept" in the Nodes table, its own kind line and sentence, and "Open the concept header as a node" on the page of a concept header with no superset. The owner decided what it is (PRD D53), and these are the product team's words for it. No screen draws them. | X169, K27, NW8, X242 | Other words for any of them. |
 | A page opens with a kind line, a title and one sentence. | K1 to K27. The product's sibling pages open with a kicker, a bold title and a lede. | None named. |
 | The sentence on a concept outside the concept **word** states a consequence and that the Explorer cannot change it. | X97. It leaves the judgment to the reader. The owner's test is that a reader spots this as a problem. | None named. |
 | A word that fails, or that the Explorer could not check, points to Advanced for the rest. | X128. It also sends a reader who does not read JSON to stored JSON. | None named. |
-| A word's Relationships tab leaves out its HAS_TAG rows and its AUTHORS rows. | X139, X140 | List the HAS_TAG rows as a last group that opens closed. |
-| A concept's Properties table lists property nodes, and a note names the other fields. | X119 | List and count every field the JSON Schema names. |
+| A word's Relationships tab leaves out its HAS_TAG rows and its AUTHORS rows. Kept by the owner on 2026-12-11 (PRD D57). | X139, X140 | List the HAS_TAG rows as a last group that opens closed. |
+| A concept's Properties table lists property nodes, and a note names the other fields. Kept by the owner on 2026-12-11 (PRD D57). | X119 | List and count every field the JSON Schema names. |
 | The Elements table has a column of marks with its own heading. | X102, third heading; X103 | None named. |
 | A concept's Relationships table gains the column "Listed by". | X112, X113 | None named. |
 | A tapestry's Nodes table gains the column "In by". | X173, X174 | None named. |
 | A node that a tapestry lists and the graph does not hold stays a row. | X175, X176 | None named. |
-| A link that leaves the tapestry widens the graph in view to the whole graph, and one line says so. | X67, X68, X241 | Stay inside the tapestry and show the node with a notice and a link to the whole graph. Or show the link as plain text. |
-| Inside a tapestry the preview of a join says whether the tapestry's own list names each relationship. | X187 | Follow the tapestry's own list only. |
+| A link that leaves the tapestry widens the graph in view to the whole graph, and one line says so. Kept by the owner on 2026-12-11 (PRD D57). | X67, X68, X241 | Stay inside the tapestry and show the node with a notice and a link to the whole graph. Or show the link as plain text. |
+| Inside a tapestry the preview of a join says whether the tapestry's own list names each relationship. Kept by the owner on 2026-12-11 (PRD D57). | X187 | Follow the tapestry's own list only. |
 | The picker lists no names for the kinds a reader cannot choose. | X62, X63 | List the names as plain text. |
-| The top bar gains the page's name, the instance's web address, a role line and the link to the terms panel. | X1 to X4 | The brief asks for the wordmark at the left and the account menu at the right. |
-| The account menu gains the entry "Explorer", and "Searching as" changes nothing in the Explorer. | Section 6.3, X6 | None named. |
+| The top bar gains the page's name, the instance's web address, a role line and the link to the terms panel. Kept by the owner on 2026-12-11 (PRD D57). | X1 to X4 | The brief asks for the wordmark at the left and the account menu at the right. |
+| The account menu gains the entry "Explorer", and "Searching as" changes nothing in the Explorer. Kept by the owner on 2026-12-11 (PRD D57). | Section 6.3, X6 | None named. |
 | The refusal on the canvas names the reader by a cut sample key. The product shows the account's name. | X23 on the canvas, X24 in the product | None named. |
-| Words stand where pictograms would stand. | X69, X78, X180, X194, X207 and the account menu on the canvas | Three rules clash: the brief says to use the design system, the design system's pictograms come from an icon kit, and the product team's guardrail bars icon kits. The owner decides which rule gives way. |
+| Words stand where pictograms would stand. Kept by the owner on 2026-12-11 (PRD D57). | X69, X78, X180, X194, X207 and the account menu on the canvas | Three rules clash: the brief says to use the design system, the design system's pictograms come from an icon kit, and the product team's guardrail bars icon kits. The owner kept the guardrail. |
 | Dates are in UTC. | Section 2.8 | None named. |
 | The terms that the Second Brain style guide bars stay in use here. | Section 2.1 | None named. |
 | The sheets and the trail screen carry words of their own. | X214 to X240, L2 and L3, and the link X213 | None named. |
 | Eleven accessible names are this design's own. Five name the row of tabs, the search panel, the list panel, the graph picker and the close control of the terms panel. Six name the box of a stored text, a picture's box, plot and dashed line, the button X184 in a picture, and a link to a tag node in Advanced. | L4 to L8, L10, L11, L13, L14, L24 and L25 | None named. |
 | An empty Concepts table and an empty Nodes table say what will show and where a person adds it, in the form of X107 and X108. No screen draws either state. | L16, L17 | Other words for either. |
 | Six more strings are this design's own. Three name the canvas's caption under a cut stored text, the row of a concept whose sets no read gives and the counts of a table of one page. Three name an empty table on a word's Relationships tab, a label button with no count and the label of Neo4j's own id. | L18 to L23 | Other words for any of them. A tapestry's label button could show X170 with its count. |
-| The trail cuts a long step's name in the middle and keeps whole words from its start and its end. A cut link carries the whole name as its accessible name. | Section 6.2, every trail with a step over 32 characters | Cut at the end of the name. Or cut in the middle only where two steps of one trail would read alike. |
+| The trail cuts a long step's name in the middle and keeps whole words from its start and its end. A cut link carries the whole name as its accessible name. Kept by the owner on 2026-12-11 (PRD D57). | Section 6.2, every trail with a step over 32 characters | Cut at the end of the name. Or cut in the middle only where two steps of one trail would read alike. |
 | A concept header opened as a word reads its concept's name twice in the trail, as in "tag › Core nodes › tag". | Section 6.2, the trail of R3-StoredTwoTags | Another last step for the header node, such as its role. |
 | A link in text names its own words and then its target's name, and keeps its words alone where the two are equal, capitals aside. | AN9 | The target's name alone. |
 | The Explorer keeps a caption for a link whose target sits outside the source concept, and no screen draws it. | X143 | A screen that draws it, or no such caption. |

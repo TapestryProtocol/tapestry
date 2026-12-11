@@ -1746,9 +1746,12 @@ const out = {};
   for (const [id, why] of [['nobody', 'names-no-node'], ['notHeld', 'not-in-source'], ['header', 'not-in-source'], ['superset', 'not-in-source'], ['lo', 'not-counted'], ['atCutoff', 'not-counted'], ['unscored', 'not-counted'], ['adminLow', 'not-counted']]) {
     assert(show(reasonsOf(id)) === show([why]), `${id}: ${why}; got ${show(reasonsOf(id))}`);
   }
-  for (const id of ['own', 'ownEventless', 'owners', 'hi', 'noAuthor', 'deep', 'listOk', 'listEmpty', 'nullField', 'nickRef', 'absent', 'nullItem', 'nullItemRef', 'nestedOk', 'self', 'grokOk', 'noEnum', 'firmwareEdge']) {
+  for (const id of ['own', 'ownEventless', 'owners', 'hi', 'noAuthor', 'deep', 'listOk', 'listEmpty', 'nullField', 'nickRef', 'absent', 'nullItem', 'nullItemRef', 'nestedOk', 'self', 'grokOk', 'noEnum']) {
     assert(checkOf(id).length === 0, `${id}: nothing found; got ${show(checkOf(id))}`);
   }
+  // Story graph-operations-first-slice #123 (ADR 0122 Decision 1): firmware's edge to bot's JSON schema node is read, and
+  // 'anything at all' is no slug of person's elements.
+  assert(show(checkOf('firmwareEdge').map((f) => [f.key, f.reasons])) === show([['bot.spare', ['not-a-source-value']]]), `firmwareEdge: one finding at bot.spare, not-a-source-value; got ${show(checkOf('firmwareEdge'))}`);
   // A finding: one for each node, concept and field; the guard's message; the concept; no fix.
   const named = checkOf('name')[0];
   assert(checkOf('name').length === 1 && named.code === 'value-not-allowed' && named.key === 'bot.project' && named.message === out.guard.name[0].message, `one finding, its place, the guard's message; got ${show(named)}`);

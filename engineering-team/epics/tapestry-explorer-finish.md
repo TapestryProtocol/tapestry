@@ -9,14 +9,14 @@
 
 ## What this is
 
-The fifth block finishes the frame and checks the whole Explorer: the list panel and the preview panel, the terms panel and hints, the page that cannot read the graph with every part's three states, and appearance, a narrow window, the keyboard and assistive technology.
+The fifth block finishes the frame and checks the whole Explorer: the list panel and the preview panel, the terms panel and hints (deferred to a later phase, PRD D58), the page that cannot read the graph with every part's three states, and appearance, a narrow window, the keyboard and assistive technology.
 
 ## Stories
 
 `stories/tapestry-explorer-finish/`, in the queue's order. Each is promoted from its queue brief with `/plan-feature` when it is picked up, and numbered within this epic from 1.
 
 1. **The list panel and the preview panel** (queue story 25). Not yet promoted.
-2. **The terms panel and hints** (queue story 26). Not yet promoted.
+2. **The terms panel and hints** (queue story 26). Deferred to a later phase on 2026-12-11 (PRD D58), so this epic ships three stories. When it comes, the terms live in each instance's graph.
 3. **The page that cannot read the graph, and every part's three states** (queue story 27). Not yet promoted.
 4. **Appearance, a narrow window, keyboard and accessibility** (queue story 28). Not yet promoted.
 
@@ -30,4 +30,4 @@ The fifth block finishes the frame and checks the whole Explorer: the list panel
 - **Strings come verbatim from the words file, by id.** The PRD binds on scope and the design guide on looks and behavior.
 - **Every author's nodes show, with no mark of the author (D2).** Whose point of view applies is PRD open question 6. The instance's assistant key is resolved at runtime and never hardcoded (house rule).
 - **Only an instance's owner and its admins open the Explorer (D1).** Sign-in is the product's existing one.
-- **The design calls the owner has not confirmed** are named in each story's notes; the owner's review of the canvas (PRD open question 56) can overturn any of them.
+- **The design calls** are named in each story's notes. The owner reviewed them with the canvas on 2026-12-11 and kept every one but call 20, whose line RL2 changed (PRD D57).
