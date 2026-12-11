@@ -50,7 +50,8 @@
  *   body with characters of more than one byte, and a link in the home to a file outside it.
  *   FV29  the key files are listed only when a file form is read                                    [AC2, AC9, R2-1]
  *   FV30  the home is walked once in a call, however many files it reads                            [AC9, R2-2]
- *   FV31  a link to /dev/stdin, and a FIFO on standard input named by its path, are standard input  [AC6, AC8, R2-3]
+ *   FV31  a link to /dev/stdin, a link to it, a link to /dev/fd/0, and a FIFO on standard input named by its path,
+ *         are standard input, on Linux too, where standard input from a spawn is a socket        [AC6, AC8, R2-3]
  *   FV32  the home typed in other capitals, where the file system ignores letter case              [AC9, R2-4]
  */
 
@@ -1087,6 +1088,18 @@ test('FV31 [AC6, AC8, review round 2 R2-3]: a link to /dev/stdin, and a FIFO on 
   usageAt(two, ECHO_WRITE, '- and a link to /dev/stdin');
   assert(two.r.stderr.includes(ONCE), `- and a link to /dev/stdin read standard input twice; ${said(two.r)}`);
   assert(!holds(two.reqs, 'marker-stdin-4e7'), 'the piped text is in no request');
+  // A link to the link, and a link to /dev/fd/0. On Linux standard input from a spawn is a socket: opening /dev/stdin
+  // on it fails ENXIO and its real path is socket:[n], so each hop of the link is read before anything is opened.
+  fs.symlinkSync('in', path.join(d, 'in2'));
+  fs.symlinkSync('/dev/fd/0', path.join(d, 'fd0'));
+  for (const name of ['in2', 'fd0']) {
+    const r = await ext(['graph', 'echo-write', '--text-file', '-', '--tags-file', name], { cwd: d, stdin: { text: 'marker-stdin-4e7' }, timeoutMs: 15000 });
+    usageAt(r, ECHO_WRITE, `- and ${name}`);
+    assert(r.r.stderr.includes(ONCE), `- and ${name} read standard input twice; ${said(r.r)}`);
+    assert(!holds(r.reqs, 'marker-stdin-4e7'), `with ${name}, the piped text is in no request`);
+  }
+  const chain = await ext(['graph', 'echo-write', '--text-file', 'in2'], { cwd: d, stdin: { text: `hello${NL}` }, timeoutMs: 15000 });
+  assert(chain.r.code === 0 && lastCall(chain.reqs, ECHO_WRITE).body.text === 'hello', `a link to a link to /dev/stdin alone sends the piped text; ${said(chain.r)}`);
   const body = await ext(['graph', 'take-file', '--note-file', 'in'], { cwd: d, stdin: { text: 'marker-stdin-4e7' }, timeoutMs: 15000 });
   usageAt(body, TAKE_FILE, 'a link to /dev/stdin with a file body');
   assert(body.r.stderr.includes("graph take-file takes a file as its body, and standard input is kept for it, so --note-file can't read in. Give it a file: --note-file <path>."), `standard input is kept for the file; ${said(body.r)}`);

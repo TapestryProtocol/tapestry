@@ -208,12 +208,19 @@ test('XB3: a steps.json longer than one argument runs with --steps-file steps.js
   assert(each.code === 0 && e && e.success && shapeOf(e) === shapeOf(m), `one --steps for each step answers the same; ${said(each)}`);
   if (process.platform === 'linux') {
     assert(texts[0].length > ARG_MAX_ONE, 'the list is longer than one argument');
+    // Node may refuse E2BIG by throwing from spawn, or by an 'error' event, and spawnSync by its .error: each counts.
+    const args = [BIN, 'graph', 'batch', '--steps', texts[0]];
+    const opts = { cwd: home, env: { PATH: process.env.PATH, HOME: home, ...envOf(0) }, stdio: 'ignore' };
     const tooLong = await new Promise((resolve) => {
-      const child = spawn(process.execPath, [BIN, 'graph', 'batch', '--steps', texts[0]], { cwd: home, env: { PATH: process.env.PATH, HOME: home, ...envOf(0) }, stdio: 'ignore' });
+      let child;
+      try { child = spawn(process.execPath, args, opts); } catch (err) { resolve({ error: err.code, thrown: true }); return; }
       child.on('error', (err) => resolve({ error: err.code }));
       child.on('close', (code) => resolve({ code }));
     });
     assert(tooLong.error === 'E2BIG', `as one argument the CLI can't be started (E2BIG); got ${show(tooLong)}`);
+    let sync;
+    try { const r = spawnSync(process.execPath, args, { ...opts, timeout: 30000 }); sync = { error: r.error && r.error.code, status: r.status }; } catch (err) { sync = { error: err.code, thrown: true }; }
+    assert(sync.error === 'E2BIG', `as one argument spawnSync can't start the CLI either (E2BIG); got ${show(sync)}`);
   } else {
     console.log(`        note: on ${process.platform}, one argument may hold the list, so the E2BIG line is skipped`);
   }
