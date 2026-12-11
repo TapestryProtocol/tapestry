@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { hasAdminAccess } from '../../utils/auth';
 import { queryRelay } from '../../api/relay';
 import { cypher } from '../../api/cypher';
+import ImportFromFile from './ImportFromFile';
 import {
   TAPESTRY_KIND, HELD_TAPESTRIES_CYPHER,
   heldTapestries, recordFilters, mergeTapestryRows,
@@ -120,9 +121,12 @@ export default function TapestriesIndex() {
       <div className="page-header-row">
         <h1>🧵 View Tapestries</h1>
         {isOwner && (
-          <button className="btn btn-primary" onClick={() => navigate('/tapestry/tapestries/new')}>
-            + Create New Tapestry
-          </button>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {user?.classification === 'owner' && <ImportFromFile />}
+            <button className="btn btn-primary" onClick={() => navigate('/tapestry/tapestries/new')}>
+              + Create New Tapestry
+            </button>
+          </div>
         )}
       </div>
 
