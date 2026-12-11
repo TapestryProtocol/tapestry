@@ -238,3 +238,22 @@ Findings 6 to 13 are tests and sentences. They can follow, finding 9's suite wit
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done`, once question 1 is ruled on and findings 1 to 5 are closed as the Verdict lists them.
+
+## Fixes
+
+Made on 2026-12-11 on the story's branch after it was rebased onto story 102's final branch (`386df1790`, `b602fd614`, `185535cd5`). Each behaviour fix has a failing-tests commit before it. The story stays Draft.
+
+- **Question 1** waits for the owner. Nothing here rules on it. `word-link-installs.test.js` (WI1 to WI3) holds what each install route answers today, to be changed with the ruling, and the migration's plan now counts what a run would make misfits of word (finding 11).
+- **Finding 1.** A batch reads word's reach once, after its locks, in the pruned shape, and owedWordLink walks up from the JSON schema node in the same shape: `0b9495d8c`, tests in `143b33fea` (WM16). The sweep runs graph unlink-set, graph link-set and the migration over loops in word's thread and above a JSON schema node, and its list names those operations: `abc4bdf62` (SW28).
+- **Finding 2.** The trial ran on a throwaway Neo4j 5.26 (5.26.35), and its output is under `engineering-team/audits/a-concepts-superset-goes-under-words/`. ADR 0104's Measured records it, with the figures left for the owner: `022578d22`. Every key and address is matched on `TapestryNode`, the lock match names one label so the planner seeks the key's rule, and owedWordLink finds each superset by its key: `0b9495d8c`, `c34df7dc5`.
+- **Finding 3.** Under word's superset firmwarePrunes leaves out only the supersets of owed concepts, so firmware's own links are judged again, and Decision 7, the description, `firmware-prunes`' `when`, the catalog and ADR 0028's amendment say so: `9a636b0dd`, `022578d22`, tests in `d4e629617` (WL34). WL13's 300 concepts are now owed the link, as R10's are. The graph fake had sent owedWordLink's read to story 4's declared-types route, which answered other rows, so link-set refused `firmware-prunes` in `list-misfits-whole-graph.test.js` (LW3, LW21) once the prune read used it; the fake now sends a read with an `EXISTS` subquery to the path reader: `ea547ba86`.
+- **Finding 4.** unlink-set's restore merges no link to a superset above word's superset, and answers `wordLink: null` with a `note`; the migration counts that superset as `would-loop`: `9a636b0dd`, `0b9495d8c`, tests in `d4e629617` (WL33) and `143b33fea` (WM17). Decisions 8, 10 and 11 name it: `022578d22`.
+- **Finding 5.** WL36 covers another author's concept, a firmware concept, a node with no header label, and a JSON schema node in a set below the JSON schema concept's superset: `d4e629617`.
+- **Finding 6.** WL35 covers a link under a plain set below firmware set's superset: `d4e629617`.
+- **Finding 7.** WL21 holds the order of the two changes and that no lock on word's superset follows the delete: `fe9421268`. The order of locks before reads rests on the trial's profile, as the test plan says: `022578d22`.
+- **Finding 8.** WL37 (word with two supersets) and WL38 (no assistant key): `d4e629617`. Decision 1 says which superset is taken: `022578d22`.
+- **Finding 9.** WI1 to WI3 and WL39: `fe9421268`, `d4e629617`.
+- **Finding 10.** Decision 2 and `test/helpers/r10.js`'s header say what each reads on a graph with no JSON schema concept: `022578d22`.
+- **Finding 11.** The plan reads word's schema for an allowed list of `wordTypes` and counts the elements the run would make misfits of word (`allowedWordTypes`, `misfitsOfWord`, and a note): `0b9495d8c`, tests in `143b33fea` (WM18). On the harness's old-install seed, after lamp and Anglepoise with word's link cut, the plan counts a list of 2 and 1 misfit (WI2).
+- **Finding 12.** WL32 and HM24 hold the three sentences, WM19 the report's words, `no-superset`, the first twenty and progress, and the skill's unlink-set sentence follows the description: `fe9421268`, `143b33fea`, `0b9495d8c`.
+- **Finding 13.** The test plan says why there is no WL10 and lists the tests added after the review; ADR 0104's implementation notes say what was checked: `022578d22`.
