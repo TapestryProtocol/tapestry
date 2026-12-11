@@ -28,6 +28,8 @@ MEASURE_CHECKOUT=../base-checkout node --expose-gc scripts/measure/list-misfits/
 bash scripts/measure/list-misfits/container.sh stop    # step 6
 ```
 
+`stop` removes only a container `start` made: `start` labels its container `tapestry.measure=list-misfits`, and `stop` keeps any container without that label, naming it, so a stop run with the wrong `MEASURE_CONTAINER`, or none, never removes another container.
+
 Each step runs once, on a new container: `gen.js base` run twice copies every header and element twice, and `gen.js filler` adds users only up to the counts it aims for. To see the spread of a figure, keep the graph and run `measure.js` again under a new label for each run; every run makes a cold and a warm pass at each limit. To measure a new graph, stop the container and start from the first step. Run `measure.js` before `allschema` too if shape A's figures are wanted. A second checkout of another commit needs its own `node_modules`, or a link to this one's.
 
 `measure.js` follows the cursors at `limit` 50 and then 200, two passes each, and the second pass is the warm one. For each pass it reports the calls and how each stopped, the slowest call, the whole pass, every read grouped by the first 60 characters of its text, the reads of one concept's header and schema and of its enumerated fields by count and time, the heap before and after, and the totals. The results go to `measured-<label>.json` in the scratch folder. Two runs on one graph should give the same totals.
