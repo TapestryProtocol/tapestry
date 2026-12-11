@@ -1,6 +1,6 @@
 # Story 125: the legacy routes that write the concept graph, run code or sign, owner-only
 
-**Status:** In progress
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Feature
 
