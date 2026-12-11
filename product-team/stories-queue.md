@@ -108,6 +108,8 @@ This block carries a reader from the account menu to the reason a word fails, re
 
 **Description:** A reader opens a word from a concept's Elements table and reads, for each JSON Schema of the concepts the graph joins the word to, one of three marks with its reason in plain words and a line under each reason.
 
+**Changed at its planning (2026-12-11, PRD D59):** a mark reads the word's Tapestry JSON in the Tapestry LMDB alone, whole and strictly, and no other place. A word with no Tapestry JSON fails as not built, with RS4 or RS5 in their new words and RL1. RS9 and RL3 no longer serve this page, and the graphContext rule and open question 32 no longer bear on a mark. A row of "Validation nodes" is a JSON Schema node from which a validation thread runs to the word. Criteria 3 to 5 below read as D59 changes them. The harness story `tapestry-explorer-read` 5 (Loom A11.4) holds the criteria as built, with the owner's calls at its planning.
+
 **Acceptance criteria:**
 - [ ] A word's name in a concept's Elements table opens the word's page (P7), seen from that concept (B11). The head shows the kind line "Word · an element of **{concept}**" (K5) for a word of one concept or "Word · an element of {n} concepts" (K6) for a word of several, the word's name as title, and "A node whose data is expected to be JSON." (T2). When the word fails the concept it is seen from, the "Fails" mark, its first reason and the reason's line stand under the title. The page has its own address, which carries the concept the word is seen from, and opening it again shows the word seen from that concept (B24).
 - [ ] The card "Validation nodes", with the caption "What the Explorer checks this word against." (X130), holds one row for each JSON Schema of the concepts the graph joins the word to (D29). A row holds the JSON Schema node's name as a link, the concept, one of three marks, "Passes", "Fails" or "Could not be checked" (D31), and every reason with its line. The row of the concept the word is seen from carries "seen from here" (X131). Each mark is a pill with its word and its own shape, and the three differ without color (§5.21). A pass reads "It holds everything this JSON Schema requires, in the form the JSON Schema asks." (RS1). The Explorer works each mark out when the reader opens the page and keeps none, so a change to the word's JSON shows in its mark the next time the page opens. On 2026-12-08 Rover, seen from dog, held one row with "Passes", and tapestry protocol held one "Passes" and two "Fails".
@@ -154,6 +156,8 @@ This block carries a reader from the account menu to the reason a word fails, re
 **Suggested epic-slug:** `tapestry-explorer-read`
 
 **Description:** A concept's Elements table carries each word's mark against the concept's JSON Schema, with a filter by mark, so a reader sees which words of a concept fail without opening each (D26).
+
+**Changed by PRD D59 (2026-12-11):** each mark follows story 4's rules as D59 changed them: it reads the word's Tapestry JSON in the Tapestry LMDB alone. The facts of 2026-12-08 below were marks under the rules before D59. The harness story `tapestry-explorer-read` 5 built the marks and their reasons for reuse here.
 
 **Acceptance criteria:**
 - [ ] "Elements" gains the caption "The words that belong to the concept **{concept}**, each with the result of its check." (CP3) and the third heading "Checked against the JSON Schema of **{concept}**" (X102), which holds the mark that this concept's JSON Schema gives each word. On 2026-12-08 the one row of dog, Rover, read "Passes", and all eleven rows of custom nip read "Passes".
@@ -491,6 +495,8 @@ This block reaches the nodes that the concept pages of Blocks 1 and 2 leave out,
 **Suggested epic-slug:** `tapestry-explorer-nodes`
 
 **Description:** For a word, the tab "Stored JSON" shows the json tag node, tapestryValue and the Tapestry JSON, what each place holds, a mark against each validation node, and every difference between the places.
+
+**Changed by PRD D59 (2026-12-11):** the word's own mark reads only the Tapestry JSON in the Tapestry LMDB, so the three cases of open question 32 no longer bear on a mark. The marks of each place in "Stored JSON" are this story's own (D34, D55), and its planning takes D55 up again in the light of D59.
 
 **Acceptance criteria:**
 - [ ] For a word, Advanced shows the tabs "Neo4j properties" and "Stored JSON" (X198) and still opens on "Neo4j properties". "Stored JSON" shows "tapestryKey" with the key, then "The Explorer checks each place on its own. The word's page shows one mark for the word." (RA1), then one card for each place in this order: "json tag node", "tapestryValue", "Tapestry JSON" (X205, D37), then the card "Compared". Its address carries the tab and leaves out the viewer, so it opens the tab again with no viewer open (B24).
