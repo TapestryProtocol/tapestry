@@ -99,3 +99,57 @@ M33 is near-equivalent: `finalizeAuthenticatedSession` (`src/middleware/auth.js:
 
 - `src/api/neo4j/queryPost.js:64` to `67`: `cypher` and `params` are read from the body with no type check, so a `cypher` that isn't a string is not refused with 400. The route is public. Answered in round 2 (ADR 0125 Amendment 2: such a body gets 400, and nothing is planned or run).
 - Admins pass `requireOwner` on `PUT /api/settings`, which refuses only `adminPubkeys` and `signUp` to them; no setting found there reaches the 72, but the list of settings an admin may change was not walked in full.
+
+## Round 2
+
+**Diff:** `git diff 3788ed27c..700e50074` (the round 1 review, `477124cb4` the tests, `700e50074` the code, ADR 0125 Amendment 2, the story and the test plan).
+**Verdict:** CHANGES_REQUESTED, nothing blocking.
+
+### Quality gates
+
+- [x] Each round 1 finding was checked against the code, the new tests and the ADR. All eight, and the staging note on `queryPost`'s input, are answered: finding 1 by Amendment 2 item 1 and LR14, LR15; finding 2 by item 2 and LR6, LR16; finding 3 by LR19 (M33) and LR20 (M43); finding 4 by LR13's `saysOwnerOnly`, which refuses "the owner or an admin" and "the owner's side"; findings 5 to 8 by the ADR's words (Decision 3's pointer, Amendment 1 items 2 and 3, the Consequences and Out of scope); the input note by item 3 and LR17, LR18.
+- [x] A, the backup download. `GET /api/backups/download` is an owner-only read, and HEAD resolves to it too. No other route streams the backups folder: `GET /api/io/exports/:filename` serves `dataPath('exports')`, `/generated` serves `dataPath('generated')`, and `GET /api/backups` answers names only. One other route hands out customers' keys; see finding 1.
+- [x] B, the plan check. `queryPost` has one read path: after the write check, `isPublic` is true for every caller but the owner's session and a direct-local caller, and a public read is planned before anything runs. A write from an admin is refused before that. No other route under `src/api` runs Cypher a caller sends: the other `runCypher` and `session.run` calls take fixed queries with parameters.
+- [x] C, input checking, probed with the driver stubbed on `queryPost` as committed. A String object, an object with its own `trim` and `toString`, an array, an object, `0` and `false` are each refused with 400 and reach no driver call; `''` and spaces get the old "Missing" 400. Params as an array or a function get 400; `null` and absent are read as `{}`. Over HTTP only JSON and the URL-encoded parser's shapes arrive (`bin/control-panel.js:131`, `132`); both give strings, arrays and plain objects, so the String object and the function cases can come only from code in the process. A 5 MB cypher is planned and runs as any string does; the body parsers allow 100 MB, as on staging.
+- [x] The ADR, the story, the test plan, the code comments and the API description describe C as input checking and nothing more. The round 1 review committed in `3788ed27c` does not; see finding 2.
+- [x] Suites on `700e50074`: the new suite 20 passed; `neo4j-query-public-reads` 30 (1 live skipped); `admin-action-sweep` 9, `-access` 13, `-named` 6; `openapi-document` 10; `bullboard-admin-access` 9; `offload-guard` 15; `default-deny-mutations` 14; `sessions-read-the-brain` 20 (10 skipped); `test/operations/listen-host-and-local-trust` 23. All passed.
+- [x] 20 fresh mutations of the round 2 code, one at a time in the worktree, each put back with `git checkout`: 15 killed, 5 survived (finding 3; three of the five are equivalent or near it). The worktree was left as found.
+- [x] No protected path, person's name or new task id in the three commits; each ends with the Co-Authored-By line.
+- [ ] The full gate was not run by the reviewer, and nothing ran against a live instance.
+
+### Findings
+
+1. **should-fix.** `src/middleware/routeAccess.js:233`, `'GET /api/get-customer-relay-keys': OWNER_READ`. Its handler admits the owner or an admin (`src/api/customers/queries/get-customer-relay-keys.js:26`) and answers a customer's relay key in full, `nsec` and `privkey` (`:100`). So an admin still reads any customer's relay key in one call, with no backup involved, and the Consequences sentence Amendment 2 kept ("no longer ... reads customers' keys") is still not true. The control panel's customer page calls it (`public/pages/customers/manage-customer.html:1700`). Suggested fix, the owner's call as before: make the entry owner-only and the handler's own check the owner's session (it refuses a direct-local caller today, having no session), with the route added to the suite's literal list; or narrow the Consequences sentence and name the route in Out of scope.
+
+2. **should-fix.** `engineering-team/reviews/graph-operations-first-slice/125-legacy-routes-owner-only.md`, round 1's last section (line 100), committed in `3788ed27c`. It describes what the old input handling led to in more than input-checking terms, which the repo should not hold, since it is public. Suggested fix: reword that bullet to say `queryPost` read `cypher` and `params` with no type check, now answered by Amendment 2 item 3; and since `3788ed27c` is not pushed, amend that commit (or fold the fix into it) so the first wording doesn't stay in the history.
+
+3. **nit.** The round 2 mutations that survived. R11 (params read with `|| {}`): params of `0`, `false` or `''` would be read as `{}` and run, though AC9 refuses params that isn't an object; LR18 tries `'x'`, `[1]` and `7`. Add the three falsy values. R17 and R19: no test reads `POST /api/neo4j/query`'s own entry in `src/api/openapi.yaml` (its 400, or its sentence that an admin's read is planned); LR20 covers only the 73. R12 (cypher read with `|| ''`) is near-equivalent: `0` and `false` still get 400, with the "Missing" words. R16 (the body taken as given) is equivalent: both body parsers set `req.body` to an object.
+
+4. **nit.** ADR 0125 Amendment 2 item 2 says "no page under `public/` calls the route". `public/kg/assets/index-DeRPuVlD.js`, a built copy of the UI, does, with the same queries as `ui/src/` (`CALL db.labels()`, `SHOW CONSTRAINTS`, `SHOW INDEXES`, plain reads, and the settings page's wipe, a write that an admin already lost in round 1). The conclusion, that an admin page loses nothing, holds; the sentence should name that bundle.
+
+### Mutations
+
+Each mutation was made in the worktree; the new suite, `neo4j-query-public-reads`, `openapi-document`, the three sweeps and `listen-host-and-local-trust` were run in that order, stopping at the first suite that failed, and the file was put back with `git checkout`.
+
+| # | Mutation | Result |
+|---|---|---|
+| R01 | `GET /api/backups/download` back to `OWNER_READ` | killed (new suite LR14) |
+| R02 | the download owner-only, but kind `action` | killed (LR14) |
+| R03 | `GET /api/backups` made owner-only too | killed (LR11) |
+| R04 | `isPublic` back to the owner's side, an admin unplanned | killed (LR6) |
+| R05 | a direct-local read planned | killed (LR16) |
+| R06 | the owner's read planned | killed (LR16) |
+| R07 | the cypher type check dropped | killed (LR17) |
+| R08 | the cypher type check lets an array through | killed (LR17) |
+| R09 | the params check dropped | killed (LR18) |
+| R10 | the params check lets an array through | killed (LR18) |
+| R11 | params read with `\|\| {}` | **survived** (finding 3) |
+| R12 | cypher read with `\|\| ''` | **survived** (near-equivalent) |
+| R13 | a non-string cypher answered 422 | killed (LR17) |
+| R14 | `apoc.load.json` added to the planned read's procedures | killed (LR6) |
+| R15 | the plan check stops refusing `LOAD CSV` | killed (LR6) |
+| R16 | the body taken as given, unchecked | **survived** (equivalent) |
+| R17 | `neo4j/query`'s 400 dropped from the API description | **survived** (finding 3) |
+| R18 | `strfry/wipe`'s description names an admin again | killed (LR20) |
+| R19 | `neo4j/query`'s description says the owner's side reads unplanned | **survived** (finding 3) |
+| R20 | `isOwnerSession` without its authenticated test | killed (LR19) |
