@@ -167,6 +167,12 @@ n, and its first ADR 000n), because teammates plan them at the same time in diff
     rule `field-mark-allowed`, which the firmware's fifteen rules dropped, and keeps its eight refusals as checks of its
     own inputs, with the same codes, statuses and words and no `rule` in the answer; the checks live in `_fields.js` and
     run once, after the lock on the concept's header, so a mark reads its concept and its elements once (ADR 0105).
+106. `stories/graph-operations-first-slice/106-rules-check-retires-the-five-dropped-rules.md`: `rules check` and
+    `rules repair` stop running the old rule `property-has-one-parent`, and the five rules the firmware's fifteen
+    dropped (`field-mark-allowed`, `concept-slug-unique`, `class-thread-acyclic`, `set-has-a-parent` and
+    `property-has-one-parent`) are each named `retired` in `rules check`'s `notRun` and in `rules list-rules`; the
+    check runs one rule, `rules repair` repairs one, and the install's own check is as it was (the last of the six
+    stories, 101 to 106; ADR 0106 names the mend for a tangled property tree as a stopgap).
 
 ## Key facts / guardrails
 
