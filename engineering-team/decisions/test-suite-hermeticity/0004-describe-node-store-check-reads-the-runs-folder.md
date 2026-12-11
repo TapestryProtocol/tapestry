@@ -211,7 +211,7 @@ Review round 2 (the same review file, "Round 2") found one blocking thing and fi
    - this ADR's Out of scope is annotated as Consequences was;
    - the test plan's AC4 row names `assertNoStrayStores`.
 
-Amendments 1 and 2 are for the owner's ratification at the next gate.
+Amendments 1 and 2 are for the owner's ratification at the next gate. *(Ratified 2026-12-10: see "Ratification" below.)*
 
 ## Amendment 3 (2026-12-10, at review round 3, which passed with three non-blocking findings; the owner chose to fix them before the pull request): DN18's check after its run, and SC4's set of names said out loud
 
@@ -221,8 +221,16 @@ Amendments 1 and 2 are for the owner's ratification at the next gate.
    - **DN13 needs no pin:** its `file` comes from `await mainRun()`, whose run has finished before the line that reads it.
 2. **SC4 says which names it hands the function (Amendment 2.2; R3-N2).**
    - **The set:** SC4 builds `assertNoStrayStores` with a named set of the suite's names: `S`, `assert`, `path`, `fs` and the stand-in `seed`.
-   - **The message:** if the function throws a `ReferenceError`, SC4 fails with a message that names that set and says to add the missing name to it, if the suite defines it.
+   - **The message:** if the function throws a `ReferenceError`, SC4 fails with a message that names that set and says to add the missing name to it, if the suite defines it. *(Narrowed by R4-N2 to a `ReferenceError` that ends "is not defined": see "Ratification".)*
    - **The coupling stays,** and Consequences' Debt line records it.
 3. **The story's probe line names what each probe opened (R3-N3).**
 
-Amendments 1 to 3 are for the owner's ratification at the next gate.
+Amendments 1 to 3 are for the owner's ratification at the next gate. *(Ratified 2026-12-10: see "Ratification" below.)*
+
+## Ratification (2026-12-10)
+
+The owner ratified Amendments 1 to 3 at review round 4's gate. Round 4 passed, and the owner chose to fix its two non-blocking findings and open the pull request: #307, merged into staging as `d5f8dc852`.
+
+One of those fixes, R4-N2, narrowed Amendment 3.2's message.
+- **Now:** SC4 names its set of the suite's names only for a `ReferenceError` that ends "is not defined".
+- **Any other `ReferenceError`,** such as a `const` read before its line, is the function's own failure, and SC4 reports it as it stands.
