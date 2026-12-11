@@ -861,6 +861,10 @@
       "access": "public",
       "kind": "read"
     },
+    "GET /api/tapestry/export/file": {
+      "access": "owner",
+      "kind": "read"
+    },
     "GET /api/tapestry/graph/describe-concept": {
       "access": "owner",
       "kind": "read"
@@ -1791,6 +1795,10 @@
     },
     "POST /api/tapestry/graph/wire-to-shared": {
       "access": "owner",
+      "kind": "action"
+    },
+    "POST /api/tapestry/import/file": {
+      "access": "owner-only",
       "kind": "action"
     },
     "POST /api/tapestry/import/nostr": {
