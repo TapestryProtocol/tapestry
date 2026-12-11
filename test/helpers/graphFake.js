@@ -115,6 +115,13 @@
  * gets { call: 'meanwhile', at } just before the statement. It fires once, and only while the transaction has written
  * nothing that stays: the fake can't merge two writes, so it throws, naming the node, when this one already has.
  *
+ * Story graph-operations-first-slice #103 (its test plan, SR0) adds failures.meanwhile { atLock: true, graph }: the same
+ * other write, committed instead just before this transaction's first C1 lock statement (the 'lock' kind: a SET and a
+ * REMOVE of one property on a node found by uuid), which Neo4j makes wait as it makes lockNode's statement wait. So two
+ * create-concept calls can run "at once": the second waits at the concept lock, then reads what the first committed.
+ * `at` isn't read in this mode, and the log gets { call: 'meanwhile', at: 'lock' }. Everything else is as above: it
+ * fires once, a rollback keeps the other write's graph, and it throws when this transaction has already written.
+ *
  * Story graph-operations-first-slice #23 (its test plan; ADR graph-operations-first-slice/0023 Decision 8) adds
  * failures.beforeRelDelete { drop, add }: another write that doesn't lock the node, as today's delete-relationship and
  * add-to-set don't, commits just before this transaction's first statement that deletes relationships (a MATCH … DELETE
@@ -741,16 +748,20 @@ function fakeGraph(stateFile) {
       };
       // failures.meanwhile (story graph-operations-first-slice #43): another write that held the lock on a node commits
       // just before this transaction's first copies statement that names it (lockNode's shape), as Neo4j makes it wait.
+      // With atLock (story graph-operations-first-slice #103), at the first C1 lock statement instead.
       const meanwhile = (e) => {
         const m = committed.failures && committed.failures.meanwhile;
-        if (!m || e.kind !== 'copies' || !Array.isArray(e.keys) || !e.keys.includes(m.at)) return;
+        if (!m) return;
+        const atLock = m.atLock === true;
+        if (atLock ? e.kind !== 'lock' : (e.kind !== 'copies' || !Array.isArray(e.keys) || !e.keys.includes(m.at))) return;
+        const where = atLock ? 'lock' : m.at;
         if (canonical(graphPart(s)) !== canonical(graphPart(committed))) {
-          throw new Error(`failures.meanwhile: this transaction wrote before its first statement on ${m.at}, and the fake can't merge two writes`);
+          throw new Error(`failures.meanwhile: this transaction wrote before its first statement on ${atLock ? 'the lock' : m.at}, and the fake can't merge two writes`);
         }
         delete committed.failures.meanwhile;
         if (s.failures) delete s.failures.meanwhile;
         for (const st of [committed, s]) Object.assign(st, copy(graphPart(m.graph)));
-        log.splice(log.length - 1, 0, { call: 'meanwhile', at: m.at });
+        log.splice(log.length - 1, 0, { call: 'meanwhile', at: where });
       };
       // failures.beforeRelDelete (story graph-operations-first-slice #23): another write that doesn't lock the node
       // commits just before this transaction's first relationship DELETE.
