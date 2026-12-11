@@ -1,6 +1,6 @@
 # ADR 0096: Status, readiness and the Firmware Explorer read the graph
 
-**Status:** Proposed
+**Status:** Accepted (the owner, 2026-12-10, with Decision 6 as proposed; Decision 4 amended by the owner's ruling of 2026-12-10, and Decisions 1, 7, 10 and 12 by review round 1)
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/96-status-and-explorer-read-the-graph.md`
 **Builds on:** ADR 0080 (the installed-firmware reader), ADR 0093 (graph operations read names from the reader), ADR 0069 (status counts firmware by node), ADR 0037 Decisions 9 and 12 (the installed-firmware graph), ADR 0043 (firmware ships as pinned releases)
@@ -35,17 +35,17 @@ Option B is chosen.
 `src/lib/installedFirmware.js` gains one export, `concepts()`. It answers an array of `{ slug, address }`:
 
 - With an installed-firmware list: every address in the list whose kind is the kernel table's `headerKind` and whose author is the instance's assistant. The slug is the address's d-tag. The order is by slug.
-- With no list: the kernel table's sixteen slugs, each at `conceptAddress(slug)`.
+- With no list, or a list that names no such header: the kernel table's sixteen slugs, each at `conceptAddress(slug)`. seed-firmware never writes a list that names no header, so one that does is damaged or made by hand, and counting it would read an empty graph as ready (review round 1, finding 2).
 - With no assistant key: the sixteen slugs with `address: null`.
 
-It also gains `basis()`, which answers `'list'` or `'kernel'`. Both read the snapshot and make no read of their own. The slug-and-address rule stays in the reader.
+It also gains `basis()`, which answers `'list'` when `concepts()` comes from the list and `'kernel'` otherwise. Both read the snapshot and make no read of their own. The slug-and-address rule stays in the reader.
 
 ### Decision 2. `readInstallState` loads the reader and counts its concepts
 
 `readInstallState({ read } = {})` stays in `src/api/firmware/index.js`. `read` defaults to a read over `runCypher`, in the form `ensure` takes.
 
 1. `await installedFirmware.ensure(read)`. A failed load throws out of `readInstallState`. The routes do not answer from an older snapshot.
-2. For each of `concepts()` with an address, today's statement, unchanged: `MATCH (h:NostrEvent {uuid: $uuid}) RETURN h.uuid AS uuid LIMIT 1`. A concept with no address counts as missing.
+2. For each of `concepts()` with an address, one statement: `MATCH (h:NostrEvent {uuid: $uuid}) RETURN h.uuid AS uuid LIMIT 1` with `basis()` `'kernel'`, today's statement unchanged; with `basis()` `'list'`, the same statement over `NostrEvent|TapestryNode` (Decision 4, the owner's ruling). A concept with no address counts as missing.
 3. The answer: `installedCount`, `totalCount`, `missing`, `installed` (slugs), `activeVersion`, and new `concepts`, `installedVersion` (the list's version, or null), `carriedVersion` (Decision 5) and `basis`.
 
 `activeVersion` is `carriedVersion` when files are carried, else `installedVersion`, else null. This keeps the value the on-boot script reads before an install equal to the value the ready handler reads after it (Context 3).
@@ -60,11 +60,13 @@ The install-status, ready, manifest and concept routes are routes. `callOperatio
 
 What is counted changes with the basis:
 
-- With a list, every header the list names must be labelled `NostrEvent`. seed-firmware labels them.
-- With no list, the kernel's sixteen headers must be labelled. Today's install writes all its headers first, so this is true partway through an install, as it is today for all 41. An instance that installs on boot still waits for the marker.
+- With a list, every header the list names must be in the graph labelled `NostrEvent` or `TapestryNode`. seed-firmware writes its headers as `ListHeader`, `ConceptHeader` and `TapestryNode`, with no `NostrEvent` label, so a graph it filled alone is counted by the `TapestryNode` label.
+- With no list, the kernel's sixteen headers must be labelled `NostrEvent`, as before. Today's install writes all its headers first, so this is true partway through an install, as it is today for all 41. An instance that installs on boot still waits for the marker.
 - With no firmware and no assistant key, the answer is 503 `firmware`.
 
-A test pins each of these and the body's keys (test plan RD1 to RD6).
+A test pins each of these and the body's keys (test plan RD1 to RD10).
+
+**The owner's ruling, 2026-12-10.** As first written, this decision said seed-firmware labels its headers `NostrEvent`. It does not, and review round 1 (finding 1) found that a graph filled only by seed-firmware read 503 on ready and 0 on install-status, at the merge base as at this story's head. The owner ruled that with a list, a header labelled `TapestryNode` counts: the list is seed-firmware's own record that it wrote those headers. With no list the count is unchanged, so today's installs, and the brains launcher that reads `/api/ready`, see no change. This amends ADR 0069 Context 4 for instances with a list.
 
 ### Decision 5. One file reads the carried folder
 
@@ -100,6 +102,7 @@ The sentences change in three places:
 - With no files carried, no sentence says what the instance carries. The installed sentence reads, for example, `Firmware 1.0.0 is installed: all 41 of its concepts are in the graph, put there by lifecycle seed-firmware at <when>.`
 - With nothing installed and no files carried: `Firmware is not installed: none of the kernel's 16 concepts are in the graph, and this instance carries no firmware files.` It does not point at `lifecycle seed-firmware`, which needs files.
 - With `basis: 'kernel'` and headers present, the count is of the kernel's 16 concepts, and the sentence says so: `16 of the kernel's 16 concepts are in the graph`.
+- The sentence that says how many headers have no `NostrEvent` label, and that `/api/ready`, install-status and the Firmware page count them missing, is said only with `basis: 'kernel'`. With a list those readers count a `TapestryNode` too (Decision 4), so the sentence would be false.
 
 ### Decision 8. The manifest route answers from the graph
 
@@ -127,7 +130,10 @@ The page is `ui/src/pages/settings/FirmwareExplorer.jsx`, reached at the `firmwa
 - The header line and the summary heading print `v{manifest.version}`. With a null version they print no version.
 - The install banner prints `(v{installStatus.activeVersion})`. With null it prints nothing in its place.
 - The category filter is not drawn when `manifest.categories` is empty.
-- The integration tabs are not drawn when `elements`, `enumerations` and `sets` are all empty.
+- The integration tabs, and the Integrations divider above them, are not drawn when `elements`, `enumerations` and `sets` are all empty.
+- One line under the header says what the concepts are: those in the installed-firmware list, or, with `basis: 'kernel'`, the kernel's 16 (review round 1, finding 7). Without it a reader sees 16 where the page listed 41 and nothing says why.
+
+The fixture also holds the manifest and install-status answers over today's install, so the browser check reads the kernel's line from what the routes answer.
 
 The browser check is one Playwright spec in `tests/brainstorm/`, in the form the settings specs there use: every `/api` route is answered by the spec, and a prerequisite test checks the served build. The answers it serves come from a fixture file, `tests/brainstorm/fixtures/firmware-explorer-seeded.json`. A Node test runs the real handlers over the seeded graph and compares their answers with that file, so the page is checked against what the routes answer. This needs no Neo4j and no seeded instance in the browser run.
 
@@ -137,9 +143,16 @@ The browser check is one Playwright spec in `tests/brainstorm/`, in the form the
 
 `src/operations/catalog/lifecycle/status.js` was never on the list. It stops reaching the files module through `firmwareHeadersIn`.
 
+### Decision 12. The install route on an instance with no files (review round 1, finding 3)
+
+`registerFirmwareApiRoutes` registers the five GET routes first. It then looks at what the instance carries through `carried()`. When it carries no firmware manifest, `POST /api/firmware/install` is answered by a refusal, 503 `{ success: false, error }`, whose words say the instance carries no firmware files and name no path. `src/api/firmware/installRoute.js`, and through it `src/firmware/install.js`, which reads the firmware's files when it loads, are required only when files are carried, and then their export is the handler, as before. Neither file changes.
+
+`registerNormalizeRoutes` in `src/api/normalize/index.js` also registers that POST, and requires `installRoute.js` when it does. It runs first in `src/api/index.js`, so a server with no firmware folder still stops there. That registration is the story that removes `firmware/` to change.
+
 ## Consequences
 
-- An instance with no firmware folder answers all five routes and `lifecycle status`.
+- An instance with no firmware folder answers all five routes and `lifecycle status`, once `registerNormalizeRoutes` stops requiring the install route there (Decision 12).
+- A graph filled only by seed-firmware reads ready, and install-status counts its headers (Decision 4, the owner's ruling).
 - Before the install route runs seed-firmware, an instance installed by today's install is counted against the kernel's sixteen concepts. `installed` and `totalCount` say 16 where they said 41, and `basis: 'kernel'` says why. Once every instance has a list, the count is the installed firmware's.
 - The Firmware page loses its category filter and its integration tables. The owner may want the categories recorded in the graph by a later story.
 - ADR 0069 Decision 2 is replaced by Decision 7 here. The status-firmware suite's cases that count against the carried manifest are re-aimed.
@@ -151,5 +164,5 @@ The browser check is one Playwright spec in `tests/brainstorm/`, in the form the
 - `src/api/firmware/installRoute.js`, and the migration that gives existing instances a list.
 - `tools/firmware-on-boot.sh` and `src/api/firmware/ready.js`, which are unchanged.
 - An install from the page on an instance that carries no files.
-- `isFirmware`, `firmwareHeadersIn` and `manifestUuid` in `_concepts.js`, beyond `firmwareHeadersIn` calling `headersAt`.
+- `isFirmware`, `firmwareHeadersIn` and `manifestUuid` in `_concepts.js`, beyond `firmwareHeadersIn` calling `headersAt`. Once status calls `headersAt`, nothing under `src/` calls `firmwareHeadersIn`. It stays, unused, with its suite's tests, for the story that needs it or removes it.
 - The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`. This story edits none of them.

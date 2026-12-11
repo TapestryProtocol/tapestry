@@ -1361,5 +1361,265 @@
         }
       }
     }
+  },
+  "today": {
+    "manifest": {
+      "success": true,
+      "version": null,
+      "date": null,
+      "description": "",
+      "basis": "kernel",
+      "problems": [],
+      "categories": [],
+      "concepts": [
+        {
+          "slug": "concept-graph",
+          "categories": [],
+          "name": "concept graph",
+          "plural": "concept graphs",
+          "pluralSlug": "concept-graphs",
+          "description": "A graph recording the class thread structure of a concept."
+        },
+        {
+          "slug": "concept-header",
+          "categories": [],
+          "name": "concept header",
+          "plural": "concept headers",
+          "pluralSlug": "concept-headers",
+          "description": "The origin node of a concept's class threads."
+        },
+        {
+          "slug": "core-nodes-graph",
+          "categories": [],
+          "name": "core nodes graph",
+          "plural": "core nodes graphs",
+          "pluralSlug": "core-nodes-graphs",
+          "description": "A graph recording the core nodes and their wiring."
+        },
+        {
+          "slug": "graph",
+          "categories": [],
+          "name": "graph",
+          "plural": "graphs",
+          "pluralSlug": "graphs",
+          "description": "A graph instance associated with a concept."
+        },
+        {
+          "slug": "graph-rule",
+          "categories": [],
+          "name": "graph rule",
+          "plural": "graph rules",
+          "pluralSlug": "graph-rules",
+          "description": "A graph rule is one sentence that a graph or an event meets or breaks. The test: a program can check it and answer pass or fail. A rule either refuses a write or only reports. Each rule's wording is written once, in the rulebook, docs/GRAPH_RULES.md in TapestryProtocol/tapestry. Each element of this concept is made from its entry there and from the rule's code, never kept by hand, so a rule is changed in the rulebook, not here."
+        },
+        {
+          "slug": "json-schema",
+          "categories": [],
+          "name": "json schema",
+          "plural": "json schemas",
+          "pluralSlug": "json-schemas",
+          "description": "A JSON Schema that validates word-based concept elements."
+        },
+        {
+          "slug": "primary-property",
+          "categories": [],
+          "name": "primary property",
+          "plural": "primary properties",
+          "pluralSlug": "primary-properties",
+          "description": "The root container property for a concept."
+        },
+        {
+          "slug": "properties-set",
+          "categories": [],
+          "name": "properties set",
+          "plural": "properties sets",
+          "pluralSlug": "properties-sets",
+          "description": "The set of all properties for a concept."
+        },
+        {
+          "slug": "property",
+          "categories": [],
+          "name": "property",
+          "plural": "properties",
+          "pluralSlug": "properties",
+          "description": "A field or attribute of a concept's elements."
+        },
+        {
+          "slug": "property-tree-graph",
+          "categories": [],
+          "name": "property tree graph",
+          "plural": "property tree graphs",
+          "pluralSlug": "property-tree-graphs",
+          "description": "A graph recording the property tree structure of a concept."
+        },
+        {
+          "slug": "relationship",
+          "categories": [],
+          "name": "relationship",
+          "plural": "relationships",
+          "pluralSlug": "relationships",
+          "description": "An explicit directed relationship between two nodes."
+        },
+        {
+          "slug": "relationship-type",
+          "categories": [],
+          "name": "relationship type",
+          "plural": "relationship types",
+          "pluralSlug": "relationship-types",
+          "description": "The types of directed relationships that can exist between nodes."
+        },
+        {
+          "slug": "set",
+          "categories": [],
+          "name": "set",
+          "plural": "sets",
+          "pluralSlug": "sets",
+          "description": "A subset of elements within a concept."
+        },
+        {
+          "slug": "superset",
+          "categories": [],
+          "name": "superset",
+          "plural": "supersets",
+          "pluralSlug": "supersets",
+          "description": "The universal set for a concept — the superset of all X."
+        },
+        {
+          "slug": "validation-tool",
+          "categories": [],
+          "name": "validation tool",
+          "plural": "validation tools",
+          "pluralSlug": "validation-tools",
+          "description": "A node that defines how to validate elements of a concept."
+        },
+        {
+          "slug": "word",
+          "categories": [],
+          "name": "word",
+          "plural": "words",
+          "pluralSlug": "words",
+          "description": "A node whose content is structured JSON data."
+        }
+      ],
+      "relationshipTypes": [
+        {
+          "slug": "CLASS_THREAD_INITIATION",
+          "name": "class thread initiation",
+          "alias": "IS_THE_CONCEPT_FOR",
+          "description": "The relationship that initiates a class thread. Connects a Concept Header to its Superset."
+        },
+        {
+          "slug": "CLASS_THREAD_PROPAGATION",
+          "name": "class thread propagation",
+          "alias": "IS_A_SUPERSET_OF",
+          "description": "The relationship that propagates a class thread. Connects a Superset or Set to a child Set."
+        },
+        {
+          "slug": "CLASS_THREAD_TERMINATION",
+          "name": "class thread termination",
+          "alias": "HAS_ELEMENT",
+          "description": "The relationship that terminates a class thread. Connects a Superset or Set to an Element."
+        },
+        {
+          "slug": "CORE_NODE_JSON_SCHEMA",
+          "name": "core node wiring: JSON Schema",
+          "alias": "IS_THE_JSON_SCHEMA_FOR",
+          "description": "Wires a JSON Schema node to its Concept Header."
+        },
+        {
+          "slug": "CORE_NODE_PRIMARY_PROPERTY",
+          "name": "core node wiring: Primary Property",
+          "alias": "IS_THE_PRIMARY_PROPERTY_FOR",
+          "description": "Wires a Primary Property node to its Concept Header."
+        },
+        {
+          "slug": "CORE_NODE_PROPERTIES",
+          "name": "core node wiring: Properties",
+          "alias": "IS_THE_PROPERTIES_SET_FOR",
+          "description": "Wires a Properties set node to its Concept Header."
+        },
+        {
+          "slug": "CORE_NODE_PROPERTY_TREE_GRAPH",
+          "name": "core node wiring: Property Tree Graph",
+          "alias": "IS_THE_PROPERTY_TREE_GRAPH_FOR",
+          "description": "Wires a Property Tree Graph node to its Concept Header."
+        },
+        {
+          "slug": "CORE_NODE_CORE_GRAPH",
+          "name": "core node wiring: Core Nodes Graph",
+          "alias": "IS_THE_CORE_GRAPH_FOR",
+          "description": "Wires a Core Nodes Graph node to its Concept Header."
+        },
+        {
+          "slug": "CORE_NODE_CONCEPT_GRAPH",
+          "name": "core node wiring: Concept Graph",
+          "alias": "IS_THE_CONCEPT_GRAPH_FOR",
+          "description": "Wires a Concept Graph node to its Concept Header."
+        },
+        {
+          "slug": "PROPERTY_MEMBERSHIP",
+          "name": "property membership",
+          "alias": "IS_A_PROPERTY_OF",
+          "description": "Connects a Property to a JSON Schema or parent Property in the property tree."
+        },
+        {
+          "slug": "PROPERTY_ENUMERATION",
+          "name": "property enumeration",
+          "alias": "ENUMERATES",
+          "description": "Indicates that a concept's elements enumerate the values of a property."
+        },
+        {
+          "slug": "AUTHORS",
+          "name": "authors",
+          "alias": "AUTHORS",
+          "description": "Connects a NostrUser node to a NostrEvent node."
+        },
+        {
+          "slug": "HAS_TAG",
+          "name": "has tag",
+          "alias": "HAS_TAG",
+          "description": "Connects a NostrEvent node to a NostrEventTag node."
+        },
+        {
+          "slug": "REFERENCES",
+          "name": "references",
+          "alias": "REFERENCES",
+          "description": "Connects a NostrEventTag event to either a NostrEvent node in the case of e-tags or a NostrUser node in the case of p-tags."
+        }
+      ],
+      "elements": {},
+      "enumerations": {},
+      "sets": {}
+    },
+    "installStatus": {
+      "success": true,
+      "installed": true,
+      "partial": false,
+      "installedCount": 16,
+      "totalCount": 16,
+      "missing": [],
+      "installedSlugs": [
+        "concept-graph",
+        "concept-header",
+        "core-nodes-graph",
+        "graph",
+        "graph-rule",
+        "json-schema",
+        "primary-property",
+        "properties-set",
+        "property",
+        "property-tree-graph",
+        "relationship",
+        "relationship-type",
+        "set",
+        "superset",
+        "validation-tool",
+        "word"
+      ],
+      "activeVersion": null,
+      "installedVersion": null,
+      "carriedVersion": null,
+      "basis": "kernel"
+    }
   }
 }

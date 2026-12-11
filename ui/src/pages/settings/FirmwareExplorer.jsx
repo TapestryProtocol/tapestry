@@ -268,6 +268,14 @@ export default function FirmwareExplorer() {
               {versionText(manifest.version)} · {manifest.concepts.length} concepts · {manifest.relationshipTypes?.length || 0} relationship types
             </span>
           </div>
+          {/* What the concepts are: with no installed-firmware list in the graph they are the kernel's. */}
+          {manifest.basis && (
+            <p className="firmware-basis" style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', opacity: 0.7 }}>
+              {manifest.basis === 'kernel'
+                ? `The graph holds no installed-firmware list, so these are the kernel's ${manifest.concepts.length} concepts.`
+                : 'These are the concepts in the installed-firmware list in the graph.'}
+            </p>
+          )}
 
           <div className="firmware-layout">
             {/* Left: concept list */}

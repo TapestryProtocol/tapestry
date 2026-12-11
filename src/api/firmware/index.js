@@ -11,7 +11,8 @@
  * the instance carries of the firmware's files comes from ./carried.js alone (story graph-operations-first-slice #96,
  * ADR graph-operations-first-slice/0096). Each GET loads the reader before it reads it: these are routes, so
  * callOperation does not load it for them (Decision 3). None of them reads the firmware's files through the files
- * module.
+ * module. POST /api/firmware/install is the install route's (./installRoute.js) when the instance carries firmware files,
+ * and a refusal when it carries none (Decision 12).
  */
 
 const { runCypher } = require('../../lib/neo4j-driver');
@@ -125,7 +126,9 @@ async function handleVersions(req, res) {
 }
 
 /**
- * The installed firmware's concepts and how many have a header in the graph labelled NostrEvent (ADR 0096 Decision 2):
+ * The installed firmware's concepts and how many have a header in the graph (ADR 0096 Decision 2), labelled NostrEvent;
+ * with an installed-firmware list (basis 'list'), labelled NostrEvent or TapestryNode, since seed-firmware writes its
+ * headers as TapestryNodes (the owner's ruling of 2026-12-10, Decision 4). With no list the count is today's, unchanged.
  * GET /api/ready, GET /api/firmware/install-status and lifecycle status's firmware part stand on it. It loads the
  * reader through `read` (a read over runCypher unless given), and a failed load throws, so no route answers from an
  * older snapshot. A concept with no address (no assistant key) counts as missing.
@@ -141,12 +144,13 @@ async function readInstallState({ read = graphRead } = {}) {
   const installedVersion = installedFirmware.installed().version || null;
   const carriedVersion = carried().version;
 
+  const labels = basis === 'list' ? FIRMWARE_HEADER_LABELS : 'NostrEvent';
   let installedCount = 0;
   const missing = [];
   const installed = [];
   for (const c of concepts) {
     const rows = c.address ? await read(
-      `MATCH (h:NostrEvent {uuid: $uuid}) RETURN h.uuid AS uuid LIMIT 1`,
+      `MATCH (h:${labels} {uuid: $uuid}) RETURN h.uuid AS uuid LIMIT 1`,
       { uuid: c.address },
     ) : [];
     if (rows.length > 0) {
@@ -228,15 +232,21 @@ async function handleConcept(req, res) {
   }
 }
 
+/** POST /api/firmware/install on an instance that carries no firmware files: nothing to install, and no path named. */
+function refuseInstall(req, res) {
+  res.status(503).json({ success: false, error: 'This instance carries no firmware files, so there is nothing for POST /api/firmware/install to install.' });
+}
+
 function registerFirmwareApiRoutes(app) {
-  // Required here, not when this file loads: the install reads the firmware's files when it loads, and readInstallState,
-  // which lifecycle status requires from this file, must load where no files are carried (ADR 0096 Decision 7).
-  const { firmwareInstallRoute } = require('./installRoute');
   app.get('/api/firmware/manifest', handleManifest);
   app.get('/api/firmware/versions', handleVersions);
   app.get('/api/firmware/install-status', handleInstallStatus);
   app.get('/api/ready', createReadyHandler(readInstallState));
   app.get('/api/firmware/concept/:slug', handleConcept);
+  // The install (src/firmware/install.js, through ./installRoute) reads the firmware's files when it loads, so it is
+  // required only when files are carried; with none, the POST refuses and the GETs above still answer (ADR 0096
+  // Decision 12). Required here, not when this file loads, so lifecycle status can require readInstallState anywhere.
+  const firmwareInstallRoute = carried().version ? require('./installRoute').firmwareInstallRoute : refuseInstall;
   app.post('/api/firmware/install', firmwareInstallRoute);
 }
 
