@@ -370,3 +370,50 @@ The fix closes the hole it names: on a loop of two protected concepts a write ne
 15. **Finding 15.** PC35: toy and ball on one loop under free shelf, under marked crate; `unlink-set` of shelf from crate moves both, and neither is in a changed key's concepts. Crate's ruling is 403 naming ball and toy; a ruling on crate, toy and ball is 200. Mutation L3 (the moved check skips on below, not strictly below), on the worktree and put back: killed by PC35. Commit `516fd148e`.
 
 **Gates.** Each run alone: `protected-concepts.test.js` 35, `loops-sweep.test.js` 29, `firmware-from-list.test.js` 33, `write-path.test.js` 13, `graph/batch.test.js` 51, `graph/link-set.test.js` 32, `graph/unlink-set.test.js` 21, all passed; `harness-lint.sh` clean; the full `node test/operations.test.js` 3146 passed, 0 failed, 20 skipped. `~/.tapestry/lmdb` absent afterwards.
+
+## Round 5
+
+**Diff:** `526318d39..cc882a656` (the ruling's opener `516fd148e`, FH7 `ab306f22a`, the answers `cc882a656`). Checked on a copy of `cc882a656` outside the worktree, over the suite's WORLD graph on the Cypher engine.
+
+**Gates.** `protected-concepts.test.js` 35, `loops-sweep.test.js` 29, `firmware-from-list.test.js` 33, all passed. `npm test` and a real Neo4j were not run here.
+
+### The round 4 findings
+
+13. **Closed.** `opens` lets a ruling open a concept it names, or one a concept it names is strictly above; on a loop, naming one concept opens nothing of the other's. Round 4's loop probes, rerun, answer as the copy with that rule did in round 4, line for line: on L1 and L2 one concept's ruling is 403 naming the other; L3's closing link with toy's ruling alone is 403, naming the lower concept, ball or shelf, so ball's and shelf's rulings never come to open toy; L4's batch steps follow L1. A ruling on toy and shelf closes the loop and opens both, and toy's ruling still opens toy's header. Decision 2 and Amendment 3 say the rule, and Amendment 3 item 3 names the consequence for closing a loop.
+14. **Closed.** FH7 checks the words `firmware-unlisted` answers to GT1's eight writes and its command, and the `when` of the seven codes the list answers; the four-file ban is gone. A copy whose `firmware-unlisted` message says "Nothing protected changed" fails FH7, and GT1, which holds the words as written.
+15. **Closed.** PC35 moves two concepts of one loop. Round 4's mutation L3 (the moved check without the strict skip), rerun: killed by PC35.
+
+### Probes
+
+Rounds 2 and 3, rerun: every answer is as it was, but for the random keys and the order of a refusal's concepts, which follows them.
+
+New loop variants (`probes4/v5.js`). Toy and ball are on one loop; crate is marked, created by the owner with free attic and bin.
+
+- **V1, a concept strictly above a loop that is on a second loop.** Toy's and ball's loop is under crate, and crate is on a loop with attic, all by the owner. A relationship out of Teddy is 403 naming ball and toy with no ruling, 403 naming ball with toy's ruling, and 200 with crate's, with attic's, or with one on toy and ball. `update-concept` of toy is 200 with crate's or attic's ruling and 403 with ball's. `update-concept` of crate is 403 with attic's ruling and 200 with crate's; of attic, 403 with crate's. A relationship out of crate's superset, a node of both crate and attic, is 403 naming attic with crate's ruling and 200 with a ruling on both. Breaking crate's loop is the same: 403 naming attic with crate's ruling, 200 with both.
+- **V2, the second loop built by an admin.** Toy under marked crate. Attic's superset under crate's is 200 with crate's ruling. Closing the loop (crate's under attic's) is 403 naming attic with crate's ruling, 403 naming crate with attic's, and 200 with a ruling on both. After it, attic's ruling opens toy, since attic is now strictly above toy, and still doesn't open crate. That is round 3's standard: a ruling naming both concepts may put one above the other.
+- **V3, a concept strictly above a loop closed into it.** Crate's superset under ball's is 403 naming ball and toy with crate's ruling, 403 naming crate with a ruling on toy and ball, and 200 with a ruling on all three. After it, crate's ruling no longer opens toy (403 naming toy).
+- **V4, a loop moved out from under.** `unlink-set` of toy from crate is 403 naming ball and toy with crate's ruling, 403 naming crate with a ruling on toy and ball, and 200 with a ruling on all three.
+- **V5, a superset under itself.** Toy's superset under itself, by the owner. Toy's ruling opens Teddy; ball's ruling opens Red and not toy's header; Red with no ruling is 403 naming ball.
+
+No new finding. In every variant, an admin closed or broke a loop of protected concepts only with a ruling that named each of them; a ruling on a concept strictly above the whole loop should do the same by the rule, and wasn't probed.
+
+### Mutations
+
+6 on `opens`, each on a copy, against `protected-concepts.test.js` and `loops-sweep.test.js`: 5 killed, 1 survived.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| O1 | naming the concept itself doesn't open it | killed | PC5 |
+| O2 | only the concept named opens; none above it does | killed | PC7 |
+| O3 | any concept above opens, loop or not (round 4's rule) | killed | PC32 |
+| O4 | the strict test turned round: a concept strictly below opens | killed | PC7 |
+| O5 | `every` for `some`: the ruling must name every concept in `up` | killed | PC7 |
+| O6 | the strict test keeps only its second clause (not below) | survived | |
+
+O6 changes no answer: `opens` walks `upOf(s, c)`, so each `o` it tries is already above `c`, and the first clause of `strictlyBelow(s, c, o)` is always true there. L3 from round 4, rerun: killed (PC35).
+
+### Verdict, round 5
+
+**APPROVED**
+
+Findings 13 to 15 are closed. On a loop a ruling opens only the concepts it names, a concept strictly above the loop opens all of it, and in every variant tried an admin closed or broke a loop of protected concepts only with a ruling that named each of them. Not run here: `npm test` and a real Neo4j.
