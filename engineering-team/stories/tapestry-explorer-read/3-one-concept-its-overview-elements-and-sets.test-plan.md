@@ -269,6 +269,8 @@ Overall: 186 passed, 95 failed, 1 skipped across 17 suites
 
 Every failing test names the missing part in its message. No output line came from a stub.
 
+*Recorded in review round 4:* the log of this run is the main checkout's `tmp/explorer-3/red-final.log`, gate run `20261210T225018Z-308-1dc9`.
+
 ## Review round 1 additions
 
 Review round 1 found two places where the build contradicts the story's own words, and seven smaller ones. The owner ruled at the round 1 gate (2026-12-10): fix every finding. For Blocking 2 that ruling settles the conflict between this plan and the criterion "Addresses" in the criterion's favor, so CC5's 400 case changes side.
@@ -313,7 +315,7 @@ list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the c
 
 *Recorded in review round 2:* this run kept no log. Round 2 ran the same tree again, `0c5a3b0ca`, and kept `tmp/explorer-3/review/r1-tests-on-r1-source.log`. It reads the same figures and the same failing tests.
 
-**After the fix round:** `tapestry-explorer-concept-lib` 14 passed, 0 failed; `tapestry-explorer-concept` 16 passed, 0 failed; `list-tapestries` 15 passed, 0 failed. The scoped gate, run `20261211T000128Z-2551-e604` with round 1's list of 93 suites, reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `0c5a3b0ca` with the fix round's files uncommitted, each last changed before the run started. `3fe8bea20` commits those files and adds only this plan's results.
+**After the fix round:** `tapestry-explorer-concept-lib` 14 passed, 0 failed; `tapestry-explorer-concept` 16 passed, 0 failed; `list-tapestries` 15 passed, 0 failed, each in the gate's log, `tmp/explorer-3/review/gate-r2.log`. The scoped gate, run `20261211T000128Z-2551-e604` with round 1's list of 93 suites, reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `0c5a3b0ca` with the fix round's files uncommitted, each but this plan last changed before the run started. `3fe8bea20` commits those files and adds only this plan's results.
 
 **The browser run after the fix round**, against a fresh `vite build` served with a fake API, in Dark, at 1440 px unless named:
 
@@ -328,7 +330,7 @@ list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the c
 
 At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in the main checkout's `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).
 
-*Corrected in review rounds 2 and 3:* no record shows the widths of this run, though its header names 1,440 px. The session's record shows one call that set the window to 1,440 by 900 px, and the browser pane drops a set size when a turn ends. No call set 1,024 or 800 px, so the line "At 800 px" has no record behind it. A 976 px main area is the main area of a window 1,024 px wide; at 1,440 px it is 1,232 px. The run after round 2's fix, below, repeats every measure at a named width and keeps a log.
+*Corrected in review rounds 2 to 4:* no record shows the widths of this run, though its header names 1,440 px. The session's record shows one call that set the window to 1,440 by 900 px, and the browser pane drops a set size when a turn ends. No call set 1,024 or 800 px, so the line "At 800 px" has no record behind it. A 976 px main area is the main area of a window 1,024 px wide; at 1,440 px it is 1,232 px. The run after round 2's fix, below, repeats every measure but the one at 800 px at a named width, and keeps a log. This list's line "A row whose names wrap stands 69 px" holds for a cell of two lines. ADR 0003's Amendment 1, item 4 gives the rule: the line that holds the button stands 44 px and every other line 20 px.
 
 ## Review round 2 additions
 
@@ -346,7 +348,7 @@ The node harness renders each state afresh and does not model React's timing of 
 
 **The run round 2 asked for.** Round 1's own tests, on round 1's source files: a tree of `0c5a3b0ca`, which adds the tests to `1fe123f9e` and changes no source file. `tapestry-explorer-concept-lib` reads 12 passed, 2 failed (CC5, CC7). `tapestry-explorer-concept` reads 11 passed, 5 failed (CG3, CG8, CG9, CG10, CG16). `list-tapestries` reads 15 passed, 0 failed. The log is `tmp/explorer-3/review/r1-tests-on-r1-source.log`.
 
-**After the fix round:** the page suite reads 16 passed, 0 failed. The Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r2-fix-suites.log`). The scoped gate, run `20261211T002833Z-30657-844d`, took the branch's diff again and derived round 1's 93 suites. It reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. Round 2's tests extend CG8, CG9, CG10 and CG15 and add none, so the count holds. It stood on `536aea39a` with round 2's fix uncommitted, each file last changed before the run started. The fix commit holds those files and adds only this plan's results.
+**After the fix round:** the page suite reads 16 passed, 0 failed. The Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r2-fix-suites.log`). The scoped gate, run `20261211T002833Z-30657-844d`, took the branch's diff again and derived round 1's 93 suites. It reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. Round 2's tests extend CG8, CG9, CG10 and CG15 and add none, so the count holds. It stood on `536aea39a` with round 2's fix uncommitted, each file but this plan last changed before the run started. The fix commit holds those files and adds only this plan's results.
 
 **The browser run after round 2's fix**, against a fresh `vite build` (`dist5`) served with the same fake API. Each JSON answer is in `tmp/explorer-3/browser/r2-measures.log`.
 
@@ -383,10 +385,12 @@ Review round 3 found nothing to change in the code. Its Non-blocking 5 asks for 
 
 **Verification:** the page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`).
 
-**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r3-fix-suites.log`). The scoped gate, run `20261211T004259Z-36648-c456`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `452932af3` with this round's corrections uncommitted, each file last changed before the run started. The fix commit holds those files and adds only these results. The round changes no code, only comments, so the browser run stands as round 2 left it.
+**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r3-fix-suites.log`). The scoped gate, run `20261211T004259Z-36648-c456`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `452932af3` with this round's corrections uncommitted, each file but this plan last changed before the run started. The fix commit holds those files and adds only these results to this plan. The round changes test code and three comments and leaves the page's code as it was, so the browser run stands as round 2 left it.
 
 ## Review round 4 additions
 
 Review round 4's Non-blocking 2 asks one firmer check. While the page reads, CG10 now checks that the title bar carries `explorer-bar-long`. Before, the card's bars alone could supply all three classes, so a renamed title bar would pass and then escape the check after the answer.
 
 **Verification.** The page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r4-tests.log`). On a copy of the tree whose title bar carries another class, it reads 15 passed, 1 failed: CG10, on the new check (`tmp/explorer-3/review/r4-bite.log`).
+
+**After the fix round:** the Explorer's suites and the two that name `ConceptOverview` read 175 passed, 0 failed, 10 skipped (live tests), across 11 suites (`tmp/explorer-3/review/r4-fix-suites.log`). The scoped gate, run `20261211T005552Z-34917-a235`, derived round 1's 93 suites again and reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites. It stood on `3d46a249c` with this round's corrections uncommitted. The story's last sentence and this plan changed after the run started; harness-lint reads them clean after the change. The round changes no page code, so the browser run stands as round 2 left it.

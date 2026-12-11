@@ -142,16 +142,18 @@ These are the build's own small calls, each logged at Implementation.
 - **A page file beyond the Implementation notes.** `Reading.jsx` draws a mounted card's reading state: the status region, its caption held back one render, and the three bars. The page's reading card draws its bars too. Round 2 changed what it exports (below).
 - **`explorer-overview-card` is now `explorer-mounted-card`,** since the page's reading state draws the same card.
 - **The page's title bar stands on the page ground,** as the Page frame gives it, though the Skeleton's rule puts bars on a card only.
-- **A list of names past two stays inline text.** Its names take the button's side padding on every line they wrap to. A row whose names fit one line stands 49 px with the button: a cell of 48 px and the row's line. One whose names wrap stands 69 px, as wrapped text would. In a row taller than one line, the names' first line starts under the cell's 2 px of padding, the box of its words 4 px under the cell's top, and the other cells' words stand mid-row. The book's close takes this up (round 2, Non-blocking 2).
+- **A list of names past two stays inline text.** Its names take the button's side padding on every line they wrap to. A row whose names fit one line stands 49 px with the button: a cell of 48 px and the row's line. The line that holds the button stands 44 px and every other line 20 px, so a cell of two lines makes a row of 69 px and a cell of three lines a row of 89 px (ADR 0003, Amendment 1, item 4). In a row taller than one line, the names' first line starts under the cell's 2 px of padding, the box of its words 4 px under the cell's top, and the other cells' words stand mid-row. The book's close takes this up (round 2, Non-blocking 2).
 - **`readAll.js`'s header no longer claims each address stands in one file.** The review's tenth note found the address of `graph list-concepts` in three.
 
 **Review round 2's fixes** add these calls. ADR 0003's Amendment 2 records them. The owner ruled to fix every finding again: the blocking one, six non-blocking ones, and Notes 1 and 2. Note 3 asks nothing.
 
 - **Each Overview card keeps its status region in every state.** `Reading.jsx` now exports `Status` and `Bars` and no default. Each card holds `Status` right after its title, and the bars while it reads.
 - **`Parts.jsx` draws the links of a part with a key.** The Concepts table's `SitsUnder` and the Overview's `UnderLine` are gone, and both draw through `Parts`. This touches story 2's `ConceptsTable.jsx`; its suites pass unchanged.
-- **The records name what each run stood on.** The test plan names the tree of each gate run and keeps a log of each test run it cites. Round 2's browser run records the width of each measure in its log. Round 1's browser run kept no record of its widths, and the plan says so.
+- **The records name what each run stood on.** The test plan names the tree of each gate run and a log for each test run it cites. One test run kept no log, round 1's first, and the plan names the run that repeated it. Round 2's browser run records the width of each measure in its log. Round 1's browser run kept no record of its widths, and the plan says so.
 
-**Review round 3's fixes** add no call of their own. They correct the records, two comments and a test title, and firm up three test checks. The owner ruled to fix every finding.
+**Review round 3's fixes** add no call of their own. They correct the records, three comments and a test title, and firm up three test checks. The owner ruled to fix every finding.
+
+**Review round 4's fixes** add no call of their own. They correct two sentences of this story and the wording of the plan and the ledger row, and CG10 checks the title bar's class. The owner ruled to fix every finding.
 
 ## Linked artifacts
 
