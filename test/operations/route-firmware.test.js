@@ -21,6 +21,8 @@
  *   RF8   communityReferences: each header's pointer b tags that name another header's address
  *   RF9   JSON_SCHEMA_WORD_TYPES is the one frozen array of src/lib/jsonSchemaWordTypes.js
  *   RF10  the module holds no address rule and no slug
+ *   RF11  communityReferences names each reference once, and joins the tags by the name the installed firmware gives
+ *         HAS_TAG (review round 1, finding 7)
  */
 
 const fs = require('fs');
@@ -60,18 +62,18 @@ function listedPlus(slugs) {
   return s;
 }
 /** A pointer b on the header at `header`: one NostrEventTag joined from it by HAS_TAG. */
-function addB(state, header, value, marker = 'pointer') {
+function addB(state, header, value, marker = 'pointer', relType = 'HAS_TAG') {
   const h = state.nodes.find((n) => n.props && n.props.uuid === header && !n.labels.includes('NostrEventTag'));
   assert(h, `the state holds a node at ${header}`);
   const t = { eid: state.nextEid++, labels: ['NostrEventTag'], props: { type: 'b', value, value1: marker } };
   state.nodes.push(t);
-  state.rels.push({ eid: state.nextEid++, type: 'HAS_TAG', from: h.eid, to: t.eid, props: {} });
+  state.rels.push({ eid: state.nextEid++, type: relType, from: h.eid, to: t.eid, props: {} });
   return state;
 }
 
 /**
  * Run fn(M, ctx) in a child: M the module, freshly required after the stand-in driver is in place. ctx: { reader (the
- * installed-firmware reader), statements() (how many statements the driver has run), warns (console.warn lines),
+ * installed-firmware reader), statements() (how many statements the driver has run), texts() (their texts), warns (console.warn lines),
  * cacheHas(name) (whether a module whose path holds `name` was required), dir (the child's folder), extra (opts.extra) }.
  * → what fn returned.
  */
@@ -87,8 +89,10 @@ function inChild(fn, { state = emptyState(), noAssistant = false, failReads = fa
       const spec = JSON.parse(fs.readFileSync(${show(specFile)}, 'utf8'));
       const E = require(${show(ENGINE)});
       let n = 0;
+      const texts = [];
       const runCypher = async (cypher, params) => {
         n++;
+        texts.push(String(cypher));
         if (spec.failReads) throw new Error('bolt://localhost secret detail');
         return E.run(spec.state, cypher, params || {}).rows;
       };
@@ -104,7 +108,7 @@ function inChild(fn, { state = emptyState(), noAssistant = false, failReads = fa
       const reader = require(${show(READER)});
       const cacheHas = (name) => Object.keys(require.cache).some((k) => k.includes(name));
       const fn = eval('(' + spec.fn + ')');
-      out({ ok: await fn(M, { reader, statements: () => n, warns, cacheHas, dir: ${show(dir)}, extra: spec.extra }) });
+      out({ ok: await fn(M, { reader, statements: () => n, texts: () => texts.slice(), warns, cacheHas, dir: ${show(dir)}, extra: spec.extra }) });
     })().catch((e) => out({ error: String((e && e.stack) || e) }));`;
   const env = S.childEnv(dir, { firmwareFolder: 'empty' });
   if (noAssistant) delete env.TA_PUBKEY;
@@ -240,6 +244,23 @@ test('RF8 [AC1, AC7, AC8; Decision 8]: communityReferences answers each header\'
   assert(show(x.entries) === show([[H1, [REF]]]), `one entry, H1 → [REF]; got ${show(x.entries)}`);
 });
 
+test('RF11 [AC1, AC7; Decision 8; review round 1, finding 7]: communityReferences names a reference once, and joins the tags by the installed name of HAS_TAG', () => {
+  const H1 = `39998:${TA}:set`;
+  const twice = addB(addB(listed(), H1, REF), H1, REF);
+  const x = inChild(async (M, ctx) => [...(await M.communityReferences(ctx.extra)).entries()], { state: twice, extra: [H1] });
+  assert(show(x) === show([[H1, [REF]]]), `a reference two tags name is answered once; got ${show(x)}`);
+  const state = addB(renamed('HAS_TAG', 'CARRIES'), H1, REF, 'pointer', 'CARRIES');
+  const y = inChild(async (M, ctx) => {
+    await M.load();
+    const before = ctx.texts().length;
+    const entries = [...(await M.communityReferences(ctx.extra)).entries()];
+    return { alias: M.relAlias('HAS_TAG'), entries, text: ctx.texts().slice(before).join('\n') };
+  }, { state, extra: [H1] });
+  assert(y.alias === 'CARRIES', `the installed firmware calls HAS_TAG CARRIES; got ${show(y.alias)}`);
+  assert(y.text.includes('-[:CARRIES]->') && !y.text.includes('HAS_TAG'), `the read joins by CARRIES; got ${show(y.text)}`);
+  assert(show(y.entries) === show([[H1, [REF]]]), `and finds the reference; got ${show(y.entries)}`);
+});
+
 test('RF9 [AC9; Decision 11]: JSON_SCHEMA_WORD_TYPES is the one frozen array, from src/lib/jsonSchemaWordTypes.js, that the files module exports too', () => {
   const x = inChild(async (M, ctx) => {
     const [wordTypes, filesModule] = ctx.extra;
@@ -254,13 +275,13 @@ test('RF9 [AC9; Decision 11]: JSON_SCHEMA_WORD_TYPES is the one frozen array, fr
   assert(show(x.value) === show(['word', 'validationTool', 'jsonSchema']), `it is [word, validationTool, jsonSchema]; got ${show(x.value)}`);
 });
 
-test('RF10 [AC1; Decision 1]: the module holds no address rule and no slug: no 39998 or 39999, no path to the files module, none of the kernel\'s sixteen slugs as a quoted string', () => {
+test('RF10 [AC1; Decision 1]: the module holds no address rule and no slug: no 39998 or 39999, no path to the files module, none of the kernel\'s slugs as a quoted string', () => {
   assert(fs.existsSync(MODULE), 'src/lib/routeFirmware.js exists (ADR 0112 Decision 1)');
   const text = S.stripComments(fs.readFileSync(MODULE, 'utf8'));
   assert(!/3999[89]/.test(text), 'it names neither 39998 nor 39999');
   assert(!/normalize\/firmware/.test(text), 'it names no path to the files module');
   const quoted = H.SLUGS.filter((slug) => new RegExp(`['"\`]${slug}['"\`]`).test(text));
-  assert(quoted.length === 0, `it holds none of the kernel's sixteen slugs as a quoted string; got ${show(quoted)}`);
+  assert(quoted.length === 0, `it holds none of the kernel's slugs as a quoted string; got ${show(quoted)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

@@ -7,14 +7,15 @@
  * require.cache never reach another suite, and the installed-firmware reader's snapshot starts empty.
  * src/firmware/install.js gets no stand-in: a route that loads it, loads the real one.
  *
- * argv[2]: a spec file, JSON { stateFile, steps, failReads, noAssistant, lmdb, answers, fetch }
+ * argv[2]: a spec file, JSON { stateFile, steps, failReads, noAssistant, lmdb, answers, fetch, strfry }
  *   steps        in order, each one of:
  *                  { call: '<METHOD> <path as registered>', body, query, params, req }: every middleware the routes
  *                  registered with app.use whose prefix starts the path, in registration order, then the handlers;
  *                  req adds fields to the request, such as { localTrusted: true }
  *                  { setState: <file> }: the graph fake answers from that state from here on
  *                  { invalidate: true }: calls the reader's invalidate()
- *   answers      [{ match, rows }]: a read whose text contains match is answered with rows, before the fake is asked
+ *   answers      [{ match, rows }]: a read whose text contains match is answered with rows, before the fake is asked;
+ *                [{ match, throws }]: such a read throws new Error(throws)
  *   fetch        [{ match, json }]: a fetch whose URL contains match resolves to a response whose json() answers json;
  *                any other answers { success: true, events: [] }. Every URL is recorded
  *   failReads    every runCypher call throws new Error('bolt://localhost secret detail')
@@ -22,6 +23,8 @@
  *                registration loads the assistant's key, as the server's start does, so the key is there while the
  *                routes register: the instance has lost it since
  *   lmdb         [[key, value]]: entries of the in-memory store
+ *   strfry       [event]: the relay's events. spawn('strfry', ['scan', filter]) writes those the filter matches (kinds,
+ *                authors, ids, and #<letter> tag filters), one JSON line each, and closes with 0
  *
  * The stand-ins, put in require.cache before any route file loads:
  *   src/lib/neo4j-driver     runCypher records { text, params } in the step's reads, or in loadReads when the statement
@@ -30,8 +33,8 @@
  *                            unread; writeCypher records { text, params } in writes and answers no rows
  *   src/utils/assistantKeys  the assistant whose private key is '11' × 32, its public key derived by nostr-tools
  *   src/lib/tapestry-store   in memory
- *   child_process            exec('strfry import') records each event written to it in published; every other launcher
- *                            throws
+ *   child_process            exec('strfry import') records each event written to it in published; spawn('strfry scan')
+ *                            answers from strfry; every other launcher throws
  * Before any route file loads, the reader's relName is wrapped to count its calls.
  *
  * stdout: one line `RESULT:<json>`: { loadErrors, relNameCallsAtLoad, registrations: [{ by, kind, path }],
@@ -85,6 +88,7 @@ async function main() {
     (isLoadRead(q) ? rec.loadReads : rec.reads).push(entry);
     if (spec.failReads) throw new Error('bolt://localhost secret detail');
     const a = answers.find((x) => q.includes(x.match));
+    if (a && a.throws) throw new Error(a.throws);
     if (a) return JSON.parse(JSON.stringify(a.rows));
     try {
       return await fake.read(q, params || {});
@@ -140,9 +144,33 @@ async function main() {
   });
 
   // ── the launchers ──
-  for (const name of ['spawn', 'spawnSync', 'execFile', 'execFileSync', 'execSync', 'fork']) {
+  for (const name of ['spawnSync', 'execFile', 'execFileSync', 'execSync', 'fork']) {
     childProcess[name] = () => { throw new Error(`child_process.${name} is refused by the test`); };
   }
+  const relay = Array.isArray(spec.strfry) ? spec.strfry : [];
+  const matches = (f, ev) => Object.entries(f).every(([k, v]) => {
+    if (k === 'kinds') return v.includes(ev.kind);
+    if (k === 'authors') return v.includes(ev.pubkey);
+    if (k === 'ids') return v.includes(ev.id);
+    if (k.startsWith('#')) return (ev.tags || []).some((t) => t[0] === k.slice(1) && v.includes(t[1]));
+    return true;
+  });
+  childProcess.spawn = (cmd, args) => {
+    if (cmd !== 'strfry' || !Array.isArray(args) || args[0] !== 'scan') throw new Error(`child_process.spawn(${cmd}) is refused by the test`);
+    const { EventEmitter } = require('events');
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.stderr = new EventEmitter();
+    child.stderr.setEncoding = () => {};
+    const filter = JSON.parse(args[1]);
+    setImmediate(() => {
+      const text = relay.filter((ev) => matches(filter, ev)).map((ev) => JSON.stringify(ev)).join('\n');
+      if (text) child.stdout.emit('data', `${text}\n`);
+      child.emit('close', 0);
+    });
+    return child;
+  };
   childProcess.exec = (cmd, opts, cb) => {
     const done = typeof opts === 'function' ? opts : cb;
     if (!/^strfry import\b/.test(String(cmd))) throw new Error(`child_process.exec(${cmd}) is refused by the test`);

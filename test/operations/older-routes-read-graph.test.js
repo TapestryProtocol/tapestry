@@ -18,6 +18,9 @@
  *   MK1 to MK7   the Firmware marker (AC7)
  *   PL1 to PL7   the class-thread pull (AC8)
  *   SL1 to SL3   source checks (AC2, AC8)
+ *
+ * Review round 1 adds: EN5 (a manifest with no version), AU8 to AU11 (the audit's loads, health at 0 of 0, the OpenAPI
+ * entry), MK8 and MK9 (the two Dictionary reads), PL8 (another author's address), and read counts in PL1, PL3 and AU5.
  */
 
 const fs = require('fs');
@@ -85,10 +88,10 @@ function addB(state, header, value, marker = 'pointer') {
 
 /**
  * The child's answer for `steps` over `state`. A step's setState may be a state, written to a file here. opts: carried
- * (a firmware folder; left out, an empty one), noAssistant, failReads, answers, fetch, lmdb, env (more variables).
+ * (a firmware folder; left out, an empty one), noAssistant, failReads, answers, fetch, lmdb, strfry, env (more variables).
  * → { loadErrors, relNameCallsAtLoad, registrations, results }.
  */
-function routes(state, steps, { carried = null, noAssistant = false, failReads = false, answers = [], fetch = [], lmdb = null, env = {} } = {}) {
+function routes(state, steps, { carried = null, noAssistant = false, failReads = false, answers = [], fetch = [], lmdb = null, strfry = [], env = {} } = {}) {
   const dir = tmp('older-routes-');
   const stateFile = path.join(dir, 'graph.json');
   CG.writeState(stateFile, { ...copy(state), failures: {}, log: [] });
@@ -100,7 +103,7 @@ function routes(state, steps, { carried = null, noAssistant = false, failReads =
     return { setState: f };
   });
   const specFile = path.join(dir, 'spec.json');
-  fs.writeFileSync(specFile, JSON.stringify({ stateFile, steps: list, failReads, noAssistant, lmdb, answers, fetch }));
+  fs.writeFileSync(specFile, JSON.stringify({ stateFile, steps: list, failReads, noAssistant, lmdb, answers, fetch, strfry }));
   const e = S.childEnv(dir, { firmwareFolder: carried || 'empty' });
   delete e.TAPESTRY_FIRMWARE_ON_BOOT;
   delete e.FIRMWARE_ON_BOOT_MARKER;
@@ -153,6 +156,9 @@ test('NR3 [AC2; Decision 3]: relationships.js reads its whitelist per request: a
   assert(named.length > 0, `the step's statements name a relationship type; got ${show([...r2.reads, ...r2.writes].map((x) => x.text))}`);
   assert(named.every((t) => t.includes('HOLDS') && !t.includes('HAS_ELEMENT')), `each holds HOLDS and never HAS_ELEMENT; got ${show(named)}`);
   assert(r4.status === 400 && r4.body.error === 'relType HOLDS is not a known relationship type', `back on the kernel, HOLDS is unknown; got ${r4.status} ${show(r4.body)}`);
+  const [k] = results(listed(), [add('CLASS_THREAD_INITIATION')]);
+  assert(k.status === 400 && k.body.error === 'relType CLASS_THREAD_INITIATION is not allowed', `a known type that isn't allowed is refused; got ${k.status} ${show(k.body)}`);
+  assert(show([...(k.body.allowed || [])].sort()) === show(['HAS_ELEMENT', 'IS_A_SUPERSET_OF']), `and the answer lists what is allowed; got ${show(k.body.allowed)}`);
   assert(show([...(r4.body.allowed || [])].sort()) === show(['HAS_ELEMENT', 'IS_A_SUPERSET_OF']), `allowed is HAS_ELEMENT and IS_A_SUPERSET_OF; got ${show(r4.body.allowed)}`);
 });
 
@@ -252,6 +258,15 @@ test('EN3 [AC4; Decision 5]: carried, apply-enumerations enforces what the carri
   const [r] = results(empty(), [call('POST /api/normalize/apply-enumerations', { body: {} })], { carried: dir, answers: [{ match: 'ENUMERATES', rows: [ENUM_ROW] }] });
   const log = (r.body && r.body.log) || [];
   assert(log.includes('  enforce-wordType-conditionals: true'), `the log holds "  enforce-wordType-conditionals: true"; got ${show(log).slice(0, 600)}`);
+  assert(!log.some((l) => l.includes('carries no firmware files')), `no line says the instance carries no firmware files; got ${show(log)}`);
+});
+
+test('EN5 [AC4; Decision 5; review round 1, finding 6]: a carried manifest with no version still has its switches enforced, and no line says no files are carried', () => {
+  const dir = folderWith({ enumerations: ENUMS });
+  const [r] = results(empty(), [call('POST /api/normalize/apply-enumerations', { body: {} })], { carried: dir, answers: [{ match: 'ENUMERATES', rows: [ENUM_ROW] }] });
+  const log = (r.body && r.body.log) || [];
+  assert(log.includes('  enforce-wordType-conditionals: true'), `the switch is enforced, as before this story; got ${show(log).slice(0, 600)}`);
+  assert(!log.some((l) => l.includes('carries no firmware files')), `no line says the instance carries no firmware files; got ${show(log)}`);
 });
 
 test('EN4 [AC4, AC10; Decision 5]: with no folder, apply-enumerations enforces nothing and says the instance carries no firmware files', () => {
@@ -335,6 +350,9 @@ test('AU2 [AC6; Decision 7]: with a list naming all twelve headers, the check co
   assert(show(b.body) === show(r.body), `the bios alias answers the same; got ${show(b.body).slice(0, 400)}`);
 });
 
+const STATS = { match: 'WITH count(n) AS nodes', rows: [{ nodes: 0, relationships: 0 }] };
+const biosOf = (r) => ((r.body && r.body.checks) || []).find((c) => c.name === 'BIOS');
+
 test('AU3 [AC6, AC10; Decision 7]: with no assistant key, the check covers none', () => {
   const [r] = results(kernel(), [call('GET /api/audit/firmware')], { noAssistant: true, answers: [UNWIND] });
   assert(r.body.success === true, `success; got ${show(r.body)}`);
@@ -342,30 +360,58 @@ test('AU3 [AC6, AC10; Decision 7]: with no assistant key, the check covers none'
   assert(r.body.summary.total === 0 && r.body.firmwareReady === false, `total 0, firmwareReady false; got ${show(r.body)}`);
 });
 
-test('AU4 [AC6; Decision 7]: the health route counts the firmware check over the concepts checked', () => {
+test('AU4 [AC6; Decision 7]: the health route counts the firmware check over the concepts checked, after it loaded the reader', () => {
   // The stats read is given a row, so the route reaches its answer whether or not the engine runs it.
-  const [r] = results(kernel(), [call('GET /api/audit/health')], { answers: [UNWIND, { match: 'WITH count(n) AS nodes', rows: [{ nodes: 0, relationships: 0 }] }] });
+  const [r] = results(kernel(), [call('GET /api/audit/health')], { answers: [UNWIND, STATS] });
   assert((unwindRead(r).params.concepts || []).length === 8, `the read asks for eight; got ${show(unwindRead(r).params.concepts)}`);
-  const bios = ((r.body && r.body.checks) || []).find((c) => c.name === 'BIOS');
-  assert(bios && bios.summary.startsWith('0/8 complete'), `the BIOS check's summary begins 0/8 complete; got ${show(bios)} (${show(r.body).slice(0, 300)})`);
+  assert(biosOf(r) && biosOf(r).summary.startsWith('0/8 complete'), `the BIOS check's summary begins 0/8 complete; got ${show(biosOf(r))} (${show(r.body).slice(0, 300)})`);
+  const [t] = results(listedPlus(OUTSIDE), [call('GET /api/audit/health')], { answers: [UNWIND, STATS] });
+  assert(t.loadReads.length === 2, `the route loaded the reader, two statements; got ${t.loadReads.length}`);
+  assert((unwindRead(t).params.concepts || []).length === 12, `over a list naming all twelve, the read asks for twelve; got ${show(unwindRead(t).params.concepts)}`);
+  assert(biosOf(t) && biosOf(t).summary.startsWith('0/12 complete'), `the summary begins 0/12 complete; got ${show(biosOf(t))}`);
+});
+
+test('AU8 [AC6, AC10; Decision 7; review round 1, finding 5]: with no assistant key the health route\'s BIOS check, at 0 of 0, does not pass', () => {
+  const [r] = results(kernel(), [call('GET /api/audit/health')], { noAssistant: true, answers: [UNWIND, STATS] });
+  const bios = biosOf(r);
+  assert(bios && bios.status === 'fail' && bios.summary.startsWith('0/0 complete'), `the BIOS check fails at 0/0; got ${show(bios)} (${show(r.body).slice(0, 300)})`);
+});
+
+test('AU9 [AC6; Decision 7; review round 1, finding 3]: the labels route loads the reader and asks for the addresses it gives', () => {
+  const [r] = results(listed(), [call('GET /api/audit/labels')]);
+  assert(r.body && r.body.success === true, `success; got ${show(r.body)}`);
+  assert(r.loadReads.length === 2, `the route loaded the reader, two statements; got ${r.loadReads.length}`);
+  const asked = r.reads.map((q) => q.params.uuid).filter(Boolean);
+  const want = ['superset', 'set', 'property', 'json-schema', 'relationship'].map((slug) => at(slug));
+  assert(show(asked) === show(want), `its reads ask for the five label concepts' addresses, in order; got ${show(asked)}`);
+});
+
+test('AU10 [AC6; review round 1, finding 7]: the OpenAPI entry of the firmware check names notChecked and basis', () => {
+  const yaml = fs.readFileSync(path.join(ROOT, 'src/api/openapi.yaml'), 'utf8');
+  const i = yaml.indexOf('\n  /api/audit/firmware:');
+  assert(i >= 0, 'src/api/openapi.yaml documents /api/audit/firmware');
+  const entry = yaml.slice(i, yaml.indexOf('\n  /api/', i + 5));
+  for (const key of ['notChecked:', 'basis:', 'firmwareReady:', 'total:']) assert(entry.includes(key), `the entry names ${key.slice(0, -1)}`);
 });
 
 const SCHEMA = { jsonSchema: { type: 'object', required: ['conceptHeader'] } };
 /** KERNEL with a JSON schema J for concept-header, its json tag `value`. */
-function withHeaderSchema(value) {
-  const s = kernel();
+function withHeaderSchema(value, s = kernel(), relType = 'IS_THE_JSON_SCHEMA_FOR') {
   const h = s.nodes.find((n) => n.props && n.props.uuid === at('concept-header'));
   const j = addNode(s, ['JSONSchema', 'TapestryNode'], { uuid: `39999:${TA}:concept-header-schema` });
   const t = addNode(s, ['NostrEventTag'], { type: 'json', value });
-  s.rels.push({ eid: s.nextEid++, type: 'IS_THE_JSON_SCHEMA_FOR', from: j.eid, to: h.eid, props: {} });
+  s.rels.push({ eid: s.nextEid++, type: relType, from: j.eid, to: h.eid, props: {} });
   s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: j.eid, to: t.eid, props: {} });
   return s;
 }
-/** GET /api/audit/concept?concept=widget, the header's JSON `jsonText`, its reads given through answers. → the step and the header's node. */
-function auditWidget(state, jsonText, opts = {}) {
+/**
+ * GET /api/audit/concept?concept=widget, the header's JSON `jsonText`, its reads given through answers; opts.more adds
+ * rows to the JSON read, each another header with no z tag. → the step and the header's node.
+ */
+function auditWidget(state, jsonText, { more = [], ...opts } = {}) {
   const answers = [
     { match: 'toLower(t.value) = toLower($conceptName)', rows: [{ uuid: at('widget'), name: 'widget', pubkey: TA, isCTH: true, hasJson: true }] },
-    { match: 'UNWIND $uuids AS nodeUuid', rows: [{ uuid: at('widget'), jsonText, zTags: [] }] },
+    { match: 'UNWIND $uuids AS nodeUuid', rows: [{ uuid: at('widget'), jsonText, zTags: [] }, ...more] },
   ];
   const [r] = results(state, [call('GET /api/audit/concept', { query: { concept: 'widget' } })], { answers, ...opts });
   const node = r.body && r.body.skeleton && r.body.skeleton.nodes.find((n) => n.role === 'Concept Header');
@@ -378,6 +424,17 @@ test('AU5 [AC6; Decision 7]: a concept header with no z tag is validated against
   assert(node.valid === false && node.validationNote === 'Validated via firmware fallback (concept-header)', `invalid, through the fallback; got ${show(node)}`);
   assert(Array.isArray(node.validationErrors) && node.validationErrors.length === 1 && node.validationErrors[0].keyword === 'required', `one required error; got ${show(node.validationErrors)}`);
   assert(r.reads.some((q) => show(q.params).includes(at('concept-header')) && q.text.includes('IS_THE_JSON_SCHEMA_FOR')), `a read names 39998:<TA>:concept-header and holds IS_THE_JSON_SCHEMA_FOR; got ${show(r.reads.map((q) => q.params))}`);
+  assert(r.loadReads.length === 2, `the route loaded the reader, two statements; got ${r.loadReads.length}`);
+});
+
+test('AU11 [AC6; Decision 7; review round 1, findings 3 and 7]: the schema is joined by its installed name, and read once a request for two headers', () => {
+  const s = withHeaderSchema(JSON.stringify(SCHEMA), renamed('CORE_NODE_JSON_SCHEMA', 'SCHEMA_OF'), 'SCHEMA_OF');
+  const second = { uuid: at('gadget'), jsonText: '{"word":{}}', zTags: [] };
+  const { r, node } = auditWidget(s, '{"word":{}}', { more: [second] });
+  assert(node.valid === false && node.validationNote === 'Validated via firmware fallback (concept-header)', `the renamed join finds the schema; got ${show(node)}`);
+  const schemaReads = r.reads.filter((q) => show(q.params).includes(at('concept-header')));
+  assert(schemaReads.length === 1, `one schema read for the request's two headers; got ${schemaReads.length}`);
+  assert(schemaReads[0].text.includes('[:SCHEMA_OF]') && !schemaReads[0].text.includes('IS_THE_JSON_SCHEMA_FOR'), `it joins by SCHEMA_OF; got ${show(schemaReads[0].text)}`);
 });
 
 test('AU6 [AC6; Decision 7]: a header that fits the schema is valid; a schema offloaded to the store is read through it', () => {
@@ -417,7 +474,7 @@ test('MK1 [AC7; Decision 8]: with a list, the installed headers and the addresse
   expectMarks(got, { [at('set')]: true, [at('dog')]: true, [REF]: true, [at('cat')]: false, [REF2]: false });
 });
 
-test('MK2 [AC7, AC10; Decision 8]: with no list, the kernel\'s sixteen are marked; a header outside them, and its reference, are not', () => {
+test('MK2 [AC7, AC10; Decision 8]: with no list, the kernel\'s slugs are marked; a header outside them, and its reference, are not', () => {
   const s = kernel();
   addHeader(s, at('dog'));
   addB(s, at('dog'), REF);
@@ -459,6 +516,42 @@ test('MK6 [AC7, AC10; Decision 8]: with no assistant key nothing is marked; a de
   assert(r.status === 200 && r.body.success === true && r.body.firmware === false, `200, success, firmware false; got ${r.status} ${show(r.body)}`);
 });
 
+/** A kind-39998 event by `pubkey` with d `d`, more tags after. */
+const header = (pubkey, d, more = [], at0 = 1700000000) => ({ id: `${pubkey.slice(0, 8)}${d}`.padEnd(64, '0').slice(0, 64), kind: 39998, pubkey, created_at: at0, content: '', tags: [['d', d], ['names', d, `${d}s`], ...more], sig: '' });
+const FILER_A = 'a1'.repeat(32);
+const FILER_B = 'b2'.repeat(32);
+/** Two items by two trusted authors filed under each of `coords`. */
+const filed = (coords) => coords.flatMap((c, i) => [FILER_A, FILER_B].map((pk, j) => ({ id: `${i}${j}`.padEnd(64, 'e'), kind: 39999, pubkey: pk, created_at: 1700000000, content: '', tags: [['d', `item-${i}-${j}`], ['z', c]], sig: '' })));
+const TRUSTED = { match: 'MATCH (u:NostrUser) WHERE u.pubkey IN $authors', rows: [{ pubkey: FILER_A, influence: 1 }, { pubkey: FILER_B, influence: 1 }] };
+const REFS_FAIL = { match: "t.value1 = 'pointer'", throws: 'the references read failed' };
+
+test('MK8 [AC7; Decision 8; review round 1, finding 4]: the trusted Dictionary marks an installed header firmware, and a failed references read fails no Dictionary read', () => {
+  const s = listedPlus(['dog']);
+  const strfry = [header(TA, 'dog'), header(CUR, 'cat'), ...filed([at('dog'), `39998:${CUR}:cat`])];
+  const [r] = results(s, [call('GET /api/trusted-dictionary')], { strfry, answers: [TRUSTED] });
+  const entries = (r.body && r.body.entries) || [];
+  const mark = Object.fromEntries(entries.map((e) => [e.coord, e.isFirmware]));
+  assert(mark[at('dog')] === true && mark[`39998:${CUR}:cat`] === false, `dog is firmware and cat is not; got ${show(mark)} (${r.status} ${show(r.body).slice(0, 400)})`);
+  const [f] = results(s, [call('GET /api/trusted-dictionary')], { strfry, answers: [TRUSTED, REFS_FAIL] });
+  assert(f.body && f.body.success === true && f.body.entries.length === 2 && f.body.entries.every((e) => e.isFirmware === false), `with the references read failing it answers, marking nothing; got ${f.status} ${show(f.body).slice(0, 400)}`);
+});
+
+test('MK9 [AC7; Decision 8; review round 1, finding 4]: a person\'s concept Dictionary marks a row firmware by its own header or its reference, and a failed references read fails no read', () => {
+  const s = addB(listedPlus(['dog']), at('dog'), REF);
+  // The person's headers: one that is the installed dog, one that points at dog's community reference, one that points elsewhere.
+  const strfry = [
+    header(TA, 'dog', [['b', at('dog')]]),
+    header(TA, 'hound', [['b', REF]]),
+    header(TA, 'moth', [['b', `39998:${CUR}:moth`]]),
+  ];
+  const step = call('GET /api/dictionaries/concepts', { query: { authors: TA } });
+  const [r] = results(s, [step], { strfry, answers: [TRUSTED] });
+  const rows = Object.fromEntries(((r.body && r.body.entries) || []).map((e) => [e.coord.split(':')[2], [e.isFirmware, e.firmwareHeader]]));
+  assert(show(rows) === show({ dog: [true, true], hound: [true, false], moth: [false, false] }), `dog's own header, hound by its reference, moth neither; got ${show(rows)} (${r.status} ${show(r.body).slice(0, 400)})`);
+  const [f] = results(s, [step], { strfry, answers: [TRUSTED, REFS_FAIL] });
+  assert(f.body && f.body.success === true && f.body.entries.length === 3 && f.body.entries.every((e) => e.isFirmware === false && e.firmwareHeader === false), `with the references read failing it answers, marking nothing; got ${f.status} ${show(f.body).slice(0, 400)}`);
+});
+
 test('MK7 [AC7, AC11]: the adoption routes read no manifest, and firmwareCoords writes no address', () => {
   const text = source(ADOPTION);
   assert(!text.includes('getManifest'), 'src/api/adoption/index.js does not name getManifest');
@@ -480,12 +573,15 @@ function pullState({ anchor = true } = {}) {
 }
 const NO_REF = (handle) => `no communityReference for handle "${handle}"`;
 const relayUrls = (r) => r.fetched.filter((u) => u.includes('/api/relay/external'));
+/** The reads that ask which of several references' community supersets are in the graph. */
+const anchorChoices = (r) => r.reads.filter((q) => Array.isArray(q.params.u)).length;
 
 test('PL1 [AC8; Decision 9]: the pull finds the concept by slug, its reference in the graph, and walks the community relay', () => {
   const [r] = results(pullState(), [PULL_CALL('dog')]);
   assert(r.body && r.body.success === true && r.body.supersetUuid === ANCHOR && r.body.fetched === 0, `success from ${ANCHOR}, nothing fetched; got ${r.status} ${show(r.body)}`);
   assert(relayUrls(r).length > 0, `the walk asked the relay; got ${show(r.fetched)}`);
   assert(relayUrls(r).every((u) => u.includes('relays=wss%3A%2F%2Fdcosl.brainstorm.world')), `each asks wss://dcosl.brainstorm.world; got ${show(relayUrls(r))}`);
+  assert(anchorChoices(r) === 0, `with one reference it runs no read to choose among references; ran ${anchorChoices(r)}`);
 });
 
 test('PL2 [AC8; Decision 9]: the address of the concept\'s header finds it too', () => {
@@ -497,6 +593,7 @@ test('PL3 [AC8; Decision 9]: with two references, the first whose community supe
   const other = `39998:${'bb'.repeat(32)}:dog`;
   const [r] = results(addB(pullState(), at('dog'), other), [PULL_CALL('dog')]);
   assert(r.body && r.body.supersetUuid === ANCHOR, `the reference with an anchor is used; got ${r.status} ${show(r.body)}`);
+  assert(anchorChoices(r) === 1, `one read chose among the two references; ran ${anchorChoices(r)}`);
   const [n] = results(addB(pullState({ anchor: false }), at('dog'), other), [PULL_CALL('dog')]);
   assert(n.status === 400 && String(n.body.error).includes(`39999:${'bb'.repeat(32)}:dog-superset`), `400 naming the first reference's anchor; got ${n.status} ${show(n.body)}`);
 });
@@ -524,6 +621,13 @@ test('PL6 [AC8; Decision 9]: a b that is not a header address is not a reference
   assert(r.status === 400 && String(r.body.error).startsWith(NO_REF('dog')), `400 ${NO_REF('dog')}; got ${r.status} ${show(r.body)}`);
 });
 
+test('PL8 [AC8; Decision 9; review round 1, finding 2]: another author\'s address with an installed concept\'s slug finds no concept', () => {
+  const other = `39998:${'ee'.repeat(32)}:dog`;
+  const [r] = results(pullState(), [PULL_CALL(other)]);
+  assert(r.status === 400 && String(r.body.error).startsWith(NO_REF(other)), `400 ${NO_REF(other)}; got ${r.status} ${show(r.body)}`);
+  assert(r.fetched.length === 0, `nothing fetched; got ${show(r.fetched)}`);
+});
+
 test('PL7 [AC8; Decisions 2 and 9]: a failed load leaves the kernel\'s concepts: 400, one line logged, nothing fetched', () => {
   const [r] = results(pullState(), [PULL_CALL('dog')], { failReads: true });
   assert(r.status === 400 && String(r.body.error).startsWith(NO_REF('dog')), `400 ${NO_REF('dog')}; got ${r.status} ${show(r.body)}`);
@@ -533,7 +637,7 @@ test('PL7 [AC8; Decisions 2 and 9]: a failed load leaves the kernel\'s concepts:
 
 // ── source checks ──
 
-test('SL1 [AC2; Decision 4]: every slug the normalize routes and the audit pass for an address is one of the kernel\'s sixteen', () => {
+test('SL1 [AC2; Decision 4]: every slug the normalize routes and the audit pass for an address is one of the kernel\'s slugs', () => {
   const { KERNEL } = require(path.join(ROOT, 'src/lib/installedFirmware.js'));
   const index = source(NORMALIZE);
   const found = new Set();
