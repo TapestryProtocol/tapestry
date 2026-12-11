@@ -192,3 +192,61 @@ The guard holds every write the suite and probe P-A made with no ruling, a faile
 **Mutations, rerun.** The fifteen survivors this round answers (P3, P4, P6, P8, P18, P20, P33, P34, P35, P41, P47, W7, W8, C5, C6), each on its own copy of the tree at `a2fde2270`, run against `protected-concepts.test.js`: 15 killed. P37 was written against the old `judge`, which now reads the openers from each state in the same loop; PC27's case of a concept only the state after puts below another stands for it. X1 against `create-element.test.js`: killed (CE12).
 
 **The story and the ADR.** The story's status is Done. ADR 0100 has Amendment 1, and Decisions 1, 2, 4 and 5 and its Consequences say what changed. The plan lists PC20 to PC29 and AD69. The skill says a node in two protected concepts needs a ruling that names both.
+
+## Round 2
+
+**Diff:** `8f7b0ae79..628f3ed18` (failing tests `c5699cdae`, fix `89de41d74`, the other findings `a2fde2270`, documents `628f3ed18`). Checked on a copy of `628f3ed18` outside the worktree, over the suite's WORLD graph on the Cypher engine.
+
+**Gates.** `protected-concepts.test.js` 29 passed. `graph/create-element` 41, `graph/create-set` 35, `graph/adopt` 69, `graph/batch` 51, `write-path` 13, `graph/link-set` 32, `graph/unlink-set` 21, all passed. `npm test` and a real Neo4j were not run here.
+
+### The three blocking findings
+
+1. **Finding 1, a moved set: closed as reported, open at one remove (finding 10).** With shelf marked too and shelf's ruling cited, `link-set` of toy's superset under shelf's is 403 naming toy, and `create-element` in toy, `update-concept` of toy and `delete-node` of Teddy stay 403 after it. With no ruling, toy's, ball's, `ruling`'s and `protected`'s supersets under free shelf's are each 403; shelf's under `ruling`'s is 403. A hand-made set of toy under shelf's superset is 403 with no ruling and with shelf's, 200 with toy's. `unlink-set` of toy's superset from free shelf's (the owner had linked it) is 403 with no ruling and with shelf's; ball's from toy's is 403 with ball's ruling and 200 with toy's. With both marked and toy under shelf by the owner, the unlink is 403 with either ruling alone, since the set is judged in both states.
+2. **Finding 2, a node of two protected concepts: closed.** Shelf marked: `add-to-concept` of Oak into toy is 403 naming shelf with toy's ruling and 403 naming toy with shelf's; into ball with ball's ruling, 403 naming shelf. Teddy into ball with ball's ruling is 403 naming toy, and Red into toy with ball's ruling is 403 naming toy. With the owner having put Oak in toy as well, a relationship out of Oak is 403 with either ruling alone. `move-element` can't cross concepts (`joins-concept`, `leaves-concept`, `different-concepts` answer first); inside toy, Teddy to a set of toy is 403 with no ruling, ball's or shelf's, and 200 with toy's.
+3. **Finding 3, a marked header with no superset: closed.** With `widget` marked, a relationship out of it is 403 naming it with no ruling and with toy's, and `add-to-concept` of it into shelf is 403. A relationship into it is 200, and one out of it with a ruling that names it is 200. Toy and ball are held and opened as before.
+
+**In a batch.** A step's op is `create-element` or `add-relationship` only, so `link-set` and `add-to-concept` can't be steps (`step-not-allowed`). With the ops there are: a batch citing shelf's ruling with a step in toy that cites none is 403 at that step; the same step citing toy's ruling passes, and the next step, in shelf, passes by the batch's. A batch citing toy's ruling with a step in toy citing shelf's is 403: the step's own stands. A batch citing a ruling on both passes steps in toy and in shelf that cite none. A step that makes an element in toy by toy's ruling, then a step with a relationship out of that element citing shelf's ruling or none: 403 at the second step. A relationship out of Oak citing toy's ruling after a toy step: 403 naming shelf. A step's `ruling: null` is `invalid-input`.
+
+### New findings
+
+**Blocking**
+
+10. **A ruling on one protected concept still opens another, when the owner's graph has a free concept above the marked one.** `protected.js:226` (`changedKeys`) and `:274` (`judge`). The moved set is judged; the protected concepts below it are not, and their place in the thread changes with it. Probe: the owner links toy's superset under free shelf's (toy is marked, shelf is not), makes and marks crate, and writes a ruling that names crate alone. The admin cites that ruling each time:
+    - `create-element` in toy: 403 naming toy.
+    - `link-set` of shelf's superset under crate's: 200, entry with `ruling`. Shelf was free before and is opened by crate's ruling after, so both changed keys pass.
+    - `create-element` in toy, `update-concept` of toy's description, `delete-node` of Teddy: 200 each, entries with `ruling`.
+    - `unlink-set` of shelf's superset from crate's: 200, and the thread is as it was.
+
+    A marked concept whose parent is not marked is an ordinary graph, so AC4 fails there as it did in round 1. **Fix:** after a write, every protected concept whose `up` differs between the state before and the state after, or that only one state holds, must be opened by the ruling in each state that holds it, by that state's `up`. Toy's `up` goes from toy alone to toy, shelf and crate, and crate's ruling doesn't open toy before, so the link is refused naming toy. A free concept linked under toy with toy's ruling still passes, and so does ball's superset under a free concept's with ball's ruling, where no `up` changes. **Tests:** the four steps above, the link refused naming toy; the unlink from crate refused without a ruling that opens toy.
+
+**Non-blocking**
+
+11. **No test has a node in two protected concepts, neither below the other, in one state.** Mutation R10 lets a ruling on any one of a node's concepts in a state open it, and all 29 tests pass: PC21's refusals each come from the state before, where the node is in one concept. On `628f3ed18` the code is right (the Oak probe under finding 2 above; with R10 both answer 200). **Fix:** that probe as a test.
+12. **A node the owner put in a concept and in its subconcept is opened by the subconcept's ruling.** With Teddy added to ball by the owner, a relationship out of Teddy citing ball's ruling is 200; a write that names toy's header (Teddy's toy section, `delete-node`) is still 403. An admin can't make that state. Decision 2 allows it as written, but its reason, "in toy only through ball", isn't true of Teddy, and the state can't tell an element of toy's own from one that reaches toy through ball. **Fix:** say so in Decision 2, or keep a concept's own elements apart in `nodesOf` and need an opener for each concept whose own element the node is.
+
+**Nothing refused that the design leaves free.** For an admin with no ruling: a relationship from Oak into Teddy, toy's superset, toy's header, a ruling and `protected`'s header, each 200; `create-element` in shelf, `create-concept`, `update-concept` of shelf, `update-node` of Oak, removing the relationship into Teddy, and `link-set` then `unlink-set` of a new free concept under shelf, each 200. A write in shelf citing toy's ruling records no `ruling`.
+
+**CE12 and CS14.** `withoutGuardRead` leaves out one leading read, and only the guard's own statement, which differs from `ownConcepts`' text inside the 200 characters the log keeps. `create-element` reading `ownConcepts` before its lock fails CE12, and so does `create-element` running `OWN_READ` itself before its lock. The helper doesn't look at the caller; an owner's transaction never starts with that statement unless a write runs it, so nothing is lost today.
+
+### Mutations
+
+10 on `protected.js`, each on a copy, against `protected-concepts.test.js`: 9 killed, 1 survived.
+
+| Id | Mutation | Result | First test to fail |
+|---|---|---|---|
+| R1 | `needed`: a concept another is below still needs its own opener | killed | PC7 |
+| R2 | `needed`: keeps the higher concept and drops the lower | killed | PC7 |
+| R3 | `judge`: a node's concepts from the state before only | killed | PC20 |
+| R4 | `judge`: a node's concepts from the state after only | killed | PC20 |
+| R5 | `judge`: openers always by the state after's `up` | killed | PC20 |
+| R6 | `MOVES_TO`: `set-unlinked` left out | killed | PC17 |
+| R7 | `MOVES_TO`: `set-linked` left out | killed | PC17 |
+| R8 | pairs: the marked header not added to `up` by itself | killed | PC22 |
+| R9 | pairs: the step to the marked header's superset not `OPTIONAL` | killed | PC22 |
+| R10 | `judge`: a ruling on any one of a node's concepts in a state opens it | survived | |
+
+### Verdict, round 2
+
+**CHANGES_REQUESTED**
+
+Findings 2 and 3 are closed, and finding 1 is closed for the moved set itself. Finding 10 is the same way past the guard at one remove: a ruling on crate opens toy once a free concept above toy is put under crate. Findings 11 and 12 are a test and a sentence or a small change.
