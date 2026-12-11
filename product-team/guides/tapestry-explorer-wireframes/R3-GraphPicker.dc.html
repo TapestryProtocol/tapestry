@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Part · the graph picker</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<section aria-label="Choose a graph" style="position: relative; box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-lg); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<sc-if value="{{ showTapestry }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" aria-current="true" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;"><span>Tapestry</span><span style="font-variant-numeric: tabular-nums;">7</span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Brain</span><span style="font-variant-numeric: tabular-nums;">0</span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>One concept&#x27;s own graph</span><span style="font-variant-numeric: tabular-nums;">92</span></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Other</span><span style="font-variant-numeric: tabular-nums;">184</span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Tapestry</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">bot team</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">firmware</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">infinite harness</a></li>
+<li><a class="body-small" href="R3-Physics.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>physics</span><sc-if value="{{ inViewPhysics }}" hint-placeholder-val="{{ false }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">tapestry protocol</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">test ontology</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-lg); color: rgb(var(--brand-link));">validation</a></li>
+</ul>
+</div>
+</div></sc-if>
+<sc-if value="{{ showBrain }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Tapestry</span><span style="font-variant-numeric: tabular-nums;">7</span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" aria-current="true" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;"><span>Brain</span><span style="font-variant-numeric: tabular-nums;">0</span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>One concept&#x27;s own graph</span><span style="font-variant-numeric: tabular-nums;">92</span></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Other</span><span style="font-variant-numeric: tabular-nums;">184</span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Brain</h2>
+<div style="padding: var(--space-2) var(--space-3);">
+<p class="body-small" style="margin: 0;">No brains yet.</p>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showConcept }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Tapestry</span><span style="font-variant-numeric: tabular-nums;">7</span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Brain</span><span style="font-variant-numeric: tabular-nums;">0</span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" aria-current="true" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;"><span>One concept&#x27;s own graph</span><span style="font-variant-numeric: tabular-nums;">92</span></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Other</span><span style="font-variant-numeric: tabular-nums;">184</span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">One concept&#x27;s own graph</h2>
+<div style="padding: var(--space-2) var(--space-3);">
+<p class="body-small" style="margin: 0;">You cannot choose these yet.</p>
+<p class="body-small" style="margin: 0;">A concept&#x27;s page shows its own graphs under Core nodes and Pictures.</p>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showOther }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Tapestry</span><span style="font-variant-numeric: tabular-nums;">7</span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Brain</span><span style="font-variant-numeric: tabular-nums;">0</span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>One concept&#x27;s own graph</span><span style="font-variant-numeric: tabular-nums;">92</span></a></li>
+<li><a class="body-small" href="#top" aria-current="true" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;"><span>Other</span><span style="font-variant-numeric: tabular-nums;">184</span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Other</h2>
+<div style="padding: var(--space-2) var(--space-3);">
+<p class="body-small" style="margin: 0;">You cannot choose these yet.</p>
+<p class="body-small" style="margin: 0;">A concept&#x27;s page shows its own graphs under Core nodes and Pictures.</p>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showReading }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Tapestry</span><span aria-hidden="true" style="display: block; flex: none; width: 24px; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Brain</span><span aria-hidden="true" style="display: block; flex: none; width: 24px; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>One concept&#x27;s own graph</span><span aria-hidden="true" style="display: block; flex: none; width: 24px; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Other</span><span aria-hidden="true" style="display: block; flex: none; width: 24px; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<div style="padding: var(--space-2) var(--space-3);">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading the list of graphs…</p>
+<div aria-hidden="true" style="display: flex; flex-direction: column; gap: var(--space-3);">
+<span style="display: block; width: 320px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 240px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 96px; max-width: 100%; height: 12px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</div>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showFailed }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap;">
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column;">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Kinds of graph</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;">
+<li><a class="body-small" href="R3-Concepts.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Whole graph</span><sc-if value="{{ inViewWhole }}" hint-placeholder-val="{{ true }}"><span class="caption" style="color: hsl(var(--foreground));">In view</span></sc-if></a></li>
+<li><a class="body-small" href="R3-PickerOpen.dc.html" aria-current="true" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); text-decoration: none;"><span>Tapestry</span><span style="font-variant-numeric: tabular-nums;">7</span></a></li>
+<li><a class="body-small" href="R3-PickerBrain.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Brain</span><span style="font-variant-numeric: tabular-nums;">0</span></a></li>
+<li><a class="body-small" href="R3-PickerOther.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>One concept&#x27;s own graph</span><span style="font-variant-numeric: tabular-nums;">92</span></a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); box-sizing: border-box; min-height: 44px; padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link));"><span>Other</span><span style="font-variant-numeric: tabular-nums;">184</span></a></li>
+</ul>
+</div>
+<div style="flex: 1 1 240px; box-sizing: border-box; min-width: 0; padding: var(--space-2); display: flex; flex-direction: column; border-left: 1px solid hsl(var(--border));">
+<h2 class="body-small" style="margin: 0; display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-weight: var(--font-weight-semibold);">Tapestry</h2>
+<section role="alert" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<p class="body-small" style="margin: 0; color: hsl(var(--foreground));"><span style="color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not read the list of graphs.</span> The graph in view stays as it was.</p>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</section>
+</div>
+</div></sc-if>
+<sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; inset: 0; border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-2xl); pointer-events: none;"></span></sc-if>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["tapestry","brain","concept","other","reading","failed"],"default":"tapestry"},"view":{"editor":"enum","options":["whole","physics"],"default":"whole"},"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":560,"height":370}}'>
+class Component extends DCLogic {
+renderVals() {
+const show = this.props.show ?? "tapestry";
+const view = this.props.view ?? "whole";
+const appearance = this.props.appearance ?? "light";
+return {
+showTapestry: show === "tapestry",
+showBrain: show === "brain",
+showConcept: show === "concept",
+showOther: show === "other",
+showReading: show === "reading",
+showFailed: show === "failed",
+inViewWhole: view !== "physics",
+inViewPhysics: view === "physics",
+isDark: appearance === "dark"
+};
+}
+}
+</script>
+</body>
+</html>

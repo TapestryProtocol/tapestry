@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Part · the list panel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<aside aria-label="List of the Elements of custom nip" style="box-sizing: border-box; width: 100%; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<sc-if value="{{ showCustomNipElements }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="r3p-list-filter-1" class="body-small">Filter these elements by name</label>
+<input id="r3p-list-filter-1" type="search" class="body-small" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-md); background: hsl(var(--muted)); color: hsl(var(--foreground));">
+</div>
+<ul style="list-style: none; margin: 0; padding: 0 var(--space-2) var(--space-2); display: flex; flex-direction: column;">
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Contextual Ratings (draft)</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Dual Field Contexts (draft)</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Curated Widgets (draft)</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Decentralized Concepts</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Decentralized Curation of a List</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Decentralized Knowledge Graphs</a></li>
+<li><span class="body-small" aria-current="page" style="display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid var(--tone-brand-border); border-radius: var(--radius-lg); background: var(--tone-brand-bg); color: hsl(var(--foreground)); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;"><span>Decentralized Lists</span><span class="caption" style="font-weight: var(--font-weight-body);">You are here</span></span></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Decentralized Structured Lists</a></li>
+<li><a class="body-small" href="#top" aria-label="Graphical Organization of Decentralized List Items (draft)" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Graphical Organization of Decentralized List Items…</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Properties for Decentralized Lists (draft)</a></li>
+<li><a class="body-small" href="#top" style="display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); color: rgb(var(--brand-link)); overflow-wrap: anywhere;">Trusted Interpretations</a></li>
+</ul>
+</div></sc-if>
+<sc-if value="{{ showReading }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<div style="display: flex; flex-direction: column; gap: var(--space-3);">
+<p class="body-small" role="status" style="margin: 0; color: hsl(var(--foreground));">Reading the rows of Elements…</p>
+<div aria-hidden="true" style="display: flex; flex-direction: column; gap: var(--space-3);">
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+<span style="display: block; width: 208px; max-width: 100%; height: 16px; border-radius: var(--radius-md); background: hsl(var(--muted));"></span>
+</div>
+</div>
+</div>
+</div></sc-if>
+<sc-if value="{{ showFailed }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<section role="alert" style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--tone-red-border); border-radius: var(--radius-lg); background: var(--tone-red-bg);">
+<h3 class="body" style="margin: 0; color: var(--tone-red-text); font-weight: var(--font-weight-semibold);">The Explorer could not read the elements of custom nip.</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);">
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Try again</x-import>
+</div>
+</section>
+</div>
+</div></sc-if>
+<sc-if value="{{ showEmpty }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column;">
+<div style="padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2);">
+<h2 class="body-small" style="margin: 0; padding: var(--space-3) 0; font-weight: var(--font-weight-semibold); overflow-wrap: anywhere;">custom nip · Elements</h2>
+<a class="body-small" href="#top" aria-label="Close the list" style="display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 var(--space-2); color: rgb(var(--brand-link));">Close</a>
+</div>
+<div style="padding: 0 var(--space-4) var(--space-3); display: flex; flex-direction: column; gap: var(--space-1);">
+<label for="r3p-list-filter-2" class="body-small">Filter these elements by name</label>
+<input id="r3p-list-filter-2" type="search" class="body-small" value="zebra" style="box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid hsl(var(--muted-foreground)); border-radius: var(--radius-md); background: hsl(var(--muted)); color: hsl(var(--foreground));">
+</div>
+<div style="padding: 0 var(--space-4) var(--space-4);">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2);">
+<p class="body-small" style="margin: 0;">No row matches “zebra”.</p>
+<x-import component-from-global-scope="BrainstormDesignSystem_fe7976.Button" variant="secondary">Clear the filter</x-import>
+</div>
+</div>
+</div></sc-if>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"show":{"editor":"enum","options":["custom-nip-elements","reading","failed","empty"],"default":"custom-nip-elements"},"appearance":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":256,"height":718}}'>
+class Component extends DCLogic {
+renderVals() {
+const show = this.props.show ?? "custom-nip-elements";
+const appearance = this.props.appearance ?? "light";
+return {
+showCustomNipElements: show === "custom-nip-elements",
+showReading: show === "reading",
+showFailed: show === "failed",
+showEmpty: show === "empty"
+};
+}
+}
+</script>
+</body>
+</html>

@@ -14,11 +14,12 @@ const path = require('path');
 const readline = require('readline');
 const { execSync } = require('child_process');
 const { emitTaskEvent } = require('../../../utils/structuredLogging');
-const { runCypherShellSync } = require('../../../lib/cypher-shell');
+const { logFailure, fixedFailure } = require('../../../lib/answer-failure');
 
-// cypher-shell gets the credentials in its environment, never on its command line; a failed call throws the helper's
-// fixed message (story security-auth-exposure #13).
-const connectionOf = (neo4jConfig) => ({ user: neo4jConfig.username, password: neo4jConfig.password, address: neo4jConfig.uri });
+// Neo4j is reached through the Bolt driver helper, required when called (story security-auth-exposure #25, ADR
+// security-auth-exposure/0010 Decision 9). A failed read rejects with a fixed sentence, `<label> failed: <reason>`, which
+// holds nothing of the driver's error (Decision 7).
+const driver = () => require('../../../lib/neo4j-driver');
 
 // Extract CUSTOMER_PUBKEY, CUSTOMER_ID, CUSTOMER_NAME, and optional WARM_START flag
 const CUSTOMER_PUBKEY = process.argv[2];
@@ -36,6 +37,15 @@ const CONFIG_FILES = {
 // owner's network, which requires the owner to be downstream of the
 // customer along FOLLOWS edges within this threshold.
 const OWNER_SEED_MAX_HOPS = 3;
+
+// The queries. Values go as parameters; the bound of a variable-length pattern can't be one, so OWNER_SEED_MAX_HOPS is
+// written into the text.
+const OWNER_REACHABLE = `MATCH p = shortestPath((c:NostrUser {pubkey: $customerPubkey})-[:FOLLOWS*..${OWNER_SEED_MAX_HOPS}]->(o:NostrUser {pubkey: $ownerPubkey})) RETURN length(p) AS hops`;
+const OWNER_SCORES = 'MATCH (u:NostrUser) WHERE u.influence IS NOT NULL RETURN u.pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input';
+const CUSTOMER_SCORES = 'MATCH (u:NostrUserWotMetricsCard {customer_id: $customerId}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input';
+// The timeouts cypher-shell had, now Neo4j's for the transaction (Decision 6).
+const REACHABLE_TIMEOUT = { timeout: 30000 };
+const SCORES_TIMEOUT = { timeout: 300000 };
 
 // Get the owner pubkey from brainstorm.conf (same execSync-based pattern
 // used for Neo4j credentials).
@@ -63,76 +73,58 @@ function getOwnerPubkey() {
 // non-zero influence in the customer's POV — and therefore for the
 // owner's scorecards to be a useful seed — there must be a directed
 // FOLLOWS path FROM the customer TO the owner.
-function checkOwnerReachable(customerPubkey, ownerPubkey, maxHops) {
+async function checkOwnerReachable(customerPubkey, ownerPubkey) {
   const neo4jConfig = getNeo4jConfig();
   if (!neo4jConfig) {
     return null;
   }
 
   // shortestPath with a length cap is cheap even on large graphs.
-  const cypher = `MATCH p = shortestPath((c:NostrUser {pubkey: '${customerPubkey}'})-[:FOLLOWS*..${maxHops}]->(o:NostrUser {pubkey: '${ownerPubkey}'})) RETURN length(p) AS hops`;
-
   try {
-    const output = runCypherShellSync({
-      label: 'owner reachable',
-      query: cypher,
-      format: 'plain',
-      timeout: 30000,
-      maxBuffer: 1 * 1024 * 1024,
-      connection: connectionOf(neo4jConfig)
-    });
-    const lines = output.trim().split('\n');
-    // Expect header line + 0 or 1 data line
-    if (lines.length < 2) {
-      return null;
-    }
-    const hops = parseInt(lines[1].trim(), 10);
-    return Number.isFinite(hops) ? hops : null;
+    const rows = await driver().runCypher(OWNER_REACHABLE, { customerPubkey, ownerPubkey }, REACHABLE_TIMEOUT);
+    const hops = rows.length ? rows[0].hops : null;
+    return Number.isInteger(hops) ? hops : null;
   } catch (error) {
-    console.warn(`shortestPath query failed: ${error.message}`);
+    console.warn(`shortestPath query failed: ${fixedFailure('owner reachable', error).message}`);
     return null;
   }
+}
+
+// A score the way the text was read: a number as it is, null as 0, a string parsed.
+const score = (v) => parseFloat(v) || 0;
+
+// Stream one read's rows into a map {pubkey: [influence, average, confidence, input]}: each row is handed on as Neo4j
+// sends it, so nothing but the map is held. Rejects with a fixed sentence.
+async function readScorecards(label, cypher, params) {
+  const scorecards = {};
+  try {
+    await driver().streamCypher(cypher, params(), (row) => {
+      if (typeof row.pubkey !== 'string' || !row.pubkey) return;
+      scorecards[row.pubkey] = [score(row.influence), score(row.average), score(row.confidence), score(row.input)];
+    }, SCORES_TIMEOUT);
+  } catch (error) {
+    throw fixedFailure(label, error);
+  }
+  return scorecards;
 }
 
 // Load the owner's scorecards directly from NostrUser nodes (the owner
 // GrapeRank calculation writes influence/average/confidence/input as
 // node properties, not into NostrUserWotMetricsCard). Returns a map
 // {pubkey: [influence, average, confidence, input]}.
-function loadOwnerScorecards() {
+async function loadOwnerScorecards() {
   const neo4jConfig = getNeo4jConfig();
   if (!neo4jConfig) {
     return {};
   }
+  return readScorecards('owner scores', OWNER_SCORES, () => ({}));
+}
 
-  const cypher = `MATCH (u:NostrUser) WHERE u.influence IS NOT NULL RETURN u.pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input`;
-
-  // maxBuffer: 500 MB handles ~2.5M rows; default 1 MB truncates at ~5k rows.
-  const output = runCypherShellSync({
-    label: 'owner scores',
-    query: cypher,
-    format: 'plain',
-    timeout: 300000,
-    maxBuffer: 500 * 1024 * 1024,
-    connection: connectionOf(neo4jConfig)
-  });
-
-  const scorecards = {};
-  const lines = output.trim().split('\n');
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-
-    const parts = line.split(/[,\t]/).map(s => s.trim().replace(/^"|"$/g, ''));
-    if (parts.length >= 5 && parts[0]) {
-      scorecards[parts[0]] = [
-        parseFloat(parts[1]) || 0,
-        parseFloat(parts[2]) || 0,
-        parseFloat(parts[3]) || 0,
-        parseFloat(parts[4]) || 0
-      ];
-    }
-  }
-  return scorecards;
+// The customer id as a Neo4j integer, as the cards store it (Decision 5); a TypeError for anything but 1 to 15 digits,
+// so no read is sent for it.
+function customerIdOf(text) {
+  if (!/^[0-9]{1,15}$/.test(String(text))) throw new TypeError('the customer id is not a whole number');
+  return driver().wholeNumber(Number(text));
 }
 
 // Get Neo4j configuration from brainstorm.conf (same pattern as updateNeo4jWithApoc.js)
@@ -171,44 +163,12 @@ function getNeo4jConfig() {
 }
 
 // Load existing scorecards from Neo4j for warm start
-function loadScorecardsFromNeo4j(customerId) {
+async function loadScorecardsFromNeo4j(customerId) {
   const neo4jConfig = getNeo4jConfig();
   if (!neo4jConfig) {
     return {};
   }
-
-  const cypher = `MATCH (u:NostrUserWotMetricsCard {customer_id: ${customerId}}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input`;
-
-  // maxBuffer: 500 MB handles ~2.5M rows; default 1 MB truncates at ~5k rows.
-  // timeout: 5 minutes to accommodate large customers.
-  const output = runCypherShellSync({
-    label: 'customer scores',
-    query: cypher,
-    format: 'plain',
-    timeout: 300000,
-    maxBuffer: 500 * 1024 * 1024,
-    connection: connectionOf(neo4jConfig)
-  });
-
-  const scorecards = {};
-  const lines = output.trim().split('\n');
-  // Skip header line, parse each data row
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-
-    // Parse tab-separated or comma-separated values, strip quotes
-    const parts = line.split(/[,\t]/).map(s => s.trim().replace(/^"|"$/g, ''));
-    if (parts.length >= 5 && parts[0]) {
-      scorecards[parts[0]] = [
-        parseFloat(parts[1]) || 0,
-        parseFloat(parts[2]) || 0,
-        parseFloat(parts[3]) || 0,
-        parseFloat(parts[4]) || 0
-      ];
-    }
-  }
-  return scorecards;
+  return readScorecards('customer scores', CUSTOMER_SCORES, () => ({ customerId: customerIdOf(customerId) }));
 }
 
 // Main function
@@ -243,7 +203,7 @@ async function main() {
     if (WARM_START) {
       try {
         // Tier 0: prior scores for this customer
-        neo4jScorecards = loadScorecardsFromNeo4j(CUSTOMER_ID);
+        neo4jScorecards = await loadScorecardsFromNeo4j(CUSTOMER_ID);
         const selfCount = Object.keys(neo4jScorecards).length;
         if (selfCount > 0) {
           console.log(`Warm start: loaded ${selfCount} existing scores from Neo4j (source=self)`);
@@ -259,16 +219,16 @@ async function main() {
           } else if (ownerPubkey === CUSTOMER_PUBKEY) {
             // Customer IS the owner; owner-seed would be self-seed but their
             // scores live on NostrUser nodes — fetch them.
-            neo4jScorecards = loadOwnerScorecards();
+            neo4jScorecards = await loadOwnerScorecards();
             const ownerCount = Object.keys(neo4jScorecards).length;
             console.log(`Warm start: customer is the owner; loaded ${ownerCount} scores from NostrUser (source=owner)`);
             warmStartStatus = ownerCount > 0 ? 'loaded' : 'no_prior_scores';
             warmStartSource = ownerCount > 0 ? 'owner' : 'cold';
             ownerSeedHops = 0;
           } else {
-            const hops = checkOwnerReachable(CUSTOMER_PUBKEY, ownerPubkey, OWNER_SEED_MAX_HOPS);
+            const hops = await checkOwnerReachable(CUSTOMER_PUBKEY, ownerPubkey);
             if (hops !== null && hops <= OWNER_SEED_MAX_HOPS) {
-              neo4jScorecards = loadOwnerScorecards();
+              neo4jScorecards = await loadOwnerScorecards();
               const ownerCount = Object.keys(neo4jScorecards).length;
               console.log(`Warm start: owner is ${hops} hop(s) downstream; loaded ${ownerCount} scores from NostrUser (source=owner)`);
               warmStartStatus = ownerCount > 0 ? 'loaded' : 'no_prior_scores';
@@ -293,7 +253,8 @@ async function main() {
     // Check if ratees.csv exists
     if (!fs.existsSync(rateesFile)) {
       console.error(`Ratees file not found: ${rateesFile}`);
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
 
     // Create readline interface
@@ -369,9 +330,13 @@ async function main() {
     }
   } catch (error) {
     console.error(`Error initializing scorecards: ${error.message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-// Run the main function
-main();
+// Run the main function, then close the driver so the process can end; never process.exit, which could cut off the
+// close (Decision 8). A failed close is logged and leaves the exit code as the work set it.
+main()
+  .catch((err) => { logFailure('initialize scorecards', err); process.exitCode = 1; })
+  .then(() => driver().closeDriver())
+  .catch((err) => { logFailure('close the driver', err); });

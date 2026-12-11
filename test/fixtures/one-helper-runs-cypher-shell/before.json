@@ -36,18 +36,6 @@
       "{\"query\":\"\\n      MATCH (a)-[r:FOLLOWS]->(b)\\n      WITH a, b, count(r) as relCount\\n      WHERE relCount > 1\\n      RETURN count(*) as duplicateRelPairs\\n    \",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
       "{\"query\":\"\\n      MATCH (n:NostrUser)\\n      WHERE NOT (n)--() \\n      RETURN count(n) as orphanedNodes\\n    \",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
     ],
-    "initializeScorecards own scores": [
-      "{\"query\":\"MATCH (u:NostrUserWotMetricsCard {customer_id: 7}) WHERE u.influence IS NOT NULL RETURN u.observee_pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
-    ],
-    "initializeScorecards owner reachable": [
-      "{\"query\":\"MATCH p = shortestPath((c:NostrUser {pubkey: 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4'})-[:FOLLOWS*..3]->(o:NostrUser {pubkey: 'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3'})) RETURN length(p) AS hops\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
-    ],
-    "initializeScorecards owner's scores": [
-      "{\"query\":\"MATCH (u:NostrUser) WHERE u.influence IS NOT NULL RETURN u.pubkey AS pubkey, u.influence AS influence, u.average AS average, u.confidence AS confidence, u.input AS input\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"
-    ],
-    "updateNeo4jWithApoc file": [
-      "{\"query\":null,\"input\":\"\",\"file\":\"/var/lib/brainstorm/algos/personalizedGrapeRank/tmp/csi-customer/updateNeo4j.cypher\",\"format\":null,\"params\":[]}"
-    ],
     "deleteAllRelationships count": [
       "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}",
       "{\"query\":\"MATCH ()-[r]->() RETURN count(r) as count\",\"input\":\"\",\"file\":null,\"format\":\"plain\",\"params\":[]}"

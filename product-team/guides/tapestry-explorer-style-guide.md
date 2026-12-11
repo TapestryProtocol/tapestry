@@ -7,9 +7,9 @@
 
 This guide says how the Explorer speaks. It gives each rule once, with one or two strings from the words file as examples. A builder takes every word from the words file and invents none. A builder who needs a word that the words file lacks gets it from the product team.
 
-**How this guide cites.** A D number, such as D19, is one of the owner's decisions in Appendix A of the Explorer's requirements document. "Open question 16" is question 16 in section 11 of that document. "Design call 1" is row 1 of the design guide's table "Calls the owner has not confirmed". A string id, such as X30 or TL2, names a string of the words file. P1 to P15 and B1 to B35 are the design guide's page types and behaviors.
+**How this guide cites.** A D number, such as D19, is one of the owner's decisions in Appendix A of the Explorer's requirements document. "Open question 16" is question 16 in section 11 of that document. "Design call 1" is row 1 of the design guide's table "The product team's calls". A string id, such as X30 or TL2, names a string of the words file. P1 to P15 and B1 to B35 are the design guide's page types and behaviors.
 
-**Standing.** The owner's brief and the owner's decisions set the voice and the terms. The product team wrote every string that the brief does not give in the design step that ended on 2026-12-09. It set the words file's own rules in the same step. The owner has not confirmed those strings or those rules (design call 65), and reviews them with the canvas (open question 56). A rule below names the owner's decision where one stands behind it. The examples come from the owner's instance as read on 2026-12-08, unless a line marks a value as a sample.
+**Standing.** The owner's brief and the owner's decisions set the voice and the terms. The product team wrote every string that the brief does not give in the design step that ended on 2026-12-09. It set the words file's own rules in the same step. The owner kept those strings and those rules at the review of the canvas on 2026-12-11 (design call 65, D57), and changed one string, RL2. A rule below names the owner's decision where one stands behind it. The examples come from the owner's instance as read on 2026-12-08, unless a line marks a value as a sample.
 
 ## Voice
 
@@ -62,7 +62,7 @@ These rules bind the Explorer's own words: every string of the words file and ev
 
 **Capitals.** The Explorer's own words take sentence case, and a term is lower case inside a sentence. JSON Schema, Tier 1, Tier 2, Tier 3, Neo4j, Tapestry JSON and Tapestry LMDB keep their capitals. tapestryKey and tapestryValue keep their spelling. The account menu's own entries keep the product's spelling (B1).
 
-**Counts, totals, dates and numbers.** A count carries its noun: "98 concepts", "1 element". The counts of one are W6: "1 set" · "1 property" · "1 element". A table of one page shows its count with its noun on the total line, as in "3 concepts" (L20) on the Concepts table of the tapestry physics. A page of a total reads X72. A filtered total reads X73, as in "12 of 98 concepts", and a filtered total over 25 reads X74. Thousands take a comma: "29,320". No string uses a slash form, and no dash stands between numbers. A date reads "8 Dec 2026, 20:14 UTC", here from a sample change entry. Inside a sentence the day alone reads "16 Nov 2026". All times are UTC, and the owner has not confirmed that (design call 34). A raw timestamp in "Advanced" shows the stored number and the readable date beside it. No string gives a character count or speaks of versions of the Explorer.
+**Counts, totals, dates and numbers.** A count carries its noun: "98 concepts", "1 element". The counts of one are W6: "1 set" · "1 property" · "1 element". A table of one page shows its count with its noun on the total line, as in "3 concepts" (L20) on the Concepts table of the tapestry physics. A page of a total reads X72. A filtered total reads X73, as in "12 of 98 concepts", and a filtered total over 25 reads X74. Thousands take a comma: "29,320". No string uses a slash form, and no dash stands between numbers. A date reads "8 Dec 2026, 20:14 UTC", here from a sample change entry. Inside a sentence the day alone reads "16 Nov 2026". All times are UTC, which the owner kept (design call 34). A raw timestamp in "Advanced" shows the stored number and the readable date beside it. No string gives a character count or speaks of versions of the Explorer.
 
 **Nothing there.** A field with no value shows "Not set" (X83). A list with no rows shows its own words (see "Empty states" below). A node with no name of its own shows a worked-out name with the caption "no name of its own" (X84), as in "json tag node of Rover". "You are here" (X20) marks the current row of the list panel only.
 
@@ -83,7 +83,7 @@ Hints stand on these labels and no others: every column heading that is a term; 
 
 **How a term's sentence reads.** It says what the thing is in one or two short sentences of plain words: T3 "A category of words." and T5 "A named group of a concept's elements. A set can sit inside another set." A thing that is not a word says so: T37 ends with "A tag node is not a word." The panel's examples are plain text from the owner's instance, as for T18: "Rover is directly in superset for the concept of dogs." A row marked "no example" shows no "Example:" line. A term with no example on the owner's instance shows T-none, "None in this graph yet.", and so does any term that the graph in view gives no example for.
 
-**How the Explorer tells a word.** Under T2 the panel holds a block with the title "How the Explorer tells a word" (W1). D39 gives the owner's rule: a node is a word if and only if its data is expected to be JSON. The four lines T2a to T2d state the product team's reading of that rule as the Explorer's own, as in T2c: "A tag node, a change entry, a person node and a placeholder are not words." The owner has not confirmed the reading (design call 13, open question 21). Two more terms carry open points. T19 explains "Seen from", the label the owner has not confirmed (design call 1, open question 16). T32 reads "Like a tapestry, with stricter rules." for Brain (D5), and no document states those rules yet (open question 46).
+**How the Explorer tells a word.** Under T2 the panel holds a block with the title "How the Explorer tells a word" (W1). D39 gives the owner's rule: a node is a word if and only if its data is expected to be JSON. The four lines T2a to T2d state the product team's reading of that rule as the Explorer's own, as in T2c: "A tag node, a change entry, a person node and a placeholder are not words." The owner confirmed the reading on 2026-12-11 (design call 13, D57), and kept the label "Seen from" that T19 explains (design call 1). One more term carries an open point. T32 reads "Like a tapestry, with stricter rules." for Brain (D5), and no document states those rules yet (open question 46).
 
 Traces to: The Owner Who Is Not a Developer, step 2 (Getting a feel for how it is organized); The Builder Checking the Graph, step 1 (First opening, on a fresh instance); D20. Making the newcomer's test a must-ship line is the product team's call (open question 9).
 
@@ -101,8 +101,8 @@ Traces to: The Owner Organizing Their Graph, step 3 (Seeing how it hangs togethe
 ### Empty states
 
 - A table with no rows has a title that says nothing is there yet. Its body says what will show and where a person adds it: "No elements yet." (X107), then X108 "The words that belong to the concept **{concept}** will show here. You add elements on the Dashboard, outside the Explorer, or an agent adds them." On 2026-12-08 the concept image on the owner's instance held no elements, and R3-EmptyConcept draws that state.
-- L16 and L17 follow the same form for an empty Concepts table and an empty Nodes table. No screen draws either, and the owner has not confirmed the words (design call 85).
-- Some places hold one sentence and no control: "No brains yet." (X61), "No other graphs in this instance." (X64), "This graph holds no tapestry yet." (X65), "No tapestry lists this concept." (X98) and "No element is directly in this set yet." (X109). The design guardrail asks that an empty state also say how to start. These places set that aside, and the owner has not confirmed it (design call 83).
+- L16 and L17 follow the same form for an empty Concepts table and an empty Nodes table. No screen draws either, and the owner kept the words (design call 85).
+- Some places hold one sentence and no control: "No brains yet." (X61), "No other graphs in this instance." (X64), "This graph holds no tapestry yet." (X65), "No tapestry lists this concept." (X98) and "No element is directly in this set yet." (X109). The design guardrail asks that an empty state also say how to start. These places set that aside, which the owner confirmed on 2026-12-11 (design call 83).
 - A control stands where it leads somewhere useful. "Clear the filter" stands under X80, "No {thing} here has “{text}” in its name." The not-found page carries the two links of X51.
 
 Traces to: no path step names an empty state. The product team's design guardrail on empty states puts them in (B34).
@@ -110,7 +110,7 @@ Traces to: no path step names an empty state. The product team's design guardrai
 ### Reading states
 
 - While the Explorer reads a part, a caption says what it reads and ends with "…": "Reading the concepts of this graph…" (X85), "Searching {graph}…" (X57), "Drawing the picture of {name}…" (X189).
-- Where the reading state is one value or one line, words stand in the value's place and no bar shows: "Checking who is signed in…" (X21), "Checking…" in place of a mark (X104), "Working out which view to show…" (TL6). The design guardrail asks for a skeleton at least, and the owner has not confirmed this exception (design call 84).
+- Where the reading state is one value or one line, words stand in the value's place and no bar shows: "Checking who is signed in…" (X21), "Checking…" in place of a mark (X104), "Working out which view to show…" (TL6). The design guardrail asks for a skeleton at least, and the owner confirmed this exception on 2026-12-11 (design call 84).
 - A mark that has not arrived never reads "Could not be checked".
 
 Traces to: D10, which put the reading states in a third design round, and round 3 drew them. No path step names them.
@@ -171,11 +171,11 @@ The Explorer adds these:
 - A slash form for numbers, a dash between numbers, a character count and a version of the Explorer.
 - "Could not be checked" for a mark that has not arrived. Say "Checking…" (X104).
 - "You are here" anywhere but the current row of the list panel.
-- A sentence that judges a difference between two places in "Advanced". A remedy or a cause under RL2, while open question 23 waits.
+- A sentence that judges a difference between two places in "Advanced".
 
-## Open wording points
+## Wording calls
 
-The owner has not confirmed the wording calls below. The product team made each one, and the screens draw it as an assumption that the owner can overturn. A call that changes takes its strings with it. A call with no open question of its own waits for the owner's review of the canvas (open question 56).
+The product team made each wording call below. The owner reviewed the design calls they rest on with round 3 of the canvas on 2026-12-11, and kept every one but call 20, whose line RL2 changed (D57). The last column names the open question a call answered. The owner was not asked about two rows: the line on whether anything is lost, which open question 60 holds, and the form of a link in text. A call that changes takes its strings with it.
 
 | The call | Strings | What the owner could choose in its place | Design call | Open question |
 |---|---|---|---|---|
@@ -184,7 +184,7 @@ The owner has not confirmed the wording calls below. The product team made each 
 | How the Explorer tells a word, stated as the Explorer's own reading. | W1, T2a to T2d | another rule from the owner | 13 | 21 |
 | The marks read "Passes", "Fails" and "Could not be checked". The brief says "marked pass or fail". | W3, X103 and every mark | other words, such as "Pass" and "Fail" | 18 | none |
 | Every reason is a sentence built by rule, RS8 serves a finding with no rule, and two reasons have a second form. | RS1 to RS11; RS6 and RS7 | the product's own words for every finding; one form for each reason | 19, 81 | none |
-| The lines under the graphContext reason and the word types reason name no cause and no remedy. | RL1, RL2 | the cause and the remedy, in the owner's words | 20 | 23 |
+| RL1 names the Dashboard, where an instance's owner builds words. RL2 names the older JSON Schema of the concept **word** and the remedy, where the Explorer can tell that the cause holds, and RL6 serves where it cannot. The owner changed RL2 on 2026-12-11 (D57). | RL1, RL2, RL6 | no cause and no remedy, as the screens drew it | 20 | 23 |
 | Two lines under "Could not be checked" are the design's own, and every reason of a fail carries a line. | RL4, RL5; RL6 | other words, or one line for all three cases; no line, or a line that says where a person changes a word | 66, 80 | none |
 | No line says whether anything is lost. The path of The Owner Who Is Not a Developer, step 3 (Meeting a failing mark), expects a plain statement of it. | RL1 to RL6 | "Nothing is lost." under each reason where it holds | none | 60 |
 | What a stored place holds reads as plain text. | RA2 | a pill | 22 | none |

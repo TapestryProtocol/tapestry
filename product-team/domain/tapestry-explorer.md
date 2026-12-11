@@ -70,7 +70,7 @@ The owner gave eight more answers on 2026-12-08, after approving this document a
   | Attribute | Type | Required | Notes |
   |---|---|---|---|
   | public key | text | yes | |
-  | name | text | no | It comes from the person's profile outside the graph. The owner's brief puts nostr events and relays out of scope. The product team reads that as leaving the first version no name to show, and the owner has not confirmed it. |
+  | name | text | no | It comes from the person's profile outside the graph. The owner's brief puts nostr events and relays out of scope. The product team reads that as leaving the first version no name to show, and the owner confirmed it on 2026-12-11 (PRD D57). |
 - A person node is a node that is not a word. The owner's instance held 855, each holding its public key and its tapestryKey and nothing else.
 
 ### Node
@@ -95,7 +95,7 @@ The owner gave eight more answers on 2026-12-08, after approving this document a
 
 ### Word
 - **Description:** The owner's answer 11: "A node is a word if and only if the data represented by that node is expected to be JSON (as opposed to an image file, video file, csv document, markdown file, etc)." The owner worded it twice before. The decision record of 2026-12-04: "A node is a Word, if and only if its validation node is a JSON Schema." The owner's brief: "a node that carries a JSON document describing it". Answer 11 is the latest, and the Explorer follows it. It closes open question 7.
-- **How the Explorer tells.** Answer 11 speaks of what a node's data is expected to be, and the Explorer has to read that from the graph. The product team reads it as follows, and the owner has not confirmed the reading.
+- **How the Explorer tells.** Answer 11 speaks of what a node's data is expected to be, and the Explorer has to read that from the graph. The product team reads it as follows, and the owner confirmed the reading on 2026-12-11 (PRD D57).
   - A node that a concept reaches is a word when that concept's validation node is a JSON Schema. Today every concept's is, so every element is a word.
   - A header, a set or an item that no concept reaches is a word too. Each is a kind of node the product makes to hold JSON. It has no validation node, so it gets no mark. Changed on 2026-12-10: the owner decided that such a node is not a word, as the record of 2026-12-04 says (PRD D53).
   - A tag node, a change entry, a person node and a placeholder are nodes that are not words.
@@ -311,7 +311,7 @@ The Explorer stores none of these. It works each out from the entities above whe
 - **Two points are open, and the owner has not been asked.** Which place rule 3 reads once tapestryValue holds JSON. Whether the Explorer lays the instance's own part over the JSON before it judges (see Stored JSON).
 - **In Advanced** each stored place gets its own marks (answer 6). The Explorer judges what that place holds by rule 1 and looks in no other place, so rules 2 and 3 do not apply there. Rule 4 still applies: a place that holds nothing, or something that is no JSON, gets could not be checked. That last sentence is the product team's reading of answer 6, and the owner has not confirmed it.
 - **A concept's list of failing words** gives each word the mark its own page gives for that concept, by rules 1 to 5. Whether the list also names the words that could not be checked goes to Experience Design.
-- **When.** The Explorer works a result out when the reader opens a word's page or a concept's list of failing words, and keeps none. This is the product team's call, from the product's rule that a view is worked out when read. The owner has not confirmed it. Answer 3 closes the marks half of the draft product document's question 10.
+- **When.** The Explorer works a result out when the reader opens a word's page or a concept's list of failing words, and keeps none. This is the product team's call, from the product's rule that a view is worked out when read. The owner confirmed it on 2026-12-11 (PRD D57). Answer 3 closes the marks half of the draft product document's question 10.
 - **On the owner's instance today.** No word has a Tapestry JSON. So every word that the graph joins to the concept word and that holds JSON fails that concept's JSON Schema, and one reason says it has not been built. A word joined to it that holds no JSON document could not be checked. The 22 records of a relationship are such words. The JSON Schema this instance holds for the concept word is older than firmware's. It also fails each word that holds JSON for a second reason, on the word's word types, and building does not clear that one. A reinstall of firmware by the instance's owner does.
 - **A second kind of finding.** A value of a field that takes its values from a concept can be no link. A link used as a value can name nothing, or name a node outside the concept the values come from. One graph rule covers all three, and the product already reports them. The owner's instance holds six of firmware's twelve graph rules as elements, and this rule is absent from the six. It judges whether a value names an element from the instance owner's point of view. The Explorer reads from everyone's (see Point of view). So the two can differ for a value that names another author's element. Whether the Explorer shows these findings with the marks goes to Experience Design.
 
@@ -383,7 +383,7 @@ Named and directional. The word in capitals is the relationship type the graph s
 
 - A graph operation writes it from the superset of the concept the values come from, to the property. So a property takes its values from a whole concept. The operation refuses an ordinary set as the source. The product's reads also recognise one that starts at an ordinary set, which an older part of the product could make. The product team saw none on the owner's instance. The owner's brief speaks of "selecting from an existing Set". Whether a property may draw from an ordinary set is a question for Phase 2, where connecting one belongs.
 - Firmware writes a second shape for five of its own cases. It runs from a superset to a concept's JSON Schema, with no property between. The graph operations do not read it. An older part of the product copies the source's elements into the JSON Schema as a fixed list, and the list falls behind. On the owner's instance the JSON Schema for relationship lists 14 relationship types where 19 exist. The engineering record lists the two shapes as open.
-- The first version shows each as the graph holds it. This is the product team's call, and the owner has not confirmed it.
+- The first version shows each as the graph holds it. This is the product team's call, and the owner confirmed it on 2026-12-11 (PRD D57).
 
 ## States and lifecycle
 
@@ -472,7 +472,7 @@ The owner accepted two decision records on 2026-12-01 and 2026-12-04, on where a
 
 ## Waiting for the owner
 
-The product team made these calls, or found these points, and the owner has not confirmed them. The text above marks each where it stands.
+The product team made these calls, or found these points, and the owner had not confirmed them when this document was written. The text above marks each where it stands. On 2026-12-11 the owner confirmed four of them at the review of the canvas: how the Explorer tells a word, that a result is kept nowhere, that a person shows no name, and that each shape of ENUMERATES shows as the graph holds it (PRD D57).
 
 - How the Explorer tells what a node's data is expected to be: the product team's reading of answer 11, under Word.
 - A validation result is worked out when read, and the Explorer keeps none (the draft product document's question 10, its first half).
