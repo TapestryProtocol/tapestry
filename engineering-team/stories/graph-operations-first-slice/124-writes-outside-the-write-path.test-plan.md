@@ -33,6 +33,10 @@ The letters an import reads are alice's (`KEYS.alice`), on `wss://relay.example.
 | ADR Decision 2, "not tried again" | OW6 |
 | ADR Decision 3, a held node is not in `sent` | OW12 |
 | `protected.js`'s non-throwing judge | OW20 |
+| Review round 1: a graph import's second reading, held (finding 1) | OW21 |
+| Review round 1: export holds a `changed` letter (finding 2) | OW13 |
+| Review round 1: the touches of a merge, a wire, a merged placeholder and an author (finding 3) | OW22, OW23, OW24, OW25 |
+| Review round 1: the state after the write decides (finding 4) | OW26 |
 
 ## Tests
 
@@ -56,7 +60,7 @@ The letters an import reads are alice's (`KEYS.alice`), on `wss://relay.example.
 
 - **OW11** Over WORLD, an admin's `export nostr` of Teddy answers its letter `protected`, with `concepts` `[toy]` and the reason; it signed nothing, the own relay holds nothing at Teddy's address, Teddy has no `id`, and `change` is null. The same with `dryRun: true` answers `protected` too.
 - **OW12** An admin's `everything` export: each node of toy and ball the call would sign (their headers, core nodes, Teddy and Red) and each node of `protected` and `ruling` (the rulings included) answers `protected`; shelf's nodes and Oak are `new`, signed and recorded. Oak's letter drops its link to Teddy and reports it `link-dropped`, since Teddy gets no letter in the call. The entry names no held node and holds no `ruling`.
-- **OW13** (one run with OW14) Once Teddy has a letter, from OW14's export citing toyRuling, an admin's export of Teddy to `wss://accepts.example.com`, which doesn't hold it, answers `protected`, nothing went to that relay, and no entry is recorded. An admin's export of Teddy with no relay named, which sends nothing, answers `unchanged` with Teddy's id.
+- **OW13** (one run with OW14) Once Teddy has a letter, from OW14's export citing toyRuling, an admin's export of Teddy to `wss://accepts.example.com`, which doesn't hold it, answers `protected`, nothing went to that relay, and no entry is recorded. An admin's export of Teddy with no relay named, which sends nothing, answers `unchanged` with Teddy's id. Then the owner changes Teddy's description, so its letter would be `changed`: an admin's export of Teddy citing no ruling answers `protected`, nothing more is signed (two signings in the run), no entry is recorded, and the own relay's newest letter at Teddy's address, and Teddy's `id`, are still the first.
 - **OW14** An admin's export of Teddy citing toyRuling answers `new`, signed, accepted by the own relay and recorded, and the entry holds `ruling` toyRuling; of Red citing toyRuling, the same. Two letters are signed in the run. (Teddy citing ballRuling, `protected`, is in OW11.)
 - **OW15** The owner's `everything` export over WORLD answers no `protected` letter (Teddy and toy's ruling are `new`), and its entry holds no `ruling`; a local caller's export of Teddy to `wss://accepts.example.com` sends it there; neither made the guard's read.
 
@@ -70,6 +74,15 @@ The letters an import reads are alice's (`KEYS.alice`), on `wss://relay.example.
 - **OW18** `import nostr` and `export nostr` declare `ruling` (text, optional, `protected.js`'s `RULING_INPUT`), list no `protected-concept` refusal, have `protected` among their outcomes and counts, and their descriptions say an admin's item that would change a protected concept is held as `protected`, with `concepts` and `reason`, and the call goes on. `protected-concepts.test.js`'s PC18 now lets these two take `ruling` with no `protected-concept` refusal.
 - **OW19** The external CLI's skill, under "A concept the owner protects", says what an agent does with a `protected` outcome of `import nostr` or `export nostr`: the item is held, the rest of the call went on, ask the owner for a ruling and run the same command again with `--ruling <key>`. The README says the same in brief.
 - **OW20** In process, `protected.js`'s `hold` answers `{ held: true, concepts, reason }` where `judge` would throw, with "the same import" in place of "the same write" when asked, and `{ held: false, opened }` where `judge` answers; `judge` still throws its words unchanged.
+
+Added at review round 1, each over WORLD. The first is its own run; OW22 to OW26 share one staged run: the owner imports alice's letters, marks two of the placeholders they made (with `tolerate: true`, since a placeholder has no name), then an admin imports, and last the owner puts alice's person node into ball and an admin imports one more of her letters.
+
+- **OW21** The owner imports ga1 (z into toy) and ga2. An admin's graph import of Root: Root lists G1 as a node and imports G2 then G1; G1's relationship `ga1 IS_A_PROPERTY_OF ga2` names slugs only G2 gives. G1 is recorded on the first reading and held on the second: it answers `protected` with its node's key (not null), `concepts` toy, and words that say its record stays and only the relationships reading it again would add were held, then the judge's. G1's node and its one entry stay; ga1 has no IS_A_PROPERTY_OF.
+- **OW22** (the merge's MOVED_FROM) The owner's c-q holds an `a` tag to Q's address and a3 (z into toy) a `b` tag to Q's id, so Q has a placeholder at its address and one keyed by its id. An admin's import of Q would move a3's reference onto Q's node: `protected`, naming toy; the id placeholder stays.
+- **OW23** (WIRE) The owner's a4 is in toy and carries a `z` tag naming alice's header H. An admin's import of alice's relationship letter `H IS_THE_CONCEPT_FOR S` would make S HAS_ELEMENT a4: `protected`, naming toy; H is the concept for nothing.
+- **OW24** (the merged placeholder's key) The owner puts Q2's id placeholder (from b2's `e` tag) into toy. An admin's import of Q2, which would merge it: `protected`, naming toy; the placeholder stays.
+- **OW25** (AUTHORS) The owner puts alice's person node into ball. An admin's import of a new letter by alice, n6, which would make a new AUTHORS out of that node: `protected`, naming ball.
+- **OW26** (the state after) The owner marks the placeholder at alice's header address hp (from e5's `a` tag). A placeholder has no header label, so before the write no concept is protected there. An admin's import of hp's header letter fills it, and it becomes a marked header: held by the state after alone, naming hp's key; the placeholder stays a placeholder.
 
 ## Existing suites
 

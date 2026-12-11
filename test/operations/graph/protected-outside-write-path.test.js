@@ -334,6 +334,139 @@ test('OW10 [AC9]: the owner\'s and a local caller\'s imports pass, with no rulin
   assert(ownReads(state) === 0, `neither the owner's nor the local caller's import made the guard's read; got ${ownReads(state)}`);
 });
 
+// ── review round 1: the graph import's second reading, the touches no test above reaches, and the state after ──
+const atUuid = (s, u) => s.nodes.find((n) => n.props.uuid === u) || null;
+function keyAt(s, u, what) {
+  const n = atUuid(s, u);
+  assert(n && typeof n.props.tapestryKey === 'string', `${what} is in the graph, with a key; got ${show(n && n.props)}`);
+  return n.props.tapestryKey;
+}
+function done(a, id, what) {
+  const x = a.req(id);
+  assert(x.status === 200 && x.body && x.body.success === true, `the owner's ${what} (${id}) answers 200; got ${x.status} ${show(x.body).slice(0, 700)}`);
+  return x.body.data;
+}
+// A placeholder or a person node has no name or slug for the concept's schema, so the owner tolerates that.
+const mark = (id, node, concept) => X.op(id, 'add-to-concept', { node, concept, fields: { description: 'the owner put it here' }, tolerate: true });
+
+test('OW21 [Decision 2; review round 1, finding 1]: a graph import\'s second reading of a letter, held, keeps the first record and its node, and says only its new relationships were held', async () => {
+  const w = await W.world();
+  const { k, addr } = w;
+  const a1 = item('ga1', 1700000301, [['z', addr.toy]]);
+  const a2 = item('ga2', 1700000302);
+  // G1's relationship names slugs only G2 gives: the first reading, as Root's node, makes nothing of it; the second, once
+  // G2 is followed, makes ga1 IS_A_PROPERTY_OF ga2, out of a node of toy.
+  const g1 = F.graphLetter(al, { d: 'g1', at: 1700000303, relationships: [['ga1', 'IS_A_PROPERTY_OF', 'ga2']] });
+  const g2 = F.graphLetter(al, { d: 'g2', at: 1700000304, nodes: [{ slug: 'ga1', uuid: A(a1) }, { slug: 'ga2', uuid: A(a2) }] });
+  const root = F.graphLetter(al, { d: 'groot', at: 1700000305, nodes: [{ slug: 'g1', uuid: A(g1) }], imports: [{ slug: 'g2', uuid: A(g2) }, { slug: 'g1', uuid: A(g1) }] });
+  const r = importRun(w.state, [imp('owner', 'owner', { ids: [a1.id, a2.id] }), imp('graph', 'admin', { graph: A(root) })], [a1, a2, g1, g2, root], 'ow21');
+  const state = r.state();
+  const d = F.data(r, 'graph');
+  const x = eventOf(d, g1);
+  const g1Node = nodeAt(state, g1);
+  assert(g1Node && g1Node.props.id === g1.id, 'G1\'s first record stays in the graph');
+  assert(x.outcome === 'protected' && x.node === g1Node.props.tapestryKey, `G1 answers protected and names its node; got ${show(x)}`);
+  assert(show(x.concepts) === show([k.toy.conceptHeader]), `G1 names toy; got ${show(x.concepts)}`);
+  assert(/^This letter was recorded earlier in this call, as a node of another graph, and its node and that record stay\. Only the relationships reading it again would add/.test(x.reason), `the words say the record stays and only the new relationships were held; got ${x.reason}`);
+  assert(/import nostr would change "toy"/.test(x.reason), `then the judge's words; got ${x.reason}`);
+  assert(entriesFor(state, g1Node.props.tapestryKey).length === 1, 'G1\'s first entry stays');
+  const n1 = nodeAt(state, a1);
+  assert(!state.rels.some((rel) => rel.from === n1.eid && rel.type === 'IS_A_PROPERTY_OF'), 'ga1 IS_A_PROPERTY_OF nothing');
+  assert(d.counts.protected === 1, `counts.protected 1; got ${show(d.counts)}`);
+});
+
+// One staged run over WORLD for the touches: the owner's imports and marks, then the admin's imports.
+let TOUCH = null;
+function touchRun() {
+  if (TOUCH) return TOUCH;
+  TOUCH = (async () => {
+    const w = await W.world();
+    const { k, addr } = w;
+    const H = `39998:${al.pubkey}:hh`;
+    const SUP = `39999:${al.pubkey}:hh-superset`;
+    const HP = `39998:${al.pubkey}:hp`;
+    const ev = {};
+    ev.q = item('q-target', 1700000401);
+    ev.q2 = item('q2-target', 1700000402);
+    // A node at Q's address and a placeholder keyed by Q's id, so Q's record merges the second into the first.
+    ev.cq = item('c-q', 1700000403, [['a', A(ev.q)], ['a', A(ev.q2)]]);
+    ev.a3 = item('a3', 1700000404, [['z', addr.toy], ['b', ev.q.id]]);
+    ev.b2 = item('b2', 1700000405, [['e', ev.q2.id]]);
+    ev.a4 = item('a4', 1700000406, [['z', addr.toy], ['z', H]]);
+    ev.e5 = item('e5', 1700000407, [['a', HP]]);
+    ev.isc = F.relationshipLetter(al, { d: 'hh-is-the-concept-for', from: H, to: SUP, type: 'IS_THE_CONCEPT_FOR', at: 1700000408 });
+    ev.hp = F.letter(al, { kind: 39998, at: 1700000409, tags: [['d', 'hp'], ['name', 'hp']] });
+    ev.n6 = item('n6', 1700000410);
+    const relays = { [PEER]: F.relay(Object.values(ev)) };
+    const run1 = (label, file, requests) => F.runImport({ file, relays, ownerKey: W.OWNER, label, requests });
+    const r1 = F.runImport({ state: w.state, relays, ownerKey: W.OWNER, label: 'ow-touch-owner', requests: [imp('owner', 'owner', { ids: [ev.cq.id, ev.a3.id, ev.b2.id, ev.a4.id, ev.e5.id] })] });
+    const s1 = r1.state();
+    const keys = { q2Held: s1.nodes.find((n) => n.props.id === ev.q2.id && n.props.created_at === undefined), hp: keyAt(s1, HP, 'hp\'s placeholder') };
+    assert(keys.q2Held, 'the placeholder keyed by Q2\'s id is in the graph');
+    keys.q2Held = keys.q2Held.props.tapestryKey;
+    const m = X.runOps(r1.file, [mark('q2-in-toy', keys.q2Held, k.toy.conceptHeader), mark('hp-marked', keys.hp, k.protected.conceptHeader)]);
+    const marks = { q2: m.req('q2-in-toy'), hp: m.req('hp-marked') };
+    done(m, 'hp-marked', 'mark of hp\'s placeholder');
+    const r2 = run1('ow-touch-admin', r1.file, [
+      imp('moved', 'admin', { ids: [ev.q.id] }),
+      imp('wire', 'admin', { addresses: [A(ev.isc)] }),
+      imp('merged', 'admin', { ids: [ev.q2.id] }),
+      imp('after', 'admin', { addresses: [A(ev.hp)] }),
+    ]);
+    const s2 = r2.state();
+    const user = s2.nodes.find((n) => (n.labels || []).includes('NostrUser') && n.props.pubkey === al.pubkey);
+    assert(user && user.props.tapestryKey, 'alice\'s person node is in the graph, with a key');
+    const p = X.runOps(r1.file, [mark('person', user.props.tapestryKey, k.ball.conceptHeader)]);
+    done(p, 'person', 'mark of alice\'s person node');
+    const r3 = run1('ow-touch-person', r1.file, [imp('person', 'admin', { ids: [ev.n6.id] })]);
+    return { k, addr, ev, r1, r2, r3, s1, s2, s3: r3.state(), keys, marks, H, HP };
+  })();
+  return TOUCH;
+}
+
+test('OW22 [Decision 2; review round 1, finding 3]: a placeholder merged into an admin\'s event moves references out of a protected node, so the event is held', async () => {
+  const { r1, r2, ev, k, s2 } = await touchRun();
+  const o = F.data(r1, 'owner');
+  for (const e of [ev.cq, ev.a3, ev.b2, ev.a4, ev.e5]) assert(eventOf(o, e).outcome === 'recorded', `the owner's setup recorded ${A(e)}; got ${show(eventOf(o, e))}`);
+  heldEvent(F.data(r2, 'moved'), ev.q, [k.toy.conceptHeader], 'Q, whose id placeholder a3 references');
+  const idHolder = s2.nodes.find((n) => n.props.id === ev.q.id && n.props.created_at === undefined);
+  assert(idHolder, 'the placeholder keyed by Q\'s id stays, as the event was rolled back');
+  assert(!(nodeAt(s2, ev.q) || {}).props?.id, 'nothing at Q\'s address holds its letter');
+});
+
+test('OW23 [Decision 2; review round 1, finding 3]: a concept-for claim that wires an existing node of a protected concept into its superset is held', async () => {
+  const { r2, ev, k, s2, H } = await touchRun();
+  heldEvent(F.data(r2, 'wire'), ev.isc, [k.toy.conceptHeader], 'H IS_THE_CONCEPT_FOR S, wiring a4');
+  const h = atUuid(s2, H);
+  assert(!h || !s2.rels.some((rel) => rel.from === h.eid && rel.type === 'IS_THE_CONCEPT_FOR'), 'H is the concept for nothing');
+  const a4 = nodeAt(s2, ev.a4);
+  assert(s2.rels.filter((rel) => rel.to === a4.eid && rel.type === 'HAS_ELEMENT').length === 1, 'a4 is an element of toy\'s superset only');
+});
+
+test('OW24 [Decision 2; review round 1, finding 3]: a placeholder the owner put into a protected concept can\'t be merged by an admin\'s event', async () => {
+  const { r2, ev, k, s2, marks, keys } = await touchRun();
+  assert(marks.q2.status === 200 && marks.q2.body.success === true, `the owner put Q2's id placeholder into toy; got ${marks.q2.status} ${show(marks.q2.body).slice(0, 500)}`);
+  const x = eventOf(F.data(r2, 'merged'), ev.q2);
+  // The merge would take the placeholder out; it is in toy, so the event is held, never recorded.
+  assert(x.outcome === 'protected' && show(x.concepts) === show([k.toy.conceptHeader]), `Q2 is held, naming toy; got ${show(x)}`);
+  assert(W.nodeByKey(s2, keys.q2Held), 'the placeholder stays');
+});
+
+test('OW25 [Decision 2; review round 1, finding 3]: a new event\'s author counts: once the owner puts alice\'s person node into ball, an admin\'s import of her new event is held', async () => {
+  const { r3, ev, k, s3 } = await touchRun();
+  heldEvent(F.data(r3, 'person'), ev.n6, [k.ball.conceptHeader], 'alice\'s new event, her person node in ball');
+  assert(!nodeAt(s3, ev.n6), 'n6 is not in the graph');
+});
+
+test('OW26 [Decision 2; review round 1, finding 4]: only the state after decides: an admin\'s header letter that fills a placeholder the owner marked is held', async () => {
+  const { r2, ev, keys, s2, HP } = await touchRun();
+  // Before the write the marked placeholder is no header, so it is no protected concept; after it, it is one.
+  const x = heldEvent(F.data(r2, 'after'), ev.hp, [keys.hp], 'hp\'s header letter');
+  assert(x.reason.includes(keys.hp), `the words name it; got ${x.reason}`);
+  const n = atUuid(s2, HP);
+  assert(n && n.props.id === undefined && !(n.labels || []).includes('ListHeader'), `the placeholder stays a placeholder; got ${show(n && { labels: n.labels, id: n.props.id })}`);
+});
+
 // ── Decision 3: export nostr ──
 const exportRun = (w, requests, label, extra = {}) => X.runExport({ state: w.state, ownEvents: w.ownEvents, relays: { [ACCEPTS]: F.relay([]) }, label, requests, ...extra });
 const letterOf = (d, key) => { const l = X.letterFor(d, key); assert(l, `a letter for ${key}; got ${show(X.lettersOf(d).map((x) => x.node))}`); return l; };
@@ -396,7 +529,7 @@ test('OW12 [AC7]: everything, as an admin: protected and control nodes are held,
   for (const key of held) assert(W.nodeByKey(state, key).props.id === undefined, `${key}: no letter recorded`);
 });
 
-test('OW13 [AC7] and OW14 [AC8]: a ruling opens the node and the entry names it; then an unchanged letter is held for a relay that lacks it', async () => {
+test('OW13 [AC7] and OW14 [AC8]: a ruling opens the node and the entry names it; then an unchanged letter is held for a relay that lacks it, and a changed one is held', async () => {
   const w = await W.world();
   const { k, addr } = w;
   const r = exportRun(w, [
@@ -404,6 +537,10 @@ test('OW13 [AC7] and OW14 [AC8]: a ruling opens the node and the entry names it;
     X.exp('red', 'admin', { node: k.red, ruling: k.toyRuling }),
     X.exp('to-accepts', 'admin', { node: k.teddy, relays: [ACCEPTS] }),
     X.exp('quiet', 'admin', { node: k.teddy }),
+    // The owner changes Teddy, so its letter would be changed; an admin's export of it, citing no ruling, is held
+    // (review round 1, finding 2).
+    X.op('teddy-change', 'update-node', { node: k.teddy, fields: { description: 'a teddy, changed by the owner' } }),
+    X.exp('changed', 'admin', { node: k.teddy }),
   ], 'ow13');
   for (const [id, key] of [['teddy', k.teddy], ['red', k.red]]) {
     const d = X.data(r, id);
@@ -419,7 +556,12 @@ test('OW13 [AC7] and OW14 [AC8]: a ruling opens the node and the entry names it;
   assert(X.data(r, 'to-accepts').change === null, 'no entry');
   const quiet = letterOf(X.data(r, 'quiet'), k.teddy);
   assert(quiet.outcome === 'unchanged' && quiet.id === teddyId, `with no relay to send to, Teddy is unchanged; got ${show(quiet)}`);
-  assert(X.signings(r.spy) === 2, `two letters were signed, Teddy's and Red's; got ${X.signings(r.spy)}`);
+  X.data(r, 'teddy-change');
+  heldLetter(X.data(r, 'changed'), k.teddy, [k.toy.conceptHeader], 'Teddy, changed by the owner');
+  assert(X.data(r, 'changed').change === null, 'no entry for the changed letter');
+  assert(X.letterAt(r.store(), addr.teddy).id === teddyId, 'the own relay\'s newest letter at Teddy\'s address is still the first');
+  assert(W.nodeByKey(r.state(), k.teddy).props.id === teddyId, 'Teddy still holds its first letter\'s id');
+  assert(X.signings(r.spy) === 2, `two letters were signed, Teddy's and Red's, and the changed one wasn't; got ${X.signings(r.spy)}`);
   assert(X.exportEntries(r.state()).length === 2, 'two export entries');
 });
 
