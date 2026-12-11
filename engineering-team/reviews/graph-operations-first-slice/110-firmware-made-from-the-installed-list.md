@@ -175,3 +175,64 @@ R2-3. **Two script lines aren't pinned (low).** B10 (the migration's answer matc
 ### Verdict
 
 **PASS WITH FIXES.** Both blocking findings of round 1 are closed in all four states, and the `none` state isn't one an instance reaches with anything to guard. R2-1 needs a fix or the owner's ruling before the story is Done: the backup this migration names can be far older than the run, and the rules that end its reuse have no test. The story's status is left as it is.
+
+## Round 3
+
+**Date:** 2026-12-11
+**Diff:** `git diff b4b435486..9371d9baa` (tests `9a4f1df2d` and `1dfa970f0`, fixes `2c975556e` and `9371d9baa`).
+
+### Gates
+
+- [x] Seven suites, one at a time: `lifecycle/migrate-job` 16, `lifecycle/migrate` 34, `lifecycle/seed-firmware` 45, `lifecycle/backup` 21, `installed-firmware-made` 9, `graph/firmware-guards-over-today` 3, and `brains-launcher-repo` through its `run()` 47. All passed.
+- [ ] `npm test` and the full `test/operations.test.js`: not run here.
+- [x] 24 fresh mutations on `_jobs.js`, `_migrations.js` and `_store.js`: 18 killed, 6 survived.
+- [x] `bash scripts/harness-lint.sh`: clean, 0 violations.
+- [x] `~/.tapestry` absent. The tree holds this file's change and nothing else.
+
+### The four checks
+
+1. **Every `wroteNothing` path runs before a commit.** Read in `seed-firmware.js` and `_seed.js`:
+   - `no-assistant`, `firmware-unreadable` and `unknown-version` are thrown before the lock is taken.
+   - `busy` comes from `heldBy` or `C.begin`, before the transaction opens.
+   - `address-held` and `not-firmware` are thrown by `S.plan`, inside `graph.writeTransaction`, so the transaction rolls back. `_seed.js` has no other refusal.
+   - The steps after the commit (`refreshCache`, `reloadReader`, `rulesCheck`) throw no refusal of their own. An error there answers 500 `failed`, which isn't in the set.
+   - In the job, `applying` is set on the line before `m.apply`. Everything before it (the backup, both plans) writes nothing to the graph. A job that is killed never reaches the `catch`, so its record has no `wroteNothing`.
+   - `applyList`'s two own `wroteNothing` errors come before `callOperation`.
+2. **No path loses the backup from before a write.**
+   - Each attempt takes its own backup before its own write, so the first attempt that may have written holds a copy from before any write. `failedAttemptBackups` keeps that one and M2, M3, M8 and M15 (none kept, the last kept, the kept one removed, the order turned) are all killed.
+   - An owner's backup is never a candidate: only a `backup` named in a finished `migrate` run of this migration counts, and only with the note `Before lifecycle migrate installed-firmware-list` (M5 and M7 killed).
+   - A run still going has no outcome and isn't looked at. Two migrations can't run at once: the second is refused `busy` by the lock, and the pruning runs under that lock.
+   - A run found dead is recorded `interrupted` with `finishedAt` by `recoverIfStale`, and a job that exits without a result is recorded `failed`. Neither has `wroteNothing`, so each counts as one that may have written.
+   - The worker merges its final record into the run file, so `backup`, `wroteNothing` and `backupDeleted` survive the write of the outcome.
+3. **A successful run names its own backup.** `backup` is the id `takeBackup` returned in that run. Attempts before a `done` run aren't looked at again (M4 killed), so the kept first backup stays until the owner removes it, and Decision 8 now says so.
+
+### Findings
+
+#### Blocking
+
+None.
+
+#### Non-blocking
+
+R3-1. **The set of codes isn't pinned (low).** M9 adds `graph-unavailable` to `SEED_REFUSALS_BEFORE_WRITE` and survives; M10 (`failed`) is killed. A code added there by mistake would let a later attempt delete a backup from before a write. **Fix:** one assertion that the set is exactly the six.
+
+R3-2. **Three lines without a test (low).** J5 (a failure before `apply` not marked) and M13 (no files carried not marked) only keep a backup longer. J9 lets every migration prune, and no test shows `tapestry-keys` and `event-less-nodes` leaving their failed attempts' backups alone. **Fix:** a case over a failed `tapestry-keys` run followed by another.
+
+R3-3. **`removeBackup` (low).** S1 leaves the folder under `.removing-<id>` and survives, so a leak of disk there would go unseen. S2 drops the id check and survives; its one caller passes ids from run records.
+
+#### Left
+
+1. The story's status already read Done at `9371d9baa`, before this round.
+2. The rebase notes of round 1 (Left 6 and 7) still stand.
+
+### Mutations
+
+| File | Run | Killed | Survived |
+|---|---|---|---|
+| `lifecycle/_jobs.js` | 7 | 5 | J5, J9 |
+| `lifecycle/_migrations.js` | 15 | 13 | M9, M13 |
+| `lifecycle/_store.js` | 2 | 0 | S1, S2 |
+
+### Verdict
+
+**PASS.** R2-1 is closed: no backup is reused, each attempt takes its own, and the copy from before the first write is kept. R3-1 to R3-3 can go in a follow-up.
