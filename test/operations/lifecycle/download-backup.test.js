@@ -6,14 +6,17 @@
  *   ADR:   engineering-team/decisions/graph-operations-foundation/0002-backup-and-restore-the-whole-instance.md
  *            (Decisions 1, 9 and 10)
  *
- *   D1  the declaration: a read for the owner and admins, a required backup id, a file result (application/x-tar),
- *       refusals unknown-backup and too-large
+ *   D1  the declaration: a read for the owner only (story graph-operations-first-slice #126, AH8), a required backup
+ *       id, a file result (application/x-tar), refusals unknown-backup and too-large
  *   D2  the answer is one file: its headers, and a ustar archive of the backup's five files, in order, byte for byte
  *   D3  the system's own tar reads it
  *   D4  an unknown backup is refused 404 unknown-backup, in JSON
  *   D5  a backup whose dump is 8 GiB or more is refused 413 too-large
- *   D6  who may call (AC6)
+ *   D6  who may call (AC6): the owner and a direct-local caller (story graph-operations-first-slice #126, AH10)
  *   D7  the command writes the same bytes to stdout, and refuses to write them to a terminal (AC6)
+ *   D8  (story graph-operations-first-slice #126, ADR graph-operations-first-slice/0126 Decision 2, AH9) an admin is
+ *       refused 403 by the central check, in JSON, with no byte of the backup; the operation's own gate refuses an
+ *       admin not-allowed
  */
 
 const fs = require('fs');
@@ -55,12 +58,12 @@ function downloads() {
 }
 const bytesOf = (r) => Buffer.from(r.bodyBase64 || r.stdoutBase64 || '', 'base64');
 
-test('D1: the declaration is a read for the owner and admins, takes a required backup id, answers with a file, and declares unknown-backup and too-large', () => {
+test('D1: the declaration is a read for the owner only, takes a required backup id, answers with a file, and declares unknown-backup and too-large', () => {
   for (const [abs, why] of NEED) if (!fs.existsSync(abs)) throw new Error(`${path.relative(F.ROOT, abs)} does not exist yet (${why})`);
   const { loadOperations } = require(path.join(F.ROOT, 'src/operations/index.js'));
   const op = loadOperations().operations.find((o) => o.group === 'lifecycle' && o.name === 'download-backup');
   assert(op, 'lifecycle download-backup is not among the loaded operations');
-  assert(op.kind === 'read' && op.method === 'GET' && op.access === 'owner-and-admins', `a GET read for the owner and admins; got ${op.kind} ${op.method} ${op.access}`);
+  assert(op.kind === 'read' && op.method === 'GET' && op.access === 'owner-only', `a GET read for the owner only (story graph-operations-first-slice #126, AH8); got ${op.kind} ${op.method} ${op.access}`);
   assert(op.inputs.backup && op.inputs.backup.required === true && op.inputs.backup.schema.pattern === '^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$', `a required backup id; got ${show(op.inputs.backup)}`);
   assert(op.result && op.result.file && op.result.file.contentType === 'application/x-tar', `its result is a file, application/x-tar; got ${show(op.result)}`);
   const r = Object.fromEntries(op.declaredRefusals.map((x) => [x.code, x.status]));
@@ -85,8 +88,8 @@ test('D2: the answer is one file — its headers, and a ustar archive of the bac
     assert(m.data.equals(fs.readFileSync(path.join(extra.b.folder, m.name))), `${m.name} is the backup's file, byte for byte`);
   }
   assert(t.endsWithTwoZeroBlocks && t.consumed === body.length, `the archive ends with two zero blocks and nothing after; got ${show({ two: t.endsWithTwoZeroBlocks, consumed: t.consumed, length: body.length })}`);
-  const a = F.pick(run, 'admin');
-  assert(a.status === 200 && bytesOf(a).equals(body), 'the admin gets the same file');
+  const l = F.pick(run, 'local');
+  assert(l.status === 200 && bytesOf(l).equals(body), 'a direct-local caller gets the same file');
 });
 
 test('D3: the system\'s own tar lists the archive and extracts the same files', async () => {
@@ -115,7 +118,7 @@ test('D5: a backup whose dump is 8 GiB or more, more than one ustar member can c
   assert(r.status === 413 && r.body && r.body.code === 'too-large', `413 too-large; got ${r.status} ${show(r.body).slice(0, 300)}`);
 });
 
-test('D6: the owner, an admin and a direct-local caller may download; a visitor is refused 401 and a stranger 403 (AC6)', async () => {
+test('D6: the owner and a direct-local caller may download; a visitor is refused 401 and a stranger 403 (AC6)', async () => {
   const { run } = await downloads();
   assert(F.pick(run, 'local').status === 200, 'direct-local 200');
   const v = F.pick(run, 'visitor');
@@ -130,6 +133,18 @@ test('D7: `tapestry lifecycle download-backup --backup <id>` writes the same byt
   assert(c.code === 0 && bytesOf(c).equals(route), `the command exits 0 and its stdout is the archive, byte for byte (${route.length} bytes); got exit ${show(c.code)}, ${bytesOf(c).length} bytes, stderr ${show(String(c.stderr).slice(-300))}`);
   const t = F.pick(run, 'cli-tty');
   assert(t.code === 2 && bytesOf(t).length === 0 && /download-backup --backup .*>/.test(t.stderr), `to a terminal: exit 2, nothing on stdout, and a hint to redirect it; got ${show(t.code)} ${show(t.stderr)}`);
+});
+
+test('D8 [story graph-operations-first-slice #126, AH9]: an admin is refused 403 by the central check, in JSON, with no byte of the backup; the operation\'s own gate refuses an admin not-allowed', async () => {
+  const { run } = await downloads();
+  const a = F.pick(run, 'admin');
+  assert(a.status === 403 && a.body && a.body.success === false && a.body.error === 'Only the owner can do this.', `403, only the owner; got ${a.status} ${show(a.body)}`);
+  assert(/json/.test(String(a.headers && a.headers['content-type'])) && !/x-tar/.test(String(a.headers && a.headers['content-type'])), `in JSON, not a tar; got ${show(a.headers && a.headers['content-type'])}`);
+  const body = bytesOf(a);
+  assert(!body.includes(Buffer.from('ustar')) && !body.includes(Buffer.from('identity/')), 'no member of the backup is in the answer');
+  const { gate } = require(path.join(F.ROOT, 'src/operations/http.js'));
+  const g = gate('owner-only', { role: 'admin', pubkey: ADMIN });
+  assert(g && g.status === 403 && g.body.code === 'not-allowed', `the operation's own gate refuses an admin 403 not-allowed; got ${show(g)}`);
 });
 
 module.exports = { run: () => S.run() };
