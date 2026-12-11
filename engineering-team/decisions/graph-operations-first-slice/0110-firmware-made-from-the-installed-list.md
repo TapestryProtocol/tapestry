@@ -307,11 +307,13 @@ A new check, FL7, pins that no file under `src/operations/catalog/graph/` requir
 3. **The file import's mark (Decision 9).**
 4. **`firmware-prunes` at 41 concepts (Decision 3),** if the owner would sooner drop the refusal for the 11. The choice covers both of link-set's refusals: the direct link `firmwarePrunes` finds, and the loop through such a superset that `firmwareLoops` finds (ADR 0102 Decision 6).
 
-## Amendment (rebase over stories 96, 101, 102, 111, 113)
+## Amendment (rebase over stories 96, 101, 102, 106, 111, 113)
 
 Story 111 merged first, and its read of the rulebook is the reader's F3, so this story's read is F4 and runs last: a load over a graph with no list now runs four statements, and F4 asks for the seventeen headers `KERNEL.slugs` holds since story 96. A rule element counts only when the list names it (ADR 0111 Decision 1), so the list the harness adds names the rulebook's elements, the graph's or the twelve it answers in their place. The allowed list goes from story 111's 16 to 13, and this story's check is FL7, since FL6 is story 111's. With `isFirmware` and `isFirmwareNode` on the list: story 111's RB21 turns from a 500 naming the manifest to 200, as it foresaw; story 103's `firmware-slug` refuses a slug the list names, so its suite names `image` in its list; story 118's set-link nodes are firmware's nodes by the list, so BS1 holds that `isFirmwareNode` marks each and `isFirmwareSetLink` none, and BS5 that R1's way on for a damaged one is firmware's. `unlink-set` still refuses `firmware-link` before story 101's reach check, and RS14 names its link in the list. Story 113's `ownsHeader` sits beside the new exports unchanged. The install route answers a thrown seed-firmware with a fixed sentence through `answerFailure` (ADR security-auth-exposure/0008), where it answered the error's words.
 
 Story 102 merged after the first rebase. Its `firmwareLoops` read the files; it now reads the reader and covers every firmware concept's superset, as `firmwarePrunes` does, so its LP11, a loop through property's superset, turns from 200 to 409 `firmware-prunes`.
+
+Story 106 merged next and retires `property-has-one-parent` from `rules check` and `rules repair`, so RB21 runs `word-types-hold-concept-keys`, the one rule left, which marks a finding through `isFirmware`; with the firmware folder empty it still answers 200, as with firmware/active.
 
 ## Out of scope
 
