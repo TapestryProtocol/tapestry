@@ -43,7 +43,7 @@ const GRAPH = path.join(ROOT, 'src/operations/catalog/graph');
 const ROUTE = '/api/firmware/install';
 const TABLE = ['_properties.js', '_elements.js', '_concepts.js', '_memberships.js', '_removal.js', '_fields.js', 'create-set.js', 'update-node.js', 'delete-node.js'];
 /** Story 97's table: the files whose refusal fires for want of an assistant key. */
-const KEYLESS = ['_properties.js', '_elements.js', '_memberships.js', '_removal.js', 'create-set.js', 'update-node.js', 'delete-node.js'];
+const KEYLESS = ['_properties.js', '_elements.js', '_memberships.js', '_removal.js', 'create-set.js', 'update-node.js', 'delete-node.js', '_fields.js'];
 const CONSTANT = 'NO_ASSISTANT_KEY';
 /**
  * How many literals of each file hold the install advice: every refusal of the folder that names lifecycle
