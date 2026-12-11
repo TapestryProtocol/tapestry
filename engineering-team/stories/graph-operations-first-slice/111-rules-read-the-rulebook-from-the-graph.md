@@ -1,6 +1,6 @@
 # Story 111: The rules group reads the rulebook from the graph
 
-**Status:** Built, awaiting review
+**Status:** Built, review round 1 fixed, awaiting re-review
 **Created:** 2026-12-10
 **Type:** Feature
 
@@ -59,6 +59,7 @@ The owner ruled on 2026-12-11 that this story makes the ADR's Decision 7 edits t
 - `src/operations/catalog/rules/list-rules.js`: `run`, `listed`, the schema and the description.
 - `src/operations/catalog/rules/check.js`: the description.
 - `src/operations/rules/relationship-type-allowed.js`: `firmwareTypes()`, the top of `declaredTypes()`, `conceptHandle()` and the header comment.
+- `src/operations/catalog/lifecycle/seed-firmware.js`: the reader's load before `rulesCheck` (review round 1, finding 1).
 - `docs/GRAPH_OPERATIONS_CATALOG.md`: the row for `list-rules`.
 - `test/helpers/installedFirmwareGraph.js` and `test/helpers/operationsHarness.js`.
 - Tests: the new suite `test/operations/rules/rulebook-from-graph.test.js`, and cases in `list-rules.test.js`, `check-not-run.test.js`, `check-by-rule.test.js`, `help-matches-answers.test.js`, `graph-fake.test.js`, `names-from-reader.test.js` and `firmware-files-readers.test.js`.
@@ -66,7 +67,7 @@ The owner ruled on 2026-12-11 that this story makes the ADR's Decision 7 edits t
 ## Out of scope
 
 - `isFirmware`, `firmwareNodeAddresses` and the other helpers for what firmware made, and `graph link-set`'s `pruned`. So `rules check` over a finding of two rules, and `rules check-brain` over a finding, still need a firmware folder after this story.
-- `seed-firmware.js`, `rules repair` and `rules check-brain`'s code.
+- `seed-firmware.js` beyond the reader's load before `rulesCheck`, and `rules repair` and `rules check-brain`'s code.
 - Edits to `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`, and to `src/operations/rules/` beyond the three edits ruled on.
 
 ## Linked artifacts

@@ -6,7 +6,8 @@
  * A read. The rules and their words are the graph's: the graph-rule concept's elements, as the installed-firmware reader
  * answers them (story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 4), which
  * callOperation has loaded. What a rule refuses, and whether it is checked and repaired, are its rule file's. It makes no
- * read of its own, changes nothing and records nothing.
+ * read of its own, changes nothing and records nothing. When the reader's last load failed it fails, as its own read did
+ * before.
  *
  *   listed({ book, loaded, retired })  the rules, as answered (pure)
  */
@@ -73,9 +74,9 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "List the rulebook's rules: what each asks for, whether it refuses a write or only reports, and whether the check runs it",
   description: [
-    "Answers each rule of the rulebook, `docs/GRAPH_RULES.md`, by number, retired ones too: what it says, its kind, whether it refuses a write or only reports, what enforces it, its status and its source, in the rulebook's words.",
+    "Answers each rule of the rulebook the graph holds, which firmware makes from `docs/GRAPH_RULES.md`, by number, retired ones too: what it says, its kind, whether it refuses a write or only reports, what enforces it, its status and its source, in the rulebook's words.",
     'Then what this instance does with it. `refuses` and `refusals` are its rule file\'s; `refuses` is null for a rule with none loaded, though something else may enforce it. `checked` is whether `rules check` can run it, and `repaired` whether `rules repair` makes a fix for some of its violations. Go by these two where a rule\'s own words say something is still to come.',
-    "The rules come from this instance's graph: each is an element of the graph-rule concept, which firmware installs, so they are as new as the firmware the graph holds. With the list lifecycle seed-firmware writes, the elements it names count; with none, the instance's own. `bookRead` is false when no rule can be read from the graph, as when it holds none or the instance has no SBA key: the answer then has no numbers and no words, and holds the rules the code holds. An element that can't be read is listed by its name, with no number and no words. It changes nothing and records nothing.",
+    "The rules come from this instance's graph: each is an element of the graph-rule concept, which firmware installs, so they are as new as the firmware the graph holds. With the list lifecycle seed-firmware writes, the elements it names count; with none, the instance's own. `bookRead` is false when no rule can be read from the graph, as when it holds none or the instance has no SBA key: the answer then has no numbers and no words, and holds the rules the code holds. An element that can't be read is listed by its name, with no number and no words. When the graph can't be read, it fails, and it fails too when the last read of the graph failed, rather than answer an older rulebook as the graph's. It changes nothing and records nothing.",
   ].join('\n\n'),
   inputs: {},
   result: {
@@ -92,6 +93,9 @@ module.exports = {
   refusals: [],
 
   async run() {
+    // A failed load leaves the last snapshot, or none (ADR graph-operations-first-slice/0111 Decision 4, review round 1).
+    const failed = R.problems().find((p) => p.code === 'load-failed');
+    if (failed) throw new Error(`the rulebook can't be read from the graph. ${failed.message}`);
     const book = R.graphRules();
     return { bookRead: book.some((r) => r.json), rules: listed({ book, loaded: loadRules().rules }) };
   },

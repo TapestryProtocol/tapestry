@@ -601,25 +601,29 @@ X.judgeNodes = async (read, rules, keys) => { fs.writeFileSync(${show(record)}, 
   assert(problems.length === 0, `the reader found nothing wrong with the rulebook; got ${show(problems)}`);
 });
 
-/** A harness run of scenarios, each over its own state, the load through the graph → { a (answered) }. */
-function runThrough(scenarios) {
+/** A harness run of one scenario over `state`, the load through the graph → answered. */
+function runThrough(state, requests, { pauseMs = 0 } = {}) {
   const dir = tmp('rulebook-from-graph-through-');
-  const spec = { firmwareLoad: 'through-graph', scenarios: scenarios.map(({ state, requests, pauseMs }, i) => {
-    const file = path.join(dir, `graph-${i}.json`);
-    G.writeState(file, state);
-    return { graphFake: { stateFile: file, engine: 'cypher' }, requests, ...(pauseMs ? { pauseMs } : {}) };
-  }) };
-  return { a: S.answered(S.runHarness(spec, { dir })) };
+  const file = path.join(dir, 'graph.json');
+  G.writeState(file, state);
+  return S.answered(S.runHarness({ firmwareLoad: 'through-graph', scenarios: [{ graphFake: { stateFile: file, engine: 'cypher' }, requests, ...(pauseMs ? { pauseMs } : {}) }] }, { dir }));
 }
 
 test('RB27 [AC5; review round 1, finding 2]: over a graph that can\'t be read list-rules answers 500, with no snapshot and with an older one', () => {
-  const dead = (state) => Object.assign(state, { failures: { unreachable: { after: 0 } } });
-  const none = runThrough([{ state: dead(rulesState()), requests: [get('list', LIST)] }]).a.req('list');
+  const none = runThrough(Object.assign(rulesState(), { failures: { unreachable: { after: 0 } } }), [get('list', LIST)]).req('list');
   assert(none.status === 500 && none.body && none.body.code === 'failed', `with no snapshot, 500 failed; got ${none.status} ${show(none.body).slice(0, 300)}`);
-  // A good load, a pause past the snapshot's five seconds, then the graph goes.
-  const r = runThrough([{ state: rulesState(), requests: [get('good', LIST)], pauseMs: 5200 }, { state: dead(rulesState()), requests: [get('stale', LIST)] }]).a;
+  // A good load; a write, whose commit is the graph's last; then, past the snapshot's five seconds, a load that fails.
+  const seed = S.seedGraph();
+  H.seedRulebook(seed.state);
+  seed.state.failures = { unreachable: { after: 1 } };
+  const r = runThrough(seed.state, [
+    get('good', LIST),
+    { id: 'write', method: 'POST', url: '/api/tapestry/graph/add-relationship', caller: 'owner', body: { from: seed.keys.A, to: seed.keys.B, type: 'CITES' } },
+    get('stale', LIST),
+  ], { pauseMs: 5200 });
   const good = r.req('good');
   assert(good.status === 200 && good.body.data.bookRead === true, `the good load answers the rulebook; got ${good.status} ${show(good.body).slice(0, 200)}`);
+  assert(r.req('write').status === 200, `the write commits; got ${show(r.req('write')).slice(0, 300)}`);
   const stale = r.req('stale');
   assert(stale.status === 500 && stale.body && stale.body.code === 'failed' && /failed/.test(stale.body.error), `an older snapshot is not answered as current: 500 failed; got ${stale.status} ${show(stale.body).slice(0, 300)}`);
 });

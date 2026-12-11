@@ -155,6 +155,10 @@ module.exports = {
         return { p: planned, wrote: planned.writes ? await S.apply(tx, target, state, planned, { caller, at }) : null };
       });
       const cacheOutOfDate = wrote ? await S.refreshCache(wrote.written) : 0;
+      // The rules run in the order of the rulebook just written, so the reader loads again first (ADR 0111 Decision 2).
+      const reader = require('../../../lib/installedFirmware');
+      reader.invalidate();
+      await reader.ensure((cypher, params) => graph.read(cypher, params)).catch(() => {});
       const rulesCheck = await S.rulesCheck(target);
       const entries = [...p.nodes, ...p.notInSource];
       const counts = Object.fromEntries(OUTCOMES.map((o) => [o, entries.filter((e) => e.outcome === o).length]));

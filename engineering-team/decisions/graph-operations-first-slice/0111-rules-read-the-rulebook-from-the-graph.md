@@ -96,7 +96,9 @@ In `src/operations/catalog/rules/_rules.js`:
 - `bookDir()`, `bookItems(dir)` and `readBook(dir)` are removed, with the `fs` require. Nothing under `src/` reads a folder of rule files after this story. `path` stays for `coverageOf`.
 - `inOrder`, `coverageOf` and `completeOf` are not edited.
 
-`_seed.js`'s `rulesCheck` keeps calling `X.rulebook()`. In a process where no operation of the four groups has run, it gets `[]`, and `leftOutOf` then answers its rules with `number: null`. Today `leftOut` is empty whatever the book holds (Context 3). If a rule with a scan is ever left out of `SEED_RULES`, its number in seed-firmware's answer is null until that operation loads the reader. `seed-firmware.js` is not edited here.
+`_seed.js`'s `rulesCheck` keeps calling `X.rulebook()`, twice: for `leftOutOf`, and through `judgeNodes`, whose `inOrder` puts the install's rules in the rulebook's order. That order decides `rulesCheck.first`, the first 20 findings by rule. Lifecycle is not one of the four groups `callOperation` loads the reader for, so with no load the rulebook would be `[]` and the rules would run by name; and a server's snapshot from before the install would not hold the rule elements the install just wrote.
+
+**Amended in review round 1 (finding 1).** `seed-firmware.js` loads the reader itself, after its write and before `rulesCheck`: it calls `invalidate()`, then `ensure` over the graph, so the snapshot holds the rulebook the install just wrote. The install's three rules then run as at the base, by number: set-has-a-parent (6), property-has-one-parent (11), word-types-hold-concept-keys (12), and `leftOutOf` gets the numbers too. A load that fails is let go: the rules then run on the last snapshot, or by name with none, and `rulesCheck` reports what its own reads meet. The edit is four lines beside the call of `rulesCheck`; `_seed.js` is not edited.
 
 ### Decision 3. `rules check` reads the same book
 
@@ -118,7 +120,9 @@ The description's third paragraph says the rulebook is the graph-rule concept's 
 - A rule with no code whose element is missing from the graph is not listed, since nothing names it.
 - With no assistant key the answer holds the code's rules alone and `bookRead: false`. Today it holds the files' words there.
 
-The description says the rules come from the graph-rule concept's elements in this instance's graph, which firmware installs, and drops the paragraph on `installed`. `docs/GRAPH_OPERATIONS_CATALOG.md`'s row for `list-rules` says the same.
+The description says the rules come from the graph-rule concept's elements in this instance's graph, which firmware installs, and drops the paragraph on `installed`.
+
+**Amended in review round 1 (finding 2): a graph that can't be read fails the operation.** Before this story the operation's own read failed over such a graph, and it answered 500. Now it reads nothing itself, and `callOperation`'s load lets a failed load go, leaving the last snapshot, or none. So `run` looks at the reader's `problems()` first: while the last load failed (`load-failed`, which the next good load clears), it throws, and the answer is 500 `failed`, naming the failure. Of the two ways to treat a snapshot older than the failed load, saying so in the answer or refusing it, this takes refusing: `bookRead` false keeps one meaning, the graph holds no readable rule, and an answer never presents an older rulebook as the graph's. The description says it fails when the graph can't be read. `docs/GRAPH_OPERATIONS_CATALOG.md`'s row for `list-rules` says the same.
 
 ### Decision 5. `installed` leaves `rules list-rules`
 
@@ -213,7 +217,7 @@ As first written, before the ruling, the list held 17, with `relationship-type-a
   - With no installed list, the owner's own element of the graph-rule concept counts as a rule of the book.
   - The harness answers a rulebook that the test graph doesn't hold. One option turns that off.
 - **Changes an answer?** Yes.
-  - `rules list-rules` loses `installed` (Decision 5). Its words are the graph's. With no assistant key, or no rule in the graph, `bookRead` is false where the files made it true.
+  - `rules list-rules` loses `installed` (Decision 5). Over a graph that can't be read it answers 500, as before, and also when only the reader's last load failed (Decision 4, review round 1). Its words are the graph's. With no assistant key, or no rule in the graph, `bookRead` is false where the files made it true.
   - `rules check`'s `notRun`, `complete` and order follow the graph's rulebook. On an instance whose install ran with the files it carries, they are what they were.
   - The reader's `problems()` gains `unreadable-rule` and `duplicate-rule`.
   - `relationship-type-allowed` reserves the types the reader answers, after each load, with the graph's aliases (Decision 7). On firmware 1.0.0 these are the fourteen the files declare.
@@ -233,6 +237,6 @@ As first written, before the ruling, the list held 17, with `relationship-type-a
 
 - Any edit under `src/firmware/`, `firmware/` or to `src/operations/catalog/lifecycle/_seed.js`, or to `docs/GRAPH_RULES.md`. Under `src/operations/rules/`, any edit but Decision 7's three.
 - `isFirmware`, `firmwareNodeAddresses`, `firmwareElements`, `firmwareLinks` and `firmwareMemberships`, and `pruned` with them.
-- `seed-firmware.js`, and calling the reader's `ensure` or `invalidate` from it.
+- `seed-firmware.js` beyond the reader's load before `rulesCheck` (Decision 2, review round 1).
 - `rules repair` and `rules check-brain`, whose code is not edited.
 - Showing the reader's `problems()` in `rules list-rules`.
