@@ -8,13 +8,18 @@ import { readView, withView } from '@tapestry/explorerTable';
  * shows, written with replace, each part of the address outside the view kept. The router applies a write late, so a
  * write is weighed against the last one sent until the address shows it, as the Concepts table weighs its own.
  *
+ * `settle(view)`, when given, makes the view the address names into the one the table shows. The Relationships table
+ * passes it once its rows show, so a chosen type the table does not hold leaves the address, and a list equal to the
+ * opening set leaves it too (ADR tapestry-explorer-read/0004 Decision 8).
+ *
  * Returns { view, onView, address }: `address` is the location's key, new for each navigation, for ExplorerTable's
  * filter box.
  */
-export default function useTableView(spec, shows) {
+export default function useTableView(spec, shows, settle = null) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const view = readView(params, spec);
+  const read = readView(params, spec);
+  const view = settle ? settle(read) : read;
   const wanted = withView(params, view, spec).toString();
   const current = params.toString();
   useEffect(() => {

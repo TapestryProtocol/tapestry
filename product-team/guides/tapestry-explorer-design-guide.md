@@ -2013,6 +2013,8 @@ How the Explorer works a mark out. Each validation node of a word gets one of th
 7. The Explorer never shows Could not be checked for a mark that has not arrived.
 8. The Explorer works a mark out when the reader opens the page and keeps none.
 
+These marks are stricter than the product's own tools, by the owner's decision (PRD D54). The tools judge a word's own JSON with graphContext set aside: the check on a write answers "waiting" for a word with no Tapestry JSON, and the list of the words that do not fit a concept leaves it out. The Explorer marks that word "Fails" by rule 2, and in Advanced a json tag node that lacks graphContext gets "Fails" by rule 6. Neither changes to agree.
+
 One line under a mark needs a note. Where the check is against the JSON Schema of the concept **word** and the reason is about the word types, the line RL2 reads: "Every word seen from the concept **word** fails this way on this instance. Nothing on this word needs changing." No screen names a cause or a remedy. The last section of this guide lists that line as a call the owner can overturn.
 
 ### P8 · A set, a property, a JSON Schema node or a graph node

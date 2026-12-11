@@ -1,0 +1,212 @@
+{
+  "recorded": "Copied from test/fixtures/one-helper-runs-cypher-shell/before.json (the sites and responses named here), which story security-auth-exposure #13 recorded from the code before that story. The counts are what cypher-shell printed for those answers: 22 for the network status at hops 2, 17 for the verified users, 5 for every other count.",
+  "now": 1765360800000,
+  "requests": {
+    "influence": {
+      "threshold": "0.7"
+    },
+    "hops": {
+      "threshold": "2"
+    },
+    "blacklist": {},
+    "whitelist": {
+      "influence": "0.3",
+      "hops": "2",
+      "logic": "AND",
+      "blacklist": "true"
+    },
+    "listStatus": {},
+    "rankingStatus": {},
+    "networkStatus": {},
+    "instanceStatus": {}
+  },
+  "counts": {
+    "default": 5,
+    "networkHops2": 22,
+    "verifiedUsers": 17
+  },
+  "sites": {
+    "influence count": [
+      "MATCH (n:NostrUser) WHERE n.influence >= 0.7 RETURN count(n) as userCount;"
+    ],
+    "hops count": [
+      "MATCH (n:NostrUser) WHERE n.hops <= 2 RETURN count(n) as userCount;"
+    ],
+    "blacklist count": [
+      "MATCH (n:NostrUser) WHERE n.blacklisted = 1 RETURN count(n) as userCount;"
+    ],
+    "whitelist preview count": [
+      "MATCH (n:NostrUser) WHERE n.influence >= 0.3 AND n.hops <= 2 AND (n.blacklisted IS NULL OR n.blacklisted = 0) RETURN count(n) as userCount;"
+    ],
+    "list status blacklist count": [
+      "MATCH (n:NostrUser) WHERE n.blacklisted = 1 RETURN count(n) as userCount;"
+    ],
+    "ranking status verified count": [
+      "MATCH (n:NostrUser) WHERE n.influence >= 0.05 RETURN count(n) as verifiedCount"
+    ],
+    "network status count by hops": [
+      "MATCH (n:NostrUser) WHERE n.hops = 0 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 1 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 10 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 2 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 3 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 4 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 5 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 6 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 7 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 8 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 9 RETURN count(n) as count",
+      "MATCH (n:NostrUser) WHERE n.hops = 999 OR n.hops IS NULL RETURN count(n) as count"
+    ],
+    "network status total": [
+      "MATCH (n:NostrUser) WHERE n.hops < 100 RETURN count(n) as count"
+    ]
+  },
+  "answers": {
+    "influence": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "count": 5
+      }
+    },
+    "hops": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "count": 5
+      }
+    },
+    "blacklist": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "count": 5
+      }
+    },
+    "whitelist": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "count": 5
+      }
+    },
+    "listStatus": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "timestamp": 1765360800,
+        "whitelist": {
+          "count": 0,
+          "lastUpdated": null
+        },
+        "blacklist": {
+          "count": 5,
+          "lastUpdated": null
+        }
+      }
+    },
+    "rankingStatus": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "timestamp": 1765360800,
+        "grapeRank": {
+          "verifiedUsers": 17,
+          "lastUpdated": null
+        },
+        "pageRank": {
+          "lastUpdated": null
+        }
+      }
+    },
+    "networkStatus": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "timestamp": 1765360800,
+        "lastCalculated": null,
+        "byHops": {
+          "0": 5,
+          "1": 5,
+          "2": 22,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5,
+          "7": 5,
+          "8": 5,
+          "9": 5,
+          "10": 5,
+          "999": 5
+        },
+        "total": 5
+      }
+    },
+    "instanceStatus": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "timestamp": 1765360800,
+        "neo4j": {
+          "success": true,
+          "timestamp": 1765360800,
+          "service": {
+            "status": "running"
+          },
+          "constraints": {
+            "status": "ok"
+          },
+          "indexes": {
+            "status": "ok"
+          },
+          "users": {
+            "total": 5
+          },
+          "relationships": {
+            "total": 5,
+            "recent": 5,
+            "follows": 5,
+            "reports": 5,
+            "mutes": 5
+          }
+        },
+        "whitelist": {
+          "count": 0,
+          "lastUpdated": null
+        },
+        "blacklist": {
+          "count": 5,
+          "lastUpdated": null
+        },
+        "grapeRank": {
+          "verifiedUsers": 17,
+          "lastUpdated": null
+        },
+        "pageRank": {
+          "lastUpdated": null
+        },
+        "followsNetwork": {
+          "success": true,
+          "timestamp": 1765360800,
+          "lastCalculated": null,
+          "byHops": {
+            "0": 5,
+            "1": 5,
+            "2": 22,
+            "3": 5,
+            "4": 5,
+            "5": 5,
+            "6": 5,
+            "7": 5,
+            "8": 5,
+            "9": 5,
+            "10": 5,
+            "999": 5
+          },
+          "total": 5
+        }
+      }
+    }
+  }
+}

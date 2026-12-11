@@ -11,6 +11,7 @@ const { getOwnerAssistantKeys } = require('../../../utils/assistantKeys');
 const { getOwnerPubkey } = require('../../../utils/config');
 const { maybeBrainWriteTapestry } = require('../tapestryBrainWrite');
 const { EDIT_ASSISTANT_PROFILE_PAGE } = require('../../../utils/assistantPages');
+const { answerFailure } = require('../../../lib/answer-failure');
 
 const ASSISTANT_PROFILE_REFUSAL =
   `This endpoint does not sign kind 0 profiles. An assistant's profile is published only on ${EDIT_ASSISTANT_PROFILE_PAGE}.`;
@@ -105,19 +106,22 @@ async function handlePublishEvent(req, res) {
 
     try {
       await new Promise((resolve, reject) => {
-        const child = exec('strfry import', { timeout: 10000 }, (error, stdout, stderr) => {
+        const child = exec('strfry import', { timeout: 10000 }, (error) => {
           if (error) {
-            console.error('strfry import error:', error.message, stderr);
-            reject(new Error(`strfry import failed: ${error.message}`));
+            reject(error);
           } else {
             resolve();
           }
         });
+        // strfry import may exit before it reads the event (where strfry isn't installed, the shell exits at once):
+        // the write then fails with EPIPE, which with no listener would stop the server. Its exit, in the callback
+        // above, is what reports; the stream's error is dropped (story graph-operations-first-slice #121).
+        child.stdin.on('error', () => {});
         child.stdin.write(eventJson + '\n');
         child.stdin.end();
       });
     } catch (importError) {
-      return res.json({ success: false, error: importError.message });
+      return answerFailure(res, importError, { label: 'publish import', status: 200, body: { success: false, error: 'The event could not be saved on this relay.' } });
     }
 
     console.log('Published event to strfry:', signedEvent.id?.slice(0, 16));
@@ -132,8 +136,7 @@ async function handlePublishEvent(req, res) {
     return res.json({ success: true, event: signedEvent, ...(brainWrite ? { brainWrite } : {}) });
 
   } catch (error) {
-    console.error('Publish event error:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return answerFailure(res, error, { label: 'publish event', body: { success: false, error: 'The event could not be published.' } });
   }
 }
 

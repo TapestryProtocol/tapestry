@@ -131,10 +131,14 @@ function parseSteps(raw) {
   return steps;
 }
 
-/** The inputs of a loaded operation (or a declaration) that take a tapestryKey: those whose pattern is KEY_PATTERN. */
+/**
+ * The inputs of a loaded operation (or a declaration) that take a tapestryKey: those whose pattern is KEY_PATTERN, but
+ * `ruling`, the owner's ruling a step cites, which names no node a step makes (ADR graph-operations-first-slice/0100
+ * Decision 2): a reference there is no key, and the step's input check refuses it.
+ */
 function keyInputsOf(op) {
   return Object.entries((op && op.inputs) || {})
-    .filter(([, input]) => input && input.schema && input.schema.pattern === KEY_PATTERN)
+    .filter(([name, input]) => name !== 'ruling' && input && input.schema && input.schema.pattern === KEY_PATTERN)
     .map(([name]) => name);
 }
 

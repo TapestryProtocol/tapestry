@@ -20,14 +20,16 @@ const { test, expect } = require('@playwright/test');
  *        superset and the edge between them), not a bare node.                           [AC3]
  *   G4 — a graph-only member can be taken out: the control names it, and the published
  *        tapestry no longer has the member or its import.                                [AC4]
- *   G5 — with both graph reads failing, an event-backed tapestry renders as before and the
- *        picker still offers what the relay holds.                                       [AC5, AC6]
+ *   G5 — with the graph reads failing, an event-backed tapestry renders from the relay and says
+ *        so, and the picker says it could not load concepts.                             [AC5, AC6]
  *   G6 — a concept whose name in the graph is not a string does not leave the picker on
  *        "Loading concepts…": the other concepts are offered, and so is the malformed one,
  *        under its d-tag.            [ledger 2026-12-04-concept-picker-hangs-when-merge-throws]
- *   G7 — when building the options throws (a relay event with a null tag), the picker shows
- *        the error and does not stay on "Loading concepts…". The one test that runs the
- *        hook's catch and finally.                                       [same ledger row]
+ *   G7 — removed by graph-operations-first-slice #113: the picker reads no relay event (see the
+ *        comment where it stood).
+ *
+ * Re-aimed by graph-operations-first-slice #113 (test plan RA4): the mock answers node-json from
+ * the same concept-graph blocks and the tapestry concept's read, and every header is marked own.
  *
  * G1–G3 FAIL against the current build (the picker and the import lookup read the relay
  * alone). G4 and G5 pass today and are permanent guards: taking out a member never needed
@@ -110,7 +112,7 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
    *  - graphUp: false makes both graph reads answer 500 (G5).
    *  - published: captured publish bodies.
    *  - extraHeaders: raw concept headers the graph returns around its usual two (G6).
-   *  - extraRelayEvents: raw events the relay's header scan returns after its usual two (G7).
+   *  - extraRelayEvents: raw events the relay's header scan returns after its usual two.
    */
   async function mock(page, { classification = 'owner', element = null, graphUp = true, published = [], extraHeaders = [], extraRelayEvents = [] } = {}) {
     const pubkey = classification === 'unauthenticated' ? null : OWNER;
@@ -136,12 +138,24 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
       return json(r, { success: true, events: [] }); // no event stands behind the rule concept
     });
 
-    // The graph: headers for dog and the rule; core nodes for each.
+    // The graph: headers for dog and the rule; core nodes for each; their concept graphs by address
+    // (graph-operations-first-slice #113, test plan RA4); the tapestry concept, which graphUp leaves answered.
     await page.route('**/api/concept-graph/**', (r) => {
-      if (!graphUp) return json(r, { success: false, error: 'graph unavailable' }, 500);
       const raw = decodeURIComponent(r.request().url());
+      if (raw.includes('/firmware-concept/')) {
+        return json(r, { success: true, slug: 'tapestry', installed: true, address: `39998:${TA}:tapestry`, basis: 'kernel' });
+      }
+      if (!graphUp) return json(r, { success: false, error: 'graph unavailable' }, 500);
+      if (raw.includes('/node-json')) {
+        const uuids = new URL(r.request().url()).searchParams.getAll('uuid');
+        const nodes = [...new Set(uuids)].map((uuid) => {
+          const c = [DOG, RULE].find((x) => cgUuidOf(x) === uuid);
+          return { uuid, json: c ? { graph: conceptGraphBlock(c) } : null };
+        });
+        return json(r, { success: true, count: nodes.length, nodes });
+      }
       if (raw.includes('/concept-headers')) {
-        const usual = [DOG, RULE].map((c) => ({ handle: handleOf(c), name: c.name, json: headerJson(c) }));
+        const usual = [DOG, RULE].map((c) => ({ handle: handleOf(c), name: c.name, json: headerJson(c), own: true }));
         const headers = [...extraHeaders.slice(0, 1), ...usual, ...extraHeaders.slice(1)];
         return json(r, { success: true, count: headers.length, headers });
       }
@@ -238,7 +252,9 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
   });
 
   /* ───────── G5 — the relay fallback ───────── */
-  test('G5 (AC5, AC6): with the graph reads failing, an event-backed tapestry renders as before and the relay\'s concepts are still offered', async ({ page }) => {
+  // Re-aimed by graph-operations-first-slice #113 (test plan RA4): the picker reads the graph alone, so with the graph
+  // down the add control says it could not load concepts, and the page says it shows what the relay holds.
+  test('G5 (AC5, AC6): with the graph reads failing, an event-backed tapestry renders from the relay, says so, and the picker says it could not load concepts', async ({ page }) => {
     await mock(page, { element: tapestryEvent([DOG]), graphUp: false });
     await page.goto(URL_DETAIL);
     await page.waitForLoadState('networkidle');
@@ -246,15 +262,16 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
     await expect(page.getByRole('button', { name: 'dog', exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/2 nodes\s*·\s*1 edges/),
       'dog\'s concept graph must still resolve from its relay event').toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("The graph couldn't be read, so this page shows what the relay holds.")).toBeVisible({ timeout: 10000 });
 
     await page.getByRole('textbox', { name: /add a concept/i }).fill('cow');
-    await expect(page.getByRole('button', { name: 'Add cow', exact: true }),
-      'a header only the relay holds must still be offered').toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Could not load concepts:/),
+      'with the graph down the picker has no source, and says so').toBeVisible({ timeout: 10000 });
   });
 
   /* ───────── G6 — a malformed name ───────── */
   test('G6: a concept whose name is not a string does not leave the picker loading; the others are offered, and so is it', async ({ page }) => {
-    const odd = (dTag, singular) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { conceptHeader: { oNames: { singular } } } });
+    const odd = (dTag, singular) => ({ handle: `39998:${TA}:${dTag}`, name: dTag, json: { conceptHeader: { oNames: { singular } } }, own: true });
     await mock(page, { extraHeaders: [odd('odd-object', { bad: 1 }), odd('odd-number', 7)] });
     await page.goto(URL_NEW);
     await page.waitForLoadState('networkidle');
@@ -270,17 +287,7 @@ test.describe('Graph-only concepts in tapestries (tapestries #8)', () => {
       'the malformed concept is itself offered, under its d-tag').toBeVisible({ timeout: 10000 });
   });
 
-  /* ───────── G7 — building the options throws ───────── */
-  test('G7: when building the options throws, the picker shows the error and does not stay loading', async ({ page }) => {
-    // A structurally invalid event: a null where a tag should be. Reading its d-tag throws.
-    const broken = { ...ev(39998, 'broken', {}), tags: [null, ['d', 'broken']] };
-    await mock(page, { extraRelayEvents: [broken] });
-    await page.goto(URL_NEW);
-    await page.waitForLoadState('networkidle');
-
-    await expect(page.getByText(/loading concepts/i),
-      'a throw while building the options must not leave the picker on "Loading concepts…"').toHaveCount(0, { timeout: 10000 });
-    await expect(page.getByText(/could not load concepts/i),
-      'the owner must be told the concepts could not be loaded').toBeVisible({ timeout: 10000 });
-  });
+  // G7 made the options throw through a relay event with a null tag. The picker reads no relay event since
+  // graph-operations-first-slice #113; test/tapestries-pages-read-graph.test.js P4 requires that a malformed graph header
+  // does not throw, and the hook's catch and finally stay pinned by its S1 and by the older suite's S8.
 });

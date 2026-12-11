@@ -81,7 +81,7 @@ const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  const r = S.runHarness({ spy, firmwareList: M.firmwareListOf(S.readState(file)), scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
   return { r, a: S.answered(r) };
 }
 /** A fresh seed in a directory of its own; { file, dir, k, u, seed }. `mutate(state, keys)` changes it first. */
@@ -107,9 +107,10 @@ const changeOf = (d, name) => ((d && d.change && d.change.changes) || []).filter
 const keysOf = (list) => (Array.isArray(list) ? list.map((c) => c && c.concept) : ['(not a list)']).sort();
 const propsOf = (copies) => (Array.isArray(copies) ? copies.map((c) => (typeof c === 'string' ? c : c && c.property)) : copies && typeof copies === 'object' ? Object.keys(copies) : ['(not a list or an object)']).sort();
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const nowNone = (c) => !('now' in c) || c.now === null;
 const uuidOf = (g, key) => C.node(g, key).props.uuid;
+/** Whether a run wrote nothing: the two states' nodes and links, but the installed-firmware list the harness adds (story 110). */
+const sameGraph = (after, before) => { const [x, y] = [M.withoutList(after), M.withoutList(before)]; return show(x.nodes) === show(y.nodes) && show(x.rels) === show(y.rels); };
 /** Whether an answer's links are these relationships, each { type, from, to } (N.RELATIONSHIP), whatever their keys' order. */
 const linksAre = (d, want) => Array.isArray(d.links) && show(d.links.map(sortKeys)) === show(want.map(sortKeys));
 
@@ -436,7 +437,7 @@ test('RM18 [AC7, Decision 15]: another write took the node\'s other concept away
   assert(x.status === 409 && x.body.code === 'last-concept' && x.body.rule === RULE, `the re-check finds the node in no concept but word: 409 last-concept, by ${RULE} (Decision 15 step 5); got ${x.status} ${show(x.body).slice(0, 400)}`);
   assert(/another write/i.test(err(x.body)) && /while/i.test(err(x.body)), `it says another write took the node's other concept away while the call ran (unlink-set's shape); got ${err(x.body)}`);
   const after = S.readState(file);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and the removal is rolled back: Pair is in beagle and pet as it was');
+  assert(sameGraph(after, before), 'and the removal is rolled back: Pair is in beagle and pet as it was');
 });
 
 // ── review round 1 (ADR Amendment 2) ──
@@ -625,11 +626,13 @@ test('RM35 [AC8, Decision 5, Amendment 2 item 6]: JSON that can\'t be read is re
   }
 });
 
-test('RM36 [AC5, AC8, Decision 11]: a membership firmware\'s definition makes is refused firmware-membership, naming the part: an element file, a manifest edge', async () => {
-  const file = await refused('fw-file', 409, 'firmware-membership');
-  assert(err(file).includes('number.json'), `fwNumber is json-data-type's by its element file, ${M.FIRMWARE_FILES.number}, which names it (Decision 11a); got ${err(file)}`);
-  const edge = await refused('fw-manifest', 409, 'firmware-membership');
-  assert(/json-data-type/.test(err(edge)) && /manifest/.test(err(edge)), `fwInteger is in the numeric set by json-data-type's manifest edge, which names it (Decision 11b); got ${err(edge)}`);
+test('RM36 [AC5, AC8, Decision 11; story 110 AC3]: a membership firmware made is refused firmware-membership, naming the installed-firmware list and the membership it names: an element file\'s, a manifest edge\'s', async () => {
+  const { k, before } = await ref();
+  const list = `the installed-firmware list (39999:${M.TA}:installed-firmware)`;
+  const file = err(await refused('fw-file', 409, 'firmware-membership'));
+  assert(file.includes(list) && file.includes(`which names the membership of ${uuidOf(before, k.fwNumber)} in ${uuidOf(before, k.jsonDataTypeSuperset)}`), `the list names fwNumber in json-data-type's superset, the membership its element file ${M.FIRMWARE_FILES.number} makes (Decision 11a), with the words of OP8; got ${file}`);
+  const edge = err(await refused('fw-manifest', 409, 'firmware-membership'));
+  assert(edge.includes(list) && edge.includes(`which names the membership of ${uuidOf(before, k.fwInteger)} in ${uuidOf(before, k.numericTypes)}`), `the list names fwInteger in the numeric set, json-data-type's manifest edge (Decision 11b), with the words of OP8; got ${edge}`);
 });
 
 test('RM37 [AC5, AC8, Decision 10]: a membership another author\'s letter claims is refused author-claim, naming the tag and its author', async () => {
@@ -677,7 +680,7 @@ test('RM41 [AC8]: the refusal run changed nothing and recorded nothing, and sign
   const { file, before, a } = await ref();
   const after = S.readState(file);
   assert(entriesIn(after).length === entriesIn(before).length, `no change entry was recorded; ${entriesIn(before).length} before, ${entriesIn(after).length} after`);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'the graph is as it was');
+  assert(sameGraph(after, before), 'the graph is as it was');
   assert(Array.isArray(a.spy) && a.spy.length === 0, `nothing signed; the spy saw ${show(a.spy)}`);
 });
 
@@ -688,10 +691,10 @@ test('RM42 [Decision 2]: with no assistant key it is refused not-installed, and 
   const { a } = runOn(file, [rm('ni', k.twoHome, k.pet)], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `a node of two concepts, which the guard passes: 409 not-installed; got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and nothing changes');
+  assert(sameGraph(after, before), 'and nothing changes');
 });
 
 test('RM43: a removal whose entry can\'t be recorded keeps nothing', async () => {
@@ -701,7 +704,7 @@ test('RM43: a removal whose entry can\'t be recorded keeps nothing', async () =>
   const { a } = runOn(file, [rm('fail', k.twoHome, k.pet)]);
   assert(a.req('fail').status === 500, `the write fails; got ${a.req('fail').status} ${show(a.req('fail').body).slice(0, 300)}`);
   const after = S.readState(file);
-  assert(show(after.nodes) === show(before.nodes) && show(after.rels) === show(before.rels), 'and keeps neither the delete, nor the section taken out, nor the tag');
+  assert(sameGraph(after, before), 'and keeps neither the delete, nor the section taken out, nor the tag');
 });
 
 test('RM44 [Decision 4]: a removal whose node a delete removed while it waited answers unknown-node, never a 500', async () => {

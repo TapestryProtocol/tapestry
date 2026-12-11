@@ -11,8 +11,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  *   readAll(path, query, field, live, onRows)     follows the cursor to the end while `live()` holds, handing each
  *                                                 page's `field` list and the page's data to `onRows`. Answers 'in',
  *                                                 'failed', { refused } or null when the reader left the page
- *   useReadAll(path, query, field, onReadStatus)  every page of a read, for a table or a card: { state, rows, retry },
- *                                                 state 'reading', 'in' or 'failed'. A 401 or a 403 goes to the gate
+ *   useReadAll(path, query, field, onReadStatus)  every page of a read, for a table or a card: { state, rows, data,
+ *                                                 retry }, state 'reading', 'in' or 'failed', data the last page's
+ *                                                 answer once every page is in, for a value each page carries (ADR
+ *                                                 tapestry-explorer-read/0004 Decisions 1 and 2). A 401 or a 403 goes
+ *                                                 to the gate
  *   useReadOne(path, query, pick, onReadStatus)   one answer of a read, for a part that shows one value: { state,
  *                                                 value, retry }, value what pick(data) gives; a null pick fails
  *
@@ -58,17 +61,20 @@ export async function readAll(path, query, field, live, onRows) {
 export function useReadAll(path, query, field, onReadStatus) {
   const [state, setState] = useState(READING);
   const [rows, setRows] = useState([]);
+  const [data, setData] = useState(null);
   const [run, setRun] = useState(1);
   const asked = new URLSearchParams(query).toString();
   useEffect(() => {
     let live = true;
     (async () => {
       const read = [];
-      const end = await readAll(path, Object.fromEntries(new URLSearchParams(asked)), field, () => live, (page) => { read.push(...page); });
+      let last = null;
+      const end = await readAll(path, Object.fromEntries(new URLSearchParams(asked)), field, () => live, (page, answer) => { read.push(...page); last = answer; });
       if (end === null) return;
       if (end.refused) { onReadStatus(end.refused); return; }
       if (end === FAILED) { setState(FAILED); return; }
       setRows(read);
+      setData(last);
       setState(IN);
     })();
     return () => { live = false; };
@@ -76,9 +82,10 @@ export function useReadAll(path, query, field, onReadStatus) {
   const retry = useCallback(() => {
     setState(READING);
     setRows([]);
+    setData(null);
     setRun((n) => n + 1);
   }, []);
-  return { state, rows, retry };
+  return { state, rows, data, retry };
 }
 
 export function useReadOne(path, query, pick, onReadStatus) {

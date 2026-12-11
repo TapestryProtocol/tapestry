@@ -295,7 +295,8 @@ test('H9: local-only publish policy → relays skipped (and reported so), publis
 
 test('H10: local import fails → 500 with stage "local", nothing sent to relays', async () => {
   const { res, calls } = await run({ publishLocal: async () => { throw new Error('strfry import exited 1: boom'); } });
-  assert(res._status === 500 && res._json.success === false && res._json.stage === 'local' && /boom/.test(res._json.error || ''), `AC-9: 500 stage:local with the message, got ${res._status} ${JSON.stringify(res._json)}`);
+  // A fixed sentence with a reason from the closed list, never the error's text (ADR security-auth-exposure/0008).
+  assert(res._status === 500 && res._json.success === false && res._json.stage === 'local' && /^local publish failed \([a-z0-9 -]+\)$/i.test(res._json.error || '') && !/boom/.test(res._json.error || ''), `AC-9: 500 stage:local with a reason, got ${res._status} ${JSON.stringify(res._json)}`);
   assert(calls.publishToRelays.length === 0, 'AC-9: nothing else attempted after a local failure');
 });
 

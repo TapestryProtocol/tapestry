@@ -175,7 +175,7 @@ function ConceptDetail({ concept }) {
 
 export default function TapestryDetail() {
   const { uuid } = useParams();
-  const { loading, error, tapestry, rawGraph, composed, imports, degraded, notFound, event, reload } = useTapestryGraph(uuid);
+  const { loading, error, tapestry, rawGraph, composed, imports, degraded, notFound, graphFailed, event, reload } = useTapestryGraph(uuid);
   const [selected, setSelected] = useState({ kind: 'integration', key: 'graph' });
   const { user } = useAuth();
   const { taPubkey } = useConfig();
@@ -236,6 +236,10 @@ export default function TapestryDetail() {
       <Breadcrumbs />
       <h1>🧵 {title}</h1>
       {tapestry?.description && <p className="subtitle">{tapestry.description}</p>}
+      {/* The imports came from the relay alone (ADR graph-operations-first-slice/0113 Decision 7). */}
+      {graphFailed && (
+        <p className="text-muted">The graph couldn't be read, so this page shows what the relay holds.</p>
+      )}
 
       <div className="firmware-layout">
         <div className="firmware-sidebar">

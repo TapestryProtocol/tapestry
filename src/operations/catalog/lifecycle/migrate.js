@@ -21,14 +21,14 @@ module.exports = {
   name: 'migrate',
   kind: 'write',
   access: 'owner-and-admins',
-  summary: 'Run a migration: give every node a tapestryKey (tapestry-keys), or take NostrEvent off event-less sets (event-less-nodes)',
+  summary: "Run a migration: give every node a tapestryKey (tapestry-keys), take NostrEvent off event-less sets (event-less-nodes), write the installed-firmware list (installed-firmware-list), or put each own concept's superset under word's (word-over-concepts)",
   description: [
-    'Runs one migration, named by `migration`. **tapestry-keys** gives every node that lacks one a tapestryKey — a random UUID, set once and never changed — and the label TapestryNode, keeping every key a node already has, then adds the uniqueness rule `tapestry_key` and the index `tapestry_node_uuid`. When some key is already held by more than one node, it changes none of them and leaves the rule out, naming each such key and its nodes for the owner to decide. **event-less-nodes** (after tapestry-keys) takes the label NostrEvent off the sets made with no event, which keep their key and their other labels.',
+    'Runs one migration, named by `migration`. **tapestry-keys** gives every node that lacks one a tapestryKey — a random UUID, set once and never changed — and the label TapestryNode, keeping every key a node already has, then adds the uniqueness rule `tapestry_key` and the index `tapestry_node_uuid`. When some key is already held by more than one node, it changes none of them and leaves the rule out, naming each such key and its nodes for the owner to decide. **event-less-nodes** (after tapestry-keys) takes the label NostrEvent off the sets made with no event, which keep their key and their other labels. **installed-firmware-list** (after tapestry-keys) writes the installed-firmware list for firmware installed before there was one, through `lifecycle seed-firmware` from the firmware the instance carries; it is applied when the list is there or the graph holds no firmware. **word-over-concepts** (after tapestry-keys and installed-firmware-list, since which concepts are firmware\'s is read from that list) puts the superset of each of this instance\'s own concepts whose intension is a JSON schema under word\'s superset, where word\'s doesn\'t reach it already, so that the concept\'s elements are instances of word, as the firmware\'s rule R10 asks; it leaves out firmware\'s concepts and those with no JSON schema, and counts them. On a graph with no word concept it is already applied, and its note says to install the firmware with `lifecycle seed-firmware` first.',
     'When data will change, it **takes a backup first** — the graph is offline for that while, as for `lifecycle backup` — and names it in the answer. The changes themselves go in with the graph online, while the instance keeps writing. Run again with nothing left to change, it answers `already-applied` and takes no backup.',
     'It runs as a job of its own, so it finishes even if the caller goes away. Over HTTP it waits `wait` seconds (50 by default) and then answers `running` with its run id; the command waits to the end unless given `--wait`. `lifecycle status` shows each migration, whether it is applied, and its last run.',
   ].join('\n\n'),
   inputs: {
-    migration: { schema: { type: 'string', minLength: 1, maxLength: 64 }, required: true, description: 'The migration to run: tapestry-keys or event-less-nodes' },
+    migration: { schema: { type: 'string', minLength: 1, maxLength: 64 }, required: true, description: 'The migration to run: tapestry-keys, event-less-nodes, installed-firmware-list or word-over-concepts' },
     wait: { schema: { type: 'integer', minimum: 0, maximum: 600 }, required: false, description: 'Seconds to wait for the job before answering running (over HTTP 50 by default; the command waits to the end)' },
   },
   result: {
@@ -47,7 +47,7 @@ module.exports = {
   },
   refusals: [
     { code: 'unknown-migration', status: 400, when: 'There is no migration of that name (the refusal names the ones there are)' },
-    { code: 'run-tapestry-keys-first', status: 409, when: 'event-less-nodes was asked for while tapestry-keys is not applied' },
+    { code: 'run-tapestry-keys-first', status: 409, when: 'event-less-nodes, installed-firmware-list or word-over-concepts was asked for while tapestry-keys is not applied, or word-over-concepts while installed-firmware-list is not applied; the refusal names the migration to run first' },
     C.BUSY,
     C.GRAPH_UNAVAILABLE,
   ],
@@ -68,8 +68,11 @@ module.exports = {
           throw refusal('run-tapestry-keys-first', `${name} needs ${r} applied first, and it isn't: run \`tapestry lifecycle migrate --migration ${r}\`, then this one.`);
         }
       }
-      if ((await m.plan(system)).applied) {
-        return { migration: name, state: 'already-applied', runId: null, backup: null, report: null, note: `${name} is already applied: nothing was changed, and no backup was taken.` };
+      const plan = await m.plan(system);
+      if (plan.applied) {
+        // A plan may say why it reads as applied (ADR graph-operations-first-slice/0104 Decision 13): its note follows.
+        const why = typeof plan.note === 'string' && plan.note ? ` ${plan.note}` : '';
+        return { migration: name, state: 'already-applied', runId: null, backup: null, report: null, note: `${name} is already applied: nothing was changed, and no backup was taken.${why}` };
       }
 
       const via = context && context.via;
@@ -78,10 +81,11 @@ module.exports = {
         console.log('This migration runs as a job of its own. If this command is interrupted, the job still finishes, and `tapestry lifecycle status` shows how it went.');
       }
       const by = (context && context.caller && context.caller.pubkey) || 'local';
+      const byRole = (context && context.caller && context.caller.role) || 'local';
       started = true;
       const jobs = require('./_jobs');
       const record = await jobs.runDetached(
-        { op: 'migrate', runId: lock.runId, migration: name, by, startedAt: new Date().toISOString() },
+        { op: 'migrate', runId: lock.runId, migration: name, by, byRole, startedAt: new Date().toISOString() },
         { waitMs },
       );
       if (record && record.outcome === 'running') {

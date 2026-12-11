@@ -54,6 +54,10 @@ We chose **Option A**.
 2. **The instance's key is the SBA's** in the operation's description (ADR assistant-terms/0001 Decision 3).
 3. **The rules suites say how many rules there are in one place,** `test/helpers/rulebook.js`.
 
+## Amendment 2 (2026-12-11, story graph-operations-first-slice #106): `retired`
+
+Each rule gains `retired`, a boolean, required, placed before `checked`: true for a rule on `RETIRED` in `catalog/rules/_rules.js`, the rules the firmware's rules dropped. `checked` is false for a retired rule, as ADR graph-operations-first-slice/0101 Decision 16 made it, and `repaired` is now false for one too, whatever its file's `fixes` says, since `rules repair` refuses it (ADR graph-operations-first-slice/0106 Decision 8). The rulebook's words and the file's `refuses` and `refusals` stay as they are. The text above stays as it was written.
+
 ## Out of scope
 
 - Any scan or repair.

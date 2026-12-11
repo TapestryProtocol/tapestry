@@ -202,6 +202,7 @@ const suites = [
   { file: 'brain-first-tapestry-authoring.test.js' },
   { file: 'graph-only-concepts-in-tapestries.test.js' },
   { file: 'tapestries-under-another-concept.test.js' },
+  { file: 'tapestries-pages-read-graph.test.js' },
   { file: 'b-coverage-audit-and-disposition.test.js' },
   { file: 'adoption-candidates-queue.test.js' },
   { file: 'inverse-queue-publish-candidates.test.js' },
@@ -307,6 +308,14 @@ const suites = [
   // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
   // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
   { file: 'one-helper-runs-cypher-shell.test.js' },
+  // security-auth-exposure #14: a failure answer is a fixed sentence (ADR 0008). The helper, the scan with its
+  // shrink-only list, the runtime walk of the public and signed-in routes, the converted handlers, and the two
+  // host-state reads. Stack-free: child_process is a stand-in.
+  { file: 'answer-failure.test.js' },
+  { file: 'failure-answers-scan.test.js' },
+  { file: 'failure-answers-walk.test.js' },
+  { file: 'failure-answers-handlers.test.js' },
+  { file: 'host-state-reads.test.js' },
   // security-auth-exposure #15: the unused copies of scripts that passed a password are gone and nothing names them.
   { file: 'unused-script-copies-deleted.test.js' },
   // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan
@@ -317,6 +326,15 @@ const suites = [
   // security-auth-exposure #19: the container start's node programs read the Neo4j password from their environment.
   // Stack-free: each program runs against a stand-in neo4j-driver.
   { file: 'entrypoint-password-off-node-command-line.test.js' },
+  // security-auth-exposure #22: event sync runs on the Bolt driver (ADR 0010). Stack-free: the driver helper, child_process
+  // and the neo4j-driver package's driver() are stand-ins.
+  { file: 'event-sync-on-the-driver.test.js' },
+  // security-auth-exposure #23: the count routes run on the Bolt driver (ADR 0010 and its amendment). Stack-free: the
+  // driver helper and child_process are stand-ins; the engine form runs the old and new queries over one graph.
+  { file: 'count-routes-on-the-driver.test.js' },
+  // graph-operations-first-slice #117: the list-misfits measurement container's stop removes only a container its start
+  // labelled. Docker-free: a stand-in docker first on PATH.
+  { file: 'measure-container-stop.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },
@@ -512,6 +530,12 @@ const suites = [
   { file: 'auto-adopt-store.test.js' },
   { file: 'auto-adopt-engine.test.js' },
   { file: 'auto-adopt-wrapper.test.js' },
+  // graph-operations-first-slice #121: a strfry import that can't be written to never stops the server. Each case runs in
+  // a child process of its own. Stack-free: strfry import is a stand-in, or the real exec with no strfry on PATH.
+  { file: 'strfry-import-never-stops-the-server.test.js' },
+  // graph-operations-first-slice #122: no write to strfry import stops its process, in the seven other places that write
+  // to it. Each case runs in a child process of its own. Stack-free: a stand-in import, or the real exec with no strfry.
+  { file: 'strfry-import-writes-never-stop-a-process.test.js' },
 ];
 
 // Suite files that had never been registered in the runner as of 2026-09-12. Listed so

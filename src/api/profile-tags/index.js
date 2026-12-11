@@ -24,6 +24,10 @@
 
 const { exec } = require('child_process');
 const { getOwnerAssistantPubkey } = require('../../utils/assistantKeys');
+const { answerFailure } = require('../../lib/answer-failure');
+
+// What a read here answers when it fails: one fixed sentence (ADR security-auth-exposure/0008).
+const PROFILE_TAGS_FAILED = 'Could not read the profile tags.';
 
 /**
  * Legacy z-tag-composition pubkey — see ADR 0015.
@@ -238,7 +242,7 @@ async function handleAvailableTags(req, res) {
 
     res.json({ success: true, tags, count: tags.length });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -323,7 +327,7 @@ async function handleTagsForProfile(req, res) {
       disputes,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -375,7 +379,7 @@ async function handleWotTags(req, res) {
       count: tagEventIds.size,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -558,7 +562,7 @@ async function handleMatch(req, res) {
     });
     res.json({ success: true, ...result });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -870,7 +874,7 @@ async function handleTagById(req, res) {
       viewerPin,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -1044,7 +1048,7 @@ async function handleProfilesTagged(req, res) {
       rows,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -1263,7 +1267,7 @@ async function handleTagIndex(req, res) {
       rows: slice,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -1534,7 +1538,7 @@ async function handleAuthoredBy(req, res) {
       rows,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 
@@ -1618,7 +1622,7 @@ async function handlePins(req, res) {
 
     res.json({ success: true, pins });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    answerFailure(res, err, { label: 'profile tags read', body: { success: false, error: PROFILE_TAGS_FAILED } });
   }
 }
 

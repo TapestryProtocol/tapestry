@@ -1,0 +1,100 @@
+Neo4j 5.26.35 community, 2026-12-11T07:24:25.705Z
+
+## Graph: WORDS (conceptGraph seedConcepts({ wordLinks: true })) + 1000 owed concepts outside word's superset, a nested pair, a dense 5 loop under pet's superset with one thing's superset below it, and word's superset under one thing's superset
+nodes 5281, relationships 5289
+
+## plan (lifecycle status runs it on every call): 279 ms, 6 reads
+{"applied":false,"changes":{"links":1003},"needsBackup":true,"leftOut":{"firmware":1,"no-json-schema":2,"no-superset":0,"would-loop":1},"allowedWordTypes":null,"misfitsOfWord":null,"unreachedShown":20}
+- 33 ms, 1 rows: MATCH (h:NostrEvent|TapestryNode {uuid: $uuid})-[:IS_THE_CONCEPT_FOR]->(s:TapestryNode) WHERE s:Superset RETURN s.tapestryKey AS superset ORDER BY superset LIMI
+- 36 ms, 19 rows: MATCH (w:TapestryNode {tapestryKey: $word})-[:IS_A_SUPERSET_OF*0..]->(n:Superset) RETURN DISTINCT n.tapestryKey AS key
+- 21 ms, 1 rows: MATCH (a:TapestryNode)-[:IS_A_SUPERSET_OF*1..]->(w:TapestryNode {tapestryKey: $word}) RETURN DISTINCT a.tapestryKey AS key
+- 64 ms, 1012 rows: MATCH (jh:TapestryNode {uuid: $js})-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..]->(x) WITH DISTINCT x MATCH (x)-[:HAS_ELEMENT]->(j)-[:IS_THE_JSON_
+- 58 ms, 1026 rows: MATCH (h) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset) RETURN h.uuid AS uuid, h.name AS nam
+- 34 ms, 0 rows: MATCH (h:TapestryNode)-[:IS_THE_CONCEPT_FOR]->(w:TapestryNode {tapestryKey: $word}) WHERE h.uuid = $uuid MATCH (h)<-[:IS_THE_JSON_SCHEMA_FOR]-(js:JSONSchema) OP
+
+## PROFILE of each read the plan made (rolled back)
+- 1 rows, 14 db hits, 36 ms; expands: Expand(All), Distinct, NodeUniqueIndexSeek, NodeIndexSeek
+    MATCH (h:NostrEvent|TapestryNode {uuid: $uuid})-[:IS_THE_CONCEPT_FOR]->(s:TapestryNode) WHERE s:Superset RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1
+- 19 rows, 347 db hits, 27 ms; expands: VarLengthExpand(Pruning,BFS,All), NodeUniqueIndexSeek
+    MATCH (w:TapestryNode {tapestryKey: $word})-[:IS_A_SUPERSET_OF*0..]->(n:Superset) RETURN DISTINCT n.tapestryKey AS key
+- 1 rows, 23 db hits, 19 ms; expands: VarLengthExpand(Pruning,BFS,All), NodeUniqueIndexSeek
+    MATCH (a:TapestryNode)-[:IS_A_SUPERSET_OF*1..]->(w:TapestryNode {tapestryKey: $word}) RETURN DISTINCT a.tapestryKey AS key
+- 1012 rows, 6184 db hits, 43 ms; expands: Distinct, Expand(All), VarLengthExpand(Pruning,BFS,All), NodeIndexSeek
+    MATCH (jh:TapestryNode {uuid: $js})-[:IS_THE_CONCEPT_FOR]->(:Superset)-[:IS_A_SUPERSET_OF*0..]->(x) WITH DISTINCT x MATCH (x)-[:HAS_ELEMENT]->(j)-[:IS_THE_JSON_SCHEMA_FOR]->(h) WHERE h.pubkey = $ta RE
+- 1026 rows, 10488 db hits, 72 ms; expands: OptionalExpand(All), UnionNodeByLabelsScan
+    MATCH (h) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta OPTIONAL MATCH (h)-[:IS_THE_CONCEPT_FOR]->(s:Superset) RETURN h.uuid AS uuid, h.name AS name, s.tapestryKey AS superset
+- 0 rows, 26 db hits, 31 ms; expands: OptionalExpand(All), Expand(All), NodeUniqueIndexSeek
+    MATCH (h:TapestryNode)-[:IS_THE_CONCEPT_FOR]->(w:TapestryNode {tapestryKey: $word}) WHERE h.uuid = $uuid MATCH (h)<-[:IS_THE_JSON_SCHEMA_FOR]-(js:JSONSchema) OPTIONAL MATCH (js)-[:HAS_TAG]->(t:NostrEv
+
+## The batch statement (first of 3), 500 keys, PROFILE (rolled back)
+500 rows, 7879 db hits, 131 ms; expands: EagerAggregation, Distinct, Apply, SetProperty, NodeUniqueIndexSeek(Locking), VarLengthExpand(Pruning,BFS,All), LockingMerge, Expand(Into)
+ProduceResults key, reached, loops [0 hits, 500 rows]
+  Projection s.tapestryKey AS key [500 hits, 500 rows]
+    Foreach x IN CASE
+  WHEN reached OR loops THEN []
+  ELSE [1]
+END [0 hits, 500 rows]
+      Projection s IN reached AS reached, s IN above AS loops [0 hits, 500 rows]
+        Unwind locked AS s [0 hits, 500 rows]
+          EagerAggregation locked, w, reached, collect(a) AS above [0 hits, 1 rows]
+            Distinct locked, w, reached, a [0 hits, 1 rows]
+              Apply  [0 hits, 1 rows]
+                EagerAggregation locked, w, collect(r) AS reached [0 hits, 1 rows]
+                  Distinct locked, w, r [0 hits, 19 rows]
+                    Apply  [0 hits, 19 rows]
+                      EagerAggregation collect(s) AS locked [0 hits, 1 rows]
+                        SetProperty s.tapestryLock = NULL [500 hits, 500 rows]
+                          SetProperty s.tapestryLock = true [500 hits, 500 rows]
+                            Filter s:Superset AND NOT s:GraphChange [1000 hits, 500 rows]
+                              Apply  [0 hits, 500 rows]
+                                Unwind $keys AS k [0 hits, 500 rows]
+                                NodeUniqueIndexSeek(Locking) UNIQUE s:TapestryNode(tapestryKey) WHERE tapestryKey = k [500 hits, 500 rows]
+                      Apply  [0 hits, 19 rows]
+                        NodeUniqueIndexSeek(Locking) UNIQUE w:TapestryNode(tapestryKey) WHERE tapestryKey = $word [1 hits, 1 rows]
+                        Optional locked, w [0 hits, 19 rows]
+                          Filter r:Superset [26 hits, 19 rows]
+                            VarLengthExpand(Pruning,BFS,All) (w)-[:IS_A_SUPERSET_OF*0..2147483647]->(r)  [300 hits, 26 rows]
+                              Argument w, locked [0 hits, 1 rows]
+                Optional locked, w, reached [0 hits, 1 rows]
+                  Filter a:TapestryNode [1 hits, 1 rows]
+                    VarLengthExpand(Pruning,BFS,All) (w)<-[:IS_A_SUPERSET_OF*..2147483647]-(a)  [19 hits, 1 rows]
+                      Argument w, locked, reached [0 hits, 1 rows]
+      LockingMerge CREATE (w)-[anon_2:IS_A_SUPERSET_OF]->(s), LOCK(w, s) [500 hits, 500 rows]
+        Expand(Into) (w)-[anon_2:IS_A_SUPERSET_OF]->(s) [4032 hits, 0 rows]
+          Argument s, w [0 hits, 1000 rows]
+
+## wordSuperset and owedWordLink (unlink-set, link-set), PROFILE
+- keys -: 1 rows, 14 db hits, 12 ms; expands: Expand(All), Distinct, NodeUniqueIndexSeek, NodeIndexSeek
+    MATCH (h:NostrEvent|TapestryNode {uuid: $uuid})-[:IS_THE_CONCEPT_FOR]->(s:TapestryNode) WHERE s:Superset RETURN s.tapestryKey AS superset ORDER BY superset LIMIT 1
+- keys 3: 3 rows, 156 db hits, 40 ms; expands: Distinct, Apply, SemiApply, Expand(All), NodeUniqueIndexSeek, VarLengthExpand(Pruning,BFS,All)
+    UNWIND $keys AS key MATCH (s:TapestryNode {tapestryKey: key}) WHERE s:Superset MATCH (h:TapestryNode)-[:IS_THE_CONCEPT_FOR]->(s) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta MATCH (j:TapestryNode)-[:IS_THE_
+- keys 300: 300 rows, 10204 db hits, 46 ms; expands: Distinct, Apply, SemiApply, Expand(All), NodeUniqueIndexSeek, VarLengthExpand(Pruning,BFS,All)
+    UNWIND $keys AS key MATCH (s:TapestryNode {tapestryKey: key}) WHERE s:Superset MATCH (h:TapestryNode)-[:IS_THE_CONCEPT_FOR]->(s) WHERE (h:ConceptHeader OR h:ListHeader) AND h.pubkey = $ta MATCH (j:TapestryNode)-[:IS_THE_
+
+## For contrast: the old batch's EXISTS test for one unreached superset, with the dense 5 loop in word's thread (60 s bound)
+1 rows, 164997313 db hits, 15581 ms; expands: LetSemiApply, NodeUniqueIndexSeek, VarLengthExpand(Into)
+
+## The new batch's reach read alone on the same graph
+1 rows, 328 db hits, 47 ms; expands: EagerAggregation, Distinct, Apply, NodeUniqueIndexSeek, VarLengthExpand(Pruning,BFS,All)
+
+## apply over 1003 unreached supersets: 291 ms; 5 reads (the survey again), 3 write statements (500 keys, 107 ms; 500 keys, 60 ms; 3 keys, 56 ms)
+{"linked":1003,"alreadyReached":0,"leftOut":{"firmware":1,"no-json-schema":2,"no-superset":0,"would-loop":1}}
+nested pair: word -> top 1, word -> low 1 (low is under top; both unreached when the batch read)
+under the dense loop: word -> it 0 (reached through the loop, so not unreached)
+above word: word -> it 0 (would-loop)
+plan after: applied true, links 0, leftOut {"firmware":1,"no-json-schema":2,"no-superset":0,"would-loop":1}
+
+## Lock before read: the batch waits on T1's lock of its last superset; T3 makes the 250th superset reached and commits meanwhile
+T3 committed 2065 ms after apply started; apply took 3263 ms; linked 1002, alreadyReached 1; links from word's superset to the 250th superset: 0
+
+## Deadlock: the second batch against a transaction that holds word's superset and waits on the batch's first superset
+apply: {"ok":{"linked":1003,"alreadyReached":0,"leftOut":{"firmware":1,"no-json-schema":2,"no-superset":0,"would-loop":1},"first":["beagle","bird","cat","mouse","tapestry owner goal","thing 0","thing 1","thing 10","thing 100","thing 101","thing 102","thing 103","thing 104","thing 105","thing 106","thing 107","thing 108","thing 109","thing 11","thing 110"]}}; the other transaction: Neo.TransientError.Transaction.DeadlockDetected; links from word's superset before 9, after 1012
+plan after: applied true, links 0
+a second run: linked 0, alreadyReached 0; plan after it: applied true, links 0
+
+## Three graph create-concepts started beside apply (3163 ms in all)
+apply: linked 1003, alreadyReached 0; create-concept: kettle 200 created; teapot 200 created; saucer 200 created; write transactions: [{"attempts":1,"errors":[]},{"attempts":1,"errors":[]},{"attempts":1,"errors":[]}]
+
+## graph link-set of mug's superset under pet's, both owed concepts under word's superset
+- WORDS: 200 linked; 48 reads, 4 other statements, 1217 ms
+- WORDS + 1000 concepts under word's superset: 200 linked; 59 reads, 4 other statements, 807 ms

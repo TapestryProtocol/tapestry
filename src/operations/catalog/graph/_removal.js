@@ -66,11 +66,12 @@ const INPUTS = Object.freeze({
   dryRun: { schema: { type: 'boolean' }, description: 'true: change, lock and record nothing, and answer what the same call would take (would-delete), or everything in its way (blocked)' },
 });
 
+/** The refusal not-installed for a missing firmware concept, naming it; the keyless one says its own (story 97). */
 const notInstalled = (what) => refusal(NOT_INSTALLED.code, `${what}: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.`);
 
 /** What both need first (Decision 2, step 1). */
 async function requireInstalled(read) {
-  if (!K.assistant()) throw notInstalled("This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own");
+  if (!K.assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${K.NO_ASSISTANT_KEY} Nothing changed.`);
   const uuid = K.firmwareUuid('concept-header');
   const rows = uuid ? await read('MATCH (h:TapestryNode {uuid: $uuid}) WHERE h:ConceptHeader OR h:ListHeader RETURN h.tapestryKey AS key LIMIT 1', { uuid }) : [];
   if (!rows.length) throw notInstalled(`This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'})`);

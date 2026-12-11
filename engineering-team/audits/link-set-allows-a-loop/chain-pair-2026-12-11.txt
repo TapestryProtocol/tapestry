@@ -1,0 +1,35 @@
+# Two graph unlink-set calls at once on a chain with no loop, through callOperation and the write path, on Neo4j 5.26.35 (stock neo4j:5.26 community container), 2026-12-11.
+# The graph: the story suites' loop seed, and Cats' superset > P > Q > A, Cats' superset > X1 > X > Q, Dogs' superset > A; P's tapestryKey below Q's.
+# a: unlink-set of A from Dogs' superset (its path after the delete is Q, P; it locks P, then Q). b: unlink-set of Q from X (its path after is P).
+# Each line: status, outcome, reached, attempts, DL when Neo4j ended the attempt with DeadlockDetected, time, the lock statements' nodes in order; then the links left into A and Q.
+
+## each statement of a after 150 ms, of b after 300 ms, so that a holds P when b asks for it
+  a: 200 unlinked reached=true att=1  4739ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=2 DL 10166ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  4652ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=2 DL 9873ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  4639ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=2 DL 10017ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  4671ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=2 DL 10102ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  4620ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=2 DL 9719ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+
+## each statement after 150 ms
+  a: 200 unlinked reached=true att=1  4146ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  3165ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3675ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2709ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3667ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2706ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3653ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2702ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3650ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2698ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3672ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2712ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3631ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2684ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3630ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2673ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3635ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2687ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  3618ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  2670ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+
+## no wait
+  a: 200 unlinked reached=true att=1  67ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  50ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  67ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  45ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  66ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  47ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  63ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  45ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  64ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  42ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  63ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  46ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  62ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  44ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  63ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  46ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  60ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  42ms locks=[["Q"],["P"]] | links: P > Q, Q > A
+  a: 200 unlinked reached=true att=1  58ms locks=[["A"],["P","Q"]]  | b: 200 unlinked reached=true att=1  42ms locks=[["Q"],["P"]] | links: P > Q, Q > A

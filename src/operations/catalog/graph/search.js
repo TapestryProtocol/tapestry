@@ -36,7 +36,9 @@ function nodesRead(kind, T) {
   const kindText = kind === 'concept' ? 'AND (n:ConceptHeader OR n:ListHeader)'
     : kind === 'set' ? 'AND (n:Superset OR n:Set) AND n.uuid IS NOT NULL'
       : '';
-  const within = T ? `AND EXISTS { MATCH (:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(:Superset)-[:${T.PROP}*0..]->()-[:${T.TERM}]->(n) }` : '';
+  // Up from n, each superset taken once before the concept's header is matched to it, so Neo4j walks each node once and
+  // a loop in the thread costs what a chain does (story graph-operations-first-slice #102, ADR 0102 Decision 14).
+  const within = T ? `AND EXISTS { MATCH (n)<-[:${T.TERM}]-()<-[:${T.PROP}*0..]-(s:Superset) WITH DISTINCT s MATCH (:TapestryNode {tapestryKey: $concept})-[:${T.INIT}]->(s) }` : '';
   // The bound is a checked whole number, so it goes into the text: the driver would send a parameter as a float (C1).
   return `CALL db.index.fulltext.queryNodes('${INDEX_NAME}', $lucene) YIELD node AS x, score
      OPTIONAL MATCH (p:TapestryNode)-[:HAS_TAG]->(x)

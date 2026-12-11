@@ -15,9 +15,9 @@ import { FAILED, IN, useReadAll, useReadOne } from './readAll';
  * that list this concept". Its three reads start side by side once the page read has answered, and each "Try again"
  * repeats its own read alone.
  *
- * "{n} sets" and "{n} elements" link to their tabs; "{n} properties" stands as plain text until tapestry-explorer-read
- * #4. Under "Under which concepts" each bold name of another concept opens its Overview, and so does each bold "word"
- * of X97, through the placement answer's `word` (the story's Q3; review round 1). The set names there and the
+ * "{n} sets", "{n} properties" and "{n} elements" link to their tabs (ADR tapestry-explorer-read/0004 Decision 4).
+ * Under "Under which concepts" each bold name of another concept opens its Overview, and so does each bold "word" of
+ * X97, through the placement answer's `word` (the story's Q3; review round 1). The set names there and the
  * tapestry names stand as plain text until queue story 12. Each of those two cards keeps its status region right after
  * its title in every state (review round 2); while the card reads, the region holds the caption X85 over three still
  * bars (design guide, Mounted card). The description clamps at six lines with "Show all" (X70),
@@ -27,7 +27,7 @@ import { FAILED, IN, useReadAll, useReadOne } from './readAll';
 const LIST = '/api/tapestry/graph/list-concepts';
 const TAPESTRIES = '/api/tapestry/graph/list-tapestries';
 const COUNTED = ['sets', 'properties', 'elements'];
-const LINKED = { sets: 'sets', elements: 'elements' };
+const LINKED = { sets: 'sets', properties: 'properties', elements: 'elements' };
 
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
 const rowOf = (data) => (Array.isArray(data.concepts) && data.concepts[0] ? data.concepts[0] : null);

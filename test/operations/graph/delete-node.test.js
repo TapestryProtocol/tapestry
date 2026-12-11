@@ -42,11 +42,12 @@
  *   DN23 a person node is refused person-node, naming the person's key
  *   DN24 a placeholder is refused placeholder-node, naming what it stands for
  *   DN25 a node another operation looks after is refused made-elsewhere, naming the operation that deletes it
- *   DN26 firmware's own element is refused firmware-node, naming its file
+ *   DN26 firmware's own element is refused firmware-node, naming the installed-firmware list (story 110)
  *   DN27 a node no concept's class thread reaches is refused not-an-element, naming raw delete-node
  *   DN28 a node other nodes are elements through is refused holds-elements, naming how many and the first five
  *   DN29 more than 10,000 relationships is too-many-relationships, by the node's own or with its tags'; 10,000 goes
- *   DN30 with no assistant key it is refused not-installed, and nothing changes
+ *   DN30 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   DN31 inputs are checked: missing, not a tapestryKey, unknown
  *   DN32 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   DN33 the refusal run changed nothing and recorded nothing
@@ -64,6 +65,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const D = require('../../helpers/deleteNodeGraph');
+const { addSeedList } = require('../../helpers/firmwareListSeed');
+const LIST = `39999:${S.TA}:installed-firmware`;
+const PG = require('../../helpers/protectedGraph');
 const { readerOver, exec, fakeGraph } = require('../../helpers/graphFake');
 
 const { ROOT, TA, OWNER, ADMIN, assert, show, tmp } = S;
@@ -99,12 +103,18 @@ const get = (id, url) => ({ id, method: 'GET', url, caller: 'owner' });
 /** One harness run over a state file; { r, a }. */
 function runOn(file, requests, { cli = [], spy = false, env = null } = {}) {
   const dir = path.dirname(file);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : null });
+  // No firmware folder (story graph-operations-first-slice #110): what firmware made is the seed's list.
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests, cli }] }, { dir, env: env ? env(dir) : S.childEnv(dir, { firmwareFolder: 'empty' }) });
   return { r, a: S.answered(r) };
 }
-/** A fresh seed in a directory of its own; { file, dir, k, seed }. `mutate(state, keys)` changes it first. */
+/**
+ * A fresh seed in a directory of its own; { file, dir, k, seed }. `mutate(state, keys)` changes it first. It holds its
+ * installed-firmware list (story graph-operations-first-slice #110), naming the kernel's headers, dog's header and the
+ * firmware rover, which the cases treat as firmware's.
+ */
 async function fresh(seeder = D.seedDeleteNode, mutate = null) {
   const seed = await seeder();
+  addSeedList(seed.state, { nodes: [`39998:${S.TA}:dog`, ...(seed.uuids && seed.uuids.firmwareRover ? [seed.uuids.firmwareRover] : [])] });
   if (mutate) mutate(seed.state, seed.keys);
   const file = seed.file(tmp('delete-node-'));
   return { file, dir: path.dirname(file), k: seed.keys, seed };
@@ -143,7 +153,6 @@ function transactions(log, from = 0) {
   return out;
 }
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 const changeOf = (d) => (d && d.change && Array.isArray(d.change.changes) ? d.change.changes.find((c) => c.change === 'node-deleted') : null) || null;
 
 // ── RICH: rich deleted, then again, then history ──
@@ -542,7 +551,8 @@ test('DN13: it is listed with no guard, repeatKey [node], its one input and ever
   assert(e, `graph delete-node is listed; problems: ${show((a.req('list').body.data || {}).problems)}`);
   assert(e.kind === 'write' && e.access === 'owner-and-admins' && show(e.guards) === show([]) && show(e.repeatKey) === show(['node']),
     `a write for the owner and admins, no guard, repeatKey [node] (Decision 1); got ${show({ kind: e.kind, access: e.access, guards: e.guards, repeatKey: e.repeatKey })}`);
-  assert(show(Object.keys(e.inputs || {})) === show(['node']) && e.inputs.node.required === true, `one input, node, required; got ${show(e.inputs)}`);
+  // Every write through the path takes ruling too (ADR graph-operations-first-slice/0100 Decision 2).
+  assert(show(Object.keys(PG.ownInputs(e.inputs))) === show(['node']) && e.inputs.node.required === true, `one input, node, required; got ${show(e.inputs)}`);
   const status = Object.fromEntries((e.refusals || []).map((x) => [x.code, x.status]));
   const want = {
     'not-installed': 409, 'unknown-node': 404, 'person-node': 409, 'placeholder-node': 409, 'not-own-node': 409, 'made-elsewhere': 409,
@@ -720,9 +730,10 @@ test('DN25: a node another operation looks after is refused made-elsewhere, nami
   assert(/set-schema/.test(err(await refused('me-schema', 409, 'made-elsewhere'))), 'and a schema\'s names graph set-schema too, which replaces one');
 });
 
-test('DN26: firmware\'s own element is refused firmware-node, naming its file', async () => {
+test('DN26: firmware\'s own element is refused firmware-node, naming the installed-firmware list', async () => {
+  // Story graph-operations-first-slice #110: what firmware made is read from the list, not from its element file.
   const body = await refused('fw-rover', 409, 'firmware-node');
-  assert(/concepts\/dog\/elements\/rover\.json/.test(err(body)) && /seed-firmware|A10\.37/.test(err(body)), `names the file and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
+  assert(err(body).includes(`the installed-firmware list (${LIST}) names`) && /seed-firmware|A10\.37/.test(err(body)), `names the list and lifecycle seed-firmware (Decision 5); got ${show(body)}`);
 });
 
 test('DN27: a node no concept\'s class thread reaches is refused not-an-element, naming raw delete-node', async () => {
@@ -768,8 +779,8 @@ test('DN30: with no assistant key it is refused not-installed, and nothing chang
   const { a } = runOn(file, [post('ni', 'owner', { node: k.lucky })], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant key, 409 not-installed (Decision 2); got ${x.status} ${show(x.body)}`);
-  assert(err(x.body).includes(ADVICE) && !err(x.body).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own: the firmware isn't installed. ${ADVICE} Nothing changed.`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   assert(show(S.readState(file).nodes) === show(before.nodes), 'and nothing changes');
 });
 

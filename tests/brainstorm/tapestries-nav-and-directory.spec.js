@@ -100,6 +100,12 @@ test.describe('Tapestries nav + directory (tapestries #1)', () => {
     await page.route('**/api/profiles?pubkeys=*', (r) =>
       r.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ success: true, profiles: { [TA_PK]: { display_name: AUTHOR_NAME } } }) }));
+    // graph-operations-first-slice #113 (test plan RA6): the directory asks the server for the tapestry concept's
+    // address, and scans by what it answers.
+    await page.route('**/api/concept-graph/firmware-concept/**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ success: true, slug: 'tapestry', installed: true, address: TAPESTRY_CONCEPT, basis: 'kernel' }),
+    }));
     // Since tapestries #9 the directory also asks the graph which tapestries it holds under
     // another author's tapestry concept. This suite's instance holds none; without the mock
     // the read would reach whatever server is under test.

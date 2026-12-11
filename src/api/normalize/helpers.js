@@ -57,6 +57,9 @@ function publishToStrfry(event) {
       if (err) reject(new Error(`strfry import failed: ${err.message}`));
       else resolve();
     });
+    // A child that exits before it reads (strfry not installed) fails the write with EPIPE; its exit says
+    // why, through exec's callback, so the stream's error is dropped rather than left to stop the process.
+    child.stdin.on('error', () => {});
     child.stdin.write(JSON.stringify(event) + '\n');
     child.stdin.end();
   });

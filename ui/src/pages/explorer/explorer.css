@@ -625,6 +625,22 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* The notes under the Properties table (B9; ADR tapestry-explorer-read/0004 Decision 6): one sentence each, 8 px
+   apart, under a hairline, as the foot stands. */
+.explorer .explorer-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: var(--line-1) solid var(--border-hairline);
+}
+
+/* A heading with no sort button, in the Core nodes table (ADR tapestry-explorer-read/0004 Decision 7): it keeps a
+   control's height, so its heading row stands as high as every other table's. */
+.explorer .explorer-heading-plain {
+  min-height: var(--control-h);
+}
+
 /* The refusal: alone in the main area, no wider than --container-prose, its title then its lines 16 px apart. */
 .explorer .explorer-refusal {
   display: flex;

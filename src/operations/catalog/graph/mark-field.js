@@ -3,35 +3,23 @@
  * graph mark-field — mark a concept's field, so its elements carry the field's value on their Neo4j nodes (story
  * graph-operations-foundation #5, AC2 and AC3; ADR graph-operations-foundation/0005 Decision 7).
  *
- * A write through the write path: its guard is field-mark-allowed, it is safe to repeat by concept and field, and it
- * signs nothing. The mark is one HAS_ELEMENT edge from the set of neo4j properties that are also fields to the field's
- * property node; on a new mark, every current element of the concept whose JSON gives the field a value carries it as
+ * A write through the write path, with no guard: it is safe to repeat by concept and field, and it signs nothing. The
+ * mark is one HAS_ELEMENT edge from the set of neo4j properties that are also fields to the field's property node; on a
+ * new mark, every current element of the concept whose JSON gives the field a value carries it as
  * <concept key>_<field>, in the same transaction (_fields.js).
  *
- * Its first write is the lock on the concept's header, which the property writes take, and it runs its guard's rule
- * again after it (ADR graph-operations-first-slice/0018 Decision 11 and Amendment 4, item 2; story #43). The write path
- * runs the guard before apply, so before the lock; the second run judges the field as a property write that held the
- * header left it.
+ * Its eight refusals are its own checks of its inputs, _fields.js's checkMark (story graph-operations-first-slice #105,
+ * ADR graph-operations-first-slice/0105). Its first write is the lock on the concept's header, which the property
+ * writes take (ADR graph-operations-first-slice/0018 Decision 11; story #43), and it reads nothing before it: the checks
+ * run once, after the lock, so they judge the field as a property write that held the header left it.
  */
 
 const { CHANGE_ENTRY } = require('../../changes');
-const { refusal } = require('../../refusal');
 const N = require('./_nodes');
 const F = require('./_fields');
 const S = require('./_sets');
 
 const FIELD_PATTERN = '^[A-Za-z][A-Za-z0-9_]{0,63}$';
-const RULE = 'field-mark-allowed';
-const itemsOf = (inputs) => [{ concept: inputs.concept, field: inputs.field }];
-
-/** Run the guard's rule again, after the lock, and throw its first violation as the write path throws a guard's. */
-async function recheck(read, inputs) {
-  const { findRule } = require('../../rules');
-  const rule = findRule(RULE);
-  if (!rule) throw new Error(`the rule ${RULE} isn't loaded`);
-  const found = await rule.violations(itemsOf(inputs), read);
-  if (found && found.length) throw refusal(found[0].code, found[0].message, { rule: rule.name });
-}
 
 module.exports = {
   group: 'graph',
@@ -62,25 +50,21 @@ module.exports = {
       },
     },
   },
-  refusals: [F.TOO_MANY_ELEMENTS],
-  guards: [{ rule: RULE, items: itemsOf }],
+  refusals: [...F.MARK_REFUSALS, F.TOO_MANY_ELEMENTS],
+  guards: [],
   repeatKey: ['concept', 'field'],
 
   async apply(inputs, ctx) {
     const { tx } = ctx;
     const read = (cypher, params) => tx.read(cypher, params);
-    // The lock on the concept's header, then the rule again: a type change or a removal that committed while this
-    // write waited for the lock is refused as the guard refuses it (ADR 0018 Amendment 4, item 2).
+    // The lock on the concept's header, then the checks, once: a type change or a removal that committed while this
+    // write waited for the lock is refused, and a field added meanwhile is marked (ADR 0105 Decisions 5 and 6).
     await S.lockNode(tx, inputs.concept);
-    await recheck(read, inputs);
-    // The rule has checked each of these, after the lock, in this transaction.
-    const concept = await F.conceptOf(read, inputs.concept);
-    const node = concept ? await F.propertyNodeOf(read, concept, inputs.field) : null;
-    const set = await F.firstSetOf(read);
-    if (!concept || !node || !set) throw new Error('the concept, the field\'s property node or the first set went missing after its guard passed');
-    const elements = await F.elementsOf(read, concept, F.MAX_ELEMENTS + 1);
+    const checked = await F.checkMark(read, { concept: inputs.concept, field: inputs.field });
+    const { concept, node, set, property } = checked;
+    // The checks read the elements unless the field was already marked; too-many-elements comes after the eight.
+    const elements = checked.elements || await F.elementsOf(read, concept, F.MAX_ELEMENTS + 1);
     if (elements.length > F.MAX_ELEMENTS) throw F.tooManyElements(concept);
-    const property = F.propertyName(concept.oKey, inputs.field);
     const mark = { concept: concept.key, field: inputs.field, property, node };
     const { counters, rows } = await tx.run(
       `MATCH (s:TapestryNode {tapestryKey: $set}) WHERE NOT s:GraphChange
@@ -91,7 +75,7 @@ module.exports = {
     );
     if (!counters.relationshipsCreated) {
       // It made none and found none: another write deleted one of the two since it was found.
-      if (!N.linkFound(rows)) throw new Error('the field\'s property node or the first set went missing after its guard passed');
+      if (!N.linkFound(rows)) throw new Error('the field\'s property node or the first set went missing after it was checked');
       // Already marked: it writes nothing else, and map-fields is the catch-up (Decision 7, step 5).
       const carried = elements.filter((e) => e.copies[property] !== undefined).length;
       return { data: { mark, outcome: 'already-marked', carried, skipped: [] }, changes: [] };

@@ -10,6 +10,10 @@
  * under the parent: this instance's own set there with the name, or at the address the name gives, is answered
  * untouched. It records a change entry when it makes a set, and signs nothing: the set is the node the nostr import
  * would make of the letter today's create-set signs, plus its JSON (_eventless.js).
+ *
+ * It refuses a parent no superset reaches, unreached-parent, since by the firmware's R6 a link starts at a set, which a
+ * superset reaches (story graph-operations-first-slice #101, ADR graph-operations-first-slice/0101 Decision 9). The lock
+ * on the parent keeps an unlink-set of it from leaving it unreached while this call runs.
  */
 
 const dtag = require('../../../lib/dtag');
@@ -71,7 +75,7 @@ async function setConceptOf(read) {
   return { uuid, concept: typeof r.concept === 'string' ? r.concept : null, superset: typeof r.superset === 'string' ? r.superset : null };
 }
 
-/** What the refusal not-installed says, naming what is missing. */
+/** What the refusal not-installed says when the set concept is missing, naming it; the keyless one says its own. */
 function notInstalled(missing) {
   return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`;
 }
@@ -112,7 +116,7 @@ module.exports = {
   access: 'owner-and-admins',
   summary: "A set under a concept's superset or another set, with no event",
   description: [
-    "Makes a set named `name` directly under `parent`, the tapestryKey of a concept's superset or of a set: one class-thread link from `parent` to it. Every concept whose class thread reaches `parent` then reaches the set, so an element put in it later belongs to each of them; `threads` names them. The set is an element of the set concept. Nothing is signed or sent anywhere. The set is the node the nostr import would make of the letter today's create-set signs, at the address that letter would carry, with its tags (`d`, `name`, a `z` naming the set concept, an `s` naming the parent, `description` when one is given, and `json`), and no event: a letter published for it later lands on the same node. The name is trimmed, and each run of white space inside it becomes one space.",
+    "Makes a set named `name` directly under `parent`, the tapestryKey of a concept's superset or of a set: one class-thread link from `parent` to it. Every concept whose class thread reaches `parent` then reaches the set, so an element put in it later belongs to each of them; `threads` names them. The set is an element of the set concept. Nothing is signed or sent anywhere. The set is the node the nostr import would make of the letter today's create-set signs, at the address that letter would carry, with its tags (`d`, `name`, a `z` naming the set concept, an `s` naming the parent, `description` when one is given, and `json`), and no event: a letter published for it later lands on the same node. The name is trimmed, and each run of white space inside it becomes one space. A `parent` no superset reaches, one no IS_THE_CONCEPT_FOR link ends at or above, is refused (`unreached-parent`): by the firmware's rules a set's link starts at a set, which a superset reaches.",
     "Its JSON is word-wrapper JSON, as firmware's set files hold it: a `word` block naming it, and a `set` section holding its slug, name, title and description. Before anything is written, the JSON is checked against the set concept's JSON Schema (BIBLE §10, rule 4: the rule `element-fits-schema`); JSON that doesn't fit is refused (`invalid-fields`). For each other concept the set is an element of, such as word, `concepts` says whether its JSON fits that concept's schema too; those never stop it. A concept header is not a parent: pass its superset's tapestryKey.",
     "Safe to repeat: when this instance's own set directly under `parent` has the name, or sits at the address the name gives, it changes nothing, records nothing and answers `already-exists` with that set, naming in `differs` the name when it differs at all and the description when one is given that differs. Another author's set under the parent isn't a repeat. The set is in this instance's graph only: only a backup keeps it.",
   ].join('\n\n'),
@@ -166,7 +170,7 @@ module.exports = {
       },
     },
   },
-  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, NO_FREE_ADDRESS],
+  refusals: [BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, UNKNOWN_PARENT, S.NOT_A_PARENT, S.UNREACHED_PARENT, NO_FREE_ADDRESS],
   // The rule's refusals are listed through the guard, but its items are empty: the JSON it judges is built from the
   // graph, inside the write, so apply runs the rule on it (ADR 0027 Decision 1, as ADR 0020 Decision 12 does).
   guards: [{ rule: 'element-fits-schema', items: () => [] }],
@@ -181,7 +185,7 @@ module.exports = {
     const slug = dtag.slug(name);
     const description = cleanDescription(inputs.description);
     const ta = K.assistant();
-    if (!ta) throw refusal(NOT_INSTALLED.code, notInstalled('no assistant key, the would-be author of every node a write makes'));
+    if (!ta) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made. ${K.NO_ASSISTANT_KEY}`);
 
     // 2. The lock on the parent (Decision 5): every call that could make the same set names it, so they go one at a
     // time, and the second finds what the first made. Every read comes after it.
@@ -214,6 +218,10 @@ module.exports = {
         changes: [],
       };
     }
+
+    // 5a. R6: the set's link starts at the parent, which must be a set a superset reaches (ADR 0101 Decision 9). After
+    // the repeat, so a repeat answers as it did.
+    await S.requireReached(read, parentNode, 'parent');
 
     // 6. The address (Decision 8): the one today's create-set and add-subset give the name and parent, else the first
     // free versioning nonce.

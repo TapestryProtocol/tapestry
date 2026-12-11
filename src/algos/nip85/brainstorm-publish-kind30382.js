@@ -16,6 +16,7 @@ const neo4j = require('neo4j-driver');
 const nostrTools = require('nostr-tools');
 const { getConfigFromFile } = require('../../utils/config');
 const { ownerScoreSigners } = require('./ownerScoreSigners');
+const { decodeStoredKey } = require('../../lib/stored-key');
 
 // Get config
 const neo4jUri = getConfigFromFile('NEO4J_URI', 'bolt://localhost:7687');
@@ -127,7 +128,8 @@ function processUserRecord(record) {
 function secretOf(privkey) {
   if (privkey instanceof Uint8Array) return privkey;
   const s = String(privkey);
-  if (s.startsWith('nsec')) return nostrTools.nip19.decode(s).data;
+  // A key that can't be decoded throws a fixed error that holds none of it (ADR security-auth-exposure/0008).
+  if (s.startsWith('nsec')) return decodeStoredKey(s, 'the Assistant key');
   return Uint8Array.from(Buffer.from(s, 'hex'));
 }
 
@@ -186,6 +188,9 @@ function importToStrfry(events) {
       if (stderr) console.log(`strfry import stderr: ${stderr.trim()}`);
       resolve({ success: true, output: (stdout || '').trim() });
     });
+    // A child that exits before it reads (strfry not installed) fails the write with EPIPE; its exit says
+    // why, through exec's callback, so the stream's error is dropped rather than left to stop the process.
+    child.stdin.on('error', () => {});
     // Write one JSON event per line
     for (const event of events) {
       child.stdin.write(JSON.stringify(event) + '\n');

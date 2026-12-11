@@ -1,10 +1,27 @@
 /**
  * Brainstorm network status API endpoint
  * Provides information about follows network status
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010). The hops
+ * value of each count is the query parameter $hops, never part of the query's text.
  */
 
 const fs = require('fs');
-const { runCypherShell } = require('../../lib/cypher-shell');
+const { logFailure } = require('../../lib/answer-failure');
+
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../lib/neo4j-driver');
+
+const USERS_AT_HOPS = 'MATCH (n:NostrUser) WHERE n.hops = $hops RETURN count(n) AS count';
+const DISCONNECTED_USERS = 'MATCH (n:NostrUser) WHERE n.hops = 999 OR n.hops IS NULL RETURN count(n) AS count';
+const FOLLOWS_NETWORK = 'MATCH (n:NostrUser) WHERE n.hops < 100 RETURN count(n) AS count';
+const READ_TIMEOUT = { timeout: 15000 };
+
+/** The count in the first row under alias, when it is a whole number of 0 or more; otherwise null. */
+function countOf(rows, alias) {
+    const n = rows.length > 0 ? rows[0][alias] : undefined;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -85,54 +102,30 @@ function getNetworkStatus(req, res) {
         // Count users by hops
         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 999].forEach(hops => {
             promises.push(
-                new Promise((resolve) => {
-                    let query;
+                Promise.resolve().then(() => {
                     if (hops === 999) {
                         // Disconnected users (hops = 999)
-                        query = `MATCH (n:NostrUser) WHERE n.hops = 999 OR n.hops IS NULL RETURN count(n) as count`;
-                    } else {
-                        query = `MATCH (n:NostrUser) WHERE n.hops = ${hops} RETURN count(n) as count`;
+                        return driver().runCypher(DISCONNECTED_USERS, {}, READ_TIMEOUT);
                     }
-                    
-                    runCypherShell({ label: 'count users by hops', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
-                        try {
-                            // Parse count from output
-                            const match = stdout.match(/(\d+)/);
-                            if (match && match[1]) {
-                                result.byHops[hops] = parseInt(match[1], 10);
-                            }
-                        } catch (e) {
-                            console.error(`Error parsing hops=${hops} count:`, e);
-                        }
-                        resolve();
-                    }, (error) => {
-                        // The helper's fixed message (story security-auth-exposure #13).
-                        console.error(`Error counting users with hops=${hops}:`, error);
-                        resolve();
-                    });
+                    const d = driver();
+                    return d.runCypher(USERS_AT_HOPS, { hops: d.wholeNumber(hops) }, READ_TIMEOUT);
+                }).then((rows) => {
+                    const count = countOf(rows, 'count');
+                    if (count !== null) result.byHops[hops] = count;
+                }, (error) => {
+                    // A failed read leaves its count at 0 and is logged as one fixed line
+                    logFailure('count users by hops', error);
                 })
             );
         });
         
         // Count total users in follows network (hops < 20)
         promises.push(
-            new Promise((resolve) => {
-                const query = `MATCH (n:NostrUser) WHERE n.hops < 100 RETURN count(n) as count`;
-                runCypherShell({ label: 'count follows network', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
-                    try {
-                        // Parse count from output
-                        const match = stdout.match(/(\d+)/);
-                        if (match && match[1]) {
-                            result.total = parseInt(match[1], 10);
-                        }
-                    } catch (e) {
-                        console.error('Error parsing follows network total:', e);
-                    }
-                    resolve();
-                }, (error) => {
-                    console.error('Error counting users in follows network:', error);
-                    resolve();
-                });
+            Promise.resolve().then(() => driver().runCypher(FOLLOWS_NETWORK, {}, READ_TIMEOUT)).then((rows) => {
+                const count = countOf(rows, 'count');
+                if (count !== null) result.total = count;
+            }, (error) => {
+                logFailure('count follows network', error);
             })
         );
     }

@@ -862,13 +862,14 @@ test('H12: a relay publish that fulfills with "connection failure: …" is "fail
   const copyRow = resultFor(cf.res.body, 'copy', COPY_REFS);
   assert(cf.res.statusCode === 200 && copyRow, `a partial failure is still a report; got ${cf.res.statusCode} ${brief(cf.res.body)}`);
   const p = placeOf(copyRow, RELAY);
-  assert(p.status === 'failed' && /connection failure/.test(String(p.error)),
+  assert(p.status === 'failed' && p.error === 'connection failure',
     `ADR 0006 §4: a fulfilled "connection failure: …" is failed, with the reason (so a newer nostr-tools can't make it lie); got ${brief(p)}`);
   assert(placeOf(copyRow, 'local').status === 'published', 'the copy is still published on this instance');
   assert(placeOf(resultFor(cf.res.body, 'upgrade'), RELAY).status === 'published', 'AC-8: a partial failure is shown, never hidden — the rest are reported');
   const rej = await runUpdate({ knobs: { relayPublish: (e) => (e.kind === 5 ? 'reject' : 'store') } });
   const delRow = resultFor(rej.res.body, 'delete', DELETE_REFS);
-  assert(rej.res.statusCode === 200 && placeOf(delRow, RELAY).status === 'failed' && /blocked: not today/.test(String(placeOf(delRow, RELAY).error)),
+  // The relay's reason is its NIP-01 prefix word alone, never the text after it (ADR security-auth-exposure/0008 Decision 1).
+  assert(rej.res.statusCode === 200 && placeOf(delRow, RELAY).status === 'failed' && placeOf(delRow, RELAY).error === 'relay refused (blocked)',
     `ADR 0006 §4: a rejected publish is failed, with the relay's reason; got ${rej.res.statusCode} ${brief(delRow)}`);
 });
 
@@ -1006,7 +1007,10 @@ test('H22: a local import that fails is reported for its item — "failed", with
   const r = await runUpdate({ knobs: { localPublish: (e) => (e.kind === 5 ? 'reject' : 'store') } });
   assert(r.res.statusCode === 200, `AC-8: a partial failure is a report, not an error; got ${r.res.statusCode} ${brief(r.res.body)}`);
   const del = resultFor(r.res.body, 'delete', DELETE_REFS);
-  assert(placeOf(del, 'local').status === 'failed' && /boom/.test(String(placeOf(del, 'local').error)), `ADR 0006 §4: failed, with the reason; got ${brief(del)}`);
+  // The reason is one from the closed list, never the error's text (ADR security-auth-exposure/0008).
+  const { REASON } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+  const local = placeOf(del, 'local');
+  assert(local.status === 'failed' && REASON.test(String(local.error)) && !/boom/.test(String(local.error)), `ADR 0006 §4: failed, with the reason; got ${brief(del)}`);
   assert(placeOf(resultFor(r.res.body, 'copy', COPY_REFS), 'local').status === 'published', 'AC-8: the copy that landed is reported as published');
 });
 

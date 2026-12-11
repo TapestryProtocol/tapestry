@@ -214,6 +214,8 @@ async function firstGraph(o) {
  */
 function routeSandbox(cypher = () => []) {
   const firmware = require(path.join(ROOT, 'src/api/normalize/firmware.js'));
+  // A JSON schema's word types from their home (story graph-operations-first-slice #120, ADR 0120 Decision 3).
+  const { JSON_SCHEMA_WORD_TYPES } = require(path.join(ROOT, 'src/lib/jsonSchemaWordTypes.js'));
   const REL = Object.fromEntries(['CLASS_THREAD_INITIATION', 'CLASS_THREAD_PROPAGATION', 'CLASS_THREAD_TERMINATION', 'CORE_NODE_JSON_SCHEMA', 'CORE_NODE_PRIMARY_PROPERTY',
     'CORE_NODE_PROPERTIES', 'CORE_NODE_PROPERTY_TREE_GRAPH', 'CORE_NODE_CORE_GRAPH', 'CORE_NODE_CONCEPT_GRAPH', 'PROPERTY_MEMBERSHIP', 'PROPERTY_ENUMERATION'].map((k) => [k, firmware.relAlias(k)]));
   const signed = [];
@@ -229,8 +231,8 @@ function routeSandbox(cypher = () => []) {
     signAndFinalize: (t) => ({ ...t, tags: t.tags.map((x) => [...x]), id: null, pubkey: TA, sig: null, created_at: 0 }),
     publishToStrfry: async () => {},
     importEventDirect: async (event, uuid) => { signed.push({ uuid, tags: event.tags.map((x) => [...x]) }); },
-    firmware: { conceptUuid: (slug) => `39998:${TA}:${slug}`, JSON_SCHEMA_WORD_TYPES: firmware.JSON_SCHEMA_WORD_TYPES },
-    JSON_SCHEMA_WORD_TYPES: firmware.JSON_SCHEMA_WORD_TYPES,
+    firmware: { conceptUuid: (slug) => `39998:${TA}:${slug}`, JSON_SCHEMA_WORD_TYPES },
+    JSON_SCHEMA_WORD_TYPES,
     REL,
   };
   vm.createContext(ctx);

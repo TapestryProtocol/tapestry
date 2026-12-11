@@ -1,8 +1,10 @@
 /**
- * Every string the Explorer shows in stories tapestry-explorer-read/1, /2 and /3, keyed by its id in
+ * Every string the Explorer shows in stories tapestry-explorer-read/1 to /4, keyed by its id in
  * product-team/guides/tapestry-explorer-design-words.md (ADR tapestry-explorer-read/0001 Decision 8, ADR
- * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10). A row with several strings is
- * a list, in the words file's order.
+ * tapestry-explorer-read/0002 Decision 7, ADR tapestry-explorer-read/0003 Decision 10, ADR tapestry-explorer-read/0004
+ * Decision 9). A row with several strings is a list, in the words file's order. One string has no row of its own:
+ * X119one, the form of X119 for one field, which the words file lacks (ADR tapestry-explorer-read/0004 Decision 10,
+ * case 5).
  *
  * Each value keeps the words file's string exactly, its {slots} and its **bold** marks included. `fill` puts the
  * values in. `parts` puts them in and gives the bold marks as parts, for a page that shows a name in bold. `within`
@@ -55,7 +57,7 @@ const WORDS = {
   X90: 'Under **{concept}**. Outside the concept **word**',
   X91: 'Under no other concept. Outside the concept **word**',
   X92: 'No superset in this graph',
-  L20: ['{n} concepts', '1 concept'],
+  L20: ["{n} concepts", "1 concept", "{n} nodes", "1 node", "{n} relationships", "1 relationship", "{n} fields", "1 field"],
   AN2: ['Show the description of {name}', 'Hide the description of {name}'],
   AN3: ['Sort by {column}', 'Sort by {column}, {state}'],
   B34: 'Clear the filter',
@@ -86,11 +88,30 @@ const WORDS = {
     title: 'No concepts yet.',
     body: 'The concepts of {graph} will show here. You add concepts on the Dashboard, outside the Explorer, or an agent adds them.',
   },
+  // Story tapestry-explorer-read/4 (ADR tapestry-explorer-read/0004 Decision 9): the Properties, Core nodes and
+  // Relationships tabs.
+  CP5: "The fields an element of the concept **{concept}** can have, each as a property node.",
+  CP6: "The eight nodes that define the concept itself.",
+  CP7: "The relationships that the graphs of the concept **{concept}** list, and those along its class thread.",
+  X81: "No relationship here has “{text}” in the name at either end.",
+  X112: ["From", "Relationship type", "To", "Listed by"],
+  X113: ["the concept graph", "the core nodes graph", "the property tree graph", "the class thread"],
+  X114: "The Elements tab lists the HAS_ELEMENT relationships, one for each element in a set.",
+  X115: "No relationship of the chosen types.",
+  X116: ["Field name", "JSON type", "Required", "Parent property", "Takes its values from"],
+  X117: ["text (string)", "number (number)", "whole number (integer)", "yes or no (boolean)", "list (array)", "group (object)", "null (null)"],
+  X118: ["Yes", "No", "No concept"],
+  X119: "The JSON Schema of the concept **{concept}** also names {n} fields that have no property node: {names}.",
+  X119one: "The JSON Schema of the concept **{concept}** also names 1 field that has no property node: {names}.",
+  X120: "The concept **{concept}** has one property node, its primary property. No property sits under it.",
+  X122: ["Role", "Name", "Labels"],
+  X123: "JSON Schema · Not set",
 };
 
 // The values that fill the slots these stories fill: {name} in X43 for the table and for its counts (B34), {graph}
 // in L16, {thing} in X80 and {things} in X73. Story 3 adds {name} for the concept page's reads, in X43 and X85's
 // fourth form, and the nouns of its two tables. elementsOf and setsOf hold a {concept} slot of their own, for `within`.
+// Story 4 adds the same for its three tables, and the nouns of the Properties and Relationships tables.
 const FILLS = {
   concepts: 'the concepts of this graph',
   counts: 'the counts',
@@ -106,6 +127,13 @@ const FILLS = {
   elementThings: 'elements',
   setThing: 'set',
   setThings: 'sets',
+  propertiesOf: 'the properties of the concept **{concept}**',
+  coreNodesOf: 'the core nodes of the concept **{concept}**',
+  relationshipsOf: 'the relationships of the concept **{concept}**',
+  propertyThing: 'property',
+  propertyThings: 'properties',
+  relationshipThing: 'relationship',
+  relationshipThings: 'relationships',
 };
 
 // Puts each value in its {slot}. Throws when a slot has no value, so a page never shows a bare brace.

@@ -6,7 +6,7 @@
  *          Amendment 1)
  *
  * Stack-free. The rule's one definition, violations(items, read), is called directly, in a child process with the
- * TA set, over a graph seeded for test/helpers/graphFake.js (its readerOver), as rules check (A10.31) will call it.
+ * TA set, over a graph seeded for test/helpers/graphFake.js (its readerOver). rules check has no scan for this rule.
  *
  *   R1  the rules' loader finds it, with its name, summary, refuses: true and two 409 refusals
  *   R2  a reserved type is refused reserved-type, declared or not, naming what makes it
@@ -18,6 +18,8 @@
  *   R8  every type the active firmware declares is reserved
  *   R9  every relationship type the instance's code names in Cypher is reserved (the list's guard)
  *   R10 the rules document holds the rule's entry and the tapestryKey rule's, and design §7 points to it
+ *   R11 the undeclared-type message for a graph that has the concept, and the reserved-type message, are held whole
+ *   R12 with no assistant key, the message for a graph with no relationship type concept is held whole, without the route
  */
 
 const fs = require('fs');
@@ -25,7 +27,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 
-const { ROOT, assert, show, tmp } = S;
+const { ROOT, assert, show, tmp, HANDLE } = S;
 const { test, run } = S.makeSuite('operations: rule relationship-type-allowed');
 
 const RULES_INDEX = path.join(ROOT, 'src/operations/rules/index.js');
@@ -69,7 +71,7 @@ const MADE_BY = {
  * Run the rule in a child: cases is { name: { items, seed: { lmdb?, noConcept? } } }; each answers { violations } or
  * { error }. The child stores RELIES_ON's json in a fresh LMDB when a case asks for it.
  */
-function runRule(cases, extra = '') {
+function runRule(cases, extra = '', { keyless = false } = {}) {
   const dir = tmp('rule-rta-');
   const script = path.join(dir, 'child.js');
   fs.writeFileSync(script, `'use strict';
@@ -102,7 +104,9 @@ const out = {};
   process.exit(0);
 })();
 `);
-  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(dir), timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
+  const env = S.childEnv(dir);
+  if (keyless) delete env.TA_PUBKEY;
+  const child = spawnSync(process.execPath, [script], { cwd: ROOT, encoding: 'utf8', env, timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
   const line = (child.stdout || '').split('RESULT:')[1];
   assert(line, `the rule's child must answer: ${(child.stderr || '').slice(-600)}`);
   const out = JSON.parse(line);
@@ -220,6 +224,10 @@ test('R6: with no relationship type concept in the graph, every type is undeclar
   const v = only(main(), 'noConcept');
   assert(v.length === 1 && v[0].code === 'undeclared-type', `with no concept, CITES is undeclared; got ${show(v)}`);
   assert(/relationship.type/i.test(String(v[0].message)) && /concept/i.test(String(v[0].message)), `the message says the relationship type concept isn't in the graph; got ${show(v[0].message)}`);
+  // Story graph-operations-first-slice #99: the message names the operation that installs firmware.
+  const want = `CITES isn't declared: this instance's relationship type concept (${HANDLE}) isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.`;
+  assert(v[0].message === want, `the message is, character for character, ${show(want)}; got ${show(v[0].message)}`);
+  assert(!String(v[0].message).includes('/api/firmware/install'), `the message doesn't name /api/firmware/install; got ${show(v[0].message)}`);
 });
 
 test('R7: over many relationships at once, it names each one that breaks it, and only those', () => {
@@ -257,6 +265,28 @@ test('R10: the rules document holds the rule\'s entry and the tapestryKey rule\'
   const design = fs.readFileSync(DESIGN, 'utf8');
   const s7 = design.slice(design.indexOf('## 7.'), design.indexOf('## 8.'));
   assert(/GRAPH_RULES\.md/.test(s7), 'design §7 points to docs/GRAPH_RULES.md');
+});
+
+test('R11: the undeclared-type message for a graph that has the concept, and the reserved-type message, are held whole', () => {
+  const out = main();
+  const undeclared = only(out, 'undeclared');
+  const wantUndeclared = `MENTIONS isn't a relationship type this graph declares. Declare it first, as an element of the relationship type concept (${HANDLE}), then add relationships of it.`;
+  assert(undeclared.length === 1 && undeclared[0].message === wantUndeclared, `MENTIONS's message is, character for character, ${show(wantUndeclared)}; got ${show(undeclared)}`);
+  const reserved = only(out, 'reserved:HAS_ELEMENT');
+  const wantReserved = 'HAS_ELEMENT is reserved: it is made by graph add-to-concept, remove-from-concept, move-element and create-element, with the checks it needs. graph add-relationship and remove-relationship take only a relationship type an owner or admin declares.';
+  assert(reserved.length === 1 && reserved[0].message === wantReserved, `HAS_ELEMENT's message is, character for character, ${show(wantReserved)}; got ${show(reserved)}`);
+});
+
+test('R12: with no assistant key, the message for a graph with no relationship type concept is held whole, without the route', () => {
+  // Review 99, finding 2: the keyless form of the changed sentence, run. The child has no TA_PUBKEY, so the rule can't
+  // name the concept's address, and the graph without the concept and the graph with it read the same.
+  const out = runRule({ noConcept: { items: [item('CITES')], seed: { noConcept: true } }, withConcept: { items: [item('CITES')] } }, '', { keyless: true });
+  const want = "CITES isn't declared: this instance's relationship type concept isn't in the graph, so it declares no types. Install the firmware first with lifecycle seed-firmware.";
+  for (const name of ['noConcept', 'withConcept']) {
+    const v = only(out, name);
+    assert(v.length === 1 && v[0].code === 'undeclared-type' && v[0].message === want, `${name}, with no assistant key: one undeclared-type whose message is, character for character, ${show(want)}; got ${show(v)}`);
+    assert(!String(v[0].message).includes('/api/firmware/install'), `${name}: the message doesn't name /api/firmware/install; got ${show(v[0].message)}`);
+  }
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

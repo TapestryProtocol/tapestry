@@ -22,7 +22,7 @@
  *
  *   S-class (source assertions, stack-free) — the structural no-strfry
  *     guarantee: relationships.js's require list is exactly
- *     {../../lib/neo4j-driver, ./firmware, ../../middleware/auth}; none of
+ *     {../../lib/neo4j-driver, ../../lib/routeFirmware, ../../middleware/auth}; none of
  *     child_process / nostr-tools / assistantKeys / publishToStrfry /
  *     signAndFinalize appear; the whitelist resolves through
  *     firmware.relAlias(...) with no whitelisted Neo4j alias as a raw string
@@ -522,7 +522,7 @@ t('U11 (AC-3): a uuid matching no node yields 404 naming exactly the missing uui
 
 /* ══════════════ S-class — structural no-strfry + registration ══════════════ */
 
-t('S1 (AC-5): relationships.js\'s import surface is exactly neo4j-driver + ./firmware + middleware/auth — structurally incapable of touching strfry', () => {
+t('S1 (AC-5): relationships.js\'s import surface is exactly neo4j-driver + lib/routeFirmware + middleware/auth — structurally incapable of touching strfry', () => {
   const src = readSafe(REL_MODULE);
   assert(src !== null,
     'src/api/normalize/relationships.js does not exist yet — the strfry-free relationship ' +
@@ -531,7 +531,7 @@ t('S1 (AC-5): relationships.js\'s import surface is exactly neo4j-driver + ./fir
   const re = /require\(\s*['"]([^'"]+)['"]\s*\)/g;
   let m;
   while ((m = re.exec(src)) !== null) specifiers.push(m[1]);
-  const expected = ['../../lib/neo4j-driver', '../../middleware/auth', './firmware'];
+  const expected = ['../../lib/neo4j-driver', '../../lib/routeFirmware', '../../middleware/auth'];
   assert(JSON.stringify(specifiers.slice().sort()) === JSON.stringify(expected),
     `relationships.js must require EXACTLY ${JSON.stringify(expected)} — the import boundary IS the ` +
     `no-strfry guarantee (ADR Option A); got ${JSON.stringify(specifiers.sort())}.`);

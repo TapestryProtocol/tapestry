@@ -1,17 +1,27 @@
 'use strict';
 /**
- * tapestry-explorer-read #3: the concept page's pure modules under src/lib, the words they hold, and the links the
- * Concepts table's "Sits under" cells carry.
+ * tapestry-explorer-read #3 and #4: the concept page's pure modules under src/lib, the words they hold, and the links
+ * the Concepts table's "Sits under" cells carry.
  *
  * Story: engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.md
  * ADR:   engineering-team/decisions/tapestry-explorer-read/0003-the-concept-page-its-reads-and-its-addresses.md
  * Plan:  engineering-team/stories/tapestry-explorer-read/3-one-concept-its-overview-elements-and-sets.test-plan.md
  *
+ * Story 4 extends this suite with the cell words of the Properties, Core nodes and Relationships tables:
+ *
+ * Story: engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.md
+ * ADR:   engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md
+ * Plan:  engineering-team/stories/tapestry-explorer-read/4-one-concept-its-properties-core-nodes-and-relationships.test-plan.md
+ *
  * Stack-free. The modules load under node; the words come from product-team/guides/tapestry-explorer-design-words.md,
- * read and parsed at run time, so no expected string is retyped where the words file holds it.
+ * read and parsed at run time, so no expected string is retyped where the words file holds it. B31's role words come
+ * from product-team/guides/tapestry-explorer-design-guide.md the same way. One string comes from story 4's plan: the
+ * singular form of X119 that the words file lacks (ADR 0004 Decision 10, case 5).
  *
  *   CL1     src/lib/explorerAddress.js and explorerConcept.js are plain CommonJS with no require and no import
- *   CA1     explorerAddress: CONCEPTS_PATH, TABS, conceptPath and tabOf (ADR Decision 5)
+ *   CA1     explorerAddress: CONCEPTS_PATH, TABS, conceptPath and tabOf (ADR Decision 5). Story 4 changes it: TABS
+ *           gains properties, core and relationships, and each new tab's address reads back to it (ADR 0004
+ *           Decision 4)
  *   CW1     WORDS.X85 holds X85's four strings and WORDS.X79 X79's six (ADR Decision 10)
  *   CW2     WORDS gains this story's ids verbatim
  *   CW3     FILLS gains thisConcept, under, tapestries, elementsOf, setsOf and the two tables' nouns; story 1's stay
@@ -26,6 +36,31 @@
  *   CS1     sitsUnderParts gives each bold concept name its tapestryKey, and the bold "word" the answer's word
  *   CC7     underLines gives each bold name of another concept its tapestryKey, and the bold "word" of X97 the
  *           answer's word; this concept's name and X88's "word" carry none (review round 1, Blocking 1)
+ *
+ * Story 4 (ADR 0004 Decisions 6 to 10; the plan's "Names this plan fixes"):
+ *
+ *   CW5     WORDS gains CP5 to CP7, X112 to X120, X122 and X123 verbatim, L20's eight forms, X81 and X119one
+ *   CW6     FILLS gains propertiesOf, coreNodesOf, relationshipsOf and the nouns of two tables; within puts each of
+ *           the three in X85's fourth form and in X43
+ *   CC8     typeCell: X117's seven words, a word outside X117, and null
+ *   CC9     requiredWords: X118's Yes and No, and an empty cell for null
+ *   CC10    valuesFromParts: concepts as linked parts, a set with no concept as plain text, X84 for a null name,
+ *           X118's "No concept" for none
+ *   CC11    listedByWords: X113's words by role, a further graph by its own name or X84, the class thread for none
+ *   CC12    ROLE_WORDS from B31, coreRows with a doubled and a missing role, and NOT_SET from X123
+ *   CC13    propertyNotes: X120 then X119, X119one for one field, X120 only for one primary row
+ *   CC14    openingTypes: every type the rows hold except HAS_ELEMENT, once each, A to Z
+ *   CC15    the page's roles, behind coreRows and ROLE_WORDS, are _concepts.js's ROLES in order, read from its source
+ *           text so no server module loads (story 4's review round 1, Non-blocking 3)
+ *
+ * Story 4's review round 1 added CC15. It guards the page's copy of the roles, so it passes now.
+ *
+ * EXPECTED NOW (story 4 pre-implementation): CA1, CW5, CW6 and CC8 to CC14 FAIL. CA1 fails because TABS holds three
+ * tabs and tabOf reads properties, core and relationships as null. CW5 fails because WORDS holds none of story 4's
+ * ids, L20 holds two forms, and X81 and X119one are missing. CW6 fails because FILLS holds none of the seven new keys.
+ * CC8 to CC14 fail because explorerConcept.js exports none of typeCell, requiredWords, valuesFromParts, listedByWords,
+ * ROLE_WORDS, coreRows, NOT_SET, propertyNotes and openingTypes. Every message names what is missing, with the ADR
+ * decision and the plan's line. Every test from story 3 other than CA1 PASSES.
  */
 
 const fs = require('fs');
@@ -38,6 +73,17 @@ const ADR = 'ADR tapestry-explorer-read/0003';
 const PLAN = 'the test plan, "Names this plan fixes"';
 const NL = String.fromCharCode(10);
 const ELLIPSIS_CP = 0x2026;
+// Story 4.
+const GUIDE_MD = path.join(ROOT, 'product-team/guides/tapestry-explorer-design-guide.md');
+const ADR4 = 'ADR tapestry-explorer-read/0004';
+const PLAN4 = 'story 4\'s test plan, "Names this plan fixes"';
+// The singular form of X119 that the words file lacks. Story 4's plan gives it, from ADR 0004 Decision 10, case 5.
+const X119_ONE = 'The JSON Schema of the concept **{concept}** also names 1 field that has no property node: {names}.';
+// _concepts.js' ROLES, the core roles in their order. Story 4's plan fixes these names.
+const ROLES = ['conceptHeader', 'superset', 'jsonSchema', 'primaryProperty', 'properties', 'propertyTreeGraph', 'conceptGraph', 'coreNodesGraph'];
+const HAS_ELEMENT = 'HAS_ELEMENT';
+// The server's list of core roles, read as text (CC15): the test loads no server module.
+const CONCEPTS_JS = path.join(ROOT, 'src/operations/catalog/graph/_concepts.js');
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -63,6 +109,21 @@ function lib(id, name, ...fns) {
   delete require.cache[require.resolve(file)];
   const M = require(file);
   for (const f of fns) assert(typeof M[f] === 'function', `${id}: src/lib/${name}.js exports ${f}() (${PLAN})`);
+  return M;
+}
+
+/**
+ * A module with what story 4 adds to it. Each wanted name ending in "()" must be a function; any other must be
+ * defined. A missing one fails with its name, the ADR decision and the plan's line.
+ */
+function lib4(id, name, decision, ...wanted) {
+  const M = lib(id, name);
+  for (const w of wanted) {
+    const fn = w.endsWith('()');
+    const k = fn ? w.slice(0, -2) : w;
+    const ok = fn ? typeof M[k] === 'function' : M[k] !== undefined;
+    assert(ok, `${id}: src/lib/${name}.js does not export ${w} yet (${ADR4} ${decision}; ${PLAN4}, src/lib/${name}.js)`);
+  }
   return M;
 }
 
@@ -143,6 +204,83 @@ function expectedWords() {
   };
 }
 
+/** What WORDS gains in story 4, read from the words file (ADR 0004 Decision 9). A row with several strings is a list. */
+function expectedWords4() {
+  return {
+    CP5: words('CP5', 'Caption')[0],
+    CP6: words('CP6', 'Caption')[0],
+    CP7: words('CP7', 'Caption')[0],
+    X112: words('X112'),
+    X113: words('X113'),
+    X114: words('X114')[0],
+    X115: words('X115')[0],
+    X116: words('X116'),
+    X117: words('X117'),
+    X118: words('X118'),
+    X119: words('X119')[0],
+    X120: words('X120')[0],
+    X122: words('X122'),
+    X123: words('X123')[0],
+    L20: words('L20'),
+    X81: words('X81')[0],
+  };
+}
+
+/**
+ * B31's eight role words, from the design guide's Core nodes line: "Eight rows in this order: concept header, ...".
+ * The guide is binding at review, so the suite reads them there.
+ */
+function b31RoleWords() {
+  const md = fs.readFileSync(GUIDE_MD, 'utf8');
+  const line = md.split(NL).find((l) => l.startsWith('- Core nodes. Caption CP6'));
+  assert(line, 'the design guide holds no B31 line that starts "- Core nodes. Caption CP6"; the guide changed');
+  const m = /Eight rows in this order: ([^.]+)\./.exec(line);
+  assert(m, `the design guide's B31 Core nodes line names no "Eight rows in this order: ..."; it reads ${show(line)}`);
+  const list = m[1].split(', ');
+  assert(list.length === 8, `the design guide's B31 names 8 roles; it names ${list.length}: ${show(list)}`);
+  return list;
+}
+
+/** Story 4's ids: tapestryKeys shaped as UUIDs, and the nodes and rows a concept's tables hold. */
+const key = (n) => `0a1b2c3d-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const end = (n, name) => ({ tapestryKey: key(n), name });
+/** dog's nodes, named as the owner's instance names them (the story's check figures). */
+const DOG = {
+  header: end(1, 'dog'),
+  superset: end(2, 'superset for the concept of dogs'),
+  schema: end(3, 'JSON schema for the concept of dogs'),
+  primary: end(4, 'primary property for the concept of dogs'),
+  properties: end(5, 'properties for the concept of dogs'),
+  treeGraph: end(6, 'property tree graph for the concept of dogs'),
+  conceptGraph: end(7, 'concept graph for the concept of dogs'),
+  coreGraph: end(8, 'core nodes graph for the concept of dogs'),
+  rover: end(9, 'Rover'),
+};
+const listedIn = (role, node) => ({ role, tapestryKey: node.tapestryKey, name: node.name });
+const rel = (type, from, to, listedBy) => ({ type, from, to, listedBy, classThread: listedBy.length === 0 || type === 'IS_THE_CONCEPT_FOR' });
+/** dog's nine Relationships rows, as list-concept-relationships answers them: by type, then the from key, then the to key. */
+function dogRelationships() {
+  const core = listedIn('coreNodesGraph', DOG.coreGraph);
+  return [
+    rel(HAS_ELEMENT, DOG.superset, DOG.rover, []),
+    rel('IS_A_PROPERTY_OF', DOG.primary, DOG.schema, [listedIn('propertyTreeGraph', DOG.treeGraph)]),
+    rel('IS_THE_CONCEPT_FOR', DOG.header, DOG.superset, [listedIn('conceptGraph', DOG.conceptGraph), core]),
+    rel('IS_THE_CONCEPT_GRAPH_FOR', DOG.conceptGraph, DOG.header, [core]),
+    rel('IS_THE_CORE_GRAPH_FOR', DOG.coreGraph, DOG.header, [core]),
+    rel('IS_THE_JSON_SCHEMA_FOR', DOG.schema, DOG.header, [core]),
+    rel('IS_THE_PRIMARY_PROPERTY_FOR', DOG.primary, DOG.header, [core]),
+    rel('IS_THE_PROPERTIES_SET_FOR', DOG.properties, DOG.header, [core]),
+    rel('IS_THE_PROPERTY_TREE_GRAPH_FOR', DOG.treeGraph, DOG.header, [core]),
+  ];
+}
+/** A Properties row, as list-properties answers it. */
+const propertyRow = (n, name, primary = false) => ({
+  address: null, author: null, name, own: true, tapestryKey: key(n),
+  primary, parents: [], type: null, required: null, description: null, valuesFrom: [],
+});
+/** A Core nodes row, as list-core-nodes answers it. */
+const coreNode = (role, node, labels) => ({ role, address: null, author: null, name: node.name, own: true, tapestryKey: node.tapestryKey, labels });
+
 /** The source with comments taken out. */
 const codeOf = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 
@@ -161,21 +299,35 @@ test('CL1: src/lib/explorerAddress.js and explorerConcept.js are plain CommonJS:
 });
 
 // ── CA ──
-test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts, TABS overview, elements and sets; conceptPath(key, tab) spells Decision 5\'s addresses; tabOf reads a segment back, an empty one as overview and an unknown one as null', () => {
+test('CA1: explorerAddress holds CONCEPTS_PATH /explorer/concepts and TABS overview, elements, sets, properties, core and relationships; conceptPath(key, tab) spells each tab\'s address; tabOf reads each tab back from its address, an empty segment as overview and an unknown one as null', () => {
   const A = lib('CA1', 'explorerAddress', 'conceptPath', 'tabOf');
-  const key = '0a1b2c3d-0000-4000-8000-000000000001';
+  const k = key(1);
+  const base = `/explorer/concept/${k}`;
+  const tabs = ['overview', 'elements', 'sets', 'properties', 'core', 'relationships'];
   const wrong = [];
   if (A.CONCEPTS_PATH !== '/explorer/concepts') wrong.push(`CONCEPTS_PATH is ${show(A.CONCEPTS_PATH)}`);
-  if (!same(A.TABS, ['overview', 'elements', 'sets'])) wrong.push(`TABS is ${show(A.TABS)}`);
-  for (const [args, want] of [[[key], `/explorer/concept/${key}`], [[key, 'overview'], `/explorer/concept/${key}`], [[key, 'elements'], `/explorer/concept/${key}/elements`], [[key, 'sets'], `/explorer/concept/${key}/sets`]]) {
+  if (!same(A.TABS, tabs)) wrong.push(`TABS is ${show(A.TABS)}, want ${show(tabs)}`);
+  const paths = [[[k], base], [[k, 'overview'], base], ...tabs.slice(1).map((t) => [[k, t], `${base}/${t}`])];
+  for (const [args, want] of paths) {
     const got = A.conceptPath(...args);
     if (got !== want) wrong.push(`conceptPath(${args.map(show).join(', ')}) is ${show(got)}, want ${show(want)}`);
   }
-  for (const [seg, want] of [[undefined, 'overview'], ['', 'overview'], [null, 'overview'], ['elements', 'elements'], ['sets', 'sets'], ['properties', null], ['Elements', null], ['nope', null]]) {
+  const segments = [
+    [undefined, 'overview'], ['', 'overview'], [null, 'overview'],
+    ...tabs.slice(1).map((t) => [t, t]),
+    ['Properties', null], ['pictures', null], ['core-nodes', null], ['Elements', null], ['nope', null],
+  ];
+  for (const [seg, want] of segments) {
     const got = A.tabOf(seg);
     if (got !== want) wrong.push(`tabOf(${show(seg)}) is ${show(got)}, want ${show(want)}`);
   }
-  assert(wrong.length === 0, `CA1: ${wrong.join('; ')} (${ADR} Decision 5)`);
+  // Opening a tab's address again opens the same tab (B24): its last segment reads back to the tab.
+  for (const t of tabs.slice(1)) {
+    const at = A.conceptPath(k, t);
+    const back = A.tabOf(String(at).split('/').pop());
+    if (back !== t) wrong.push(`the address ${show(at)} reads back as ${show(back)}, want ${show(t)}`);
+  }
+  assert(wrong.length === 0, `CA1: ${wrong.join('; ')} (${ADR4} Decision 4: TABS becomes ${show(tabs)}; ${PLAN4}, src/lib/explorerAddress.js; ${ADR} Decision 5)`);
 });
 
 // ── CW ──
@@ -240,6 +392,58 @@ test('CW4: within(template, slot, inner) puts inner in the slot as written, its 
   const t3 = M.within('a {x} b', 'x', '$& and $1');
   if (t3 !== 'a $& and $1 b') wrong.push(`within keeps $& as written; got ${show(t3)}`);
   assert(wrong.length === 0, `CW4: ${wrong.join('; ')} (${ADR} Decision 10: "A fill that holds bold and a slot")`);
+});
+
+test('CW5: WORDS gains CP5, CP6, CP7, X112 to X120, X122 and X123 as the words file holds them, a row with several strings as a list; L20 holds its eight forms; X81 holds its string; X119one holds the singular form of X119', () => {
+  const want = expectedWords4();
+  // The words file's rows hold what story 4 reads from them.
+  const sizes = { X112: 4, X113: 4, X116: 5, X117: 7, X118: 3, X122: 3, L20: 8 };
+  for (const [id, n] of Object.entries(sizes)) assert(want[id].length === n, `the words file's ${id} holds ${n} strings; it holds ${want[id].length}: ${show(want[id])}; the words file changed`);
+  const one = want.X119.split('{n} fields that have').join('1 field that has');
+  assert(one === X119_ONE, `X119one reads X119 with one field: ${show(one)}; the plan gives ${show(X119_ONE)}; the words file changed X119`);
+  want.X119one = X119_ONE;
+  const { WORDS } = lib('CW5', 'explorerWords');
+  const wrong = [];
+  for (const [id, value] of Object.entries(want)) {
+    if (!(id in WORDS)) { wrong.push(`WORDS has no ${id}`); continue; }
+    if (!same(WORDS[id], value)) wrong.push(`WORDS.${id} is ${show(WORDS[id])}, want ${show(value)}`);
+  }
+  assert(wrong.length === 0, `CW5: ${wrong.length} of ${Object.keys(want).length} value(s) missing or different: ${wrong.join('; ')} (${ADR4} Decision 9, and Decision 10 case 5 for X119one; ${PLAN4}, src/lib/explorerWords.js)`);
+});
+
+test('CW6: FILLS gains propertiesOf, coreNodesOf and relationshipsOf, each "the {noun} of the concept **{concept}**", and the nouns property, properties, relationship and relationships; within puts each of the three in X85\'s fourth form and in X43, its bold name and its slot kept', () => {
+  const x85 = words('X85');
+  const x43 = words('X43')[0];
+  // X85's third string without "Reading " and the ellipsis: "the elements of the concept **{concept}**".
+  const elementsOf = x85[2].slice('Reading '.length, -1);
+  assert(elementsOf.startsWith('the elements of the concept '), `X85's third string reads "Reading the elements of the concept ..."; it reads ${show(x85[2])}`);
+  const nounOf = (noun) => elementsOf.replace('the elements ', `the ${noun} `);
+  // Each noun as the words file writes it: X94 and W6 for properties, L20 for relationships, X177 for core nodes.
+  const properties = words('X94')[1].replace('{n} ', '');
+  const property = words('W6', 'Words')[1].replace('1 ', '');
+  const relationships = words('L20')[4].replace('{n} ', '');
+  const relationship = words('L20')[5].replace('1 ', '');
+  const coreNodes = words('X177')[4].toLowerCase();
+  const want = {
+    propertiesOf: nounOf(properties),
+    coreNodesOf: nounOf(coreNodes),
+    relationshipsOf: nounOf(relationships),
+    propertyThing: property,
+    propertyThings: properties,
+    relationshipThing: relationship,
+    relationshipThings: relationships,
+  };
+  const M = lib('CW6', 'explorerWords', 'within', 'parts');
+  const wrong = Object.entries(want).filter(([k, v]) => M.FILLS[k] !== v).map(([k, v]) => `FILLS.${k} is ${show(M.FILLS[k])}, want ${show(v)}`);
+  for (const k of ['propertiesOf', 'coreNodesOf', 'relationshipsOf']) {
+    if (typeof M.FILLS[k] !== 'string') continue;
+    for (const [what, template] of [['X85\'s fourth form', x85[3]], ['X43', x43]]) {
+      const got = norm(M.parts(M.within(template, 'name', M.FILLS[k]), { concept: 'dog' }));
+      const wantParts = marked(fillLocal(template, { name: want[k].split('{concept}').join('dog') }));
+      if (!same(got, wantParts)) wrong.push(`${what} with FILLS.${k} and dog gives ${show(got)}, want ${show(wantParts)}`);
+    }
+  }
+  assert(wrong.length === 0, `CW6: ${wrong.join('; ')} (${ADR4} Decision 9: "FILLS gains"; ${PLAN4}, src/lib/explorerWords.js)`);
 });
 
 // ── CC: explorerConcept ──
@@ -461,12 +665,235 @@ test('CS1: sitsUnderParts(placement, WORDS, wordKey) gives each bold concept nam
   assert(wrong.length === 0, `CS1: ${wrong.join('; ')} (${ADR} Decision 9)`);
 });
 
+// ── CC: explorerConcept, story 4 ──
+test('CC8: typeCell(type, WORDS) gives X117\'s string, its plain word and the stored word for each of X117\'s seven words; a word outside X117 as its own text and stored word with no plain word; and an empty cell for null', () => {
+  const C = lib4('CC8', 'explorerConcept', 'Decisions 6 and 9', 'typeCell()');
+  const { WORDS } = lib('CC8', 'explorerWords');
+  const x117 = words('X117');
+  const cases = x117.map((s) => {
+    const stored = /\(([^()]+)\)$/.exec(s)[1];
+    return [stored, { text: s, plain: s.slice(0, s.indexOf(' (')), stored }];
+  });
+  cases.push(
+    ['uuid', { text: 'uuid', plain: null, stored: 'uuid' }],
+    // X117 stores its words in lower case, so "String" is a word outside X117.
+    ['String', { text: 'String', plain: null, stored: 'String' }],
+    [null, { text: '', plain: null, stored: null }],
+  );
+  const wrong = [];
+  for (const [type, want] of cases) {
+    let got;
+    try { got = C.typeCell(type, WORDS); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`typeCell(${show(type)}) is ${show(got)}, want ${show(want)}`);
+  }
+  assert(wrong.length === 0, `CC8: ${wrong.join('; ')} (${ADR4} Decision 6, "JSON type"; ${PLAN4}, typeCell)`);
+});
+
+test('CC9: requiredWords(required, WORDS) reads X118\'s "Yes" for true and "No" for false, and leaves the cell empty for null', () => {
+  const C = lib4('CC9', 'explorerConcept', 'Decisions 6 and 9', 'requiredWords()');
+  const { WORDS } = lib('CC9', 'explorerWords');
+  const x118 = words('X118');
+  const wrong = [];
+  for (const [required, want] of [[true, x118[0]], [false, x118[1]], [null, '']]) {
+    let got;
+    try { got = C.requiredWords(required, WORDS); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`requiredWords(${show(required)}) is ${show(got)}, want ${show(want)}`);
+  }
+  assert(wrong.length === 0, `CC9: ${wrong.join('; ')} (${ADR4} Decision 6, "Required", and Decision 10 case 7; ${PLAN4}, requiredWords)`);
+});
+
+test('CC10: valuesFromParts(valuesFrom, WORDS) gives one part for each source in the answer\'s order: a concept\'s name with its tapestryKey, a set with no concept as its own name with no key, X84 for a null name; with no source, X118\'s "No concept"; its text joins the parts with a comma and a space', () => {
+  const C = lib4('CC10', 'explorerConcept', 'Decisions 6, 9 and 10', 'valuesFromParts()');
+  const { WORDS } = lib('CC10', 'explorerWords');
+  const noConcept = words('X118')[2];
+  const x84 = words('X84')[0];
+  const source = (start, concept) => ({ start, concept });
+  const part = (text, k) => ({ text, key: k });
+  const glossary = end(20, 'physics glossary entry');
+  const ant = end(21, 'ant');
+  const zebra = end(22, 'zebra');
+  const colors = end(23, 'colors');
+  const nameless = { tapestryKey: key(24), name: null };
+  const cases = [
+    ['one concept, as relatedTerms takes it', [source(end(30, 'superset for the concept of physics glossary entries'), glossary)],
+      [part(glossary.name, glossary.tapestryKey)]],
+    ['two concepts, then a set with no concept', [source(end(31, 'superset for the concept of ants'), ant), source(end(32, 'superset for the concept of zebras'), zebra), source(colors, null)],
+      [part('ant', ant.tapestryKey), part('zebra', zebra.tapestryKey), part('colors', null)]],
+    ['a set with no concept alone (Decision 10, case 4)', [source(colors, null)], [part('colors', null)]],
+    ['a concept with a null name, then a start with a null name and no concept', [source(end(33, 'superset'), nameless), source({ tapestryKey: key(34), name: null }, null)],
+      [part(x84, nameless.tapestryKey), part(x84, null)]],
+    ['no source', [], [part(noConcept, null)]],
+  ];
+  const wrong = [];
+  for (const [what, valuesFrom, parts] of cases) {
+    const want = { text: parts.map((p) => p.text).join(', '), parts };
+    let got;
+    try { got = C.valuesFromParts(valuesFrom, WORDS); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CC10: ${wrong.join('; ')} (${ADR4} Decision 6, "Takes its values from", and Decision 10 case 4; ${PLAN4}, valuesFromParts)`);
+});
+
+test('CC11: listedByWords(listedBy, WORDS) reads X113\'s words for the concept graph, the core nodes graph and the property tree graph by role, a further graph by its own name or X84, joined by a comma and a space, and "the class thread" for a row no graph lists', () => {
+  const C = lib4('CC11', 'explorerConcept', 'Decisions 8 and 9', 'listedByWords()');
+  const { WORDS } = lib('CC11', 'explorerWords');
+  const x113 = words('X113');
+  const x84 = words('X84')[0];
+  const concept = listedIn('conceptGraph', DOG.conceptGraph);
+  const core = listedIn('coreNodesGraph', DOG.coreGraph);
+  const tree = listedIn('propertyTreeGraph', DOG.treeGraph);
+  const further = (n, name) => ({ role: null, tapestryKey: key(n), name });
+  const cases = [
+    ['dog\'s IS_THE_CONCEPT_FOR', [concept, core], `${x113[0]}, ${x113[1]}`],
+    ['dog\'s IS_A_PROPERTY_OF', [tree], x113[2]],
+    ['the three role graphs', [concept, core, tree], `${x113[0]}, ${x113[1]}, ${x113[2]}`],
+    ['the core nodes graph, then two further graphs by name', [core, further(40, 'alpha graph'), further(41, 'beta graph')], `${x113[1]}, alpha graph, beta graph`],
+    ['a further graph with no name', [further(42, null)], x84],
+    ['a role graph with no name reads its role\'s words', [{ role: 'conceptGraph', tapestryKey: key(43), name: null }], x113[0]],
+    ['no graph lists the row', [], x113[3]],
+  ];
+  const wrong = [];
+  for (const [what, listedBy, want] of cases) {
+    let got;
+    try { got = C.listedByWords(listedBy, WORDS); } catch (err) { got = `threw ${err.message}`; }
+    if (got !== want) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CC11: ${wrong.join('; ')} (${ADR4} Decision 8, "Listed by", and Decision 10 case 3; ${PLAN4}, listedByWords)`);
+});
+
+test('CC12: ROLE_WORDS maps each core role to B31\'s words; coreRows(coreNodes, missing) gives one row for each node in role order then by tapestryKey, two rows for a doubled role, and a row with no node for each missing role; NOT_SET is X123\'s half after the dot', () => {
+  const C = lib4('CC12', 'explorerConcept', 'Decisions 7 and 9', 'ROLE_WORDS', 'coreRows()', 'NOT_SET');
+  const roleWords = b31RoleWords();
+  const [x123Role, x123Value] = words('X123')[0].split(' · ');
+  assert(x123Role === roleWords[2], `X123's first half reads B31's word for the JSON Schema role, ${show(roleWords[2])}; it reads ${show(x123Role)}; a guide changed`);
+  const wantWords = Object.fromEntries(ROLES.map((r, i) => [r, roleWords[i]]));
+  const wrong = [];
+  if (!same(C.ROLE_WORDS, wantWords)) wrong.push(`ROLE_WORDS is ${show(C.ROLE_WORDS)}, want ${show(wantWords)}`);
+  if (C.NOT_SET !== x123Value) wrong.push(`NOT_SET is ${show(C.NOT_SET)}, want ${show(x123Value)}`);
+  const labels = ['ListItem', 'NostrEvent', 'TapestryNode'];
+  const dog = {
+    conceptHeader: coreNode('conceptHeader', DOG.header, labels),
+    superset: coreNode('superset', DOG.superset, labels),
+    jsonSchema: coreNode('jsonSchema', DOG.schema, labels),
+    primaryProperty: coreNode('primaryProperty', DOG.primary, labels),
+    properties: coreNode('properties', DOG.properties, labels),
+    propertyTreeGraph: coreNode('propertyTreeGraph', DOG.treeGraph, labels),
+    conceptGraph: coreNode('conceptGraph', DOG.conceptGraph, labels),
+    coreNodesGraph: coreNode('coreNodesGraph', DOG.coreGraph, labels),
+  };
+  const row = (role, node) => ({ role, words: wantWords[role], node });
+  // A second concept graph whose tapestryKey sorts before dog's own.
+  const second = coreNode('conceptGraph', { tapestryKey: key(0), name: 'second concept graph for the concept of dogs' }, labels);
+  const shuffled = (list) => [list[5], list[0], list[7], list[2], ...list.filter((_, i) => ![0, 2, 5, 7].includes(i))];
+  const all = ROLES.map((r) => dog[r]);
+  const cases = [
+    ['dog\'s eight nodes, given out of order', shuffled(all), [], ROLES.map((r) => row(r, dog[r]))],
+    ['a doubled concept graph (Decision 10, case 1): both rows under the role, by tapestryKey', [...shuffled(all), second], [],
+      [...ROLES.slice(0, 6).map((r) => row(r, dog[r])), row('conceptGraph', second), row('conceptGraph', dog.conceptGraph), row('coreNodesGraph', dog.coreNodesGraph)]],
+    ['no JSON Schema (B33): its row holds no node, in its place', all.filter((n) => n.role !== 'jsonSchema'), ['jsonSchema'],
+      ROLES.map((r) => row(r, r === 'jsonSchema' ? null : dog[r]))],
+    ['a header alone (Decision 10, case 2): seven rows hold no node', [dog.conceptHeader], ROLES.slice(1),
+      ROLES.map((r) => row(r, r === 'conceptHeader' ? dog.conceptHeader : null))],
+  ];
+  for (const [what, coreNodes, missing, want] of cases) {
+    const before = show(coreNodes);
+    let got;
+    try { got = C.coreRows(coreNodes, missing); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want.map((r) => [r.role, r.node && r.node.tapestryKey]))}, got ${show(Array.isArray(got) ? got.map((r) => (r && typeof r === 'object' ? [r.role, r.words, r.node && r.node.tapestryKey] : r)) : got)}`);
+    if (show(coreNodes) !== before) wrong.push(`${what}: coreRows changed its input`);
+  }
+  assert(wrong.length === 0, `CC12: ${wrong.join('; ')} (${ADR4} Decision 7, "The rows" and "Role", and Decision 10 cases 1 and 2; ${PLAN4}, ROLE_WORDS, coreRows and NOT_SET)`);
+});
+
+test('CC13: propertyNotes(rows, schemaFields, concept, WORDS) gives X120 first when the one row is a primary property, then X119 with the count and the names joined by a comma and a space, X119one for one field; no note when neither holds; X120 for no other set of rows', () => {
+  const C = lib4('CC13', 'explorerConcept', 'Decisions 6, 9 and 10', 'propertyNotes()');
+  const { WORDS } = lib('CC13', 'explorerWords');
+  const x119 = words('X119')[0];
+  const x120 = words('X120')[0];
+  const note119 = (concept, names) => (names.length === 1
+    ? fillLocal(X119_ONE, { concept, names: names[0] })
+    : fillLocal(x119, { concept, n: String(names.length), names: names.join(', ') }));
+  const note120 = (concept) => fillLocal(x120, { concept });
+  const fields = (withNoNode, read = true) => ({ read, withNoNode });
+  const dogPrimary = propertyRow(50, 'primary property for the concept of dogs', true);
+  const place = [propertyRow(51, 'primary property for the concept of places', true), propertyRow(52, 'name'), propertyRow(53, 'address'), propertyRow(54, 'tags')];
+  const nip = [propertyRow(55, 'primary property for the concept of custom nips', true), propertyRow(56, 'name'), propertyRow(57, 'slug'), propertyRow(58, 'description'), propertyRow(59, 'kinds')];
+  const cases = [
+    ['dog: X120, then X119 for slug, breed and name', [dogPrimary], fields(['slug', 'breed', 'name']), 'dog', [note120('dog'), note119('dog', ['slug', 'breed', 'name'])]],
+    ['X120 alone', [dogPrimary], fields([]), 'dog', [note120('dog')]],
+    ['X120 and X119one for one field', [dogPrimary], fields(['breed']), 'dog', [note120('dog'), note119('dog', ['breed'])]],
+    ['X119 for four fields, dotted paths in the answer\'s order', place, fields(['phone', 'address.zip', 'contact', 'contact.email']), 'place', [note119('place', ['phone', 'address.zip', 'contact', 'contact.email'])]],
+    ['X119one for one field', place, fields(['phone']), 'place', [note119('place', ['phone'])]],
+    ['no note for no field', nip, fields([]), 'custom nip', []],
+    ['a schema the read could not read (Decision 10, case 8): X120 alone', [dogPrimary], fields([], false), 'dog', [note120('dog')]],
+    ['one row that is no primary property: no X120', [propertyRow(60, 'name')], fields([]), 'odd', []],
+    ['two primary properties (Decision 10, case 6): no X120', [propertyRow(61, 'primary property one', true), propertyRow(62, 'primary property two', true)], fields([]), 'two pp', []],
+    ['no row: no X120, and X119 still stands', [], fields(['x', 'y']), 'no pp', [note119('no pp', ['x', 'y'])]],
+  ];
+  const wrong = [];
+  for (const [what, rows, schemaFields, concept, want] of cases) {
+    let got;
+    try { got = C.propertyNotes(rows, schemaFields, concept, WORDS); } catch (err) { wrong.push(`${what}: threw ${err.message}`); continue; }
+    if (!Array.isArray(got) || got.length !== want.length) { wrong.push(`${what}: want ${want.length} note(s), got ${show(got)}`); continue; }
+    want.forEach((w, i) => { if (!same(norm(got[i]), marked(w))) wrong.push(`${what}, note ${i + 1}: want ${show(marked(w))}, got ${show(norm(got[i]))}`); });
+  }
+  assert(wrong.length === 0, `CC13: ${wrong.join('; ')} (${ADR4} Decision 6, "The notes", and Decision 10 cases 5, 6 and 8; ${PLAN4}, propertyNotes)`);
+});
+
+test('CC14: openingTypes(rows) gives every type the rows hold except HAS_ELEMENT, once each, A to Z', () => {
+  const C = lib4('CC14', 'explorerConcept', 'Decision 8, "The type filter"', 'openingTypes()');
+  const dog = dogRelationships();
+  const extra = [
+    rel(HAS_ELEMENT, DOG.superset, end(70, 'Bella'), []),
+    rel('IS_A_SUPERSET_OF', DOG.superset, end(71, 'small dogs'), []),
+    rel('IS_A_SUPERSET_OF', end(71, 'small dogs'), end(72, 'tiny dogs'), []),
+    rel('ZZ_CUSTOM', DOG.header, DOG.schema, [listedIn(null, end(73, 'alpha graph'))]),
+  ];
+  const cases = [
+    ['dog\'s nine rows', dog, ['IS_A_PROPERTY_OF', 'IS_THE_CONCEPT_FOR', 'IS_THE_CONCEPT_GRAPH_FOR', 'IS_THE_CORE_GRAPH_FOR', 'IS_THE_JSON_SCHEMA_FOR', 'IS_THE_PRIMARY_PROPERTY_FOR', 'IS_THE_PROPERTIES_SET_FOR', 'IS_THE_PROPERTY_TREE_GRAPH_FOR']],
+    ['types held twice, and a type the reader does not know', [...extra].reverse(), ['IS_A_SUPERSET_OF', 'ZZ_CUSTOM']],
+    ['HAS_ELEMENT alone', [dog[0], extra[0]], []],
+    ['no row', [], []],
+  ];
+  const wrong = [];
+  for (const [what, rows, want] of cases) {
+    let got;
+    try { got = C.openingTypes(rows); } catch (err) { got = `threw ${err.message}`; }
+    if (!same(got, want)) wrong.push(`${what}: want ${show(want)}, got ${show(got)}`);
+  }
+  assert(wrong.length === 0, `CC14: ${wrong.join('; ')} (${ADR4} Decision 8: the opening set is "every type the rows hold except HAS_ELEMENT"; ${PLAN4}, openingTypes)`);
+});
+
+test('CC15: the page\'s roles are _concepts.js\'s ROLES, in order: coreRows gives one row a role for a node in each of them and for each of them missing, in that order, each with its ROLE_WORDS; ROLE_WORDS maps those roles and no other', () => {
+  const C = lib4('CC15', 'explorerConcept', 'Decisions 7 and 9', 'ROLE_WORDS', 'coreRows()');
+  const source = fs.readFileSync(CONCEPTS_JS, 'utf8');
+  const m = /\bconst\s+ROLES\s*=\s*(?:Object\.freeze\(\s*)?\[([^\]]*)\]/.exec(source);
+  const server = m ? [...m[1].matchAll(/'([^']*)'|"([^"]*)"/g)].map((x) => (x[1] !== undefined ? x[1] : x[2])) : [];
+  assert(server.length > 0, `CC15: src/operations/catalog/graph/_concepts.js declares its core roles as const ROLES = [...] (or Object.freeze([...])) of quoted names; the test could not read them, so the comparison has nothing to hold to`);
+  const labels = ['ListItem', 'NostrEvent', 'TapestryNode'];
+  const nodes = server.map((role, i) => coreNode(role, { tapestryKey: key(900 + i), name: `node ${i}` }, labels)).reverse();
+  const wrong = [];
+  const rowsOf = (what, coreNodes, missing) => {
+    let got;
+    try { got = C.coreRows(coreNodes, missing); } catch (err) { wrong.push(`${what}: coreRows threw ${err.message}`); return []; }
+    return Array.isArray(got) ? got : [];
+  };
+  const held = rowsOf('a node in each server role', nodes, []);
+  if (!same(held.map((r) => r.role), server)) wrong.push(`a node in each of the server's roles gives rows for ${show(held.map((r) => r.role))}, want ${show(server)}`);
+  const empty = rowsOf('every server role missing', [], server);
+  if (!same(empty.map((r) => r.role), server)) wrong.push(`every server role missing gives rows for ${show(empty.map((r) => r.role))}, want ${show(server)}`);
+  const unworded = [...held, ...empty].filter((r) => typeof r.words !== 'string' || r.words === '' || r.words !== C.ROLE_WORDS[r.role]).map((r) => r.role);
+  if (unworded.length) wrong.push(`rows with no ROLE_WORDS words: ${show([...new Set(unworded)])}`);
+  if (!same(Object.keys(C.ROLE_WORDS).sort(), [...server].sort())) wrong.push(`ROLE_WORDS maps ${show(Object.keys(C.ROLE_WORDS))}, want the server's ${show(server)}`);
+  assert(wrong.length === 0, `CC15: the page copies _concepts.js's ROLES (src/lib/explorerConcept.js takes no require), so a role the server answers outside the copy would drop its row and "{n} nodes" would count one too few (${ADR4} Decision 2, Rows, and Decision 7; story 4's review round 1, Non-blocking 3): ${wrong.join('; ')}`);
+});
+
 // ── runner ──
 async function run() {
   let pass = 0;
   let fail = 0;
   const failures = [];
-  console.log(`${NL}tapestry-explorer-read #3: the concept page's modules under src/lib${NL}`);
+  console.log(`${NL}tapestry-explorer-read #3 and #4: the concept page's modules under src/lib${NL}`);
   for (const t of tests) {
     try {
       await t.fn();

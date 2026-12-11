@@ -58,9 +58,12 @@ function rel() {
   return Object.fromEntries(REL_NAMES.map((k) => [k, firmware.relAlias(k)]));
 }
 
-/** src/api/normalize/firmware.js's JSON_SCHEMA_WORD_TYPES (ADR graph-operations-first-slice/0047 Decision 8), or undefined before it exists. */
+/**
+ * A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8), from their home,
+ * src/lib/jsonSchemaWordTypes.js (ADR graph-operations-first-slice/0112 Decision 11 and 0120 Decision 3).
+ */
 function jsonSchemaWordTypes() {
-  return require(path.join(ROOT, 'src/api/normalize/firmware.js')).JSON_SCHEMA_WORD_TYPES;
+  return require(path.join(ROOT, 'src/lib/jsonSchemaWordTypes.js')).JSON_SCHEMA_WORD_TYPES;
 }
 
 /** A sandbox with the route's code loaded and recorders in place of what it signs, stores and writes. */
@@ -82,8 +85,8 @@ function sandbox(ta, supersetOf = null) {
     signAndFinalize: (t) => ({ ...t, id: null, pubkey: ta, sig: null, created_at: 0 }),
     publishToStrfry: async () => {},
     importEventDirect: async (event, uuid) => { if (!rec.imports.has(uuid)) rec.order.push(uuid); rec.imports.set(uuid, event); },
-    // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8), as src/api/normalize/firmware.js
-    // exports them: the route reaches them through `firmware`, or by the bare name.
+    // A JSON schema's word types (ADR graph-operations-first-slice/0047 Decision 8), from src/lib/jsonSchemaWordTypes.js:
+    // the route reaches them through `firmware`, or by the bare name.
     firmware: { conceptUuid: (slug) => `39998:${ta}:${slug}`, JSON_SCHEMA_WORD_TYPES: jsonSchemaWordTypes() },
     JSON_SCHEMA_WORD_TYPES: jsonSchemaWordTypes(),
     REL: rel(),

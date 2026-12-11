@@ -31,7 +31,8 @@ const MEMO_MS = 60 * 1000;
 function privkeyBytes(privkey) {
   if (privkey instanceof Uint8Array) return privkey;
   const s = String(privkey || '');
-  if (s.startsWith('nsec')) return require('nostr-tools').nip19.decode(s).data;
+  // A key that can't be decoded throws a fixed error that holds none of it (ADR security-auth-exposure/0008).
+  if (s.startsWith('nsec')) return require('../../lib/stored-key').decodeStoredKey(s, 'the Assistant key');
   return Uint8Array.from(Buffer.from(s, 'hex'));
 }
 

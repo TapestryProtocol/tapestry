@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { WORDS, FILLS, fill, parts, within } from '@tapestry/explorerWords';
+import { coreRows, NOT_SET } from '@tapestry/explorerConcept';
+import { Card } from './ds/Card';
+import FailurePanel from './FailurePanel';
+import Parts from './Parts';
+import Skeleton from './Skeleton';
+import { FAILED, IN, useReadAll } from './readAll';
+
+/**
+ * A concept's "Core nodes" tab (tapestry-explorer-read #4; ADR tapestry-explorer-read/0004 Decisions 5, 7 and 10;
+ * design guide B31 and B33): the nodes that define the concept, under the caption CP6, one row a node in B31's order
+ * of roles, then by tapestryKey. A role held twice reads two rows. A role held by no node reads its words and "Not
+ * set", so a concept with no JSON Schema reads "JSON Schema · Not set" (X123). "Labels" reads the node's labels in
+ * mono. Names stand as plain text until queue stories 4 and 12.
+ *
+ * The table draws the Table card's table with its own markup: no sort button, no filter box and no pager, so the rows
+ * keep their order, and the view writes nothing into the address. The total line counts the rows that name a node
+ * (L20). While it reads, X85 over still skeleton rows; a failed read shows X43 with "Try again", which repeats that
+ * read alone.
+ */
+
+const LIST = '/api/tapestry/graph/list-core-nodes';
+const WIDTHS = ['30%', '40%', '30%'];
+const NO_ROLES = [];
+
+const nameOf = (node) => (typeof node.name === 'string' && node.name !== '' ? node.name : null);
+const labelsOf = (node) => (Array.isArray(node.labels) ? node.labels : []);
+
+function nodesWords(count) {
+  return count === 1 ? WORDS.L20[3] : fill(WORDS.L20[2], { n: count.toLocaleString('en-US') });
+}
+
+export default function CoreNodesTable() {
+  const { concept, onReadStatus } = useOutletContext();
+  const name = concept.name || WORDS.X84;
+  const read = useReadAll(LIST, { concept: concept.key, pov: 'everyone', limit: '200' }, 'coreNodes', onReadStatus);
+  const missing = read.data && Array.isArray(read.data.missing) ? read.data.missing : NO_ROLES;
+  const rows = useMemo(() => coreRows(read.rows, missing), [read.rows, missing]);
+  // The status region stands in the card from its first render and takes X85 a render later, so a screen reader hears it.
+  const [captionOn, setCaptionOn] = useState(false);
+  useEffect(() => { setCaptionOn(true); }, []);
+  const coreNodesOf = within(WORDS.X85[3], 'name', FILLS.coreNodesOf);
+
+  let body;
+  if (read.state === FAILED) {
+    body = <FailurePanel title={parts(within(WORDS.X43, 'name', FILLS.coreNodesOf), { concept: name })} onTryAgain={read.retry} />;
+  } else if (read.state !== IN) {
+    body = <Skeleton />;
+  } else {
+    body = (
+      <>
+        <div className="explorer-scroll">
+          <table className="explorer-table">
+            <thead>
+              <tr>
+                {WORDS.X122.map((term, i) => (
+                  <th key={term} scope="col" className="caption" style={{ width: WIDTHS[i] }}>
+                    <span className="explorer-heading explorer-heading-plain"><span className="explorer-term">{term}</span></span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.node ? `${r.role} ${r.node.tapestryKey}` : r.role}>
+                  <th scope="row" className="body-small explorer-name">{r.words}</th>
+                  <td className="body-small">{r.node ? nameOf(r.node) || <span className="caption">{WORDS.X84}</span> : NOT_SET}</td>
+                  <td className="body-small">{r.node && labelsOf(r.node).length ? <code className="mono">{labelsOf(r.node).join(', ')}</code> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="explorer-foot">
+          <p className="body-small explorer-total">{nodesWords(rows.filter((r) => r.node).length)}</p>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <Card className="explorer-table-card">
+      <p className="explorer-table-head body-small">{WORDS.CP6}</p>
+      <p role="status" className="explorer-status body-small">
+        {captionOn && read.state !== IN && read.state !== FAILED ? <Parts of={parts(coreNodesOf, { concept: name })} /> : null}
+      </p>
+      {body}
+    </Card>
+  );
+}

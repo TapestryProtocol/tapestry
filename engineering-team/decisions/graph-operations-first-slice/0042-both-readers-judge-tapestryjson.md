@@ -235,3 +235,7 @@ async function schemaVerdicts({ tapestryKey, json, judge, now }) → parentJsonS
 - **The exceptions to the rule.**
 - **Moving the Health Audit and the concept pages onto tapestryJson.**
 - **Folding the three `concepts` schemas into one.**
+
+## Amendment 1 (2026-12-11, story graph-operations-first-slice #104): word's allowed list of word types
+
+ADR graph-operations-first-slice/0104 Decision 20, the owner's ruling on its question 1, adds a second set-aside to `_schemas.js`'s `check`, beside Decision 3's: when the schema judged is word's, the errors of the allowed list of `wordTypes` the old install writes into it (`word.wordTypes.items.enum`) are dropped. Unlike Decision 3's, it holds on every reading, a write's check and a check of a node as it stands, so the derive step's verdicts and the rule's check still agree.
