@@ -92,18 +92,18 @@ Checked against the code, and run before and after the code commit.
 
 ## Edge cases
 
-- [ ] **Thresholds that would change the text.** hops `7`, influence `0.7341`, whitelist influence `0.4321` and hops
+- [x] **Thresholds that would change the text.** hops `7`, influence `0.7341`, whitelist influence `0.4321` and hops
       `3`: each reaches the stand-in as a parameter, and the query text holds none of them.
-- [ ] **Thresholds as the old parsing reads them.** hops `2.7` reads as 2, influence `0.5abc` as 0.5, a missing value as
+- [x] **Thresholds as the old parsing reads them.** hops `2.7` reads as 2, influence `0.5abc` as 0.5, a missing value as
       the default. Each reaches the query, as before.
-- [ ] **Bad thresholds.** `abc`, `NaN`, `Infinity`, `1e400` (which `parseFloat` reads as `Infinity`) and
+- [x] **Bad thresholds.** `abc`, `NaN`, `Infinity`, `1e400` (which `parseFloat` reads as `Infinity`) and
       `99999999999999999999` (past 2^53) answer 400; `-1` and `0` are numbers and reach the query.
-- [ ] **Rows as the driver gives them.** A count as a number, `null`, `-1`, `2.5`, missing from the row, and no row.
-- [ ] **The network status's reads** each answer their own count, so a swap of two hops values shows.
-- [ ] **The whitelist preview's `logic`** other than `AND`, `and` included, reads as `OR`, as before.
-- [ ] **Failure at one read of many.** One of the network status's reads fails: its count is 0, the others keep theirs,
+- [x] **Rows as the driver gives them.** A count as a number, `null`, `-1`, `2.5`, missing from the row, and no row.
+- [x] **The network status's reads** each answer their own count, so a swap of two hops values shows.
+- [x] **The whitelist preview's `logic`** other than `AND`, `and` included, reads as `OR`, as before.
+- [x] **Failure at one read of many.** One of the network status's reads fails: its count is 0, the others keep theirs,
       and one `[failure]` line is written.
-- [ ] **A pass that only looks right.** Each "no driver call" or "no child process" assertion is paired with one that
+- [x] **A pass that only looks right.** Each "no driver call" or "no child process" assertion is paired with one that
       the route answered.
 
 ## Known limits

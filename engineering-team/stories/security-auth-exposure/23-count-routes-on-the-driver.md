@@ -1,6 +1,6 @@
 # Story 23: The count routes run on the Bolt driver
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -139,7 +139,7 @@ ADR 0010 sets each choice; this section says how each applies here.
 - [ ] **AC-12 Live check.** On an instance with this change, each of the 7 routes answers the counts it answered
       before. No instance image is built on the development machine, so this runs in the epic's measurement record
       (the last story of the breakdown in `docs/loom/`).
-- [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
+- [x] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
 - [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
@@ -154,7 +154,11 @@ ADR 0010 sets each choice; this section says how each applies here.
   (AC-11); `test/failure-answers-scan.test.js` 31, `test/failure-answers-handlers.test.js` 35,
   `test/failure-answers-walk.test.js` 21, `test/answer-failure.test.js` 55 and `test/host-state-reads.test.js` 16,
   each with none failed. `scripts/harness-lint.sh` is clean.
-- AC-12 is owed to the epic's measurement record. AC-13 is read at review with `npm run gate:status`.
+- AC-12 is owed to the epic's measurement record.
+- AC-13: gate run `20261211T170100Z-41056-64dd` on 7776c271, 11593 passed, 3 failed, 670 skipped, 608 of 608 suites.
+  The three failures are `router-stream-limit-on-connect`, which fails the same way on unchanged staging on macOS
+  (BSD `sed`).
+- Review: PASS, 91 mutations, 85 killed, 6 argued equivalent (the review in `engineering-team/reviews/`).
 
 ## Changes a caller can see
 
@@ -208,6 +212,11 @@ None. No concept, event kind, tag or firmware file is read or written differentl
   product owner's ruling.
 - **A threshold that is a list.** `?threshold=1&threshold=2` reaches `parseInt` as an array and reads as 1, as today.
 - **The `systemctl` check without a shell**, with `execFile`.
+- **The review's nits.** One shared `countOf` in place of seven copies; `.then().catch()` in the count routes, so a
+  throw while reading rows is answered; AC-4's instance-status case calling `handleGetInstanceStatus` itself.
+- **Public reads share the driver's pool of 20 connections with the owner's writes.** The overview page sends 15
+  reads at once. With Neo4j slow, two page loads at once can make an import wait for a connection. A pool of its own
+  for public reads, or one query for the network counts, would stop that.
 
 ## Open questions
 
