@@ -117,7 +117,7 @@ Every call runs after all six loops are made. "Once" means the answer is compare
 | SW23 | the derive step for Ring A | Ring A lists Ring B and itself among its indirect sets |
 | SW26 | `graph create-set` Litter under Ring B (added after the review: SW24 found create-set walks a class thread) | created under Ring B; `threads` names cat once |
 | SW27 | `rules list-rules`, over the graph-rule concept at firmware's address with its twelve rules in two sets on a loop (Graph rules ─▶ Rules ─▶ Rules A ─▶ Rules B ─▶ Rules A), seeded since the reader loads at the run's first call (added after the rebase onto story 111, whose F3 reads that thread) | ends inside the call's 5 seconds; `bookRead` true; the twelve rules by number, Rules B's words as the graph holds them |
-| SW28 | the guard on the write path (story 100), in a run of its own: the owner's cat and bird protected, then an admin's writes over the loops | each answers in time; a write in cat or in Waters is refused naming the concepts it changes, bird and fish both; a ruling on fish opens Waters; a link-set that closes a loop in rope passes. **SW29** reads the guard's source: each of its four class-thread walks is followed by `WITH DISTINCT` |
+| SW28 | the guard on the write path (story 100), in a run of its own: the owner's cat and bird protected, then an admin's writes over the loops | each answers in time; a write in cat or in Waters is refused naming the concepts it changes, bird and fish both; a ruling on fish alone is refused naming bird, and one on bird and fish opens Waters; a link-set that closes a loop in rope passes. **SW29** reads the guard's source: each of its four class-thread walks is followed by `WITH DISTINCT` |
 
 ## Existing tests
 

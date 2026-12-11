@@ -751,6 +751,88 @@ test('PC31: a node in two protected concepts, neither below the other, needs a r
   refused(a.req('byShelf'), 'byShelf', [k0.toy.conceptHeader]);
 });
 
+// ── Review round 4: a loop of protected concepts (ADR Amendment 3) ──
+test('PC32: an admin closes a loop of toy and ball only with a ruling that names both: toy\'s ruling alone is refused naming ball', async () => {
+  const k0 = (await world()).k;
+  const both = W.element(k0.ruling.conceptHeader, 'toy and ball ruling', { concepts: [k0.toy.conceptHeader, k0.ball.conceptHeader] });
+  const { a, s, state } = await after(world, [post('bothRuling', 'create-element', both)], (st, k) => [
+    post('byToy', 'link-set', { set: k.toy.nodes.superset, parent: k.ball.nodes.superset, ruling: k.toyRuling }, 'admin'),
+    post('byBall', 'link-set', { set: k.toy.nodes.superset, parent: k.ball.nodes.superset, ruling: k.ballRuling }, 'admin'),
+    post('byBoth', 'link-set', { set: k.toy.nodes.superset, parent: k.ball.nodes.superset, ruling: st.req('bothRuling').body.data.element.tapestryKey }, 'admin'),
+  ]);
+  const k = k0;
+  refused(a.req('byToy'), 'byToy', [k.ball.conceptHeader]);
+  refused(a.req('byBall'), 'byBall', [k.toy.conceptHeader]);
+  passed(a.req('byBoth'), 'byBoth');
+  assert(linked(state, k.ball.nodes.superset, k.toy.nodes.superset), 'the ruling on both made the loop');
+  assert(data(a.req('byBoth')).change.ruling === s.req('bothRuling').body.data.element.tapestryKey, 'the entry names the ruling on both');
+});
+
+test('PC33: once the owner loops toy under ball, ball\'s ruling opens neither toy\'s header nor its elements, toy\'s opens nothing of ball\'s, and a ruling on both opens each', async () => {
+  const k0 = (await world()).k;
+  const both = W.element(k0.ruling.conceptHeader, 'toy and ball ruling', { concepts: [k0.toy.conceptHeader, k0.ball.conceptHeader] });
+  const { a } = await after(world, [
+    post('loop', 'link-set', { set: k0.toy.nodes.superset, parent: k0.ball.nodes.superset }),
+    post('bothRuling', 'create-element', both),
+  ], (st, k) => [
+    post('toyByBall', 'update-concept', { concept: k.toy.conceptHeader, description: 'Toys, in a ball.', ruling: k.ballRuling }, 'admin'),
+    post('inToyByBall', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: k.ballRuling }), 'admin'),
+    post('teddyByBall', 'add-relationship', { from: k.teddy, to: k.oak, type: 'CITES', ruling: k.ballRuling }, 'admin'),
+    post('inBallByToy', 'create-element', el(k.ball.conceptHeader, 'Blue', { ruling: k.toyRuling }), 'admin'),
+    post('ballByToy', 'update-concept', { concept: k.ball.conceptHeader, description: 'Balls, round a toy.', ruling: k.toyRuling }, 'admin'),
+    post('inToyByBoth', 'create-element', el(k.toy.conceptHeader, 'Rex', { ruling: st.req('bothRuling').body.data.element.tapestryKey }), 'admin'),
+  ]);
+  const k = k0;
+  for (const id of ['toyByBall', 'inToyByBall', 'teddyByBall']) refused(a.req(id), id, [k.toy.conceptHeader]);
+  for (const id of ['inBallByToy', 'ballByToy']) refused(a.req(id), id, [k.ball.conceptHeader]);
+  passed(a.req('inToyByBoth'), 'inToyByBoth');
+});
+
+test('PC34: once the owner loops marked toy with free shelf, a ruling written for shelf opens nothing of toy\'s, and toy\'s opens nothing of shelf\'s', async () => {
+  const k0 = (await world()).k;
+  const { a } = await after(world, [
+    post('toyUnderShelf', 'link-set', { set: k0.toy.nodes.superset, parent: k0.shelf.nodes.superset }),
+    post('shelfUnderToy', 'link-set', { set: k0.shelf.nodes.superset, parent: k0.toy.nodes.superset }),
+  ], (st, k) => [
+    post('inShelfByShelf', 'create-element', el(k.shelf.conceptHeader, 'Pine', { ruling: k.shelfRuling }), 'admin'),
+    post('toyByShelf', 'update-concept', { concept: k.toy.conceptHeader, description: 'Toys, on a shelf.', ruling: k.shelfRuling }, 'admin'),
+    post('teddyByShelf', 'add-relationship', { from: k.teddy, to: k.oak, type: 'CITES', ruling: k.shelfRuling }, 'admin'),
+    post('inShelfByToy', 'create-element', el(k.shelf.conceptHeader, 'Pine', { ruling: k.toyRuling }), 'admin'),
+  ]);
+  const k = k0;
+  for (const id of ['inShelfByShelf', 'toyByShelf', 'teddyByShelf']) refused(a.req(id), id, [k.toy.conceptHeader]);
+  refused(a.req('inShelfByToy'), 'inShelfByToy', [k.shelf.conceptHeader]);
+});
+
+// Toy and ball on one loop, under free shelf, under marked crate. Taking shelf out from under crate moves toy and ball,
+// both, out from under crate; neither is in a changed key's concepts, so the moved check alone judges them.
+test('PC35: with toy and ball on one loop under free shelf under marked crate, unlinking shelf from crate needs a ruling that names toy and ball: crate\'s ruling is refused naming both', async () => {
+  const k0 = (await world()).k;
+  const { a, state } = await after(world, [
+    post('crate', 'create-concept', { name: 'crate' }),
+    post('loop', 'link-set', { set: k0.toy.nodes.superset, parent: k0.ball.nodes.superset }),
+    post('toyUnderShelf', 'link-set', { set: k0.toy.nodes.superset, parent: k0.shelf.nodes.superset }),
+  ], (st, k) => {
+    const crate = st.req('crate').body.data.concept;
+    return [
+      mark('markCrate', crate.conceptHeader, k),
+      post('shelfUnderCrate', 'link-set', { set: k.shelf.nodes.superset, parent: crate.nodes.superset }),
+      post('crateRuling', 'create-element', W.element(k.ruling.conceptHeader, 'crate ruling', { concepts: [crate.conceptHeader] })),
+      post('allRuling', 'create-element', W.element(k.ruling.conceptHeader, 'crate, toy and ball ruling', { concepts: [crate.conceptHeader, k.toy.conceptHeader, k.ball.conceptHeader] })),
+    ];
+  });
+  for (const id of ['markCrate', 'shelfUnderCrate', 'crateRuling', 'allRuling']) passed(a.req(id), id);
+  const k = k0;
+  const crateKey = headerNamed(state, 'crate');
+  const crateSuperset = state.nodes.find((n) => n.labels.includes('Superset') && state.rels.some((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.to === n.eid && (state.nodes.find((h) => h.eid === r.from) || {}).props.tapestryKey === crateKey)).props.tapestryKey;
+  const { dir, file } = put(state);
+  const unlink = (id, ruling) => post(id, 'unlink-set', { set: k.shelf.nodes.superset, parent: crateSuperset, ruling }, 'admin');
+  const b = go(file, dir, [unlink('byCrate', a.req('crateRuling').body.data.element.tapestryKey), unlink('byAll', a.req('allRuling').body.data.element.tapestryKey)]);
+  refused(b.req('byCrate'), 'byCrate', [k.ball.conceptHeader, k.toy.conceptHeader]);
+  passed(b.req('byAll'), 'byAll');
+  assert(!linked(readState(file), crateSuperset, k.shelf.nodes.superset), 'the ruling on all three took shelf out from under crate');
+});
+
 module.exports = { run };
 if (require.main === module) {
   run().then((r) => process.exit(r.fail ? 1 : 0)).catch((e) => { console.error(e); process.exit(1); });

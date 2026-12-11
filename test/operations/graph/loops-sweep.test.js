@@ -350,14 +350,15 @@ test('SW18 [AC12]: unlink-set of Tri A from Tri C: unlinked, reached, no lock af
 // ruling seeded by hand (graph create-concept needs firmware's json schema concept, which loopGraph() leaves out). The
 // owner marks cat, whose thread holds Ring, Self, Tri and Knot once the loops are made, and bird, whose superset and
 // fish's are under each other (Waters): each of bird and fish is then below the other, so a node of either is in both.
-// One ruling names fish. The run makes the loops with link-set as the owner, then the admin's writes, killed at KILL_MS
+// One ruling names fish, and one names bird and fish. The run makes the loops with link-set as the owner, then the admin's writes, killed at KILL_MS
 // as the sweep is, each answered inside CALL_MS.
 const admin = (q) => ({ ...q, caller: 'admin' });
 const GUARD_CALLS = (k) => [
   admin(post('gd-cat', 'create-element', { concept: k.cat, name: 'Kit', set: k['Ring B'] })),
   admin(post('gd-nemo', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef })),
   admin(post('gd-box', 'link-set', { set: k.Box, parent: k.Fish })),
-  admin(post('gd-nemo-ruled', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef, ruling: k['Fish ruling'] })),
+  admin(post('gd-nemo-fish', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef, ruling: k['Fish ruling'] })),
+  admin(post('gd-nemo-ruled', 'move-element', { node: k.Nemo, from: k.Fish, to: k.Reef, ruling: k['Waters ruling'] })),
   admin(post('gd-rope', 'link-set', { set: k['Strand 01'], parent: k['Strand 14'] })),
 ];
 let GUARD = null;
@@ -370,6 +371,8 @@ function guardSweep() {
   g.rel('HAS_ELEMENT', 'Protected', 'bird');
   g.element('Fish ruling', { under: ['Rulings'] });
   g.tags('Fish ruling', [['d', 'fish-ruling'], ['json', JSON.stringify({ word: { name: 'fish ruling', slug: 'fish-ruling' }, ruling: { concepts: [g.keys.fish] } })]]);
+  g.element('Waters ruling', { under: ['Rulings'] });
+  g.tags('Waters ruling', [['d', 'waters-ruling'], ['json', JSON.stringify({ word: { name: 'waters ruling', slug: 'waters-ruling' }, ruling: { concepts: [g.keys.bird, g.keys.fish] } })]]);
   const k = g.keys;
   const dir = tmp('loops-sweep-guard-');
   const file = path.join(dir, 'graph.json');
@@ -397,12 +400,14 @@ function guarded(id, want) {
   assert(x.status === 403 && x.body && x.body.code === 'protected-concept' && same(named, sorted(want)), `${id}: 403 protected-concept naming ${show(want)}; got ${x.status} ${show(x.body).slice(0, 600)}`);
 }
 
-test('SW28 [AC12]: an admin\'s writes over the loops, the owner\'s cat and bird protected: each answers in time; a write in cat or in Waters is refused naming the concepts it changes, bird and fish both, and toy when it moves toy under them; a fish ruling opens Waters; a link-set that closes a loop in rope, which no one protects, passes', () => {
+test('SW28 [AC12]: an admin\'s writes over the loops, the owner\'s cat and bird protected: each answers in time; a write in cat or in Waters is refused naming the concepts it changes, bird and fish both, and toy when it moves toy under them; a ruling on fish alone is refused naming bird, and one on both opens Waters; a link-set that closes a loop in rope, which no one protects, passes', () => {
   guarded('gd-cat', ['cat']);
   guarded('gd-nemo', ['bird', 'fish']);
   // Box under Fish puts toy's superset, which is under Box (Toys), below Fish: toy comes under bird and fish, so the
   // write moves toy too.
   guarded('gd-box', ['bird', 'fish', 'toy']);
+  // On a loop each concept is below the other, so a ruling opens one only when it names it (ADR 0100 Amendment 3).
+  guarded('gd-nemo-fish', ['bird']);
   const { a } = guardSweep();
   for (const id of ['gd-nemo-ruled', 'gd-rope']) {
     const x = a.req(id);

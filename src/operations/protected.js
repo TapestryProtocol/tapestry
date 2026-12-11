@@ -265,10 +265,16 @@ const inWords = (keys, names) => {
 const upOf = (s, c) => s.up.get(c) || new Set([c]);
 /** Whether, in state `s`, protected concept `d` is below `c` and `c` isn't below `d`: on a loop each is below the other. */
 const strictlyBelow = (s, d, c) => upOf(s, d).has(c) && !upOf(s, c).has(d);
+/**
+ * Whether `ruling` opens protected concept `c` in state `s` (Decision 2, "What it opens"; Amendment 3): it names `c`, or
+ * a protected concept strictly above `c`. A concept on a loop with `c` is above it and below it too, so naming it opens
+ * nothing of `c`'s.
+ */
+const opens = (s, c, ruling) => !!ruling && [...upOf(s, c)].some((o) => ruling.concepts.has(o) && (o === c || strictlyBelow(s, c, o)));
 
 /**
  * The protected concepts a ruling must open for `key` in state `s`: each of its concepts that none of the others is
- * strictly below. Concepts on one loop are each below the other, so each is needed, and whatever opens one opens all.
+ * strictly below. Concepts on one loop are each below the other, so each is needed, and each needs a ruling that names it.
  */
 function needed(s, key) {
   const concepts = [...(s.byNode.get(key) || [])];
@@ -293,7 +299,7 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
     // through ball.
     for (const s of [before, after]) {
       for (const c of needed(s, key)) {
-        if (ruling && [...(s.up.get(c) || [c])].some((o) => ruling.concepts.has(o))) opened = true;
+        if (opens(s, c, ruling)) opened = true;
         else closed.add(c);
       }
     }
@@ -308,7 +314,7 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
     const here = moved.filter((c) => s.up.has(c));
     for (const c of here) {
       if (here.some((d) => d !== c && strictlyBelow(s, c, d))) continue;
-      if (ruling && [...s.up.get(c)].some((o) => ruling.concepts.has(o))) opened = true;
+      if (opens(s, c, ruling)) opened = true;
       else closed.add(c);
     }
   }
