@@ -117,6 +117,8 @@ A first run of the smoke script stopped at Tier 2 on a quoting error in the scri
 
 No one has opened the three tabs on production as the owner or an admin, and none of the three reads ran on production's Neo4j. The records are in the main checkout's `tmp/explorer-4/production/`.
 
+**Signed in (2026-12-11, after the records).** The owner then opened the three tabs signed in and saw each one's data.
+
 ## Linked artifacts
 
 - ADR: `engineering-team/decisions/tapestry-explorer-read/0004-properties-core-nodes-and-relationships-three-reads-and-three-tables.md`
