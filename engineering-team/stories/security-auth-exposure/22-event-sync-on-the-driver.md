@@ -158,8 +158,11 @@ ADR 0010 records each choice and the rules the later stories follow.
       only; event-check and event-uuids answer as before; with Neo4j stopped, each route answers its sentence and no
       answer or log line holds the URI, the user or the password; no `cypher-shell` process starts while the routes
       run; a firmware install runs to its end. A write given a 1 ms timeout over a slow statement fails with the code
-      AC-8 maps, and the driver does not run it again. (Run on a throwaway Neo4j 5.26 container, not an instance
-      built from this branch; what it covered is under Test evidence.)
+      AC-8 maps, and the driver does not run it again. Met in part: the driver's side (the timeout's code, no second
+      run, the tags' delete and re-import in one transaction, the wait with Neo4j unreachable) was checked on a
+      throwaway Neo4j 5.26 container, as Test evidence says. No instance image is built on the development machine,
+      so the routes, the firmware install and the process list are checked in the epic's measurement record
+      (the last story of the epic's breakdown in `docs/loom/`), which runs these routes on an instance that carries this change.
 - [x] **AC-14 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
 - [x] **AC-15 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
