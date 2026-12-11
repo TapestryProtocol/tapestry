@@ -104,6 +104,6 @@ The review confirms them on the owner's instance, read only, on the owner's yes.
 
 ## Linked artifacts
 
-- ADR: (filled in after Architecture phase)
+- ADR: [tapestry-explorer-nodes/0001, the Nodes table: a paged read of every node](../../decisions/tapestry-explorer-nodes/0001-the-nodes-table-a-paged-read-of-every-node.md), with Amendment 7 to [graph-operations-first-slice/0011](../../decisions/graph-operations-first-slice/0011-list-elements-and-the-read-conventions.md)
 - Test plan: (filled in after Test Design phase)
 - Review: (filled in after Review phase)
