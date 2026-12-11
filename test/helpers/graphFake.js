@@ -456,9 +456,13 @@ const isStepFromKeys = (bare) => {
   return Boolean(m) && !LATER_RELATIONSHIP.test(bare.slice(m.index + m[0].length));
 };
 
-/** Story 4's declared types' read: from a header found by uuid, through IS_THE_CONCEPT_FOR to HAS_ELEMENT, with no keys(). */
+/**
+ * Story 4's declared types' read: from a header found by uuid, through IS_THE_CONCEPT_FOR to HAS_ELEMENT, with no keys().
+ * A read with an EXISTS subquery is never it: owedWordLink's (story graph-operations-first-slice #104) names the same
+ * three and goes to the path reader.
+ */
 const isDeclaredTypesRead = (bare) => /\bHAS_ELEMENT\b/.test(bare) && /\bIS_THE_CONCEPT_FOR\b/.test(bare)
-  && /\{\s*uuid\s*:\s*\$\w+\s*\}/.test(bare) && !/\bkeys\s*\(/i.test(bare);
+  && /\{\s*uuid\s*:\s*\$\w+\s*\}/.test(bare) && !/\bkeys\s*\(/i.test(bare) && !/\bEXISTS\s*\{/i.test(bare);
 
 /** What a Neo4j property can hold, as the fake keeps it; throws, as Neo4j does, for anything else. */
 function storable(v, prop) {
