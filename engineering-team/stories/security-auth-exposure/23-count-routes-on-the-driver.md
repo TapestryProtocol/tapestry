@@ -97,52 +97,64 @@ ADR 0010 sets each choice; this section says how each applies here.
 
 ## Acceptance criteria
 
-- [ ] **AC-1 Reads go through the driver, with constant queries.** Each of the 8 calls is one `runCypher` call with
+- [x] **AC-1 Reads go through the driver, with constant queries.** Each of the 8 calls is one `runCypher` call with
       `{ timeout: 15000 }` whose query equals the text in "The change". The parameters are `{ threshold }` for
       hops-count and influence-count, `{ influence, hops }` for whitelist-preview-count, `{ hops }` for the network
       status's 11 calls at 0 to 10, and none for the others. No query text holds a value from the request.
-- [ ] **AC-2 Whole numbers go as integers.** `wholeNumber(n)` is exported by `src/lib/neo4j-driver.js`. It returns a
+- [x] **AC-2 Whole numbers go as integers.** `wholeNumber(n)` is exported by `src/lib/neo4j-driver.js`. It returns a
       Neo4j integer equal to `n` for a safe integer, and throws a `TypeError` for 1.5, `NaN`, `Infinity`, 2^53, `'2'`,
       `null` and `undefined`. hops-count's threshold, whitelist-preview-count's hops and the network status's hops
       reach the driver as Neo4j integers; the influence thresholds reach it as JavaScript numbers. The shared stand-in
       exports the real `wholeNumber`.
-- [ ] **AC-3 Each route counts what it counted.** On the Cypher engine, over one graph of users, each new query with
+- [x] **AC-3 Each route counts what it counted.** On the Cypher engine, over one graph of users, each new query with
       its parameters gives the count the old query text gives with the same values written into it. This holds for
       hops and influence thresholds above, below and at stored values, for the network status's 13 reads, and for each
       of whitelist-preview-count's four forms, the OR form with the blacklist clause included.
-- [ ] **AC-4 Answers keep their keys and counts.** Given rows holding the counts story 13's suite recorded, each route
+- [x] **AC-4 Answers keep their keys and counts.** Given rows holding the counts story 13's suite recorded, each route
       answers the body that suite recorded from the code before story 13, and the instance status's `whitelist`,
       `blacklist`, `grapeRank`, `pageRank` and `followsNetwork` equal the recorded ones.
-- [ ] **AC-5 No count answers as no match did.** For no row, and for a row whose count is null, negative or a
+- [x] **AC-5 No count answers as no match did.** For no row, and for a row whose count is null, negative or a
       fraction, the four count routes answer `{ success: false, error: 'Failed to parse user count from Neo4j
       response' }` with status 200, and the status routes answer with that count at 0.
-- [ ] **AC-6 A bad threshold answers 400.** hops-count given `abc`, `NaN` or `99999999999999999999`; influence-count
+- [x] **AC-6 A bad threshold answers 400.** hops-count given `abc`, `NaN` or `99999999999999999999`; influence-count
       given `abc`, `Infinity` or `1e400`; whitelist-preview-count given a bad influence or a bad hops. Each answers 400
       with `{ success: false, error }` and its fixed sentence, starts no child process and makes no driver call. Each
       value that answered 200 before (the defaults, `2.7` for hops, `0.5abc` for influence) still reaches the query.
-- [ ] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
+- [x] **AC-7 Failures answer fixed sentences.** For each driver failure kind (sign-in refused, Neo4j unreachable,
       database error, timed out): the four count routes answer 200 with `{ success: false, error }`, the error their
       sentence, and write one line `[failure] <label>: <reason>`; the status routes answer with the failed count at 0
       and write one such line for each failed read. Neither an answer nor any log line holds text from the driver's
       error.
-- [ ] **AC-8 No child process for Neo4j.** While each route runs, the only child process started is
+- [x] **AC-8 No child process for Neo4j.** While each route runs, the only child process started is
       `systemctl is-active neo4j`, and only by the routes that started it before. No file of the 7 requires
       `src/lib/cypher-shell.js` or names `runCypherShell`, and loading any of them loads neither helper.
-- [ ] **AC-9 The gate is as it was.** With `systemctl` answering other than `active`, or with no password, each route
+- [x] **AC-9 The gate is as it was.** With `systemctl` answering other than `active`, or with no password, each route
       answers what it answered before and makes no driver call.
-- [ ] **AC-10 The lists shrink.** Story 13's suite holds none of the 8 sites, their handlers, their route cases or the
+- [x] **AC-10 The lists shrink.** Story 13's suite holds none of the 8 sites, their handlers, their route cases or the
       instance status case, and its fixture holds none of their texts or answers; the suite passes, its scan still
       finding no start of `cypher-shell` outside the helper. `known.json` and the scan's ceiling (279 sites in 135
       files) are unchanged, and the scan passes.
-- [ ] **AC-11 Story 22's suite passes** with the shared stand-in's two additions: the real `wholeNumber` among its
+- [x] **AC-11 Story 22's suite passes** with the shared stand-in's two additions: the real `wholeNumber` among its
       exports, and a rule's `rows` given as a function of the call's parameters.
 - [ ] **AC-12 Live check.** On an instance with this change, each of the 7 routes answers the counts it answered
       before. No instance image is built on the development machine, so this runs in the epic's measurement record
       (the last story of the breakdown in `docs/loom/`).
 - [ ] **AC-13 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
-- [ ] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
+- [x] **AC-14 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,
       `src/firmware/`, `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+
+## Test evidence
+
+- `test/count-routes-on-the-driver.test.js`: 28 passed, 0 failed (AC-1 to AC-9 and one control). Before the change,
+  3 passed and 25 failed: no read reached the driver, the helper had no `wholeNumber`, and a bad threshold went to
+  `cypher-shell` with `NaN` in its text. The three that passed were the old-text check of AC-3 and the two gate
+  cases of AC-9, which hold before and after.
+- `test/one-helper-runs-cypher-shell.test.js` 69 passed (AC-10); `test/event-sync-on-the-driver.test.js` 31 passed
+  (AC-11); `test/failure-answers-scan.test.js` 31, `test/failure-answers-handlers.test.js` 35,
+  `test/failure-answers-walk.test.js` 21, `test/answer-failure.test.js` 55 and `test/host-state-reads.test.js` 16,
+  each with none failed. `scripts/harness-lint.sh` is clean.
+- AC-12 is owed to the epic's measurement record. AC-13 is read at review with `npm run gate:status`.
 
 ## Changes a caller can see
 

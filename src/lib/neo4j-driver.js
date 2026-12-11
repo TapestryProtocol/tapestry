@@ -20,6 +20,9 @@
  *   // Several writes that land together or not at all: one transaction, one list of rows per statement
  *   await writeStatements([{ cypher: 'MATCH …', params: { uuid } }, { cypher: 'MERGE …' }], { timeout: 30000 });
  *
+ *   // A whole number as a Neo4j integer: a JavaScript number goes over Bolt as a float
+ *   const rows = await runCypher('MATCH (n) WHERE n.hops <= $hops RETURN count(n) AS c', { hops: wholeNumber(2) });
+ *
  *   // Direct driver access (for transactions, etc.)
  *   const driver = getDriver();
  */
@@ -133,8 +136,15 @@ async function writeStatements(statements, txConfig) {
 }
 
 /**
- * Gracefully close the driver (call on process shutdown).
+ * A whole number as a Neo4j integer, for a parameter Neo4j must read as an integer (ADR security-auth-exposure/0010
+ * Decision 5): the driver sends a JavaScript number as a float, which LIMIT refuses and SET stores as a float. Throws a
+ * TypeError for anything but a safe integer, so a caller checks its input first.
  */
+function wholeNumber(n) {
+  if (!Number.isSafeInteger(n)) throw new TypeError('wholeNumber: not a safe integer');
+  return neo4j.int(n);
+}
+
 /**
  * Run a read and hand each record to onRecord(row) as a plain object, as the driver delivers it. The result is
  * subscribed to, never awaited whole, so the driver keeps none of the records: memory is what onRecord keeps. For a
@@ -161,6 +171,9 @@ async function streamCypher(cypher, params = {}, onRecord) {
   }
 }
 
+/**
+ * Gracefully close the driver (call on process shutdown).
+ */
 async function closeDriver() {
   if (_driver) {
     await _driver.close();
@@ -211,4 +224,4 @@ function toJS(value) {
   return value;
 }
 
-module.exports = { getDriver, runCypher, explainCypher, writeCypher, writeStatements, streamCypher, closeDriver, toJS };
+module.exports = { getDriver, runCypher, explainCypher, writeCypher, writeStatements, streamCypher, closeDriver, toJS, wholeNumber };

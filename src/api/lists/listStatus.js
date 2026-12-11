@@ -1,11 +1,25 @@
 /**
  * Brainstorm lists status API endpoint
  * Provides information about whitelist and blacklist status
+ *
+ * Neo4j is reached through the Bolt driver (src/lib/neo4j-driver.js; ADR security-auth-exposure/0010).
  */
 
 const fs = require('fs');
 const { exec } = require('child_process');
-const { runCypherShell } = require('../../lib/cypher-shell');
+const { logFailure } = require('../../lib/answer-failure');
+
+// The driver helper, required when called and never when this file loads (ADR 0010 Decision 9).
+const driver = () => require('../../lib/neo4j-driver');
+
+const BLACKLIST_COUNT = 'MATCH (n:NostrUser) WHERE n.blacklisted = 1 RETURN count(n) AS userCount';
+const READ_TIMEOUT = { timeout: 15000 };
+
+/** The count in the first row under alias, when it is a whole number of 0 or more; otherwise null. */
+function countOf(rows, alias) {
+    const n = rows.length > 0 ? rows[0][alias] : undefined;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
 
 // Get Neo4j connection details
 function getNeo4jConnection() {
@@ -75,7 +89,6 @@ function getListStatus(req, res) {
         
         // Get Neo4j credentials
         const neo4jConnection = getNeo4jConnection();
-        const neo4jUser = neo4jConnection.user;
         const neo4jPassword = neo4jConnection.password;
         
         if (!neo4jPassword) {
@@ -94,22 +107,17 @@ function getListStatus(req, res) {
             console.error('Error getting blacklist config stats:', error);
         }
         
-        // Build and execute Cypher query to get blacklist count
-        const query = `MATCH (n:NostrUser) WHERE n.blacklisted = 1 RETURN count(n) as userCount;`;
-        // The error logged is the helper's fixed message (story security-auth-exposure #13).
-        runCypherShell({ label: 'count blacklist', query, connection: { user: neo4jUser, password: neo4jPassword } }).then((stdout) => {
-            if (stdout) {
-                // Parse the result to get the count
-                const match = stdout.match(/(\d+)/);
-                if (match && match[1]) {
-                    result.blacklist.count = parseInt(match[1], 10);
-                    console.log(`Found ${result.blacklist.count} blacklisted users in Neo4j`);
-                }
+        // Read the blacklist count; a failure is logged as its fixed line, and the count stays at 0
+        Promise.resolve().then(() => driver().runCypher(BLACKLIST_COUNT, {}, READ_TIMEOUT)).then((rows) => {
+            const count = countOf(rows, 'userCount');
+            if (count !== null) {
+                result.blacklist.count = count;
+                console.log(`Found ${result.blacklist.count} blacklisted users in Neo4j`);
             } else {
-                console.error('Error querying Neo4j for blacklist count: no output');
+                console.error('Error querying Neo4j for blacklist count: no count in the answer');
             }
         }, (error) => {
-            console.error('Error querying Neo4j for blacklist count:', error);
+            logFailure('count blacklist', error);
         }).then(() => {
             // Return the combined result
             res.json(result);
