@@ -3,6 +3,13 @@
 **Story:** `engineering-team/stories/graph-operations-first-slice/110-firmware-made-from-the-installed-list.md`
 **ADR:** `engineering-team/decisions/graph-operations-first-slice/0110-firmware-made-from-the-installed-list.md`
 
+## The owner's rulings of 2026-12-11
+
+Two rulings came after this plan was written, and are recorded in ADR 0110 as the owner's rulings 3 and 4.
+
+1. **The window.** `tools/firmware-on-boot.sh` also runs `lifecycle migrate --migration installed-firmware-list` on every boot, after its install step, the way it reaches the install route: `curl` on loopback with no forwarding header. A failed migration is logged and doesn't stop the boot (ADR 0110 Decision 12). The BT cases below test it.
+2. **One file under `src/operations/rules/` may change.** `word-types-hold-concept-keys.js` prints the problem alone, without "Mend the firmware folder". Nothing else in it changes. WT1 checks it.
+
 ## How the gate finds the suites
 
 Suites under `test/operations/` are found by `test/operations.test.js` through `test/helpers/discoverSuites.js`. Each exports `{ run }` from `graphOpsSuite.makeSuite`. No registry line is needed.
@@ -21,6 +28,7 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 | `test/operations/lifecycle/migrate.test.js`, `migrate-job.test.js` | changed | MG1 to MG11 |
 | `test/operations/lifecycle/seed-firmware.test.js` | changed | SF1 to SF3, SL1, SL2 |
 | `test/operations/firmware-files-readers.test.js` | changed | FL1 at 16, FL4, FL6 |
+| `test/brains-launcher-repo.test.js` | changed | BT1 to BT4; F1 to F10 count install calls apart from migration calls |
 | the suites under "Re-aimed" | changed | their firmware cases name a list |
 
 ## Names used below
@@ -55,6 +63,8 @@ Suites under `test/operations/` are found by `test/operations.test.js` through `
 | SOFT | `39999:<TA>:soft-toys` | set | no |
 | PLUSH | `39999:<TA>:plush-toys` | set | no |
 | BALL | `39999:<TA>:ball` | element, `z` H_TOY | no |
+| H_PET | `39998:<TA>:pet` | concept header | no |
+| S_PET | `39999:<TA>:pet-superset` | its superset | no |
 
 Relationships in the graph, and where the list names each:
 
@@ -74,6 +84,11 @@ Relationships in the graph, and where the list names each:
 | S_TOY | `IS_A_SUPERSET_OF` | SOFT | no |
 | SOFT | `IS_A_SUPERSET_OF` | PLUSH | no |
 | S_TOY | `HAS_ELEMENT` | BALL | no |
+| MY_DOGS | `IS_A_SUPERSET_OF` | WORKING | no |
+| H_PET | `IS_THE_CONCEPT_FOR` | S_PET | no |
+| S_PET | `HAS_ELEMENT` | ROVER, LASSIE and FIDO | no |
+
+The pet concept and WORKING's second parent are there so that the guards an operation runs first let the firmware checks speak: `node-has-a-concept` would refuse OP8's calls for a node left in no concept, and `set-has-a-parent` would refuse OP4's for a set left under no parent.
 
 One more entry is in `keptRelationships` and absent from the graph: S_DOG `HAS_ELEMENT` FIDO.
 
@@ -100,6 +115,8 @@ The list: `seedFirmware(state, { list: { version: '1.0.0', at: '2026-12-01T00:00
 | AC9 | SF1 to SF3, SL1 |
 | AC10 | FL1, FL4, FL6 |
 | AC11 | story 96's RD1 to RD10 and RG3 to RG5, unchanged and passing |
+| ruling 3 | BT1 to BT4 |
+| ruling 4 | WT1 |
 
 ## The reader: `test/operations/installed-firmware-made.test.js`
 
@@ -251,6 +268,19 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 - **FL1.** `LISTED` holds 16: the 19 less `src/operations/catalog/graph/_elements.js`, `_memberships.js` and `_sets.js`. The comparison passes both ways.
 - **FL4.** `STAYING` is `{ 'src/operations/catalog/graph/_concepts.js': ['conceptNodes'] }`, and the check passes.
 - **FL6.** No `*.js` under `src/operations/catalog/graph/` matches `/firmware\/target['"]/`.
+
+## The migration on boot: BT cases, in `test/brains-launcher-repo.test.js`
+
+That suite already runs `tools/firmware-on-boot.sh` for real, with a stand-in `curl` first on `PATH` that answers from files and logs each call (F1 to F10). The stand-in now logs a POST's body as well, and tells the install route from the migrate route by the URL. F1 to F10 count install calls alone, as before.
+
+- **BT1.** Firmware already installed, marker matching (F1's case): no install call, and exactly one POST to `/api/tapestry/lifecycle/migrate` with the body `{"migration":"installed-firmware-list"}` and `Content-Type: application/json`. Exit 0.
+- **BT2.** A fresh instance (F2's case): the install call comes first, the migration call after it, once. Exit 0, marker written.
+- **BT3.** The migration answers `{"success":false,"code":"busy"}`, or nothing: exit 0, the marker as before, and stdout holds a line saying the migration failed. With `{"success":true,"data":{"state":"already-applied"}}`, stdout names `already-applied`.
+- **BT4.** An install that never finishes (F9's case, three tries): no migration call; exit non-zero as before.
+
+## The rule file's message, WT1
+
+- **WT1.** `src/operations/rules/word-types-hold-concept-keys.js` doesn't hold `Mend the firmware folder` or `Firmware's definition can't be read`. Against the merge base, its diff changes one line, the `return` of the branch that reads `firmware.problems`.
 
 ## Re-aimed
 

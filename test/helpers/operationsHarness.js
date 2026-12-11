@@ -62,6 +62,15 @@
  * suite that seeds no rulebook keeps today's numbers and order; spec.rulebook or a scenario's rulebook 'graph' answers
  * the graph's rows alone, as 'through-graph' does.
  *
+ * spec.firmwareList (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 11): when the
+ * graph fake is installed, a state that holds a kernel concept's header under the assistant and no installed-firmware
+ * graph gains one (test/helpers/installedFirmwareGraph.js's addList), so the reader answers 'listed', as every instance
+ * will once seed-firmware has run. Left out, it names the kernel headers the state holds, the supersets they point to,
+ * and the relationship-type elements the reader takes for firmware's with no list (the assistant's, of a kernel slug),
+ * with each header's IS_THE_CONCEPT_FOR. false leaves the state as it is, for the cases of firmware with no list. An
+ * object is that list, added to the default ({ version, at, nodes, relationships, kept }), and is written even over a
+ * state with no kernel header. With no assistant key nothing is added.
+ *
  * spec.preload (story graph-operations-first-slice #79, its test plan), when the spec has it: a list of absolute paths of
  * modules the suite wrote, each required once, in order, before any scenario runs and before the catalog loads. A
  * suite uses one to change what a test needs changed in the child alone: a cap shrunk, a function wrapped, the clock
@@ -391,10 +400,65 @@ function installGraphFake(cfg) {
   if (!fs.existsSync(path.join(ROOT, 'src/operations/graph.js'))) throw new Error('src/operations/graph.js does not exist yet (ADR graph-operations-foundation/0004 Decision 9)');
   const seam = need('src/operations/graph.js');
   const fakeFile = cfg.engine === 'cypher' ? 'cypherGraphFake.js' : 'graphFake.js';
+  addFirmwareList(require(path.join(__dirname, fakeFile)), cfg.stateFile);
   const fake = require(path.join(__dirname, fakeFile)).fakeGraph(cfg.stateFile);
   for (const k of ['writeTransaction', 'read']) seam[k] = fake[k];
   graphFakeInstalled = cfg.stateFile;
   graphFakeEngine = cfg.engine === 'cypher' ? 'cypher' : null;
+}
+
+/** Story graph-operations-first-slice #110 (ADR 0110 Decision 11): spec.firmwareList, as the header says. */
+function addFirmwareList(fake, stateFile) {
+  if (spec.firmwareList === false) return;
+  const { getOwnerAssistantPubkey } = need('src/utils/assistantKeys.js');
+  const ta = getOwnerAssistantPubkey() || null;
+  if (!ta) return;
+  const H = require(path.join(__dirname, 'installedFirmwareGraph.js'));
+  const st = fake.readState(stateFile);
+  const at = (uuid) => st.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
+  if (at(`39999:${ta}:${H.INSTALLED_D}`)) return;
+  const byEid = new Map(st.nodes.map((n) => [n.eid, n]));
+  const out = (n, type) => st.rels.filter((r) => r.from === n.eid && r.type === type).map((r) => byEid.get(r.to)).filter(Boolean);
+  const nodes = [];
+  const relationships = [];
+  for (const slug of H.SLUGS) {
+    const h = at(`39998:${ta}:${slug}`);
+    if (!h) continue;
+    nodes.push(h.props.uuid);
+    for (const sup of out(h, 'IS_THE_CONCEPT_FOR')) {
+      if (typeof sup.props.uuid !== 'string') continue;
+      nodes.push(sup.props.uuid);
+      relationships.push({ nodeFrom: { slug: h.props.uuid }, relationshipType: { slug: 'IS_THE_CONCEPT_FOR' }, nodeTo: { slug: sup.props.uuid } });
+    }
+  }
+  const given = spec.firmwareList && typeof spec.firmwareList === 'object' ? spec.firmwareList : null;
+  if (!nodes.length && !given) return;
+  // The relationship-type elements the reader takes for firmware's with no list.
+  const kernelSlugs = new Set(H.TYPES.map((t) => t.slug));
+  const rt = at(`39998:${ta}:relationship-type`);
+  const seen = new Set();
+  const walk = (n) => {
+    if (seen.has(n.eid)) return;
+    seen.add(n.eid);
+    for (const e of out(n, 'HAS_ELEMENT')) {
+      if (e.props.pubkey !== ta || typeof e.props.uuid !== 'string') continue;
+      const tag = out(e, 'HAS_TAG').find((t) => t.props.type === 'json');
+      let slug = null;
+      try { slug = JSON.parse(tag.props.value).relationshipType.slug; } catch { /* not a type */ }
+      if (kernelSlugs.has(slug)) nodes.push(e.props.uuid);
+    }
+    for (const x of out(n, 'IS_A_SUPERSET_OF')) walk(x);
+  };
+  if (rt) for (const sup of out(rt, 'IS_THE_CONCEPT_FOR')) walk(sup);
+  H.addList(st, {
+    ta,
+    version: given && given.version !== undefined ? given.version : '1.0.0',
+    at: given && given.at !== undefined ? given.at : null,
+    nodes: [...nodes, ...((given && given.nodes) || [])],
+    relationships: [...relationships, ...((given && given.relationships) || [])],
+    kept: (given && given.kept) || [],
+  });
+  fake.writeState(stateFile, st);
 }
 
 /** Story graph-operations-first-slice #32 (ADR 0032): the fake relays and DNS in, once a run, before the catalog loads. */

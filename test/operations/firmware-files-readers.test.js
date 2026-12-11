@@ -35,6 +35,12 @@
  *   FL2  takes src/api/property/index.js as its example of a listed file
  *   FL6  nothing under src/operations/catalog/rules/ or src/operations/rules/ requires the files module or
  *        src/firmware/
+ *
+ * Story graph-operations-first-slice #110 (ADR graph-operations-first-slice/0110 Decisions 2 and 3) reads what firmware
+ * made from the installed-firmware list, which takes _elements.js, _memberships.js and _sets.js off the list:
+ *   FL1  as above, at 13, over story 111's 16
+ *   FL4  _concepts.js names the files module only in conceptNodes
+ *   FL7  no file under the graph catalog requires src/firmware/target.js
  */
 
 const fs = require('fs');
@@ -58,9 +64,6 @@ const LISTED = Object.freeze([
   'src/firmware/graph-rules.js',
   'src/firmware/install.js',
   `${G}/_concepts.js`,
-  `${G}/_elements.js`,
-  `${G}/_memberships.js`,
-  `${G}/_sets.js`,
   'src/operations/catalog/lifecycle/seed-firmware.js',
 ]);
 
@@ -110,8 +113,8 @@ function compare(root, listed = LISTED) {
   return problems;
 }
 
-test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9]: the files under src/ that require the files module or read its folder are exactly the 16 listed', () => {
-  assert(LISTED.length === 16, `the list holds 16 files; got ${LISTED.length}`);
+test('FL1 [AC7; Decision 10; story 93 AC8; story 96 AC10; story 111 AC9; story 110]: the files under src/ that require the files module or read its folder are exactly the 13 listed', () => {
+  assert(LISTED.length === 13, `the list holds 13 files; got ${LISTED.length}`);
   const problems = compare(ROOT);
   assert(problems.length === 0, `the requirers match the list:\n        ${problems.join('\n        ')}`);
 });
@@ -151,15 +154,15 @@ test('FL3 [AC7; Decision 10; review round 1, finding 14]: a file that reads the 
   assert(p.length === 2 && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-the-folder.js')) && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-active.js')), `a new reader of the folder fails, naming it; got ${show(p)}`);
 });
 
-/** Story 93's four graph files that stay on the list, and the functions each names the files module in (ADR 0093 Decision 4). */
+/**
+ * The graph file that stays on the list, and the functions it names the files module in: story 93's four less what
+ * story 110 moved onto the installed-firmware list (ADR 0110 Decisions 2 and 3), which leaves conceptNodes' word types.
+ */
 const STAYING = Object.freeze({
-  [`${G}/_concepts.js`]: ['manifestUuid', 'firmwareNodeAddresses', 'conceptNodes'],
-  [`${G}/_elements.js`]: ['firmwareElements'],
-  [`${G}/_memberships.js`]: ['firmwareMemberships'],
-  [`${G}/_sets.js`]: ['firmwareLinks'],
+  [`${G}/_concepts.js`]: ['conceptNodes'],
 });
 
-test('FL4 [story 93 AC8; ADR 0093 Decision 4]: in the four graph files that stay, the files module is named only inside the functions for what firmware made', () => {
+test('FL4 [story 93 AC8; ADR 0093 Decision 4; story 110 AC2]: in the graph file that stays, the files module is named only inside conceptNodes', () => {
   for (const [rel, want] of Object.entries(STAYING)) {
     assert(LISTED.includes(rel), `${rel} stays on the list`);
     const text = S.stripComments(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
@@ -184,6 +187,12 @@ test('FL6 [story 111 AC9; ADR 0111 Decisions 7 and 8]: nothing under src/operati
   assert(files.includes('src/operations/rules/relationship-type-allowed.js') && files.includes('src/operations/catalog/rules/_rules.js'), 'both folders are read');
   const reaching = files.filter((rel) => /normalize\/firmware|\/firmware\/(element-sync|target|install|graph-rules)\b/.test(code(rel)));
   assert(reaching.length === 0, `no file there requires the files module or src/firmware/; got ${show(reaching)}`);
+});
+
+test('FL7 [story 110 AC2; ADR 0110 Decision 2]: no file under the graph catalog requires the install target', () => {
+  const dir = path.join(ROOT, G);
+  const found = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).filter((f) => /firmware\/target['"]/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+  assert(found.length === 0, `no graph file requires src/firmware/target.js; got ${show(found)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

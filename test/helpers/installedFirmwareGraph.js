@@ -26,15 +26,21 @@
  *                category left out leaves it out of the JSON; author (default ta) signs it, its address then
  *                39999:<author>:<d>
  *     inSet      slugs whose element is put under a set below the superset rather than in the superset itself
- *     list       false (default), or { version, at, references?, relationships?, nodes? }: references are addresses
- *                added to graph.nodes and named in installedFirmware.references; relationships are raw entries added to
- *                graph.relationships; nodes are more addresses the list names, as firmware's own
+ *     list       false (default), or { version, at, references?, relationships?, nodes?, kept? }: references are
+ *                addresses added to graph.nodes and named in installedFirmware.references; relationships are raw entries
+ *                added to graph.relationships; nodes are more addresses the list names, as firmware's own; kept (story
+ *                graph-operations-first-slice #110) are raw entries, in graph.relationships' form, written to
+ *                installedFirmware.keptRelationships
  *     offload    with list, the json tag is lmdb:<key>, and the answer's lmdbEntries is [[key, json]] for the caller to
  *                store
  *   addresses is every node the firmware has (the seventeen headers and supersets, the firmware's elements), made or
  *   reused; the list names exactly these.
  *
  *   listAlone(opts) → a state holding only the installed-firmware graph, naming opts.nodes (default none)
+ *   addList(state, opts) (story graph-operations-first-slice #110) adds the installed-firmware graph alone to a state, with
+ *     seed-firmware's mark, changing it in place: opts { ta, version, at, nodes, relationships, kept }, nodes as
+ *     addresses, relationships and kept as raw entries; HAS_ELEMENT from the graph concept's superset when the state
+ *     holds one. A state that already holds a node at the address is left as it is. → the list's address
  *
  * The rulebook in the graph (story graph-operations-first-slice #111, ADR graph-operations-first-slice/0111 Decision 9):
  *   RULES    the twelve rules of firmware 1.0.0, { number, name, status }, written out here; a test holds them to
@@ -153,7 +159,10 @@ function seedFirmware(state, {
         relationships: [...relationships, ...(Array.isArray(list.relationships) ? list.relationships : [])],
         imports: [],
       },
-      installedFirmware: { version: list.version === undefined ? '1.0.0' : list.version, at: list.at === undefined ? null : list.at, references },
+      installedFirmware: {
+        version: list.version === undefined ? '1.0.0' : list.version, at: list.at === undefined ? null : list.at, references,
+        ...(Array.isArray(list.kept) ? { keptRelationships: list.kept } : {}),
+      },
     };
     const ig = add(['NostrEvent', 'ListItem', 'TapestryNode'], {
       uuid: installedAddress, name: 'installed firmware', kind: 39999, pubkey: ta, tapestryKey: crypto.randomUUID(),
@@ -190,6 +199,26 @@ function listAlone({ ta = TA, version = '1.0.0', at = '2026-12-10T00:00:00.000Z'
   s.nodes.push(ig, tag);
   s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: ig.eid, to: tag.eid, props: {} });
   return s;
+}
+
+function addList(state, { ta = TA, version = '1.0.0', at = null, nodes = [], relationships = [], kept = [] } = {}) {
+  const s = state;
+  if (!Number.isInteger(s.nextEid)) s.nextEid = 1 + Math.max(0, ...s.nodes.map((n) => n.eid), ...s.rels.map((r) => r.eid));
+  const address = `39999:${ta}:${INSTALLED_D}`;
+  const find = (uuid) => s.nodes.find((n) => n.props && n.props.uuid === uuid && !n.labels.includes('NostrEventTag')) || null;
+  if (find(address)) return address;
+  const json = {
+    word: { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] },
+    graph: { nodes: [...new Set(nodes)].map((a) => ({ slug: a, uuid: a, name: a })), relationships: [...relationships], imports: [] },
+    installedFirmware: { version, at, references: [], keptRelationships: [...kept] },
+  };
+  const ig = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'TapestryNode'], props: { uuid: address, name: 'installed firmware', kind: 39999, pubkey: ta, tapestryKey: crypto.randomUUID(), installed: JSON.stringify({ version, at }) } };
+  const tag = { eid: s.nextEid++, labels: ['NostrEventTag'], props: { type: 'json', value: JSON.stringify(json) } };
+  s.nodes.push(ig, tag);
+  s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: ig.eid, to: tag.eid, props: {} });
+  const graphSuperset = find(`39999:${ta}:graph-superset`);
+  if (graphSuperset) s.rels.push({ eid: s.nextEid++, type: 'HAS_ELEMENT', from: graphSuperset.eid, to: ig.eid, props: {} });
+  return address;
 }
 
 // ── the rulebook (story graph-operations-first-slice #111) ──
@@ -268,4 +297,4 @@ function rulebookRows(ta = TA) {
   return RULES.map((r) => ({ address: `39999:${ta}:rule-${r.name}`, author: ta, name: r.name, json: JSON.stringify(ruleJson(r)) }));
 }
 
-module.exports = { TA, TYPES, SLUGS, INSTALLED_D, RULES, seedFirmware, listAlone, ruleJson, seedRulebook, rulebookRows };
+module.exports = { TA, TYPES, SLUGS, INSTALLED_D, RULES, seedFirmware, listAlone, addList, ruleJson, seedRulebook, rulebookRows };

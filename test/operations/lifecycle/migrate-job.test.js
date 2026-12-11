@@ -211,6 +211,98 @@ test('K6: _system.cypherEach hands each row on as a plain object as the driver d
   assert(show(out.seen.sessions) === show(['READ']) && out.seen.closed === 1, `one read session, closed at the end; got ${show(out.seen)}`);
 });
 
+// ── installed-firmware-list's job (story graph-operations-first-slice #110, ADR graph-operations-first-slice/0110 Decision 8) ──
+
+const H = require('../../helpers/firmwareListGraph');
+const SF = require('../../helpers/seedFirmwareFixtures');
+const GS = require('../../helpers/graphOpsSuite');
+const LIST_MIGRATION = 'installed-firmware-list';
+const KEYED = () => F.nodeGraph({ nodes: [], relationships: 0, schema: F.migratedSchema() });
+const migrate = (id) => ({ id, method: 'POST', url: '/api/tapestry/lifecycle/migrate', caller: 'owner', body: { migration: LIST_MIGRATION, wait: 120 } });
+const lockFree = (a) => !fs.existsSync(path.join(a.env.TAPESTRY_BACKUPS_DIR, '.lock'));
+const dumps = (a) => F.trace(path.join(a.dir, 'lifecycle.json')).filter((x) => x === 'dump').length;
+const sameGraph = (x, y) => JSON.stringify({ n: x.nodes, r: x.rels }) === JSON.stringify({ n: y.nodes, r: y.rels });
+/** The reader over `state`, in a child: its state, version and concept count. */
+const readerOver = (state) => H.inChild((ctx) => (async () => {
+  await ctx.R.ensure(ctx.read, { now: 0 });
+  return { state: ctx.R.firmwareState ? ctx.R.firmwareState() : null, version: ctx.R.installed().version, concepts: ctx.R.concepts().length };
+})(), { state });
+
+let MG7 = null;
+async function mg7() {
+  if (MG7) return MG7;
+  MG7 = H.opsRun({ state: await SF.todayState(), firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg7-', requests: [migrate('mg7'), migrate('mg7-again')] });
+  return MG7;
+}
+
+test('MG7 [AC8; Decision 8]: the job over today\'s install, carried: a backup, then seed-firmware writes the list; a second run is already applied', async () => {
+  const a = await mg7();
+  const r = a.req('mg7');
+  assert(r.status === 200 && r.body.data && r.body.data.state === 'done', `the run is done; got ${r.status} ${show(r.body).slice(0, 600)}`);
+  const d = r.body.data;
+  assert(F.ID_RE.test(String(d.backup)) && dumps(a) === 1, `one backup was taken; got ${show(d.backup)} and ${dumps(a)} dump(s)`);
+  const rep = d.report || {};
+  assert(rep.version === '1.0.0' && rep.list === H.LIST && rep.change, `report: version, list, change; got ${show(rep).slice(0, 400)}`);
+  const outcomes = ['added', 'changed', 'unchanged', 'kept', 'put-back', 'not-in-source', 'blocked'];
+  assert(rep.counts && outcomes.every((o) => Number.isInteger(rep.counts[o])) && rep.counts.added === 0, `report.counts has the seven outcomes, added 0; got ${show(rep.counts)}`);
+  assert(rep.relationships && Object.values(rep.relationships).filter(Number.isInteger).length === 4, `report.relationships has four integers; got ${show(rep.relationships)}`);
+  const after = readerOver(a.state());
+  assert(after.state === 'listed' && after.version === '1.0.0' && after.concepts === 41, `the reader after: listed, 1.0.0, 41 concepts; got ${show(after)}`);
+  const entry = GS.entriesOf(a.state()).find((e) => e.operation === 'lifecycle seed-firmware');
+  assert(entry && entry.byRole === 'owner', `seed-firmware's entry carries the role owner; got ${show(entry && { byRole: entry.byRole, operation: entry.operation })}`);
+  assert(lockFree(a), 'the lifecycle lock is released');
+  const again = a.req('mg7-again');
+  assert(again.status === 200 && again.body.data.state === 'already-applied', `a second run is already applied; got ${again.status} ${show(again.body).slice(0, 300)}`);
+});
+
+test('MG8 [AC8]: the job over firmware with no list and no folder fails, carrying no firmware files; nothing changed, no backup', async () => {
+  const { state } = await H.fwNoList();
+  const a = H.opsRun({ state, firmwareList: false, lifecycle: { graph: KEYED() }, label: 'mg8-', requests: [migrate('mg8')] });
+  const r = a.req('mg8');
+  const words = show(r.body);
+  assert(r.status >= 400 && /carries no firmware files/.test(words) && /nothing was changed/i.test(words), `the run fails, carrying no firmware files, nothing changed; got ${r.status} ${words.slice(0, 500)}`);
+  assert(dumps(a) === 0, `no backup was taken; got ${dumps(a)}`);
+  assert(sameGraph(a.state(), state), 'the state equals the seed');
+  assert(lockFree(a), 'the lifecycle lock is released');
+});
+
+test('MG9 [AC8]: over today\'s install with a node of the owner\'s at the list\'s address: a backup, then seed-firmware\'s address-held; no list', async () => {
+  const s = JSON.parse(JSON.stringify(await SF.todayState()));
+  const word = { slug: 'graph--installed-firmware', name: 'graph: installed firmware', wordTypes: ['word', 'graph'] };
+  const n = SF.addNode(s, ['ListItem'], { uuid: SF.installedGraphAddress(), kind: 39999, pubkey: SF.TA, name: 'installed firmware', created_at: 1700000000 });
+  SF.addTagNodes(s, n, [['d', 'installed-firmware'], ['name', 'installed firmware'], ['json', JSON.stringify({ word, graph: { nodes: [], relationships: [], imports: [] } })]]);
+  const a = H.opsRun({ state: s, firmwareList: false, firmwareFolder: SF.copyFirmware(), lifecycle: { graph: KEYED() }, label: 'mg9-', requests: [migrate('mg9')] });
+  const r = a.req('mg9');
+  assert(r.status >= 400 && /address-held|isn't seed-firmware's|without seed-firmware's mark|holds a node/.test(show(r.body)), `the run fails with seed-firmware's address-held words; got ${r.status} ${show(r.body).slice(0, 600)}`);
+  assert(dumps(a) === 1, `a backup was taken; got ${dumps(a)}`);
+  assert(sameGraph(a.state(), s), 'no list is written: the state equals the seed');
+  assert(lockFree(a), 'the lifecycle lock is released');
+});
+
+test('MG10 [AC8; Decision 8]: runMigrateJob gives apply a fourth argument, { runId, by, byRole }', () => {
+  const dir = fs.mkdtempSync(path.join(S.base(), 'mg10-'));
+  const backups = path.join(dir, 'backups');
+  fs.mkdirSync(path.join(backups, '.runs'), { recursive: true, mode: 0o700 });
+  const runId = F.newId();
+  F.writeLock(backups, { runId, op: 'migrate', pid: process.pid, stage: 'online' });
+  const script = [
+    `'use strict';`,
+    `for (const k of ['log', 'info', 'debug', 'warn']) console[k] = () => {};`,
+    `const M = require(${show(path.join(ROOT, 'src/operations/catalog/lifecycle/_migrations.js'))});`,
+    `let seen = null;`,
+    `M.MIGRATIONS.push({ name: 'probe', summary: 'a probe', requires: [], plan: async () => ({ applied: false, needsBackup: false, changes: {} }), apply: async (...args) => { seen = args.length > 3 ? args[3] : 'none'; return {}; }, describe: () => 'probed' });`,
+    `const jobs = require(${show(JOBS)});`,
+    `jobs.runMigrateJob({ op: 'migrate', runId: ${show(runId)}, migration: 'probe', by: 'p1', byRole: 'owner' }, {})`,
+    `  .then(() => process.stdout.write('RESULT:' + JSON.stringify({ seen }) + '\\n'), (e) => process.stdout.write('RESULT:' + JSON.stringify({ threw: e.message }) + '\\n'));`,
+  ].join(NL);
+  const file = path.join(dir, 'probe.js');
+  fs.writeFileSync(file, script);
+  const r = spawnSync(process.execPath, [file], { cwd: ROOT, env: { ...process.env, TAPESTRY_BACKUPS_DIR: backups, HOME: dir }, encoding: 'utf8', timeout: 30000 });
+  const line = String(r.stdout || '').split(NL).find((l) => l.startsWith('RESULT:'));
+  const out = line ? JSON.parse(line.slice(7)) : null;
+  assert(out && JSON.stringify(out.seen) === JSON.stringify({ runId, by: 'p1', byRole: 'owner' }), `apply's fourth argument is { runId, by, byRole }; got ${show(out)} ${String(r.stderr).slice(-300)}`);
+});
+
 module.exports = { run: () => S.run() };
 
 if (require.main === module) {

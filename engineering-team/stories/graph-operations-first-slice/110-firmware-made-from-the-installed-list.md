@@ -50,17 +50,17 @@ On an instance that was installed before this story, the owner's first graph wri
 
 ## Out of scope
 
-- The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`.
+- The protected paths: `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js`, but for the one message in `src/operations/rules/word-types-hold-concept-keys.js` the owner allowed on 2026-12-11 (ADR 0110 ruling 4).
 - `src/operations/write.js`.
 - The write guards in `create-concept.js`, `update-concept.js`, `link-set.js`, `unlink-set.js` and `mark-field.js`, which another task changes. This story edits none of those five files.
 - The keyless refusals' wording: `NO_ASSISTANT_KEY` in `_concepts.js` and the keyless branch of `say.notInstalled` in `_fields.js`, which another branch changes.
 - `JSON_SCHEMA_WORD_TYPES`, which keeps `_concepts.js` on the allowed list until the story that moves the older routes.
-- Running the migration at deploy or on boot.
+- Running the migration at deploy. The on-boot script runs it (ADR 0110 Decision 12, the owner's ruling of 2026-12-11).
 - What a file import of a hand-built firmware writes. ADR 0110 Decision 9 holds a proposal for the owner.
 
 ## Open questions
 
-ADR 0110 lists four for the owner: the window in which writes are refused on existing instances, two sentences in a protected rule file that name the firmware folder, the mark a file import leaves, and `firmware-prunes` covering all 41 concepts.
+ADR 0110 lists four for the owner. The owner answered the first two on 2026-12-11 (ADR 0110 rulings 3 and 4): the on-boot script runs the migration, and the rule file prints the problem alone. The mark a file import leaves, and `firmware-prunes` covering all 41 concepts, are still open.
 
 ## Linked artifacts
 

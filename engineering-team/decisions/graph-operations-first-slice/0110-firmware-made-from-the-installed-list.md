@@ -22,7 +22,7 @@
 9. **Migrations.** `lifecycle migrate` runs an entry of `_migrations.js`, `{ name, summary, requires, plan, apply, describe }`, as a job of its own under the lifecycle lock, with a backup first when `plan` answers `needsBackup` (ADR graph-operations-foundation/0003 Decisions 3 to 6). Whether one is applied is read from the graph each time.
 10. **The prune pass.** Today's install takes out a redundant direct link under the superset of each concept whose folder has a `manifest.json`: 30 of firmware 1.0.0's 41. `firmware-prunes` refuses a link that pass would take out. The list doesn't record which concepts the pass covers.
 11. **The allowed-list test** (`test/operations/firmware-files-readers.test.js`) lists 19 files. Its check FL4 pins the functions that still name the files module in `_concepts.js`, `_elements.js`, `_memberships.js` and `_sets.js`.
-12. **Protected paths.** `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js` are not edited.
+12. **Protected paths.** `src/firmware/`, `firmware/`, `src/operations/rules/`, `docs/GRAPH_RULES.md` and `src/operations/catalog/lifecycle/_seed.js` are not edited. Ruling 4 allows one message to change.
 13. **Other work in the same files.**
    - An unmerged branch changes the wording of the keyless refusals. It adds `NO_ASSISTANT_KEY` to `_concepts.js` and a keyless branch in `_fields.js`' `say.notInstalled`, and touches `_elements.js`, `_memberships.js`, `_properties.js`, `_removal.js`, `create-set.js`, `delete-node.js` and `update-node.js`.
    - A planned task swaps the write guards in `create-concept.js`, `update-concept.js`, `link-set.js`, `unlink-set.js` and `mark-field.js`.
@@ -35,6 +35,11 @@ Both were given on 2026-12-10 and are recorded here as the owner's.
 
 1. **Every instance gets an installed-firmware list.** The install route runs `lifecycle seed-firmware` after today's install. Existing instances get one run by a migration. So the refusals that guard firmware read the list, and a reader doesn't take a missing list to mean that nothing is firmware's.
 2. **With a list, readiness counts a header labelled `NostrEvent` or `TapestryNode`** (ADR 0096 Decision 4). That stays.
+
+Two more came on 2026-12-11, in answer to Questions 1 and 2 below, and are recorded here as the owner's:
+
+3. **The window ends at the first boot after the deploy.** `tools/firmware-on-boot.sh` also runs `lifecycle migrate --migration installed-firmware-list` on every boot (Decision 12). The migration changes nothing on an instance that has a list or has no firmware, so on an existing instance writes are refused only until it next boots.
+4. **One file under `src/operations/rules/` may change.** `word-types-hold-concept-keys.js` prints the problem `firmwareNodeAddresses()` reports on its own, without "Mend the firmware folder". Nothing else in that file changes.
 
 ## Options considered
 
@@ -179,7 +184,7 @@ In `callOperation`, right after `loadReader(op)`, a write of the graph or rules 
 - **`import nostr` isn't gated.** It asks none of these helpers today, and that doesn't change.
 - **`src/operations/write.js` is not edited.**
 - **The window on a new instance** is the run of today's install. The route writes the list before it answers (Decision 7).
-- **The window on an existing instance** lasts from the deploy of this story until its migration runs (Decision 8). Every graph write and `rules repair` is refused for that while. This is the cost of ruling 1 without a file read, and it is the owner's to accept (Consequences).
+- **The window on an existing instance** lasts from the deploy of this story until its migration runs (Decision 8). Every graph write and `rules repair` is refused for that while. The on-boot script runs the migration (ruling 3, Decision 12), so on an instance that installs firmware on boot the window ends at its first boot after the deploy.
 
 ### Decision 7. The install route runs `lifecycle seed-firmware` after a full install
 
@@ -255,10 +260,21 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 - Both fakes answer F3.
 - The suites of `update-node`, `delete-node`, `delete-set`, `move-element`, `link-set`, `unlink-set`, `add-to-concept` and `remove-from-concept` run with the empty firmware folder (`childEnv(dir, { firmwareFolder: 'empty' })`) and name their firmware in `spec.firmwareList`. The default folder stays for the other graph suites until `JSON_SCHEMA_WORD_TYPES` moves.
 
+### Decision 12. The on-boot script runs the migration (ruling 3)
+
+`tools/firmware-on-boot.sh` reaches the server with `curl` on loopback, with no forwarding header, as the local operator: `GET /api/firmware/install-status`, then `POST /api/firmware/install`. Once the firmware it found is installed and its marker matches, and before it exits, it calls `POST /api/tapestry/lifecycle/migrate` the same way, with the body `{"migration":"installed-firmware-list"}`.
+
+- An answer holding `"success":true` is logged with the state the migration answered.
+- Any other answer, or no answer, is logged as a failed migration, and the script still exits 0. A failed migration never stops the boot, and the next boot tries again.
+- The script runs this on every boot. On an instance that has a list, or has no firmware, the migration answers `already-applied` and changes nothing.
+- The route waits 50 seconds by default and then answers `running`; the script allows 120 seconds for the call.
+
+`test/brains-launcher-repo.test.js` already runs the script for real against a stand-in `curl` on `PATH` (F1 to F10). Its cases gain the migration call: they count installs and migration calls apart, and new cases check the call, its body, its place after the install, and that a failed migration leaves the exit at 0.
+
 ## Consequences
 
 - **Enables:** the refusals that guard firmware work with no firmware folder, on any firmware that leaves a list. Three more files leave the allowed list.
-- **Every graph write and `rules repair` is refused on an existing instance until its migration runs.** The refusal names the command. The migration takes a backup first, so the graph is offline for that while. Someone has to run it on each instance after the deploy, or the deploy has to. This ADR doesn't say who.
+- **Every graph write and `rules repair` is refused on an existing instance until its migration runs.** The refusal names the command. The migration takes a backup first, so the graph is offline for that while. The on-boot script runs it (Decision 12); an instance that doesn't run that script needs someone to run the command once.
 - **The install route takes longer.** It adds one seed-firmware run: a read of firmware's nodes, one transaction that records about 460 nodes, the cache, and a rules check. The on-boot script allows 900 seconds for the call. The added time wasn't measured.
 - **Changed answers, with a list:**
   - `firmware-prunes` covers all 41 firmware concepts' supersets, 11 more than before (Decision 3).
@@ -276,8 +292,8 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 
 ## Questions for the owner
 
-1. **The window (Decision 6).** Writes are refused on every existing instance from the deploy until the migration runs. If that is too hard, the fallback is the second option above: read the files while they are carried, in one new file that stays on the allowed list until the folder leaves.
-2. **A protected file's words.** `src/operations/rules/word-types-hold-concept-keys.js` prints `firmwareNodeAddresses().problems` inside two sentences: "Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: …" and "Mend the firmware folder: …. Then repair again." After this story the only problems are a missing key and a missing list, so both sentences name the wrong cause. The change would be to print the problem alone, with "Then repair again." This story doesn't make it.
+1. **The window (Decision 6).** Answered by ruling 3: the on-boot script runs the migration (Decision 12).
+2. **The words in `src/operations/rules/word-types-hold-concept-keys.js`.** It printed `firmwareNodeAddresses().problems` inside two sentences: "Firmware's definition can't be read, so firmware's own nodes can't be told from the instance's: …" and "Mend the firmware folder: …. Then repair again." After this story the only problems are a missing key and a missing list, so both sentences named the wrong cause. Answered by ruling 4: it prints the problem alone, then "Then repair again."
 3. **The file import's mark (Decision 9).**
 4. **`firmware-prunes` at 41 concepts (Decision 3),** if the owner would sooner drop that refusal for the 11.
 
@@ -286,6 +302,6 @@ A new check, FL6, pins that no file under `src/operations/catalog/graph/` requir
 - The protected paths.
 - `src/operations/write.js`, and the write guards in `create-concept.js`, `update-concept.js`, `link-set.js`, `unlink-set.js` and `mark-field.js`.
 - `JSON_SCHEMA_WORD_TYPES`, the normalize routes and the rulebook.
-- `tools/firmware-on-boot.sh` and `src/api/firmware/ready.js`, which are unchanged.
-- Running the migration on boot or at deploy.
+- `src/api/firmware/ready.js`, which is unchanged.
+- Running the migration at deploy. The on-boot script runs it (Decision 12).
 - The file import and what it writes.

@@ -32,15 +32,33 @@ test('R1: first boot does not copy the old router config, whose streams would ru
 /* ── Firmware on first boot ── */
 
 /** Runs the script with a stub curl. `statuses` are install-status answers, in order; the last repeats. */
-function runFirmwareScript({ statuses, installResults = ['{"success":true}'], tries = 6, marker }) {
+/**
+ * Runs tools/firmware-on-boot.sh with a stand-in curl first on PATH. An install POST is logged `POST <url>`; the
+ * migration's POST (story graph-operations-first-slice #110, ADR 0110 Decision 12) is logged `MIGRATE <url>|<body>|<header>`
+ * and answers migrateResult, or nothing with curl's timeout exit (28) when that is null.
+ */
+function runFirmwareScript({ statuses, installResults = ['{"success":true}'], tries = 6, marker, migrateResult = '{"success":true,"data":{"state":"done"}}' }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'firmware-on-boot-'));
   const calls = path.join(dir, 'calls');
   const markerFile = path.join(dir, 'marker');
   if (marker !== undefined) fs.writeFileSync(markerFile, marker);
   fs.writeFileSync(path.join(dir, 'statuses'), statuses.join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'results'), installResults.join('\n') + '\n');
+  if (migrateResult !== null) fs.writeFileSync(path.join(dir, 'migrate'), migrateResult);
   fs.writeFileSync(path.join(dir, 'curl'), `#!/bin/bash
+args=("$@"); body=""; header=""
+for ((i=0; i<\${#args[@]}; i++)); do
+  case "\${args[i]}" in
+    -d|--data) body="\${args[i+1]}" ;;
+    -H) header="\${args[i+1]}" ;;
+  esac
+done
 case "$*" in
+  *lifecycle/migrate*)
+    echo "MIGRATE \${@: -1}|$body|$header" >> "${calls}"
+    [ -f "${dir}/migrate" ] || exit 28
+    cat "${dir}/migrate"
+    ;;
   *-X\\ POST*)
     echo POST "\${@: -1}" >> "${calls}"
     line="$(head -n 1 "${dir}/results")"
@@ -61,7 +79,7 @@ esac
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [];
   const written = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8') : null;
-  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), log, marker: written };
+  return { status: out.status, stdout: out.stdout, posts: log.filter((l) => l.startsWith('POST')), migrations: log.filter((l) => l.startsWith('MIGRATE')), log, marker: written };
 }
 
 const INSTALLED = '{"success":true,"installed":true,"installedCount":3,"totalCount":3,"activeVersion":"v2"}';
@@ -99,6 +117,46 @@ test('F10: a new firmware version installs again', () => {
   const r = runFirmwareScript({ statuses: [INSTALLED, INSTALLED], marker: 'v1' });
   assert(r.posts.length === 1, `expected one POST, got ${r.posts}`);
   assert(r.marker === 'v2', `marker: ${r.marker}`);
+});
+
+// Story graph-operations-first-slice #110, the owner's ruling of 2026-12-11 (ADR 0110 Decision 12): every boot runs
+// lifecycle migrate --migration installed-firmware-list once firmware is installed; a failed migration doesn't stop it.
+const MIGRATE_ROUTE = '/api/tapestry/lifecycle/migrate';
+const MIGRATE_BODY = '{"migration":"installed-firmware-list"}';
+
+test('BT1: firmware already installed: no install, then one migration POST with its body and JSON content type', () => {
+  const r = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2' });
+  assert(r.status === 0, `exit ${r.status}`);
+  assert(r.posts.length === 0, `expected no install POST, got ${r.posts}`);
+  assert(r.migrations.length === 1, `expected one migration POST, got ${r.migrations}`);
+  const [url, body, header] = r.migrations[0].slice('MIGRATE '.length).split('|');
+  assert(url.endsWith(MIGRATE_ROUTE) && body === MIGRATE_BODY && /^Content-Type: application\/json$/i.test(header), `the call: ${r.migrations[0]}`);
+});
+
+test('BT2: a fresh instance installs, then runs the migration once', () => {
+  const r = runFirmwareScript({ statuses: [MISSING, INSTALLED] });
+  assert(r.status === 0, `exit ${r.status}`);
+  assert(r.marker === 'v2', `marker: ${r.marker}`);
+  const install = r.log.findIndex((l) => l.startsWith('POST'));
+  const migration = r.log.findIndex((l) => l.startsWith('MIGRATE'));
+  assert(r.migrations.length === 1 && install >= 0 && migration > install, `install, then one migration; got ${r.log}`);
+});
+
+test('BT3: a failed or silent migration is logged and the boot goes on; an applied one is named', () => {
+  for (const migrateResult of ['{"success":false,"code":"busy"}', null]) {
+    const r = runFirmwareScript({ statuses: [MISSING, INSTALLED], migrateResult });
+    assert(r.status === 0, `${migrateResult}: exit ${r.status}`);
+    assert(r.marker === 'v2', `${migrateResult}: marker ${r.marker}`);
+    assert(/migration.*fail|fail.*migration/i.test(r.stdout), `${migrateResult}: stdout says the migration failed; got ${r.stdout}`);
+  }
+  const r = runFirmwareScript({ statuses: [INSTALLED], marker: 'v2', migrateResult: '{"success":true,"data":{"state":"already-applied"}}' });
+  assert(r.status === 0 && /already-applied/.test(r.stdout), `stdout names already-applied; got ${r.status} ${r.stdout}`);
+});
+
+test('BT4: an install that never finishes runs no migration', () => {
+  const r = runFirmwareScript({ statuses: [INSTALLED], installResults: ['{"success":false,"error":"killed"}'], tries: 3 });
+  assert(r.status !== 0, `exit ${r.status}`);
+  assert(r.migrations.length === 0, `no migration POST; got ${r.migrations}`);
 });
 
 test('F3: it waits for Neo4j rather than installing against a database that is down', () => {
