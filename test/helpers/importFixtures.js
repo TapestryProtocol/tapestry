@@ -26,7 +26,7 @@
  *   node it leaves; cy(state, cypher, params); label, wire, eventless; ownConcept(state, opts): the assistant's concept
  *   as today's signing routes leave it, letters imported by today's builder, then role labels and wiring.
  *
- * Runs: runImport({ state | file, relays, dns, live, timing, pauseMs, requests, cli, signing, ownerKey, spy }) is one
+ * Runs: runImport({ state | file, relays, dns, live, timing, pauseMs, requests, cli, signing, ownerKey, spy, env }) is one
  * harness run with the cypher engine and the fake relays (relayFake.js says what live and timing are); readWith(state,
  * requests) one with graphFake.js, for other operations' reads.
  * Readers: nodesAt, withId, byKey, relsOf, tagsOf, personsOf, isPlaceholder, entries, canonical.
@@ -240,9 +240,10 @@ function envFor(dir, { signing = true, ownerKey = null } = {}) {
 /**
  * One harness run with the cypher engine and the fake relays: → { req, cmd, spy, error, file, fixture, state(), log() }.
  * `relays` and `dns` are relayFake's fixture; `signing` gives the child the throwaway assistant (KEYS.ta); ownerKey
- * makes that pubkey the owner.
+ * makes that pubkey the owner; `env` is merged over the child's environment (story graph-operations-first-slice #80
+ * sets TAPESTRY_FIRMWARE_DIR with it).
  */
-function runImport({ state = null, file = null, relays = {}, dns = DNS, live = {}, timing = {}, pauseMs = 0, requests = [], cli = [], signing = true, ownerKey = null, spy = false, label: name = 'import-nostr', check = true } = {}) {
+function runImport({ state = null, file = null, relays = {}, dns = DNS, live = {}, timing = {}, pauseMs = 0, requests = [], cli = [], signing = true, ownerKey = null, spy = false, label: name = 'import-nostr', check = true, env = {} } = {}) {
   const dir = file ? path.dirname(file) : S.tmp(`${name}-`);
   const stateFile = file || path.join(dir, 'graph.json');
   if (state) CG.writeState(stateFile, state);
@@ -250,7 +251,7 @@ function runImport({ state = null, file = null, relays = {}, dns = DNS, live = {
   const fixture = R.writeFixture(path.join(dir, `relays-${crypto.randomUUID()}.json`), { relays, dns, live, timing });
   const spec = { spy, scenarios: [{ graphFake: { stateFile, engine: 'cypher' }, relayFake: { file: fixture }, requests, cli, ...(pauseMs ? { pauseMs } : {}) }] };
   if (ownerKey) spec.owner = ownerKey;
-  const r = S.runHarness(spec, { dir, env: envFor(dir, { signing, ownerKey }) });
+  const r = S.runHarness(spec, { dir, env: { ...envFor(dir, { signing, ownerKey }), ...env } });
   // check false: the caller looks at the child itself first (review round 1: a child that died), then calls answered().
   const rest = { file: stateFile, fixture, state: () => CG.readState(stateFile), log: () => R.readLog(fixture), raw: r };
   return check ? { ...S.answered(r), ...rest } : { ...rest, answered: () => S.answered(r) };

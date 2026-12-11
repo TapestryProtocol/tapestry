@@ -6,6 +6,9 @@
 # bash calculateHops.sh <customer_pubkey> <customer_id> <customer_name>
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_LOG_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utility
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -74,9 +77,9 @@ progressMetadata=$(jq -n \
     }')
 emit_task_event "PROGRESS" "calculateCustomerHops" "$CUSTOMER_PUBKEY" "$progressMetadata"
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1"
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2"
-cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3")
+cypher-shell -a "$NEO4J_URI" "$CYPHER1"
+cypher-shell -a "$NEO4J_URI" "$CYPHER2"
+cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER3")
 numUpdates="${cypherResults:11}"
 
 echo "$(date): Continuing calculateHops; numUpdates: $numUpdates numHops: $numHops"
@@ -120,7 +123,7 @@ do
         }')
     emit_task_event "PROGRESS" "calculateCustomerHops" "$CUSTOMER_PUBKEY" "$progressMetadata"
     
-    cypherResults=$(cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3")
+    cypherResults=$(cypher-shell -a "$NEO4J_URI" "$CYPHER3")
     numUpdates="${cypherResults:11}"
     
     echo "$(date): Continuing calculateHops; numUpdates: $numUpdates numHops: $numHops"

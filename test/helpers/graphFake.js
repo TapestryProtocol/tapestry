@@ -20,7 +20,9 @@
  *   - the guard's read of the declared relationship types (Decision 6): from the concept header, found by a parameter
  *     that holds its uuid, through IS_THE_CONCEPT_FOR, IS_A_SUPERSET_OF*0.. and HAS_ELEMENT, then each element's json
  *     tag (HAS_TAG to a NostrEventTag of type 'json'). Its RETURN items read `….tapestryKey`, `….value`, `….slug` or
- *     `….name`;
+ *     `….name`, and (story graph-operations-first-slice #93, ADR 0093 Decision 5) `….uuid` and `….pubkey`, so the
+ *     installed-firmware reader's F1 runs. Its F2, the installed-firmware graph's json tag by uuid, is a read over
+ *     paths, below;
  *   - MERGE of a relationship, `MERGE (a)-[r:TYPE]->(b)`, between two nodes the statement finds by tapestryKey;
  *   - a MATCH of a relationship between two such nodes, then DELETE of it;
  *   - CREATE of a GraphChange node with a property map, then SET of its properties (Decision 5), with or without
@@ -309,6 +311,8 @@ function readDeclared(s, q, params) {
       else if (/\.value$/.test(expr)) row[alias] = tag && tag.props.value !== undefined ? tag.props.value : null;
       else if (/\.slug$/.test(expr)) row[alias] = e.props.slug === undefined ? null : e.props.slug;
       else if (/\.name$/.test(expr)) row[alias] = e.props.name === undefined ? null : e.props.name;
+      else if (/\.uuid$/.test(expr)) row[alias] = e.props.uuid === undefined ? null : e.props.uuid;
+      else if (/\.pubkey$/.test(expr)) row[alias] = e.props.pubkey === undefined ? null : e.props.pubkey;
       else throw cantRun(`a RETURN item it can't read in the declared types' read (${expr})`, q);
     }
     return row;

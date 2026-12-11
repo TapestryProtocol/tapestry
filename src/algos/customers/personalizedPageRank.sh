@@ -1,6 +1,9 @@
 #!/bin/bash
 
 source /etc/brainstorm.conf # NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD, BRAINSTORM_OWNER_PUBKEY, BRAINSTORM_LOG_DIR, BRAINSTORM_MODULE_ALGOS_DIR
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME="$NEO4J_USER"
+export NEO4J_PASSWORD
 
 # Source structured logging utilities
 source "$BRAINSTORM_MODULE_BASE_DIR/src/utils/structuredLogging.sh"
@@ -96,7 +99,7 @@ emit_task_event "PROGRESS" "calculateCustomerPageRank" "$CUSTOMER_PUBKEY" '{
 }'
 
 # no need to send output to log file or console
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER1" > /dev/null 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER1" > /dev/null 2>&1
 
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER1"
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER1" >> ${LOG_FILE}
@@ -126,7 +129,7 @@ emit_task_event "PROGRESS" "calculateCustomerPageRank" "$CUSTOMER_PUBKEY" '{
     "damping_factor": 0.85
 }'
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER2" > /dev/null 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER2" > /dev/null 2>&1
 
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER2"
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER2" >> ${LOG_FILE}
@@ -150,7 +153,7 @@ emit_task_event "PROGRESS" "calculateCustomerPageRank" "$CUSTOMER_PUBKEY" '{
     "algorithm": "personalized_pagerank"
 }'
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER3" > /dev/null 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER3" > /dev/null 2>&1
 
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER3"
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER3" >> ${LOG_FILE}
@@ -166,7 +169,7 @@ emit_task_event "PROGRESS" "calculateCustomerPageRank" "$CUSTOMER_PUBKEY" '{
     "algorithm": "personalized_pagerank"
 }'
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER4" > /dev/null 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER4" > /dev/null 2>&1
 
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER4"
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER4" >> ${LOG_FILE}
@@ -182,7 +185,7 @@ emit_task_event "PROGRESS" "calculateCustomerPageRank" "$CUSTOMER_PUBKEY" '{
     "algorithm": "personalized_pagerank"
 }'
 
-cypher-shell -a "$NEO4J_URI" -u "$NEO4J_USER" -p "$NEO4J_PASSWORD" "$CYPHER5" > /dev/null 2>&1
+cypher-shell -a "$NEO4J_URI" "$CYPHER5" > /dev/null 2>&1
 
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER5"
 echo "$(date): Continuing personalizedPageRank for CUSTOMER_PUBKEY: $CUSTOMER_PUBKEY ... finished CYPHER5" >> ${LOG_FILE}

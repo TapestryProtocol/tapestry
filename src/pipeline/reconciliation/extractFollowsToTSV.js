@@ -30,7 +30,8 @@ const argv = yargs(hideBin(process.argv))
 
 const driver = neo4j.driver(
   argv.neo4jUri,
-  neo4j.auth.basic(argv.neo4jUser, argv.neo4jPassword),
+  // The reconcile scripts leave the flag out and export NEO4J_PASSWORD; the flag still wins when given.
+  neo4j.auth.basic(argv.neo4jUser, argv.neo4jPassword || process.env.NEO4J_PASSWORD || ''),
   { maxConnectionPoolSize: 50 }
 );
 

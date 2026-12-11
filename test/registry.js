@@ -298,6 +298,8 @@ const suites = [
   { file: 'admin-action-sweep-named.test.js' },
   // security-auth-exposure #9 — the config reader logs key names, never values (ngit c549202b).
   { file: 'config-secret-logging.test.js' },
+  // security-auth-exposure #18: the two task reads that answer process command lines are the owner's side's.
+  { file: 'task-process-reads-owner.test.js' },
   // security-auth-exposure #10 — sourcing the config file never puts its contents in a log.
   { file: 'config-source-stderr.test.js' },
   // security-auth-exposure #11 — a config file bash can't parse never reaches a log (ADR 0006).
@@ -305,6 +307,11 @@ const suites = [
   // security-auth-exposure #13: one helper runs cypher-shell, with the credentials in the child's environment, no
   // shell and a fixed error (ADR 0007). Stack-free: child_process is a stand-in.
   { file: 'one-helper-runs-cypher-shell.test.js' },
+  // security-auth-exposure #15: the unused copies of scripts that passed a password are gone and nothing names them.
+  { file: 'unused-script-copies-deleted.test.js' },
+  // security-auth-exposure #16: no shell script puts a password on a command line (ADR 0009). Stack-free: the scan
+  // reads every tracked .sh file; the scripts' own text runs in bash with a stand-in cypher-shell first on PATH.
+  { file: 'no-password-on-a-shell-command-line.test.js' },
   { file: 'shell-input-hardening.test.js' },
   { file: 'assistant-profile-check.test.js' },
   { file: 'assistant-trusted-content.test.js' },

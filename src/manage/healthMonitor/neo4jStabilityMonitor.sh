@@ -12,6 +12,9 @@ CONFIG_FILE="/etc/brainstorm.conf"
 if [[ -f "$CONFIG_FILE" ]]; then
     source "$CONFIG_FILE"
 fi
+# cypher-shell reads the user and password from its environment, so neither goes on its command line.
+export NEO4J_USERNAME=neo4j
+export NEO4J_PASSWORD
 
 # Source launchChildTask function
 source "$BRAINSTORM_MODULE_MANAGE_DIR/taskQueue/launchChildTask.sh"
@@ -120,7 +123,7 @@ check_index_health() {
     
     # Try to query indexes with timeout - disable exit on error temporarily
     set +e
-    timeout 30 cypher-shell -u neo4j -p "$NEO4J_PASSWORD" "SHOW INDEXES" > /tmp/neo4j_indexes.txt 2>/dev/null
+    timeout 30 cypher-shell "SHOW INDEXES" > /tmp/neo4j_indexes.txt 2>/dev/null
     local indexes_exit_code=$?
     set -e
     
@@ -131,7 +134,7 @@ check_index_health() {
         
         # Check constraints - disable exit on error temporarily
         set +e
-        timeout 30 cypher-shell -u neo4j -p "$NEO4J_PASSWORD" "SHOW CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>/dev/null
+        timeout 30 cypher-shell "SHOW CONSTRAINTS" > /tmp/neo4j_constraints.txt 2>/dev/null
         local constraints_exit_code=$?
         set -e
         
@@ -209,7 +212,7 @@ validate_connection_performance() {
     
     # Test simple query performance - disable exit on error temporarily
     set +e
-    query_result=$(timeout 10 cypher-shell -u neo4j -p "$NEO4J_PASSWORD" "RETURN 1 as test" 2>/dev/null)
+    query_result=$(timeout 10 cypher-shell "RETURN 1 as test" 2>/dev/null)
     local query_exit_code=$?
     set -e
     

@@ -6,7 +6,7 @@
 >
 > **Companion docs:** [BIBLE.md](../BIBLE.md) §11 / §13 / §14 for the conceptual model; [CONFIGURATION.md](./CONFIGURATION.md) for the operator-facing how-to. (Note: `CONFIGURATION.md` currently references `src/concept-graph/parameters/defaults.json`, which doesn't exist — the live path is `src/config/defaults.json`. Out of scope for this audit; flagged for a follow-up cleanup.)
 
-**Last updated:** 2026-05-03
+**Last updated:** 2026-12-10
 
 ---
 
@@ -201,7 +201,6 @@ The textbook example. The "is this user verified?" cutoff appears at three magni
 
 - [`customers/default/preferences/graperank.conf:84-86`](../customers/default/preferences/graperank.conf) — customer default
 - [`src/algos/customers/follows-mutes-reports/calculateVerifiedFollowerCounts.sh:34,68,76,85`](../src/algos/customers/follows-mutes-reports/calculateVerifiedFollowerCounts.sh) (and `…ReporterCounts.sh:34`, `…MuterCounts.sh:34`) — sourced from customer conf, hardcoded fallback `0.01`
-- [`src/algos/customers/calculateVerifiedFollowerCounts.sh:41`](../src/algos/customers/calculateVerifiedFollowerCounts.sh) (and Reporter / Muter counterparts) — *non-configurable* hardcoded `> 0.01`
 - [`src/algos/customers/nip85/publish_kind30382.js:53`](../src/algos/customers/nip85/publish_kind30382.js); `publish_kind30382_backup_nsecFromConfig.js:101` — `u.influence > 0.01 OR u.muterInput > 0.1 OR u.reporterInput > 0.1`
 - [`src/algos/nip85/publish_kind30382.js:49`](../src/algos/nip85/publish_kind30382.js) — owner-side same triple
 - [`src/api/search/profiles/whitelistPrecompute.js:41,49`](../src/api/search/profiles/whitelistPrecompute.js) — owner+customer Cypher
@@ -218,7 +217,6 @@ The textbook example. The "is this user verified?" cutoff appears at three magni
 
 - [`src/algos/follows-mutes-reports/calculateVerifiedFollowerCounts.sh:13,22`](../src/algos/follows-mutes-reports/calculateVerifiedFollowerCounts.sh); `calculateVerifiedMuterCounts.sh:13,22`; `calculateVerifiedReporterCounts.sh:13,22` — owner-side, hardcoded
 - [`src/algos/reports/calculateReportScores.sh:89`](../src/algos/reports/calculateReportScores.sh) — `WHERE a.influence > 0.1`
-- `src/algos/reports/{calculateReportScores-deprecated, calculateVerifiedReportCounts-deprecated}.sh:18,57`
 
 ### Pattern B — Owner ↔ customer parallel planes
 

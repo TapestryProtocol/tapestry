@@ -16,7 +16,9 @@
  *                                       list of as many different ones as its minItems asks, at most 10,000
  *   sourceOf(read, key)                 the source, { concept, name, uuid, superset }, or a refusal (Decision 3)
  *   linksInto(read, property)           every ENUMERATES into a property: its start, and the start's concept
- *   enumeratedFieldsOf(read, concept)   rule 10's first read: the concept's enumerated properties, each chain's path
+ *   enumeratedFieldsOf(read, concept)   rule 10's first read: the concept's enumerated properties, each chain's path;
+ *                                       over a read _schemas.js's sharing made, read once for each concept and kept in
+ *                                       its store (ADR graph-operations-first-slice/0091 Decision 1)
  *   judgeValues(read, pairs, pov)       rule 10's second read: which references are allowed, all in one UNWIND
  *   check(read, items, { fields, pov }) rule 10's findings for items { concept, json }, given its first read's fields;
  *                                       two options a guard leaves off, headers and codes (story #60)
@@ -226,8 +228,23 @@ async function linksInto(read, property) {
  * superset its ENUMERATES starts at, and that superset's concept header (null for none). A chain runs through property
  * nodes only, from the property to the concept's primary property; a property with more than one chain is judged at
  * each, and one linked from two supersets at each (Decision 7). A concept with none answers [] after this one read.
+ * Over a function _schemas.js's sharing made, the fields come from its store: read the first time the concept is asked
+ * for, and kept for as long as the function lives; a read that failed isn't kept, so the next ask reads again (ADR
+ * graph-operations-first-slice/0091 Decisions 1 and 3). Over any other read, it reads each time.
  */
 async function enumeratedFieldsOf(read, concept) {
+  const store = X.sharedOf(read);
+  if (!store) return fieldsRead(read, concept);
+  if (!store.fields.has(concept)) {
+    const reading = fieldsRead(read, concept);
+    store.fields.set(concept, reading);
+    reading.catch(() => { if (store.fields.get(concept) === reading) store.fields.delete(concept); });
+  }
+  return store.fields.get(concept);
+}
+
+/** enumeratedFieldsOf's read, made each time it is called. */
+async function fieldsRead(read, concept) {
   const T = K.rel();
   const groups = new Map();
   for (const r of await read(FIELDS(T), { concept })) {

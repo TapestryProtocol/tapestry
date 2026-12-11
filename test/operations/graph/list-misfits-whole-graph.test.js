@@ -1044,7 +1044,7 @@ test('LW24 [AC12, Implementation notes]: _allMisfits.js calls judgePairs and jud
   assert(/judgePairs\(/.test(src), '_allMisfits.js calls judgePairs');
   assert(!src.includes(RULE7) && !src.includes(RULE10) && !/findingsOf\(/.test(src), '_allMisfits.js names neither rule and calls no findingsOf');
   const m = fs.readFileSync(MISFITS, 'utf8');
-  assert(/async function judgePairs\(read, pairs\)/.test(m) && /async function judgeChunk\(read, concept, rows\)/.test(m), '_misfits.js keeps judgePairs and judgeChunk');
+  assert(/async function judgePairs\(read, pairs\)/.test(m) && /async function judgeChunk\(judge, concept, rows\)/.test(m), '_misfits.js keeps judgePairs and judgeChunk');
   const walk = fs.readFileSync(path.join(ROOT, 'src/operations/catalog/graph/_walk.js'), 'utf8');
   assert(/function reachedPageOf\(/.test(walk) && /function reachedCountOf\(/.test(walk), '_walk.js holds WG0 and WG1, beside the other class-thread statements');
 });
