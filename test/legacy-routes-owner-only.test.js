@@ -380,7 +380,7 @@ const MOVED_LATER = Object.freeze({
   'POST /api/tapestry/lifecycle/upload-backup': { access: 'owner-only', by: 'ADR graph-operations-first-slice/0126 Decision 2' },
 });
 
-test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 74 has its access and kind, and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
+test('LR11 [AC4]: every key of the table before is still a key, every entry outside the 74 has its access and kind (the two backup routes a later ADR moved at theirs), and only the two paths POST /api/tapestry-key/:key also matches resolve otherwise', () => {
   const { ROUTE_ACCESS, resolveRouteAccess } = table();
   const before = Object.keys(BEFORE);
   const missing = ALL_74.filter((k) => !before.includes(k));
