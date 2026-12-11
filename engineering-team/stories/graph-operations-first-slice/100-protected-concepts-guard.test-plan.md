@@ -22,7 +22,7 @@ Each test runs the harness over a fresh copy of one, and reads the state file af
 | AC1 | PC2, PC9, PC20, PC22, PC23 |
 | AC2 | PC4, PC9, PC25 |
 | AC3 | PC5, PC7, PC21, PC25 |
-| AC4 | PC6, PC15, PC20, PC21 |
+| AC4 | PC6, PC15, PC20, PC21, PC30, PC31 |
 | AC5 | PC3, PC24, PC28 |
 | AC6 | PC8 |
 | AC7 | PC10, PC11, PC12, PC20, PC26, PC27 |
@@ -32,7 +32,7 @@ Each test runs the harness over a fresh copy of one, and reads the state file af
 | AC11 | PC19 |
 | ADR Decision 4, item 7 | PC16 |
 | ADR Decision 4, item 3 | PC17, PC20 |
-| ADR Decision 4, items 4 and 5 | PC21, PC27 |
+| ADR Decision 4, items 4 and 5 | PC21, PC27, PC30, PC31 |
 | ADR Decision 5, `graph adopt` | `graph/adopt.test.js`'s AD69 |
 
 ## Tests
@@ -75,6 +75,11 @@ Review round 1 (`engineering-team/reviews/graph-operations-first-slice/100-prote
 - **PC28** (finding 9) In process, `writeStep` with a fixture write and an admin caller: the declared guard's `items` and `apply` get the inputs without `ruling`; `apply`'s context holds the ruling cited.
 - **PC29** (finding 9) In process, `recordChange` with a fake transaction refuses a ruling of 5, `''`, `{}` and a list before it writes; with a key it answers it, and every key of the entry it answers is in `ENTRY`'s properties.
 - **AD69** in `graph/adopt.test.js` (finding 8): the owner makes `protected` and marks beagle; an admin's adoption of Lionhead fails with reason `protected-concept` and records nothing; a local caller's adopts it.
+
+Review round 2 added:
+
+- **PC30** (finding 10) Over WORLD, the owner links toy's superset under free shelf's, makes crate, marks it and writes a ruling naming crate alone. Citing it, an admin's `create-element` in toy, `link-set` of shelf's superset under crate's, `create-element` in toy again and `update-concept` of toy are each refused naming toy, and shelf is not linked. With no ruling, shelf's superset under a new free concept's passes, and so does ball's under it with ball's ruling. Citing a ruling on toy and crate, shelf's superset goes under crate's. Then `unlink-set` of it from crate's is refused naming toy with crate's ruling, refused naming toy among others with none, and passes with the ruling on both.
+- **PC31** (finding 11) Shelf marked, and the owner puts Oak in toy too: an admin's relationship out of Oak is refused naming shelf citing toy's ruling, and naming toy citing shelf's.
 
 ## Existing suites
 
