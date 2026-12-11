@@ -20,6 +20,8 @@
  *               { json: <body> }, { reject: true } or { notJson: true }
  *   walk        { n: [events], s: [events], z: [events] }: the walk's first-level answers (none by default)
  *   publish     how POST /api/strfry/publish answers: { json: <body> } (default { success: true }) or { reject: true }
+ *   failWrite   n: the nth writeCypher call, counted from 1 across the runs, throws WRITE_FAILED and changes nothing
+ *   goneBeforeLink  the node at the address is gone when the link's statement runs (deleted between the two)
  *
  * stdout: one line `@@RESULT@@<json>` with { results: [{ status, body }], log, state }. log holds, in order, every
  * call: { run, via: 'read' | 'write', cypher, params } for runCypher and writeCypher, { run, via: 'execute',
@@ -33,6 +35,7 @@ const Module = require('module');
 const ROOT = path.resolve(__dirname, '../..');
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const NOT_INSTALLED = 'cypher-shell failed (event import): not installed';
+const WRITE_FAILED = 'Neo.TransientError.Transaction.Terminated: the write failed';
 
 function stub(rel, exportsObj) {
   const file = require.resolve(path.join(ROOT, rel));
@@ -51,6 +54,7 @@ const state = {
 };
 const log = [];
 let run = 0;
+let writeCount = 0;
 const valuesOf = (params) => Object.values(params || {});
 const names = (params, x) => valuesOf(params).includes(x);
 
@@ -70,6 +74,11 @@ function read(cypher, params = {}) {
 }
 
 function write(cypher, params = {}) {
+  writeCount++;
+  if (spec.failWrite === writeCount) {
+    log.push({ run, via: 'write', cypher, params, failed: true });
+    throw new Error(WRITE_FAILED);
+  }
   log.push({ run, via: 'write', cypher, params });
   const at = spec.address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const imported = cypher.match(new RegExp(`MERGE \\(e:NostrEvent \\{uuid: '${at}'\\}\\) SET e\\.id = '([0-9a-f]+)', e\\.pubkey = '([0-9a-f]+)', e\\.created_at = \\d+, e\\.kind = (\\d+)`));
@@ -78,8 +87,12 @@ function write(cypher, params = {}) {
     state.node = { labels: [...new Set([...labels, 'NostrEvent', 'ListItem', 'TapestryNode'])], id: imported[1], pubkey: imported[2], kind: Number(imported[3]) };
     return [];
   }
-  // The link: from one of the header's supersets to the address (the walk's own IS_A_SUPERSET_OF starts at it).
+  // The link: from one of the header's supersets to the address (the walk's own IS_A_SUPERSET_OF starts at it). Its
+  // MATCH finds both ends or answers no row, as on a real graph: no row when the node at the address is gone, or when
+  // the superset's uuid is not a string.
   if (/IS_A_SUPERSET_OF/.test(cypher) && names(params, spec.address) && valuesOf(params).some((v) => state.supersets.includes(v))) {
+    if (spec.goneBeforeLink) state.node = null;
+    if (!state.node || !valuesOf(params).every((v) => typeof v === 'string')) return [];
     const had = state.link;
     state.link = true;
     return [{ had }];

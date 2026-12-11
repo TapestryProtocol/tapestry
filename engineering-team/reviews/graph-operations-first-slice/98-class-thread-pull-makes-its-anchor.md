@@ -166,3 +166,43 @@ Nothing blocks the merge. The code does what ADR 0098 decides: a letter becomes 
 ## On PASS
 
 - [ ] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+
+## Fixes
+
+Applied in `test/operations/graph/class-thread-pull-anchor.test.js` and `test/helpers/classThreadPullChild.js`. Nothing under `src/` changed. Every new case passed against `HEAD`'s code on its first run, so no fix found a bug in the code.
+
+1. PA10 gains five letters, each sent alone and then with the rest: the curator's signed letter with `content` deleted, the same with `created_at` as a string, `null`, a letter with no `tags`, and a letter signed with the `d` tags `other` then `moth-superset`. Each answers `anchor-not-found` with `setAside` 1, writes nothing, publishes nothing and hands nothing to `executeCypher`. Sent together, the ten letters give `setAside` 10.
+2. PA16 asserts that the link's parameters are `{ from: <local superset>, to: <anchor> }`, and compares the whole statement, with its spaces folded, to `MATCH (a:NostrEvent|TapestryNode {uuid:$from}), (b:NostrEvent|TapestryNode {uuid:$to}) WITH a, b, EXISTS { (a)-[:IS_A_SUPERSET_OF]->(b) } AS had MERGE (a)-[:IS_A_SUPERSET_OF]->(b) RETURN had`.
+3. PA20 gains a run with the stranger's letter, `n`-tagged at the anchor. It asserts `skipped` 1, an entry under `errors` with the step `trust-gate` and the letter's address, no publish of the letter, no call to `executeCypher`, and no statement that names it.
+4. PA8 runs three nodes, each alone: the stranger's, as before; one with the curator's pubkey and `kind` 39998; and one with an `id` of eight hex characters. Each is fetched over and written, and answers `anchor.source` `relay`.
+5. Each check of the anchor's writes, and PA7's, compares the label statement to `MATCH (n:NostrEvent|TapestryNode {uuid: $uuid}) SET n:Superset` and its parameters to `{ uuid: <address> }`. PA16 asserts one superset read, holding `{uuid:$h})-[:IS_THE_CONCEPT_FOR]->(s)` with `h` the header at the assistant's pubkey. PA2 asserts that the anchor read returns `labels`, `id`, `pubkey` and `kind`.
+6. The child takes `failWrite: n`, which makes the nth `writeCypher` call, counted across the runs, throw and change nothing. A new case, PA23, fails the label statement in the first of two runs. The first answers 500 `{ success: false, error }` and publishes nothing; the second answers `anchor.source` `labelled` and makes no request for the anchor.
+7. PA18 has three runs: the one it had, the curator as the assistant with `supersets: [LOCAL]`, and another curator with `supersets: [ADDRESS]`. Each asserts no link statement, `link: 'none'`, and a walk that ran.
+8. The fake's link statement answers no row when the node at the address is absent or either end's uuid isn't a string. The child takes `goneBeforeLink`, which removes the node at the address when the link's statement runs, and PA16 gains that run: one link statement, `link: 'none'`, `linkFrom` null, and the walk still made. PA17 gains a superset read that answers `{ uuid: null }`. PA14 gains the answer `{ events: [LETTER] }`, with no `success` key, and asserts `anchor-unread` with nothing written.
+
+Findings 9 and 10 ask for no test and stay open: the check on an instance, the story's status and ticks, and one whole run of `node test/operations.test.js`.
+
+### The survivors
+
+The runner this review used ran the 17 survivors again, one at a time, on a `git archive` copy of `HEAD` outside the repo with the two test files above. `pullClassThread.js` was put back after each run, and its hash matched `HEAD`'s each time. All 17 are now killed:
+
+- L05, L07, L10 and L11 by PA10.
+- C07 and C10 by PA8.
+- F08 by PA14.
+- W10 by PA2 to PA9, PA11 and PA23.
+- K02 and K03 by PA18.
+- K08, K14 and K17 by PA16.
+- K20 by PA17.
+- H05 by PA20.
+- H08 by PA23.
+- H09 by PA2.
+
+The four that behave as the code does (L08, R11, R01, K01) were not run again. No test can tell them from the code, so they still survive.
+
+### Runs
+
+- `class-thread-pull-anchor`: 23 passed, 0 failed, 0 skipped.
+- `install-refusals-name-seed-firmware`: 2 passed, 0 failed, 0 skipped.
+- `test/community-class-thread-pull.test.js`, through its exported `run()`: 10 passed, 0 failed.
+- `scripts/harness-lint.sh`: 1 violation, L1, because the story's status is `Draft` while this review is PASS-final. `HEAD` without these changes gives the same violation, and finding 10 covers it.
+- `~/.tapestry/lmdb` doesn't exist after the runs.
