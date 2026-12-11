@@ -466,7 +466,8 @@ test('PC20: link-set and unlink-set count the set that moves: a ruling on one pr
   ]);
   refused(two.a.req('toyUnderShelf'), 'toyUnderShelf', [k.toy.conceptHeader]);
   refused(two.a.req('rulingUnderShelf'), 'rulingUnderShelf', [k.ruling.conceptHeader]);
-  refused(two.a.req('shelfUnderToy'), 'shelfUnderToy', [k.toy.conceptHeader]);
+  // Under toy's superset, shelf's would be protected: the refusal names shelf as well as toy.
+  refused(two.a.req('shelfUnderToy'), 'shelfUnderToy', [k.toy.conceptHeader, k.shelf.conceptHeader]);
   refused(two.a.req('shelfUnderToyShelfRuling'), 'shelfUnderToyShelfRuling', [k.toy.conceptHeader]);
   passed(two.a.req('shelfUnderToyRuled'), 'shelfUnderToyRuled');
   assert(data(two.a.req('shelfUnderToyRuled')).change.ruling === k.toyRuling, `the link's entry names toy's ruling; got ${show(data(two.a.req('shelfUnderToyRuled')).change)}`);

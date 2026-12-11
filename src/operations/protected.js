@@ -115,25 +115,30 @@ async function stateOf(read) {
   if (!marks.length && !rulingHeaders.length) return EMPTY;
   const R = K.rel();
 
-  // Each pair of protected concepts, the one above and the one below it (itself included): the marked concepts, and
-  // every concept whose superset a marked concept's superset reaches. Each step is a MATCH of its own, so a zero-length
-  // step may come back along the relationship it went out by (one pattern never uses a relationship twice).
+  // Each marked header, and each pair of protected concepts, the one above and the one below it (itself included): the
+  // marked concepts, and every concept whose superset a marked concept's superset reaches. A marked header with no
+  // superset is protected all the same, so the steps from the superset are OPTIONAL (review round 1, finding 3). Each
+  // step is a clause of its own, so a zero-length step may come back along the relationship it went out by (one pattern
+  // never uses a relationship twice).
   const up = new Map();
   if (marks.length) {
     const pairs = await read(
       `MATCH (p:TapestryNode)-[:${R.INIT}]->(:Superset)-[:${R.PROP}*0..]->(:TapestryNode)-[:${R.TERM}]->(m:TapestryNode)
        WHERE p.tapestryKey IN $marks AND (m:ConceptHeader OR m:ListHeader)
-       MATCH (m)-[:${R.INIT}]->(ms:Superset)
-       MATCH (ms)-[:${R.PROP}*0..]->(sa:Superset)
-       MATCH (sa)<-[:${R.INIT}]-(a:TapestryNode)
+       OPTIONAL MATCH (m)-[:${R.INIT}]->(ms:Superset)
+       OPTIONAL MATCH (ms)-[:${R.PROP}*0..]->(sa:Superset)
+       OPTIONAL MATCH (sa)<-[:${R.INIT}]-(a:TapestryNode)
        WHERE a:ConceptHeader OR a:ListHeader
-       MATCH (sa)-[:${R.PROP}*0..]->(sb:Superset)
-       MATCH (sb)<-[:${R.INIT}]-(b:TapestryNode)
+       OPTIONAL MATCH (sa)-[:${R.PROP}*0..]->(sb:Superset)
+       OPTIONAL MATCH (sb)<-[:${R.INIT}]-(b:TapestryNode)
        WHERE b:ConceptHeader OR b:ListHeader
-       RETURN DISTINCT a.tapestryKey AS above, b.tapestryKey AS below`,
+       RETURN DISTINCT m.tapestryKey AS marked, a.tapestryKey AS above, b.tapestryKey AS below`,
       { marks },
     );
-    for (const r of pairs) { addTo(up, r.below, r.below); addTo(up, r.below, r.above); }
+    for (const r of pairs) {
+      addTo(up, r.marked, r.marked);
+      if (typeof r.above === 'string' && typeof r.below === 'string') { addTo(up, r.below, r.below); addTo(up, r.below, r.above); }
+    }
   }
   const controls = unique([...marks, ...rulingHeaders]);
   const isControl = new Set(controls);
@@ -183,12 +188,20 @@ async function rulingOf(read, key, state) {
   return { key, concepts };
 }
 
-/** The keys a write's changes say it changed (Decision 4, step 3): node, from, concept and every one in nodes, each once. */
+/** The changes whose `to` moves in the class thread: the set link-set puts under a parent, or unlink-set takes out. */
+const MOVES_TO = new Set(['set-linked', 'set-unlinked']);
+
+/**
+ * The keys a write's changes say it changed (Decision 4, step 3): node, from, concept and every one in nodes, each
+ * once; and the `to` of a set-linked or set-unlinked change, since that set's place in the class thread changes and
+ * with it the concepts its elements are in (review round 1, finding 1).
+ */
 function changedKeys(changes) {
   const seen = new Set();
   for (const c of Array.isArray(changes) ? changes : []) {
     if (!c || typeof c !== 'object') continue;
-    for (const f of ['node', 'from', 'concept']) if (typeof c[f] === 'string' && c[f]) seen.add(c[f]);
+    const fields = MOVES_TO.has(c.change) ? ['node', 'from', 'to', 'concept'] : ['node', 'from', 'concept'];
+    for (const f of fields) if (typeof c[f] === 'string' && c[f]) seen.add(c[f]);
     if (Array.isArray(c.nodes)) for (const k of c.nodes) if (typeof k === 'string' && k) seen.add(k);
   }
   return [...seen];
@@ -209,6 +222,12 @@ const inWords = (keys, names) => {
   return each.length <= 1 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
 };
 
+/** The protected concepts a ruling must open for `key` in state `s`: each of its concepts that none of the others is below. */
+function needed(s, key) {
+  const concepts = [...(s.byNode.get(key) || [])];
+  return concepts.filter((c) => !concepts.some((d) => d !== c && (s.up.get(d) || new Set()).has(c)));
+}
+
 /**
  * Decision 4, steps 3 to 5: the write by `operation` changed `changed`; `before` and `after` are the state read before
  * apply and again after it; `cited` the ruling's key as sent (or undefined), and `ruling` what rulingOf answered for it.
@@ -221,13 +240,16 @@ async function judge({ read, operation, changed, before, after, cited, ruling })
   let opened = false;
   for (const key of changed) {
     for (const s of [before, after]) for (const c of s.control.get(key) || []) controls.add(c);
-    const concepts = new Set();
-    for (const s of [before, after]) for (const c of s.byNode.get(key) || []) concepts.add(c);
-    if (!concepts.size) continue;
-    const openers = new Set();
-    for (const c of concepts) for (const s of [before, after]) for (const o of s.up.get(c) || [c]) openers.add(o);
-    if (ruling && [...openers].some((o) => ruling.concepts.has(o))) { opened = true; continue; }
-    for (const c of concepts) closed.add(c);
+    // Every protected concept the node is in, in the state before the write and in the state after it, by that state's
+    // own `up`, must be opened (review round 1, finding 2). A concept another of the node's concepts is below needs no
+    // opener of its own: whatever opens the lower one opens it too, as a ruling on ball opens Red, which is in toy only
+    // through ball.
+    for (const s of [before, after]) {
+      for (const c of needed(s, key)) {
+        if (ruling && [...(s.up.get(c) || [c])].some((o) => ruling.concepts.has(o))) opened = true;
+        else closed.add(c);
+      }
+    }
   }
   if (controls.size) {
     const keys = [...controls].sort();
