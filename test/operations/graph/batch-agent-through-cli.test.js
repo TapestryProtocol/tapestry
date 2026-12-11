@@ -15,6 +15,8 @@
  *       list one --steps for each step on a fresh graph, a list whose fourth step doesn't fit (refused, nothing
  *       written), and the first command again (nothing changed)
  *   XB2 this story's commits leave clients/cli as it was
+ *   XB3 (story graph-operations-first-slice #115) a list longer than one argument, by --steps-file steps.json, by
+ *       --steps-file - < steps.json, and by one --steps for each step; as one argument on Linux it can't start (E2BIG)
  */
 
 const fs = require('fs');
@@ -169,6 +171,55 @@ test('XB1: the agent builds three elements and two links in one call, two ways; 
   assert(again.code === 0, `the repeat must answer; ${said(again)}`);
   const g = json(again.stdout);
   assert(g && g.success && g.data.counts.changed === 0 && show(g.data.labels) === show(m.data.labels), `nothing changed, the same labels; got ${show(g && g.data && { counts: g.data.counts, labels: g.data.labels })}`);
+});
+
+// Story graph-operations-first-slice #115 (ADR 0115, AC12): a list longer than one argument holds on Linux.
+const ARG_MAX_ONE = 131072;
+test('XB3: a steps.json longer than one argument runs with --steps-file steps.json and with --steps-file - < steps.json, and answers as one --steps for each step does; as one argument it can\'t start on Linux; the first command again changes nothing (story 115)', async () => {
+  const owner = makeKey();
+  const admin = makeKey();
+  const graphs = [await declaredGraph(), await declaredGraph(), await declaredGraph()];
+  const insts = [];
+  for (const g of graphs) insts.push(await startInstance(owner, admin, g.file));
+  const keyFile = path.join(tmp('batch-agent-key-'), 'agent.key');
+  fs.writeFileSync(keyFile, `${admin.nsec}${NL}`);
+  fs.chmodSync(keyFile, 0o600);
+  const home = tmp('batch-agent-home-');
+  const envOf = (i) => ({ TAPESTRY_INSTANCE: insts[i].url, TAPESTRY_KEY_FILE: keyFile });
+  const N = 150;
+  const words = 'a dog who likes long walks by the river and sleeps by the fire in the evening '.repeat(30);
+  const stepsOver = (keys) => Array.from({ length: N }, (_, i) => ({
+    op: 'create-element', as: `p${i}`, inputs: { concept: keys.pet, name: `Pet ${String(i).padStart(3, '0')}`, fields: { description: `${i} ${words}` } },
+  }));
+  const texts = graphs.map((g) => JSON.stringify(stepsOver(g.k), null, 2));
+  for (const t of texts) assert(t.length > 200000 && t.length < 900000, `the list is between 200,000 and 900,000 bytes; got ${t.length}`);
+  fs.writeFileSync(path.join(home, 'steps.json'), texts[0]);
+  fs.writeFileSync(path.join(home, 'steps-2.json'), texts[1]);
+  const shapeOf = (j) => show({ steps: j.data.steps.map((s) => [s.index, s.op, s.as, s.data.outcome]), counts: j.data.counts, labels: Object.keys(j.data.labels).sort() });
+
+  const made = await cli(['graph', 'batch', '--steps-file', 'steps.json'], envOf(0), home);
+  const m = json(made.stdout);
+  assert(made.code === 0 && m && m.success && m.data.steps.length === N && m.data.counts.changed === N, `--steps-file steps.json runs every step; ${said(made)}`);
+  const piped = await shell('$TAPESTRY_CLI graph batch --steps-file - < steps-2.json', envOf(1), home);
+  const p = json(piped.stdout);
+  assert(piped.code === 0 && p && p.success && shapeOf(p) === shapeOf(m), `--steps-file - < steps-2.json answers the same but for ids and times; ${said(piped)}`);
+  const each = await cli(['graph', 'batch', ...stepsOver(graphs[2].k).flatMap((s) => ['--steps', JSON.stringify(s)])], envOf(2), home);
+  const e = json(each.stdout);
+  assert(each.code === 0 && e && e.success && shapeOf(e) === shapeOf(m), `one --steps for each step answers the same; ${said(each)}`);
+  if (process.platform === 'linux') {
+    assert(texts[0].length > ARG_MAX_ONE, 'the list is longer than one argument');
+    const tooLong = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [BIN, 'graph', 'batch', '--steps', texts[0]], { cwd: home, env: { PATH: process.env.PATH, HOME: home, ...envOf(0) }, stdio: 'ignore' });
+      child.on('error', (err) => resolve({ error: err.code }));
+      child.on('close', (code) => resolve({ code }));
+    });
+    assert(tooLong.error === 'E2BIG', `as one argument the CLI can't be started (E2BIG); got ${show(tooLong)}`);
+  } else {
+    console.log(`        note: on ${process.platform}, one argument may hold the list, so the E2BIG line is skipped`);
+  }
+  const again = await cli(['graph', 'batch', '--steps-file', 'steps.json'], envOf(0), home);
+  const g = json(again.stdout);
+  assert(again.code === 0 && g && g.success && g.data.counts.changed === 0 && show(g.data.labels) === show(m.data.labels), `the first command again changes nothing; ${said(again)}`);
 });
 
 test('XB2: this story\'s commits leave clients/cli as it was', () => {

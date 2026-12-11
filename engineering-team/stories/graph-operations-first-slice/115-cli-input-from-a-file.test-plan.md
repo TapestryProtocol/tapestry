@@ -70,3 +70,12 @@ npm test
 ## Verification
 
 The new cases fail on the code as it is, since no file form is read. The Tester records the failing output and the commit here before the build.
+
+### The failing run, before the build
+
+Recorded at the commit `story 115: failing tests (an input's value from a file)`, on the code before the build:
+
+- `node test/operations/input-from-a-file-agent-through-cli.test.js`: 2 passed, 19 failed. FV5 and FV17 pass, since they hold today's answers. Every other case fails because the CLI sends `text-file` (or `tags-file`, `steps-file`) as an input and the instance refuses it as `unknown-input`, exit 1, or because no help line, stderr note or 431 message is there yet. FV14's `--note-file -` is answered 415 where a usage error is due. FV20 finds no commit of this story under `src/`. FV21 holds the plan's edge cases.
+- `node test/operations/graph/batch-agent-through-cli.test.js`: XB3 fails, `'steps-file' is not an input of graph batch`; XB1 and XB2 pass.
+- `node test/external-cli.test.js`: K13 (the plan's K11; this suite already has a K11), SK3 and SK5 fail: no `resolveValues`, no `FILE_FORM`, and no file form in the README. The other 52 pass.
+- `node test/operations/help-matches-answers.test.js`: HM23 fails, since the skill doesn't name `graph batch` yet. HM23 now admits that one name beside the three older ones.

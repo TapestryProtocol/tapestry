@@ -14,9 +14,10 @@
  *
  *   S1–S7    signing in with the agent's own key; S7 a declared 401 (review round 1)       [AC1; ADR 0006 Decision 5]
  *   O1–O6    the operations come from the instance                                       [AC2]
- *   K1–K12   calling an operation: flags, typing, answers, exit codes, transport; K11 dots; K12 a declared 403 [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
+ *   K1–K13   calling an operation: flags, typing, answers, exit codes, transport; K11 dots; K12 a declared 403;
+ *            K13 a value from a file, the same in both commands (story graph-operations-first-slice #115)   [AC3, AC5; ADR 0006 Decisions 1, 4, 6]
  *   I1–I16   the key, the instance, and who the agent is there; I16 the signer's process group [AC4]
- *   SK1–SK4  the skill                                                                    [AC6]
+ *   SK1–SK5  the skill; SK5 a value from a file (story graph-operations-first-slice #115)    [AC6]
  *   P1–P5    the package, the version banner, the README, and staying out of the image    [ADR 0006 Decisions 1, 2, 9, 10]
  *   A1–A3    only the sign-in and /api/tapestry/, nothing signed but the challenge        [AC5] — last, over every request
  *
@@ -654,6 +655,56 @@ test('K10: the CLI\'s flag rules are the internal command\'s: the same argument 
   }
 });
 
+// Story graph-operations-first-slice #115 (ADR graph-operations-first-slice/0115 Decision 14): the test plan calls this
+// case K11, a number this suite already gives the dots case below, so it is K13 here.
+test('K13: an input\'s value from a file is read by the same rules in both commands: the same argument lists, files and standard input give the same inputs and notes, or the same usage text; the help lines are one text (story 115, AC14)', async () => {
+  mustExist(FLAGS, `${ADR} Decision 1`);
+  const ext = require(FLAGS);
+  const int = require(INTERNAL_CLI);
+  assert(typeof ext.resolveValues === 'function' && typeof int.resolveValues === 'function', 'clients/cli/src/flags.js and src/operations/cli.js must each export resolveValues (ADR 0115 Decision 11)');
+  const { Readable, PassThrough } = require('stream');
+  const dir = fs.realpathSync(tmp('xcli-k13-'));
+  fs.writeFileSync(path.join(dir, 'a.txt'), `a${NL}`);
+  fs.writeFileSync(path.join(dir, 'c.txt'), `c${NL}`);
+  fs.writeFileSync(path.join(dir, 'bad.bin'), Buffer.from([0x61, 0xff]));
+  fs.mkdirSync(path.join(dir, 'folder'));
+  const rows = [
+    ['a file', ['--text-file', 'a.txt']],
+    ['standard input', ['--text-file', '-'], { stdin: `piped${NL}` }],
+    ['a missing file', ['--text-file', 'missing.txt']],
+    ['a folder', ['--text-file', 'folder']],
+    ['bad UTF-8', ['--text-file', 'bad.bin']],
+    ['no path', ['--text-file']],
+    ['an empty path', ['--text-file=']],
+    ['two -', ['--text-file', '-', '--tags-file', '-'], { stdin: 'x' }],
+    ['one input - twice', ['--tags-file', '-', '--tags-file', '-'], { stdin: 'x' }],
+    ['a terminal', ['--text-file', '-'], { tty: true }],
+    ['- with a file body', ['--note-file', '-'], { stdin: 'x', fileBody: true, declared: ['note'] }],
+    ['a file with a file body', ['--note-file', 'a.txt'], { fileBody: true, declared: ['note'] }],
+    ['a repeated file form', ['--tags-file', 'a.txt', '--tags-file', '-', '--tags-file', 'c.txt'], { stdin: `b${NL}` }],
+    ['both ways', ['--tags', 'x', '--tags-file', 'a.txt']],
+    ['an undeclared base name', ['--bogus-file', 'a.txt']],
+    ['typed values that start with @', ['--text', '@a.txt', '--tags', '@-']],
+    ...[`Rover${NL}`, 'Rover\r\n', `Rover${NL}${NL}`, 'Rover', ` Rover ${NL}`, '﻿{"a":1}', '', NL, '\r\n', 'a\r\n\r\n', `é 日本${NL}`]
+      .map((text, i) => [`line endings, row ${i}`, ['--text-file', '-'], { stdin: text }]),
+  ];
+  for (const [why, args, o = {}] of rows) {
+    const opts = () => {
+      let stdin = Readable.from([Buffer.from(o.stdin || '')]);
+      if (o.tty) { stdin = new PassThrough(); stdin.isTTY = true; }
+      return { declared: o.declared || ['text', 'count', 'flag', 'tags'], stdin, cwd: dir, fileBody: !!o.fileBody, operation: 'graph echo-inputs', words: `tapestry graph echo-inputs ${args.join(' ')}` };
+    };
+    const e = await ext.resolveValues(ext.parseFlags(args).inputs, opts());
+    const i = await int.resolveValues(int.parseFlags(args).inputs, opts());
+    assert(same(e, i), `${why} ${show(args)}: inside ${show(i)}, outside ${show(e)}`);
+  }
+  const { FILE_FORM } = require(COMMANDS);
+  assert(FILE_FORM && FILE_FORM.suffix === '-file' && FILE_FORM.stdin === '-' && Object.isFrozen(FILE_FORM), `commands.js holds FILE_FORM, frozen: { suffix: '-file', stdin: '-' }; got ${show(FILE_FORM)}`);
+  const extLine = require(path.join(CLI_DIR, 'src/operations.js')).FILE_FORM_LINE;
+  assert(typeof extLine === 'string' && extLine === int.FILE_FORM_LINE, `the two help lines are one text; outside ${show(extLine)}, inside ${show(int.FILE_FORM_LINE)}`);
+  assert(extLine === "  Any input's value can come from a file: --<input>-file <path>, or --<input>-file - for standard input.", `the line is ADR 0115 Decision 15's; got ${show(extLine)}`);
+});
+
 test('K11: a list entry whose route leaves /api/tapestry/ by dot segments is never called (AC5, review round 1)', async () => {
   mustExist(path.join(CLI_DIR, 'src/operations.js'), `${ADR} Decision 1`);
   const { callOperation } = require(path.join(CLI_DIR, 'src/operations.js'));
@@ -992,6 +1043,9 @@ test('SK3: the skill and the CLI agree: every command, global flag, variable and
   }
   const named = shownCommands(body).flatMap((line) => [...line.matchAll(/^tapestry\s+(?:--\S+\s+\S+\s+)*(graph|raw|rules|import|export|cache|lifecycle)\s+([a-z][a-z0-9-]*)/g)].map((m) => `${m[1]} ${m[2]}`));
   for (const n of named) assert(n === 'lifecycle status', `the skill names no operation by hand but lifecycle status; it names ${n}`);
+  // Story graph-operations-first-slice #115 (ADR 0115 Decision 15): the skill gives the file form from the table.
+  assert(t.FILE_FORM && typeof t.FILE_FORM.suffix === 'string' && typeof t.FILE_FORM.stdin === 'string', `clients/cli/src/commands.js must export FILE_FORM { suffix, stdin }; got ${show(t.FILE_FORM)}`);
+  assert(body.includes(`${t.FILE_FORM.suffix} <path>`) && body.includes(`${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`), `the skill must give the file form, ${t.FILE_FORM.suffix} <path> and ${t.FILE_FORM.suffix} ${t.FILE_FORM.stdin}`);
 });
 
 test('SK4: the CLI\'s help names every command in its table, and a word that is neither a command nor a group exits 2 (AC6)', async () => {
@@ -1004,6 +1058,22 @@ test('SK4: the CLI\'s help names every command in its table, and a word that is 
   for (const f of t.GLOBAL_FLAGS) assert(before && before.includes(`${f} <`), `help's "Before the command" line must name ${f}; got ${show(before)}`);
   const u = await cli(['frobnicate'], A);
   assert(u.code === 2, `an unknown word exits 2; ${said(u)}`);
+});
+
+test('SK5: the README and the skill say how to give a value from a file and from standard input, the text rules, the size limit, and that a file in the CLI\'s home isn\'t sent; neither holds an @ form; the skill names graph batch and steps, which the catalog holds (story 115, AC15)', () => {
+  mustExist(README, `${ADR} Decision 1`);
+  const { body } = skill();
+  const section = body.split('## Find and call an operation')[1].split(`${NL}## `)[0];
+  for (const [name, text] of [['the README', fs.readFileSync(README, 'utf8')], ['the skill', body]]) {
+    // \w before the suffix, so key new's own --file <path> doesn't count.
+    for (const re of [/\w-file <path>/, /\w-file -(\s|`|$)/m]) assert(re.test(text), `${name} must give the form ${re}`);
+    for (const re of [/UTF-8/, /byte order mark/i, /line ending/i, /16,777,216 bytes/]) assert(re.test(text), `${name} must give the text rules and the size limit: missing ${re}`);
+    assert(/home/i.test(text) && /key file/i.test(text) && /isn't sent|never sent|sends neither/i.test(text), `${name} must say a file in the CLI's home, or its key file, isn't sent`);
+    assert(!/(^|[\s`=])@[\w.\-]/m.test(text), `${name} must hold no @ form (ADR 0115, the owner's ruling)`);
+  }
+  assert(section.includes('`graph batch`') && section.includes('`steps`') && section.includes('-file'), `the skill's "Find and call an operation" must name \`graph batch\` and \`steps\` with the file form; got ${show(section.slice(-800))}`);
+  const batch = require(path.join(ROOT, 'src/operations/catalog/graph/batch.js'));
+  assert(batch.group === 'graph' && batch.name === 'batch' && batch.inputs && batch.inputs.steps, 'the real catalog has graph batch, and it declares steps');
 });
 
 // ── P: the package, the banner, the README and the image (ADR 0006 Decisions 1, 2, 9, 10) ────────────────────────
