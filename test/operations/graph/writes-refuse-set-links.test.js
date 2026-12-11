@@ -4,24 +4,28 @@
  * test/operations.test.js.
  *   Story: engineering-team/stories/graph-operations-first-slice/119-writes-refuse-firmware-set-links.md (AC1–AC8)
  *   ADR:   engineering-team/decisions/graph-operations-first-slice/0119-writes-refuse-firmware-set-links.md (Decisions
- *          1–4)
+ *          1–4, as amended after story 110)
  *   Plan:  engineering-team/stories/graph-operations-first-slice/119-writes-refuse-firmware-set-links.test-plan.md
  *
  * Stack-free: test/helpers/seedFirmwareFixtures.js's harness, the real catalog over the cypher engine. INSTALLED is the
- * graph a first lifecycle seed-firmware run leaves over a copy of firmware/active. Each later run starts from a copy of
- * it: REFUSE calls both writes on its set-link nodes and on a firmware element, then seed-firmware again; ADDED first
- * makes one set-link node an element of relationship with graph add-to-concept; ALIKE adds look-alikes and calls both
- * writes on them.
+ * graph a first lifecycle seed-firmware run leaves over a copy of firmware/active, with its installed-firmware list.
+ * Each later run starts from a copy of it: REFUSE calls both writes on its set-link nodes and on a firmware element,
+ * then seed-firmware again; ADDED first makes one set-link node an element of relationship with graph add-to-concept;
+ * ALIKE adds look-alikes, which the list doesn't name, and calls both writes on them.
  *
- *   WR1 graph delete-node of each of the 22 is refused firmware-node, in a firmware element's words with the set's file
+ * Since story 110 (ADR 0110) the list names every node firmware made, a set link's node among them, so delete-node
+ * refuses one through firmwareElementOf with no help from this story (WR1 and WR3 are guards). What this story adds is
+ * update-node's: every call on a set-link node is refused firmware-node, which K.firmwareSetLinkOf tells from the list.
+ *
+ *   WR1 graph delete-node of each of the 22 is refused firmware-node, in a firmware element's words (guard)
  *   WR2 graph update-node of one is refused firmware-node for a rename, a description, fields, the name it has and
  *       another concept
  *   WR3 nothing changed: the 22 are as they were, no entry is recorded, and seed-firmware finds every node unchanged
- *   WR4 after add-to-concept wrote a json tag on one, both writes still refuse it
- *   WR5 a look-alike is never refused firmware-node, and graph delete-node deletes the one with no record (guard)
- *   WR6 K.firmwareSetLinkOf: the set's file for each of the 22, null for each look-alike, and a read only where needed
+ *   WR4 after add-to-concept kept a section beside one, both writes still refuse it, and seed-firmware finds nothing
+ *   WR5 a look-alike is never refused firmware-node, and graph delete-node deletes those that are the owner's (guard)
+ *   WR6 K.firmwareSetLinkOf: the list's address for each of the 22, from what the list records; null for anything else
  *   WR7 the words the declarations and the catalog give agents
- *   WR8 the statements each call makes: U1 only on a node with a set link's record (review 119, finding 1)
+ *   WR8 the statements each call makes: the mark reads nothing, and update-node refuses before it reads the JSON
  */
 
 const fs = require('fs');
@@ -80,7 +84,10 @@ function installedRun() {
     // A firmware concept the set-link nodes aren't elements of (review 119, finding 3).
     const otherConcept = F.live(s).find((n) => n.labels.includes('ConceptHeader') && /^39998:/.test(String(n.props.uuid)) && !/:(relationship|word)$/.test(n.props.uuid));
     assert(otherConcept, 'setup: the install leaves a firmware concept other than relationship and word');
-    return { fa, s, links, element, relationship, otherConcept };
+    const list = F.installedGraphAddress();
+    const listed = F.installedGraphJson(s);
+    assert(listed && listed.graph && listed.graph.nodes.some((x) => x.slug === links[0].props.uuid), `setup: the installed-firmware list (${list}) names the first set-link node`);
+    return { fa, s, links, element, relationship, otherConcept, list };
   })();
   return INSTALLED;
 }
@@ -123,6 +130,7 @@ function addedRun() {
       post('uDesc', UPDATE, { node: n.props.tapestryKey, description: 'a note of my own', tolerate: true }),
       post('uName', UPDATE, { node: n.props.tapestryKey, name: 'a name of my own', tolerate: true }),
       post('del', DELETE, { node: n.props.tapestryKey }),
+      F.seed('a2', 'owner'),
     ] });
     return { a, n, after: a.state() };
   })();
@@ -131,7 +139,8 @@ function addedRun() {
 
 // ── ALIKE ──
 /**
- * INSTALLED with look-alikes of the first set-link node, each an element of what it is an element of:
+ * INSTALLED with look-alikes of the first set-link node, each an element of what it is an element of, and none named by
+ * the installed-firmware list. They stop a build that marks a set-link node by its shape or its record:
  *   alike       its name, tags (d aside) and author, no record
  *   theirs      the same with its whole record, by another author
  *   otherFile   the same with a record whose cameFrom names a path no set file of the firmware has
@@ -194,8 +203,9 @@ function alikeRun() {
 }
 
 /**
- * STATEMENTS, over ALIKE (review 119, finding 1): an update with a description and a delete of alike, then of the first
- * set-link node, one transaction each, read from the state's log → [{ id, end, q: [one-line statements] }].
+ * STATEMENTS, over ALIKE (review 119, finding 1): an update with a description and a delete of alike, then a rename, an
+ * update with a description and a delete of the first set-link node, one transaction each, read from the state's log →
+ * [{ id, end, q: [one-line statements] }].
  */
 let STATEMENTS = null;
 function statementsRun() {
@@ -205,6 +215,7 @@ function statementsRun() {
     const calls = [
       post('u-alike', UPDATE, { node: keys.alike, description: 'a note of my own' }),
       post('d-alike', DELETE, { node: keys.alike }),
+      post('n-link', UPDATE, { node: first.props.tapestryKey, name: 'a name of my own' }),
       post('u-link', UPDATE, { node: first.props.tapestryKey, description: 'a note of my own' }),
       post('d-link', DELETE, { node: first.props.tapestryKey }),
     ];
@@ -220,43 +231,48 @@ function statementsRun() {
   return STATEMENTS;
 }
 
-/** K.firmwareSetLinkOf over ALIKE's graph, each node read with U0 first, the reads after it counted. */
-let HELPER = null;
-function helperRun() {
-  if (HELPER) return HELPER;
-  HELPER = (async () => {
-    const { fa, file, keys } = await alikeState();
-    const { links, element } = await installedRun();
-    const cases = { ...keys, element: element.props.tapestryKey, ...Object.fromEntries(links.map((n, i) => [`link${i}`, n.props.tapestryKey])) };
-    const dir = path.dirname(file);
-    const child = spawnSync(process.execPath, ['-e', `
-      const G = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js'))});
+/** A copy of a state whose installed-firmware list `edit(json)` changes in place. */
+function withList(s0, edit) {
+  const s = JSON.parse(JSON.stringify(s0));
+  const ig = F.byKey(s, F.live(s).find((n) => n.props.uuid === F.installedGraphAddress()).props.tapestryKey);
+  const tag = F.relsOf(s, { from: ig.props.tapestryKey, type: 'HAS_TAG' }).map((r) => r.toNode).find((t) => t.props.type === 'json');
+  const j = JSON.parse(tag.props.value);
+  edit(j);
+  tag.props.value = JSON.stringify(j);
+  return s;
+}
+const listRel = (from, type, to) => ({ nodeFrom: { slug: from }, relationshipType: { slug: type }, nodeTo: { slug: to } });
+
+/**
+ * K.firmwareSetLinkOf(address) for each of `cases` ({ id: address }), in a child whose reader has loaded `s` (unless
+ * `load` is false) → { has, got: { id: { value, sync } } }, sync false when it answered a promise.
+ */
+function helperChild(s, cases, { fa, load = true, noAssistant = false, label = 'wr-helper-' } = {}) {
+  const dir = tmp(label);
+  const file = path.join(dir, 'graph.json');
+  fs.writeFileSync(file, JSON.stringify(s));
+  const child = spawnSync(process.execPath, ['-e', `
+    (async () => {
+      const fake = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js'))}).fakeGraph(${JSON.stringify(file)});
+      if (${JSON.stringify(load)}) await require(${JSON.stringify(path.join(ROOT, 'src/lib/installedFirmware.js'))}).ensure((c, p) => fake.read(c, p));
       const K = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'))});
-      const N = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_nodes.js'))});
-      const fake = G.fakeGraph(${JSON.stringify(file)});
-      const cases = ${JSON.stringify(cases)};
-      (async () => {
-        const out = { has: typeof K.firmwareSetLinkOf, got: {} };
-        if (out.has === 'function') {
-          for (const [id, key] of Object.entries(cases)) {
-            const reads = [];
-            const read = (cypher, params) => { reads.push(String(cypher)); return fake.read(cypher, params); };
-            const [row] = await fake.read(N.U0, { key });
-            let file;
-            try { file = await K.firmwareSetLinkOf(read, key, row.n); } catch (e) { file = 'threw: ' + e.message; }
-            out.got[id] = { file, reads };
-          }
+      const out = { has: typeof K.firmwareSetLinkOf, got: {} };
+      if (out.has === 'function') {
+        for (const [id, address] of Object.entries(${JSON.stringify(cases)})) {
+          let value;
+          try { value = K.firmwareSetLinkOf(address); } catch (e) { value = 'threw: ' + e.message; }
+          const sync = !(value && typeof value.then === 'function');
+          out.got[id] = { value: sync ? value : await value, sync };
         }
-        process.stdout.write('RESULT:' + JSON.stringify(out));
-      })().catch((e) => { process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) })); });
-    `], { cwd: ROOT, encoding: 'utf8', env: F.envFor(dir, { firmwareDir: fa }), maxBuffer: 64 * 1024 * 1024 });
-    const line = (child.stdout || '').split('RESULT:')[1];
-    assert(line, `the helper's child answered nothing: ${(child.stderr || '').slice(-600)}`);
-    const out = JSON.parse(line);
-    assert(!out.error, `the helper's child failed: ${out.error}`);
-    return { out, links };
-  })();
-  return HELPER;
+      }
+      process.stdout.write('RESULT:' + JSON.stringify(out));
+    })().catch((e) => { process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) })); });
+  `], { cwd: ROOT, encoding: 'utf8', env: F.envFor(dir, { firmwareDir: fa, noAssistant }), maxBuffer: 64 * 1024 * 1024 });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  assert(line, `the helper's child answered nothing: ${(child.stderr || '').slice(-600)}`);
+  const out = JSON.parse(line);
+  assert(!out.error, `the helper's child failed: ${out.error}`);
+  return out;
 }
 
 /** A refusal's body, asserting 409 firmware-node on input node. */
@@ -267,28 +283,28 @@ function firmwareNode(a, id) {
 }
 
 // ── AC1 ──
-test('WR1 [AC1; Decision 2]: graph delete-node of each of the 22 set-link nodes is refused 409 firmware-node, input node, in the words a firmware element gets, with the node\'s label and its set\'s file', async () => {
-  const { links, element } = await installedRun();
+test('WR1 [AC1; Decision 2] (guard): graph delete-node of each of the 22 set-link nodes is refused 409 firmware-node, input node, in the words a firmware element gets, the node\'s label in place of the element\'s and the installed-firmware list named', async () => {
+  const { links, element, list } = await installedRun();
   const { a } = await refuseRun();
   const fe = firmwareNode(a, 'feDel');
-  assert(fe.includes(fileOf(element)) && fe.includes(labelOf(element)), `setup: the firmware element's refusal names its label and file; got ${fe}`);
+  assert(fe.includes(list) && fe.includes(labelOf(element)), `setup: the firmware element's refusal names its label and the list; got ${fe}`);
   links.forEach((n, i) => {
     const got = firmwareNode(a, `d${i}`);
-    const want = swap(fe, [[labelOf(element), labelOf(n)], [fileOf(element), fileOf(n)]]);
-    assert(got === want, `d${i}: the firmware element's words with ${labelOf(n)} and ${fileOf(n)}; got ${got}\nwant ${want}`);
+    const want = swap(fe, [[labelOf(element), labelOf(n)]]);
+    assert(got === want, `d${i}: the firmware element's words with ${labelOf(n)}; got ${got}\nwant ${want}`);
   });
 });
 
 // ── AC2 ──
-test('WR2 [AC2; Decision 3]: graph update-node of a set-link node is refused 409 firmware-node for a rename (a firmware element\'s rename words), and for a description, fields, tolerate and the name it has (the same opening and close, its name and JSON the file\'s)', async () => {
-  const { links, element } = await installedRun();
+test('WR2 [AC2; Decision 3]: graph update-node of a set-link node is refused 409 firmware-node for a rename (a firmware element\'s rename words), and for a description, fields, tolerate, the name it has and another concept (the same opening and close, the whole node firmware\'s between them)', async () => {
+  const { links, element, list } = await installedRun();
   const { a } = await refuseRun();
   const n = links[0];
   const fe = firmwareNode(a, 'feName');
-  const pairs = [[labelOf(element), labelOf(n)], [fileOf(element), fileOf(n)]];
-  const want = swap(fe, pairs);
+  assert(fe.includes(list), `setup: the firmware element's rename refusal names the list; got ${fe}`);
+  const want = swap(fe, [[labelOf(element), labelOf(n)]]);
   const name = firmwareNode(a, 'uName');
-  assert(name === want, `a rename: the firmware element's rename words with the label and file swapped; got ${name}\nwant ${want}`);
+  assert(name === want, `a rename: the firmware element's rename words with the label swapped; got ${name}\nwant ${want}`);
   const cut = want.indexOf(', so ');
   const close = want.indexOf(' Nothing changed.');
   assert(cut > 0 && close > cut, `setup: the firmware element's words have an opening and a close; got ${want}`);
@@ -298,7 +314,7 @@ test('WR2 [AC2; Decision 3]: graph update-node of a set-link node is refused 409
   for (const id of ['uDesc', 'uFields', 'uSame', 'uTolerate', 'uConcept']) {
     const got = firmwareNode(a, id);
     assert(got === `${opening}${WHOLE}${ending}`, `${id}: the rename refusal's opening and close, the whole node firmware's between them; got ${got}`);
-    assert(!/kept beside/.test(got), `${id}: offers no section kept beside, which a set-link node never has (review 119, finding 2); got ${got}`);
+    assert(!/kept beside/.test(got), `${id}: offers no section kept beside (review 119, finding 2); got ${got}`);
     assert(got === desc, `${id}: the same words as the description alone (review 119, finding 3); got ${got}`);
   }
 });
@@ -319,17 +335,21 @@ test('WR3 [AC3]: after the refused calls the 22 are as they were, no change entr
 });
 
 // ── AC4 ──
-test('WR4 [AC4]: once graph add-to-concept has written a json tag on a set-link node, graph update-node with a description or a name (tolerate) and graph delete-node are each refused firmware-node', async () => {
+test('WR4 [AC4]: once graph add-to-concept has kept a relationship section beside a set-link node, graph update-node with a description or a name (tolerate) and graph delete-node are each refused firmware-node, and the next seed-firmware run finds every node unchanged', async () => {
   const { a, n, after } = await addedRun();
   const added = F.data(a, 'add');
-  assert(added.kept === 'json-tag', `setup: add-to-concept kept the section in the node's json tag; got ${show(added).slice(0, 300)}`);
+  assert(added.kept === 'beside', `setup: since story 110 add-to-concept keeps the section beside the node, not in a json tag; got ${show(added).slice(0, 300)}`);
   for (const id of ['uDesc', 'uName', 'del']) firmwareNode(a, id);
   const desc = firmwareNode(a, 'uDesc');
-  assert(desc.includes(WHOLE) && !/JSON[^.]*the file's/.test(desc), `the description's refusal calls the node firmware's, not its JSON the file's, which the file never held (review 119, finding 2); got ${desc}`);
+  assert(desc.includes(WHOLE) && !/kept beside/.test(desc), `the description's refusal calls the whole node firmware's (review 119, finding 2); got ${desc}`);
   const now = F.byKey(after, n.props.tapestryKey);
-  assert(now && F.jsonTagOf(after, now), `setup: the node has the json tag add-to-concept wrote; got ${show(now && F.tagsOf(after, now))}`);
   assert(now && (now.props.tapestryValue || now.props.name) === (n.props.tapestryValue || n.props.name), `the node is there, its name as it was; got ${show(now && now.props.name)}`);
-  assert(!/a note of my own/.test(show(F.jsonTagOf(after, now))), `its JSON doesn't hold the description; got ${show(F.jsonTagOf(after, now))}`);
+  assert(now && F.jsonTagOf(after, now) === null, `add-to-concept wrote no json tag on firmware's node; got ${show(now && F.jsonTagOf(after, now))}`);
+  const own = F.propJson(now, 'tapestryOwnSections');
+  assert(own && own.relationship && !/a note of my own/.test(show(own)), `the section kept beside it is add-to-concept's, without the description; got ${show(own)}`);
+  const counts = F.data(a, 'a2').counts || {};
+  const moved = Object.entries(counts).filter(([k, v]) => k !== 'unchanged' && v !== 0);
+  assert(moved.length === 0 && counts.unchanged > 0, `seed-firmware finds every node unchanged; got ${show(counts)}`);
 });
 
 // ── AC5 ──
@@ -348,21 +368,46 @@ test('WR5 [AC5] (guard): no look-alike is refused firmware-node by either write,
 });
 
 // ── AC7 ──
-test('WR6 [AC7; Decision 1]: K.firmwareSetLinkOf answers each set-link node\'s set file with one read, U1; null for a firmware element and each look-alike, with no read for one with no record, another author\'s, one naming another file or one labelled Set', async () => {
-  const { out, links } = await helperRun();
+test('WR6 [AC7; Decision 1]: K.firmwareSetLinkOf(address) answers the list\'s address, without a promise, for a node the list names and makes an element of firmware\'s relationship concept, directly or through a set below its superset; null for anything else, and while the list can\'t be read', async () => {
+  const { fa, s, links, element, relationship, list } = await installedRun();
+  const { s: alike, keys } = await alikeState();
+  const relSup = `39999:${TA}:relationship-superset`;
+  const cases = {
+    ...Object.fromEntries(links.map((n, i) => [`link${i}`, n.props.uuid])),
+    element: element.props.uuid, header: relationship.props.uuid, superset: relSup, list, none: `39999:${TA}:no-such-node`, notText: null,
+    ...Object.fromEntries(Object.entries(keys).map(([id, k]) => [id, F.byKey(alike, k).props.uuid])),
+  };
+  const out = helperChild(alike, cases, { fa, label: 'wr-helper-listed-' });
   assert(out.has === 'function', `_concepts.js exports firmwareSetLinkOf; got ${out.has}`);
-  links.forEach((n, i) => {
-    const g = out.got[`link${i}`];
-    assert(g.file === fileOf(n), `link${i}: answers its set's file ${fileOf(n)}; got ${show(g.file)}`);
-    assert(g.reads.length === 1 && /HAS_TAG/.test(g.reads[0]) && /tapestryOwnSections/.test(g.reads[0]), `link${i}: one read, U1; got ${show(g.reads)}`);
-  });
-  for (const id of ['alike', 'theirs', 'otherFile', 'oldSet', 'element', 'noInstalled', 'ownerRec']) {
-    const g = out.got[id];
-    assert(g.file === null && g.reads.length === 0, `${id}: null with no read; got ${show(g)}`);
+  for (const [id, g] of Object.entries(out.got)) assert(g.sync, `${id}: answers at once, with no read; got a promise`);
+  links.forEach((n, i) => assert(out.got[`link${i}`].value === list, `link${i}: answers the list's address ${list}; got ${show(out.got[`link${i}`])}`));
+  for (const id of ['element', 'header', 'superset', 'list', 'none', 'notText', ...Object.keys(keys)]) {
+    assert(out.got[id].value === null, `${id}: null; got ${show(out.got[id])}`);
   }
-  for (const id of ['recordOnly', 'twoTags']) {
-    const g = out.got[id];
-    assert(g.file === null && g.reads.length === 1, `${id}: null after one read of its tags; got ${show(g)}`);
+
+  // The list alone decides: a set below relationship's superset holding the firmware element makes it one; a link the
+  // list names into a node it doesn't name doesn't; the HAS_ELEMENT taken out of the list unmakes the first link.
+  const set = `39999:${TA}:the-set-of-relationship-types-for-class-threads`;
+  const ghost = `39999:${TA}:not-listed`;
+  const edited = withList(s, (j) => {
+    assert(j.graph.nodes.some((x) => x.slug === set), `setup: the list names ${set}`);
+    j.graph.relationships.push(listRel(relSup, 'IS_A_SUPERSET_OF', set), listRel(set, 'HAS_ELEMENT', element.props.uuid), listRel(relSup, 'HAS_ELEMENT', ghost));
+    j.graph.relationships = j.graph.relationships.filter((r) => !(r.nodeFrom.slug === relSup && r.relationshipType.slug === 'HAS_ELEMENT' && r.nodeTo.slug === links[0].props.uuid));
+  });
+  const e = helperChild(edited, { element: element.props.uuid, ghost, link0: links[0].props.uuid, link1: links[1].props.uuid }, { fa, label: 'wr-helper-edited-' });
+  assert(e.got.element.value === list, `the firmware element, held by a set the list puts below relationship's superset: the list; got ${show(e.got.element)}`);
+  assert(e.got.ghost.value === null, `a node the list doesn't name, though it names a HAS_ELEMENT into it: null; got ${show(e.got.ghost)}`);
+  assert(e.got.link0.value === null && e.got.link1.value === list, `link0, its HAS_ELEMENT gone from the list: null; link1 still the list; got ${show(e.got)}`);
+
+  // While firmware's own can't be told apart, or with no assistant key, it answers null: callOperation refuses every
+  // write firmware-unlisted with no list, and in the state unread update-node takes every node of the assistant's for
+  // firmware's anyway (ADR 0110 Decisions 5 and 6).
+  const two = { link0: links[0].props.uuid, link1: links[1].props.uuid };
+  const unread = helperChild(s, two, { fa, load: false, label: 'wr-helper-unread-' });
+  const noKey = helperChild(s, two, { fa, noAssistant: true, label: 'wr-helper-nokey-' });
+  const unlisted = helperChild(withList(s, (j) => { j.graph.nodes = j.graph.nodes.filter((x) => !String(x.slug).startsWith(`39998:${TA}:`)); }), two, { fa, label: 'wr-helper-unlisted-' });
+  for (const [what, o] of Object.entries({ unread, noKey, unlisted })) {
+    assert(o.got.link0.value === null && o.got.link1.value === null, `${what}: null for each; got ${show(o.got)}`);
   }
 });
 
@@ -383,20 +428,25 @@ test('WR7 [AC8; Decision 4]: both writes\' firmware-node declarations and descri
     const sentence = String(text).split(/(?<=[.;:])\s/).find((x) => SET_LINKS.test(x));
     assert(sentence, `${what} says a node firmware installed for its sets' links is refused; got ${show(text).slice(0, 600)}`);
     assert(!(sentence.match(TASK_ID) || []).length, `${what}: that sentence names no task id; got ${sentence}`);
+    assert(!/install record/.test(sentence), `${what}: that sentence doesn't tell the node by its install record, which marks nothing since story 110; got ${sentence}`);
   }
 });
 
 // ── AC7 ──
-test('WR8 [AC7; review 119, finding 1]: update-node and delete-node of a look-alike with no record read nothing for the mark, U0 once in the update; of a set-link node, each reads U1 once', async () => {
+test('WR8 [AC7; review 119, finding 1]: the mark reads nothing: update-node and delete-node of a set-link node read none of its tags, and update-node refuses a description with the statements it refuses a rename with, before any read of its JSON', async () => {
   const { calls, txs } = await statementsRun();
   assert(txs.length === calls.length, `setup: one transaction for each of the ${calls.length} calls; got ${txs.length}`);
   const U0 = /^MATCH \(n:TapestryNode \{tapestryKey: \$key\}\) WHERE NOT n:GraphChange RETURN n$/;
-  const U1 = /n\.tapestryOwnSections AS own/;
-  const by = Object.fromEntries(calls.map((c, i) => [c.id, txs[i].q]));
+  // The node's own tags, as update-node's U1 and _memberships.js's U1 read them; not the concept headers' tags.
+  const TAGS = /^MATCH \(n:TapestryNode \{tapestryKey: \$key\}\)[^]*\(n\)-\[:HAS_TAG\]->/;
+  const by = Object.fromEntries(calls.map((c, i) => [c.id, txs[i]]));
   const count = (q, re) => q.filter((x) => re.test(x.trim())).length;
-  assert(count(by['u-alike'], U0) === 1 && count(by['u-alike'], U1) === 0, `the update of alike reads U0 once and no U1; got ${show(by['u-alike'])}`);
-  assert(count(by['d-alike'], U1) === 0, `the delete of alike reads no U1; got ${show(by['d-alike'])}`);
-  for (const id of ['u-link', 'd-link']) assert(count(by[id], U1) === 1 && txs[calls.findIndex((c) => c.id === id)].end === 'rollback', `${id}: reads U1 once, and is rolled back; got ${show(by[id])}`);
+  assert(count(by['u-alike'].q, U0) === 1, `setup: the update of alike reads U0 once; got ${show(by['u-alike'].q)}`);
+  for (const id of ['n-link', 'u-link', 'd-link']) {
+    assert(count(by[id].q, TAGS) === 0 && by[id].end === 'rollback', `${id}: reads none of the node's tags, and is rolled back; got ${show(by[id])}`);
+  }
+  assert(count(by['u-link'].q, U0) === 1, `u-link reads U0 once; got ${show(by['u-link'].q)}`);
+  assert(show(by['u-link'].q) === show(by['n-link'].q), `u-link makes the statements the refused rename makes; got ${show(by['u-link'].q)}\nrename ${show(by['n-link'].q)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
