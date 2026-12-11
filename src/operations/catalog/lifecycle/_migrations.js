@@ -357,27 +357,27 @@ function carriedVersion() {
 }
 
 /**
- * The backup the last finished run of installed-firmware-list took, when that run failed and the backup is still whole
- * in the store; null otherwise. A run that fails after its backup leaves the graph as the backup has it but for what
- * the instance wrote since, so the next run goes on from that backup rather than taking another (ADR 0110 Decision 8,
- * review round 1, finding 5): two runs that fail take one backup between them.
+ * The backup the last finished attempt of migration `name` took, when that attempt failed and the backup is still in the
+ * store with this migration's note: { runId, backup }, or null. The next attempt deletes it before it takes its own (ADR
+ * graph-operations-first-slice/0110 Decision 8, review round 2, R2-1), so a migration that keeps failing keeps one
+ * backup. A run still going, which has no outcome yet, isn't a finished attempt.
  */
-function keptBackup() {
+function failedAttemptBackup(name) {
   const store = require('./_store');
   let last = null;
   for (const r of store.runs()) {
-    if (r.op !== 'migrate' || r.migration !== 'installed-firmware-list' || !r.outcome || !r.finishedAt) continue;
+    if (r.op !== 'migrate' || r.migration !== name || !r.outcome || !r.finishedAt) continue;
     if (!last || String(r.finishedAt) > String(last.finishedAt)) last = r;
   }
-  if (!last || last.outcome !== 'failed' || !store.isId(last.backup)) return null;
+  if (!last || last.outcome !== 'failed' || last.backupDeleted || !store.isId(last.backup)) return null;
   const manifest = store.readManifest(last.backup);
-  return manifest && !store.manifestProblem(manifest, last.backup) ? last.backup : null;
+  if (!manifest || manifest.note !== `Before lifecycle migrate ${name}`) return null;
+  return { runId: last.runId, backup: last.backup };
 }
 
 /**
  * Applied when firmware has an installed-firmware list, or there is no firmware: the reader, loaded through the plan's
- * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries,
- * and the last run didn't fail after one it kept: then reuseBackup names that one.
+ * own read, says which. A backup is needed only when the list would be written, from the firmware the instance carries.
  */
 async function planList(system) {
   const R = require('../../../lib/installedFirmware');
@@ -387,8 +387,6 @@ async function planList(system) {
   if (state === 'listed') return { applied: true, needsBackup: false, changes: { list: false }, details: { state, version: R.installed().version } };
   if (state !== 'unlisted') return { applied: true, needsBackup: false, changes: { list: false }, details: { state } };
   const carried = carriedVersion();
-  const reuse = carried !== null ? keptBackup() : null;
-  if (reuse) return { applied: false, needsBackup: false, reuseBackup: reuse, changes: { list: true }, details: { state, carried } };
   return { applied: false, needsBackup: carried !== null, changes: { list: true }, details: { state, carried } };
 }
 
@@ -462,6 +460,8 @@ const MIGRATIONS = [
     requires: ['tapestry-keys'],
     plan: planList,
     apply: applyList,
+    // Before its backup, an attempt deletes the one the last attempt kept when that attempt failed (failedAttemptBackup).
+    oneFailedBackup: true,
     describe: describeList,
   },
 ];
@@ -469,4 +469,4 @@ const MIGRATIONS = [
 const names = () => MIGRATIONS.map((m) => m.name);
 const byName = (name) => MIGRATIONS.find((m) => m.name === name) || null;
 
-module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash };
+module.exports = { MIGRATIONS, names, byName, keyCountsOf, readSchema, keyHash, failedAttemptBackup };

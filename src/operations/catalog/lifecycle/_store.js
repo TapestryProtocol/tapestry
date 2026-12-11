@@ -172,6 +172,20 @@ function readManifest(id) {
   if (!isId(id)) return null;
   return readJson(path.join(folderOf(id), 'manifest.json'));
 }
+/**
+ * Delete backup `id`: its folder is first renamed out of the list's sight, then removed, so no reader sees half of it.
+ * Only a migration's job calls it, under the lifecycle lock, for the backup a failed attempt of that migration kept.
+ */
+function removeBackup(id) {
+  if (!isId(id)) return false;
+  const folder = folderOf(id);
+  if (!fs.existsSync(folder)) return false;
+  const gone = path.join(backupsDir(), `.removing-${id}`);
+  fs.rmSync(gone, { recursive: true, force: true });
+  fs.renameSync(folder, gone);
+  fs.rmSync(gone, { recursive: true, force: true });
+  return true;
+}
 /** The ids of the complete backups, newest first. */
 function ids() {
   const dir = backupsDir();
@@ -424,7 +438,7 @@ function lastMigrateRun(name) {
 module.exports = {
   ID_PATTERN, ID_RE, MEMBERS, PAYLOAD, OPTIONAL_MEMBERS, STORE_MEMBER, payloadOf, membersOf, WRITERS, MANIFEST_SCHEMA,
   backupsDir, ensureDir, runsDir, runFile, runLog, newId, isId, folderOf, writeJson, readJson, hashFile,
-  manifestProblem, readManifest, ids, summaryOf, listBackups, latest, count, heldIds,
+  manifestProblem, readManifest, removeBackup, ids, summaryOf, listBackups, latest, count, heldIds,
   lockPath, startTimeOf, pidAlive, inspectLock, acquireLock, updateLock, addHolder, releaseLock, busyMessage, recoverIfStale,
   runs, lastRun, lastMigrateRun,
 };

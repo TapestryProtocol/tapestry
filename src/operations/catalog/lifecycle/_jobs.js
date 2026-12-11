@@ -319,16 +319,20 @@ async function runMigrateJob(request, system) {
     let backup = null;
     if (plan.needsBackup) {
       progress({ stage: 'backup' });
+      // A migration that keeps one failed attempt's backup (ADR graph-operations-first-slice/0110 Decision 8): the one the
+      // last, failed attempt took goes before this attempt takes its own.
+      if (m.oneFailedBackup) {
+        const earlier = require('./_migrations').failedAttemptBackup(name);
+        if (earlier) {
+          store.removeBackup(earlier.backup);
+          updateRun(earlier.runId, { backupDeleted: { by: runId, at: new Date().toISOString() } });
+        }
+      }
       try {
         backup = (await takeBackup(runId, `Before lifecycle migrate ${name}`, system)).backup.id;
       } catch (err) {
         throw new Error(`The backup before migration ${name} failed: ${(err && err.message) || err}; nothing was changed.`);
       }
-      updateRun(runId, { backup });
-    } else if (plan.reuseBackup) {
-      // A backup an earlier, failed run of this migration took and the store still keeps (ADR graph-operations-first-slice/0110
-      // Decision 8): this run goes on from it, and names it.
-      backup = plan.reuseBackup;
       updateRun(runId, { backup });
     }
     progress({ stage: 'planning' });

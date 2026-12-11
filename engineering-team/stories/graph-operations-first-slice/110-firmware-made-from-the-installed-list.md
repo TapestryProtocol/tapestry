@@ -1,6 +1,6 @@
 # Story 110: What firmware made is read from the installed-firmware list
 
-**Status:** Built, review round 1 fixed, awaiting re-review
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Feature (readers move from the firmware's files to the graph; every install leaves a list)
 

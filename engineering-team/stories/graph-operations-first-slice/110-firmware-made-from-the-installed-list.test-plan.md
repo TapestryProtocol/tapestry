@@ -277,7 +277,7 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
 - **MG11 (`migrate-job.test.js`).** In a child, the reader loads over FW-NOLIST (`'unlisted'`); a moment later the plan runs over FW and answers applied, `details.state` `'listed'`.
 - **MG12.** `apply` given the full plan over FW (`'listed'`) throws nothing and calls no operation. Its report is `{ version: '1.0.0', list: LIST, change: null, ... }`, and `describe` gives `The installed-firmware list (<LIST>) for firmware 1.0.0 was already there; nothing was changed.`
 - **MG13.** With `callOperation` stood in for, answering one function in `after`: that function runs once, before `apply` answers.
-- **MG14 (review round 2, R2-1).** Over MG9's graph, three runs in one backups folder. The first fails after its backup. Then the graph gains a node, and the second run also fails after a backup of its own. Before taking it, the second run deletes the first one's, so the store still holds one backup. Then the owner's node at LIST goes, and the third run is done: it takes a fresh backup and deletes the second's. Its answer and its run record name only that fresh backup.
+- **MG14 (review round 2, R2-1).** Over MG9's graph, three runs in one backups folder. The first fails after its backup. Then the graph gains a node, and the second run also fails after a backup of its own. Before taking it, the second run deletes the first one's, so the store still holds one backup. Then the owner's node at LIST goes, and the third run is done: it takes a fresh backup and deletes the second's. Its answer and its run record name only that fresh backup. Both failed runs' records say their backup was deleted, and by which run.
 - **MG15.** `failedAttemptBackup('installed-firmware-list')` over run records and backups written by hand:
   - the last finished attempt failed and its backup is whole: `{ runId, backup }`;
   - an earlier attempt failed and the last was done: null;
@@ -285,6 +285,8 @@ In `migrate.test.js` (the operation, over the harness and `lifecycleFakes.js`) a
   - its backup is gone: null;
   - its backup's note isn't this migration's: null;
   - a run still going, with no outcome, comes after the failed one: the failed one's.
+  - the failed run's record says its backup was deleted, and a backup of that id is back: null.
+  - of the migrations, only installed-firmware-list has `oneFailedBackup`.
 - **MG11 (`migrate.test.js`).** `lifecycle status` over FW-NOLIST lists three migrations; the third is `{ name: 'installed-firmware-list', applied: false, requires: ['tapestry-keys'] }` with its other keys. Over FW it is applied.
 
 ## Seed-firmware: SF and SL cases, in `seed-firmware.test.js`

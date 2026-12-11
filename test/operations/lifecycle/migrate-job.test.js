@@ -423,6 +423,8 @@ test('MG14 [AC8; review round 2, R2-1; Decision 8]: a failed attempt, a changed 
   assert(r.status === 200 && r.body.data.state === 'done' && dumps(c) === 1, `the third attempt is done, after a fresh backup; got ${r.status} ${show(r.body).slice(0, 300)}, ${dumps(c)} dump(s)`);
   const third = backupIds(backups);
   assert(third.length === 1 && !second.includes(third[0]) && r.body.data.backup === third[0], `the failed attempt's backup is gone, and the run names the one it took; got ${show(third)}, the answer ${show(r.body.data.backup)}`);
+  const failed = migrateRuns(backups).filter((x) => x.outcome === 'failed').sort((x, y) => String(x.finishedAt).localeCompare(String(y.finishedAt)));
+  assert(failed.length === 2 && failed.every((x) => x.backupDeleted && x.backupDeleted.by), `both failed runs' records say their backup was deleted, and by which run; got ${show(failed.map((x) => x.backupDeleted))}`);
   const own = migrateRuns(backups).find((x) => x.outcome === 'done');
   assert(own && own.backup === third[0] && own.result && own.result.backup === third[0], `its run record names its own backup; got ${show(own && { backup: own.backup, result: own.result && own.result.backup })}`);
   assert(lockFree(c), 'the lifecycle lock is released');
@@ -451,7 +453,7 @@ test('MG15 [AC8; review round 2, R2-1]: the backup an attempt deletes first is t
     runFile('r2', { migration: LIST, outcome: 'done', finishedAt: '2026-12-02T00:00:02Z', backup: '20261202T000001Z-bbbbbbbb', result: { backup: '20261202T000001Z-bbbbbbbb' } });
     answers.done = ask();
     // 3. Another migration's failed attempt (K3): none.
-    reset(); backup('20261201T000001Z-aaaaaaaa', 'Before lifecycle migrate tapestry-keys'); runFile('r1', { migration: 'tapestry-keys', outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
+    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: 'tapestry-keys', outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
     answers.other = ask();
     // 4. The failed attempt's backup is gone (K2): none.
     reset(); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
@@ -463,9 +465,14 @@ test('MG15 [AC8; review round 2, R2-1]: the backup an attempt deletes first is t
     reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa' });
     runFile('r2', { migration: LIST, startedAt: '2026-12-03T00:00:00Z' });
     answers.going = ask();
+    // 7. Its backup was deleted once already, and a backup of that id is back (an upload): none.
+    reset(); backup('20261201T000001Z-aaaaaaaa', NOTE); runFile('r1', { migration: LIST, outcome: 'failed', finishedAt: '2026-12-01T00:00:02Z', backup: '20261201T000001Z-aaaaaaaa', backupDeleted: { by: 'r2', at: '2026-12-02T00:00:00Z' } });
+    answers.deleted = ask();
+    // Which migrations delete a failed attempt's backup: the list's alone.
+    answers.which = M.names().filter((n) => M.byName(n).oneFailedBackup === true);
     return answers;
   })(), { state: H.empty() });
-  const want = { failed: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, done: null, other: null, gone: null, note: null, going: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' } };
+  const want = { failed: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, done: null, other: null, gone: null, note: null, going: { runId: 'r1', backup: '20261201T000001Z-aaaaaaaa' }, deleted: null, which: ['installed-firmware-list'] };
   assert(JSON.stringify(out) === JSON.stringify(want), `failedAttemptBackup: want ${show(want)}; got ${show(out)}`);
 });
 
