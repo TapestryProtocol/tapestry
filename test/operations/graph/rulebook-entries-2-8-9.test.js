@@ -14,6 +14,7 @@
  *   RB5 the preface and entries 2, 7, 8 and 9 promise no run and name no board task
  *   RB6 firmware's elements are made from the rulebook and hold no board id
  *   RB7 two rule files' headers no longer say rules check will call the rule
+ *   RB8 the suites of rules 2 and 7 no longer say rules check will call the rule
  */
 
 const fs = require('fs');
@@ -27,7 +28,7 @@ const { test, run } = S.makeSuite('operations: the rulebook\'s entries 2, 8 and 
 const RULEBOOK = path.join(ROOT, 'docs/GRAPH_RULES.md');
 const ELEMENTS = path.join(ROOT, 'firmware/versions/v1.0.0/concepts/graph-rule/elements');
 const BOARD_ID = /\b[A-Z][0-9]+\.[0-9]+(\.[a-z])?\b/g;
-const PROMISE = /will (run|call|find)\b/;
+const PROMISE = /will (run|call|find|judge)\b|\bis to (run|judge|be run)\b|\bto come\b/;
 
 const text = () => fs.readFileSync(RULEBOOK, 'utf8');
 /** The rulebook's preface: everything before the first entry. */
@@ -61,20 +62,24 @@ test('RB2 [AC2]: entry 2\'s Check says rules check has no scan for it, and rules
   const c = field(entry(2), 'Check');
   assert(/`rules check` has no scan for it/.test(c), `entry 2's Check says rules check has no scan for it; got ${show(c.slice(0, 500))}`);
   assert(/`rules check-brain`'s R2/.test(c) && /types in use/.test(c) && /not each relationship/.test(c), 'it names R2, which judges the types in use, not each relationship');
-  assert(/reserved/.test(c) && /where a relationship came from/.test(c), 'it says R2 judges neither reserved types nor where a relationship came from');
+  assert(/It doesn't judge reserved types or where a relationship came from/.test(c), 'it says R2 judges neither reserved types nor where a relationship came from');
 });
 
 test('RB3 [AC3]: entry 8\'s Check says rules check has no scan for it and rules check-brain\'s R1 judges it; its Says cites no board id', () => {
   const e = entry(8);
   const c = field(e, 'Check');
   assert(/`rules check` has no scan for it/.test(c) && /`rules check-brain`'s R1/.test(c), `entry 8's Check names R1 and says rules check has no scan for it; got ${show(c.slice(0, 500))}`);
+  assert(/no concept's class thread reaches \(`no-concept`\)/.test(c) && /word's alone reaches \(`only-word`\)/.test(c), 'it gives each of R1\'s two codes with what it means');
+  assert(/counts without judging/.test(c) && /person nodes, placeholders and trust-pipeline nodes/.test(c) && /`notJudged`/.test(c), 'it says R1 counts person nodes, placeholders and trust-pipeline nodes in notJudged without judging them');
+  assert(/R1 names none of them/.test(c) && !/check names every one/.test(c), 'it says R1 names none of them, and no longer that the check names every one');
+  assert(/`graphContext`/.test(c), 'it says R1 sets aside word alone, not a graphContext-keyed concept');
   const ids = field(e, 'Says').match(BOARD_ID) || [];
   assert(ids.length === 0, `entry 8's Says names no board task; got ${show(ids)}`);
 });
 
 test('RB4 [AC4]: entry 9\'s Check and Enforced by say rules check-brain runs it, with no guard; its Status stays proposed', () => {
   const e = entry(9);
-  assert(/`rules check-brain` runs it/.test(field(e, 'Check')) && /graph-operations-first-slice\/0063/.test(field(e, 'Check')), `entry 9's Check names rules check-brain and ADR 0063; got ${show(field(e, 'Check').slice(-400))}`);
+  assert(/`rules check-brain` runs it over the graph, a concept or one node/.test(field(e, 'Check')) && /graph-operations-first-slice\/0063/.test(field(e, 'Check')), `entry 9's Check names rules check-brain and ADR 0063; got ${show(field(e, 'Check').slice(-400))}`);
   assert(/`rules check` doesn't/.test(field(e, 'Check')), 'entry 9\'s Check says rules check doesn\'t run it');
   assert(/no guard/.test(field(e, 'Enforced by')) && /`rules check-brain`/.test(field(e, 'Enforced by')), `entry 9's Enforced by says no guard, and names rules check-brain; got ${show(field(e, 'Enforced by'))}`);
   assert(/^- \*\*Status:\*\* proposed\.?\s*$/m.test(e), 'entry 9\'s Status stays proposed');
@@ -102,8 +107,19 @@ test('RB7 [AC8]: the headers of element-fits-schema.js and node-has-a-concept.js
   for (const name of ['element-fits-schema', 'node-has-a-concept']) {
     const src = fs.readFileSync(path.join(ROOT, 'src/operations/rules', `${name}.js`), 'utf8');
     const header = src.slice(0, src.indexOf('*/'));
-    assert(!/rules check \(A10\.31\)/.test(header) && !/rules check[^.]*will run it/.test(header), `${name}.js's header no longer promises a rules check run; got ${show((header.match(/[^.]*rules check[^.]*\./) || [''])[0])}`);
+    assert(!(header.match(BOARD_ID) || []).length && !/rules check[^.]*\bwill\b/.test(header), `${name}.js's header no longer promises a rules check run; got ${show((header.match(/[^.]*rules check[^.]*\./) || [''])[0])}`);
   }
+});
+
+test('RB8: the suites of rules 2 and 7 say rules check has no scan for the rule, with no board id', () => {
+  for (const name of ['relationship-type-allowed', 'element-fits-schema']) {
+    const src = fs.readFileSync(path.join(ROOT, 'test/operations/rules', `${name}.test.js`), 'utf8');
+    const header = src.slice(0, src.indexOf('*/'));
+    const ids = header.match(BOARD_ID) || [];
+    assert(ids.length === 0 && !/rules check[^.]*\bwill\b/.test(header), `${name}.test.js's header names no board task and promises no rules check run; got ${show([ids, (header.match(/[^.]*rules check[^.]*\./) || [''])[0]])}`);
+  }
+  const efs = fs.readFileSync(path.join(ROOT, 'src/operations/rules/element-fits-schema.js'), 'utf8');
+  assert(!/The property operations' reports use this form/.test(efs), 'element-fits-schema.js no longer says the property operations call its node form');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
