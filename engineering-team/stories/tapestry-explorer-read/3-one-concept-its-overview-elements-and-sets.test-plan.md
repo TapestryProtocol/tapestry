@@ -369,3 +369,16 @@ At a window of 1,024 by 768 px:
 - The main area is 976 px wide. The K3 sentence stops at 768 px. Each Overview card holds its empty region right after its title.
 - Elements: the row with the button wraps to two lines and stands 69 px closed, and 89 px open, its names on three lines. Sets: the row stands 69 px.
 - Every line of names starts 16 px from the cell's edge.
+
+## Review round 3 additions
+
+Review round 3 found nothing to change in the code. Its Non-blocking 5 asks for firmer checks, and Non-blocking 2 for a true test title. The code was already right, so each change is a guard, and the suite passes before and after the fix round.
+
+| Finding | Test |
+|---|---|
+| Non-blocking 5: CG8 and CG9's message after the press | Each message now says what the harness checks: the card's region right after its title takes the caption a render after it stood empty. The failed card's region check pins the fix. |
+| Non-blocking 5: CG10 never checks that the bars stood | While the page reads, CG10 checks that the bar classes `explorer-bar-long`, `-medium` and `-short` stand. After the answer, it checks that none does. |
+| Non-blocking 5: CG15's guard knows one name | The guard matches `<Link` with `conceptPath(` of any name's `.key`. Run by hand, it matches `3fe8bea20`'s `ConceptOverview.jsx` and `ConceptsTable.jsx` and a copy that names its part `part`. It matches neither file now, nor `conceptPath(row.tapestryKey)`. |
+| Non-blocking 2: CG16's title | It now says the control padding keeps a row of one line at 48 px. |
+
+**Verification:** the page suite reads 16 passed, 0 failed (`tmp/explorer-3/review/r3-tests.log`).

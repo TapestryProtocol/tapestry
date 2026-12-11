@@ -1144,7 +1144,7 @@ test('CG8: "Under which concepts" (X95) holds one X96 line a step, the concept n
     await press(p, f.retry, `"${w.X33}"`);
     assert(reads(p, 'placement').length === 2 && reads(p, 'counts').length === 1 && reads(p, 'tapestries').length === 1 && reads(p, 'page').length === 1, `CG8: Try again repeats the placement read alone; ${show(['page', 'counts', 'placement', 'tapestries'].map((k) => reads(p, k).length))}`);
     const reading = regionWrong(cardRegion(cardOf(p.env.tree, w.X95), w.X95), caption);
-    assert(!reading && heldBack(p, caption, from), `CG8: after Try again, the caption "${caption}" stands in the region that stood empty in the failed card (B34; review round 2, Non-blocking 1); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
+    assert(!reading && heldBack(p, caption, from), `CG8: after Try again, the card's region right after its title takes the caption "${caption}" a render after it stood empty (B34; review round 2, Non-blocking 1). The harness cannot tell a kept node from a new one: the failed card's region check above pins the fix (review round 3, Non-blocking 5); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
     again.release(null);
     await calm(p);
     assert(hasText(p.env.tree, plain(fill(w.X97, { concept: 'custom nip' }))), 'CG8: then the card reads its lines');
@@ -1190,7 +1190,7 @@ test('CG9: "Tapestries that list this concept" (X98) names each tapestry that li
     const from = p.statuses.length;
     await press(p, f.retry, `"${w.X33}"`);
     const reading = regionWrong(cardRegion(cardOf(p.env.tree, w.X98[0]), w.X98[0]), caption);
-    assert(!reading && heldBack(p, caption, from), `CG9: after Try again, the caption "${caption}" stands in the region that stood empty in the failed card (B34; review round 2, Non-blocking 1); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
+    assert(!reading && heldBack(p, caption, from), `CG9: after Try again, the card's region right after its title takes the caption "${caption}" a render after it stood empty (B34; review round 2, Non-blocking 1). The harness cannot tell a kept node from a new one: the failed card's region check above pins the fix (review round 3, Non-blocking 5); ${reading || `the regions read ${show(p.statuses.slice(from - 1))}`}`);
     again.release(null);
     await calm(p);
     assert(reads(p, 'tapestries').length === 2 && reads(p, 'placement').length === 1 && reads(p, 'counts').length === 1, 'CG9: Try again repeats the tapestries read alone');
@@ -1212,12 +1212,14 @@ test('CG10: while the page read runs, the main area reads "Reading this concept�
     const cards = cardsIn(p.env.tree);
     const titleBars = hiddenBars(p.env.tree).filter((b) => !cards.some((c) => contains(c, b)));
     assert(cards.length === 1 && hiddenBars(cards[0]).length === 3 && titleBars.length === 1, `CG10: the main area holds one bar for the title on the page ground and a mounted card with three bars (design guide, Page frame; review round 1, Non-blocking 2); got ${titleBars.length} bar(s) outside a card, and ${cards.length} card(s) of ${show(cards.map((c) => hiddenBars(c).length))} bar(s)`);
+    const barsOf = (tree) => ['explorer-bar-long', 'explorer-bar-medium', 'explorer-bar-short'].filter((c) => all(tree, (x) => !!x && typeof x === 'object' && hasClass(x, c)).length);
+    assert(show(barsOf(p.env.tree)) === show(['explorer-bar-long', 'explorer-bar-medium', 'explorer-bar-short']), `CG10: while it reads, the title bar and the card's bars carry the classes ${show(['explorer-bar-long', 'explorer-bar-medium', 'explorer-bar-short'])}, which the check after the answer looks for (review round 3, Non-blocking 5); got ${show(barsOf(p.env.tree))}`);
     assert(!tabsNav(p.env.tree) && !h1s(p.env.tree).includes('dog'), 'CG10: no head and no tabs yet');
     assert(noMore(p).length === 0, `CG10: the page read runs first, and no other read starts until it answers (${ADR} Decision 6); got ${show(noMore(p))}`);
     held.release(null);
     await calm(p);
     assert(show(h1s(p.env.tree)) === show(['dog']) && reads(p, 'elements').length === 1 && !hasText(p.env.tree, reading), 'CG10: once it answers, the head, the tabs and the tab\'s read follow');
-    const left = ['explorer-bar-long', 'explorer-bar-medium', 'explorer-bar-short'].filter((c) => all(p.env.tree, (x) => !!x && typeof x === 'object' && hasClass(x, c)).length);
+    const left = barsOf(p.env.tree);
     assert(left.length === 0, `CG10: and the title bar and the reading card go, leaving no bar of theirs (review round 2, Note 1); got ${show(left)}`);
   });
   await withPage({ at: conceptPath(key('dog')), answers: { page: [R500, null] } }, async (p) => {
@@ -1438,7 +1440,7 @@ test('CG15: the files ADR Decision 5 and the Implementation notes name exist; Ex
   if (!/import\s*{[^}]*\bLink\b[^}]*}\s*from\s*'react-router-dom'/.test(partsSrc) || !/\.key\b/.test(partsSrc)) wrong.push('Parts.jsx draws a bold part with a key as a Link to that concept\'s Overview');
   for (const f of ['ConceptsTable.jsx', 'ConceptOverview.jsx']) {
     if (!/import\s+Parts\s+from\s*'\.\/Parts'/.test(src(f))) wrong.push(`${f} draws parts through './Parts'`);
-    if (/<Link\b[^>]*conceptPath\(\s*p\.key/.test(src(f))) wrong.push(`${f} draws no parts' links of its own`);
+    if (/<Link\b[^>]*conceptPath\(\s*[\w$]+\.key\b/.test(src(f))) wrong.push(`${f} draws no links of parts of its own`);
   }
   for (const f of ['Tabs.jsx', 'ConceptOverview.jsx', 'NotFound.jsx', 'ConceptsTable.jsx', 'Parts.jsx']) if (!/from\s*'@tapestry\/explorerAddress'/.test(src(f))) wrong.push(`${f} draws links, so it takes their addresses from '@tapestry/explorerAddress' (Decision 5: "Every link the Explorer draws takes its address from it")`);
   const spelled = fs.readdirSync(EXPLORER).filter((f) => /\.(jsx?|mjs)$/.test(f)).filter((f) => /\/explorer\/concept(?![a-z])|\/explorer\/concepts\b/.test(src(f)));
@@ -1447,7 +1449,7 @@ test('CG15: the files ADR Decision 5 and the Implementation notes name exist; Ex
 });
 
 // ── runner ──
-test('CG16: a table cell that holds a button carries the class explorer-cell-control, so the Table card\'s control padding keeps its row at 48 px, open or closed; a cell with no button carries none', async () => {
+test('CG16: a table cell that holds a button carries the class explorer-cell-control, so the Table card\'s control padding keeps a row of one line at 48 px; a cell with no button carries none', async () => {
   const w = W();
   const lead = w.X82.split('{n}')[0];
   for (const tab of ['elements', 'sets']) {
