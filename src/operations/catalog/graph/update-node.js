@@ -20,9 +20,9 @@
  * or firmware's file, is never written (design D4). What stays theirs, its name and a section its letter or file
  * holds, is refused by its kind. The node firmware installed for one of its set links, which the installed-firmware
  * list names as an element of firmware's relationship concept, is firmware's whole: every call on it is refused
- * firmware-node (story graph-operations-first-slice #119, ADR 0119 Decision 3). With tolerate, a change that still leaves the JSON not fitting is saved anyway, its
- * misfits answered in tolerated and recorded as misfit-tolerated changes, with _schemas.js's pieces, which graph
- * add-to-concept shares (Decisions 4–9).
+ * firmware-node (story graph-operations-first-slice #119, ADR 0119 Decision 3). With tolerate, a change that still
+ * leaves the JSON not fitting is saved anyway, its misfits answered in tolerated and recorded as misfit-tolerated
+ * changes, with _schemas.js's pieces, which graph add-to-concept shares (Decisions 4–9).
  */
 
 const dtag = require('../../../lib/dtag');

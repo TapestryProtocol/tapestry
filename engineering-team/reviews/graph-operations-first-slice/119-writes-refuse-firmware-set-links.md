@@ -265,14 +265,16 @@ Of the 6 survivors, four change no answer (K3, K10, U13, U20), one shows a wrong
 
 ### Fixes (round 2)
 
+Made by a Claude agent acting as Developer, on the same branch, after this round: `67fde8418` (the tests), then a commit with the comment and the documents. The tests went in first; on the build they pass, and the reviewer's two survivors K2 and K11 were run again against them: K11 (the `seen` test dropped) now fails WR6 when the child times out, and a mutant answering for any concept's header fails WR6.
+
 | Finding | What it became |
 |---|---|
-| 1 | |
-| 2 | |
-| 3 | |
-| 4 | |
-| 5 | |
-| 6 | |
+| 1 | The test plan's mutation target 1 says the state test changes no answer, since `madeInto` answers `[]` outside `listed`, and that it stays. No code. |
+| 2 | WR6 adds LOOP: the list puts two of relationship-type's sets each below the other, and an element of the first answers null. `helperChild`'s `spawnSync` has a 60-second timeout, and its failure names a climb that never ends. K11 is killed. |
+| 3 | Left for the owner, with a ruling recorded: ADR 0119 Decision 3 now says why a rename keeps a firmware element's rename words. The spec asks for them, and the caller who set the rework said a rename gets the rename words. No code. |
+| 4 | WR6's first child counts every address `R.installed().nodes` holds for which `firmwareSetLinkOf` answers, and wants exactly the 22 set-link nodes. The story's Measured names WR6 for it. |
+| 5 | The story's Measured says `graph.nodes` has 466 entries, 6 of them community references the reader leaves out, so the list names 460 of firmware's nodes. |
+| 6 | `update-node.js`'s header comment is rewrapped at 120. |
 
 ### Verdict (round 2)
 

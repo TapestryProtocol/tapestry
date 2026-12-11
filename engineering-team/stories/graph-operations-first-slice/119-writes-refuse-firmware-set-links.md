@@ -41,7 +41,7 @@ As an agent or the owner, I want `graph delete-node` and `graph update-node` to 
 
 ## Measured
 
-On 2026-12-11, in the suites' harness over a fresh seed-firmware install of v1.0.0: the installed-firmware list names 466 nodes and 936 relationships. Each of the 22 set-link nodes is listed, and exactly one listed relationship touches each: `HAS_ELEMENT` from `relationship-superset`, which the list names into no other node. The list records no kind for a node, only its address and name. No Neo4j run: the install needs the tapestry image, which isn't built for this story.
+On 2026-12-11, in the suites' harness over a fresh seed-firmware install of v1.0.0: the installed-firmware list's `graph.nodes` has 466 entries, 6 of them the community references the reader leaves out, so it names 460 of firmware's nodes, and 936 relationships. Each of the 22 set-link nodes is listed, and exactly one listed relationship touches each: `HAS_ELEMENT` from `relationship-superset`, which the list names into no other node. Of the 460, `K.firmwareSetLinkOf` answers for these 22 alone (WR6). The list records no kind for a node, only its address and name. No Neo4j run: the install needs the tapestry image, which isn't built for this story.
 
 ## Out of scope
 
