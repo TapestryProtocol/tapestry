@@ -489,7 +489,24 @@ test('SW22 [AC12]: the class-thread pull of a curator\'s thread holding Ring: ea
     };
     const merged = [];
     const stub = (rel, exports) => { const f = require.resolve(path.join(ROOT, rel)); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-    stub('src/lib/neo4j-driver', { runCypher: async () => [{ uuid: top }], writeCypher: async (q, p) => { if (/MERGE/.test(q)) merged.push([/IS_A_SUPERSET_OF/.test(q) ? 'set' : 'element', p.p, p.c]); return []; } });
+    // What a seed-firmware install leaves for nostr-relay (src/firmware/install.js seeds the pointer b; story
+    // graph-operations-first-slice #112, ADR 0112 Decision 9): the TA's header, named by the installed-firmware list,
+    // with a pointer b at the curator's header. The reader's loads and the references read run over it; every other
+    // read answers the community superset, as before.
+    const H = require(ROOT + '/test/helpers/installedFirmwareGraph');
+    const ta = require(ROOT + '/src/utils/assistantKeys').getOwnerAssistantPubkey();
+    const mine = '39998:' + ta + ':nostr-relay';
+    const fw = JSON.parse(JSON.stringify(state));
+    fw.nextEid = 1 + Math.max(0, ...fw.nodes.map((n) => n.eid), ...fw.rels.map((r) => r.eid));
+    const h = fw.nodes.find((n) => n.props && n.props.uuid === mine && !n.labels.includes('NostrEventTag'))
+      || (fw.nodes.push({ eid: fw.nextEid++, labels: ['NostrEvent', 'ListHeader', 'ConceptHeader', 'TapestryNode'], props: { uuid: mine, pubkey: ta, kind: 39998, name: 'nostr relay' } }), fw.nodes[fw.nodes.length - 1]);
+    const b = { eid: fw.nextEid++, labels: ['NostrEventTag'], props: { type: 'b', value: ${JSON.stringify(ref.headerATag)}, value1: 'pointer' } };
+    fw.nodes.push(b);
+    fw.rels.push({ eid: fw.nextEid++, type: 'HAS_TAG', from: h.eid, to: b.eid, props: {} });
+    H.addList(fw, { ta, at: '2026-12-01T00:00:00Z', nodes: [mine] });
+    const overGraph = (q) => /installed AS installed|AS address, e\.pubkey AS author|WHERE h\.uuid IN \$uuids|t\.value1 = 'pointer'/.test(q);
+    const runCypher = async (q, p) => (overGraph(q) ? E.run(fw, q, p || {}, { write: false }).rows : [{ uuid: top }]);
+    stub('src/lib/neo4j-driver', { runCypher, writeCypher: async (q, p) => { if (/MERGE/.test(q)) merged.push([/IS_A_SUPERSET_OF/.test(q) ? 'set' : 'element', p.p, p.c]); return []; } });
     stub('src/api/neo4j/eventSync', { buildImportCypher: () => '', executeCypher: async () => [] });
     const { handlePullCommunityClassThread } = require(ROOT + '/src/api/concept/pullClassThread.js');
     progress('pull');
