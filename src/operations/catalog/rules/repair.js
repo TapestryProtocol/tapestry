@@ -39,8 +39,8 @@ const FIXED = Object.freeze({
     concept: { type: 'string', nullable: true, description: "The concept whose key the node was given" },
     key: { type: 'string', description: "word-types-hold-concept-keys: the concept's key added to the node's wordTypes" },
     wordTypes: { type: 'object', description: "word-types-hold-concept-keys: the node's wordTypes { was, now }; was is null when it had none, or no word block" },
-    letterOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the node has a letter, which now differs from it until export nostr (A10.34) sends a new one" },
-    cacheOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the derive step had cached the node's JSON (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild (A10.36)" },
+    letterOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the node has a letter, which now differs from it until export nostr sends a new one" },
+    cacheOutOfDate: { type: 'boolean', description: "word-types-hold-concept-keys: whether the derive step had cached the node's JSON (tapestryJsonUpdatedAt): readers of the cache may see its old JSON until cache rebuild" },
   },
 });
 const LEFT = Object.freeze({
@@ -203,7 +203,7 @@ module.exports = {
     const data = { outcome, fixed, left, remaining };
     if (fixed.some((x) => x.wordTypes)) {
       const notes = ["Changed in this instance's graph only: nothing was signed or sent anywhere."];
-      if (lettersBehind) notes.push(`${lettersBehind === 1 ? "One node's letter now differs from it" : `${lettersBehind} nodes' letters now differ from them`}, until export nostr (A10.34) sends new ones.`);
+      if (lettersBehind) notes.push(`${lettersBehind === 1 ? "One node's letter now differs from it" : `${lettersBehind} nodes' letters now differ from them`}, until export nostr sends new ones.`);
       data.note = notes.join(' ');
     }
     return { data, changes };

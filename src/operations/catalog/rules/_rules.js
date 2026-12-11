@@ -59,7 +59,7 @@ const UNKNOWN_SCOPE = D('unknown-node', 404, 'A scope that names no node of the 
 const UNKNOWN_RULE = D('unknown-rule', 400, 'A rule the rulebook\'s code holds none of; the refusal names it and the rules there are');
 const NOT_CHECKABLE = D('not-checkable', 409, 'A rule the check can\'t run: it declares no scan, or it is retired, a rule the firmware\'s rules dropped. The refusal names the rules the check runs, and rules check-brain');
 const UNKNOWN_VIOLATION = D('unknown-violation', 400, 'A violation that isn\'t an id as rules check gives one, <rule>:<tapestryKey>:<12 hex digits> or <rule>:<kind>=<part>+<part>:<12 hex digits>');
-const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: its parents changed. The refusal gives the violation's id as it is now, so check again");
+const CHANGED_SINCE_CHECK = D('changed-since-check', 409, "A violation whose node breaks the rule differently now than when it was checked: the key it lacks changed. The refusal gives the violation's id as it is now, so check again");
 const BAD_TARGET = D('bad-target', 400, 'Neither a violation nor a rule and a scope, or both: a repair takes one violation, or a rule and a scope together');
 
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -100,9 +100,10 @@ function rulesNamed(names, input = 'rules') {
  * The rules the firmware's rules dropped, which rules check and rules repair don't run, though a rule file and a scan
  * may still hold them (story graph-operations-first-slice #101, ADR graph-operations-first-slice/0101 Decision 12): one
  * list, read by rulesAsked, coverageOf and list-rules. Story #106 (ADR graph-operations-first-slice/0106 Decision 1)
- * puts all five on it, in the rulebook's order. Their rule files stay as they are, and no write runs them as a guard;
- * the install's own check names its rules itself, through rulesNamed. The firmware's rules judge a graph now, through
- * rules check-brain.
+ * puts all five on it, in the rulebook's order. Their rule files stay as they are. No write runs them as a guard, since
+ * the story merges after the stories that took each off its write (ADR 0106 Decision 14), and being on this list takes
+ * no guard off a write (ADR 0106 Decision 13). The install's own check names its rules itself, through rulesNamed. The
+ * firmware's rules judge a graph now, through rules check-brain.
  */
 const RETIRED = Object.freeze(['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', 'set-has-a-parent', 'property-has-one-parent']);
 
@@ -461,8 +462,8 @@ const FINDING = Object.freeze({
       },
     },
     node: { type: 'object', nullable: true, description: "The node, as reads answer one: tapestryKey, name, address, author, own; null when the subject isn't one node" },
-    primary: { type: 'boolean', description: "Whether the node is a concept's primary property" },
-    concepts: { type: 'array', items: { type: 'object' }, description: 'The concepts whose trees hold it ({ tapestryKey, name, address, own, firmware }); for a primary property, its concept' },
+    primary: { type: 'boolean', description: "Whether the node is a concept's primary property: false on every violation today, since no rule that runs is about a property's place in its tree" },
+    concepts: { type: 'array', items: { type: 'object' }, description: "The concepts the violation names ({ tapestryKey, name, address, own, firmware }): for word-types-hold-concept-keys, the one concept whose key the node's wordTypes lack; for enumerated-value-allowed, the concept whose field holds the value; empty for a rule that names none" },
     parents: { type: 'array', items: PARENT },
     key: { type: 'string', nullable: true, description: "word-types-hold-concept-keys: the key of the concept, in concepts, that the node's wordTypes lack; null for a rule whose violations aren't about a key" },
     fix: { type: 'object', nullable: true, description: "What rules repair would do: for word-types-hold-concept-keys, { kind: 'add-word-types', node, key }, the key added to the node's wordTypes; null when it does nothing" },

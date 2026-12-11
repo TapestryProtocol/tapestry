@@ -32,7 +32,7 @@ const OTHER = P.OTHER;
 const DECL = path.join(ROOT, 'src/operations/catalog/rules/list-rules.js');
 const ELEMENTS = path.join(ROOT, 'firmware/versions/v1.0.0/concepts/graph-rule/elements');
 const HEADER = `39998:${TA}:graph-rule`;
-// Story graph-operations-first-slice #106 (ADR 0106 Decision 9): retired, before checked.
+// Story graph-operations-first-slice #106 (ADR 0106 Decision 8): retired, before checked.
 const FIELDS = ['number', 'name', 'says', 'kind', 'refusesOrReports', 'enforcedBy', 'status', 'source', 'refuses', 'refusals', 'retired', 'checked', 'repaired'];
 const RETIRED = ['field-mark-allowed', 'concept-slug-unique', 'class-thread-acyclic', 'set-has-a-parent', 'property-has-one-parent'];
 const NO_CODE = ['tapestry-key-unique', 'tapestry-link-names-a-node'];
@@ -140,7 +140,7 @@ test('LR2: what the code does with each: refuses, its refusals, checked and repa
     }
     assert(r.refuses === rule.refuses && show(r.refusals) === show(rule.refusals.map(({ code: c, status, when }) => ({ code: c, status, when }))), `${r.name} refuses as its file says; got ${show([r.refuses, r.refusals])}`);
     // Story graph-operations-first-slice #101 (ADR 0101 Decision 16): a retired rule isn't checked, scan or not.
-    // Story #106 (ADR 0106 Decision 9): the five dropped rules are retired.
+    // Story #106 (ADR 0106 Decision 8): the five dropped rules are retired.
     assert(r.retired === RETIRED.includes(r.name), `${r.name}: retired is ${RETIRED.includes(r.name)}; got ${show(r.retired)}`);
     assert(r.checked === (typeof rule.scan === 'function' && !RETIRED.includes(r.name)), `${r.name} is checked when it has a scan and isn't retired; got ${show(r.checked)}`);
   }
@@ -164,7 +164,7 @@ test('LR3: the rules it says are repaired are the ones whose findings carry a fi
   const fixed = [...new Set(found.filter((v) => v.fix).map((v) => v.rule))];
   const repaired = rows.filter((r) => r.repaired).map((r) => r.name);
   // Story graph-operations-first-slice #54 (ADR 0054 Decision 1): word-types-hold-concept-keys plans a fix; story #106
-  // (ADR 0106 Decision 9): rule 11's file still plans one, but rules repair refuses a retired rule.
+  // (ADR 0106 Decision 8): rule 11's file still plans one, but rules repair refuses a retired rule.
   assert(show(repaired) === show(fixed) && show(fixed) === show(['word-types-hold-concept-keys']), `one; got ${show([repaired, fixed])}`);
   const eleven = rows.find((r) => r.name === 'property-has-one-parent');
   assert(codeRules().get('property-has-one-parent').fixes === true && eleven.retired === true && eleven.repaired === false, `rule 11's file plans a fix, and it is retired and not repaired; got ${show(eleven)}`);
@@ -237,7 +237,7 @@ test('LR7: the pure parts: a file that isn\'t JSON, a retired rule, one the book
     [null, 'zed', null, null, null, true, true, true],
   ]), `by number, those with none last, by name; the retired one is there; got ${show(rows)}`);
   assert(show(rows[2].refusals) === show([{ code: 'no-zed', status: 409, when: 'ever' }]), `a refusal's three fields; got ${show(rows[2].refusals)}`);
-  // Story #106 (ADR 0106 Decision 9): retired comes from the list it is given; a retired rule is neither checked nor
+  // Story #106 (ADR 0106 Decision 8): retired comes from the list it is given; a retired rule is neither checked nor
   // repaired, whatever its file has.
   const gone = listed({ book, loaded: [{ name: 'zed', refuses: true, refusals: [], scan: () => [], fixes: true }], retired: ['zed'] }).find((r) => r.name === 'zed');
   assert(gone.retired === true && gone.checked === false && gone.repaired === false && rows.every((r) => r.retired === false), `zed on the list is retired, not checked, not repaired; off it, nothing is retired; got ${show([gone, rows.map((r) => r.retired)])}`);
