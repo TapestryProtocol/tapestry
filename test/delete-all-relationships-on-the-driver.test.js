@@ -25,6 +25,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const util = require('util');
 const { spawnSync } = require('child_process');
 
 const SD = require('./helpers/neo4jDriverStandIn');
@@ -201,8 +202,11 @@ function cypherShellCalls(run) {
 
 /* ─────────────── the route ─────────────── */
 
-/** Run the route's handler with exec replaced by one that prints `out` and closes with `code`; { commands, answers }. */
-async function routeAnswer(out, code = 0) {
+/**
+ * Run the route's handler on `req` with exec replaced by one that prints `out` and closes with `code`;
+ * { commands, answers, headers }.
+ */
+async function routeAnswer(out, code = 0, req = { method: 'POST', body: {} }) {
   const cp = require('child_process');
   const realExec = cp.exec;
   const commands = [];
@@ -230,7 +234,7 @@ async function routeAnswer(out, code = 0) {
       const timer = setTimeout(() => reject(new Error('the route did not answer')), 5000);
       // A second answer, if the route gave one, would land in the 20 ms after the first.
       const res = { setHeader(k, v) { headers[k] = v; }, json(b) { answers.push(b); clearTimeout(timer); setTimeout(resolve, 20); return res; } };
-      handleDeleteAllRelationships({ method: 'POST', body: {} }, res);
+      handleDeleteAllRelationships(req, res);
     });
   } finally {
     cp.exec = realExec;
@@ -238,6 +242,71 @@ async function routeAnswer(out, code = 0) {
     delete require.cache[file];
   }
   return { commands, answers, headers };
+}
+
+/** The error Express throws when a response is answered a second time. */
+function headersSent() {
+  const e = new Error('Cannot set headers after they are sent to the client');
+  e.code = 'ERR_HTTP_HEADERS_SENT';
+  return e;
+}
+
+/**
+ * Run the route's handler as a run past 2 minutes goes: the handler starts, its 2-minute timer fires, and then the shell
+ * script prints `out` and closes with `code`. setTimeout and clearTimeout stand in for 2 minutes only, and `res` throws
+ * on a second answer as Express does. Returns { commands, answers, logs, thrown, timers }, thrown being what the close
+ * listener threw.
+ */
+function longRunAnswer(out, code = 0) {
+  const cp = require('child_process');
+  const realExec = cp.exec;
+  const realSetTimeout = global.setTimeout;
+  const realClearTimeout = global.clearTimeout;
+  const realLog = console.log;
+  const commands = [];
+  const timers = [];
+  let child = null;
+  cp.exec = (command) => {
+    commands.push(command);
+    child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    return child;
+  };
+  global.setTimeout = (fn, ms, ...rest) => {
+    if (ms !== 120000) return realSetTimeout(fn, ms, ...rest);
+    const t = { fn, ms, cleared: false };
+    timers.push(t);
+    return t;
+  };
+  global.clearTimeout = (t) => { if (timers.includes(t)) t.cleared = true; else realClearTimeout(t); };
+  const logs = [];
+  console.log = (...a) => { logs.push(util.format(...a)); };
+  const file = require.resolve(path.join(ROOT, ROUTE_REL));
+  delete require.cache[file];
+  const answers = [];
+  const headers = {};
+  const res = {
+    headersSent: false,
+    setHeader(k, v) { if (this.headersSent) throw headersSent(); headers[k] = v; },
+    json(b) { if (this.headersSent) throw headersSent(); answers.push(b); this.headersSent = true; return this; },
+  };
+  let thrown = null;
+  try {
+    const { handleDeleteAllRelationships } = require(file);
+    handleDeleteAllRelationships({ method: 'POST', body: {} }, res);
+    for (const t of timers) if (!t.cleared) t.fn();
+    if (out.stdout) child.stdout.emit('data', out.stdout);
+    if (out.stderr) child.stderr.emit('data', out.stderr);
+    try { child.emit('close', code); } catch (e) { thrown = e; }
+  } finally {
+    cp.exec = realExec;
+    global.setTimeout = realSetTimeout;
+    global.clearTimeout = realClearTimeout;
+    console.log = realLog;
+    delete require.cache[file];
+  }
+  return { commands, answers, logs, thrown, timers };
 }
 
 /** A route answer, comparable: its output as lines. */
@@ -364,6 +433,19 @@ test('AC-2 each batch sends batchSize as a Neo4j integer, 400000 with no argumen
   assert(problems.length === 0, list(problems));
 });
 
+test('AC-2 the largest argument, 15 digits, reaches the driver as that integer', () => {
+  const LARGEST = '999999999999999';
+  const r = runCase(caseById('an empty graph'), { args: [LARGEST] });
+  const calls = driverCalls(r, '15 digits');
+  const problems = [];
+  if (r.status !== 0) problems.push(`exit ${r.status}: ${show(r.stderr.slice(-300))}`);
+  if (r.stderr.includes('Usage:')) problems.push('the usage line was printed');
+  const batches = calls.filter((k) => k.fn === 'writeCypher');
+  if (batches.length !== 1) problems.push(`${batches.length} batches`);
+  for (const b of batches) if (show(b.params) !== show({ batchSize: int(LARGEST) })) problems.push(`the parameters are ${show(b.params)}`);
+  assert(problems.length === 0, list(problems));
+});
+
 test('AC-2 each text with its value written in is the text story 13 recorded', () => {
   const sites = fixture().sites;
   const was = (id) => JSON.parse(sites[id][0]).query;
@@ -485,6 +567,37 @@ test('AC-4 the route runs the same shell script and answers its output as before
   assert(!d, d);
 });
 
+test('AC-4 the route starts the same command and gives the same answer whatever the request holds in its body, query and params', async () => {
+  const run = newRun('an empty graph');
+  const out = { stdout: run.stdout, stderr: run.stderr };
+  const base = await routeAnswer(out);
+  assert(base.answers.length === 1, `with an empty body the route answered ${base.answers.length} times`);
+  const values = [{ batchSize: '1' }, { batchSize: 2, size: '3' }, { batchSize: '1; touch /tmp/s26', args: '--batch 1' }, { batchSize: ['1', '2'] }];
+  const requests = [];
+  for (const v of values) {
+    requests.push([`body ${show(v)}`, { method: 'POST', body: v }]);
+    requests.push([`query ${show(v)}`, { method: 'POST', body: {}, query: v }]);
+    requests.push([`params ${show(v)}`, { method: 'POST', body: {}, params: v }]);
+    requests.push([`body, query and params ${show(v)}`, { method: 'POST', body: v, query: v, params: v }]);
+  }
+  const problems = [];
+  for (const [id, req] of requests) {
+    const now = await routeAnswer(out, 0, req);
+    if (show(now.commands) !== show([INSTALLED_SH])) problems.push(`${id}: the route ran ${show(now.commands)}`);
+    if (now.answers.length !== 1) problems.push(`${id}: the route answered ${now.answers.length} times`);
+    else if (show(now.answers[0]) !== show(base.answers[0]) || show(now.headers) !== show(base.headers)) problems.push(`${id}: the answer differs from an empty body's`);
+  }
+  assert(problems.length === 0, list(problems));
+});
+
+test("AC-4 the route's handler reads nothing of the request", () => {
+  const src = fs.readFileSync(path.join(ROOT, ROUTE_REL), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const lines = src.split(NL).filter((l) => /\breq\b/.test(l)).map((l) => l.trim());
+  assert(show(lines) === show(['function handleDeleteAllRelationships(req, res) {']), `${ROUTE_REL} names the request on ${show(lines)}`);
+  assert((src.match(/\breq\b/g) || []).length === 1, `${ROUTE_REL} names the request ${(src.match(/\breq\b/g) || []).length} times; only the handler's parameter may`);
+  assert(!/\barguments\b/.test(src), `${ROUTE_REL} reads arguments`);
+});
+
 test('AC-4 the shell script runs the script with no argument and reads its exit code', () => {
   const sh = fs.readFileSync(path.join(ROOT, SH_REL), 'utf8');
   const runs_ = sh.split(NL).filter((l) => /\bnode\b/.test(l) && !/^\s*(#|echo)/.test(l));
@@ -576,7 +689,12 @@ test('AC-6 in every case the last driver call is closeDriver, made once, and the
     if (!Array.isArray(calls) || !calls.length) { problems.push(`${id}: no driver call was recorded`); continue; }
     if (calls[calls.length - 1].fn !== 'closeDriver') problems.push(`${id}: the last driver call is ${calls[calls.length - 1].fn}`);
     if (calls.filter((k) => k.fn === 'closeDriver').length !== 1) problems.push(`${id}: closeDriver ran ${calls.filter((k) => k.fn === 'closeDriver').length} times`);
+    // The exit code is set before the close: what closeDriver saw is what the run ended with (null for exit 0).
+    const seen = calls[calls.length - 1].exitCode;
+    const want = r.status === 0 ? null : r.status;
+    if (seen !== want) problems.push(`${id}: the exit code when the driver was closed was ${show(seen)}, the run's ${r.status}`);
   }
+  if (!Object.values(usageRuns()).some((r) => r.status === 1) || logBlockedRun().status !== 1) problems.push('no run exits 1 through the usage check and through fail');
   const fatal = newRun("a folder that can't be made");
   if (fatal.status !== 1) problems.push(`the fatal path exits ${fatal.status}`);
   assert(problems.length === 0, list(problems));
@@ -627,6 +745,22 @@ test("AC-7 each failure kind at the count and at a batch logs a fixed sentence, 
       for (const l of leaks(r)) problems.push(`${id}: ${l}`);
     }
   }
+  assert(problems.length === 0, list(problems));
+});
+
+/* ─────────────── AC-12 ─────────────── */
+
+test('AC-12 a run past 2 minutes answers once, from the timer; the close logs the completion and throws nothing', () => {
+  const run = newRun('an empty graph');
+  const r = longRunAnswer({ stdout: run.stdout, stderr: run.stderr });
+  const problems = [];
+  if (show(r.commands) !== show([INSTALLED_SH])) problems.push(`the route ran ${show(r.commands)}`);
+  if (r.timers.length !== 1) problems.push(`${r.timers.length} timers of 2 minutes`);
+  if (r.thrown) problems.push(`the close listener threw ${r.thrown.code || r.thrown.message}`);
+  const initiated = { success: true, continueInBackground: true, message: 'Delete all relationships initiated', output: 'Delete all relationships process started. This process will continue in the background.\n' };
+  if (r.answers.length !== 1) problems.push(`the route answered ${r.answers.length} times: ${show(r.answers.map((a) => a.message))}`);
+  else if (show(r.answers[0]) !== show(initiated)) problems.push(`the answer is ${show(r.answers[0])}`);
+  if (!r.logs.includes('Delete all relationships process completed with code 0')) problems.push(`no completion line: ${show(r.logs)}`);
   assert(problems.length === 0, list(problems));
 });
 
