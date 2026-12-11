@@ -34,7 +34,8 @@
  *   WM16 every statement takes each node once after a variable-length walk, tests no EXISTS over one, and matches a
  *        node by its key or its address on TapestryNode (review findings 1 and 2)
  *   WM17 a superset above word's superset is left out as would-loop, in the plan and in a batch (review finding 4)
- *   WM18 word's allowed list of wordTypes: the plan counts the elements the run would make misfits of word (finding 11)
+ *   WM18 word's allowed list of wordTypes: the plan is the plan with no list, with no count of it and no note, since the
+ *        fit readers set the list aside (ADR 0104 Decision 20, the owner's ruling on question 1)
  *   WM19 the report: its words, a concept with no superset, the first twenty, and its progress (review finding 12)
  *   WM20 firmware with no installed-firmware list: run-tapestry-keys-first naming installed-firmware-list, nothing
  *        written, rather than already-applied (a default for the owner to review)
@@ -472,15 +473,15 @@ function withAllowed(state, keys, allowed) {
   return s;
 }
 
-test('WM18 [AC11; review finding 11]: word\'s schema with an allowed list of wordTypes: the plan gives the list\'s length and counts the elements the run would make misfits of word, and its note says so; with no list, both null and no note', async () => {
+test('WM18 [AC11; ADR 0104 Decision 20]: word\'s schema with an allowed list of wordTypes: the plan answers as with no list, with no count of the list, no count of misfits of word and no note', async () => {
   const { seed, seedKeys } = await seeds();
-  const listed = direct(withAllowed(seed, seedKeys, ['word', 'beagle']), ['plan']);
-  const p = stepOf(listed, 0).plan;
-  // rover (beagle) and listed (cat) hold only listed values; tom (cat) and tweety (bird, avian) don't.
-  assert(p.details.allowedWordTypes === 2 && p.details.misfitsOfWord === 2, `a list of 2, and 2 elements off it; got ${show(p.details)}`);
-  assert(/allowed list of 2 wordTypes/.test(String(p.note)) && /2 elements/.test(String(p.note)) && /misfit of word/.test(String(p.note)), `the note says so; got ${show(p.note)}`);
+  const listed = stepOf(direct(withAllowed(seed, seedKeys, ['word', 'beagle']), ['plan']), 0).plan;
   const plain = stepOf(direct(withAllowed(seed, seedKeys, null), ['plan']), 0).plan;
-  assert(plain.details.allowedWordTypes === null && plain.details.misfitsOfWord === null && plain.note === undefined, `no list: null, null, no note; got ${show(plain)}`);
+  // tom (cat) and tweety (bird, avian) hold values off the list; the fit readers set it aside, so the plan says nothing of it.
+  for (const [what, p] of [['with the list', listed], ['with no list', plain]]) {
+    assert(!('allowedWordTypes' in p.details) && !('misfitsOfWord' in p.details) && p.note === undefined, `${what}: no allowedWordTypes, no misfitsOfWord, no note; got ${show(p)}`);
+  }
+  assert(show(listed) === show(plain), `the plan is the same with the list and without it; got ${show(listed)} beside ${show(plain)}`);
 });
 
 test('WM19 [AC11; review finding 12]: the report: its words name what was left out; a header with no superset counts as no-superset; twenty names shown and "and more"; progress reported to the end', async () => {

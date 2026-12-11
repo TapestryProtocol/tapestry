@@ -1,21 +1,27 @@
 'use strict';
 /**
- * A concept's superset goes under word's (R10) on each install route: what word's allowed list of wordTypes does to the
- * elements of a concept under word's superset (story graph-operations-first-slice #104; ADR
- * graph-operations-first-slice/0104, Measured and open question 1; review finding 9).
+ * A concept's superset goes under word's (R10) on each install route: word's allowed list of wordTypes, which the old
+ * install writes into word's schema, is set aside by the fit readers (story graph-operations-first-slice #104; ADR
+ * graph-operations-first-slice/0104 Decision 20, the owner's ruling on question 1; review finding 9).
  *
  * Each row is an install the harness builds: lifecycle seed-firmware on an empty graph (seededState), the old install
  * (todayState, whose word schema holds an allowed list of two stand-in values) and lifecycle seed-firmware over the old
  * install (seededOverTodayState). On each, graph create-concept makes lamp, graph create-element makes Anglepoise in
- * lamp, then graph describe-node and graph list-misfits read it, and the migration word-over-concepts plans over the
- * graph with word's link to lamp's superset cut. The rows hold what the build answers today; the owner's ruling on
- * question 1 changes them.
+ * lamp, then graph describe-node, graph list-misfits and rules check read it, and the migration word-over-concepts plans
+ * over the graph with word's link to lamp's superset cut. A copy of the graph then has word's schema given two more
+ * constraints Anglepoise breaks (wordTypes at most one item, slug one of a list) and lamp's schema an allowed list of
+ * wordTypes at word's own path, and describe-node and list-misfits read Anglepoise again.
  *
- *   WI1 lifecycle seed-firmware on an empty graph: no allowed list; word waiting, not a misfit; list-misfits by word
- *       doesn't name Anglepoise; the plan counts no list and no misfits
- *   WI2 the old install: a list of 2; word a misfit at word.wordTypes.0 and .1, and still created; describe-node says
- *       word doesn't fit; list-misfits by word names Anglepoise, by lamp doesn't; the plan counts the list and 1 misfit
- *   WI3 lifecycle seed-firmware over the old install: the old install's list kept, and the same answers as WI2
+ *   WI1 lifecycle seed-firmware on an empty graph: word waiting in create-element's concepts, fitting in describe-node;
+ *       list-misfits names Anglepoise nowhere; the plan reads no allowed list and has no note
+ *   WI2 the old install: the same answers as WI1, its list of 2 set aside
+ *   WI3 lifecycle seed-firmware over the old install: the same answers as WI1, the old install's list set aside
+ *   WI4 on each route, rules check over Anglepoise finds nothing of element-fits-schema: the check declares that rule
+ *       no-scan in notRun and refuses it by name not-checkable, and its default rules find no violation of Anglepoise
+ *   WI5 on each route, word's schema with wordTypes at most one item and slug one of a list: Anglepoise is a misfit of
+ *       word at word.slug and word.wordTypes and nowhere else, in describe-node and in list-misfits by word
+ *   WI6 on each route, lamp's schema with an allowed list of wordTypes at word's own path: Anglepoise is a misfit of lamp
+ *       at word.wordTypes.1, in describe-node and in list-misfits by lamp
  *
  * Since story graph-operations-first-slice #110 (ADR 0110 Decisions 6 and 7) the install route writes an
  * installed-firmware list after the old install, and a graph write over firmware with none is refused
@@ -40,6 +46,7 @@ const GRAPH = '/api/tapestry/graph';
 const PROP = 'IS_A_SUPERSET_OF';
 const post = (id, op, body) => ({ id, method: 'POST', url: `${GRAPH}/${op}`, caller: 'owner', body });
 const get = (id, op, query) => ({ id, method: 'GET', url: `${GRAPH}/${op}?${new URLSearchParams(query).toString()}`, caller: 'owner' });
+const check = (id, query) => ({ id, method: 'GET', url: `/api/tapestry/rules/check?${new URLSearchParams(query).toString()}`, caller: 'owner' });
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const data = (a, id) => { const r = a.req(id); assert(r.status === 200 && r.body && r.body.success === true, `${id} answers 200; got ${r.status} ${show(r.body).slice(0, 500)}`); return r.body.data; };
 
@@ -49,6 +56,18 @@ function wordOf(s) {
   assert(h, 'the install holds word\'s header');
   const sup = s.rels.filter((r) => r.type === 'IS_THE_CONCEPT_FOR' && r.from === h.eid).map((r) => s.nodes.find((n) => n.eid === r.to).props.tapestryKey).sort()[0];
   return { header: h.props.tapestryKey, superset: sup };
+}
+
+/** The JSON of the JSON schema node of the concept whose header is `header` in `s`, edited in place by `edit`. */
+function editSchema(s, header, edit) {
+  const h = s.nodes.find((n) => n.props.tapestryKey === header);
+  const js = s.rels.filter((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === h.eid).map((r) => s.nodes.find((n) => n.eid === r.from));
+  assert(js.length === 1, `the concept ${header} has one JSON schema node; got ${js.length}`);
+  const tag = s.rels.filter((r) => r.type === 'HAS_TAG' && r.from === js[0].eid).map((r) => s.nodes.find((n) => n.eid === r.to)).find((t) => t.props.type === 'json');
+  assert(tag && typeof tag.props.value === 'string' && tag.props.value.startsWith('{'), `its json tag holds the JSON inline; got ${show(tag && tag.props.value).slice(0, 80)}`);
+  const json = JSON.parse(tag.props.value);
+  edit(json.jsonSchema && typeof json.jsonSchema === 'object' ? json.jsonSchema : json);
+  tag.props.value = JSON.stringify(json);
 }
 
 /** The migration's plan over `state`, through the lifecycle fake's system (as word-over-concepts.test.js runs it). */
@@ -105,7 +124,27 @@ function row(name, stateOf) {
       }
       return { ...first, elements, cursor: null };
     };
-    return { word, lamp, anglepoise, made, node: data(c, 'node'), all: everyPage('all', {}), byWord: everyPage('by-word', { concept: word.header }), byLamp: everyPage('by-lamp', { concept: lamp.conceptHeader }), plan: planOver(cut) };
+    const checked = F.runSeed({ state: b.state(), firmwareDir: F.sharedFirmware(), label: `word-link-installs-${name}-check-`, requests: [
+      check('check', { scope: anglepoise }),
+      check('check-fits', { scope: anglepoise, rules: 'element-fits-schema' }),
+    ] });
+    // Word's schema with two more constraints Anglepoise breaks, and lamp's with an allowed list at word's own path.
+    const edited = copy(b.state());
+    editSchema(edited, word.header, (js) => {
+      const w = js.properties.word.properties;
+      w.wordTypes.maxItems = 1;
+      w.slug.enum = ['no-such-slug'];
+    });
+    editSchema(edited, lamp.conceptHeader, (js) => {
+      js.properties = { ...(js.properties || {}), word: { type: 'object', properties: { wordTypes: { type: 'array', items: { type: 'string', enum: ['word'] } } } } };
+    });
+    const n = F.runSeed({ state: edited, firmwareDir: F.sharedFirmware(), label: `word-link-installs-${name}-narrow-`, requests: [
+      get('node', 'describe-node', { node: anglepoise }),
+      get('by-word', 'list-misfits', { concept: word.header, limit: '200' }),
+      get('by-lamp', 'list-misfits', { concept: lamp.conceptHeader, limit: '200' }),
+    ] });
+    const narrow = { node: data(n, 'node'), byWord: data(n, 'by-word'), byLamp: data(n, 'by-lamp') };
+    return { word, lamp, anglepoise, made, node: data(c, 'node'), all: everyPage('all', {}), byWord: everyPage('by-word', { concept: word.header }), byLamp: everyPage('by-lamp', { concept: lamp.conceptHeader }), plan: planOver(cut), checked, narrow };
   })();
   ROWS.set(name, p);
   return p;
@@ -114,33 +153,60 @@ function row(name, stateOf) {
 const names = (d) => { assert(d.cursor === null || d.cursor === undefined, `one page holds the whole answer; got a cursor after ${show(d.counts)}`); return (d.elements || []).map((e) => e.tapestryKey); };
 const wordEntry = (r) => r.made.concepts.find((x) => x.concept === r.word.header);
 
-test('WI1 [AC17, AC23; question 1]: lifecycle seed-firmware on an empty graph: Anglepoise created; word waiting, not a misfit; list-misfits by word doesn\'t name it; the plan counts no allowed list', async () => {
-  const r = await row('seeded', async () => F.seededState());
-  const w = wordEntry(r);
-  assert(r.made.outcome === 'created' && w && w.fits === null && w.waiting === true, `created; word fits null, waiting; got ${show(r.made.concepts)}`);
-  assert(r.made.concepts.find((x) => x.concept === r.lamp.conceptHeader).fits === true, 'lamp fits');
-  const nw = r.node.concepts.find((x) => x.tapestryKey === r.word.header || x.concept === r.word.header);
-  assert(nw && nw.fits !== false, `describe-node: word not a misfit; got ${show(nw)}`);
-  assert(!names(r.all).includes(r.anglepoise) && !names(r.byWord).includes(r.anglepoise) && !names(r.byLamp).includes(r.anglepoise), 'list-misfits names Anglepoise nowhere');
-  assert(r.plan.details.allowedWordTypes === null && r.plan.details.misfitsOfWord === null && r.plan.note === undefined, `the plan: no list, no count, no note; got ${show(r.plan.details)}`);
-});
+const nodeEntry = (d, header) => d.concepts.find((x) => x.tapestryKey === header || x.concept === header);
+const ROUTES = [
+  ['WI1', 'seeded', async () => F.seededState(), 'lifecycle seed-firmware on an empty graph'],
+  ['WI2', 'today', async () => { const st = copy(await F.todayState()); addSeedList(st, firmwareListOf(st)); return st; }, 'the old install, its allowed list of 2 set aside'],
+  ['WI3', 'seeded-over-today', () => F.seededOverTodayState(), 'lifecycle seed-firmware over the old install, the old install\'s list set aside'],
+];
 
-for (const [id, name, stateOf, what] of [
-  ['WI2', 'today', async () => { const st = copy(await F.todayState()); addSeedList(st, firmwareListOf(st)); return st; }, 'the old install'],
-  ['WI3', 'seeded-over-today', () => F.seededOverTodayState(), 'lifecycle seed-firmware over the old install'],
-]) {
-  test(`${id} [AC17, AC23; question 1]: ${what}: Anglepoise created and a misfit of word at word.wordTypes.0 and .1; describe-node says so; list-misfits by word and over the whole graph name it, by lamp doesn't; the plan counts a list of 2 and 1 misfit`, async () => {
+for (const [id, name, stateOf, what] of ROUTES) {
+  test(`${id} [AC17, AC23; Decision 20]: ${what}: Anglepoise created; word waiting in create-element's concepts and fitting in describe-node; list-misfits names it nowhere; the plan reads no allowed list`, async () => {
     const r = await row(name, stateOf);
     const w = wordEntry(r);
-    assert(r.made.outcome === 'created' && w && w.fits === false, `created; word fits false; got ${show(r.made.concepts)}`);
-    assert(show(w.problems.map((p) => p.path)) === show(['word.wordTypes.0', 'word.wordTypes.1']), `the problems are at word.wordTypes.0 and .1; got ${show(w.problems)}`);
+    assert(r.made.outcome === 'created' && w && w.fits === null && w.waiting === true && w.problems.length === 0, `created; word fits null, waiting, with no problem, as on a fresh install; got ${show(r.made.concepts)}`);
     assert(r.made.concepts.find((x) => x.concept === r.lamp.conceptHeader).fits === true, 'lamp fits');
-    const nw = r.node.concepts.find((x) => x.tapestryKey === r.word.header || x.concept === r.word.header);
-    assert(nw && nw.fits === false, `describe-node: word doesn't fit; got ${show(nw)}`);
-    assert(names(r.all).includes(r.anglepoise) && names(r.byWord).includes(r.anglepoise) && !names(r.byLamp).includes(r.anglepoise), `named over the whole graph and by word, not by lamp; got ${show({ all: names(r.all).includes(r.anglepoise), word: names(r.byWord).includes(r.anglepoise), lamp: names(r.byLamp).includes(r.anglepoise) })}`);
-    assert(r.plan.details.allowedWordTypes === 2 && r.plan.details.misfitsOfWord === 1 && /1 element/.test(String(r.plan.note)), `the plan: a list of 2, 1 misfit, and a note; got ${show({ details: r.plan.details, note: r.plan.note })}`);
+    const nw = nodeEntry(r.node, r.word.header);
+    assert(nw && nw.fits === true && nw.problems.length === 0, `describe-node: word fits; got ${show(nw)}`);
+    assert(!names(r.all).includes(r.anglepoise) && !names(r.byWord).includes(r.anglepoise) && !names(r.byLamp).includes(r.anglepoise), `list-misfits names Anglepoise nowhere; got ${show({ all: names(r.all).includes(r.anglepoise), word: names(r.byWord).includes(r.anglepoise), lamp: names(r.byLamp).includes(r.anglepoise) })}`);
+    assert(!('allowedWordTypes' in r.plan.details) && !('misfitsOfWord' in r.plan.details) && r.plan.note === undefined, `the plan reads no allowed list and has no note; got ${show({ details: r.plan.details, note: r.plan.note })}`);
   });
 }
+
+test('WI4 [AC18; Decision 20]: on each route, rules check over Anglepoise finds nothing of element-fits-schema: no-scan in notRun, refused by name not-checkable, and no violation of Anglepoise', async () => {
+  for (const [, name, stateOf] of ROUTES) {
+    const r = await row(name, stateOf);
+    const d = data(r.checked, 'check');
+    const fits = d.notRun.find((x) => x.rule === 'element-fits-schema');
+    assert(fits && fits.why === 'no-scan', `${name}: element-fits-schema is in notRun, no-scan; got ${show(d.notRun)}`);
+    assert(!d.violations.some((v) => v.rule === 'element-fits-schema') && !d.violations.some((v) => v.node === r.anglepoise), `${name}: no violation of element-fits-schema, and none of Anglepoise; got ${show(d.violations).slice(0, 500)}`);
+    const by = r.checked.req('check-fits');
+    assert(by.status === 409 && by.body && by.body.code === 'not-checkable', `${name}: rules check refuses element-fits-schema by name, not-checkable; got ${by.status} ${show(by.body).slice(0, 300)}`);
+  }
+});
+
+test('WI5 [Decision 20]: on each route, word\'s schema with wordTypes at most one item and slug one of a list: Anglepoise is a misfit of word at word.slug and word.wordTypes and nowhere else, in describe-node and list-misfits by word', async () => {
+  for (const [, name, stateOf] of ROUTES) {
+    const r = await row(name, stateOf);
+    const nw = nodeEntry(r.narrow.node, r.word.header);
+    assert(nw && nw.fits === false, `${name}: describe-node: word doesn't fit; got ${show(nw)}`);
+    assert(show(nw.problems.map((p) => p.path).sort()) === show(['word.slug', 'word.wordTypes']), `${name}: the problems are at word.slug and word.wordTypes alone; got ${show(nw.problems)}`);
+    const e = (r.narrow.byWord.elements || []).find((x) => x.tapestryKey === r.anglepoise);
+    assert(e && e.outcome === 'misfit', `${name}: list-misfits by word names Anglepoise; got ${show(e)}`);
+    const paths = e.findings.flatMap((f) => f.problems.map((p) => p.path)).sort();
+    assert(show(paths) === show(['word.slug', 'word.wordTypes']), `${name}: list-misfits by word gives the same two problems; got ${show(e.findings)}`);
+  }
+});
+
+test('WI6 [Decision 20]: on each route, lamp\'s schema with an allowed list of wordTypes at word\'s own path: Anglepoise is a misfit of lamp at word.wordTypes.1, in describe-node and list-misfits by lamp', async () => {
+  for (const [, name, stateOf] of ROUTES) {
+    const r = await row(name, stateOf);
+    const nl = nodeEntry(r.narrow.node, r.lamp.conceptHeader);
+    assert(nl && nl.fits === false && show(nl.problems.map((p) => p.path)) === show(['word.wordTypes.1']), `${name}: describe-node: lamp doesn't fit, at word.wordTypes.1; got ${show(nl)}`);
+    const e = (r.narrow.byLamp.elements || []).find((x) => x.tapestryKey === r.anglepoise);
+    assert(e && e.outcome === 'misfit' && show(e.findings.flatMap((f) => f.problems.map((p) => p.path))) === show(['word.wordTypes.1']), `${name}: list-misfits by lamp names Anglepoise at word.wordTypes.1; got ${show(e)}`);
+  }
+});
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
 

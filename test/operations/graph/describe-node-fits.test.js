@@ -13,17 +13,19 @@
  *            name, from the owner's point of view.
  *   ENUM     test/helpers/enumerationGraph.js's linked seed, Grok One's mixed made a boolean with tolerate, as
  *            list-misfits' ENUM run makes it; then describe-node on bot's elements and list-misfits on their concepts.
- *   PET      the MISFITS graph, where pet is a concept made as create-concept makes one: create-concept makes pet dog,
- *            create-element makes Rex in it, link-set puts pet dog's superset under pet's; Rex described and both
- *            concepts listed; then add-to-concept gives Rex his pet section, and the reads again. A child process calls
- *            the declaration over that graph with judgePairs watched and MAX_CONCEPTS shrunk.
+ *   PET      the MISFITS graph, where pet is a concept made as create-concept makes one, and word has a JSON schema
+ *            whose allowed list of wordTypes holds none of Rex's, as the old install leaves word's schema (ADR
+ *            graph-operations-first-slice/0104 Decision 20): create-concept makes pet dog, create-element makes Rex in
+ *            it, link-set puts pet dog's superset under pet's; Rex described and the three concepts listed; then
+ *            add-to-concept gives Rex his pet section, and the reads again. A child process calls the declaration over
+ *            that graph with judgePairs watched and MAX_CONCEPTS shrunk.
  *
  *   DF1  every concept entry has exactly the six fields, each verdict with the fields it implies; every answer validates
  *   DF2  more than five problems: five listed, problemsMore the rest, the five being list-misfits' first five
- *   DF3  Rex: pet fits false, its pet section required, pet dog fits true, word fits null (no schema); after
- *        add-to-concept pet and pet dog fit (changes with the ruling on story #104's question 1)
- *   DF4  Rex: list-misfits names him on pet with the same problems, passes him over on pet dog, refuses word no-schema;
- *        after, names him on neither (changes with the ruling on story #104's question 1)
+ *   DF3  Rex: pet fits false, its pet section required, pet dog fits true, word fits true, its allowed list set aside;
+ *        after add-to-concept pet, pet dog and word fit
+ *   DF4  Rex: list-misfits names him on pet with the same problems, passes him over on pet dog and on word; after,
+ *        names him on none of the three
  *   DF5  MISFITS: every node and concept, describe-node's verdict is list-misfits' verdict, with the same problems
  *   DF6  ENUM: the same, with rule 10's misfits; Grok One's rule 7 problem before its rule 10 one
  *   DF7  JSON that isn't there or can't be read: fits null for every concept, in list-misfits' words
@@ -42,6 +44,8 @@ const { spawnSync } = require('child_process');
 const S = require('../../helpers/graphOpsSuite');
 const MG = require('../../helpers/misfitsGraph');
 const EG = require('../../helpers/enumerationGraph');
+
+const C = require('../../helpers/conceptGraph');
 
 const { ROOT, assert, show, tmp } = S;
 const { DUTCH } = MG;
@@ -148,12 +152,42 @@ function enumRun() {
 }
 
 // ── PET: pet dog under pet ──
+/** An allowed list of wordTypes that holds none of Rex's, as the old install's enumeration step leaves one. */
+const WORD_TYPES_LIST = Object.freeze(['concept-header-a', 'concept-header-b']);
+/**
+ * Word given a JSON schema node whose schema requires a word block with wordTypes, at least one, each on
+ * WORD_TYPES_LIST at word's own path (word.wordTypes.items.enum), so Rex fits word only with that list set aside.
+ */
+function withWordSchema(s, k) {
+  const h = s.nodes.find((n) => n.props.tapestryKey === k.word);
+  assert(h && h.props.uuid === `39998:${C.TA}:word`, `setup: the seed holds firmware's word at its address; got ${show(h && h.props)}`);
+  assert(!s.rels.some((r) => r.type === 'IS_THE_JSON_SCHEMA_FOR' && r.to === h.eid), 'setup: word has no JSON schema node in the seed');
+  const json = {
+    word: { slug: 'json-schema-for-the-concept-of-words', name: 'JSON schema for the concept of words', wordTypes: ['word', 'jsonSchema'] },
+    jsonSchema: {
+      type: 'object',
+      required: ['word'],
+      properties: { word: { type: 'object', required: ['wordTypes'], properties: { wordTypes: { type: 'array', minItems: 1, items: { type: 'string', enum: [...WORD_TYPES_LIST] } } } } },
+    },
+  };
+  const uuid = `39999:${C.TA}:json-schema-for-the-concept-of-words`;
+  const node = { eid: s.nextEid++, labels: ['NostrEvent', 'ListItem', 'JSONSchema', 'TapestryNode'], props: { uuid, kind: 39999, pubkey: C.TA, name: 'JSON schema for the concept of words', created_at: 1763000000, tapestryKey: '00000000-0000-4000-8000-00000000a104' } };
+  s.nodes.push(node);
+  [['d', 'json-schema-for-the-concept-of-words'], ['name', 'JSON schema for the concept of words'], ['json', JSON.stringify(json)]].forEach((t, i) => {
+    const tag = { eid: s.nextEid++, labels: ['NostrEventTag', 'TapestryNode'], props: { uuid: C.tagUuid(uuid, t, i), type: t[0], value: t[1], tapestryKey: `00000000-0000-4000-8000-00000000a1${10 + i}` } };
+    s.nodes.push(tag);
+    s.rels.push({ eid: s.nextEid++, type: 'HAS_TAG', from: node.eid, to: tag.eid, props: {} });
+  });
+  s.rels.push({ eid: s.nextEid++, type: 'IS_THE_JSON_SCHEMA_FOR', from: node.eid, to: h.eid, props: {} });
+}
+
 let PET_RUN = null;
 function petRun() {
   if (PET_RUN) return PET_RUN;
   PET_RUN = (async () => {
     const seed = await MG.seedMisfits();
     const k = seed.keys;
+    withWordSchema(seed.state, k);
     const file = seed.file(tmp('describe-node-fits-pet-'));
     const made = runOn(file, [post('mk-pet-dog', CREATE_CONCEPT, { name: 'pet dog' })]);
     const c = ok(made.req('mk-pet-dog'), 'mk-pet-dog').concept;
@@ -326,16 +360,15 @@ test('DF2 [AC1, Decision 2]: gizmo, with seven problems: five listed, problemsMo
 });
 
 // ── AC2 ──
-// DF3 and DF4 hold what the build answers today on this seed, which holds no word schema and so no allowed list for
-// word. They change with the owner's ruling on story graph-operations-first-slice #104's question 1, as WI1 to WI3 in
-// word-link-installs.test.js do: with word's allowed list, whether Rex reads as a misfit of word turns on that list.
-test('DF3 [AC2; question 1]: Rex, in pet dog, linked under pet with no pet section: pet fits false, its pet section required, pet dog fits true, word fits null; after add-to-concept pet and pet dog fit', async () => {
+// On this seed word's schema holds an allowed list of wordTypes, none of them Rex's, at word's own path: the fit readers
+// set it aside (ADR graph-operations-first-slice/0104 Decision 20), so Rex fits word as he would with no list.
+test('DF3 [AC2; ADR 0104 Decision 20]: Rex, in pet dog, linked under pet with no pet section: pet fits false, its pet section required, pet dog fits true, word fits true with its allowed list set aside; after add-to-concept pet, pet dog and word fit', async () => {
   const { before, after, k, petDog } = await petRun();
   const d = ok(before.req('rex'), 'rex');
   // Word is among Rex's concepts: create-concept put pet dog's superset under word's (story #104).
   assert(show(d.concepts.map((c) => c.tapestryKey).sort()) === show([k.pet, petDog, k.word].sort()), `Rex's concepts are pet, pet dog and word; got ${show(d.concepts)}`);
   const w = entryOf(d, k.word);
-  assert(w.fits === null && /has no JSON schema node/.test(w.problem), `word: fits null, as word has no JSON schema node on this seed; got ${show(w)}`);
+  assert(w.fits === true && w.problems.length === 0 && w.problem === null, `word: fits true, its allowed list of wordTypes set aside; got ${show(w)}`);
   const pet = entryOf(d, k.pet);
   const dog = entryOf(d, petDog);
   assert(pet.fits === false, `pet: fits false; got ${show(pet)}`);
@@ -343,22 +376,22 @@ test('DF3 [AC2; question 1]: Rex, in pet dog, linked under pet with no pet secti
   assert(pet.problems.some((p) => p.path === "the element's JSON" && /`pet` is required/.test(p.message)), `pet: a problem says its pet section is required; got ${show(pet.problems)}`);
   assert(dog.fits === true && dog.problems.length === 0, `pet dog: fits true; got ${show(dog)}`);
   const a = ok(after.req('rex-after'), 'rex-after');
-  assert(entryOf(a, k.pet).fits === true && entryOf(a, petDog).fits === true && entryOf(a, k.word).fits === null, `after add-to-concept gives the pet section, pet and pet dog fit, and word is still fits null; got ${show(a.concepts)}`);
+  assert(entryOf(a, k.pet).fits === true && entryOf(a, petDog).fits === true && entryOf(a, k.word).fits === true, `after add-to-concept gives the pet section, pet, pet dog and word fit; got ${show(a.concepts)}`);
 });
 
 // ── AC3 ──
-test('DF4 [AC3; question 1]: Rex: list-misfits names him on pet with the same problems, passes him over on pet dog and refuses word no-schema; after, names him on neither', async () => {
+test('DF4 [AC3; ADR 0104 Decision 20]: Rex: list-misfits names him on pet with the same problems, passes him over on pet dog and on word; after, names him on none of the three', async () => {
   const { before, after, rex, k, petDog } = await petRun();
   const d = ok(before.req('rex'), 'rex');
   const lists = { [k.pet]: before.req('lm-pet'), [petDog]: before.req('lm-pet-dog'), [k.word]: before.req('lm-word') };
-  // Word, which Rex's concepts now hold (story #104), has no JSON schema node on this seed: list-misfits refuses it.
-  assert(lists[k.word].status === 409 && lists[k.word].body.code === 'no-schema', `list-misfits on word is refused no-schema; got ${lists[k.word].status} ${show(lists[k.word].body).slice(0, 300)}`);
   const e = named(ok(lists[k.pet], 'lm-pet'), rex);
   assert(e && e.outcome === 'misfit' && e.findings.some((f) => f.rule === RULE7), `list-misfits on pet names Rex, by ${RULE7}; got ${show(e)}`);
   assert(!named(ok(lists[petDog], 'lm-pet-dog'), rex), 'list-misfits on pet dog passes Rex over');
+  // Word, which Rex's concepts now hold (story #104), has a schema here, and its allowed list is set aside.
+  assert(!named(ok(lists[k.word], 'lm-word'), rex), 'list-misfits on word passes Rex over');
   agree({ rex: d }, lists, { rex });
   const a = ok(after.req('rex-after'), 'rex-after');
-  assert(!named(ok(after.req('lm-pet-after'), 'lm-pet-after'), rex) && !named(ok(after.req('lm-pet-dog-after'), 'lm-pet-dog-after'), rex), 'after, list-misfits names Rex on neither');
+  assert(!named(ok(after.req('lm-pet-after'), 'lm-pet-after'), rex) && !named(ok(after.req('lm-pet-dog-after'), 'lm-pet-dog-after'), rex) && !named(ok(after.req('lm-word-after'), 'lm-word-after'), rex), 'after, list-misfits names Rex on none of the three');
   agree({ rex: a }, { [k.pet]: after.req('lm-pet-after'), [petDog]: after.req('lm-pet-dog-after'), [k.word]: after.req('lm-word-after') }, { rex });
 });
 
