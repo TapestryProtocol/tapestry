@@ -5,7 +5,8 @@
 to ADR 0007 and ADR 0008
 **Book:** none yet
 **Date:** 2026-12-11
-**State:** written. `test/cypher-shell-helper-retired.test.js`, registered after story 27's suite.
+**State:** done. `test/cypher-shell-helper-retired.test.js`, registered after story 27's suite; 13 tests after the
+review's fixes.
 
 ## Coverage map
 
@@ -28,26 +29,28 @@ no script.
 | AC-5 | `AC-5 the suites of stories 25 and 26 have no record-before mode and no run of the old code` | scan |
 | AC-5 | the suites of stories 13 and 22 to 27 and `answer-failure`, each run alone | suite runs, evidence in the review |
 | AC-6 | `AC-6 ADR 0007 and ADR 0008 each have an amendment for this story` | scan |
-| AC-6 | `AC-6 no living doc names the helper's file or exports` | scan |
+| AC-6 | `AC-6 no living doc or source names the helper's file or exports as present` | scan |
+| AC-6 | `AC-6 each path left out of the search is there, the list is the pinned one, and test/ and src/ are searched` | scan |
 | AC-7 | the registry, read with `npm run gate:status` | gate, evidence in the review |
 | AC-8 | `git diff --name-only` against the base names nothing under the protected paths | manual, evidence in the review |
 
 ## The requires
 
-A require of the helper is `require(…)` of a string ending in `lib/cypher-shell` or `lib/cypher-shell.js`, with any
-quote, and `require.resolve(…)` of one, and a `path.join(…, 'src/lib/cypher-shell.js')` passed to either. The
-stand-in's is the same for `helpers/cypherShellStandIn`. A require written as a variable (`require(HELPER)`) is found by
-the variable's string: the test reads each file for the two paths as string literals, and a file that holds either path
-in code (not a comment) and requires anything fails. The one test file allowed to hold the helper's path is the new
-suite, which names it to check it is gone, and story 13's suite, whose scan names the old path in a control.
+A require of the helper is `require(…)` or `require.resolve(…)` whose argument holds a path ending in
+`lib/cypher-shell` or `lib/cypher-shell.js`, given directly, through `path.join`, or through a constant that holds it;
+the stand-in's is the same for `helpers/cypherShellStandIn`. The calls and constants are found in the source with its
+comments and literal text blanked (`codeOnly` from `test/helpers/failureAnswersScan.js`, which keeps every offset), so a
+require written inside a string, as a control in story 13's and story 27's suites, is not one. Each argument is then
+read from the source at the same offsets.
 
 ## The living docs
 
 The search for AC-6 reads every git-tracked text file for `lib/cypher-shell`, `runCypherShell`, `CypherShellError` and
 `cypherShellStandIn`, leaving out the history records the story lists (`engineering-team/stories/`, `reviews/`,
-`decisions/` apart from the amendment text, `audits/`, `ledger/`, `docs/loom/`), `node_modules`, and the test files
-that name them to check they are gone. A line that says the helper is gone (it holds `gone`, `deleted`, `retired` or
-`removed`) passes.
+`decisions/`, `audits/`, `ledger/`, `docs/loom/`), `node_modules`, this suite, and eight test files by name: the ones
+that name a retired term to check it is gone or to recall how a fixture was recorded. The list is pinned, each entry
+must exist, and the rest of `test/` is searched. A line that says the helper is gone (it holds `gone`, `deleted`,
+`retired` or `removed`) passes.
 
 ## Controls
 

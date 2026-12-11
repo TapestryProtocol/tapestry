@@ -1,6 +1,6 @@
 # Story 28: Retire the cypher-shell helper
 
-**Status:** In design
+**Status:** Done
 **Created:** 2026-12-11
 **Type:** Refactor
 **Epic:** `security-auth-exposure`
@@ -77,25 +77,60 @@ Tapestry's server and scripts reach Neo4j only through the driver, and a new sta
 
 ## Acceptance criteria
 
-- [ ] **AC-1 The helper is gone.** Neither `src/lib/cypher-shell.js` nor `test/helpers/cypherShellStandIn.js` is in the
+- [x] **AC-1 The helper is gone.** Neither `src/lib/cypher-shell.js` nor `test/helpers/cypherShellStandIn.js` is in the
       tree or in `git ls-files`, and no JavaScript under `src/`, `lib/`, `bin/` or `test/` requires either.
-- [ ] **AC-2 The scan stays, with no exception.** Story 13's scan allows no file to start `cypher-shell`, reads more
+- [x] **AC-2 The scan stays, with no exception.** Story 13's scan allows no file to start `cypher-shell`, reads more
       than 100 files under `src/`, `lib/` and `bin/`, and flags a start planted at the helper's old path and in
       `process-label.js`. No JavaScript under `src/`, `lib/` or `bin/` starts `cypher-shell`.
-- [ ] **AC-3 A failure's reason comes from the error's kind.** `answer-failure.js` does not name `CypherShellError`. An
+- [x] **AC-3 A failure's reason comes from the error's kind.** `answer-failure.js` does not name `CypherShellError`. An
       error named `CypherShellError` whose reason is on the closed list gets `unexpected`; a `FixedFailure` keeps its
       reason; the failure-answers suites pass.
-- [ ] **AC-4 The label stays while a script runs the program.** `processLabel(['cypher-shell', …])` is still
+- [x] **AC-4 The label stays while a script runs the program.** `processLabel(['cypher-shell', …])` is still
       `cypher-shell`, and at least one task in the registry runs a shell script that starts `cypher-shell`.
-- [ ] **AC-5 The later suites stand without the helper.** `test/helpers/childProcessStandIn.js` names no `cypher-shell`
+- [x] **AC-5 The later suites stand without the helper.** `test/helpers/childProcessStandIn.js` names no `cypher-shell`
       behaviour (no `cypher` flag, no default `count` answer, no address refusal), and the suites of stories 13 and 22
       to 27 and `answer-failure` pass, with no `--record-before` mode left in those of stories 25 and 26.
-- [ ] **AC-6 The records say so.** ADR 0007 and ADR 0008 each have an amendment dated 2026-12-11 that names this story,
+- [x] **AC-6 The records say so.** ADR 0007 and ADR 0008 each have an amendment dated 2026-12-11 that names this story,
       and no living doc names the helper's file or exports as present.
-- [ ] **AC-7 The test gate is as it was.** Every suite that passed on the base passes after the change.
-- [ ] **AC-8 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
+- [x] **AC-7 The test gate is as it was.** Every suite that passed on the base passes after the change. Gate run
+      `20261211T214331Z-57592-8790` on 1f4b09070: 11869 passed, 3 failed, 670 skipped, 625 of 625 suites. The three
+      failures are `router-stream-limit-on-connect`, which fails the same way on unchanged staging on macOS (BSD `sed`).
+      The commits after it change tests and docs only.
+- [x] **AC-8 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
       `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Test evidence
 
-To be filled in.
+- `node test/cypher-shell-helper-retired.test.js`, like each suite below run alone on 2026-12-11: 1 passed, 11 failed
+  on the tests commit (AC-4 held already, since the label stays); 12 passed after the change, 13 after the review's
+  fixes.
+- Between the tests commit and the change, the new suite's require search was rewritten. It first read requires in
+  story 13's code lines, which keep string literals, so the controls in story 13's and story 27's suites that hold a
+  require as text were taken for requires. It now finds calls in the source with literal text blanked
+  (`codeOnly` from `test/helpers/failureAnswersScan.js`) and reads each argument from the source at the same offsets.
+  AC-6 also dropped its check of the epic's story list, which stops at story 18 with none of 19 to 27; story 13's
+  entry there says the helper is retired instead.
+- `test/one-helper-runs-cypher-shell.test.js`: 9 passed, 0 failed (28 before). It lost the helper's 19 tests and kept
+  the no-site check and the scan.
+- The `*-on-the-driver` suites: event sync 31, count routes 28, instance status reads 26, customer GrapeRank 36, delete
+  all relationships 29 passed, none failed. `answer-failure` 55 passed.
+- Others that read the tree: `scripts-nothing-runs-are-gone` 8, `legacy-update-path-retired` 10,
+  `failure-answers-scan` 31, `failure-answers-handlers` 35, `failure-answers-walk` 21,
+  `no-password-on-a-shell-command-line` 88, `config-parse-leak` 11, `unused-script-copies-deleted` 7 passed, none
+  failed.
+- `bash scripts/harness-lint.sh`: clean, 0 violations.
+- AC-8: `git diff --name-only` against the base names nothing under the protected paths.
+- The review (`engineering-team/reviews/security-auth-exposure/28-retire-the-cypher-shell-helper.md`): PASS WITH
+  FIXES. 63 mutations: 49 killed, 8 equivalent or a named limit, 6 findings. Each fix below fails with its mutation
+  applied and passes on the tree:
+  - Should-fix 1 (R7, N1, N2): AC-6 searched none of `test/`. It now leaves out eight test files by name, the ones that
+    name a retired term to check it is gone or to recall how a fixture was recorded, and a new test pins the list,
+    checks each entry exists, and checks that `test/registry.js`, the stand-in, `src/lib/answer-failure.js` and
+    `docs/DEVELOPMENT.md` are searched. A retired name added to `test/registry.js` (R7) and `docs/` added to the list
+    (N1) each fail it.
+  - Nit 1 (T3): the old-mode pattern finds `old = false` anywhere in the destructuring. `old = false` put back after
+    `extraRules` fails it.
+  - Nit 2 (C6, C11): AC-5 checks that a program missing through a shell is named by the command's own first word, so
+    the story's edit to that text is tested. The other unused failure kinds stay, since the stand-in is general.
+  - Nit 3: this evidence records the rewrite above; ADR 0008's amendment says ADR 0010 Decision 7's rows are
+    unchanged; story 13's entry in the epic is in the past tense.
