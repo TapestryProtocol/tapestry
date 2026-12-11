@@ -21,6 +21,21 @@
  *   DR8  the rule itself, over text the case builds: an old claim put back, a listed file left out and a sixth path
  *        each fail, naming the phrase or the path
  *   DR9  KERNEL is where the docs say: src/lib/installedFirmware.js exports it, with headerKind 39998 and a slugs list
+ *
+ * Review round 1 (engineering-team/reviews/graph-operations-first-slice/120-list-end-state-and-docs.md, findings 1, 3,
+ * 6 and 7; ADR 0120 Amendment 1): KERNEL is where the reader holds the slug-and-address assumption, not the one place,
+ * since other files still build a firmware address; the docs point to their list, and six sentences that could be
+ * turned around are pinned:
+ *   OLD  gains "the one place", "No other code builds a firmware address", "Code does not:" and "reads the firmware
+ *        files"
+ *   DR3  the open question's row also points to the builders' list
+ *   DR4  AGENTS.md §2's card on its own names the reader, firmware/*.json and "from the graph"
+ *   DR6  the bullet that names tools/firmware-on-boot.sh says it "runs today's signing install"
+ *   DR7  STACK's bullet keeps "except `carried.js`, which reads the folder itself"; BIBLE's paragraph names
+ *        src/firmware/target.js, which reads seed-firmware's folder
+ *   DR10 each doc names test/operations/firmware-address-builders.test.js, the list of files that build a firmware
+ *        address themselves; BIBLE §7 says the reader answers "from `KERNEL` otherwise"
+ *   DR11 BIBLE's "Last updated" line names ADR graph-operations-first-slice/0120 and §7
  */
 
 const fs = require('fs');
@@ -28,6 +43,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const S = require('../helpers/graphOpsSuite');
 const { LISTED } = require('./firmware-files-readers.test');
+const BUILDERS_SUITE = 'test/operations/firmware-address-builders.test.js';
 
 const { ROOT, assert, show, tmp } = S;
 const { test, run } = S.makeSuite('operations: the docs say how code reads firmware');
@@ -59,6 +75,12 @@ const OLD = Object.freeze([
   '`firmware.conceptUuid(slug)` computes',
   'Nothing calls it on its own yet',
   'construct handles deterministically',
+  // Review round 1, findings 1 and 3: KERNEL isn't the one place, other code does build firmware addresses, and only
+  // the five files read the firmware files.
+  'the one place',
+  'No other code builds a firmware address',
+  'Code does not:',
+  'reads the firmware files',
 ]);
 /** Each old claim a text holds → problems, each naming the phrase. */
 function oldClaims(text, where) {
@@ -69,9 +91,9 @@ function missingNames(text, names, where) {
   return names.filter((n) => !text.includes(n)).map((n) => `${where} doesn't name ${show(n)}`);
 }
 
-/** The bullet of STACK's Firmware section that begins "Five files still read", or ''. */
+/** The bullet of STACK's Firmware section that begins "Five files", or ''. */
 function fiveFilesBullet(sectionText) {
-  return sectionText.split('\n').find((l) => /^\s*-\s+Five files still read/.test(l)) || '';
+  return sectionText.split('\n').find((l) => /^\s*-\s+Five files\b/.test(l)) || '';
 }
 /** Every path under src/ ending .js that a text names, as a sorted set. */
 function srcPaths(text) {
@@ -80,7 +102,7 @@ function srcPaths(text) {
 /** STACK's five-files bullet against the list: → problems, each naming a path. */
 function listProblems(sectionText, listed = LISTED) {
   const bullet = fiveFilesBullet(sectionText);
-  if (!bullet) return ['docs/STACK.md\'s Firmware section has no bullet that begins "Five files still read"'];
+  if (!bullet) return ['docs/STACK.md\'s Firmware section has no bullet that begins "Five files"'];
   const named = srcPaths(bullet);
   const want = [...listed, FILES_MODULE].sort();
   const problems = [];
@@ -106,7 +128,7 @@ test('DR2 [AC7; Decision 5]: the same section holds neither old claim, and names
 test('DR3 [AC7; Decision 5]: docs/STACK.md\'s open question on slugs and addresses names KERNEL and the reader', () => {
   const row = read('docs/STACK.md').split('\n').find((l) => l.startsWith('| Whether the firmware keeps today\'s slugs and addresses'));
   assert(row, 'docs/STACK.md has the open question on slugs and addresses');
-  expectNone(missingNames(row, ['`KERNEL`', READER], 'the row'), 'the row names each');
+  expectNone(missingNames(row, ['`KERNEL`', READER, BUILDERS_SUITE], 'the row'), 'the row names each');
   assert(!row.includes('changing them means changing the operations'), `the row no longer holds the old cell; got ${show(row)}`);
 });
 
@@ -114,6 +136,10 @@ test('DR4 [AC8; Decision 6]: AGENTS.md names the reader and KERNEL, keeps firmwa
   const a = read('AGENTS.md');
   expectNone(missingNames(a, [READER, '`KERNEL`', '`firmware/*.json`'], 'AGENTS.md'), 'AGENTS.md names each');
   expectNone(oldClaims(a, 'AGENTS.md'), 'no old claim');
+  // Review round 1, finding 3 (A2, A5) and finding 6 (A4): §2's card, on its own.
+  const card = a.split('\n').find((l) => l.startsWith('**The card'));
+  assert(card, 'AGENTS.md §2 has the card');
+  expectNone(missingNames(card, [READER, 'from the graph', '`firmware/*.json`'], 'AGENTS.md\'s card'), 'the card names each');
 });
 
 test('DR5 [AC9; Decision 7]: BIBLE §7 names the reader, KERNEL and conceptAddress(slug), and holds neither old sentence', () => {
@@ -128,12 +154,18 @@ test('DR6 [AC9; Decision 7]: BIBLE §7\'s bullet on GET /api/firmware/install-st
   assert(!b.replace(/\*\*/g, '').includes('reads as not installed to `GET /api/firmware/install-status`'), 'BIBLE §7 no longer says an instance seed-firmware installed reads as not installed');
   const bullet = b.split('\n').filter((l) => l.includes('`GET /api/firmware/install-status`'));
   assert(bullet.length > 0 && bullet.every((l) => l.includes('`TapestryNode`')), `the text that names GET /api/firmware/install-status holds TapestryNode; got ${show(bullet)}`);
+  // Review round 1, finding 3 (B10): the boot install still runs today's install over seed-firmware's.
+  const boot = b.split('\n').filter((l) => l.includes('`tools/firmware-on-boot.sh`'));
+  assert(boot.length > 0 && boot.every((l) => l.includes('runs today\'s signing install')), `the text that names tools/firmware-on-boot.sh says it runs today's signing install; got ${show(boot)}`);
 });
 
 test('DR7 [AC7, AC9; Decisions 5 and 7]: docs/STACK.md\'s five-files bullet names the five of LISTED and the files module; BIBLE §7 names the five in one paragraph that says "Five files"', () => {
   expectNone(listProblems(stackFirmware()), 'the bullet matches the list');
+  // Review round 1, finding 3 (S11): carried.js reads the folder itself, not through the files module.
+  assert(fiveFilesBullet(stackFirmware()).includes('except `carried.js`, which reads the folder itself'), 'STACK\'s bullet says carried.js reads the folder itself');
   const paras = bible7().split(/\n\s*\n/);
-  const five = ['src/firmware/install.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/api/firmware/carried.js', 'lifecycle seed-firmware'];
+  // Review round 1, finding 7: seed-firmware's source is read through the install target.
+  const five = ['src/firmware/install.js', 'src/firmware/element-sync.js', 'src/firmware/graph-rules.js', 'src/api/firmware/carried.js', 'lifecycle seed-firmware', 'src/firmware/target.js'];
   const para = paras.find((p) => p.includes('Five files'));
   assert(para, 'a paragraph of BIBLE §7 says "Five files"');
   expectNone(missingNames(para, five, 'that paragraph'), 'the paragraph names the five');
@@ -146,6 +178,7 @@ test('DR8 [AC10; Decision 8]: an old claim put back, a listed file left out and 
   const p1 = oldClaims(back, 'the copy');
   assert(p1.length === 1 && p1[0].includes('read firmware from the files'), `the old claim fails, naming the phrase; got ${show(p1)}`);
   const bullet = fiveFilesBullet(s);
+  assert(bullet, 'the case finds the five-files bullet');
   const without = s.replace(bullet, bullet.replace(/,? and `src\/api\/firmware\/carried\.js`/, '').replace(/`src\/api\/firmware\/carried\.js`/g, ''));
   const p2 = listProblems(without);
   assert(p2.length === 1 && p2[0].startsWith('src/api/firmware/carried.js '), `a listed file left out fails, naming it; got ${show(p2)}`);
@@ -162,6 +195,21 @@ test('DR9 [AC7 to AC9; Decision 8]: KERNEL is where the docs say: src/lib/instal
   assert(r.status === 0, `requiring the reader throws nothing; got ${r.status}: ${r.stderr}`);
   const x = JSON.parse(r.stdout);
   assert(x.kind === 39998 && x.slugs > 0, `KERNEL has headerKind 39998 and a slugs list; got ${show(x)}`);
+});
+
+test('DR10 [AC7 to AC10; ADR 0120 Amendment 1; review round 1, finding 1]: each doc points to the list of files that build a firmware address themselves; BIBLE §7 says the reader answers from KERNEL otherwise', () => {
+  assert(fs.existsSync(path.join(ROOT, BUILDERS_SUITE)), `${BUILDERS_SUITE} exists`);
+  expectNone([
+    ...missingNames(stackFirmware(), [BUILDERS_SUITE], 'docs/STACK.md\'s Firmware section'),
+    ...missingNames(read('AGENTS.md'), [BUILDERS_SUITE], 'AGENTS.md'),
+    ...missingNames(bible7(), [BUILDERS_SUITE, 'and from `KERNEL` otherwise'], 'BIBLE §7'),
+  ], 'each doc names it');
+});
+
+test('DR11 [AC9; review round 1, finding 6]: BIBLE\'s "Last updated" line names ADR graph-operations-first-slice/0120 and §7', () => {
+  const line = read('BIBLE.md').split('\n').find((l) => l.startsWith('**Last updated:**'));
+  assert(line && line.includes('graph-operations-first-slice/0120') && line.includes('§7'), `the line names the ADR and §7; got ${show((line || '').slice(0, 200))}`);
+  expectNone(oldClaims(line.split('; prior:')[0], 'BIBLE\'s newest "Last updated" entry'), 'no old claim in the newest entry');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

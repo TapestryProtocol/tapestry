@@ -69,6 +69,15 @@
  *   FL10 each of the six is named by a listed file that requires the module; a seventh export, or one whose last caller
  *        goes, fails, naming it
  * The suite exports LISTED, which test/operations/firmware-reading-docs.test.js holds docs/STACK.md's list to.
+ *
+ * Review round 1 of story 120 (engineering-team/reviews/graph-operations-first-slice/120-list-end-state-and-docs.md,
+ * finding 2) widens the two patterns: a require of the files module is found with the .js suffix and in the
+ * path.join(..., 'normalize', 'firmware') form, and a read of the folder in the path.join(..., 'firmware', 'active')
+ * form too. A path the code computes in any other way, such as a name built from parts, is not found: the patterns
+ * read text, and the suite names that limit here rather than load every file under src/.
+ *   FL2  also fails a new file that requires the module with the .js suffix, or through path.join
+ *   FL3  also fails a new file that reads the folder through path.join
+ *   FL8  src/lib/jsonSchemaWordTypes.js no longer says the files module exports its array (finding 4)
  */
 
 const fs = require('fs');
@@ -105,15 +114,16 @@ function jsUnder(root, dir) {
 function requirers(root) {
   return jsUnder(root, 'src').filter((rel) => {
     const text = fs.readFileSync(path.join(root, rel), 'utf8');
-    if (/normalize\/firmware['"]/.test(text)) return true;
-    return rel.startsWith('src/api/normalize/') && /require\(['"]\.\/firmware['"]\)/.test(text);
+    if (/normalize\/firmware(?:\.js)?['"]/.test(text)) return true;
+    if (/['"]normalize['"]\s*,\s*['"]firmware(?:\.js)?['"]/.test(text)) return true;
+    return rel.startsWith('src/api/normalize/') && /require\(\s*['"]\.\/firmware(?:\.js)?['"]\s*\)/.test(text);
   });
 }
 
 const FILES_MODULE = 'src/api/normalize/firmware.js';
 /** The files under <root>/src that read the firmware's folder themselves. */
 function folderReaders(root) {
-  return jsUnder(root, 'src').filter((rel) => /TAPESTRY_FIRMWARE_DIR|\.\.\/firmware\/(active|versions)\b/.test(fs.readFileSync(path.join(root, rel), 'utf8')));
+  return jsUnder(root, 'src').filter((rel) => /TAPESTRY_FIRMWARE_DIR|\.\.\/firmware\/(active|versions)\b|['"]firmware['"]\s*,\s*['"](?:active|versions)['"]/.test(fs.readFileSync(path.join(root, rel), 'utf8')));
 }
 /** Each folder reader that is neither the files module nor on the list: → problems, each naming a file. */
 function compareFolderReaders(root, listed = LISTED) {
@@ -161,8 +171,14 @@ test('FL2 [AC7; Decision 10]: the rule names a listed file that stopped requirin
   copyFile(stray, "'use strict';\nconst firmware = require('../../../api/normalize/firmware');\nmodule.exports = { firmware };\n");
   const local = 'src/api/normalize/another.js';
   copyFile(local, "'use strict';\nconst firmware = require('./firmware');\nmodule.exports = { firmware };\n");
+  // Review round 1, finding 2 (L7, L8): the .js suffix, and the path.join form.
+  const suffixed = 'src/lib/zz-ext.js';
+  copyFile(suffixed, "'use strict';\nmodule.exports = require('../api/normalize/firmware.js');\n");
+  const joined = 'src/lib/zz-joined.js';
+  copyFile(joined, "'use strict';\nconst path = require('path');\nmodule.exports = require(path.join(__dirname, '..', 'api', 'normalize', 'firmware'));\n");
   const p2 = compare(root);
-  assert(p2.length === 2 && p2.some((p) => p.startsWith(stray)) && p2.some((p) => p.startsWith(local)), `a new requirer fails, naming it; got ${show(p2)}`);
+  const named = [stray, local, suffixed, joined];
+  assert(p2.length === 4 && named.every((f) => p2.some((p) => p.startsWith(f))), `a new requirer fails, naming it, however the require is spelled; got ${show(p2)}`);
 });
 
 test('FL3 [AC7; Decision 10; review round 1, finding 14]: a file that reads the firmware\'s folder itself is the files module or on the list', () => {
@@ -173,8 +189,11 @@ test('FL3 [AC7; Decision 10; review round 1, finding 14]: a file that reads the 
   const write = (rel, text) => { const to = path.join(root, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); };
   write('src/operations/catalog/graph/reads-the-folder.js', "'use strict';\nmodule.exports = () => process.env.TAPESTRY_FIRMWARE_DIR;\n");
   write('src/operations/catalog/graph/reads-active.js', "'use strict';\nmodule.exports = require('path').resolve(__dirname, '../../../../firmware/active');\n");
+  // Review round 1, finding 2 (L9): the path.join form.
+  write('src/lib/reads-joined.js', "'use strict';\nconst path = require('path');\nmodule.exports = path.join(__dirname, '..', '..', 'firmware', 'active', 'manifest.json');\n");
   const p = compareFolderReaders(root);
-  assert(p.length === 2 && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-the-folder.js')) && p.some((x) => x.startsWith('src/operations/catalog/graph/reads-active.js')), `a new reader of the folder fails, naming it; got ${show(p)}`);
+  const named = ['src/operations/catalog/graph/reads-the-folder.js', 'src/operations/catalog/graph/reads-active.js', 'src/lib/reads-joined.js'];
+  assert(p.length === 3 && named.every((f) => p.some((x) => x.startsWith(f))), `a new reader of the folder fails, naming it; got ${show(p)}`);
 });
 
 test('FL4 [story 120 AC2; ADR 0120 Decision 9]: no file under src/operations/catalog/graph/ requires the files module or reads the firmware\'s folder', () => {
@@ -223,6 +242,9 @@ test('FL8 [story 112 AC9, AC11; ADR 0112 Decisions 11 and 13; story 120 AC2, AC3
   assert(wrong.length === 0, `none requires the files module, reads the folder or is listed; these do: ${show(wrong)}`);
   const text = fs.readFileSync(path.join(ROOT, FILES_MODULE), 'utf8');
   assert(!/jsonSchemaWordTypes/.test(text), `${FILES_MODULE} doesn't require or name src/lib/jsonSchemaWordTypes.js (ADR 0120 Decision 3)`);
+  // Review round 1, finding 4: the list's own file no longer says the files module exports it.
+  const own = fs.readFileSync(path.join(ROOT, 'src/lib/jsonSchemaWordTypes.js'), 'utf8');
+  assert(!/normalize\/firmware/.test(own), 'src/lib/jsonSchemaWordTypes.js no longer names the files module');
 });
 
 // ── the files module's exports (story graph-operations-first-slice #120, ADR graph-operations-first-slice/0120
