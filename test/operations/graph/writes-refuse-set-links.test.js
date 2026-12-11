@@ -245,7 +245,8 @@ const listRel = (from, type, to) => ({ nodeFrom: { slug: from }, relationshipTyp
 
 /**
  * K.firmwareSetLinkOf(address) for each of `cases` ({ id: address }), in a child whose reader has loaded `s` (unless
- * `load` is false) → { has, got: { id: { value, sync } } }, sync false when it answered a promise.
+ * `load` is false) → { has, got: { id: { value, sync } }, answering }, sync false when it answered a promise, and
+ * answering the addresses the list names for which it answers (review 119 round 2, finding 4).
  */
 function helperChild(s, cases, { fa, load = true, noAssistant = false, label = 'wr-helper-' } = {}) {
   const dir = tmp(label);
@@ -256,8 +257,10 @@ function helperChild(s, cases, { fa, load = true, noAssistant = false, label = '
       const fake = require(${JSON.stringify(path.join(ROOT, 'test/helpers/graphFake.js'))}).fakeGraph(${JSON.stringify(file)});
       if (${JSON.stringify(load)}) await require(${JSON.stringify(path.join(ROOT, 'src/lib/installedFirmware.js'))}).ensure((c, p) => fake.read(c, p));
       const K = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_concepts.js'))});
-      const out = { has: typeof K.firmwareSetLinkOf, got: {} };
+      const out = { has: typeof K.firmwareSetLinkOf, got: {}, answering: null };
       if (out.has === 'function') {
+        const R = require(${JSON.stringify(path.join(ROOT, 'src/lib/installedFirmware.js'))});
+        out.answering = [...R.installed().nodes].filter((a) => K.firmwareSetLinkOf(a) !== null).sort();
         for (const [id, address] of Object.entries(${JSON.stringify(cases)})) {
           let value;
           try { value = K.firmwareSetLinkOf(address); } catch (e) { value = 'threw: ' + e.message; }
@@ -267,9 +270,9 @@ function helperChild(s, cases, { fa, load = true, noAssistant = false, label = '
       }
       process.stdout.write('RESULT:' + JSON.stringify(out));
     })().catch((e) => { process.stdout.write('RESULT:' + JSON.stringify({ error: String(e && e.stack || e) })); });
-  `], { cwd: ROOT, encoding: 'utf8', env: F.envFor(dir, { firmwareDir: fa, noAssistant }), maxBuffer: 64 * 1024 * 1024 });
+  `], { cwd: ROOT, encoding: 'utf8', env: F.envFor(dir, { firmwareDir: fa, noAssistant }), maxBuffer: 64 * 1024 * 1024, timeout: 60000 });
   const line = (child.stdout || '').split('RESULT:')[1];
-  assert(line, `the helper's child answered nothing: ${(child.stderr || '').slice(-600)}`);
+  assert(line, `the helper's child answered nothing${child.error ? ` (${child.error.code}: a loop in the list never ends?)` : ''}: ${(child.stderr || '').slice(-600)}`);
   const out = JSON.parse(line);
   assert(!out.error, `the helper's child failed: ${out.error}`);
   return out;
@@ -384,9 +387,12 @@ test('WR6 [AC7; Decision 1]: K.firmwareSetLinkOf(address) answers the list\'s ad
   for (const id of ['element', 'header', 'superset', 'list', 'none', 'notText', ...Object.keys(keys)]) {
     assert(out.got[id].value === null, `${id}: null; got ${show(out.got[id])}`);
   }
+  const want = links.map((n) => n.props.uuid).sort();
+  assert(show(out.answering) === show(want), `of every node the list names, it answers for the 22 set-link nodes alone (review 119 round 2, finding 4); got ${out.answering && out.answering.length}: ${show(out.answering).slice(0, 400)}`);
 
   // The list alone decides: a set below relationship's superset holding the firmware element makes it one; a link the
-  // list names into a node it doesn't name doesn't; the HAS_ELEMENT taken out of the list unmakes the first link.
+  // list names into a node it doesn't name doesn't; the HAS_ELEMENT taken out of the list unmakes the first link; two
+  // sets the list puts each below the other end in null, not a climb that never ends (review 119 round 2, finding 2).
   const set = `39999:${TA}:the-set-of-relationship-types-for-class-threads`;
   const ghost = `39999:${TA}:not-listed`;
   const edited = withList(s, (j) => {
@@ -398,6 +404,18 @@ test('WR6 [AC7; Decision 1]: K.firmwareSetLinkOf(address) answers the list\'s ad
   assert(e.got.element.value === list, `the firmware element, held by a set the list puts below relationship's superset: the list; got ${show(e.got.element)}`);
   assert(e.got.ghost.value === null, `a node the list doesn't name, though it names a HAS_ELEMENT into it: null; got ${show(e.got.ghost)}`);
   assert(e.got.link0.value === null && e.got.link1.value === list, `link0, its HAS_ELEMENT gone from the list: null; link1 still the list; got ${show(e.got)}`);
+
+  const [loopA, loopB] = [`39999:${TA}:the-set-of-relationship-types-for-core-nodes`, `39999:${TA}:the-set-of-relationship-types-for-nostr`];
+  let held = null;
+  const loop = withList(s, (j) => {
+    for (const x of [loopA, loopB]) assert(j.graph.nodes.some((y) => y.slug === x), `setup: the list names ${x}`);
+    const r = j.graph.relationships.find((x) => x.nodeFrom.slug === loopA && x.relationshipType.slug === 'HAS_ELEMENT');
+    assert(r, `setup: the list names an element of ${loopA}`);
+    held = r.nodeTo.slug;
+    j.graph.relationships.push(listRel(loopA, 'IS_A_SUPERSET_OF', loopB), listRel(loopB, 'IS_A_SUPERSET_OF', loopA));
+  });
+  const l = helperChild(loop, { held }, { fa, label: 'wr-helper-loop-' });
+  assert(l.got.held.value === null, `an element of two sets each below the other: null; got ${show(l.got.held)}`);
 
   // While firmware's own can't be told apart, or with no assistant key, it answers null: callOperation refuses every
   // write firmware-unlisted with no list, and in the state unread update-node takes every node of the assistant's for
