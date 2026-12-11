@@ -182,6 +182,7 @@ the two key decoders, and the two host-state reads. Class B on public and signed
   - `src/api/search/profiles/whitelistPrecompute.js:138` answers error text.
   - `src/api/taskExplorer/getTaskExplorerSingleTaskData.js:230-240` answers error text.
   - `src/api/strfry/negentropySync.js:249` answers error text.
+  - `src/api/dlist-curation/update.js:198` answers the relay reader's error text for a place it could not read.
   - Two older copies that nothing requires: `src/api/search/profiles/index_works_but_slow.js:97` and
     `src/api/search/profiles/keyword/handler-works-but-slow.js:344`. This story leaves both as they are.
 - **Two more local imports, handed to stories 20 and 21.** `src/api/normalize/helpers.js:54` and
