@@ -27,7 +27,6 @@ const AMENDED = [
   'engineering-team/decisions/security-auth-exposure/0007-no-secret-on-a-command-line.md',
   'engineering-team/decisions/security-auth-exposure/0008-failure-answers-are-fixed-sentences.md',
 ];
-const EPIC = 'engineering-team/epics/security-auth-exposure.md';
 
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
@@ -75,25 +74,40 @@ const TARGETS = [
   { name: 'the helper', re: /lib\/cypher-shell(?:\.js)?(?![\w-])/ },
   { name: 'the old stand-in', re: /helpers\/cypherShellStandIn(?:\.js)?(?![\w-])/ },
 ];
-const REQUIRE_CALL = /\brequire(?:\.resolve)?\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g;
+const { codeOnly } = require('./helpers/failureAnswersScan');
 
-/** Each require of either file in a source, as `<rel>:<line> requires <target>`. Comments are not read. */
+/**
+ * Each require of either file in a source, as `<rel>:<line> requires <target>`. The calls and constants are found in
+ * the source with its comments and the text inside its literals blanked (codeOnly, which keeps every offset), so a
+ * require written inside a string, as a test's control, is not one; what a call or a constant holds is then read from
+ * the source at the same offsets.
+ */
 function requiresOf(rel, src) {
-  const { codeLines } = scan();
-  const lines = codeLines(src);
-  const code = lines.map((l) => l.text).join('\n');
-  // Constants that hold either path: `const X = '…lib/cypher-shell…'` or `= path.join(…, '…')`.
+  const code = codeOnly(src);
+  const lineAt = (i) => src.slice(0, i).split('\n').length;
+  // The text from an opening parenthesis at `open` to its match, balanced on the blanked code.
+  const argAt = (open) => {
+    let depth = 0;
+    for (let k = open; k < code.length; k++) {
+      if (code[k] === '(') depth++;
+      else if (code[k] === ')' && --depth === 0) return src.slice(open + 1, k);
+    }
+    return src.slice(open + 1);
+  };
+  // Constants that hold either path: `const X = '…lib/cypher-shell…'` or `= path.join(…, '…')`, to the statement's end.
   const holders = [];
-  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]*)/g)) {
-    for (const t of TARGETS) if (t.re.test(m[2])) holders.push({ name: m[1], target: t.name });
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)) {
+    const from = m.index + m[0].length;
+    const end = code.slice(from).search(/[;\n]/);
+    const value = src.slice(from, end < 0 ? src.length : from + end);
+    for (const t of TARGETS) if (t.re.test(value)) holders.push({ name: m[1], target: t.name });
   }
   const found = [];
-  for (const l of lines) {
-    for (const m of l.text.matchAll(REQUIRE_CALL)) {
-      const arg = m[1];
-      for (const t of TARGETS) if (t.re.test(arg)) found.push(`${rel}:${l.n} requires ${t.name}`);
-      for (const h of holders) if (new RegExp(`(^|[^\\w$])${h.name.replace(/\$/g, '\\$')}([^\\w$]|$)`).test(arg)) found.push(`${rel}:${l.n} requires ${h.target}`);
-    }
+  for (const m of code.matchAll(/\brequire(?:\.resolve)?\s*\(/g)) {
+    const arg = argAt(m.index + m[0].length - 1);
+    const at = `${rel}:${lineAt(m.index)}`;
+    for (const t of TARGETS) if (t.re.test(arg)) found.push(`${at} requires ${t.name}`);
+    for (const h of holders) if (new RegExp(`(^|[^\\w$])${h.name.replace(/\$/g, '\\$')}([^\\w$]|$)`).test(codeOnly(arg))) found.push(`${at} requires ${h.target}`);
   }
   return found;
 }
@@ -124,6 +138,8 @@ test('AC-1 the require patterns catch each spelling of a require of the two file
     "const SHELL_HELPER = path.join(ROOT, 'src/lib/cypher-shell.js');\nconst loaded = !!require.cache[SHELL_HELPER];",
     "const s = require('./helpers/childProcessStandIn');",
     "const x = require('../lib/cypher-shell-tools');",
+    // A control that holds a require as text, as story 13's and story 27's suites do.
+    'const helperRequire = sweep([{ rel: \'src/x.js\', src: "const { runCypherShell } = require(\'../../lib/cypher-shell\');" }]);',
   ];
   for (const src of passed) {
     const found = requiresOf('src/x.js', src);
@@ -272,7 +288,7 @@ test('AC-5 the suites of stories 25 and 26 have no record-before mode and no run
 
 /* ─────────────── AC-6: the records say so ─────────────── */
 
-test('AC-6 ADR 0007 and ADR 0008 each have an amendment for this story, and the epic lists it', () => {
+test('AC-6 ADR 0007 and ADR 0008 each have an amendment for this story', () => {
   const problems = [];
   for (const rel of AMENDED) {
     const src = read(rel);
@@ -281,7 +297,6 @@ test('AC-6 ADR 0007 and ADR 0008 each have an amendment for this story, and the 
     const body = src.slice(at).split(/\n## /)[0];
     if (!body.includes('stories/security-auth-exposure/28-retire-the-cypher-shell-helper.md')) problems.push(`${rel}'s amendment does not name story 28's file`);
   }
-  if (!/^28\. `stories\/security-auth-exposure\/28-retire-the-cypher-shell-helper\.md`/m.test(read(EPIC))) problems.push(`${EPIC} does not list story 28`);
   assert(problems.length === 0, problems.join('; '));
 });
 

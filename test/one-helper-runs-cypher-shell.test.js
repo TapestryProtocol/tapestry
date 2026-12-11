@@ -5,413 +5,26 @@
  *   Plan:  engineering-team/stories/security-auth-exposure/13-one-helper-runs-cypher-shell.test-plan.md
  *   ADR:   engineering-team/decisions/security-auth-exposure/0007-no-secret-on-a-command-line.md
  *
- * Stack-free: no Neo4j, no strfry, no network. child_process is replaced by test/helpers/cypherShellStandIn.js, which
- * records every call and answers it from rules, building a failure the way Node builds it, so the suite sees what the
- * code would get from a real child process. stdout and stderr are captured at the stream, so every console method and
- * any direct write is caught.
+ * Stack-free: it reads the source under src/, lib/ and bin/, and runs nothing.
  *
- * The password is random per run and holds a space and a `$` (the conf reader stops at the first quote, so it has
- * none). A second marker is the stand-in's stderr text. No answer, log line or error may hold a trace of either.
- *
- * No route handler runs cypher-shell now: event sync's two sites moved to the Bolt driver in story 22, the count routes'
- * in story 23, and the instance status reads' eight in story 24, with their recorded answers
- * (test/fixtures/instance-status-reads-on-the-driver/answers-before.json). So AC-4 and AC-6, which were about route
- * answers, hold no test here any more. The customer GrapeRank scripts' four sites moved in story 25, with their texts
- * (test/fixtures/customer-graperank-on-the-driver/before.json), and deleteAllRelationships.js's two in story 26, with
- * theirs (test/fixtures/delete-all-relationships-on-the-driver/before.json). The last twelve sites, in five scripts that
- * nothing ran, were deleted with their scripts in story 27. So no call site is left: the checks that compared each
- * site's text, limits, environment and failure lines with test/fixtures/one-helper-runs-cypher-shell/before.json went
- * with them, and one test checks that the fixture lists no site and that nothing requires the helper.
+ * Story 13 put every JavaScript start of cypher-shell behind one helper, src/lib/cypher-shell.js. Stories 22 to 26
+ * moved its callers onto the Bolt driver and story 27 deleted the scripts nothing ran, so story 28 deleted the helper
+ * (engineering-team/stories/security-auth-exposure/28-retire-the-cypher-shell-helper.md). The helper's own tests went
+ * with it, and so did the stand-in they ran on. What stays is the scan (AC-7), which now allows no file to start
+ * cypher-shell, and the check that no site is left on the fixture. test/cypher-shell-helper-retired.test.js reads the
+ * scan's exports.
  */
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
-const util = require('util');
-const crypto = require('crypto');
-const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const HELPER = path.join(ROOT, 'src/lib/cypher-shell.js');
-const STANDIN_FILE = path.join(ROOT, 'test/helpers/cypherShellStandIn.js');
 const FIXTURE = path.join(ROOT, 'test/fixtures/one-helper-runs-cypher-shell/before.json');
 
-const CORE = crypto.randomBytes(12).toString('hex');
-const PASSWORD = `Mk ${CORE} $HOME;|&`;
-const STDERR_MARK = `stand-in-stderr-${crypto.randomBytes(8).toString('hex')}`;
-const USER = 'csi-neo4j-user';
-const ADDRESS = 'neo4j://csi-host:7687';
-
-const NL = '\n';
 const tests = [];
 function test(name, fn) { tests.push([name, fn]); }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion failed'); }
 const show = (x) => JSON.stringify(x);
-
-let TMP;
-let standIn;
-
-/** The helper module, or throw the reason it can't be used yet. */
-function helper() {
-  if (!fs.existsSync(HELPER)) throw new Error('src/lib/cypher-shell.js does not exist yet');
-  return require(HELPER);
-}
-
-/* ─────────────── failure kinds ─────────────── */
-
-const FAILURES = [
-  { name: 'program missing', fail: 'missing', reason: 'not installed' },
-  { name: 'non-zero exit with stderr', fail: 'exit', stderr: `Neo.ClientError.Statement.SyntaxError: ${STDERR_MARK}${NL}`, reason: 'exit 1' },
-  { name: 'non-zero exit, nothing on stderr', fail: 'silent', reason: 'exit 1' },
-  { name: 'sign-in refused', fail: 'exit', stderr: `The client is unauthorized due to authentication failure. ${STDERR_MARK}${NL}`, reason: 'sign-in refused' },
-  { name: 'Neo4j unreachable', fail: 'exit', stderr: `Unable to connect to localhost:7687, ensure the database is running and that there is a working network connection to it. ${STDERR_MARK}${NL}`, reason: 'Neo4j unreachable' },
-  { name: 'timeout', fail: 'timeout', reason: 'timed out' },
-  { name: 'killed by a signal', fail: 'signal', reason: 'killed by SIGKILL' },
-  { name: 'output over the buffer limit', fail: 'maxbuffer', reason: 'output too large' },
-];
-const MESSAGE = /^cypher-shell failed \(([a-z0-9][a-z0-9 -]*)\): (not installed|timed out|sign-in refused|Neo4j unreachable|output too large|exit \d+|killed by SIG[A-Z0-9]+)$/;
-
-/* ─────────────── traces ─────────────── */
-
-/** What of the connection settings, the command or its output a text holds; [] when it holds none. */
-function traces(text) {
-  const found = [];
-  if (text.includes(CORE)) found.push('the marker password');
-  if (text.includes(STDERR_MARK)) found.push("the stand-in's stderr");
-  if (text.includes('Command failed')) found.push("Node's own error text");
-  if (/cypher-shell\s+-/.test(text)) found.push('a cypher-shell command line');
-  return found;
-}
-
-/** Run fn with stdout and stderr captured; { result, output }. Works for an async fn. */
-async function captured(fn) {
-  const chunks = [];
-  const saved = { out: process.stdout.write, err: process.stderr.write };
-  const grab = (chunk) => { chunks.push(String(chunk)); return true; };
-  process.stdout.write = grab;
-  process.stderr.write = grab;
-  try {
-    const result = await fn();
-    await new Promise((r) => setImmediate(r));
-    return { result, output: chunks.join('') };
-  } finally {
-    process.stdout.write = saved.out;
-    process.stderr.write = saved.err;
-  }
-}
-
-/* ─────────────── setup ─────────────── */
-
-const SAVED_ENV = {};
-const ENV_KEYS = ['BRAINSTORM_CONF_PATH', 'BRAINSTORM_LOG_DIR', 'NEO4J_USER', 'NEO4J_PASSWORD', 'NEO4J_URI', 'NEO4J_USERNAME', 'NEO4J_ADDRESS'];
-
-function setUp() {
-  TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'one-helper-story-13-'));
-  for (const k of ENV_KEYS) { SAVED_ENV[k] = process.env[k]; delete process.env[k]; }
-  const conf = path.join(TMP, 'brainstorm.conf');
-  fs.writeFileSync(conf, `export NEO4J_URI="bolt://localhost:7687"${NL}export NEO4J_USER="${USER}"${NL}export NEO4J_PASSWORD="${PASSWORD}"${NL}`);
-  process.env.BRAINSTORM_CONF_PATH = conf;
-  process.env.BRAINSTORM_LOG_DIR = path.join(TMP, 'no-logs-here');
-  standIn = require(STANDIN_FILE).install([]);
-}
-
-function tearDown() {
-  if (standIn) standIn.uninstall();
-  for (const k of ENV_KEYS) { if (SAVED_ENV[k] === undefined) delete process.env[k]; else process.env[k] = SAVED_ENV[k]; }
-  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch { /* best effort */ }
-}
-
-/* ─────────────── AC-1, AC-2, AC-3: the helper ─────────────── */
-
-const FORMS = [
-  ['the promise form', (o) => helper().runCypherShell(o)],
-  ['the sync form', (o) => helper().runCypherShellSync(o)],
-];
-
-async function helperCall(form, options, rules) {
-  standIn.setRules(rules || [{ cypher: true, match: '', stdout: `x${NL}1${NL}` }]);
-  standIn.takeCalls();
-  let error = null;
-  let result;
-  const { output } = await captured(async () => { try { result = await form(options); } catch (e) { error = e; } });
-  return { calls: standIn.takeCalls(), error, result, output };
-}
-
-test("AC-1 the helper's argument list holds no password, user or address, and no -u, -p or -a", async () => {
-  for (const [form, fn] of FORMS) {
-    const { calls, error } = await helperCall(fn, { label: 'csi test', query: 'RETURN 1 AS x', format: 'plain', connection: { user: USER, password: PASSWORD, address: ADDRESS } });
-    assert(!error, `${form}: threw ${error && error.message}`);
-    assert(calls.length === 1, `${form}: expected one call, got ${calls.length}`);
-    const c = calls[0];
-    assert(c.file === 'cypher-shell', `${form}: the program is ${show(c.file || c.command)}, not cypher-shell`);
-    const args = c.args || [];
-    for (const bad of ['-u', '-p', '-a', '--username', '--password', '--address']) assert(!args.includes(bad), `${form}: the arguments hold ${bad}: ${show(args)}`);
-    const joined = args.join(' ');
-    assert(!joined.includes(CORE) && !joined.includes(USER) && !joined.includes(ADDRESS), `${form}: the arguments hold the password, user or address: ${show(args)}`);
-    assert(args.includes('RETURN 1 AS x') && args.includes('--format') && args.includes('plain'), `${form}: the query and --format plain are missing: ${show(args)}`);
-  }
-});
-
-test("AC-1 the password is in the child's environment and nowhere else in the call", async () => {
-  for (const [form, fn] of FORMS) {
-    const { calls } = await helperCall(fn, { label: 'csi test', query: 'RETURN 1', connection: { user: USER, password: PASSWORD, address: ADDRESS } });
-    const c = calls[0];
-    const env = c.options.env || {};
-    assert(env.NEO4J_PASSWORD === PASSWORD && env.NEO4J_USERNAME === USER && env.NEO4J_ADDRESS === ADDRESS, `${form}: the environment doesn't carry the user, password and address`);
-    const rest = JSON.stringify({ ...c, options: { ...c.options, env: undefined } });
-    assert(!rest.includes(CORE), `${form}: the password is in the call outside its environment`);
-    // Without a connection, the conf's NEO4J_USER and NEO4J_PASSWORD are used, the same way.
-    const d = (await helperCall(fn, { label: 'csi test', query: 'RETURN 1' })).calls[0];
-    assert(d.options.env && d.options.env.NEO4J_PASSWORD === PASSWORD && d.options.env.NEO4J_USERNAME === USER, `${form}: without a connection, the conf's user and password are not in the environment`);
-    assert(!JSON.stringify(d.args).includes(CORE), `${form}: without a connection, the arguments hold the password`);
-  }
-});
-
-const INHERITED_URI = 'neo4j://csi-inherited-uri:7687';
-const INHERITED_ADDRESS = 'neo4j://csi-inherited-address:7687';
-
-/** Run fn with these process.env values set (undefined deletes one), then put the old ones back. */
-async function withEnv(values, fn) {
-  const saved = {};
-  for (const [k, v] of Object.entries(values)) { saved[k] = process.env[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-  try { return await fn(); } finally {
-    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-  }
-}
-
-test("AC-1 an address given replaces the inherited NEO4J_URI and NEO4J_ADDRESS; with none given, the inherited ones are kept", async () => {
-  const cases = [
-    { inherited: { NEO4J_URI: INHERITED_URI }, address: ADDRESS, want: { NEO4J_ADDRESS: ADDRESS, NEO4J_URI: undefined } },
-    { inherited: { NEO4J_ADDRESS: INHERITED_ADDRESS }, address: ADDRESS, want: { NEO4J_ADDRESS: ADDRESS, NEO4J_URI: undefined } },
-    { inherited: { NEO4J_URI: INHERITED_URI }, address: undefined, want: { NEO4J_ADDRESS: undefined, NEO4J_URI: INHERITED_URI } },
-    { inherited: { NEO4J_ADDRESS: INHERITED_ADDRESS }, address: undefined, want: { NEO4J_ADDRESS: INHERITED_ADDRESS, NEO4J_URI: undefined } },
-  ];
-  for (const [form, fn] of FORMS) {
-    for (const c of cases) {
-      const { calls, error } = await withEnv(c.inherited, () => helperCall(fn, { label: 'csi test', query: 'RETURN 1', connection: { user: USER, password: PASSWORD, address: c.address } }));
-      const env = (calls[0] && calls[0].options.env) || {};
-      const got = { NEO4J_ADDRESS: env.NEO4J_ADDRESS, NEO4J_URI: env.NEO4J_URI };
-      assert(show(got) === show(c.want), `${form}, inherited ${show(c.inherited)}, address ${show(c.address)}: the child has ${show(got)}, expected ${show(c.want)}`);
-      assert(!error, `${form}, inherited ${show(c.inherited)}, address ${show(c.address)}: ${error && error.message}`);
-    }
-  }
-});
-
-test("AC-1 the helper writes nothing into the parent's process.env, and the child inherits the parent's environment", async () => {
-  await withEnv({ CSI_INHERITED: 'kept' }, async () => {
-    for (const [form, fn] of FORMS) {
-      const before = JSON.stringify(process.env);
-      const { calls } = await helperCall(fn, { label: 'csi test', query: 'RETURN 1', connection: { user: USER, password: PASSWORD, address: ADDRESS } });
-      assert(JSON.stringify(process.env) === before, `${form}: process.env changed during the call`);
-      for (const k of ['NEO4J_PASSWORD', 'NEO4J_USERNAME', 'NEO4J_ADDRESS']) assert(process.env[k] === undefined, `${form}: the parent's process.env has ${k} after the call`);
-      const env = calls[0].options.env || {};
-      assert(env.CSI_INHERITED === 'kept' && env.PATH === process.env.PATH, `${form}: the child's environment does not carry the parent's (PATH, CSI_INHERITED)`);
-    }
-  });
-});
-
-test('AC-2 the helper never sets shell, in the promise form or the sync form', async () => {
-  for (const [form, fn] of FORMS) {
-    const { calls } = await helperCall(fn, { label: 'csi test', input: 'RETURN 1;\n' });
-    assert(calls.length === 1 && calls[0].file === 'cypher-shell', `${form}: no execFile call`);
-    assert(calls[0].options.shell === undefined || calls[0].options.shell === false, `${form}: shell is ${show(calls[0].options.shell)}`);
-    assert(calls[0].input === 'RETURN 1;\n', `${form}: stdin is ${show(calls[0].input)}`);
-  }
-});
-
-for (const f of FAILURES) {
-  test(`AC-3 ${f.name} gives "${f.reason}", in both forms, and the error carries nothing of the command`, async () => {
-    for (const [form, fn] of FORMS) {
-      const { error } = await helperCall(fn, { label: 'csi test', query: 'RETURN 1', timeout: 5000, connection: { user: USER, password: PASSWORD } },
-        [{ cypher: true, match: '', fail: f.fail, stderr: f.stderr }]);
-      assert(error, `${form}: no error`);
-      assert(error instanceof helper().CypherShellError, `${form}: not a CypherShellError (${error.constructor && error.constructor.name})`);
-      const m = MESSAGE.exec(error.message);
-      assert(m && m[1] === 'csi test' && m[2] === f.reason, `${form}: message ${show(error.message)}, expected reason ${show(f.reason)}`);
-      for (const k of ['cmd', 'spawnargs', 'stderr', 'stdout', 'cause', 'output', 'path']) assert(!(k in error), `${form}: the error has ${k}`);
-      for (const k of Object.keys(error)) assert(['label', 'reason', 'exitCode', 'signal'].includes(k), `${form}: the error has its own ${k}`);
-      const seen = traces(`${error.stack}\n${util.inspect(error)}\n${JSON.stringify(error)}`);
-      assert(seen.length === 0, `${form}: the error holds ${seen.join(', ')}`);
-    }
-  });
-}
-
-test('AC-3 a label that is not a fixed lower-case string is refused before anything runs', async () => {
-  for (const [form, fn] of FORMS) {
-    helper();
-    for (const label of [`count ${'<script>'}`, 'Count Hops', `a${'b'.repeat(61)}`, '', 'count\nhops']) {
-      const { calls, error } = await helperCall(fn, { label, query: 'RETURN 1' });
-      assert(error instanceof TypeError && calls.length === 0, `${form}: the label ${show(label)} ran (${error ? error.message : 'no error'})`);
-    }
-    const { error } = await helperCall(fn, { label: `a${'b'.repeat(60)}`, query: 'RETURN 1' });
-    assert(!error, `${form}: a 61-character label was refused (${error && error.message})`);
-  }
-});
-
-/* ─────────────── the helper against a real program ─────────────── */
-
-// A program named cypher-shell, first on PATH, run through the real child_process by a child Node process that
-// requires the real helper. It refuses to start with both NEO4J_ADDRESS and NEO4J_URI set, as cypher-shell 5 does.
-// A query holding csi-fail writes the marker and the password to stderr and stdout and exits 3; csi-sleep runs for 5 s;
-// csi-big writes 300 kB.
-const REAL_PROGRAM = (marker) => `const fs = require('fs');
-let stdin = ''; try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) {}
-const args = process.argv.slice(2);
-const env = process.env;
-fs.appendFileSync(env.CSI_REAL_OUT, JSON.stringify({ args, stdin, env: { NEO4J_USERNAME: env.NEO4J_USERNAME, NEO4J_PASSWORD: env.NEO4J_PASSWORD, NEO4J_ADDRESS: env.NEO4J_ADDRESS, NEO4J_URI: env.NEO4J_URI, PATH: !!env.PATH } }) + '\\n');
-const text = args.join(' ') + stdin;
-if (env.NEO4J_ADDRESS !== undefined && env.NEO4J_URI !== undefined) {
-  process.stderr.write('Specify one or none of environment variables NEO4J_ADDRESS and NEO4J_URI\\n');
-  process.exit(1);
-} else if (text.includes('csi-fail')) {
-  process.stderr.write('${marker} ' + env.NEO4J_PASSWORD + ' ' + text + '\\n');
-  process.stdout.write('${marker}\\n');
-  process.exit(3);
-} else if (text.includes('csi-sleep')) {
-  setTimeout(() => {}, 5000);
-} else if (text.includes('csi-big')) {
-  process.stdout.write('x'.repeat(300000));
-} else {
-  process.stdout.write('x\\n1\\n');
-}
-`;
-
-// Runs in a child Node process: argv[2] is the helper, argv[3] the record file, argv[4] the cases as JSON.
-const REAL_DRIVER = `const fs = require('fs');
-const H = require(process.argv[2]);
-const out = process.argv[3];
-const cases = JSON.parse(process.argv[4]);
-(async () => {
-  const results = [];
-  for (const c of cases) {
-    const saved = {};
-    for (const [k, v] of Object.entries(c.env || {})) { saved[k] = process.env[k]; if (v === null) delete process.env[k]; else process.env[k] = v; }
-    fs.writeFileSync(out, '');
-    let result; let error = null;
-    try { result = c.form === 'sync' ? H.runCypherShellSync(c.options) : await H.runCypherShell(c.options); }
-    catch (e) { error = { message: e.message, isCypherShellError: e instanceof H.CypherShellError, own: Object.keys(e), stack: String(e.stack) }; }
-    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    const records = fs.readFileSync(out, 'utf8').split('\\n').filter(Boolean).map((l) => JSON.parse(l));
-    let outFile = null;
-    if (c.options.outFile) outFile = fs.readFileSync(c.options.outFile, 'utf8');
-    results.push({ name: c.name, form: c.form, result, error, records, outFile });
-  }
-  process.stdout.write(JSON.stringify(results));
-})();
-`;
-
-let REAL = null;
-/** Run the real-process cases once; { results, stdout, stderr }. */
-function realRuns() {
-  if (REAL) return REAL;
-  const bin = path.join(TMP, 'real-bin');
-  const empty = path.join(TMP, 'real-empty');
-  fs.mkdirSync(bin, { recursive: true });
-  fs.mkdirSync(empty, { recursive: true });
-  const program = path.join(TMP, 'real-cypher-shell.js');
-  fs.writeFileSync(program, REAL_PROGRAM(STDERR_MARK));
-  fs.writeFileSync(path.join(bin, 'cypher-shell'), `#!/bin/sh\nexec "${process.execPath}" "${program}" "$@"\n`, { mode: 0o755 });
-  const driver = path.join(TMP, 'real-driver.js');
-  fs.writeFileSync(driver, REAL_DRIVER);
-  const record = path.join(TMP, 'real-record.jsonl');
-  const conn = { user: USER, password: PASSWORD, address: ADDRESS };
-  const cases = [];
-  for (const form of ['async', 'sync']) {
-    cases.push({ name: 'success', form, options: { label: 'csi real', query: 'RETURN 1', format: 'plain', connection: conn } });
-    cases.push({ name: 'address given, NEO4J_URI and a stale NEO4J_ADDRESS inherited', form, env: { NEO4J_URI: INHERITED_URI, NEO4J_ADDRESS: INHERITED_ADDRESS }, options: { label: 'csi real', query: 'RETURN 1', connection: conn } });
-    cases.push({ name: 'no address given, NEO4J_URI inherited', form, env: { NEO4J_URI: INHERITED_URI }, options: { label: 'csi real', query: 'RETURN 1', connection: { user: USER, password: PASSWORD } } });
-    cases.push({ name: 'exit 3 with the marker and the password on stderr and stdout', form, options: { label: 'csi real', query: 'RETURN csi-fail', connection: conn } });
-    cases.push({ name: 'program missing', form, env: { PATH: empty }, options: { label: 'csi real', query: 'RETURN 1', connection: conn } });
-    cases.push({ name: 'timeout', form, options: { label: 'csi real', query: 'RETURN csi-sleep', timeout: 300, connection: conn } });
-    cases.push({ name: 'output over maxBuffer', form, options: { label: 'csi real', query: 'RETURN csi-big', maxBuffer: 1000, connection: conn } });
-    cases.push({ name: 'statements on stdin', form, options: { label: 'csi real', input: 'RETURN 1;\nRETURN 2;\n', connection: conn } });
-  }
-  cases.push({ name: 'outFile', form: 'sync', options: { label: 'csi real', query: 'RETURN 1', format: 'plain', outFile: path.join(TMP, 'real-out.txt'), connection: conn } });
-  cases.push({ name: 'outFile, exit 3', form: 'sync', options: { label: 'csi real', query: 'RETURN csi-fail', outFile: path.join(TMP, 'real-out-fail.txt'), connection: conn } });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CSI_REAL_OUT: record };
-  for (const k of ['NEO4J_URI', 'NEO4J_ADDRESS', 'NEO4J_USERNAME', 'NEO4J_PASSWORD']) delete env[k];
-  delete env.CSI_SCENARIO;
-  const r = spawnSync(process.execPath, [driver, HELPER, record, JSON.stringify(cases)], { env, encoding: 'utf8', timeout: 60000 });
-  let results = null;
-  try { results = JSON.parse(r.stdout); } catch (e) { /* reported below */ }
-  REAL = { results, stdout: r.stdout || '', stderr: r.stderr || '', status: r.status };
-  return REAL;
-}
-
-function realCase(name, form) {
-  const { results, stderr, status } = realRuns();
-  assert(Array.isArray(results), `the real-process driver gave no results (exit ${status}): ${stderr.slice(0, 400)}`);
-  const c = results.find((x) => x.name === name && x.form === form);
-  assert(c, `no real-process result for ${name} (${form})`);
-  return c;
-}
-
-const REAL_FORMS = ['async', 'sync'];
-
-test('the helper against a real program: success, with the credentials in the environment and the query as an argument', () => {
-  for (const form of REAL_FORMS) {
-    const c = realCase('success', form);
-    assert(!c.error && c.result === 'x\n1\n', `${form}: ${show(c.error || c.result)}`);
-    const rec = c.records[0];
-    assert(show(rec.args) === show(['--format', 'plain', 'RETURN 1']), `${form}: arguments ${show(rec.args)}`);
-    assert(rec.env.NEO4J_USERNAME === USER && rec.env.NEO4J_PASSWORD === PASSWORD && rec.env.NEO4J_ADDRESS === ADDRESS && rec.env.PATH, `${form}: the environment lacks the user, password, address or PATH`);
-  }
-});
-
-test('the helper against a real program: an address given starts cypher-shell even with NEO4J_URI and a stale NEO4J_ADDRESS inherited', () => {
-  for (const form of REAL_FORMS) {
-    const c = realCase('address given, NEO4J_URI and a stale NEO4J_ADDRESS inherited', form);
-    assert(!c.error && c.result === 'x\n1\n', `${form}: ${show(c.error ? c.error.message : c.result)}`);
-    const env = c.records[0].env;
-    assert(env.NEO4J_ADDRESS === ADDRESS && env.NEO4J_URI === undefined, `${form}: the child had NEO4J_ADDRESS ${show(env.NEO4J_ADDRESS)} and NEO4J_URI ${show(env.NEO4J_URI)}`);
-  }
-});
-
-test('the helper against a real program: with no address given, the inherited NEO4J_URI reaches cypher-shell as it is', () => {
-  for (const form of REAL_FORMS) {
-    const c = realCase('no address given, NEO4J_URI inherited', form);
-    assert(!c.error && c.result === 'x\n1\n', `${form}: ${show(c.error ? c.error.message : c.result)}`);
-    const env = c.records[0].env;
-    assert(env.NEO4J_URI === INHERITED_URI && env.NEO4J_ADDRESS === undefined, `${form}: the child had NEO4J_ADDRESS ${show(env.NEO4J_ADDRESS)} and NEO4J_URI ${show(env.NEO4J_URI)}`);
-  }
-});
-
-test("the helper against a real program: a failure is the fixed message, and the child's stderr reaches neither the error nor the parent's stderr", () => {
-  const want = {
-    'exit 3 with the marker and the password on stderr and stdout': 'exit 3',
-    'program missing': 'not installed',
-    timeout: 'timed out',
-    'output over maxBuffer': 'output too large',
-  };
-  for (const form of REAL_FORMS) {
-    for (const [name, reason] of Object.entries(want)) {
-      const c = realCase(name, form);
-      assert(c.error && c.error.isCypherShellError, `${form}, ${name}: ${show(c.error || c.result)}`);
-      assert(c.error.message === `cypher-shell failed (csi real): ${reason}`, `${form}, ${name}: ${show(c.error.message)}`);
-      const seen = traces(`${c.error.message}\n${c.error.stack}\n${c.error.own.join(' ')}`);
-      assert(seen.length === 0, `${form}, ${name}: the error holds ${seen.join(', ')}`);
-    }
-  }
-  const c = realCase('outFile, exit 3', 'sync');
-  assert(c.error && c.error.message === 'cypher-shell failed (csi real): exit 3', `outFile, exit 3: ${show(c.error || c.result)}`);
-  const { stderr } = realRuns();
-  const seen = traces(stderr);
-  assert(seen.length === 0, `the parent's stderr holds ${seen.join(', ')}`);
-});
-
-test('the helper against a real program: statements reach stdin whole, and outFile receives stdout', () => {
-  for (const form of REAL_FORMS) {
-    const c = realCase('statements on stdin', form);
-    assert(!c.error && c.records[0].stdin === 'RETURN 1;\nRETURN 2;\n' && show(c.records[0].args) === '[]', `${form}: ${show(c.error || c.records[0])}`);
-  }
-  const c = realCase('outFile', 'sync');
-  assert(!c.error && c.result === '' && c.outFile === 'x\n1\n', `outFile: result ${show(c.result)}, file ${show(c.outFile)}, error ${show(c.error)}`);
-});
-
-/* ─────────────── AC-4: routes ─────────────── */
-
-// No route handler runs cypher-shell now (see the header): AC-4's failure answers are tested in the suites of stories
-// 22, 23 and 24.
 
 /* ─────────────── AC-5: scripts ─────────────── */
 
@@ -419,18 +32,14 @@ test('the helper against a real program: statements reach stdin whole, and outFi
 test('no script is left on the helper: the fixture lists no site, and nothing requires the helper', () => {
   const sites = Object.keys(JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).sites || {});
   assert(sites.length === 0, `the fixture still lists ${sites.length} site(s): ${sites.join(', ')}`);
-  const requiring = sourceFiles().filter((f) => f.rel !== 'src/lib/cypher-shell.js' && HELPER_REQUIRE_ONE.test(f.src)).map((f) => f.rel);
+  const requiring = sourceFiles().filter((f) => HELPER_REQUIRE_ONE.test(f.src)).map((f) => f.rel);
   assert(requiring.length === 0, `these files still require the helper:\n        - ${requiring.join('\n        - ')}`);
 });
 
-/* ─────────────── AC-6: successful answers are unchanged ─────────────── */
-
-// No route handler runs cypher-shell now (see the header): each moved handler's answers are compared with the ones
-// recorded here in the suites of stories 22, 23 and 24.
-
 /* ─────────────── AC-7: the pattern can't come back ─────────────── */
 
-const ALLOWED_TO_NAME = new Set(['src/lib/cypher-shell.js']);
+// No file may start cypher-shell: the helper that could was deleted in story 28.
+const ALLOWED_TO_NAME = new Set();
 // process-label.js gives a running process a label, the program's name among them, and starts nothing: its two lines
 // are allowed by content, and any other line there that names the program is read like any other file's.
 const ALLOWED_LINES = {
@@ -568,12 +177,15 @@ function sourceFiles() {
   return out;
 }
 
-test('AC-7 no file but the helper starts cypher-shell', () => {
+test('AC-7 no file starts cypher-shell', () => {
   const files = sourceFiles();
   assert(files.length > 100, `the scan read only ${files.length} files`);
-  assert(files.some((f) => f.rel === 'src/lib/cypher-shell.js' && STARTS(f.src)), 'the scan did not see the helper name cypher-shell');
+  assert(!files.some((f) => f.rel === 'src/lib/cypher-shell.js'), 'the scan read src/lib/cypher-shell.js, which story 28 deleted');
   const { starts } = sweep(files);
-  assert(starts.length === 0, `these lines start cypher-shell outside the helper:\n        - ${starts.join('\n        - ')}`);
+  assert(starts.length === 0, `these lines start cypher-shell:\n        - ${starts.join('\n        - ')}`);
+  // The helper's old path is read like any other file's.
+  const planted = sweep([{ rel: 'src/lib/cypher-shell.js', src: "execFileSync('cypher-shell', [q], { env });" }]);
+  assert(planted.starts.length === 1, `a start at the helper's old path: ${show(planted.starts)}`);
 });
 
 test('AC-7 no line puts -p, --password or a password variable on a cypher-shell command line', () => {
@@ -680,36 +292,21 @@ test('AC-7 the wider rule: no other program is given a password, secret or nsec 
 
 /* ─────────────── Run ─────────────── */
 
-const CASE_TIMEOUT_MS = 180000;
-
 async function run() {
   console.log('\n--- one helper runs cypher-shell (epic security-auth-exposure, Story 13) ---');
   let pass = 0;
   let fail = 0;
   const failures = [];
-  const writes = { out: process.stdout.write, err: process.stderr.write };
-  setUp();
-  try {
-    for (const [name, fn] of tests) {
-      let timer;
-      try {
-        // A case that never settles fails here rather than letting the process drain and exit 0 with no summary.
-        await Promise.race([fn(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no result after ${CASE_TIMEOUT_MS / 1000} s`)), CASE_TIMEOUT_MS); })]);
-        console.log(`  PASS  ${name}`);
-        pass++;
-      } catch (err) {
-        // A case cut off by the timer may have left stdout and stderr captured.
-        process.stdout.write = writes.out;
-        process.stderr.write = writes.err;
-        console.log(`  FAIL  ${name}\n        ${err.message}`);
-        failures.push({ name, message: err.message });
-        fail++;
-      } finally {
-        clearTimeout(timer);
-      }
+  for (const [name, fn] of tests) {
+    try {
+      await fn();
+      console.log(`  PASS  ${name}`);
+      pass++;
+    } catch (err) {
+      console.log(`  FAIL  ${name}\n        ${err.message}`);
+      failures.push({ name, message: err.message });
+      fail++;
     }
-  } finally {
-    tearDown();
   }
   console.log(`\none-helper-runs-cypher-shell: ${pass} passed, ${fail} failed`);
   return { pass, fail, failures };
@@ -720,4 +317,4 @@ if (require.main === module) {
   run().then(({ fail }) => { process.exitCode = fail === 0 ? 0 : 1; }).catch((e) => { console.error(e); process.exitCode = 1; });
 }
 
-module.exports = { run };
+module.exports = { run, sweep, sourceFiles, codeLines, ALLOWED_TO_NAME };

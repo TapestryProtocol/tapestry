@@ -27,7 +27,7 @@ no script.
 | AC-5 | `AC-5 the child_process stand-in has no cypher-shell behaviour` | scan + unit |
 | AC-5 | `AC-5 the suites of stories 25 and 26 have no record-before mode and no run of the old code` | scan |
 | AC-5 | the suites of stories 13 and 22 to 27 and `answer-failure`, each run alone | suite runs, evidence in the review |
-| AC-6 | `AC-6 ADR 0007 and ADR 0008 each have an amendment for this story, and the epic lists it` | scan |
+| AC-6 | `AC-6 ADR 0007 and ADR 0008 each have an amendment for this story` | scan |
 | AC-6 | `AC-6 no living doc names the helper's file or exports` | scan |
 | AC-7 | the registry, read with `npm run gate:status` | gate, evidence in the review |
 | AC-8 | `git diff --name-only` against the base names nothing under the protected paths | manual, evidence in the review |

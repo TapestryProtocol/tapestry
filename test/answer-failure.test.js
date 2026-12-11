@@ -110,12 +110,15 @@ for (const [kind, make] of Object.entries(FAILURES)) {
   });
 }
 
-test("AC-1 a CypherShellError gets its own reason", () => {
-  const { CypherShellError } = require(path.join(ROOT, 'src/lib/cypher-shell.js'));
+// The cypher-shell helper and its CypherShellError were retired in story 28: an error of that name is read like any
+// other, and only a FixedFailure keeps the reason it carries.
+test("AC-1 a FixedFailure gets its own reason, and an error named CypherShellError gets unexpected", () => {
   const { reasonOf } = helper();
   for (const reason of ['Neo4j unreachable', 'sign-in refused', 'timed out', 'exit 1']) {
-    const e = new CypherShellError('fa read', reason, { exitCode: 1 });
-    assert(reasonOf(e) === reason, `${reason}: reasonOf gave ${JSON.stringify(reasonOf(e))}`);
+    const fixed = Object.assign(new Error('fa'), { name: 'FixedFailure', reason });
+    assert(reasonOf(fixed) === reason, `${reason}: reasonOf gave ${JSON.stringify(reasonOf(fixed))} for a FixedFailure`);
+    const retired = Object.assign(new Error('fa'), { name: 'CypherShellError', reason });
+    assert(reasonOf(retired) === 'unexpected', `${reason}: reasonOf gave ${JSON.stringify(reasonOf(retired))} for an error named CypherShellError`);
   }
 });
 
@@ -361,15 +364,14 @@ test('R7 the closed list is one exported pattern, and every reason the helper gi
   }
 });
 
-test('R7 an error with a free-text reason gets "unexpected", a CypherShellError too', () => {
+test('R7 an error with a free-text reason gets "unexpected", one named CypherShellError or FixedFailure too', () => {
   const { reasonOf } = helper();
-  const { CypherShellError } = require(path.join(ROOT, 'src/lib/cypher-shell.js'));
   const plain = Object.assign(new Error('fa'), { reason: `fa ${MARK}` });
   assert(reasonOf(plain) === 'unexpected', `a plain error's reason: ${JSON.stringify(reasonOf(plain))}`);
   const named = Object.assign(new Error('fa'), { name: 'CypherShellError', reason: `fa ${MARK}` });
   assert(reasonOf(named) === 'unexpected', `an error named CypherShellError: ${JSON.stringify(reasonOf(named))}`);
-  const real = new CypherShellError('fa read', `fa ${MARK}`);
-  assert(reasonOf(real) === 'unexpected', `a CypherShellError with a free-text reason: ${JSON.stringify(reasonOf(real))}`);
+  const fixed = Object.assign(new Error('fa'), { name: 'FixedFailure', reason: `fa ${MARK}` });
+  assert(reasonOf(fixed) === 'unexpected', `a FixedFailure with a free-text reason: ${JSON.stringify(reasonOf(fixed))}`);
 });
 
 test('R7 a child error whose signal is not a signal name, or whose status is not a whole number, gets "unexpected"', () => {
@@ -606,8 +608,8 @@ test('R34 REASON is anchored at its start, refuses exit 0 and leading zeros, and
     assert(!REASON.test(r), `REASON accepts ${JSON.stringify(r.slice(0, 40))}`);
   }
   assert(REASON.test('killed by SIGRTMIN') && REASON.test('killed by SIGKILL'), 'REASON refuses a signal name');
-  const { CypherShellError } = require(path.join(ROOT, 'src/lib/cypher-shell.js'));
-  assert(reasonOf(new CypherShellError('fa read', 'fa timed out')) === 'unexpected', 'a reason that ends in one from the list is taken');
+  const posed = Object.assign(new Error('fa'), { name: 'FixedFailure', reason: 'fa timed out' });
+  assert(reasonOf(posed) === 'unexpected', 'a reason that ends in one from the list is taken');
   const child = Object.assign(new Error(`Command failed: fa ${MARK}`), { cmd: 'fa', killed: false, code: null, signal: `SIG${'A'.repeat(300)}` });
   assert(reasonOf(child) === 'unexpected', `a signal of 303 characters: ${JSON.stringify(reasonOf(child)).slice(0, 60)}`);
 });

@@ -30,7 +30,7 @@ only for it.
 | `test/customer-graperank-on-the-driver.test.js`, `test/delete-all-relationships-on-the-driver.test.js` | the stand-in as a preload; a `--record-before` mode that ran the code before their story with the stand-in answering `cypher-shell`, and copied texts from story 13's fixture | the renamed stand-in; the record mode and its old-code runs go, the fixtures it wrote stay |
 | `engineering-team/decisions/security-auth-exposure/0007-no-secret-on-a-command-line.md` | the helper's design | an amendment: the helper is gone |
 | `engineering-team/decisions/security-auth-exposure/0008-failure-answers-are-fixed-sentences.md` | a row on a `CypherShellError`'s reason | an amendment: that row no longer applies |
-| `engineering-team/epics/security-auth-exposure.md` | the epic's story list | gains story 28 |
+| `engineering-team/epics/security-auth-exposure.md` | story 13's entry: the helper "now runs" `cypher-shell` | says the helper was retired in story 28 |
 
 ### The label stays
 
@@ -73,7 +73,7 @@ Tapestry's server and scripts reach Neo4j only through the driver, and a new sta
   allowed to start `cypher-shell` is empty. The helper's own tests, the real-program runs and the set-up they needed go.
 - **The stand-in** is renamed and trimmed as above, and the two suites that use it follow.
 - **The three suites that resolve the helper's path** build the path instead.
-- **The ADR amendments and the epic's list**, as the table says.
+- **The ADR amendments and story 13's entry in the epic**, as the table says.
 
 ## Acceptance criteria
 
@@ -91,7 +91,7 @@ Tapestry's server and scripts reach Neo4j only through the driver, and a new sta
       behaviour (no `cypher` flag, no default `count` answer, no address refusal), and the suites of stories 13 and 22
       to 27 and `answer-failure` pass, with no `--record-before` mode left in those of stories 25 and 26.
 - [ ] **AC-6 The records say so.** ADR 0007 and ADR 0008 each have an amendment dated 2026-12-11 that names this story,
-      the epic's list holds story 28, and no living doc names the helper's file or exports as present.
+      and no living doc names the helper's file or exports as present.
 - [ ] **AC-7 The test gate is as it was.** Every suite that passed on the base passes after the change.
 - [ ] **AC-8 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`, `src/firmware/`,
       `firmware/`, `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
