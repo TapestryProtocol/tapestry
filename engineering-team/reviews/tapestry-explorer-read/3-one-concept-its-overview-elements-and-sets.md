@@ -186,3 +186,71 @@ Each fixes a bug in its test and keeps what the test checked. The owner accepts 
 ### Verdict (round 2)
 
 **CHANGES_REQUESTED.** The code fixes every round 1 finding, the gate passes, and the code reviewer found no blocking defect. The records do not yet match the code: four statements are false (Blocking 1), and the plan's evidence lacks a log for part of its "before" block. Each ask is a line or two of prose, plus one optional code change (Non-blocking 1) that follows the tables' own pattern.
+
+## Round 3 (2026-12-11)
+
+**Diff:** `git diff 01fb0cc50..9cca4dde3`, on top of round 2's diff. Two commits:
+- `536aea39a`: the tests for round 2's findings. `cardRegion` and `heldBack` from a render; new checks in CG8, CG9, CG10 and CG15 of `test/tapestry-explorer-concept.test.js`. The test plan's "Review round 2 additions".
+- `9cca4dde3`: the fixes. `Reading.jsx` exports `Status` and `Bars`; `ConceptOverview.jsx` keeps a `Status` right after each card's title; `Parts.jsx` draws the links of parts, and `SitsUnder` and `UnderLine` are gone. ADR 0003's Amendment 1 corrected and Amendment 2 added, the story's Deviations, the test plan, the ledger row and two CSS comments.
+
+**Against:** round 2's one blocking and six non-blocking findings and its Notes 1 and 2, which the owner ruled to fix at the round 2 gate. The story, ADR 0003 with Amendments 1 and 2, the test plan and the design guide.
+
+**Method.** As before, two independent reviewers read the diff with no word of the Implementer's view: one the code and the tests, one the records against the code and the logs. I checked each finding against the cited lines and the session's record of the browser runs.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T002833Z-30657-844d`:** `PASS, exit 0, 4539 passed, 0 failed, 163 skipped, 257/257 suites`, on `536aea39a` with the fix uncommitted. The list is round 1's 93 suites, derived again. describe-node passes 18 of 18.
+- [x] **The new tests fail on the old code.** On `3fe8bea20` the page suite reads 13 passed, 3 failed (CG8, CG9, CG15), each on its own check (`tmp/explorer-3/review/r2-tests-before.log`).
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean.
+- [x] **Build and browser.** `dist5` builds clean. `tmp/explorer-3/browser/r2-measures.log` holds each measure with its window's width, at 1,440 and 1,024 px. The failed card's region is the same node that takes the caption after "Try again", in both cards.
+- [x] **House rules.** No 64-hex literal, no name of a person or host, no ticket id, no new tooling.
+
+### Round 2's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: four false statements | Three fixed. The ledger row's list of tests is still short (Blocking 1 below). |
+| Non-blocking 1: the cards' status regions | Fixed. The region keeps its place and its node in every state, as the tables' do. The code reviewer found nothing to change. |
+| Non-blocking 2: wrapped names in a control cell | Recorded for the book's close. Note 1 below. |
+| Non-blocking 3: Amendment 1, items 1 and 2 | Fixed in substance. Non-blocking 1 below is wording. |
+| Non-blocking 4: the plan's records | The logs, the trees and the prose are fixed. The widths are fixed for round 2's run only (Blocking 2). |
+| Non-blocking 5 and 6 | Fixed. A third comment and a test title still promise 48 px (Non-blocking 2). |
+| Notes 1 and 2 | Taken. Non-blocking 5 below asks for firmer checks. |
+
+### Blocking
+
+1. **`ledger/2026-12-10-tapestries-read-needs-tapestry-in-kernel.md:13` leaves out LT9.** LT9 reads `main()`, which seeds through `seedPage()`, and asks for string cursors (`test/operations/graph/list-tapestries.test.js:261-263`). With no header, `list-tapestries.js:97-105` answers a null cursor, so LT9 fails under the planned change. Round 2's own list missed it. Ask: name LT2 to LT5, LT7, LT9 and LT15.
+2. **No record shows the widths of round 1's browser run.**
+   - The story (line 152) says the plan "names each browser width … and keeps a log of each run it cites". Round 1's run kept no log.
+   - The plan's round 1 list still opens "at 1440 px unless named" (line 318), and its line "At 800 px" (line 329) stands unmarked.
+   - The session's record shows that run set the window once, to 1,440 by 900 px. The browser pane drops a set size when a turn ends. No call set 1,024 or 800 px. So round 2's Non-blocking 4, which placed some measures at 1,024 px, rests on no record either. The 976 px main area fits a window of 1,024 px, the pane's own size.
+
+   Ask: say in the round 1 list that its widths have no record, and that round 2's run repeats every measure at a named width. Limit the story's sentence to what holds.
+3. **ADR 0003, Amendment 1, item 4 (line 256): "Each line of names past the first adds 20 px" is false.** At 1,440 px the open Elements row holds two lines of names and "Show less" on a third line, and stands 89 px (`r2-measures.log`). The line that holds the button stands 44 px and every other line 20 px. Ask: state that rule.
+
+### Non-blocking
+
+1. **ADR line 248: "The page read still answers one of four ways."** The 400 is a fifth answer. The outcomes stay four. Say so.
+2. **The 48 px promise stands in three more places.** `explorer.css:377` ("so its row keeps 48 px and a line"), `ExplorerTable.jsx:25-27`, and CG16's title ("keeps its row at 48 px, open or closed"). Rows of two and three lines stand 69 and 89 px. Ask: say a row of one line.
+3. **The test plan's round 2 section.**
+   - Line 341, CG15's row: "draw no links of their own" is false as written. Both files draw other links. The test checks the links of parts.
+   - Line 345: "The suite runs whole on CG8's first slug only" misreads the log. All 16 tests ran; CG8 stopped at its first slug.
+4. **Writing.** ADR line 265 "may not announce" is a hedge. `Reading.jsx:10` "and is heard too" is passive. ADR line 246 says "Review round 2 corrected the record"; the fix round did.
+5. **The tests' reach.**
+   - CG8 and CG9's message after the press (`test/tapestry-explorer-concept.test.js:1147`, `:1193`) says the caption stands "in the region that stood empty in the failed card". The harness cannot tell a kept node from a new one, and that check passes on round 1's code too. The failed card's region check pins the fix. Word the message to what it checks.
+   - CG10 (`:1220`) checks that the three bar classes are gone after the answer, and never that they stood before it. A rename would pass it with a bar left behind. Check them while the page reads.
+   - CG15's guard (`:1441`) catches a copy only when its variable is `p`. Match any name.
+
+### Notes
+
+1. **Two figures for one fact.** The ADR (line 257) and the story (line 145) say wrapped names start "under 2 px of padding". The plan says "4 px under the cell's top". The padding is 2 px and the text's box starts at 4 px. Say which each measures.
+2. **The ratification point moved.** The ADR now sends Amendment 1 to "the gate after review round 3", and the story (line 141) still has the `heldBack` correction accepted "at the gate into review round 2". That gate ruled to fix every finding and settled neither. Say so, and name the gate where the review passes.
+
+### Harness friction
+
+1. The browser pane drops a set window size when a turn ends. A browser run that spans turns keeps its widths only when each measure records `innerWidth`, as round 2's run does. No ledger row: the practice lives in this story's records.
+
+### Verdict (round 3)
+
+**CHANGES_REQUESTED.** The code fixes every round 2 finding, and the code reviewer found nothing to change. The gate passes. Three records still state what no record supports: the ledger row's list of tests, the widths of round 1's browser run, and the ADR's rule for row heights. Every ask is a line of prose, two comments, a test title and three firmer test checks.
