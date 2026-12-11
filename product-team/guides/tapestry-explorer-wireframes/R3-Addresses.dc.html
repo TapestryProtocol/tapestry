@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet · the forms of an address</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/tokens.css">
+<link rel="stylesheet" href="ds/brainstormdesignsystem_fe7976/components/bundle.css">
+<script src="ds/brainstormdesignsystem_fe7976/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.t,.f{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody th,.t tbody td,.f tbody th,.f tbody td{border-top:1px solid hsl(var(--border))}
+.f tbody tr:first-child th,.f tbody tr:first-child td{border-top:0}
+</style>
+</helmet>
+<div id="top" style="color-scheme: light; box-sizing: border-box; width: 960px; min-height: 820px; padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-6); background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); font-weight: var(--font-weight-body); letter-spacing: var(--tracking-normal);">
+<div style="display: flex; flex-direction: column; gap: var(--space-1);">
+<h1 class="h2" style="margin: 0;">Addresses</h1>
+<p class="body-small" style="margin: 0; max-width: var(--container-prose);">Each form of address as one line, with the state it opens. The host and the key are samples.</p>
+</div>
+<section style="background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-2xl); box-shadow: var(--shadow-sm);">
+<div style="overflow-x: auto;">
+<table class="t" style="width: 100%;">
+<thead>
+<tr>
+<th scope="col" class="caption" style="width: 20%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">Form</th>
+<th scope="col" class="caption" style="width: 50%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">Address</th>
+<th scope="col" class="caption" style="width: 30%; padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-semibold); color: hsl(var(--foreground));">It opens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">short</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/node/0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">the node&#x27;s page, with no route</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">a table</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/concepts?graph=whole&amp;choice=outside&amp;filter=phys&amp;page=2</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">the Concepts table of the whole graph, filtered, on page 2</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">a concept&#x27;s tab</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/concept/0a1b2c3d…?graph=whole&amp;tab=elements&amp;choice=fails&amp;route=concepts,0a1b2c3d…</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">a concept&#x27;s Elements, with the choice “Fails”</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">a word with its route</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/node/0a1b2c3d…?graph=whole&amp;from=0a1b2c3d…&amp;route=concepts,0a1b2c3d…,elements,0a1b2c3d…</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">a word, seen from a named concept, with the trail the reader took</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">a picture</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/concept/0a1b2c3d…?tab=pictures&amp;picture=set-tree</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">a concept&#x27;s Set tree</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">Advanced</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/node/0a1b2c3d…?advanced=stored</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">a word&#x27;s Stored JSON</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">a relationship</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/relationship/HAS_ELEMENT/0a1b2c3d…/0a1b2c3d…</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">a relationship&#x27;s page</td>
+</tr>
+<tr>
+<th scope="row" class="body-small" style="padding: var(--space-3) var(--space-4); text-align: left; font-weight: var(--font-weight-body);">the results page in a tapestry</th>
+<td class="mono" style="padding: var(--space-3) var(--space-4); overflow-wrap: anywhere;">home.tapestry.example/explorer/search?graph=0a1b2c3d…&amp;q=random+walk</td>
+<td class="body-small" style="padding: var(--space-3) var(--space-4);">results for “random walk” inside a tapestry</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@ The feature: a new page, the Explorer, on which an instance's owner and its admi
 Three documents bind at engineering review, each on its own ground: the PRD on what is in the first version, `product-team/guides/tapestry-explorer-design-guide.md` on looks and behavior, and its words file `product-team/guides/tapestry-explorer-design-words.md` on every string, verbatim and by id. `product-team/guides/tapestry-explorer-style-guide.md` holds the voice. The drawings are round 3 of the design canvas, saved on 2026-12-09 as version 1796823049-08f2; the PRD's header links it.
 
 **What the book waits on, from the queue's header:**
-- The owner's review of the canvas (PRD open question 56). Engineering keeps the drawings in the repository at the named version that follows it (D12).
+- The owner's review of the canvas (PRD open question 56): done 2026-12-11 (D57). The owner kept every design call but call 20, whose line RL2 changed for stories 4 and 6. Engineering keeps version 1796823049-08f2, whose screens stand unchanged in `product-team/guides/tapestry-explorer-wireframes/` (D12).
 - PRD open question 1 is engineering's: the reads the first version needs and the product lacks. Each is decided at Architecture of the first story that needs it (stories 1, 2, 3, 14, 19, 20 and 22 of the queue).
 - PRD open questions 10 to 14: the owner decides them with engineering. The stories follow the owner's answers as written.
 - Three gaps the product team settles before the named story is promoted (queue stories 3, 6 and 19).
