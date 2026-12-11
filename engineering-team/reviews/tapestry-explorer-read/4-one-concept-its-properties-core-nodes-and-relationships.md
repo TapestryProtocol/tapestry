@@ -214,3 +214,10 @@ The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.
 ### Verdict (round 3)
 
 **PASS.** Every cell rounds 1 and 2 asked for is drawn, and each shot matches the record. No source changed since round 2, which found the code right, and the gate passes with PR18. Non-blocking 1 and 3 each ask for one sentence: one in the test plan, one in the run's notes.
+
+### Round 3's asked changes, checked
+
+The owner chose to fix both before the PR.
+- **Non-blocking 1,** fixed by `b817251a5`, which changes the test plan alone. The table of cells now says the reviews asked for the four screens at both widths and for each state in each scheme, so no round asked for a blank cell. I listed every blank: each is a state at 760 px, or the odd-cases row the first run drew at one width. Each state has a shot in each scheme, and the four screens fill every column, so the sentence holds. The contrast table's one blank now reads "not measured".
+- **Non-blocking 3,** fixed in the main checkout's `tmp/explorer-4/browser/r3-notes.md`. It now says "8 relationships" shows in shots 01 and 20, and that the 760 px shots stop at the sixth row (16, 31) or cut grok bot's total (17, 32).
+- harness-lint is clean at `b817251a5`. No source or test changed, so the gate of round 3 stands. The verdict stays **PASS**.
