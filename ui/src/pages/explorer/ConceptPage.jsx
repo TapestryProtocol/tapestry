@@ -5,6 +5,8 @@ import { pageOutcome } from '@tapestry/explorerConcept';
 import FailurePanel from './FailurePanel';
 import KindLine from './KindLine';
 import NotFound from './NotFound';
+import { Bars } from './Reading';
+import { Card } from './ds/Card';
 import Tabs from './Tabs';
 import { readAnswer, readPage } from './readAll';
 
@@ -12,9 +14,11 @@ import { readAnswer, readPage } from './readAll';
  * /explorer/concept/{key}: one concept's page (tapestry-explorer-read #3; ADR tapestry-explorer-read/0003 Decisions 5, 6
  * and 7). It stays mounted across its tabs, and starts afresh for each key, so its own read runs once a concept.
  *
- * The page read runs first. While it runs, the main area reads "Reading this concept…" (X85) and no other read starts.
- * It answers one of four ways (pageOutcome): a concept with a superset shows the head (K3's kind line, the name, K3's
- * sentence), the tabs and the tab in view, through the outlet; a key that names no node shows X49 and X50; a header
+ * The page read runs first. While it runs, the main area reads "Reading this concept…" (X85), a render after its
+ * status region so a screen reader hears it, over a bar for the title and a mounted card of three bars (design guide,
+ * Page frame), and no other read starts. It answers one of four ways (pageOutcome): a concept with a superset shows
+ * the head (K3's kind line, the name, K3's sentence no wider than --container-prose), the tabs and the tab in view,
+ * through the outlet; a key that names no node, or that is no tapestryKey at all, shows X49 and X50; a header
  * with no superset shows its name and X100; a node of another kind shows its name, which the resolve read gives. Each
  * of the last three offers "Go to Concepts" and nothing else. A failed read shows X43 for "this concept" with "Try
  * again", which repeats that read alone. A 401 or a 403 goes to the gate.
@@ -38,6 +42,9 @@ function OneConcept({ conceptKey }) {
   // The name of a node of another kind: { state: 'reading' | 'in' | 'failed', name }.
   const [other, setOther] = useState({ state: 'reading', name: null });
   const [otherRun, setOtherRun] = useState(0);
+  // The status region stands from the first render and takes X85 a render later, as the tables' regions do.
+  const [captionOn, setCaptionOn] = useState(false);
+  useEffect(() => { setCaptionOn(true); }, []);
 
   useEffect(() => {
     let live = true;
@@ -85,7 +92,14 @@ function OneConcept({ conceptKey }) {
 
   const reading = page.outcome === 'reading' || (page.outcome === 'other-kind' && other.state === 'reading');
   let body = null;
-  if (page.outcome === 'failed') {
+  if (reading) {
+    body = (
+      <>
+        <span className="explorer-bar explorer-bar-long" aria-hidden="true" />
+        <Card className="explorer-mounted-card"><Bars /></Card>
+      </>
+    );
+  } else if (page.outcome === 'failed') {
     body = <FailurePanel pageTitle title={fill(WORDS.X43, { name: FILLS.thisConcept })} onTryAgain={readAgain} />;
   } else if (page.outcome === 'not-found') {
     body = <NotFound title={WORDS.X49} lines={[fill(WORDS.X50, { tapestryKey: conceptKey })]} />;
@@ -101,7 +115,7 @@ function OneConcept({ conceptKey }) {
         <div className="explorer-head">
           <KindLine kind={WORDS.K3.kind} />
           <h1 className="h2">{title}</h1>
-          <p className="body-small">{WORDS.K3.sentence}</p>
+          <p className="body-small explorer-sentence">{WORDS.K3.sentence}</p>
         </div>
         <Tabs conceptKey={conceptKey} title={title} />
         <Outlet context={context} />
@@ -111,7 +125,7 @@ function OneConcept({ conceptKey }) {
 
   return (
     <>
-      <p role="status" className="explorer-status body-small">{reading ? fill(WORDS.X85[3], { name: FILLS.thisConcept }) : null}</p>
+      <p role="status" className="explorer-status body-small">{reading && captionOn ? fill(WORDS.X85[3], { name: FILLS.thisConcept }) : null}</p>
       {body}
     </>
   );

@@ -240,3 +240,18 @@ A second script called each read through `callOperation` in its node process, wi
 - Each answer matched the graph the script wrote. Elements answered 1,408 rows, each once, with 1,744 direct sets, the figure a plain statement counts. Sets answered 49 rows, one of them the superset. Tapestries answered the two that list word, with 7 kept and 0 unread.
 
 **Against Decision 11's bound.** The cold Elements read took 1.34 s in all, under the 2 s bound. So Implementation goes on, and the concept's tables keep every row in the page. The graph holds one size, the owner's. Each walk starts at the concept's header and never reaches the elements outside word.
+
+## Amendment 1 (2026-12-10, review round 1): what the fixes settled
+
+Review round 1 found two places where the build contradicts the story's own words, and seven smaller ones. The owner ruled at the round 1 gate: fix every finding. The fixes settle four points this ADR's text leaves open or states otherwise. The owner ratifies them at the gate into review round 2.
+
+1. **A key that is no tapestryKey at all shows the not-found state.** `graph list-concepts` refuses such a key with 400 `invalid-input` on the input `concept`, before any lookup. Decision 7 gains that row: the page shows X49 as its title, X50 with the key as written, and "Go to Concepts", as for `unknown-node` (404). Any other 400 stays a failed read. The story's criterion "Addresses" and the design guide's B24 ask for this. The test plan had fixed the opposite, and the owner ruled for the criterion.
+2. **The card "Under which concepts" links its concept names.** Each bold name of another concept opens that concept's "Overview" through `conceptPath`, and each bold "word" of X97 opens the word's through the placement answer's `word`. This concept's own name and X88's "word" stay text, as do the set names until queue story 12. `underLines` takes the answer's `word` as a fourth argument and gives each such bold part its tapestryKey as `key`, as `sitsUnderParts` does for Decision 9. The story's planning call Q3 asks for this.
+3. **The reading states follow the design guide.** In Decision 6's "While it reads" column:
+   - each of the two cards holds its title, then X85's fourth form for its fill (`under`, `tapestries`) in a status region, then three bars of 320, 240 and 96 px, 12 px apart (Mounted card);
+   - the page holds X85 "Reading this concept…", then a bar of 320 by 16 px for the title on the page ground, then a mounted card with three bars (Page frame).
+
+   Each caption arrives in its region a render after the region, as the tables' captions do, so a screen reader hears it (B34). `ui/src/pages/explorer/Reading.jsx` draws a card's state. A mounted card takes `--space-6` of padding, and its title is an `h2` in the class `h4`. K3's sentence is no wider than `--container-prose` (Title block).
+4. **A cell that holds the more button takes the control padding.** Decision 8's lists put a 44 px button in a cell whose text padding made the row 69 px. `ExplorerTable`'s column gains `control(row)`. Where it is true, the cell takes the Table card's control padding (rule 4), and the row keeps 48 px and a line. The two list columns pass it, true past two names. The names take the button's side padding on each line, so they start 16 px from the cell's edge.
+
+*Smaller fixes with no Decision of their own:* `graph list-concepts`' description names `steps` beside `reading` and `chain`. OPEN.md row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` records that `graph list-tapestries` needs `tapestry` in the installed-firmware kernel before `firmwareUuid` moves onto it. LT15 reads a node more tapestries list than one chunk holds.

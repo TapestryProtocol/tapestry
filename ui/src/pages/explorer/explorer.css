@@ -283,11 +283,15 @@
   position: absolute;
 }
 
-/* The page head: the kind line, with its kind word semibold, then the title. */
+/* The page head: the kind line, with its kind word semibold, then the title, then a sentence no wider than
+   --container-prose (Title block). */
 .explorer .explorer-head {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+.explorer .explorer-sentence {
+  max-width: var(--container-prose);
 }
 .explorer .explorer-kind-word {
   font-weight: var(--font-weight-semibold);
@@ -368,6 +372,18 @@
    card, rule 2; R3-NarrowConcepts). */
 .explorer .explorer-table .explorer-one-line {
   white-space: nowrap;
+}
+
+/* A cell that holds a button takes the control padding, so its row keeps 48 px and a line (Table card, rule 4). Its
+   names take the button's side padding on every line they wrap to, so the names and the button's words start 16 px
+   from the edge of the cell, as body text does. */
+.explorer .explorer-table td.explorer-cell-control {
+  padding: var(--space-0-5) var(--space-2);
+}
+.explorer .explorer-cell-control .explorer-more-names {
+  padding-left: var(--space-2);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* The skeleton: its caption in the card's status region, then five still rows of 49 px. A bar is the muted ground and
@@ -645,22 +661,20 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* "Overview": its cards one under another. A card holds its title, then its lines; the first card holds the rows
-   "Names" and "Description", then the three counts. The description shows six lines, then "Show all". */
+/* "Overview": its cards one under another. A mounted card has --space-6 of padding and holds its title in h4, then
+   its lines (Mounted card); the first card holds the rows "Names" and "Description", then the three counts. The
+   description shows six lines, then "Show all". The page's reading state draws the same card. */
 .explorer .explorer-overview {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
-.explorer .explorer-overview-card {
+.explorer .explorer-mounted-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-3);
-  padding: var(--space-4);
-}
-.explorer .explorer-card-title {
-  font-weight: var(--font-weight-semibold);
+  padding: var(--space-6);
 }
 .explorer .explorer-facts {
   display: flex;
@@ -695,13 +709,23 @@
 .explorer .explorer-counts .explorer-bar-count {
   margin-left: 0;
 }
+/* A mounted card's reading state: the caption, then three bars 12 px apart, 320, 240 and 96 px wide (Mounted card;
+   Skeleton with its caption). The page's title bar is the long one. A bar never runs past its card. */
 .explorer .explorer-card-lines {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
-.explorer .explorer-bar-line {
-  width: 60%;
+.explorer .explorer-bar-long {
+  width: 320px;
+  max-width: 100%;
+}
+.explorer .explorer-bar-medium {
+  width: 240px;
+  max-width: 100%;
+}
+.explorer .explorer-bar-short {
+  width: 96px;
 }
 .explorer .explorer-card-list {
   display: flex;
@@ -711,7 +735,7 @@
   padding: 0;
   list-style: none;
 }
-.explorer .explorer-overview-card .explorer-failure {
+.explorer .explorer-mounted-card .explorer-failure {
   max-width: none;
 }
 

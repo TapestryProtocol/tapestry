@@ -63,7 +63,7 @@ export default function SetsTable() {
         </span>
       ),
     },
-    { key: 'inside', term: WORDS.X121[1], width: '40%', cell: (row) => (holders(row).length ? <MoreList names={holders(row)} /> : WORDS.X148) },
+    { key: 'inside', term: WORDS.X121[1], width: '40%', control: (row) => holders(row).length > 2, cell: (row) => (holders(row).length ? <MoreList names={holders(row)} /> : WORDS.X148) },
     { key: 'elements', term: WORDS.X121[2], numeric: true, width: '20%', cell: (row) => (elementsOf(row) === null ? null : elementsOf(row).toLocaleString('en-US')) },
   ], []);
 

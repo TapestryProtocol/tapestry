@@ -5,7 +5,7 @@ import { countWords, namesLine, underLines, byName } from '@tapestry/explorerCon
 import { conceptPath } from '@tapestry/explorerAddress';
 import { Card } from './ds/Card';
 import FailurePanel from './FailurePanel';
-import Parts from './Parts';
+import Reading from './Reading';
 import { FAILED, IN, useReadAll, useReadOne } from './readAll';
 
 /**
@@ -15,9 +15,11 @@ import { FAILED, IN, useReadAll, useReadOne } from './readAll';
  * repeats its own read alone.
  *
  * "{n} sets" and "{n} elements" link to their tabs; "{n} properties" stands as plain text until tapestry-explorer-read
- * #4. The concept and set names under "Under which concepts" and the tapestry names stand as plain text until queue
- * story 12. The description clamps at six lines with "Show all" (X70), measured before it paints, as the table's
- * descriptions are.
+ * #4. Under "Under which concepts" each bold name of another concept opens its Overview, and so does each bold "word"
+ * of X97, through the placement answer's `word` (the story's Q3; review round 1). The set names there and the
+ * tapestry names stand as plain text until queue story 12. While a card reads, it holds its title, the caption X85
+ * and three still bars (design guide, Mounted card). The description clamps at six lines with "Show all" (X70),
+ * measured before it paints, as the table's descriptions are.
  */
 
 const LIST = '/api/tapestry/graph/list-concepts';
@@ -28,13 +30,14 @@ const LINKED = { sets: 'sets', elements: 'elements' };
 const overflows = (node) => !!node && node.scrollHeight > node.clientHeight;
 const rowOf = (data) => (Array.isArray(data.concepts) && data.concepts[0] ? data.concepts[0] : null);
 
-/** A still bar or skeleton lines, hidden from assistive technology. */
-function Lines({ count }) {
-  return (
-    <div className="explorer-card-lines" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => <span key={i} className="explorer-bar explorer-bar-line" />)}
-    </div>
-  );
+/** A line of "Under which concepts": a bold part with a key opens that concept's Overview, as the Concepts table's
+ *  "Sits under" cells do (ADR Decision 9). */
+function UnderLine({ parts }) {
+  return parts.map((p, i) => {
+    if (!p.bold) return <span key={i}>{p.text}</span>;
+    if (!p.key) return <strong key={i}>{p.text}</strong>;
+    return <Link key={i} to={conceptPath(p.key)} className="explorer-link"><strong>{p.text}</strong></Link>;
+  });
 }
 
 function Description({ text }) {
@@ -97,7 +100,7 @@ export default function ConceptOverview() {
   }, onReadStatus);
   const placement = useReadOne(LIST, { concept: key, placement: 'true', pov: 'everyone' }, (data) => {
     const row = rowOf(data);
-    return row && row.placement ? row.placement : null;
+    return row && row.placement ? { placement: row.placement, word: typeof data.word === 'string' ? data.word : null } : null;
   }, onReadStatus);
   const tapestries = useReadAll(TAPESTRIES, { lists: key, pov: 'everyone', limit: '200' }, 'tapestries', onReadStatus);
 
@@ -106,11 +109,11 @@ export default function ConceptOverview() {
 
   let under;
   if (placement.state === IN) {
-    under = underLines(placement.value, concept.name, WORDS).map((line, i) => <p key={i} className="body-small"><Parts of={line} /></p>);
+    under = underLines(placement.value.placement, concept.name, WORDS, placement.value.word).map((line, i) => <p key={i} className="body-small"><UnderLine parts={line} /></p>);
   } else if (placement.state === FAILED) {
     under = <FailurePanel title={fill(WORDS.X43, { name: FILLS.under })} onTryAgain={placement.retry} />;
   } else {
-    under = <Lines count={2} />;
+    under = <Reading caption={fill(WORDS.X85[3], { name: FILLS.under })} />;
   }
 
   let lists;
@@ -125,12 +128,12 @@ export default function ConceptOverview() {
   } else if (tapestries.state === FAILED) {
     lists = <FailurePanel title={fill(WORDS.X43, { name: FILLS.tapestries })} onTryAgain={tapestries.retry} />;
   } else {
-    lists = <Lines count={2} />;
+    lists = <Reading caption={fill(WORDS.X85[3], { name: FILLS.tapestries })} />;
   }
 
   return (
     <div className="explorer-overview">
-      <Card className="explorer-overview-card">
+      <Card className="explorer-mounted-card">
         {(names || description) && (
           <dl className="explorer-facts">
             {names && (
@@ -150,12 +153,12 @@ export default function ConceptOverview() {
         {counts.state === FAILED && <FailurePanel strip title={fill(WORDS.X43, { name: FILLS.counts })} onTryAgain={counts.retry} />}
         <Counts conceptKey={key} read={counts} />
       </Card>
-      <Card className="explorer-overview-card">
-        <h2 className="explorer-card-title body">{WORDS.X95}</h2>
+      <Card className="explorer-mounted-card">
+        <h2 className="h4">{WORDS.X95}</h2>
         {under}
       </Card>
-      <Card className="explorer-overview-card">
-        <h2 className="explorer-card-title body">{WORDS.X98[0]}</h2>
+      <Card className="explorer-mounted-card">
+        <h2 className="h4">{WORDS.X98[0]}</h2>
         {lists}
       </Card>
     </div>

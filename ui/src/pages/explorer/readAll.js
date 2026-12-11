@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * How every Explorer table and card reads (ADR tapestry-explorer-read/0003 Decision 6): one answer, one page, or every
- * page of a read. Each caller passes the read's whole address, so each address the Explorer reads stands written in
- * one file.
+ * page of a read. Each caller passes the read's whole address, and this file holds none.
  *
  *   readAnswer(path, query)                       { status, body }: status 0 when the request failed, body null when
  *                                                 the answer holds no JSON

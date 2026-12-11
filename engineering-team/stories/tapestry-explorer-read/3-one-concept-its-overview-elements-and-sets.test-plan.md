@@ -281,7 +281,7 @@ Review round 1 found two places where the build contradicts the story's own word
 - While the page read runs, the main area holds the status region with X85 "Reading this concept…", one bar for the title outside any card, and a mounted card (the design system's Card) with three bars.
 - Each caption above arrives in its status region one render after the region, as the tables' captions do.
 - A table cell that holds a button carries the class `explorer-cell-control`. A cell with no button carries none.
-- The page suite's `open()` records, for each render, the words of every status region (`p.statuses`). `heldBack(p, caption)` reads that record.
+- The page suite's `open()` records, for each render, the words of every status region (`p.statuses`). `heldBack(p, caption)` reads that record. *Corrected in the fix round:* the record first held the regions' words alone, and `heldBack` compared two renders by their count of regions. When a card's caption arrives, the other card's read can finish and its region leave in the same render, so the count differs. Each region is now named by the title of the card that holds it, or "page", and `heldBack` asks that the same region stood empty a render before. On round 1's source files the suite still fails CG3, CG8, CG9, CG10 and CG16.
 
 | Finding | Tests | File | Level |
 |---|---|---|---|
@@ -310,3 +310,17 @@ tapestry-explorer-concept     11 passed, 5 failed  CG3: the key dog reads X43 "c
                                                    explorer-cell-control
 list-tapestries               15 passed, 0 failed  LT15 passes: a guard of the chunk loop
 ```
+
+**After the fix round:** `tapestry-explorer-concept-lib` 14 passed, 0 failed; `tapestry-explorer-concept` 16 passed, 0 failed; `list-tapestries` 15 passed, 0 failed. The scoped gate over the branch, run `20261211T000128Z-2551-e604` with round 1's list of 93 suites, reads PASS: 4,539 passed, 0 failed, 163 skipped (live tests), 257 of 257 suites.
+
+**The browser run after the fix round**, against a fresh `vite build` served with a fake API, in Dark, at 1440 px unless named:
+
+- custom nip's card "Under which concepts" links "written content" and both bold "word"s of X97, each to its concept's address; its own name stays bold text;
+- a mounted card has 24 px of padding, and its title is an `h2` in `h4`, 20 px, with no margin;
+- with the placement read slowed, the card reads "Reading the concepts this concept sits under…" over bars of 320, 240 and 96 px, each 16 px high, their tops 28 px apart;
+- with the page read slowed, the main area reads "Reading this concept…" over a 320 by 16 px bar and a card with the three bars;
+- `/explorer/concept/dog` shows X49, X50 with "dog", and "Go to Concepts", with no "Try again";
+- the K3 sentence stops at 768 px (`--container-prose`) in a 976 px main area;
+- a closed row whose names fit one line stands 49 px with the button; its names and the button's words start 16 px from the cell's edge, as plain cells do; a row whose names wrap stands 69 px, every line of names inset 16 px; an open row of five names stands 89 px.
+
+At 800 px the long set names of the fake wrap, and a row with the button stands taller, as wrapped text does. The records are in `tmp/explorer-3/browser/` (`fake-api-r1.js`, `dist4`, `r1-*.jpg`).

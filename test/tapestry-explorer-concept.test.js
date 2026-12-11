@@ -761,15 +761,25 @@ function hiddenBars(scope) {
   })(scope, false);
   return out;
 }
-/** The words of each status region of a tree, in order. */
-const statusTexts = (tree) => all(tree, (x) => !!x && typeof x === 'object' && !!x.props && x.props.role === 'status').map((x) => flat(text(x)));
-/** Whether `caption` first stood in a status region a render after that region stood empty, so a screen reader hears
- *  it (B34; the tables do the same, ElementsTable.jsx). */
+/** Each status region of a tree as [where, words]: where is the title of the card that holds it, or "page" outside any
+ *  card, so a region keeps its name from one render to the next while other regions come and go (corrected in the
+ *  fix round: the first form compared the regions by count). */
+function statusTexts(tree) {
+  const isNode = (x) => !!x && typeof x === 'object' && !!x.props;
+  const cards = all(tree, (x) => isNode(x) && x.props['data-ds'] === 'Card');
+  return all(tree, (x) => isNode(x) && x.props.role === 'status').map((x) => {
+    const card = cards.filter((c) => contains(c, x)).pop();
+    const h = card ? all(card, (y) => isNode(y) && /^h[1-6]$/.test(y.type))[0] : null;
+    return [card ? (h ? flat(text(h)) : 'card') : 'page', flat(text(x))];
+  });
+}
+/** Whether `caption` first stood in a status region a render after that same region stood empty, so a screen reader
+ *  hears it (B34; the tables do the same, ElementsTable.jsx). */
 function heldBack(p, caption) {
-  const i = p.statuses.findIndex((s) => s.includes(caption));
+  const i = p.statuses.findIndex((s) => s.some(([, words]) => words === caption));
   if (i < 1) return false;
-  const before = p.statuses[i - 1];
-  return before.length === p.statuses[i].length && !before.includes(caption) && before.includes('');
+  const where = p.statuses[i].find(([, words]) => words === caption)[0];
+  return p.statuses[i - 1].some(([w, words]) => w === where && words === '');
 }
 /** A card's title element: the heading whose words are `title`. */
 const titleIn = (scope, title) => visibleAll(scope, (x) => /^h[1-6]$/.test(x.type) && flat(vtext(x)) === title)[0] || null;

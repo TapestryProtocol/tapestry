@@ -130,12 +130,20 @@ These are the build's own small calls, each logged at Implementation.
 - **`docs/STACK.md` states the operations built again.** It read 50 built of 68 planned and was already behind. It now reads 56 of 76.
 - **Three page files beyond the Implementation notes.** `KindLine.jsx` draws the kind line both page heads share. `useTableView.js` keeps a concept table's view in its address. The Concepts table keeps its own, which also opens "All" for a choice whose count is 0. `readAll.js` holds the read hooks `useReadAll` and `useReadOne` beside the functions Decision 6 names.
 - **`conceptPath` writes the key as it is.** A tapestryKey is a UUID, so it needs no encoding, and CT1 reads Decision 5's spelling.
-- **The concept names under "Under which concepts" stand as bold text.** Decision 9 names links in the Concepts table's cells. The guide's links from this card's set names wait for queue story 12, with the other links from names.
 - **A concept with a superset and no name opens from its Name cell.** The cell's X84 caption is the link.
 - **The description on "Overview" clamps at six lines** through its own class, `explorer-clamp-six`. The table's clamp stays at three.
 - **A failed page read or resolve read shows X43 as the page's one heading,** as X212 stands when the role check fails.
 - **`ExplorerTable` shows no choice row for one choice or none.** The two concept tables pass none.
 - **The address `/explorer` sends to the Concepts table once the gate opens.** Its redirect is a child route now, so it waits for the role check as every Explorer page does.
+
+**Review round 1's fixes** add these calls. ADR 0003's Amendment 1 records what the fixes settled in its Decisions.
+
+- **One correction to a round 1 test.** `heldBack` in `tapestry-explorer-concept.test.js` first compared each render's status regions by count. When a card's caption arrives, another card's read can finish and its region leave in the same render, so the count differs. The helper now names each region by the title of the card that holds it, or "page". It still fails on the code before the fix, where no card had a status region and the page's caption stood in its first render. The owner accepts or returns it at the gate into review round 2.
+- **A page file beyond the Implementation notes.** `Reading.jsx` draws a mounted card's reading state: the status region, its caption held back one render, and the three bars. The page's reading card draws its bars too.
+- **`explorer-overview-card` is now `explorer-mounted-card`,** since the page's reading state draws the same card.
+- **The page's title bar stands on the page ground,** as the Page frame gives it, though the Skeleton's rule puts bars on a card only.
+- **A list of names past two stays inline text.** Its names take the button's side padding on every line they wrap to. A cell whose names fit one line stands 49 px with the button. One whose names wrap stands 69 px, as wrapped text would.
+- **`readAll.js`'s header no longer claims each address stands in one file.** The review's tenth note found the address of `graph list-concepts` in three.
 
 ## Linked artifacts
 

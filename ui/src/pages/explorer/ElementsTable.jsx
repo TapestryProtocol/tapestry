@@ -49,7 +49,7 @@ export default function ElementsTable() {
   }), []);
   const columns = useMemo(() => [
     { key: 'name', term: WORDS.X102[0], width: '45%', cell: (row) => nameOf(row) || <span className="caption">{WORDS.X84}</span> },
-    { key: 'sets', term: WORDS.X102[1], width: '55%', cell: (row) => <MoreList names={setNames(row)} /> },
+    { key: 'sets', term: WORDS.X102[1], width: '55%', control: (row) => setNames(row).length > 2, cell: (row) => <MoreList names={setNames(row)} /> },
   ], []);
 
   let body;
