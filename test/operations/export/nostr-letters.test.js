@@ -15,7 +15,8 @@
  *        gets its letter from its own tags: its kind, d first, json last, the rest by type and then values, content
  *        empty, the assistant's pubkey; the JSON the node stores, where nothing in it needs rewriting
  *   EL2  a set's s from its parent links: Walkers, linked under Lap Pets and unlinked from pet's superset, names Lap Pets
- *        alone; pet's superset, linked under animal's, names it; Strays, under pet's superset and alice's cat
+ *        alone; pet's superset, linked under animal's and put under word's by create-concept, names both; Strays, under
+ *        pet's superset and alice's cat
  *        superset, names pet's only (another author's parent derives nothing)
  *   EL3  z and n as the node holds them: Rex's letter names pet and Lap Pets, not animal, whose class thread reaches it;
  *        pet's superset keeps its z for superset, set and word (Context 3's conventions)
@@ -119,7 +120,10 @@ test('EL2 [AC2, Decision 4.2, memo #114]: a set\'s s comes from its parent links
   const { w, k } = m;
   assert(JSON.stringify(values(sentFor(m, k.walkers), 's')) === JSON.stringify([w.addr.lapPets]), `Walkers, linked under Lap Pets and unlinked from pet's superset, names Lap Pets alone; got ${show(values(sentFor(m, k.walkers), 's'))}`);
   assert(JSON.stringify(values(sentFor(m, k.lapPets), 's')) === JSON.stringify([w.addr.petSuperset]), 'Lap Pets names pet\'s superset');
-  assert(JSON.stringify(values(sentFor(m, k.petSuperset), 's')) === JSON.stringify([w.addr.animalSuperset]), `pet's superset, under animal's, names it; got ${show(values(sentFor(m, k.petSuperset), 's'))}`);
+  // And word's superset, which create-concept puts pet's under (story graph-operations-first-slice #104): the assistant's
+  // word-superset, at the address animal's superset has beside it.
+  const wordSuperset = w.addr.animalSuperset.replace(/:animal-superset$/, ':word-superset');
+  assert(JSON.stringify(values(sentFor(m, k.petSuperset), 's')) === JSON.stringify([w.addr.animalSuperset, wordSuperset]), `pet's superset, under animal's and word's, names both; got ${show(values(sentFor(m, k.petSuperset), 's'))}`);
   assert(JSON.stringify(values(sentFor(m, k.strays), 's')) === JSON.stringify([w.addr.petSuperset]), `Strays, also under alice's cat superset, names pet's superset only; got ${show(values(sentFor(m, k.strays), 's'))}`);
 });
 

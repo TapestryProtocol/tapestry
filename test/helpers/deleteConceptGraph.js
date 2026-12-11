@@ -56,8 +56,9 @@
  *   hut      its concept graph is igloo's too      tent    a tapestry wired as a second concept graph
  *   villa    its property roof is manor's too      lodge   a node that isn't a property hangs under its primary property
  *   cave     has no superset
- * Helpers: toy, interest, juice, stool, bench, oak, igloo, manor, statue, place, garden (its superset under toy's and, by
- * hand, word's) with its element Rosemary (el.rosemary) and Weed, which delete-node then deletes (el.weed).
+ * Helpers: toy, interest, juice, stool, bench, oak, igloo, manor, statue, place, garden (its superset under toy's and
+ * word's, which graph create-concept puts every new concept's superset under: story graph-operations-first-slice #104)
+ * with its element Rosemary (el.rosemary) and Weed, which delete-node then deletes (el.weed).
  *
  * Sets, all under garden's superset unless said (set.<id>)
  *   go: flower (described), herb (in kitchen), long (under garden's superset and kitchen), rose (also an element of
@@ -340,8 +341,8 @@ async function build() {
   b.link(n(sup('toy')), 'HAS_ELEMENT', stray);
   b.removeNode(n(sup('cave')));
 
-  // garden: its superset under word's, as firmware puts its own; its superset and properties set also labelled Set
-  b.link(n(k.supersets.word), 'IS_A_SUPERSET_OF', n(sup('garden')));
+  // garden: its superset under word's, which create-concept made (story graph-operations-first-slice #104), where this
+  // seed linked it by hand before; its superset and properties set also labelled Set
   for (const key of [sup('garden'), made.garden.nodes.properties]) { const x = n(key); if (!x.labels.includes('Set')) x.labels.push('Set'); }
   const gardenSup = n(sup('garden'));
   const aSet = (id, { uuid, name, author = TA, labels = ['NostrEvent', 'ListItem', 'Set'], lettered = true, hollow = false }) => {
