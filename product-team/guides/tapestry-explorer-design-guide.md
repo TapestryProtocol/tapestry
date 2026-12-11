@@ -845,7 +845,7 @@ A screen on the canvas is a still. It cannot show these things, so this guide gi
 - **Screen:** [R3-Rover](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-Rover) shows the card "Validation nodes".
 - **Visual:** A list in a card, one row for each validation node, with a 1 px `--border-hairline` line between rows. It is a list, so it has no column headings. A row holds the node's name as a link 44 px high, the concept's name alone at semibold weight, the mark, and under them each reason with its line in `body-small`. The row of the concept that the word is seen from carries the quiet caption "seen from here" (X131). That caption is `--text-muted`, which the card under it allows.
 - **Behavior:** The rows fill the card "Validation nodes" on a word's page (B10, X130). They follow the order of the switch (B11). A name opens the page of that JSON Schema node.
-- **Empty / loading / error:** While the Explorer reads, the name stays and the word "Checking…" stands in the pill's place. After a failure the failure panel takes the list's place in the card, with X36 and "Try again". With nothing to list, the card holds one `body-small` sentence: X132 or X133.
+- **Empty / loading / error:** While the Explorer reads, the name stays and the word "Checking…" stands in the pill's place. After a failure the failure panel takes the list's place in the card, with X36 and "Try again". With nothing to list, the card holds one `body-small` sentence: X133. X132 is retired (B19).
 
 ### Cards and tables
 
@@ -1407,7 +1407,7 @@ Screens: R3-GraphPicker is the part. R3-PickerOpen, R3-PickerBrain, R3-PickerOth
 - Typing two or more characters shows up to eight results in a floating panel. With fewer characters the panel reads "Type two or more characters." (X56). The last line of the panel is the link "Open the results page" (X213).
 - The arrow keys move the marked result. Enter with a result marked opens it. Enter with none marked opens the results page. Esc closes the panel.
 - Search matches a whole word or the start of a word, in names, descriptions and field values. "geon" finds "Geon / 4-geon" and "geons". The screens draw a match at the start of a word only. No screen draws a match in the middle of a word.
-- Results are words and concepts. A concept and its concept header are one result, the concept. Each node is one result and shows once. Search does not look in tag nodes, change entries, person nodes or placeholders. The Nodes table and a tapestryKey find those.
+- Results are words and concepts. A concept and its concept header are one result, the concept. Each node is one result and shows once. Search does not look in tag nodes, change entries, person nodes, placeholders or nodes outside every concept (B20, PRD D53). The Nodes table and a tapestryKey find those. A concept header with no superset is a row of the Concepts table, so search still finds it as a concept (B30).
 - Search keeps to the graph in view. Inside a tapestry it returns nothing outside the tapestry.
 - One limit of today's search stays. Where a word's JSON sits in the Tapestry LMDB and no longer in the graph, search finds that word by its name and description only. No screen draws this.
 - Each result shows four things: the name as a link, its kind line, "Found in: {places}" (X54), and the passage with the found term semibold and underlined. A term found in several places lists each place: "Found in: Description, definition, aliases".
@@ -1550,7 +1550,7 @@ The trail is the route the reader took. A step is the graph in view, a table or 
 | a property | graph › Concepts › {the concept it is a property of} › Properties › {property} |
 | a JSON Schema node, a primary property, a concept header as a word, or another core node | graph › Concepts › {its concept} › Core nodes › {node} |
 | a relationship | the trail of the node it runs from, then › Relationships › {type} |
-| a word that is an element of no concept, a tag node, a change entry, a person node, a placeholder | graph › Nodes › {the thing} |
+| a node outside every concept, a tag node, a change entry, a person node, a placeholder | graph › Nodes › {the thing} |
 | the results page | graph › Search “{words}” |
 
 - "graph" stands for "Whole graph" or the tapestry's name.
@@ -1677,10 +1677,10 @@ Every page body opens with a kind line, a title and one sentence. The kind line 
 | P4 | a tapestry as the graph in view | R3-Physics, R3-PhysicsNodes, R3-PhysicsPicture, R3-PhysicsSearch, R3-BotTeamPicture, R3-TapestryMissing, R3-DarkPhysicsPicture |
 | P5 | a concept | R3-Dog, R3-DogElements, R3-DogSets, R3-DogProperties, R3-DogCoreNodes, R3-DogRelationships, R3-DogPictureMain, R3-JsonSchemaConcept, R3-CustomNip, R3-CustomNipElements, R3-CustomNipSetTree, R3-GrokBotProperties, R3-GrokBotPropertyTree, R3-GraphElementsFailing, R3-ElementsChecking, R3-RelationshipElements, R3-EmptyConcept, R3-LongDescription, R3-FailurePart, R3-DarkDog, R3-DarkFailurePart, R3-DarkEmptyConcept |
 | P6 | a concept header with no superset | R3-HeaderNoSuperset |
-| P7 | a word | R3-Rover, R3-RoverRelationships, R3-DecentralizedLists, R3-DecentralizedListsWritten, R3-Hint, R3-NarrowRover, R3-RelationshipRecord, R3-WordLinksText, R3-WordLinkValues, R3-PhysicsIdea, R3-WordNoRoute, R3-WordNoConcept, R3-WordNoSchema, R3-LoadingWord, R3-DarkRover |
+| P7 | a word | R3-Rover, R3-RoverRelationships, R3-DecentralizedLists, R3-DecentralizedListsWritten, R3-Hint, R3-NarrowRover, R3-RelationshipRecord, R3-WordLinksText, R3-WordLinkValues, R3-PhysicsIdea, R3-WordNoRoute, R3-WordNoSchema, R3-LoadingWord, R3-DarkRover |
 | P8 | a set, a property, a JSON Schema node or a graph node, each opened as a word | R3-Superset, R3-Set, R3-PropertyReportsTo, R3-PropertyDog, R3-SchemaEnumerated, R3-SchemaWrittenContent, R3-Schema, R3-WordFails, R3-WordMixed, R3-PhysicsOutside, R3-DarkWordFails |
 | P9 | a relationship | R3-Relationship, R3-RelationshipRecorded |
-| P10 | a node that is not a word | R3-TagNode, R3-ChangeEntry, R3-PersonNode, R3-Placeholder |
+| P10 | a node that is not a word | R3-TagNode, R3-ChangeEntry, R3-PersonNode, R3-Placeholder. R3-WordNoConcept draws a node outside every concept as a word, the reading PRD D53 replaced |
 | P11 | Advanced | R3-AdvancedNeo4j, R3-AdvancedTagNode, R3-StoredToday, R3-StoredBuiltGone, R3-StoredBuilt, R3-StoredThree, R3-StoredInvalid, R3-StoredTwoTags, R3-StoredView, R3-DarkStoredToday |
 | P12 | the results page | R3-SearchResults |
 | P13 | a refusal | R3-Refused, R3-RefusedSignedOut, R3-DarkRefused |
@@ -1740,7 +1740,7 @@ Top to bottom: the same head and tabs as P1. Then one card: the caption CP2, "Ev
 
 **B27 · Nodes table.**
 
-- Columns (X168): "Name", "Kind", "Labels", "Concepts". "Kind" is one of five words (X169): "word", "tag node", "change entry", "person node", "placeholder". "Labels" shows the stored labels as square tags. "Concepts" shows, for a word, the first two concepts the graph joins it to, then "and {n} more" (X82).
+- Columns (X168): "Name", "Kind", "Labels", "Concepts". "Kind" is one of six (X169): "word", "tag node", "change entry", "person node", "placeholder", "outside every concept". A header, a set or an item that no concept reaches reads "outside every concept" (B20, PRD D53). "Labels" shows the stored labels as square tags. "Concepts" shows, for a word, the first two concepts the graph joins it to, then "and {n} more" (X82).
 - Each label is a button that shows the stored label, its plain meaning and its count (X170). With none pressed the table lists every node. Pressing several lists the nodes that carry any of them. The total then reads as in "1 to 25 of 25,431 · nodes with NostrEventTag or GraphChange" (X171).
 - The table sorts by name. Nodes with no name of their own come last. It offers a sort on "Name" and on "Labels", and none by date. The list of what changed lately is a later phase.
 - A node with no name shows a worked-out name with the caption "no name of its own" (X84). A json tag node reads "json tag node of {name}". Any other tag node reads "{type} tag node of {name}". A change entry reads "{operation} · {date}". A person node reads "person {8 characters}…". A placeholder reads "placeholder for {name}".
@@ -1904,7 +1904,7 @@ Screens: R3-Dog, R3-DogElements, R3-DogSets, R3-DogProperties, R3-DogCoreNodes, 
 
 **B30 · A concept header with no superset.**
 
-It opens the concept page with the kind line K4, "Concept · a concept header with no superset in this graph", and the header's name as title. Two lines stand under the title. X100: "This concept header has no superset in this graph, so it has no sets, properties or elements here." X101: "This graph holds 1 of its 8 core nodes." The tabs are "Overview" and "Relationships" (X178). The overview shows the rows "Names" and "Description", the three counts as 0, 0, 0, and the quiet link "Open the concept header as a word". Its author shows in Advanced only, reached from its word page. In a picture it stands alone. Real case: the concept header tag by another author.
+It opens the concept page with the kind line K4, "Concept · a concept header with no superset in this graph", and the header's name as title. Two lines stand under the title. X100: "This concept header has no superset in this graph, so it has no sets, properties or elements here." X101: "This graph holds 1 of its 8 core nodes." The tabs are "Overview" and "Relationships" (X178). The overview shows the rows "Names" and "Description", the three counts as 0, 0, 0, and the quiet link "Open the concept header as a node" (X242). No concept reaches the header, so it is not a word (PRD D53), and the link opens it as a node outside every concept (B20). Its author shows in Advanced only, reached from that page. In a picture it stands alone. Real case: the concept header tag by another author.
 
 Screen: R3-HeaderNoSuperset.
 
@@ -1914,7 +1914,7 @@ Screen: R3-HeaderNoSuperset.
 
 Head, top to bottom:
 
-1. the kind line, the title and the sentence. The kind line is K5, "Word · an element of **{concept}**", for a word of one concept; K6, "Word · an element of {n} concepts", for a word of several; K7, "Word · an element of no concept";
+1. the kind line, the title and the sentence. The kind line is K5, "Word · an element of **{concept}**", for a word of one concept; K6, "Word · an element of {n} concepts", for a word of several. A word is an element of at least one concept (PRD D53), so K7 is retired;
 2. when the word fails the concept it is seen from: the Fails mark, its first reason and the reason's line, under the title and above everything else;
 3. the switch "Seen from: {concept}" (X124), a labeled menu button, or the line X125 for a word with one concept. "Seen from" carries a hint (B11);
 4. the tabs "Overview" and "Relationships", and the quiet link "Advanced" as the last link of the same row (X126).
@@ -1965,11 +1965,11 @@ A link by key is the text "tapestry:" followed by a tapestryKey, inside a word's
 - A table of one page shows its total with its noun from L20, as in "1 relationship".
 - Real case: Rover has one HAS_ELEMENT row under "To this word", with the total "1 relationship", and four tag nodes. Its "From this word" holds L21.
 
-**B19 · A word with no validation node.**
+**B19 · Retired.**
 
-A header, a set or an item that is an element of no concept opens the word page with the kind line K7, the tier line TL5 and Tier 1. Under the title stands X132: "This word is an element of no concept. So it has no validation node, and nothing checks it." The card "Validation nodes" holds the same sentence and no row. The page has no switch.
+B19 opened a header, a set or an item that no concept reaches as a word with no validation node. On 2026-12-10 the owner decided that such a node is not a word (PRD D53, open question 10). It opens as a node outside every concept (B20). K7, TL5 and X132 are retired with B19. R3-WordNoConcept still draws the old reading.
 
-Screens: R3-Rover, R3-RoverRelationships, R3-DecentralizedLists, R3-DecentralizedListsWritten, R3-Hint, R3-NarrowRover, R3-RelationshipRecord, R3-WordLinksText, R3-WordLinkValues, R3-PhysicsIdea, R3-WordNoRoute, R3-WordNoConcept, R3-WordNoSchema, R3-LoadingWord, R3-DarkRover.
+Screens: R3-Rover, R3-RoverRelationships, R3-DecentralizedLists, R3-DecentralizedListsWritten, R3-Hint, R3-NarrowRover, R3-RelationshipRecord, R3-WordLinksText, R3-WordLinkValues, R3-PhysicsIdea, R3-WordNoRoute, R3-WordNoSchema, R3-LoadingWord, R3-DarkRover.
 
 ### The three tiers of a word's page
 
@@ -1991,7 +1991,7 @@ The tier line is a quiet row of its own over the fields card. It names the tier 
 | TL2 | the word fails it | "Tier 1, generic · name and description, because this word fails the JSON Schema of the concept **{concept}**" |
 | TL3 | the mark is Could not be checked | "Tier 1, generic · name and description, because the Explorer could not check this word" |
 | TL4 | the concept has no JSON Schema (a sample, B33) | "Tier 1, generic · name and description, because the concept **{concept}** has no JSON Schema" |
-| TL5 | the word is an element of no concept | "Tier 1, generic · name and description, because this word is an element of no concept" |
+| TL5 | retired: a node that no concept reaches is not a word (PRD D53) | none |
 | TL6 | the mark has not arrived | "Working out which view to show…" |
 | TL7 | the check did not run | "Tier 1, generic · the check did not run" |
 | TL8 | a Tier 3 view exists and shows | "Tier 3, custom · a page made for the concept **{concept}**", with the button "Show Tier 2" |
@@ -2055,7 +2055,7 @@ Screens: R3-Relationship, R3-RelationshipRecorded. R3-RelationshipRecord draws t
 
 **B20 · Nodes that are not words.**
 
-Four kinds of node are not words: a tag node, a change entry, a person node and a placeholder. The page holds the kind line, the worked-out name (B27), one block sentence, the tabs "Overview" and "Relationships", and the link "Advanced". A change entry has no Relationships tab and so no tab row.
+Five kinds of node are not words: a tag node, a change entry, a person node, a placeholder and a node outside every concept. The page holds the kind line, a title, one block sentence, the tabs "Overview" and "Relationships", and the link "Advanced". The title is the worked-out name (B27), or the node's own name where it has one. A change entry has no Relationships tab and so no tab row.
 
 | Node | Kind line | Block sentence | Overview: a table of what it holds |
 |---|---|---|---|
@@ -2063,12 +2063,14 @@ Four kinds of node are not words: a tag node, a change entry, a person node and 
 | change entry | K22: "Node · a change entry, which is not a word" | "This node is not a word. It records one change made through a graph operation. Nothing checks it." | "When"; "Who", one of "the instance's owner", "an admin", "a caller on this machine" (X164); "Operation"; "Nodes it touched", links by key; "What changed", a table (X163) |
 | person node | K23: "Node · a person node, which is not a word" | "This node is not a word. It stands for one public key. Nothing checks it." | "Public key" (X166), cut to 8 characters; the line "The Explorer does not show people's names yet." |
 | placeholder | K24: "Node · a placeholder, which is not a word" | "This node is not a word. It stands for a node this graph does not hold. Nothing checks it." | the labels "Stands for" and "Why it is here" (X167). "Stands for" holds the address with its key cut to 8 characters. "Why it is here" holds the sentence "This instance's concept header {name} points at a concept header that this graph does not hold." |
+| node outside every concept | K27: "Node · a node outside every concept, which is not a word" | "This node is not a word. No concept reaches it, so nothing says what its data should be, and nothing checks it." | "Names" and "Description" (X93, X127), with "Not set" (X83) for a missing value |
 
 - A node that a change entry names and the graph no longer holds shows its key cut, as plain text, with "no longer in this graph" (X165).
 - No relationship joins a change entry to anything, so it has no Relationships tab.
 - A tag node's Relationships tab shows the HAS_TAG relationship to the node it belongs to.
 - A person node's Relationships tab lists its FOLLOWS relationships.
 - A placeholder's Relationships tab lists the REFERENCES relationships that point at it.
+- A node outside every concept is a header, a set or an item that no concept reaches (PRD D53). Its title is its own name. Its Relationships tab lists the relationships that start or end at it, and leaves its tag nodes to Advanced, as a word's tab does (B26). Its JSON sits in its json tag node, which Advanced's "Neo4j properties" lists. On 2026-12-08 the owner's instance held twelve: six concept headers by other authors, four supersets and two other items. The six headers each also open their own concept page (B30). No screen draws this page. R3-WordNoConcept draws one of these nodes under the reading that D53 replaced.
 - A reader reaches a placeholder in three ways. The first is the REFERENCES row on the Relationships tab of the instance's own concept header that points at it. The second is its row in the Nodes table. The third is its tapestryKey. No label finds placeholders alone.
 - No block sentence says that the node holds no JSON document. The json tag node of Rover holds Rover's JSON as text. The owner's term "json tag node" always carries the word "node".
 - Advanced for a node that is not a word holds Neo4j properties only, and has no tab row (B21).
@@ -2230,7 +2232,7 @@ Each screen carries its canvas name. The purpose line says what the screen shows
 | R3-WordLinkValues | Links by key as field values, on a physics manuscript inside the tapestry physics, seen from physics manuscript with the switch closed. The glossaryTerms link names Observer and opens it, from a read. The manuscript's title is a declared sample. The link of the first related manuscript opens its target, whose title is a declared sample. The states of the other two related manuscripts and of the author link are samples. | [R3-WordLinkValues](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordLinkValues) |
 | R3-PhysicsIdea | The word MERW opened from a search result inside the tapestry physics, with no route and no list toggle. | [R3-PhysicsIdea](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-PhysicsIdea) |
 | R3-WordNoRoute | Rover opened by its tapestryKey: no list toggle, and a trail built from where Rover sits. | [R3-WordNoRoute](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordNoRoute) |
-| R3-WordNoConcept | A word that is an element of no concept: Tier 1, no switch, and nothing checks it. It is the concept header tag, so its fields show the row "Names". | [R3-WordNoConcept](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordNoConcept) |
+| R3-WordNoConcept | A word that is an element of no concept: Tier 1, no switch, and nothing checks it. It is the concept header tag, so its fields show the row "Names". Out of date: since 2026-12-10 such a node is not a word, and opens as B20 says (PRD D53). | [R3-WordNoConcept](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordNoConcept) |
 | R3-WordNoSchema | A word whose concept has no JSON Schema, at Tier 1. Every value is a sample, because no real concept lacks a JSON Schema. | [R3-WordNoSchema](https://claude.ai/artifact/9y5QX7EJUqXEaYRrqBB2Zm#artboard-R3-WordNoSchema) |
 
 ### Row G · Nodes that are not words (4 screens)
@@ -2432,7 +2434,7 @@ Dark draws the same states with the same words.
 | a table that already shows rows: next page, sort, filter | the rows stay. The total line reads "Reading rows {a} to {b}…" (X77). "Previous" and "Next" do not respond | the rows stay. A strip reads "The Explorer could not read the next rows. The rows below are the last ones it read." (X35), with "Try again" | "No {thing} here has “{text}” in its name." (X80), or X81 on a Relationships table, with "Clear the filter" |
 | the counts and "Sits under" of the Concepts table, and the counts of filter choices | a skeleton bar in each cell and each count | "Not counted" or "Not read" in the cell (X40). A strip reads X43 with "the counts" | the figure 0 as text |
 | the marks of the Elements table | "Checking…" in each cell. The caption "Checking {n} words…" (X111). The filter as B7 gives it | "The Explorer could not work out the marks." (X36) with "The rows are complete. Only the marks are missing." (X37), or X38 when some marks arrived. "No mark" in the cells (X39). "Try again" | X110, for a concept with no JSON Schema |
-| a word's tier line and fields | the tier line TL6. Name and description over skeleton rows | the tier line TL7. X36 in the card "Validation nodes", with "Try again" | X132 or X133: nothing checks this word |
+| a word's tier line and fields | the tier line TL6. Name and description over skeleton rows | the tier line TL7. X36 in the card "Validation nodes", with "Try again" | X133: nothing checks this word |
 | the picker's lists | a skeleton bar in place of each count, and the caption "Reading the list of graphs…" over three bars in the right pane | "The Explorer could not read the list of graphs. The graph in view stays as it was." (X44), with "Try again" | "No brains yet." (X61), "No other graphs in this instance." (X64), "This graph holds no tapestry yet." (X65) |
 | the search panel and the results page | "Searching {graph}…" (X57) over three skeleton rows. Earlier results stay until new ones arrive | "The Explorer could not run the search. The graph did not answer." (X42), with "Try again". The typed words stay | "Nothing in {graph} matches “{term}”. Search looks in names, descriptions and field values." (X58). Inside a tapestry the link "Search the whole graph" (X59) follows |
 | the list panel | skeleton rows under "Reading the rows of {table}…" (X195) | X43 with "Try again". The close control stays | "No row matches “{text}”." (X193), with "Clear the filter" |
@@ -2464,7 +2466,7 @@ The canvas does not draw every state of every part. Where the table below reads 
 | a table that already shows rows | no screen | no screen | R3-FilterNothing, R3-States |
 | the counts and "Sits under" of the Concepts table | no screen | no screen | no screen |
 | the marks of the Elements table | R3-ElementsChecking | R3-FailurePart, R3-DarkFailurePart, R3-States | no screen |
-| a word's tier line and fields | R3-PhysicsOutside | no screen | R3-WordNoConcept, R3-WordNoSchema |
+| a word's tier line and fields | R3-PhysicsOutside | no screen | R3-WordNoSchema |
 | the picker's lists | no screen | no screen | R3-PickerBrain |
 | the search panel and the results page | no screen | no screen | R3-SearchNothing |
 | the list panel | R3-States | R3-States | R3-States |
@@ -2840,7 +2842,7 @@ The owner has settled one point, and it stands here so that the record is whole:
 
 | No. | What the screens assume | What the owner could choose instead |
 |---|---|---|
-| 13 | Waiting question. How the Explorer tells a word. The owner's answer: a node is a word if and only if its data is expected to be JSON. The product team's reading: every element of a concept is a word today, because every concept's validation node is a JSON Schema. An element of a concept whose elements are files is not a word, and the instance holds none. A header, a set or an item that no concept reaches is a word with no validation node. A tag node, a change entry, a person node and a placeholder are not words. The terms panel states this reading as the Explorer's own. | Another rule for what a word is. |
+| 13 | Waiting question. How the Explorer tells a word. The owner's answer: a node is a word if and only if its data is expected to be JSON. The product team's reading: every element of a concept is a word today, because every concept's validation node is a JSON Schema. An element of a concept whose elements are files is not a word, and the instance holds none. A tag node, a change entry, a person node and a placeholder are not words. The terms panel states this reading as the Explorer's own. The owner settled one case on 2026-12-10: a header, a set or an item that no concept reaches is not a word (PRD D53). | Another rule for what a word is. |
 | 14 | The Concepts table counts 98 rows. 92 are concepts with a superset. 6 are concept headers with no superset in this graph, each with counts of 0. The filter has a fourth choice for those 6. The counts 27 and 65 of two other choices are inferred. | Mark the six rows another way, or leave the fourth choice out. |
 | 15 | Waiting question. A concept's Properties table lists its property nodes. Fields that the JSON Schema names with no property node go in a note, and the count leaves them out. | List and count every field the JSON Schema names. |
 | 16 | Inside a tapestry the Concepts table lists the concepts that the tapestry's own list names. A concept header that is in the tapestry only as an element of another concept shows under that concept's Elements. | List every concept header the tapestry holds, whatever brings it in. |
