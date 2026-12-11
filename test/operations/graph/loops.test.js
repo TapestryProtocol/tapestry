@@ -22,7 +22,7 @@
  *   LP8  the other refusals, for pairs that would close a loop                      LP19 the declaration: no guard, no cycle
  *   LP9  a firmware superset with a manifest under its own set: firmware-prunes     LP20 the rule's file is untouched [guard]
  *   LP10 a loop below that superset: linked                                         LP21 the reach's path
- *   LP11 a firmware superset without a manifest: linked                             LP22, LP23 unlink-set's locks, by the spy
+ *   LP11 a firmware superset without a manifest: refused too (story 110's widening)  LP22, LP23 unlink-set's locks, by the spy
  *   LP12 a superset already below itself: a second loop through it is linked        LP24, LP25 the words
  *   LP26 a set no superset reached before: the note names the undo it would refuse   LP27 two pruned supersets at once
  */
@@ -48,6 +48,12 @@ const KIND = 'fw:nostr-kind/superset';
 const WORD = 'fw:word/superset';
 const JDT = 'fw:json-data-type/superset';
 const JDT_SET = `fw:json-data-type/sets/${CT.firmwareDefinition().bySlug['json-data-type'].sets[0].file}`;
+/**
+ * What firmware made is read from the installed-firmware list (story graph-operations-first-slice #110, ADR 0110
+ * Decision 11): the list each run hands the harness names nostr-relay's and json-data-type's headers, as seed-firmware's
+ * list of firmware 1.0.0 names all 41, beside the kernel's the harness names.
+ */
+const FIRMWARE_LIST = Object.freeze({ nodes: [`39998:${S.TA}:nostr-relay`, `39998:${S.TA}:json-data-type`] });
 const PROPERTY = 'fw:property/superset';
 // src/operations/rules/class-thread-acyclic.js at this story's base: the story changes nothing in it (AC1, AC17).
 const RULE_FILE_SHA256 = 'be606f3fc3fe20109f98d6940f53f98d407d0ff4cdae525076be38c296c79a2c';
@@ -122,7 +128,7 @@ let MAIN = null;
 function main() {
   if (MAIN) return MAIN;
   const file = stateFile('main');
-  const r = S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: MAIN_REQUESTS() }] }, { dir: path.dirname(file) });
+  const r = S.runHarness({ spy: true, firmwareList: FIRMWARE_LIST, scenarios: [{ graphFake: { stateFile: file }, requests: MAIN_REQUESTS() }] }, { dir: path.dirname(file) });
   MAIN = { r, a: S.answered(r), file };
   return MAIN;
 }
@@ -132,7 +138,7 @@ const ALONE = {};
 function alone(id, request, { state = seed().state, more = [] } = {}) {
   if (ALONE[id]) return ALONE[id];
   const file = stateFile(id, state);
-  const r = S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: [request, ...more] }] }, { dir: path.dirname(file) });
+  const r = S.runHarness({ spy: true, firmwareList: FIRMWARE_LIST, scenarios: [{ graphFake: { stateFile: file }, requests: [request, ...more] }] }, { dir: path.dirname(file) });
   ALONE[id] = { a: S.answered(r), file };
   return ALONE[id];
 }
@@ -148,7 +154,7 @@ function race(id, { before = [], other, mine, at, call }) {
   let start = copy(seed().state);
   if (before.length) {
     const file = stateFile(`${id}-before`);
-    const a = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: file }, requests: before }] }, { dir: path.dirname(file) }));
+    const a = S.answered(S.runHarness({ firmwareList: FIRMWARE_LIST, scenarios: [{ graphFake: { stateFile: file }, requests: before }] }, { dir: path.dirname(file) }));
     for (const q of before) assert(a.req(q.id).status === 200, `${id}: ${q.id} must succeed first; got ${a.req(q.id).status} ${show(a.req(q.id).body).slice(0, 300)}`);
     start = S.readState(file);
   }
@@ -158,7 +164,7 @@ function race(id, { before = [], other, mine, at, call }) {
   s.failures = { ...(s.failures || {}), meanwhile: { at: keyOf(at), graph, after } };
   const from = (s.log || []).length;
   const file = stateFile(id, s);
-  const a = S.answered(S.runHarness({ spy: true, scenarios: [{ graphFake: { stateFile: file }, requests: [call] }] }, { dir: path.dirname(file) }));
+  const a = S.answered(S.runHarness({ spy: true, firmwareList: FIRMWARE_LIST, scenarios: [{ graphFake: { stateFile: file }, requests: [call] }] }, { dir: path.dirname(file) }));
   RACE[id] = { x: a.req(call.id), file, from, graph, start };
   return RACE[id];
 }
@@ -330,9 +336,14 @@ test('LP10 [AC7]: organization-by-monetization under free-relays, a loop below t
   assert(d.outcome === 'linked' && same(d.loop, loopOf(2, [OBM, FREE])), `linked, loop of two; got ${show(d)}`);
 });
 
-test('LP11 [AC7]: property\'s superset, a firmware concept without a manifest, under its own set is linked', () => {
-  const d = mainOk('lp11-no-manifest');
-  assert(d.outcome === 'linked' && same(d.loop, loopOf(2, [PROPERTY, 'Field notes'])), `linked, loop of two; got ${show(d)}`);
+test('LP11 [AC7; story 110]: property\'s superset, a firmware concept without a manifest, under its own set is refused firmware-prunes too, as story 110 widens the coverage; nothing is written', () => {
+  // Story graph-operations-first-slice #110 (ADR 0110 Decision 3 and its Amendment): the installed-firmware list records
+  // no manifests, so firmwareLoops covers every firmware concept's superset, as firmwarePrunes does, and errs toward
+  // refusing. ADR 0110 Question 4 leaves the owner the choice to drop the refusal for the concepts with no manifest.
+  const b = mainRefused('lp11-no-manifest', 409, 'firmware-prunes');
+  assert(names(b.error, PROPERTY), `the words name the superset; got ${show(b.error)}`);
+  const g = graphOf();
+  assert(links(g, 'Field notes', PROPERTY) === 0 && entriesNaming(g, 'Field notes', PROPERTY).length === 0, 'no link, no change entry');
 });
 
 test('LP12 [AC7]: nostr-kind\'s superset, already below itself in the seed, under another of its sets is linked', () => {
