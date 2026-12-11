@@ -3282,3 +3282,24 @@ They run on a test host against brains made for the test. The sweep's rules do n
 **Likely shape.** Read the password from `NEO4J_PASSWORD` or a prompt only, drop the flag, and update the legacy doc. Or retire the bare-metal installer, if nothing still uses it.
 
 **Classification:** security, Lightweight.
+
+## 2026-12-10 — Two tracked backups of `createReconciliationQueue.js` build a `cypher-shell -p` command (security, tidying)
+
+**Raw request:** none as such. Found by the review of `security-auth-exposure` #17.
+
+**What was found:** `src/pipeline/reconcile/createReconciliationQueue.js.backup` and `.js.bak` build `cypher-shell … -p "${config.neo4jPassword}"`. Nothing names or runs them, and no scan reads them by extension. Story 15's "Out of scope" lists them with the other copies.
+
+**Likely shape.** Delete both with the other uncalled backups.
+
+**Classification:** security, Lightweight.
+
+## 2026-12-10 — OPERATIONS.md's password rotation restarts a process that doesn't reread `.env` (docs)
+
+**Raw request:** none as such. Found by the review of `security-auth-exposure` #17.
+
+**What was found:** after the rotation, `OPERATIONS.md` §9.10 says to set the new value in `/opt/tapestry/.env` and run `supervisorctl restart brainstorm`, "or `docker compose up -d`". The entrypoint renders `/etc/brainstorm.conf` from the container's environment at start, and a `supervisorctl` restart keeps the old environment, so only the second form picks up the new password.
+
+**Likely shape.** Check it in a container, then give the compose form alone.
+
+**Classification:** docs, Lightweight.
+

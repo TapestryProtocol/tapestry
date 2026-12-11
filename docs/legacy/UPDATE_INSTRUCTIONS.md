@@ -15,7 +15,8 @@ This creates a backup of your configuration files in `~/brainstorm-backup`, incl
 The one-command update script, `bin/update.js`, is retired and its `update` npm script is gone. It cloned another
 repository and ran that repository's installer, so it no longer updated this code, and it passed the Neo4j password on a
 command line. The manual paths below are kept as a record of the original prototype; current installs run in Docker
-(see [the quickstart](../QUICKSTART.md)).
+(see [the quickstart](../QUICKSTART.md)) and update by pulling the new code and running
+`docker compose up -d --build`.
 
 ### Manual update
 

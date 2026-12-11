@@ -60,18 +60,22 @@ machine or leaves it in my shell history.
 
 - [ ] **AC-1 `bin/update.js` is gone.** The file is not in the tree and `git ls-files` does not list it.
 - [ ] **AC-2 Nothing runs it.** `package.json` has no `update` script and no script that names `bin/update.js`.
-- [ ] **AC-3 Nothing outside the history names it.** No tracked text file outside `engineering-team/`, `OPEN.md`,
-      `public/` and `docs/legacy/UPDATE_INSTRUCTIONS.md` names `bin/update.js` or tells an operator to
-      `npm run update`, and no file under `bin/` names `update.js`.
+- [ ] **AC-3 Nothing outside the history names it.** No tracked text file outside `engineering-team/`, `ledger/`,
+      `OPEN.md`, `public/` and `docs/legacy/UPDATE_INSTRUCTIONS.md` names `bin/update` or tells an operator to
+      `npm run update` or `npm run-script update`, and no file under `bin/` names `update.js` or requires
+      `./update`. Each search is checked against forms it must catch and forms it must pass.
 - [ ] **AC-4 The legacy doc says it is retired.** `docs/legacy/UPDATE_INSTRUCTIONS.md` says `bin/update.js` is
-      retired, no longer shows `npm run update`, and links to `docs/QUICKSTART.md`, which exists.
+      retired on the one line that names it, no longer shows the script run, and links to `docs/QUICKSTART.md`,
+      which exists.
 - [ ] **AC-5 Story 13's scan allows nothing in `bin/update.js`.** Its allowance table has no entry for the file.
-- [ ] **AC-6 No doc shows `cypher-shell` given a password.** No Markdown file outside `engineering-team/` has a
-      line that runs `cypher-shell` with `-p` (joined to its value or not) or `--password`. The scan's own pattern
-      is checked against the four old lines and against forms with no password flag.
+- [ ] **AC-6 No doc shows `cypher-shell` given a password.** No `.md`, `.markdown` or `.txt` file outside the
+      history has a line that gives `cypher-shell` a password on a command line: `-p` (in any spelling) or
+      `--password`, `NEO4J_PASSWORD=<value>` set on the same line, or a `SET PASSWORD` statement as its argument. The
+      scan is checked against the four old lines, against each form, and against forms that give no password.
 - [ ] **AC-7 The new doc commands work.** Each is run against a container of the current image, and the host's and
       the container's process lists are sampled while they run. Each command answers, the rotation changes the
-      password, and no sampled line holds either password.
+      password, and no sampled line holds either password. Typed on a terminal, the rotation leaves no password in a
+      cypher-shell history file, or `OPERATIONS.md` says how to clear it.
 - [ ] **AC-8 The test gate is as it was.** Every suite that passed on the base passes after the change, read with
       `npm run gate:status`.
 - [ ] **AC-9 Protected paths are untouched.** The diff changes nothing under `src/operations/rules/`,

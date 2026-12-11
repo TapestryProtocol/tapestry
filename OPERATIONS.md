@@ -580,6 +580,8 @@ Two related exposures, confirmed **live** on staging *and* production by read-on
 docker exec -it -e NEO4J_USERNAME=neo4j tapestry cypher-shell
 #   neo4j@neo4j> ALTER CURRENT USER SET PASSWORD FROM '<OLD>' TO '<NEW>';
 #   neo4j@neo4j> :exit
+# cypher-shell keeps what was typed, both passwords included, in its history file; delete it:
+docker exec tapestry rm -f /root/.neo4j/.cypher_shell_history
 # set /opt/tapestry/.env  NEO4J_PASSWORD=<NEW>  (entrypoint re-renders /etc/brainstorm.conf on start)
 docker exec tapestry supervisorctl restart brainstorm    # or: docker compose up -d
 ```
