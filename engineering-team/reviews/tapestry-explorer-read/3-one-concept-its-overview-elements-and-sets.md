@@ -115,3 +115,74 @@ Each fixes a bug in its test and keeps what the test checked. The owner accepts 
 ## Verdict
 
 **CHANGES_REQUESTED.** Two blocking findings, each a conflict with the story's own words: the concept names in "Under which concepts" stand as text where the story makes them links (1), and a malformed key reads as a failed read where the criterion "Addresses" shows the not-found page (2). Both are small. The second needs the owner's ruling, because the approved test plan pins the opposite. The server reads, their counts and the page's routing match the ADR, the gate passes, and Decision 11's measure holds.
+
+## Round 2 (2026-12-10)
+
+**Diff:** `git diff 1fe123f9e..3fe8bea20`, on top of round 1's diff. Two commits:
+- `0c5a3b0ca`: the tests for round 1's findings. CC5 corrected and CC7 in `test/tapestry-explorer-concept-lib.test.js`; CG3, CG8, CG9 and CG10 extended and CG16 added in `test/tapestry-explorer-concept.test.js`, with a record of each render's status regions; LT15 in `test/operations/graph/list-tapestries.test.js`. The test plan's "Review round 1 additions".
+- `3fe8bea20`: the fixes. `src/lib/explorerConcept.js`, `ConceptOverview.jsx`, `ConceptPage.jsx`, the new `Reading.jsx`, `ExplorerTable.jsx`, `ElementsTable.jsx`, `SetsTable.jsx`, `MoreList.jsx`, `explorer.css`, `readAll.js`, the operation's description, a ledger row, ADR 0003's Amendment 1, and the story's Deviations.
+
+**Against:** round 1's two blocking and seven non-blocking findings, the story, ADR 0003 with Amendment 1, the test plan, and the design guide. The owner ruled at the round 1 gate to fix every finding, and so for the criterion "Addresses" over the plan's CC5.
+
+**Method.** As in round 1, two independent reviewers read the diff with no word of the Implementer's view. One read the code and the tests, and ran `underLines` and `pageOutcome` on every case under node. One audited the new records against the code and the logs. I checked each finding against the cited lines.
+
+### Quality gates (run by reviewer, not trusted)
+
+- [x] **Scoped gate, run `20261211T000128Z-2551-e604`:** `PASS, exit 0, 4539 passed, 0 failed, 163 skipped, 257/257 suites`. The list is round 1's 93 suites: derived again from the branch's diff, it came out the same. The run stood on `0c5a3b0ca` with the fix round's files uncommitted, each last changed before the run started. `3fe8bea20` commits those files and adds only the test plan's results. The three new tests account for the three passes over round 1's count. describe-node passes 18 of 18.
+- [x] **The new tests fail on the old code.** The page suite, in its corrected form, run on a copy of the tree with round 1's source files: 11 passed, 5 failed (CG3, CG8, CG9, CG10, CG16), each on its own check (`tmp/explorer-3/review/old-tree-r2.log`). LT15 passes on both: a guard of a loop that reads correctly.
+- [ ] **Full `npm test`:** not run here, for round 1's reason.
+- [x] **harness-lint:** clean.
+- [x] **Build and browser.** A fresh `vite build` succeeds. The Implementer's browser run is in the test plan; the figures fit the CSS (see Non-blocking 4 for the widths).
+- [x] **House rules.** The diff holds no 64-hex literal, no name of a person or host, no ticket id, and no new tooling.
+
+### Round 1's findings
+
+| Finding | Result |
+|---|---|
+| Blocking 1: the names in "Under which concepts" are text | Fixed. Each bold name of another concept and each bold "word" of X97 link, and nothing else does. CC7, and CG8 with its links and a press on "word". The Deviations entry is gone. |
+| Blocking 2: a malformed key reads as a failed read | Fixed, and narrow: 400 with `invalid-input` on `concept` only. CC5 corrected, CG3 with `dog` and `12345`. The owner's ruling is recorded. |
+| Non-blocking 1: the cards against the Mounted card | Fixed: `--space-6`, `h2.h4`, the caption over bars of 320, 240 and 96 px. The caption after "Try again" is Non-blocking 1 below. |
+| Non-blocking 2: the page's reading state | Fixed. |
+| Non-blocking 3: a row with the more button stands 69 px | Fixed for names on one line: 49 px. Wrapped names: Non-blocking 2 below. |
+| Non-blocking 4 to 7 | Fixed as asked. |
+| Note 10, loose ends | The `readAll.js` comment is fixed. `tabOf` stays unused. |
+
+### Blocking
+
+1. **The records state four things that are false.**
+   - ADR 0003, Amendment 1, item 4 (line 255): "the row keeps 48 px and a line" wherever `control(row)` is true. The story (line 145) and the test plan (line 325) record 69 px for names that wrap and 89 px for an open row of five, both with `control(row)` true. Ask: claim 48 px for names that fit one line.
+   - The test plan's "Names this plan fixes" still gives `underLines` three arguments and parts `{ text, bold }` (line 52), and still says a 400 is `failed` (line 54). Both stand unmarked against Amendment 1 and the plan's own round 1 section. Ask: mark each as corrected in review round 1, as line 194 is.
+   - The ledger row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` (line 13) says LT2 to LT7 fail under the planned change. LT6 expects no rows and passes then. LT15, added this round, seeds through `seedPage()` and fails. Ask: name LT2 to LT5, LT7 and LT15.
+   - The test plan (line 326) names `fake-api-r1.js` in `tmp/explorer-3/browser/`. That name stands only in the main checkout's copy. Ask: name the main checkout's folder.
+
+### Non-blocking
+
+1. **`ui/src/pages/explorer/Reading.jsx:10` and `ConceptOverview.jsx:113`: a card's status region exists only while the card reads.** After a failed read, "Try again" mounts a new region, and `Reading` fills it one render later. React flushes a click's effects before the browser paints, so the region and its caption can reach the accessibility tree together, and the caption goes unannounced (B34). The tables and the page keep their region mounted in every state, so their captions land in a region that already stands. `Reading.jsx:7` claims a "Try again" is heard. The node harness does not model React's effect timing, so no suite can tell the two apart. Optional improvement: keep each card's region mounted in every state, as `ElementsTable.jsx` does, and check its hold-back after the retry press in CG8 and CG9 as a guard.
+2. **`ui/src/pages/explorer/explorer.css:380`: wrapped names in a control cell start 2 px under the row's line.** The control padding fits a one-line cell. In a row whose names wrap, or an open one, the first line of names sits 2 px under the row's line, where a text cell's sits 12 px under. The guide's rule 4 speaks of a cell that holds a control alone. Optional improvement: record it for the book's close.
+3. **ADR 0003, Amendment 1, items 1 and 2.**
+   - Decision 7 (line 139) still says the page read "answers one of four ways". Item 1 adds an answer to the not-found outcome, and the outcomes stay four. Say so.
+   - Item 2 names no Decision it changes. The links belong with Decision 6's bullets, and `underLines` with Decision 10. Decision 1 (line 71) says "A page links the bold 'word' of X88", which item 2 keeps as text on the word's own page. Say that Decision 1's sentence means the Concepts table.
+4. **The test plan's records.**
+   - The browser list says "at 1440 px unless named", and gives "a 976 px main area". At 1440 px the main area is 1,232 px. The cards, the reading states, the malformed key and the sentence were measured at a window of 1,024 px. The row heights were measured at 1,440 px. The line "At 800 px the long set names … wrap" also stood at 1,024 px. Ask: name each width.
+   - The "Verification, before the fix round" block has no log behind its lib and list-tapestries figures, and its page figures come from the suite's first form. Ask: keep a log of a run of `0c5a3b0ca`'s own tests on round 1's source files.
+   - "After the fix round" calls the gate a run "over the branch". Name the tree it stood on.
+   - Line 284 holds a passive ("Each region is now named by"), and the browser list runs long chains of clauses.
+5. **The ledger row points nowhere for "A planned change".** Its author has no way to this row. Ask: name the installed-firmware reader's ADR, `graph-operations-first-slice/0080`, as where the reader stands.
+6. **Smaller points.**
+   - The story's Deviations (line 145): a row stands 49 px; its cell is 48.
+   - The records say the owner ruled to fix every finding. The ten Notes stay for the book's close, apart from note 10's comment. Say so.
+   - `explorer.css`'s comments say a bar "stands on a card only" (line 389) and "never runs past its card" (line 713). The page's title bar stands on the page ground.
+
+### Notes
+
+1. **`test/tapestry-explorer-concept.test.js:1187`.** CG10's check that the reading card goes passes while a stuck card holds any text, and nothing checks that the title bar goes. A check for no `explorer-bar-long` after the answer would catch both.
+2. **`ConceptOverview.jsx:35`.** `UnderLine` repeats the Concepts table's `SitsUnder` (`ConceptsTable.jsx:53`). One shared component would keep the two in step.
+3. **The fix commit changed a test helper.** `heldBack` moved from a count of regions to a region named by its card. The Deviations record it for the owner. It still fails on round 1's code, and on a regression that drops the hold-back.
+
+### Harness friction
+
+1. None new. The node harness's blind spot for React's effect timing (Non-blocking 1) is OPEN.md row `2026-12-10-node-suites-miss-react-transitions`.
+
+### Verdict (round 2)
+
+**CHANGES_REQUESTED.** The code fixes every round 1 finding, the gate passes, and the code reviewer found no blocking defect. The records do not yet match the code: four statements are false (Blocking 1), and the plan's evidence lacks a log for part of its "before" block. Each ask is a line or two of prose, plus one optional code change (Non-blocking 1) that follows the tables' own pattern.
