@@ -123,12 +123,12 @@ Made by a Claude agent acting as Developer, on the same branch, after the review
 
 | Finding | What it became |
 |---|---|
-| 1 | Not changed yet: rule 10's Enforced by field is outside the two Check fields this story was approved to change. The story names it out of scope until that change is approved. |
+| 1 | Fixed once approved: rule 10's Enforced by says a value let through by two writes at once is one "which `graph list-misfits` and `rules check-brain` find", and firmware's copy was made again. The story gains AC7, held by RC6. |
 | 2 | RC3 matches a board id with any capital letter. Kills M34 and M36. |
 | 3 | Left: the suite holds the two promises the old text made, and review holds the rest. |
 | 4 | RC1 holds "against each of those concepts that has a schema", "or every author's" and "lists each node that fails any of them once, with its concepts and findings"; RC2 holds "from the owner's point of view whatever nodes it lists". Kills M9, M12, M13 and M23. |
 | 5 | Left: the clause is true as far as it goes, and the link nodes are story 95's. |
-| 6 | The story's seed-firmware sentence says the run compares each node's content, and that an edited node answers `kept`. RC5 stays a text check of the declaration. The Status flips when the story is done. |
+| 6 | The story's seed-firmware sentence says the run compares each node's content, and that an edited node answers `kept`. RC5 stays a text check of the declaration. The story's Status is Done and its criteria ticked. |
 | Left | Out of scope now names the six other entries that promise a `rules check` run, and rule 7's board ids in Refuses and Repair. |
 
 ## Verdict
@@ -139,4 +139,4 @@ Nothing blocks the merge. Every claim of the two new sentences holds against the
 
 ## On PASS
 
-- [ ] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.
+- [x] Story `**Status:**` flipped to `Done` and its criteria ticked, with the fixes.

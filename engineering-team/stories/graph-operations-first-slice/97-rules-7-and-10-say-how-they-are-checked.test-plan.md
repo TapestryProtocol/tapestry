@@ -13,6 +13,8 @@ Stack-free, files only. One new suite, `test/operations/graph/rules-7-10-check-f
 | **RC4** [AC4] | `node src/firmware/graph-rules.js --check` answers 0, and each element file carries ADR 0078 and not the old sentence. | With the rulebook changed alone, `--check` answers 1; on staging the files carry the old sentence. |
 | **RC5** [AC5] | `graph list-misfits`' description says rules check has no scan for either rule, that neither check judges element-fits-schema, and that rules check-brain runs enumerated-value-allowed over the whole graph. | Passes before and after: it holds the code's side of AC5, so a later change to the help fails it until the rulebook follows. |
 
+| **RC6** [AC7] | Rule 10's Enforced by field says `graph list-misfits` and `rules check-brain` find a value two writes let through at once, not `rules check`, and firmware's copy says so. | The field says `rules check` will find it. |
+
 LM23 (`list-misfits.test.js`) keeps its checks, which ask only that each Check field and each element names `graph list-misfits`. Its failure message is brought up to date (AC6).
 
 ## Run

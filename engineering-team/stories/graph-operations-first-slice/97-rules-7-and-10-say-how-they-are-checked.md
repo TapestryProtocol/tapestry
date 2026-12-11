@@ -1,6 +1,6 @@
 # Story 97: The rulebook's rules 7 and 10 say how each is checked over the whole graph
 
-**Status:** Draft
+**Status:** Done
 **Created:** 2026-12-10
 **Type:** Fix (two Check fields of the rulebook, and firmware's copies of them)
 
@@ -22,16 +22,17 @@ As an agent or a teammate reading how a graph rule is checked, I want the rulebo
 
 ## Acceptance criteria
 
-- [ ] **AC1: Rule 7.** Its Check field says what `graph list-misfits` does with a concept named and with none, citing ADR dlist-watchlist/0003 and ADR graph-operations-first-slice/0078, that firmware's own nodes come in a list of their own, and that neither `rules check` nor `rules check-brain` runs the rule. The field's other sentences don't change.
-- [ ] **AC2: Rule 10.** Its Check field says the same of `graph list-misfits`, that `rules check-brain` runs firmware's own copy of the rule over the whole graph, and that `rules check` doesn't run it. The field's other sentences don't change.
-- [ ] **AC3: No promise, no board id.** Neither Check field promises a check still to come or names a task of the team's board.
-- [ ] **AC4: Firmware's copies.** The two elements are made again with `node src/firmware/graph-rules.js`, never by hand, and `--check` answers 0.
-- [ ] **AC5: Agrees with the code.** `graph list-misfits`' description still says what the two fields say. Held by a test, so the two can't drift apart.
-- [ ] **AC6: Held by tests.** A new suite, `test/operations/graph/rules-7-10-check-fields.test.js`, holds AC1 to AC5. LM23 in `test/operations/graph/list-misfits.test.js` keeps passing, and its message no longer says list-misfits judges one concept only.
+- [x] **AC1: Rule 7.** Its Check field says what `graph list-misfits` does with a concept named and with none, citing ADR dlist-watchlist/0003 and ADR graph-operations-first-slice/0078, that firmware's own nodes come in a list of their own, and that neither `rules check` nor `rules check-brain` runs the rule. The field's other sentences don't change.
+- [x] **AC2: Rule 10.** Its Check field says the same of `graph list-misfits`, that `rules check-brain` runs firmware's own copy of the rule over the whole graph, and that `rules check` doesn't run it. The field's other sentences don't change.
+- [x] **AC3: No promise, no board id.** Neither Check field promises a check still to come or names a task of the team's board.
+- [x] **AC4: Firmware's copies.** The two elements are made again with `node src/firmware/graph-rules.js`, never by hand, and `--check` answers 0.
+- [x] **AC5: Agrees with the code.** `graph list-misfits`' description still says what the two fields say. Held by a test, so the two can't drift apart.
+- [x] **AC7: Rule 10's Enforced by.** Its sentence on a value let through by two writes at once says `graph list-misfits` and `rules check-brain` find it, where it said `rules check` will. Added after the review (finding 1).
+- [x] **AC6: Held by tests.** A new suite, `test/operations/graph/rules-7-10-check-fields.test.js`, holds AC1 to AC5 and AC7. LM23 in `test/operations/graph/list-misfits.test.js` keeps passing, and its message no longer says list-misfits judges one concept only.
 
 ## Decisions
 
-**Only the Check fields.** Neither rule's meaning, refusals, repair or enforcement changes, and no code does. The words follow what `graph list-misfits` already does and already says in its help.
+**Only the Check fields, and one sentence of rule 10's Enforced by.** Neither rule's meaning, refusals, repair or enforcement changes, and no code does. The words follow what `graph list-misfits` already does and already says in its help.
 
 **Firmware's copies change with the rulebook.** The two element files are generated, and a stack-free test fails while they differ from the rulebook (GB9), so they change in the same commit. On an instance that `lifecycle seed-firmware` installed, the next run compares each node's content with the target's, so it answers these two `graph rule` nodes `changed` and writes them, then `unchanged` (`src/operations/catalog/lifecycle/_seed.js`). A node the owner has edited answers `kept`, as for any change to firmware's files. Both are protected paths; the change to them was approved for this story.
 
@@ -41,7 +42,6 @@ As an agent or a teammate reading how a graph rule is checked, I want the rulebo
 
 - Any change to what `rules check`, `rules check-brain` or `graph list-misfits` judge.
 - The other ten entries of the rulebook, six of which still say `rules check` will run a rule it has no scan for, each with a board id, and rule 7's Refuses and Repair fields, which name board tasks too. They want their own story.
-- Rule 10's Enforced by field, which says a value let through by two writes at once is one "which `rules check` will find".
 
 ## Linked artifacts
 

@@ -12,6 +12,7 @@
  *   RC2 rule 10's Check field says the same of list-misfits, and that rules check-brain runs firmware's own copy of it
  *   RC3 neither Check field promises a check still to come, or names a task of the team's board
  *   RC4 firmware's copies of the two entries are what node src/firmware/graph-rules.js makes from the rulebook
+ *   RC6 rule 10's Enforced by field names the checks that find a value let through, not rules check
  *   RC5 graph list-misfits' own help says what the two Check fields say: rules check has no scan for either rule, and
  *       neither rules check nor rules check-brain judges element-fits-schema
  */
@@ -92,6 +93,14 @@ test('RC5 [AC5]: graph list-misfits\' own help says what the two Check fields sa
   assert(/rules check has no scan for either/.test(decl), 'list-misfits\' description says rules check has no scan for either rule');
   assert(/Neither judges element-fits-schema/.test(decl), 'list-misfits\' description says neither rules check nor rules check-brain judges element-fits-schema');
   assert(/`rules check-brain` runs the firmware's rules over the whole graph, enumerated-value-allowed among them/.test(decl), 'list-misfits\' description says rules check-brain runs enumerated-value-allowed over the whole graph');
+});
+
+test('RC6 [AC7]: rule 10\'s Enforced by field says list-misfits and rules check-brain find a value two writes let through at once, and firmware\'s copy says so too', () => {
+  const field = sectionOf(RULE10).split('\n').find((l) => l.startsWith('- **Enforced by:**')) || '';
+  assert(/which `graph list-misfits` and `rules check-brain` find\./.test(field), `rule 10's Enforced by field names the checks that find it; got ${show(field.match(/It takes no lock[^.]*\.[^.]*\./))}`);
+  assert(!/`rules check` will find/.test(field), 'rule 10\'s Enforced by field no longer says rules check will find it');
+  const element = fs.readFileSync(path.join(ROOT, 'firmware/versions/v1.0.0/concepts/graph-rule/elements/enumerated-value-allowed.json'), 'utf8');
+  assert(/which `graph list-misfits` and `rules check-brain` find/.test(element) && !/`rules check` will find/.test(element), 'firmware\'s copy, enumerated-value-allowed.json, carries the new sentence');
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));
