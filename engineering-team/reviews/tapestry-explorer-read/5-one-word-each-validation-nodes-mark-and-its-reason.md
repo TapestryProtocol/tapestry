@@ -171,3 +171,28 @@ The story's book, `engineering-team/audits/tapestry-explorer-first-version/book.
 ### Verdict (round 2)
 
 **PASS.** Both blocking findings and all seven asked ones are fixed, and each fix that asked for a test has one that fails on the old code. Nothing new blocks. The four non-blocking asks are small: one narrows a catch, and three are docs. They go into the same round's follow-up, since the owner fixes findings before the pull request.
+
+### Round 2's asked changes, checked
+
+The owner asked for all four fixes before the pull request. Two commits:
+- `5df944c10`: CK21 in `check-node`. It calls `_word.js`'s `storedJsonOf` in a child with the store module's `get` and `getDb` stubbed, three ways: bytes that read but won't decode give `{ problem }`; a store whose raw read throws too throws that error; a store that can't open throws. On `3e358cf63`, the second case failed for Non-blocking 1's reason alone (`check-node` 20 passed, 1 failed), and the other two passed. The plan names CK21 and its red run, and its two lagging lines follow the code.
+- `80ace017d`: the fix. When the entry's read throws, `storedJsonOf` reads the raw bytes again with lmdb's `getBinary` (`_word.js`), so an LMDB fault fails the read. Amendment 1's bullet names `storedJsonOf` and its rule, and a new bullet records the square tag that grows when it wraps. The CSS comment and `_conceptParts.js`'s header (`nameOrder`) follow.
+
+| Ask | Result |
+|---|---|
+| Non-blocking 1: the catch | Fixed. CK21 passes, and CK20 still does. On the real store, the raw read of a spoiled entry gives bytes, so its word reads unreadable. |
+| Non-blocking 2: docs that lag | Fixed: the plan's build note, Amendment 1 naming `storedJsonOf`, and the plan's line on where the catch sits. |
+| Non-blocking 3: the square tag | Recorded in Amendment 1 and in the CSS comment. It goes to the product team at the book's close. |
+| Non-blocking 4: the header | Fixed. |
+
+- [x] **Scoped gate, run `20261211T234447Z-94704-cd0b`** on `80ace017`: `FAIL, exit 1, 5804 passed, 1 failed, 179 skipped, 320/320 suites; failed: failure-answers-walk`. That is round 2's list of 102 entries, and the one more pass is CK21. The failure is again "no ~/.tapestry/lmdb" on this machine. The stubs refused `docker` seven times, and `curl` was never called.
+- [x] **harness-lint:** clean at `80ace017d`.
+
+### The merge of staging, checked
+
+Staging had moved 49 commits since the branch took it (`aa39473f7`, TapestryProtocol/tapestry#404). Merge `c40a869b0` is clean. Three files changed on both sides, and git joined each one:
+- `docs/GRAPH_OPERATIONS_CATALOG.md` counts 84 operations, staging's 81 and this story's three, with 20 graph reads.
+- `clients/cli/skill/SKILL.md` lists the three reads beside staging's lines.
+- `test/registry.js` holds this story's two suites beside staging's.
+
+- [x] **Scoped gate, run `20261211T234830Z-74430-2d6a`** on `c40a869b`: `FAIL, exit 1, 5842 passed, 1 failed, 179 skipped, 323/323 suites; failed: failure-answers-walk`. The list, derived again from `origin/staging...HEAD`, is round 2's 102 entries plus two of staging's new suites, `cypher-shell-helper-retired` and `scripts-nothing-runs-are-gone`, which read every ledger row. Both pass. The failure is again "no ~/.tapestry/lmdb" on this machine. The stubs refused `docker` seven times, and `curl` was never called.
