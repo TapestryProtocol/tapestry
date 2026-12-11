@@ -3,9 +3,11 @@
 **Status:** Proposed
 **Date:** 2026-12-10
 **Story:** `engineering-team/stories/graph-operations-first-slice/119-writes-refuse-firmware-set-links.md`
-**Builds on:** ADR graph-operations-first-slice/0095 (the mark, Decisions 1 and 3, open question 3), 0026 (graph delete-node, Decisions 5 and 15), 0021 (graph update-node, Decision 4), ADR dlist-watchlist/0002 (a node kept beside, Decision 2)
+**Builds on:** ADR graph-operations-first-slice/0110 (firmware made, read from the installed-firmware list; Decisions 1 to 3, 5 and 6), 0095 (the set-link node, open question 3), 0026 (graph delete-node, Decisions 5 and 15), 0021 (graph update-node, Decision 4), ADR dlist-watchlist/0002 (a node kept beside, Decision 2)
 
 ## Context
+
+Items 1 to 6 are as found on 2026-12-10, before story 110 merged. The Amendment says what changed.
 
 1. **The node.** For each set file, firmware installs the set and a node that carries the link from the set's parent to it, with `nodeFrom`, `nodeTo` and `relationshipType` tags, at a random d-tag. ADR 0095 calls it a set-link node. Firmware v1.0.0 has 22. Each is an element of `relationship`, has no JSON, and carries the install record `lifecycle seed-firmware` writes: `cameFrom`, naming its set's file, and `installed`. `K.isFirmwareSetLink` (`_concepts.js`) tells one by its shape, its author and that record.
 2. **How the two writes tell a firmware node today.** `graph delete-node` refuses `firmware-node` when `X.firmwareElementOf(uuid)` names a file (`delete-node.js`, step 4), and `graph update-node` when the node is kept beside and that function names a file, or the node is the instance's own and kept beside (`update-node.js`, `theirs`). `firmwareElementOf` knows element files alone, by the address install gives each. A set-link node's address is random, so neither write takes it for firmware's.
@@ -34,22 +36,23 @@
 
 ## Decision
 
-**Options B and C.**
+**Options B and C**, Option C's mark taken from the installed-firmware list since story 110 (Amendment).
 
-1. **The mark.** Both writes take a node for a set-link node firmware installed when `K.firmwareSetLinkOf` names a file. It holds exactly when `K.isFirmwareSetLink` holds for the node's author, `cameFrom` and `installed`, the node isn't labelled `Set`, and it has each of `K.LETTER_TAGS`, which is ADR 0095's mark. It answers `cameFrom.address`, the file of the node's set.
-2. **graph delete-node.** At step 4, where it refuses a firmware element, `file` is `X.firmwareElementOf(uuid)`, or else `K.firmwareSetLinkOf`'s file. The refusal is the firmware element's: code `firmware-node`, status 409, input `node`, the same sentence with the node's label and that file. It follows `made-elsewhere` and comes before `not-an-element`, as it does for a firmware element.
-3. **graph update-node.** It reads the node with U0 and takes its facts with `N.factsOf`, as delete-node does, in place of `N.whoseNode`, which makes the same read. Right after `made-elsewhere`, a set-link node is refused `firmware-node` whatever the call gives: a rename with `theirs`' words for a firmware element's rename, any other call, a `concept` the node isn't in among them, with the same opening and close and "the whole node is firmware's: its name, its tags and any JSON on it." (Option B). The file is the set's. The check comes before the concept is resolved, so a call naming another concept isn't refused `not-its-concept`, whose words point to add-to-concept.
-4. **The words.** Both writes' `firmware-node` declarations, their descriptions, and the catalog's rows for them say that the node firmware installed for one of its sets' links is refused as its elements are, and the refusal names the set's file. No task id is added.
-5. **What doesn't change.** `X.firmwareElementOf`, `K.isFirmwareNode`, `K.isFirmwareSetLink`, `M.keptIn` and every caller of each elsewhere. `graph add-to-concept` and the other membership writes (open question 1). Nothing under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
+1. **The mark.** `graph update-node` takes a node for one firmware installed for a set link when `K.firmwareSetLinkOf(address)` answers. It answers the list's address when the reader's state is `listed`, the list names the node, and the list makes it an element of firmware's `relationship` concept: a `HAS_ELEMENT` the list names runs into it from a set, and that set is the one `relationship`'s header points to by the list's `IS_THE_CONCEPT_FOR`, or sits below it by the list's `IS_A_SUPERSET_OF`. It answers null otherwise, and in every other state. It reads the reader's snapshot and runs no statement. The node's tags, labels and install record play no part.
+2. **graph delete-node.** No change. Since story 110 it refuses `firmware-node` for any node the list names (`X.firmwareElementOf`, ADR 0110 Decision 3), a set-link node among them, in a firmware element's words with the node's label and the list's address. It follows `made-elsewhere` and comes before `not-an-element`.
+3. **graph update-node.** Right after `made-elsewhere` and the rename check, a set-link node is refused `firmware-node` whatever the call gives: a rename with a firmware element's rename words (the node is kept beside, so the rename check refuses it first), any other call, a `concept` the node isn't in among them, with the same opening and close and "the whole node is firmware's: its name, its tags and any JSON on it." (Option B). The check comes before the concept is resolved and before the JSON is read, so a call naming another concept isn't refused `not-its-concept`, and no call reaches `no-section`, whose words point to add-to-concept.
+4. **The words.** Both writes' `firmware-node` declarations, their descriptions, and the catalog's rows for them say that the node firmware installed for one of its sets' links is refused, and that the list names it. No task id is added.
+5. **What doesn't change.** `X.firmwareElementOf`, `K.isFirmwareNode`, `K.isFirmwareSetLink` (false, ADR 0110 Decision 2), `M.keptIn` and every caller of each elsewhere. `graph add-to-concept` and the other membership writes (open question 1). Nothing under `src/operations/rules/`, `src/operations/brain-rules/`, `src/firmware/` or `firmware/`, nor `docs/GRAPH_RULES.md` or `src/operations/catalog/lifecycle/_seed.js`.
 
 ## Consequences
 
-- **On a fresh install** a person can't delete or change any of the 22 through these two writes. Both refusals name the set's file and `lifecycle seed-firmware`.
-- **After add-to-concept** has written a json tag on one, update-node still refuses it, and so does delete-node. The json tag stays, and each seed-firmware run reports the node `kept` (Context 3). Whether a run with `take` takes the json tag off was not tried.
+- **On a fresh install** a person can't delete or change any of the 22 through these two writes. Both refusals name the installed-firmware list and `lifecycle seed-firmware`.
+- **After add-to-concept** has made one an element of `relationship`, which since story 110 keeps the section beside the node in `tapestryOwnSections`, update-node still refuses every call, and delete-node refuses it. The section kept beside stays, and a seed-firmware run finds every node `unchanged`. So update-node won't change a section the owner keeps beside a set-link node, where it changes one kept beside a firmware element (open question 1).
 - **A call that changes nothing** on a set-link node is refused, where the same call on a firmware element answers `unchanged`. No caller needs that call.
-- **A look-alike** (the same tags with no record, another author, a record naming another file, a `Set` with a set file's record, a record with none of the three tags) is the person's, and each write treats it as it did.
-- **When firmware's nodes can't be told apart**, with no assistant key or a firmware folder that can't be read, `letterFiles` is empty and no set-link node is marked. With no key both writes refuse `not-installed` first. With an unreadable folder `firmwareElementOf` knows no element either, so delete-node takes a firmware element as it takes a set-link node. That is as it is today for elements.
-- **One more read**, U1, only for a node that is the assistant's, carries a set-link file's whole record, and isn't a `Set`. Every other call makes the reads it made.
+- **A look-alike** (the same tags with no record, another author, a record naming another file, a `Set` with a set file's record, a record with none of the three tags, the owner's key) is a node the list doesn't name, so it is the person's, and each write treats it as it did.
+- **When firmware's own can't be told apart.** With firmware in the graph and no list, `callOperation` refuses every write of the graph group `firmware-unlisted` (ADR 0110 Decision 6). With nothing read, every node under the assistant is taken for firmware's and kept beside (ADR 0110 Decision 5), so update-node refuses a rename and a section firmware may hold, as for any such node; `firmwareSetLinkOf` answers null there. With no assistant key both writes refuse `not-installed` first.
+- **No read.** The mark runs no statement, so each write makes the reads it made before story 119, and a refused update-node makes the reads of a refused rename.
+- **The mark follows the list.** A firmware whose `relationship` concept ships elements of its own, which no firmware does today, would have update-node refuse every call on those too. A set-link node a seed-firmware run found blocked isn't listed, so it is the person's.
 - **Firmware reinstall required?** No. No firmware file changes.
 
 ## Out of scope
@@ -57,16 +60,38 @@
 - `graph add-to-concept` and `graph remove-from-concept` on a set-link node: `M.keptIn` takes it for the instance's own (open question 1).
 - `graph delete-set` and the other writes that refuse firmware's nodes by address.
 - The brain rules' way on for a set-link node (ADR 0095 open question 2).
-- An instance installed before seed-firmware wrote records: its set-link nodes carry no record, and both writes take them as before until a seed-firmware run writes one (ADR 0095, Consequences).
+- An instance with no installed-firmware list: ADR 0110's migration writes one, and until then every write is refused `firmware-unlisted`.
 
 ## Open questions
 
-1. **The membership writes.** `M.keptIn` answers `json-tag` for a set-link node, so `graph add-to-concept` writes a json tag on firmware's node, and a later seed-firmware run reports it `kept`. Whether keptIn should answer `beside` for one, which changes every reader of keptIn, is for a story of its own.
-2. **One predicate.** Whether `X.firmwareElementOf` and `K.firmwareSetLinkOf` should become one question every write asks, with the file it answers, is left for when firmware ships as a file (ADR 0095 open question 4).
+1. **The membership writes, and a section kept beside a set-link node.** Before story 110, `M.keptIn` answered `json-tag` for a set-link node, so `graph add-to-concept` wrote a json tag on firmware's node, and a later seed-firmware run reported it `kept`. Since story 110 `keptIn` answers `beside` for any node the list names, so add-to-concept keeps the section in `tapestryOwnSections`, writes nothing firmware's run compares, and the next run finds the node `unchanged` (WR4). That part is settled. Still open: add-to-concept takes a set-link node at all, and update-node then refuses to change the section it kept, where it changes one kept beside a firmware element. Whether add-to-concept should refuse a set-link node, or update-node change the owner's section beside one (Option A, which is what staging did after story 110), is for a story of its own. `graph remove-from-concept` on such a section was not tried.
+2. **One predicate.** Whether `X.firmwareElementOf` and `K.firmwareSetLinkOf` should become one question every write asks is left for when firmware ships as a file (ADR 0095 open question 4, ADR 0110 Decision 9).
 
 ## Implementation notes
 
-- **`src/operations/catalog/graph/_concepts.js`:** `firmwareSetLinkOf(read, key, node)` beside `isFirmwareSetLink`, exported, and named in the header comment's section for firmware's own nodes. It requires `_memberships.js` when called, since `_memberships.js` requires `_concepts.js` when it loads.
-- **`delete-node.js`:** step 4's `file`, and the `firmware-node` declaration's `when` and the description's words.
-- **`update-node.js`:** U0 and `N.factsOf` in step 3; `theirs` takes the set's file as a third argument and, with it and no rename, the middle words of Decision 3; the check after `made-elsewhere`; the declaration's `when` and the description's words.
+- **`src/operations/catalog/graph/_concepts.js`:** `firmwareSetLinkOf(address)` beside `isFirmwareSetLink`, exported, and named in the header comment's section for firmware's own nodes. It requires the reader when called, as its neighbours do.
+- **`delete-node.js`:** the `firmware-node` declaration's `when` and the description's words.
+- **`update-node.js`:** `theirs` takes `{ whole }` and, with it, the middle words of Decision 3; the check after the rename check; the declaration's `when`, the description's words and the header comment.
 - **`docs/GRAPH_OPERATIONS_CATALOG.md`:** the `update-node` and `delete-node` rows.
+
+## Amendment (2026-12-11, after story 110)
+
+Story 110 (ADR 0110) merged into staging after this ADR was written. Firmware's own nodes are now those the installed-firmware list names. `K.isFirmwareSetLink` answers false, since the list names a set link's node by the address it has in the graph, and `firmwareElementOf` answers the list's address for every node the list names. Over a fresh seed-firmware install in the suites' harness, on staging at `dac6b53bd`, for a set-link node:
+
+- `graph delete-node`: 409 `firmware-node`, through the list. Decision 2 as first written is done by story 110, and its own check went in the merge.
+- `graph update-node` with a new name: 409 `firmware-node`.
+- `graph update-node` with a description: 409 `no-section`, whose words point to `graph add-to-concept`.
+- `graph add-to-concept` to `relationship` with `tolerate`: 200 `added`, `kept: 'beside'`. Then `graph update-node` with a description and `tolerate`: 200 `updated`, in the section kept beside. Then `graph delete-node`: 409 `firmware-node`.
+- A following seed-firmware run: `unchanged` 460.
+
+So staging treats a set-link node as Option A does, and the gap this story closed was open again for update-node.
+
+What changed here:
+
+- **Decision 1 rests on the list.** As first written, `K.firmwareSetLinkOf(read, key, node)` took ADR 0095's shape mark: the node's author and install record through `K.isFirmwareSetLink`, no `Set` label, and the three letter tags read with U1. With `isFirmwareSetLink` false that mark holds for nothing, and ADR 0110 Context 6 says firmware's nodes can't be told by shape. So `firmwareSetLinkOf(address)` now asks the list. The list records no kind for a node it names, only its address and name, but it names the relationships the run made. For each of v1.0.0's 22 set-link nodes it names a `HAS_ELEMENT` from `relationship-superset`, and that superset holds nothing else. Firmware's `relationship` concept has no element files. So "the list makes it an element of firmware's relationship concept" picks out exactly the 22, needs no read, and is the smallest choice ADR 0110 leaves open: ADR 0110 says how to tell firmware's nodes from the owner's, not one of firmware's from another. The climb through the list's sets below the superset is there because firmware places elements of other concepts in sets that way (ADR 0110 Decision 3, `_memberships.js`), though no set link sits in one today.
+- **Decision 2 has nothing left to add,** and delete-node's code is staging's.
+- **Decision 3 keeps its words and moves.** update-node reads its node with `N.whoseNode` again, as on staging. The check sits after the rename check, which refuses a set-link node's rename first now that it is kept beside.
+- **Consequences** drop the U1 read, the install record and the unreadable firmware folder, and gain the state with no list.
+- **Open question 1** is half settled by story 110, and its rest is reworded.
+
+The suites follow in `test/operations/graph/writes-refuse-set-links.test.js`: WR1 and WR3 are now guards, WR4 sees `kept: 'beside'` and a seed run after it, WR6 tests the new mark over the list, edited lists and the states with no list, and WR8 holds that the mark reads nothing.
