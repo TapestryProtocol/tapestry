@@ -41,6 +41,9 @@
  *   CK20 a store entry the store can't decode (wordGraph.js's spoil): json unreadable, each check with a usable JSON
  *        Schema unchecked, cause unreadable-json, one with an unusable one still cause schema; Spot beside it as before;
  *        a store that can't open still fails the read (review round 1, Non-blocking 3)
+ *   CK21 _word.js's storedJsonOf, in a child with the store stubbed: an entry whose bytes read but won't decode gives
+ *        { problem }; a store that fails the raw read too (an LMDB fault once it has opened) throws, so the read fails;
+ *        a store that can't open throws (review round 2, Non-blocking 1)
  *
  * EXPECTED NOW: every test fails. src/operations/catalog/graph/check-node.js does not exist yet, _schemas.js
  * exports no readSchema, validatorOf takes no detail, and the catalog's §1 has no check-node row (ADR
@@ -51,6 +54,10 @@
  * entry it can't decode, so the whole read fails and the page shows X36 for that word (Non-blocking 3). Its guards
  * pass: the store's own get throws for the spoiled entries, and a store that can't open fails the read. Every other
  * test passes.
+ *
+ * EXPECTED NOW (review round 2, on the round 1 fix): CK21's store-fault case fails. storedJsonOf catches every error of
+ * the entry's read once the store has opened, so an LMDB fault reads as an entry it can't decode, on every word
+ * (Non-blocking 1). Its other two cases pass. Every other test passes.
  */
 
 const fs = require('fs');
@@ -523,6 +530,45 @@ test('CK20: a store entry the store can\'t decode is a Tapestry JSON the Explore
   assert(a.req('broken-held').body.data.checks.every((c) => c.cause === 'schema'), `broken held's three JSON Schemas the Explorer can't use still read cause schema: rule 1 comes before the store is read (${ADR} Decision 3); got ${show(a.req('broken-held').body.data.checks.map((c) => c.cause))}`);
   assert(a.req('spot').status === 200, `Spot, whose entry reads, answers 200 beside them; got ${a.req('spot').status} ${show(a.req('spot').body).slice(0, 400)}`);
   compare(a.req('spot').body.data, seed, 'spot');
+});
+
+/** CK21's three cases, in one child: the store module's get and getDb stubbed, _word.js's storedJsonOf called on each. */
+function storedJsonCases() {
+  const child = spawnSync(process.execPath, ['-e', `
+    const store = require(${JSON.stringify(STORE)});
+    const word = require(${JSON.stringify(path.join(ROOT, 'src/operations/catalog/graph/_word.js'))});
+    const out = { exported: typeof word.storedJsonOf === 'function' };
+    const decode = new Error('Unexpected end of MessagePack data');
+    const fault = new Error('MDB_CORRUPTED: Located page was wrong type');
+    const cases = {
+      undecodable: { get: () => { throw decode; }, db: { getBinary: () => Buffer.from([0x95]) } },
+      storeFault: { get: () => { throw fault; }, db: { getBinary: () => { throw fault; } } },
+      cantOpen: { get: () => { throw new Error('ENOTDIR: not a directory, mkdir'); }, open: new Error('ENOTDIR: not a directory, mkdir') },
+    };
+    for (const [name, c] of Object.entries(cases)) {
+      store.get = c.get;
+      store.getDb = () => { if (c.open) throw c.open; return c.db; };
+      try {
+        out[name] = { answer: out.exported ? word.storedJsonOf('00000000-0000-4000-8000-0000000000aa') : null };
+      } catch (err) {
+        out[name] = { threw: String(err && err.message) };
+      }
+    }
+    process.stdout.write('RESULT:' + JSON.stringify(out));
+  `], { cwd: ROOT, encoding: 'utf8', env: S.childEnv(tmp(`${NAME}-stored-`)) });
+  const line = (child.stdout || '').split('RESULT:')[1];
+  if (!line) throw new Error(`CK21's child gave no result: exit ${child.status}, ${(child.stderr || '').slice(0, 600)}`);
+  return JSON.parse(line);
+}
+
+test('CK21: _word.js\'s storedJsonOf reads an entry whose bytes read but won\'t decode as { problem }, so its word alone reads unreadable; an LMDB fault once the store has opened, which fails the raw read too, still fails the read, as a store that can\'t open does (review round 2, Non-blocking 1)', () => {
+  const r = storedJsonCases();
+  assert(r.exported, `_word.js exports storedJsonOf, which check-node and list-node-concepts call (${ADR}, Amendment 1); got ${show(r)}`);
+  const u = r.undecodable;
+  assert(u && u.answer && typeof u.answer.problem === 'string' && !('json' in u.answer) && !u.answer.missing, `an entry whose raw bytes read but won't decode gives { problem }, not missing, so check-node reads json unreadable (D59, rule 3); got ${show(u)}`);
+  assert(r.cantOpen && typeof r.cantOpen.threw === 'string' && /ENOTDIR/.test(r.cantOpen.threw), `guard: a store that can't open throws, so the read fails (${ADR} Decision 3); got ${show(r.cantOpen)}`);
+  const f = r.storeFault;
+  assert(f && typeof f.threw === 'string' && /MDB_CORRUPTED/.test(f.threw), `review round 2, Non-blocking 1: an LMDB fault once the store has opened fails the raw read too (getBinary), so storedJsonOf throws it and the read fails with "Try again", rather than every word reading "Could not be checked"; got ${show(f)}`);
 });
 
 if (require.main === module) run().then(({ fail }) => process.exit(fail ? 1 : 0));

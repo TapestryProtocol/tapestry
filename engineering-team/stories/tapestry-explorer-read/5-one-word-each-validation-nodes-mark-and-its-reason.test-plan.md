@@ -50,7 +50,7 @@ The ADR names the modules and sketches their functions. A test needs exact names
 
 ### The pure module `src/lib/explorerWord.js` (Decision 5)
 
-CommonJS with no requires, behind `@tapestry/explorerWord` (`ui/vite.config.js`, alias and `optimizeDeps.include`). It returns ids and fills, never markup.
+CommonJS with no requires, behind `@tapestry/explorerWord` (`ui/vite.config.js`, alias and `build.commonjsOptions.include`, as ADR 0005's Amendment 1 corrects). It returns ids and fills, never markup.
 
 - `markOf(check)` → `'passes'`, `'fails'` or `'unchecked'` from `check.outcome`; null for anything else.
 - `reasonsOf(check, answer, WORDS)` → a list of reasons `{ id, form, fills, mono, details }`. `id` is the words file's id. `form` is the index into a list value of WORDS (RS6 and RS7: 0 or 1), else 0. `fills` maps each slot to its text. `mono` lists the slots shown in mono, in no order: `path` for RS2 and RS6, `name` for RS3, and each value slot whose value is a list or an object, as JSON: RS6's `{value}` and `{what it holds}` (ADR Decision 5, "a list or an object as JSON in mono"; Amendment 1; review round 1, Blocking 1). A string, a number, true, false or null stays plain. RS6's `{items}` and an enum's `{value}` are words that join values, not one JSON value, and stay plain. `details` is the finding's `words` for RS8, else null. `answer` is the whole `check-node` answer, for `builtAt` and RS7's second form.
@@ -161,6 +161,7 @@ The hand answers were checked apart, from scratch scripts outside the repository
 | Decision 3: `readSchema`, `validatorOf` with and without `detail` | CK18, CK19 |
 | Decision 3: the build date's units and an unreadable one | CK8 |
 | Decision 3: an entry the store can't decode reads unreadable; a store that can't open fails the read | CK20; NC10 |
+| Amendment 1: a store fault once the store has opened fails the read | CK21 |
 | Decision 5: a value slot holding a list or an object in mono | WL6, WL24 |
 | Decisions 2 and 5: one JSON Schema node under two concepts, each row its own check | WL23 |
 | Decision 5: not found only as `pageOutcome` reads it | WL22 |
@@ -209,6 +210,7 @@ The hand answers were checked apart, from scratch scripts outside the repository
 - CK18: `readSchema` gives `schemaOf`'s schema for an inline json tag, and `{ problem }` for no JSON; `schemaOf` answers as before.
 - CK19: `validatorOf` without `detail` gives errors of `{ keyword, schemaPath }` alone; with it, each error adds `instancePath` and `params`.
 - CK20 (review round 1, Non-blocking 3): Rover's and broken held's entries can't be decoded: each answers 200, `json` `unreadable`; Rover's check of dog's JSON Schema reads `unchecked`, cause `unreadable-json`; broken held's three unusable schemas still read cause `schema` (rule 1 first); Spot beside them reads its hand answer. Guards: the store's own get throws for the spoiled keys, and a store that can't open (its path under a file) fails the read.
+- CK21 (review round 2, Non-blocking 1): `_word.js`'s `storedJsonOf` in a child, the store module's `get` and `getDb` stubbed. An entry whose raw bytes read (`getBinary`) but won't decode gives `{ problem }`, not missing. A store whose raw read throws too, an LMDB fault once it has opened, throws that error. A store that can't open throws.
 
 ### `test/operations/graph/list-node-concepts.test.js` (NC)
 
@@ -309,7 +311,7 @@ The page mounted at `/explorer/node/{key}`, a fake answering the three reads by 
 - **Several sets in X135.** The fixtures give one set per concept on the page, so how several are joined is not pinned. `joinNames` is the likely reading.
 - **The month in `dateText`.** The words file shows "Nov" alone. WL19 adds one "Dec" case. "Sep" or "Sept" is not pinned.
 - **An enum whose allowed values hold a list or an object.** Its `{value}` is `oneOfText`'s words with JSON inside them, and a slot is mono or not as a whole, so it stays plain. No JSON Schema on the owner's instance shows it.
-- **Which module catches an entry the store can't decode.** CK20 and NC10 pin the answers, not the place. The store's own `get` throws for such an entry and for a store that can't open alike, so the catch has to tell them apart; CK20's guard fails if it catches both.
+- **Which module catches an entry the store can't decode.** CK20 and NC10 pin the answers, not the place; CK21 pins `_word.js`'s `storedJsonOf`, where the build put it so that `tapestryJsonOf`'s other callers stay as they were. The store's own `get` throws for such an entry and for a store that can't open alike, so the catch has to tell them apart; CK20's guard fails if it catches both.
 - **How the pure-module suite reads four open points.** `titleFail`'s `row` is the `{ node, check }` entry given. `markOf(null)` is null. A reason with no slots has `fills: {}` and `mono: []`. RS7's second form needs every check of the constant's concept to pass, so one that could not be checked gives the first form.
 
 ## Manual checks
@@ -398,6 +400,18 @@ No test was written for Non-blocking 4 (CSS, checked in the browser), 5, 6 or 7,
 
 - `explorerWord.js` with the three fixes (mono for a list or an object, `wordOutcome` as `pageOutcome`, `orderChecks` matching the concept too): the pure-module suite passed 27 of 27. Three planted breaks each failed WL24: every value in mono, `sentenceOf` dropping mono on a value slot, and an enum's `{value}` in mono.
 - `WordConcepts.jsx` with Reading.jsx's `Status` right after the title: the page suite passed 18 of 18. Four planted breaks each failed WP15: the region after the body, a region mounted only while reading, the wrong fill, and a region whose caption stands on its first render.
-- `_schemas.js`'s `tapestryJsonOf` opening the store first, then catching the entry's `get`: check-node passed 20 of 20 and list-node-concepts 10 of 10. The store that can't open answered 500 with `ENOTDIR … mkdir`. Four planted breaks each failed CK20 or NC10: catching a store that can't open too, reading an undecodable entry as missing, reading the store's entry before the schema, and making up word types.
+- The catch, which the throwaway copy put in `_schemas.js`'s `tapestryJsonOf` (the build put it in `_word.js`'s `storedJsonOf`, so `tapestryJsonOf`'s other callers are unchanged), opening the store first, then catching the entry's `get`: check-node passed 20 of 20 and list-node-concepts 10 of 10. The store that can't open answered 500 with `ENOTDIR … mkdir`. Four planted breaks each failed CK20 or NC10: catching a store that can't open too, reading an undecodable entry as missing, reading the store's entry before the schema, and making up word types.
 
 The logs are in the session's scratchpad, `r2tests/` (`final-*.log`, `mirror-*.log`, `mutant-*.log`), which is not kept.
+
+### Review round 2
+
+Round 2 passed, with four non-blocking asks. One holds a test: Non-blocking 1, the catch in `storedJsonOf` that also takes an LMDB fault once the store has opened. CK21 fails on the round 1 fix for that reason alone:
+
+```
+check-node                   20 passed, 1 failed  CK21: an LMDB fault (MDB_CORRUPTED) once the store has opened reads
+                                                  as { problem } (Non-blocking 1); its undecodable and can't-open
+                                                  cases pass
+```
+
+CK20 still guards the real store's path: there the raw read of a spoiled entry gives bytes, so its word reads unreadable. The other three asks are docs.
