@@ -281,3 +281,165 @@ After the fixes, each suite ran alone with 0 failed and 0 skipped:
 | `run-from-checkout` | 67 |
 
 `scripts/harness-lint.sh` is clean. `~/.tapestry/lmdb` doesn't exist after any run.
+
+## Round 2
+
+**Reviewer:** a Claude agent acting as Reviewer. It wrote none of the diff and none of the fixes.
+**Date:** 2026-12-10
+**Diff:** the three commits after round 1, ending at `fab4a6a1c`: the failing tests, the fixes, and the builder's note above.
+
+### Quality gates
+
+- [x] On the branch as pushed, each suite ran alone with 0 failed and 0 skipped: `input-from-a-file-agent-through-cli` 28, `external-cli` 55, `graph/batch-agent-through-cli` 3, `help-matches-answers` 23, `run-from-checkout` 67. They ran again after the last mutation, with the same counts.
+- [x] 52 mutation runs in this worktree, one change at a time, each put back with `git checkout -- <file>`. The table is below. After the runs `git status` is empty and `~/.tapestry/lmdb` does not exist.
+- [x] Probes ran against a home made in a scratch folder, by calling `resolveValues` from `clients/cli/src/flags.js` with `process.stdin` and a `guarded` of that home and a key file beside it. They are lettered P1 to P9 and named where they are used. `~/.config/tapestry` was never read or written.
+- [x] From `/** The most one value may hold` to the end of `resolveValues`, the two copies give the same SHA-1. A change to a comment in one copy alone fails K13 (V-K11 in the table).
+
+### Round 1's findings
+
+Each fix was taken out alone, in both copies where the code has two, and the suites run.
+
+| Finding | The fix taken out | Result |
+|---|---|---|
+| 1 | standard input that is a file is not checked | FV22 fails |
+| 2 | the path as typed is not checked against the home | FV23 fails |
+| 2 | the walk does not follow a linked folder | FV23 fails |
+| 3 | only `-` reads standard input | FV22 and FV24 fail |
+| 3 | `opts.stdin` is touched before the file-body check | FV28 fails |
+| 4 | `guarded` holds no key files | FV15, FV22 and FV25 fail |
+| 5 | a 413 is not reported | FV26 fails |
+| 6 | the inode check leaves out the home's files; the walk stops at the first level | FV22, FV23, FV27 fail; FV23, FV27 fail |
+| 7 | `opts.stdin` read whenever a file form is given; `main` reads `io.stdin` for every call | FV28 fails for both |
+| 8 | the cap one byte lower; standard input with no cap | FV9 fails for both, before K13 is reached |
+| 9 | a 414 not reported; a write's 414 given the read's words | FV26 fails for both |
+| 10 | `-file` anywhere in a name; the text put last | FV16 fails; K13 fails |
+| 11 | one copy's comment changed | K13 fails, naming the line |
+
+All eleven are fixed, and each has a test that fails without its fix. Finding 8's new K13 rows were not seen failing on their own here: with the cap changed in both copies FV9 fails first, and with one copy changed K13's text comparison fails first.
+
+### What was tried against the guard
+
+| Probe | The call | Result |
+|---|---|---|
+| P1 | `--text-file - < <key file>` | refused, exit 2 |
+| P2 | `--text-file /dev/fd/3 3< <key file>`, and the same with `<home>/sessions.json` | refused |
+| P3 | `--text-file /DEV/STDIN < <key file>` on macOS | no such file, so nothing is read |
+| P4 | a link outside the home that points at it: `<link>/key`, `<link>/sessions.json`, `../<link>/keys/other` | refused |
+| P5 | a hard link to `<home>/sessions.json` and one to the key file, made in the working folder | refused |
+| P6 | `<HOME>/KEY` and the key file's path, both in capitals, on macOS | refused |
+| P7 | a key file given as `agent.key` and as `./agent.key`, then named as `agent.key` and `../agent.key` | refused |
+| P8 | `--text-file <fifo>`, the key file written into the FIFO by another process | sent |
+| P9 | `cat <key file> \| ... --text-file -` | sent |
+
+P8 and P9 are what Amendment 6 says: a pipe has no device and inode to compare. `/proc/<pid>/fd/N` exists on Linux only and was not run on this machine. Read from the code: opening it on a regular file gives that file's device and inode, so the inode check holds for a key file there as it does for `/dev/fd/N`.
+
+The race between the check and the read is closed for a file. `readFileValue` opens the path once, takes `fh.stat()` from that descriptor, runs the guard on that stat, and reads from the same descriptor. A hard link made at any time has the key's inode, and the comparison is with the opened descriptor's inode, so when the link was made does not matter. The path comparisons in `isGuarded` resolve the name again after the open, and they can only add a refusal. For standard input, `fstat` and the read both use descriptor 0.
+
+### Findings
+
+#### Blocking
+
+**R2-1. Medium. `keyFilesOf` runs on every operation call, with a file form or without one, and reads `config.json`.** `clients/cli/src/main.js:181`; `clients/cli/src/identity.js:258-263`.
+`main.js` builds `guarded` before it calls `resolveValues`, so `identity.keyFilesOf` runs for `tapestry graph echo-write --text plain` as it does for a file form. With `keyFilesOf` made to throw, 26 tests of the new suite and 21 of `external-cli` fail, K1 to K5 among them, which call an operation with no file form. A call that takes its instance from `--instance` or `TAPESTRY_INSTANCE` and its key from `--key-file`, `TAPESTRY_KEY_FILE`, `TAPESTRY_SECRET_KEY` or a signer read no `config.json` before this fix, and reads it once now. The answer is the same, since `keyFilesOf` swallows a `config.json` that can't be read or isn't JSON. With that `try` removed every suite passes (N27 survived), so no test holds that such a call still answers when `config.json` is broken. The walk of the home does not run without a file form: `filesIn` is reached from `isGuarded` alone, and `isGuarded` from the two readers.
+Fix: give `guarded.keyFiles` as a getter that calls `keyFilesOf` once and keeps the list, as `stdin` is given, so it runs when a file or standard input is about to be checked and at no other time. Tests: FV28 gains a `config.json` that isn't JSON, beside `TAPESTRY_INSTANCE` and `TAPESTRY_SECRET_KEY`, and the call with no file form exits 0; and a unit call of `main`'s path, or of `resolveValues` with a `guarded` whose `keyFiles` getter throws, for a call with no file form and for the usage errors found before a read.
+
+#### Non-blocking
+
+**R2-2. Low. The walk of the home now grows with whatever a linked folder holds, runs once for each file value, and holds every path before it compares one.** `clients/cli/src/flags.js:71-84, 104`.
+A home of four files costs 2 ms a value. A home with a link to a folder of 19,490 files costs 285 ms for one value and 858 ms for five. A home with a link to `/usr` costs 1.1 s and 182 MB of memory for one value. Nothing hangs: three kinds of looping link end at once, and a chain of 150 folders takes 35 ms. Round 1's Left 4 noted the cost for a large home; the fix for finding 2 extends it to what the home links to. Every file under a linked folder is also refused as the CLI's own, which Amendment 7 does not say.
+Fix: walk once for a call, at the first value that needs it, keeping a set of `dev:ino`; compare while walking in place of building the list of paths. Amendment 7 gains a sentence on the cost and on files under a linked folder.
+
+**R2-3. Low. A name for standard input that is not one of the three still goes around the once rule and the file-body rule.** `flags.js:47, 176`.
+`readsStdin` matches three paths by name. With `in` a link to `/dev/stdin` and `PIPED` on standard input, `--text-file - --tags-file in` gives `text` empty and `tags` holding `PIPED`, and with a file body declared `--note-file in` takes the body's bytes as the note. On Linux `/proc/<pid>/fd/0` and `/proc/thread-self/fd/0` are two more such names, read from the code and not run here. The key guard holds on this path: `--text-file in < <key file>` is refused by the inode check. No test gives a relative name either, so `path.resolve` can go from `readsStdin` and every suite passes (N17 survived).
+Fix: after the open, when the opened file is not a regular file and has the device, inode and `rdev` of descriptor 0, treat it as standard input or refuse it with a message that gives `-`. Or have Amendment 8 say the three names are the whole list. Test: K13 gains `../../dev/stdin` from a folder two levels down.
+
+**R2-4. Low. On macOS the check of the path as typed misses a home named in another letter case.** `flags.js:97-100`.
+`within` compares strings. With `<home>/keys` a link to a folder at mode 0300, `<home>/keys/other` is refused, as Amendment 7 says, and `<HOME>/keys/other` with the home's own folder in capitals is sent: the typed path does not start with the home, its real path lies in the linked folder, and the walk can't list that folder. A listable folder is caught by the inode check (P6).
+Fix: compare each folder above the typed path with the home by device and inode, or resolve both with `fs.realpathSync.native`. Test: FV23's 0300 row once more with the home in another case, on macOS alone.
+
+**R2-5. Low. Six mutants of the fix code survive for want of a test.** `flags.js:81, 98`; `identity.js:265-267`; `clients/cli/src/instance.js:95`.
+N01 and N02: no test has a home whose given path and real path differ, so either of the two homes in `isGuarded` can go. N07: a link in the home to a file elsewhere can be dropped from the walk. N25 and N26: `config.json`'s `keyFile` and a profile's can resolve against the working folder in place of the home, since FV25 gives absolute paths. N33: the 413 message can count characters in place of bytes.
+Tests: FV23 with `TAPESTRY_HOME` given through a link; FV27 with a link in the home to a file outside it; FV25 with a `keyFile` written as `../vault/k`; FV26 with a body that holds a character of more than one byte.
+
+**R2-6. Low. The story and its test plan have not taken round 1's changes.** `engineering-team/stories/graph-operations-first-slice/115-cli-input-from-a-file.md:33` and its test plan.
+AC9 still says "the key file a run uses", and the plan names none of FV22 to FV28. The README, the skill and Amendments 6 to 9 match the code, but for the two sentences findings R2-2 and R2-4 name.
+Fix: AC9 takes Amendment 6's and 7's wording, and the plan gains the seven tests.
+
+#### Left
+
+1. **N03, N06, N09, N11, N12, N24 and N28 survived and are left.** N03: the home itself is a folder and is refused as one before the guard. N06: a folder whose real path can't be read can't be listed either. N09 needs two devices with one inode number. N11 runs the inode check on what is no regular file. N12: the CLI's standard input is descriptor 0. N24: `<home>/key` is in the home, which is guarded whole. N28: a secret given as `keyFile` names no file.
+2. **A named FIFO on standard input never ends here.** `--text-file - < <fifo>` waits until it is stopped, and plain Node 24 on this machine does the same with its own `process.stdin`, so the fault is not this code's. A pipe ends as it should (P9).
+3. **The message for reading standard input twice says `(-)`** when the name typed was `/dev/stdin`. The terminal and file-body messages give the name typed.
+
+### Mutations, round 2
+
+R is a round 1 fix taken out. V is a round 1 survivor run again against the new tests. N is new, in the fix code. A change inside `resolveValues`' copied text went into both copies, so K13's text comparison could not kill it; V-K11 alone went into one. Each ran `input-from-a-file-agent-through-cli`, then `external-cli`, then `help-matches-answers`, stopping at the first that failed. One that passed all three also ran `graph/batch-agent-through-cli` and `run-from-checkout`.
+
+52 runs: 37 killed and 15 survived. Of the 34 new ones, 19 were killed and 15 survived.
+
+| Id | Where | The mutation | Killed by |
+|---|---|---|---|
+| R1 | `flags.js:143`, both | standard input that is a file is not checked | FV22 |
+| R2a | `flags.js:100`, both | the path as typed is not checked against the home | FV23 |
+| R2b | `flags.js:81`, both | the walk does not follow a linked folder | FV23 |
+| R3 | `flags.js:176`, both | only `-` reads standard input | FV22, FV24 |
+| R3b | `flags.js:203`, both | `opts.stdin` is touched before the file-body check | FV28 |
+| R4 | `main.js:181` | `guarded` holds no key files | FV15, FV22, FV25 |
+| R5 | `instance.js:94` | a 413 is not reported | FV26 |
+| V-F18 | `flags.js:104`, both | the inode check covers the key files only | FV22, FV23, FV27 |
+| V-F21 | `flags.js:82`, both | the walk stops at the first level | FV23, FV27 |
+| V-F31 | `flags.js:206`, both | `opts.stdin` is read whenever a file form is given | FV28 |
+| V-F36 | `flags.js:184`, both | the text goes at the end of the inputs | K13 |
+| V-F37 | `flags.js:181`, both | `-file` anywhere in a flag's name counts | FV16 |
+| V-M1 | `main.js:178` | `main` reads `io.stdin` for every operation call | FV28 |
+| V-I1 | `instance.js:90` | a 414 is not reported | FV26 |
+| V-I3 | `instance.js:90` | a write's 414 or 431 gets the read's message | FV26 |
+| V-F1 | `flags.js:43`, both | the cap is one byte lower | FV9 |
+| V-X11 | `flags.js:151`, both | standard input has no cap | FV9 |
+| V-K11 | `flags.js:50`, one copy | a comment in the copied text is reworded | K13 |
+| N01 | `flags.js:98`, both | the home is taken as it resolves only | **SURVIVED** |
+| N02 | `flags.js:98`, both | the home is taken as given only | **SURVIVED** |
+| N03 | `flags.js:97`, both | the home itself is not within the home | **SURVIVED** |
+| N04 | `flags.js:97`, both | a folder whose name starts with the home's counts as the home | FV15 |
+| N05 | `flags.js:74`, both | the walk remembers a folder by the path given, not its real path | FV23 |
+| N06 | `flags.js:73`, both | a folder with no real path is walked by its name | **SURVIVED** |
+| N07 | `flags.js:81`, both | every link in the home is taken for a folder | **SURVIVED** |
+| N08 | `flags.js:104`, both | the inode check leaves out the key files | FV15, FV22 |
+| N09 | `flags.js:103`, both | the same file is told by inode alone | **SURVIVED** |
+| N10 | `flags.js:103`, both | the same file is told by device alone | FV1 and 16 more |
+| N11 | `flags.js:102`, both | the inode check runs on what is no regular file too | **SURVIVED** |
+| N12 | `flags.js:140`, both | standard input is checked only as descriptor 0 | **SURVIVED** |
+| N13 | `flags.js:143`, both | the refusal of standard input loses the own-file words | FV22 |
+| N14 | `flags.js:47`, both | `/dev/stdin` is not a name for standard input | FV22, FV24 |
+| N15 | `flags.js:47`, both | `/dev/fd/0` is not one | FV24 |
+| N16 | `flags.js:47`, both | `/proc/self/fd/0` is not one | K13 |
+| N17 | `flags.js:176`, both | the name is matched as typed, not made absolute | **SURVIVED** |
+| N18 | `flags.js:222`, both | a name for standard input is also opened as a file | FV22, FV24 |
+| N19 | `flags.js:229`, both | standard input's text is placed by looking for `-` | FV22, FV24 |
+| N20 | `flags.js:199`, both | the twice rule counts `-` alone | FV24 |
+| N21 | `flags.js:198`, both | the once rule counts `-` alone | FV22, FV24 |
+| N22 | `flags.js:204`, both | the file-body message gives `-`, not the name typed | FV24 |
+| N23 | `flags.js:207`, both | the terminal message gives `-`, not the name typed | FV24 |
+| N24 | `identity.js:269` | `<home>/key` is not listed | **SURVIVED** |
+| N25 | `identity.js:265` | `config.json`'s `keyFile` resolves against the working folder | **SURVIVED** |
+| N26 | `identity.js:267` | a profile's `keyFile` resolves against the working folder | **SURVIVED** |
+| N27 | `identity.js:263` | a `config.json` that can't be read stops `keyFilesOf` | **SURVIVED** |
+| N28 | `identity.js:264` | a `keyFile` that looks like a secret is listed as a path | **SURVIVED** |
+| N29 | `identity.js:261` | `TAPESTRY_KEY_FILE` is listed only when `--key-file` is absent | FV25 |
+| N30 | `identity.js:266` | the profiles are listed only when `config.json` has no `keyFile` | FV25 |
+| N31 | `instance.js:95` | the 413 message gives no size | FV26 |
+| N32 | `instance.js:95` | the size has no commas | FV26 |
+| N33 | `instance.js:95` | the size counts characters, not bytes | **SURVIVED** |
+| N34 | `main.js:181` | `keyFilesOf` is not given `--key-file` | FV25 |
+
+### Verdict, round 2
+
+**CHANGES_REQUESTED**
+
+Round 1's eleven findings are fixed and tested. The guard held against every path tried on a regular file: standard input, `/dev/fd/N`, links from outside, hard links, capitals, and a relative key file. The file is opened once and checked on its own descriptor.
+
+Before the merge:
+
+- R2-1: `keyFiles` read when a file or standard input is about to be checked, and a test that a call with no file form runs no `keyFilesOf` and answers beside a broken `config.json`. It is one line in `main.js`.
+
+R2-2 to R2-6 are low and can follow: the walk's cost, two more names for standard input, the letter case of the home, four tests, and the story's wording.
