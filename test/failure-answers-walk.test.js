@@ -91,7 +91,9 @@ const ADDED_ROUTES = [
 const SITE_ROUTES = [...ARCHITECTURE_ROUTES, ...ADDED_ROUTES];
 
 /**
- * Requests that may run out of time in the walk, each with its reason. Any other request that times out fails W1.
+ * Requests that may run out of time in the walk, each with its reason. Any other request that times out fails R5, and
+ * R31 holds each entry to its reason: it starts no child process, and it does run out of time in some walk. What a
+ * listed route answers is not judged; each file holds one site on known.json, for story 20.
  */
 const MAY_TIME_OUT = {
   'GET /api/get-30382-count-externally': 'reads outside relays only, through a client that waits out its own timeout when the walk refuses the connection; it starts no child process',
@@ -155,6 +157,8 @@ async function walks() {
 const leaksOf = (r) => traces(`${r.body}`, MARK.core);
 const CONTROL = 'GET /api/__failure_walk_control__';
 const OUTPUT_CONTROL = 'GET /api/__failure_walk_output_control__';
+const LATE_CONTROL = 'GET /api/__failure_walk_late_control__';
+const CONTROLS = new Set([CONTROL, OUTPUT_CONTROL, LATE_CONTROL]);
 
 /** The answers that fail the walk: [{ kind, key, found }]. */
 function offending(runs, { includeControl = false } = {}) {
@@ -162,7 +166,7 @@ function offending(runs, { includeControl = false } = {}) {
   for (const run of runs) {
     for (const r of run.data.results) {
       if (BY_DESIGN.has(r.route)) continue;
-      if ((r.route === CONTROL || r.route === OUTPUT_CONTROL) && !includeControl) continue;
+      if (CONTROLS.has(r.route) && !includeControl) continue;
       const found = leaksOf(r);
       if (found.length) out.push({ kind: run.kind, key: r.key, status: r.status, found });
     }
@@ -256,7 +260,7 @@ test('AC-7 nothing written to stdout or stderr during the walk holds the marker'
   const bad = [];
   for (const run of runs) {
     for (const r of run.data.results) {
-      if (BY_DESIGN.has(r.route) || r.route === CONTROL || r.route === OUTPUT_CONTROL) continue;
+      if (BY_DESIGN.has(r.route) || CONTROLS.has(r.route)) continue;
       if (r.output.includes(MARK.core)) {
         const line = r.output.split(NL).find((l) => l.includes(MARK.core)) || '';
         bad.push(`${run.kind} ${r.key}: ${line.replace(MARK.text, '<marker>').slice(0, 160)}`);
@@ -265,6 +269,48 @@ test('AC-7 nothing written to stdout or stderr during the walk holds the marker'
     if (run.data.unscoped.includes(MARK.core)) bad.push(`${run.kind}: output outside any request holds the marker`);
   }
   assert(bad.length === 0, `${bad.length} line(s):${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+/* ─────────────── Review round 2: what the walk could not see (findings 30, 31 and 37) ─────────────── */
+
+test('R30 a line a request writes after it has answered is judged with it: the late control fails AC-7', async () => {
+  const runs = await walks();
+  for (const run of runs) {
+    const c = run.data.results.find((r) => r.route === LATE_CONTROL);
+    assert(c && c.status === 200, `${run.kind}: the late control was not walked or did not answer`);
+    assert(c.lateOutput.includes(MARK.core) && c.output.includes(MARK.core), `${run.kind}: the late control's line was not kept with its request: ${JSON.stringify(c.lateOutput.slice(0, 120))}`);
+    assert(c.calls.length === 1, `${run.kind}: the late control's child process was not kept with its request (${c.calls.length})`);
+  }
+});
+
+test('R31 each route on the may-time-out list starts no child process, and does run out of time in some walk', async () => {
+  const runs = await walks();
+  const bad = [];
+  for (const route of Object.keys(MAY_TIME_OUT)) {
+    const all = runs.flatMap((run) => run.data.results.filter((r) => r.route === route).map((r) => ({ kind: run.kind, r })));
+    if (all.length === 0) { bad.push(`${route}: not walked`); continue; }
+    for (const { kind, r } of all) if (r.calls.length) bad.push(`${kind} ${r.key}: started ${r.calls.length} child process(es)`);
+    if (!all.some(({ r }) => r.timedOut)) bad.push(`${route}: answered in time in every walk, so its entry is stale`);
+  }
+  assert(bad.length === 0, `${NL}        - ${bad.join(`${NL}        - `)}`);
+});
+
+test('R37 every chunked answer reached its last chunk, and each stream answered an event', async () => {
+  const runs = await walks();
+  const bad = [];
+  let streams = 0;
+  for (const run of runs) {
+    for (const r of run.data.results) {
+      if (r.timedOut || !r.chunked) continue;
+      if (!r.complete) bad.push(`${run.kind} ${r.key}: ended before its last chunk`);
+      if (/text\/event-stream/.test(r.contentType || '')) {
+        streams++;
+        if (!/^data: /m.test(r.body)) bad.push(`${run.kind} ${r.key}: a stream that answered no event`);
+      }
+    }
+  }
+  assert(streams >= KINDS.length, `only ${streams} stream answers were seen`);
+  assert(bad.length === 0, `${NL}        - ${bad.join(`${NL}        - `)}`);
 });
 
 /* ─────────────── writes fail: the reads succeed, the writes fail ─────────────── */
@@ -335,6 +381,12 @@ test('R6 in the writes-fail run, each publishing route reads what it needs and r
     if (!wrote) missing.push(`${route} (${x.status}): never reached its write`);
   }
   assert(missing.length === 0, `${NL}        - ${missing.join(`${NL}        - `)}`);
+});
+
+test('R31 in the writes-fail run, no request runs out of time', async () => {
+  const r = await writesRun();
+  const late = r.data.results.filter((x) => x.timedOut).map((x) => x.key);
+  assert(late.length === 0, `${late.length} request(s) ran out of time: ${late.join(', ')}`);
 });
 
 test('R6 in the writes-fail run, no answer and no line written holds child-process text', async () => {

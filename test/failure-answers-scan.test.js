@@ -214,19 +214,26 @@ test('control: the scanned files are the ones Decision 8 names, and only those',
 // that adds a site and raises its file's entry still fails here.
 const CEILING = { sites: 287, files: 137 };
 
-test('R10 known.json holds at most the ceiling, and the scan finds no more', () => {
-  const list = known();
+/** Whether a list sits exactly at the ceiling: a message when it does not, or null. */
+function offCeiling(list) {
   const listed = Object.values(list).reduce((a, b) => a + b, 0);
   const files = Object.keys(list).length;
-  assert(listed <= CEILING.sites && files <= CEILING.files, `known.json holds ${listed} sites in ${files} files; the ceiling is ${CEILING.sites} in ${CEILING.files}`);
+  return listed === CEILING.sites && files === CEILING.files ? null : `known.json holds ${listed} sites in ${files} files; the ceiling is ${CEILING.sites} in ${CEILING.files}`;
+}
+
+test('R10 known.json holds exactly the ceiling, in sites and in files, and the scan finds the same', () => {
+  const off = offCeiling(known());
+  assert(!off, `${off}. A fix lowers both in the same commit; nothing raises them.`);
   const found = scan().sites.length;
-  assert(found <= CEILING.sites, `the scan finds ${found} sites; the ceiling is ${CEILING.sites}`);
+  assert(found === CEILING.sites, `the scan finds ${found} sites; the ceiling is ${CEILING.sites}`);
 });
 
-test('R10 adding a site and raising its entry to match fails the ceiling', () => {
-  const list = { ...known(), 'src/api/fa-new.js': 1 };
-  const listed = Object.values(list).reduce((a, b) => a + b, 0);
-  assert(listed > CEILING.sites || Object.keys(list).length > CEILING.files, 'a raised list stays under the ceiling: the ceiling is not tight');
+test('R10 a list that grows, in a new file or in a listed one, or that shrinks without the ceiling, is off the ceiling', () => {
+  const list = known();
+  const listedFile = Object.keys(list)[0];
+  assert(offCeiling({ ...list, 'src/api/fa-new.js': 1 }), 'a new file with a new entry stays at the ceiling');
+  assert(offCeiling({ ...list, [listedFile]: list[listedFile] + 1 }), 'a listed file raised by one stays at the ceiling');
+  assert(offCeiling({ ...list, [listedFile]: list[listedFile] - 1 }), 'a listed file lowered by one, with the ceiling left as it is, stays at the ceiling');
 });
 
 /* ─────────────── Review round 1: more forms the scan flags (finding 17) ─────────────── */
@@ -276,77 +283,128 @@ function argumentsOf(src, code, open) {
   return out;
 }
 
-/** Each label given to logFailure, answerFailure or startChild: [{ rel, line, text }]. */
-function labelsGiven() {
+const LABEL_FNS = ['logFailure', 'answerFailure', 'startChild'];
+
+/** The names a file calls the helpers by: { name: helper }, its own renamed imports included. */
+function helperNames(code) {
+  const names = Object.fromEntries(LABEL_FNS.map((f) => [f, f]));
+  for (const m of code.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*require\(/g)) {
+    for (const part of m[1].split(',')) {
+      const r = /^\s*(logFailure|answerFailure|startChild)\s*:\s*([A-Za-z_$][\w$]*)\s*$/.exec(part);
+      if (r) names[r[2]] = r[1];
+    }
+  }
+  for (const m of code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\([^)]*\)\s*\.\s*(logFailure|answerFailure|startChild)\b/g)) names[m[1]] = m[2];
+  return names;
+}
+
+/** Each label given to logFailure, answerFailure or startChild in one file, by any name it calls them: [{ rel, line, fn, text }]. */
+function labelsIn(rel, src) {
   const out = [];
+  const code = codeOnly(src);
+  const names = helperNames(code);
+  const lineAt = (i) => code.slice(0, i).split(NL).length;
+  const pattern = new RegExp(`(?:\\b[A-Za-z_$][\\w$]*\\s*\\.\\s*)?\\b(${Object.keys(names).join('|')})\\s*\\(`, 'g');
+  for (const m of code.matchAll(pattern)) {
+    if (/function\s*$/.test(code.slice(0, m.index)) || /\bfunction\s+$/.test(code.slice(0, m.index + m[0].indexOf(m[1])))) continue;
+    // a method definition (`logFailure(label, err) {`) is not a call
+    const open = m.index + m[0].length - 1;
+    if (/^\s*\{/.test(code.slice(closing(code, open)))) continue;
+    const fn = names[m[1]];
+    const args = argumentsOf(src, code, open);
+    let text = null;
+    if (fn === 'logFailure') text = args[0];
+    else if (fn === 'startChild') text = args[3];
+    else {
+      const opts = args[2] || '';
+      const lm = /(?:^|[{,\s])label\s*:\s*/.exec(opts);
+      text = lm ? opts.slice(lm.index + lm[0].length).split(/,\s*(?:status|body)\s*:|\s*}\s*$/)[0] : '';
+    }
+    out.push({ rel, line: lineAt(m.index), fn, text: (text || '').trim() });
+  }
+  return out;
+}
+
+/** Each label given to the helpers under src/: [{ rel, line, fn, text, src }]. */
+function labelsGiven() {
   // the helpers pass their own parameter through; their callers are the ones read
   const definitions = new Set(['src/lib/answer-failure.js', 'src/lib/start-child.js']);
+  const out = [];
   for (const f of allSourceFiles()) {
-    if (definitions.has(f.rel) || !/\b(?:logFailure|answerFailure|startChild)\s*\(/.test(f.src)) continue;
-    const code = codeOnly(f.src);
-    const lineAt = (i) => code.slice(0, i).split(NL).length;
-    for (const m of code.matchAll(/\b(logFailure|answerFailure|startChild)\s*\(/g)) {
-      if (/function\s*$/.test(code.slice(0, m.index)) || code[m.index - 1] === '.') continue;
-      const open = m.index + m[0].length - 1;
-      const args = argumentsOf(f.src, code, open);
-      let text = null;
-      if (m[1] === 'logFailure') text = args[0];
-      else if (m[1] === 'startChild') text = args[3];
-      else {
-        const opts = args[2] || '';
-        const lm = /(?:^|[{,\s])label\s*:\s*/.exec(opts);
-        text = lm ? opts.slice(lm.index + lm[0].length).split(/,\s*(?:status|body)\s*:|\s*}\s*$/)[0] : '';
-      }
-      out.push({ rel: f.rel, line: lineAt(m.index), fn: m[1], text: (text || '').trim() });
-    }
+    if (definitions.has(f.rel) || !/\b(?:logFailure|answerFailure|startChild)\b/.test(f.src)) continue;
+    for (const g of labelsIn(f.rel, f.src)) out.push({ ...g, src: f.src });
   }
   return out;
 }
 
 /**
- * A lookup of fixed labels: `NAME[key]`, `NAME[key][n]` or `NAME[key].name`, NAME being a const object literal in the
- * same file that holds only quoted strings LABEL accepts (no template, no concatenation). Its strings, or null.
+ * A lookup of fixed labels: `NAME[key]`, `NAME[key][n]` or `NAME[key].name`, the key one identifier or a number, and
+ * NAME a const object literal in the same source whose body holds only keys, single-quoted strings, brackets, braces
+ * and commas. Its strings, or null.
  */
-function lookupLabels(rel, text) {
-  const m = /^([A-Z][A-Z0-9_]*)\[[\w.]+\](?:\[\d+\]|\.\w+)?$/.exec(text);
+function lookupLabels(src, text) {
+  const m = /^([A-Z][A-Z0-9_]*)\[(?:[A-Za-z_$][\w$]*|\d+)\](?:\[\d+\]|\.[A-Za-z_$][\w$]*)?$/.exec(text);
   if (!m) return null;
-  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const code = codeOnly(src);
   const decl = new RegExp(`\\bconst\\s+${m[1]}\\s*=\\s*\\{`).exec(code);
   if (!decl) return null;
   const open = decl.index + decl[0].length - 1;
   const body = src.slice(open + 1, closing(code, open) - 1);
-  if (/[`+]/.test(body.replace(/'[^'\\\n]*'/g, "''"))) return null;
+  if (!/^[\s\w$:,{}[\]]*$/.test(body.replace(/'[^'\\\n]*'/g, ''))) return null;
   return [...body.matchAll(/'([^'\\\n]*)'/g)].map((x) => x[1]);
 }
 
-test('R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts, or a lookup of such strings', () => {
+/** Whether a label given is a quoted string LABEL accepts, or a lookup of such strings. */
+function labelOk(g, src) {
   const { LABEL } = require(path.join(ROOT, 'src/lib/answer-failure.js'));
+  const lit = /^'([^'\\]*)'$/.exec(g.text) || /^"([^"\\]*)"$/.exec(g.text);
+  if (lit) return LABEL.test(lit[1]);
+  const table = lookupLabels(src, g.text);
+  return Boolean(table && table.length && table.every((l) => LABEL.test(l)));
+}
+
+test('R1 every label given to logFailure, answerFailure or startChild is a quoted string that LABEL accepts, or a lookup of such strings', () => {
   const given = labelsGiven();
   assert(given.length > 100, `only ${given.length} labels found: the reader is broken`);
-  const bad = given.filter((g) => {
-    const lit = /^'([^'\\]*)'$/.exec(g.text);
-    if (lit) return !LABEL.test(lit[1]);
-    const table = lookupLabels(g.rel, g.text);
-    return !table || table.length === 0 || !table.every((l) => LABEL.test(l));
-  }).map((g) => `${g.rel}:${g.line} ${g.fn}: ${g.text.slice(0, 60) || '(none)'}`);
+  const bad = given.filter((g) => !labelOk(g, g.src)).map((g) => `${g.rel}:${g.line} ${g.fn}: ${g.text.slice(0, 60) || '(none)'}`);
   assert(bad.length === 0, `${bad.length} label(s):${NL}        - ${bad.join(`${NL}        - `)}`);
 });
 
 test('control: a lookup of fixed labels passes R1\'s reader, and one holding a template does not', () => {
-  const dir = fs.mkdtempSync(path.join(ROOT, 'test', '.fa-lookup-'));
-  try {
-    const good = path.join(dir, 'good.js');
-    const bad = path.join(dir, 'bad.js');
-    fs.writeFileSync(good, "const LABELS = {\n  a: ['fa one', 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n");
-    fs.writeFileSync(bad, "const LABELS = {\n  a: [`fa ${x}`, 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n");
-    const rel = (f) => path.relative(ROOT, f);
-    assert(JSON.stringify(lookupLabels(rel(good), 'LABELS[k][0]')) === '["fa one","fa two"]', `good: ${JSON.stringify(lookupLabels(rel(good), 'LABELS[k][0]'))}`);
-    assert(lookupLabels(rel(bad), 'LABELS[k][0]') === null, 'a lookup holding a template passed');
-    assert(lookupLabels(rel(good), 'labels[k]') === null && lookupLabels(rel(good), 'LABELS[k] + x') === null, 'a non-lookup passed');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  const good = "const LABELS = {\n  a: ['fa one', 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n";
+  const bad = "const LABELS = {\n  a: [`fa ${x}`, 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n";
+  assert(JSON.stringify(lookupLabels(good, 'LABELS[k][0]')) === '["fa one","fa two"]', `good: ${JSON.stringify(lookupLabels(good, 'LABELS[k][0]'))}`);
+  assert(lookupLabels(bad, 'LABELS[k][0]') === null, 'a lookup holding a template passed');
+  assert(lookupLabels(good, 'labels[k]') === null && lookupLabels(good, 'LABELS[k] + x') === null, 'a non-lookup passed');
+});
+
+/** The labels R1 refuses in one piece of source: ['fn: text']. */
+const refusedIn = (src) => labelsIn('src/api/fa.js', src).filter((g) => !labelOk(g, src)).map((g) => `${g.fn}: ${g.text}`);
+
+test('R29 a double-quoted label is read: one LABEL accepts passes, one it refuses fails', () => {
+  assert(refusedIn('logFailure("fa ok", e);').length === 0, 'a double-quoted label LABEL accepts was refused');
+  assert(refusedIn('logFailure("Fa Bad, label", e);').length === 1, 'a double-quoted label LABEL refuses passed');
+});
+
+test('R29 a lookup table holding a double-quoted string or a value from the request is refused', () => {
+  const dq = "const LABELS = {\n  a: [\"Fa, Bad\", 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n";
+  const fromRequest = "const LABELS = {\n  a: [req.query.label, 'fa two'],\n};\nlogFailure(LABELS[k][0], e);\n";
+  assert(refusedIn(dq).length === 1, 'a table holding a double-quoted string passed');
+  assert(refusedIn(fromRequest).length === 1, 'a table holding a value from the request passed');
+});
+
+test('R29 a lookup keyed by request input is refused', () => {
+  const src = "const LABELS = {\n  a: ['fa one', 'fa two'],\n};\nlogFailure(LABELS[req.query.kind][0], e);\nlogFailure(LABELS[`${k}`][0], e);\n";
+  assert(refusedIn(src).length === 2, `refused: ${JSON.stringify(refusedIn(src))}`);
+});
+
+test('R29 a call through a dot or a renamed import is read', () => {
+  const dotted = 'helpers.logFailure(`fa ${kind}`, e);\nhelpers.answerFailure(res, e, { label: `fa ${kind}`, body: {} });';
+  assert(refusedIn(dotted).length === 2, `a dotted call was not read: ${JSON.stringify(refusedIn(dotted))}`);
+  const renamed = "const { logFailure: lf, answerFailure: af } = require('../../lib/answer-failure');\nlf(`fa ${kind}`, e);\naf(res, e, { label: 'Fa Bad', body: {} });";
+  assert(refusedIn(renamed).length === 2, `a renamed import was not read: ${JSON.stringify(refusedIn(renamed))}`);
+  const member = "const lf = require('../../lib/answer-failure').logFailure;\nlf(`fa ${kind}`, e);";
+  assert(refusedIn(member).length === 1, `an import of one member was not read: ${JSON.stringify(refusedIn(member))}`);
 });
 
 test('control: the label reader finds a template label and a label with a comma', () => {

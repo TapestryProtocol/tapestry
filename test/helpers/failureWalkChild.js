@@ -24,18 +24,24 @@
  *   inputs      { 'METHOD /route/path': { path, query, body } }: a route's own parameters, over the common ones
  *   only        [route]: walk only these routes ("METHOD /path" as registered)
  *   control     true: also register GET /api/__failure_walk_control__, which answers err.message of a failed
- *               exec, and GET /api/__failure_walk_output_control__, which answers through answerOutput, and send each
- *               one request as a public route (the walk's own controls)
+ *               exec, GET /api/__failure_walk_output_control__, which answers through answerOutput, and
+ *               GET /api/__failure_walk_late_control__, which answers at once and logs a failed exec's message 300 ms
+ *               later, and send each one request as a public route (the walk's own controls)
  *   requests    [{ key, method, path, query, body, as }]: requests to send as well; `as` is 'public', 'signed-in'
  *               or 'owner'
  *   timeoutMs   how long a request may take before what it sent so far is recorded as its answer
+ *   settleMs    how long to wait after the last request before each request's output and child processes are
+ *               taken (default 1000), so what a handler logs or starts after it has answered is judged with it
  * }
  *
  * The result: { registerError, ms, routes, results: [{ key, route, method, path, access, as, status, contentType, body,
- * timedOut, output, answeredOutput, calls, otherCalls }], unscoped }, answeredOutput being true when the answer went
- * through answerOutput where `output` is everything written to stdout and stderr while the request was being
- * handled (followed through callbacks and promises by an AsyncLocalStorage), `calls` the child processes the request
- * started (failingChildProcess.js records), and `unscoped` what was written outside any request.
+ * timedOut, chunked, complete, output, lateOutput, answeredOutput, calls, otherCalls }], unscoped }, answeredOutput
+ * being true when the answer went through answerOutput, `chunked` when the answer was sent in chunks and `complete`
+ * when its whole body arrived (the last chunk, or the socket's close for an answer that is not chunked). `output` is
+ * everything the request wrote to stdout and stderr (followed through callbacks, promises and timers by an
+ * AsyncLocalStorage), taken after the last request and the settle wait; `lateOutput` the part written after its answer
+ * arrived. `calls` are the child processes the request started (failingChildProcess.js records), late ones included,
+ * and `unscoped` what was written outside any request.
  *
  * Kept from the outside world: every TCP connection but the one to this server is refused, fetch and WebSocket fail
  * at once, and the Neo4j driver is a stand-in whose queries answer no rows. The conf, the settings, the stores and
@@ -250,6 +256,16 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     app.get('/api/__failure_walk_output_control__', (req, res) => {
       require(path.join(ROOT, 'src/lib/answer-failure')).answerOutput(res, 'wf-output', { success: true });
     });
+    app.get('/api/__failure_walk_late_control__', (req, res) => {
+      res.json({ success: true });
+      setTimeout(() => {
+        try {
+          require('child_process').exec('wf-late', (err) => { if (err) console.error(`late: ${err.message}`); });
+        } catch (e) {
+          console.error(`late: ${e.message}`);
+        }
+      }, 300);
+    });
     app.get('/api/__failure_walk_control__', (req, res) => {
       require('child_process').exec('wf-control', (err) => {
         if (err) return res.status(500).json({ success: false, error: err.message });
@@ -321,8 +337,11 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
       `x-walk-key: ${req.key}`, `x-walk-as: ${req.as || 'public'}`,
       ...(req.body === undefined ? [] : ['content-type: application/json', `content-length: ${Buffer.byteLength(bodyText)}`]),
     ];
-    const out = { key: req.key, route: req.route || req.key, method: req.method, path: req.path, access: req.access || null, as: req.as || 'public', status: null, contentType: null, body: '', timedOut: false };
+    const out = { key: req.key, route: req.route || req.key, method: req.method, path: req.path, access: req.access || null, as: req.as || 'public', status: null, contentType: null, body: '', timedOut: false, chunked: false, complete: false };
     const chunks = [];
+    let text = '';
+    // Where the next chunk's size line starts once the headers are read; -1 before then, -2 for an answer not chunked.
+    let next = -1;
     let done = false;
     const end = () => {
       if (done) return;
@@ -336,20 +355,42 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
       const type = /\r\ncontent-type:\s*([^\r\n]*)/i.exec(headers);
       out.contentType = type ? type[1] : null;
       out.body = split < 0 ? '' : raw.slice(split + 4);
+      if (!out.chunked && !out.timedOut && split >= 0) out.complete = true;
       const store = stores.get(req.key);
-      out.output = store ? store.output.join('') : '';
+      out.answeredAt = store ? store.output.length : 0;
       out.answeredOutput = Boolean(store && store.answeredOutput);
       resolve(out);
     };
     const sock = net.connect({ host: '127.0.0.1', port: SERVER_PORT });
     const t = setTimeout(() => { out.timedOut = true; sock.destroy(); end(); }, SCENARIO.timeoutMs || 4000);
     // The answer is whole when the socket closes, or, for a chunked answer, at its last chunk: a handler that sets its
-    // own `Connection: keep-alive` (a stream) keeps the socket open after it ends the answer.
+    // own `Connection: keep-alive` (a stream) keeps the socket open after it ends the answer. The chunks are read one by
+    // one (a size line, that many bytes, a line end), so data that holds a line of `0` does not end the answer.
     sock.on('data', (d) => {
       chunks.push(d);
-      const raw = Buffer.concat(chunks).toString('latin1');
-      const split = raw.indexOf('\r\n\r\n');
-      if (split >= 0 && /\r\ntransfer-encoding:\s*chunked/i.test(raw.slice(0, split)) && raw.endsWith('\r\n0\r\n\r\n')) { end(); sock.destroy(); }
+      if (next === -2) return;
+      text += d.toString('latin1');
+      if (next === -1) {
+        const split = text.indexOf('\r\n\r\n');
+        if (split < 0) return;
+        if (!/\r\ntransfer-encoding:\s*chunked/i.test(text.slice(0, split))) { next = -2; return; }
+        out.chunked = true;
+        next = split + 4;
+      }
+      for (;;) {
+        const eol = text.indexOf('\r\n', next);
+        if (eol < 0) return;
+        const size = /^[0-9a-f]+/i.exec(text.slice(next, eol));
+        if (!size) return;
+        const n = parseInt(size[0], 16);
+        if (n === 0) {
+          const rest = text.slice(eol + 2);
+          if (rest.startsWith('\r\n') || rest.includes('\r\n\r\n')) { out.complete = true; end(); sock.destroy(); }
+          return;
+        }
+        if (text.length < eol + 2 + n + 2) return;
+        next = eol + 2 + n + 2;
+      }
     });
     sock.on('end', end);
     sock.on('close', end);
@@ -380,8 +421,9 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     }
   }
   if (SCENARIO.control) {
-    requests.push({ key: 'GET /api/__failure_walk_control__ as public', route: 'GET /api/__failure_walk_control__', method: 'GET', path: '/api/__failure_walk_control__', access: 'public', as: 'public' });
-    requests.push({ key: 'GET /api/__failure_walk_output_control__ as public', route: 'GET /api/__failure_walk_output_control__', method: 'GET', path: '/api/__failure_walk_output_control__', access: 'public', as: 'public' });
+    for (const control of ['__failure_walk_late_control__', '__failure_walk_control__', '__failure_walk_output_control__']) {
+      requests.push({ key: `GET /api/${control} as public`, route: `GET /api/${control}`, method: 'GET', path: `/api/${control}`, access: 'public', as: 'public' });
+    }
   }
   for (const r of SCENARIO.requests || []) requests.push({ route: r.key, ...r, access: r.as || 'public' });
 
@@ -392,9 +434,20 @@ const timer = setTimeout(() => { result.registerError = 'did not finish within 2
     await new Promise((res) => setTimeout(res, 20));
     const calls = standIn.takeCalls();
     allCalls.push(...calls);
-    answer.calls = calls.filter((c) => c.scope === r.key).map((c) => ({ fn: c.fn, command: c.command, file: c.file, args: c.args, shell: c.shell, outcome: c.outcome, from: c.from }));
     answer.otherCalls = calls.filter((c) => c.scope !== r.key).length;
     result.results.push(answer);
+  }
+  // What a handler logs or starts after it has answered belongs to it too: wait, then take each request's whole output
+  // and every child process it started.
+  await new Promise((res) => setTimeout(res, SCENARIO.settleMs === undefined ? 1000 : SCENARIO.settleMs));
+  allCalls.push(...standIn.takeCalls());
+  for (const answer of result.results) {
+    const store = stores.get(answer.key);
+    const lines = store ? store.output : [];
+    answer.output = lines.join('');
+    answer.lateOutput = lines.slice(answer.answeredAt).join('');
+    delete answer.answeredAt;
+    answer.calls = allCalls.filter((c) => c.scope === answer.key).map((c) => ({ fn: c.fn, command: c.command, file: c.file, args: c.args, shell: c.shell, outcome: c.outcome, from: c.from }));
   }
   result.routes = routes.length;
   clearTimeout(timer);

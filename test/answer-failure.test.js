@@ -331,9 +331,12 @@ test('R8 a message line shaped like a frame under the checkout is not logged', a
   assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
 });
 
-test('R8 the same with the error renamed after it was made', async () => {
+test('R8 the same with the error renamed after its stack was read', async () => {
   const { logFailure } = helper();
   const e = new Error(`fa\n${LINE_AT(MARK, `src/${MARK}.js`)}`);
+  // Read first, so the stack keeps the old name and framesOf takes its second cut (on Node 22 and 24 a stack read
+  // after the rename starts with the new name).
+  void e.stack;
   e.name = 'FaRenamed';
   const got = await capture(() => logFailure('fa frames', e));
   assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
@@ -478,6 +481,86 @@ test('R22 the stored-key decoder refuses a key of the wrong length that the libr
   assert(nostr.nip19.decode(short).data.length === 31, 'the setup: the library does not decode a 31-byte key');
   const err = (() => { try { decodeStoredKey(short, 'the fa key'); return null; } catch (e) { return e; } })();
   assert(err && err.message === 'the fa key could not be decoded', `the decoder gave ${err ? JSON.stringify(err.message) : 'no error'}`);
+});
+
+/* ─────────────── Review round 2: the frames are bounded (findings 26 and 27) ─────────────── */
+
+test('R26 a frame whose path holds a control character, or is 5,000 characters long, is not logged', async () => {
+  const { logFailure } = helper();
+  for (const file of [`src/fa\u001b[31m\u0007${MARK}.js`, `src/${MARK}${'a'.repeat(5000)}.js`]) {
+    const e = new Error('fa');
+    e.stack = `Error: fa\n${LINE_AT('faOdd', file)}\n${LINE_AT('faInside', 'src/lib/answer-failure.js')}`;
+    const got = await capture(() => logFailure('fa frames', e));
+    assert(!got.err.includes(MARK) && !/[\u0000-\u001f\u007f]/.test(got.err.replace(/\n$/, '')), `the frame was logged: ${JSON.stringify(got.err.slice(0, 300))}`);
+    assert(got.err.length < 400, `the line is ${got.err.length} characters long`);
+    assert(got.err.includes('faInside (src/lib/answer-failure.js:1:2)'), `the printable frame was dropped: ${JSON.stringify(got.err.slice(0, 300))}`);
+  }
+});
+
+test('R26 a function slot is logged only when it is an identifier, with new or async before it and [as name] after it', async () => {
+  const { logFailure } = helper();
+  const ok = ['new FaThing', 'async faRun', 'Object.faRun [as faAlias]', 'Object.<anonymous>', 'Fa.prototype.run'];
+  const bad = [`fa words ${MARK}`, `fa${MARK}${'x'.repeat(100)}`, `new fa ${MARK}`, `fa [as ${MARK} x]`];
+  const e = new Error('fa');
+  e.stack = ['Error: fa', ...[...ok, ...bad].map((fn, i) => LINE_AT(fn, `src/lib/fa${i}.js`))].join('\n');
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `an odd function slot was logged: ${JSON.stringify(got.err.slice(0, 600))}`);
+  for (const [i, fn] of ok.slice(0, 3).entries()) {
+    assert(got.err.includes(`${fn} (src/lib/fa${i}.js:1:2)`), `the slot ${JSON.stringify(fn)} was not logged: ${JSON.stringify(got.err.slice(0, 600))}`);
+  }
+});
+
+test('R27 an error renamed after its stack was read: the frames after the message are logged, and none of its lines', async () => {
+  const { logFailure } = helper();
+  // The message's last line also appears in this file's own frames' path, so a cut that does not look for its line
+  // end lands in a frame and logs none.
+  const make = () => new Error(`fa first\n${LINE_AT(MARK, `src/${MARK}.js`)}\nanswer-failure`);
+  const e = make();
+  void e.stack;
+  e.name = 'FaRenamed';
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
+  assert(got.err.includes('test/answer-failure.test.js'), `the frames after the message were not logged: ${JSON.stringify(got.err.slice(0, 400))}`);
+});
+
+test('R27 an error renamed after its stack was read, whose last line occurs twice: none of its lines is logged', async () => {
+  const { logFailure } = helper();
+  const e = new Error(`fa dup\n${LINE_AT(MARK, `src/${MARK}.js`)}\nfa dup`);
+  void e.stack;
+  e.name = 'FaRenamed';
+  const got = await capture(() => logFailure('fa frames', e));
+  assert(!got.err.includes(MARK), `the log holds the message's line: ${JSON.stringify(got.err.slice(0, 400))}`);
+  assert(got.err.includes('test/answer-failure.test.js'), `the frames after the message were not logged: ${JSON.stringify(got.err.slice(0, 400))}`);
+});
+
+/* ─────────────── Review round 2: the closed list's loose ends (finding 34) ─────────────── */
+
+test('R34 REASON is anchored at its start, refuses exit 0 and leading zeros, and bounds the signal name', () => {
+  const { REASON, reasonOf } = helper();
+  for (const r of ['fa timed out', 'fa unexpected', 'exit 0', 'exit 01', `killed by SIG${'A'.repeat(300)}`]) {
+    assert(!REASON.test(r), `REASON accepts ${JSON.stringify(r.slice(0, 40))}`);
+  }
+  assert(REASON.test('killed by SIGRTMIN') && REASON.test('killed by SIGKILL'), 'REASON refuses a signal name');
+  const { CypherShellError } = require(path.join(ROOT, 'src/lib/cypher-shell.js'));
+  assert(reasonOf(new CypherShellError('fa read', 'fa timed out')) === 'unexpected', 'a reason that ends in one from the list is taken');
+  const child = Object.assign(new Error(`Command failed: fa ${MARK}`), { cmd: 'fa', killed: false, code: null, signal: `SIG${'A'.repeat(300)}` });
+  assert(reasonOf(child) === 'unexpected', `a signal of 303 characters: ${JSON.stringify(reasonOf(child)).slice(0, 60)}`);
+});
+
+/* ─────────────── Review round 2: the refused-argument error (finding 35, mutation 67) ─────────────── */
+
+test('R35 startChild, when Node refuses an argument, emits a fixed error and logs no part of the command', async () => {
+  const { startChild } = require(path.join(ROOT, 'src/lib/start-child.js'));
+  const thrown = await failureOf(() => cp.spawn(NODE, ['-e', '1', `fa\u0000${MARK}`]));
+  assert(String(thrown.message).includes(MARK), 'the setup: Node\'s own error does not quote the argument');
+  let emitted = null;
+  const got = await capture(async () => {
+    const child = startChild(NODE, ['-e', '1', `fa\u0000${MARK}`], {}, 'fa start');
+    emitted = await new Promise((resolve) => child.on('error', resolve));
+  });
+  assert(emitted instanceof Error && emitted.message === 'fa start could not start (unexpected)', `the error: ${JSON.stringify(emitted && emitted.message)}`);
+  assert(!String(emitted.stack).includes(MARK) && !JSON.stringify(Object.assign({}, emitted)).includes(MARK), 'the error holds the argument');
+  assert(!got.err.includes(MARK) && !got.out.includes(MARK), `the log holds the argument: ${JSON.stringify(got.err.slice(0, 300))}`);
 });
 
 /* ─────────────── Run ─────────────── */

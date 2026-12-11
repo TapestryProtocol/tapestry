@@ -521,6 +521,177 @@ test('R22 the customer kind 10040 check, when its scan fails, gives a reason fro
   }
 });
 
+/* ─────────────── Review round 2: the list update's place reasons (findings 23, 24 and 25) ─────────────── */
+
+const UPDATE = () => require(path.join(ROOT, 'src/api/dlist-curation/update.js'));
+const REFUSAL_WORD = /^relay refused \((?:duplicate|pow|blocked|rate-limited|invalid|restricted|mute|error|auth-required)\)$/;
+
+test('R23 a relay refusal answers its NIP-01 prefix word alone, whatever follows it', () => {
+  const { relayError } = UPDATE();
+  assert(typeof relayError === 'function', 'update.js does not export relayError');
+  const cases = [
+    [new Error(`blocked: ${'x'.repeat(300)} ${MARK.text}`), 'relay refused (blocked)', 'a long tail'],
+    [new Error(`error: \u001b[31m${MARK.text}`), 'relay refused (error)', 'an escape character'],
+    [new Error(`error: <a href="https://fa.invalid/${MARK.text}">fa</a>`), 'relay refused (error)', 'markup'],
+    [new Error(`rate-limited: slow\n${MARK.text}`), 'relay refused (rate-limited)', 'a line break'],
+    [`auth-required: ${MARK.text}`, 'relay refused (auth-required)', 'a bare string'],
+    [new Error(`nope: ${MARK.text}`), 'unexpected', 'an unknown prefix'],
+    [new Error(`fa ${MARK.text}`), 'unexpected', 'no prefix'],
+    [Object.assign(new Error(`blocked: ${MARK.text}`), { code: 'ECONNREFUSED' }), 'unreachable', 'an Error with a code'],
+  ];
+  for (const [err, want, what] of cases) {
+    const got = relayError(err);
+    assert(got === want, `${what}: want ${JSON.stringify(want)}, got ${JSON.stringify(String(got).split(MARK.text).join('<marker>').slice(0, 120))}`);
+  }
+});
+
+test('R23 the local write answers a reason, never a refusal it did not get from a relay', () => {
+  const { normalizeError } = UPDATE();
+  assert(typeof normalizeError === 'function', 'update.js does not export normalizeError');
+  const got = normalizeError(new Error(`blocked: ${MARK.text}`));
+  assert(got === 'unexpected', `a local Error that reads like a refusal: ${JSON.stringify(String(got).split(MARK.text).join('<marker>'))}`);
+});
+
+test('R24 a string the library rejects with is answered only as a refusal word or a reason', () => {
+  const { normalizeError, relayError, fulfilledFailure } = UPDATE();
+  const cases = [
+    ['connect ECONNREFUSED 10.20.30.40:443', 'unreachable'],
+    ['websocket error', 'unreachable'],
+    [`fa ${MARK.text}`, 'unreachable'],
+    ['connection timed out', 'timed out'],
+    [`blocked: ${MARK.text}`, 'relay refused (blocked)'],
+  ];
+  for (const fn of [normalizeError, relayError]) {
+    for (const [text, want] of cases) {
+      const got = fn(text);
+      assert(got === want, `${fn.name}(${JSON.stringify(text.split(MARK.text).join('<marker>'))}): got ${JSON.stringify(String(got).split(MARK.text).join('<marker>'))}`);
+    }
+    for (const odd of [null, undefined, { message: MARK.text }, 7]) {
+      const got = String(fn(odd));
+      assert(REASON.test(got), `${fn.name}(${JSON.stringify(odd)}): ${JSON.stringify(got.split(MARK.text).join('<marker>'))}`);
+    }
+  }
+  assert(typeof fulfilledFailure === 'function', 'update.js does not export fulfilledFailure');
+  assert(fulfilledFailure(`connection failure: Received network error ${MARK.text}`) === 'connection failure', 'a fulfilled connection failure keeps its text');
+  assert(fulfilledFailure('') === null && fulfilledFailure(undefined) === null, 'a send that went through reads as a failure');
+});
+
+test('R25 the handler\'s own time limits, and the library\'s, answer "timed out"', async () => {
+  const { relayError, withTimeout } = UPDATE();
+  assert(typeof withTimeout === 'function', 'update.js does not export withTimeout');
+  const never = new Promise(() => {});
+  for (const message of ['connection timed out', 'no answer within 5000ms']) {
+    const err = await withTimeout(never, 5, message).then(() => null, (e) => e);
+    assert(err && relayError(err) === 'timed out', `withTimeout(${JSON.stringify(message)}): ${JSON.stringify(err && relayError(err))}`);
+  }
+  assert(relayError(new Error('publish timed out')) === 'timed out', `the library's publish timeout: ${JSON.stringify(relayError(new Error('publish timed out')))}`);
+});
+
+/* ─────────────── Review round 2: what the two wrappers reject with (finding 28) ─────────────── */
+
+/** Run fn with the stand-in installed for one kind (or a hanging child), and the wrappers' own timers cut short. */
+async function withStandIn(kind, fn) {
+  const standIn = require('./helpers/failingChildProcess');
+  const realTimeout = global.setTimeout;
+  global.setTimeout = (cb, ms, ...rest) => realTimeout(cb, ms >= 5000 ? 5 : ms, ...rest);
+  standIn.install({ marker: MARK.text, kind: kind === 'hang' ? null : kind, stderr: true, rules: kind === 'hang' ? [{ match: '', hang: true }] : [] });
+  try {
+    return await fn();
+  } finally {
+    standIn.uninstall();
+    global.setTimeout = realTimeout;
+  }
+}
+
+/** Every own field of an error, as text. */
+const fieldsOf = (e) => Object.getOwnPropertyNames(e).map((k) => { try { return `${k}=${JSON.stringify(e[k])}`; } catch { return k; } }).join(' ');
+
+const WRAPPER_REASONS = { missing: 'not installed', exit: 'exit 1', timeout: 'killed by SIGTERM', signal: 'killed by SIGKILL', hang: 'timed out' };
+const WRAPPERS = {
+  'the local import (publishToStrfry)': () => require(path.join(ROOT, 'src/api/trustedList/index.js')).publishToStrfry({ id: 'fa', kind: 1 }),
+  "the list update's scan (scanStrfry)": () => UPDATE().scanStrfry({ kinds: [1] }),
+};
+for (const [name, call] of Object.entries(WRAPPERS)) {
+  test(`R28 ${name} rejects with a fixed message, no field holds the child's output, and its reason is the failure's`, async () => {
+    const reasonOf = require(path.join(ROOT, 'src/lib/answer-failure.js')).reasonOf;
+    for (const kind of [...Object.keys(WRAPPER_REASONS), 'invalid']) {
+      let err = null;
+      await withStandIn(kind, async () => { try { await call(); } catch (e) { err = e; } });
+      assert(err instanceof Error, `${kind}: it did not reject with an Error: ${String(err)}`);
+      assert(!String(err.message).includes(MARK.core) && !String(err.stack).includes(MARK.core), `${kind}: the message holds the child's text: ${String(err.message).split(MARK.text).join('<marker>').slice(0, 160)}`);
+      assert(!fieldsOf(err).includes(MARK.core), `${kind}: a field holds the child's text: ${fieldsOf(err).split(MARK.text).join('<marker>').slice(0, 200)}`);
+      const want = WRAPPER_REASONS[kind];
+      const got = reasonOf(err);
+      assert(want ? got === want : REASON.test(got), `${kind}: reasonOf gave ${JSON.stringify(got)}, want ${JSON.stringify(want || 'a reason')}`);
+    }
+  });
+}
+
+/** A pin on a tag, the tag, and a refresh whose publish throws an Error holding the marker. */
+function refreshDeps() {
+  const observer = 'a'.repeat(64);
+  const pin = { id: 'fa-pin', kind: 39999, pubkey: observer, created_at: 1, content: '{}',
+    tags: [['e', 'c'.repeat(64)], ['curation-method', JSON.stringify({ method: 'nip85:rank', observer, cutoff: 1, noteMethod: 'notes:net-endorsed', targetTypes: ['pubkey', 'note'] })]] };
+  const member = 'd'.repeat(64);
+  const deps = {
+    lookupTag: async () => ({ eventId: 'c'.repeat(64), slug: 'fa-tag', name: 'fa tag', authorPubkey: 'b'.repeat(64) }),
+    aggregateProfilesTagged: async () => ({ byTarget: new Map([[member, { endorsements: 2, disputes: 0, weightedSum: 1, weightedInput: 1 }]]), wotFiltering: false }),
+    aggregateNotesTagged: async () => ({ members: [], fullMembers: [{ id: 'e'.repeat(64), applications: 2, disputes: 0, createdAt: 1 }], scanTruncated: false, total: 1 }),
+    publishTL: async () => { throw new Error(`strfry import exited 1: ${MARK.text}`); },
+  };
+  return { pin, deps };
+}
+
+for (const fn of ['runOnePin', 'runOneNotePin']) {
+  test(`R28 ${fn}, when its publish throws an Error that holds the child's text, answers "publish failed (<reason>)" and logs the failure`, async () => {
+    const mod = require(path.join(ROOT, 'src/api/trustedList/refreshPinnedTags.js'));
+    const { pin, deps } = refreshDeps();
+    let out;
+    const logged = await quietly(async () => { out = await mod[fn](pin, { deps }); });
+    const shown = JSON.stringify(out).split(MARK.text).join('<marker>').slice(0, 200);
+    assert(out && out.status === 'error' && out.errorReason === 'publish failed (unexpected)', `the answer: ${shown}`);
+    assert(!JSON.stringify(out).includes(MARK.core), `the answer holds the child's text: ${shown}`);
+    assert(/\[failure\] pinned tag publish: unexpected/.test(logged), `no failure line was logged: ${JSON.stringify(logged.slice(0, 200))}`);
+    assert(!logged.includes(MARK.core), 'a log line holds the marker');
+  });
+}
+
+/* ─────────────── Review round 2: the Neo4j status's early answer (findings 14 and 37) ─────────────── */
+
+test('R37 the Neo4j status, with no credentials and a service check that throws, answers its sentence with a reason', async () => {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'failure-answers-neo4j-'));
+  const conf = path.join(dir, 'brainstorm.conf');
+  fs.writeFileSync(conf, 'export NEO4J_USER="neo4j"\nexport NEO4J_PASSWORD=""\n');
+  const savedConf = process.env.BRAINSTORM_CONF_PATH;
+  process.env.BRAINSTORM_CONF_PATH = conf;
+  let body = null;
+  let logged = '';
+  try {
+    await withStandIn('invalid', async () => {
+      const { getNeo4jStatus } = require(path.join(ROOT, 'src/api/neo4j/neo4jStatus.js'));
+      logged = await quietly(async () => {
+        await new Promise((resolve) => {
+          getNeo4jStatus({}, { status() { return this; }, json(b) { body = b; resolve(); return this; } });
+        });
+      });
+    });
+  } finally {
+    if (savedConf === undefined) delete process.env.BRAINSTORM_CONF_PATH; else process.env.BRAINSTORM_CONF_PATH = savedConf;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  const m = body && /^The Neo4j status could not be read \((.+)\)\.$/.exec(String(body.error));
+  assert(body && body.success === false && m && REASON.test(m[1]), `the answer: ${JSON.stringify(body).split(MARK.text).join('<marker>').slice(0, 200)}`);
+  assert(!JSON.stringify(body).includes(MARK.core) && !logged.includes(MARK.core), 'the answer or a log line holds the marker');
+});
+
+/* ─────────────── Review round 2: the profile publish's key (finding 35, mutation 56) ─────────────── */
+
+test('R35 the profile publish decodes a stored key only through decodeStoredKey', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/api/assistant/index.js'), 'utf8');
+  assert(!/nip19\.decode\(\s*relayKeys\.privkey\s*\)/.test(src), 'src/api/assistant/index.js hands the stored key to nip19.decode bare');
+  assert(/decodeStoredKey\(\s*relayKeys\.privkey\b/.test(src), 'src/api/assistant/index.js does not decode the stored key with decodeStoredKey');
+});
+
 /* ─────────────── Run ─────────────── */
 
 async function run() {

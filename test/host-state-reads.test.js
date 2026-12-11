@@ -280,6 +280,9 @@ test('R12 the dashboard read, with a snapshot present, starts no gatherer and no
   assert(shelled.length === 0, `started through a shell: ${shelled.map((c) => `${c.fn}(${text(c).slice(0, 80)})`).join(', ')}`);
   const gatherers = got.calls.filter((c) => /systemStateGatherer|gatherFullState/.test(text(c)));
   assert(gatherers.length === 0, `started the gatherer: ${gatherers.map((c) => text(c).slice(0, 80)).join(', ')}`);
+  // The process check answered: the task whose process is alive reads as running (a pid Node refused would read as stopped).
+  const running = JSON.stringify(got.res.body.structuredEvents || {}).match(/"currentlyRunning":(\d+)/);
+  assert(running && Number(running[1]) >= 1, `no task reads as running: ${JSON.stringify(got.res.body.structuredEvents || {}).slice(0, 300)}`);
 });
 
 test('R19 the dashboard read answers no stored message beside any error status, parse_error included', async () => {
@@ -298,6 +301,21 @@ test('R22 the dashboard read, given a snapshot it cannot parse, answers the fall
   assert(got.res.body && got.res.body.error === 'State file not available', `the answer: ${got.text.slice(0, 200)}`);
   assert(!got.text.includes(MARK), 'the answer holds the marker');
   assert(!got.logged.includes(MARK), `a log line holds the marker: ${(got.logged.split(NL).find((l) => l.includes(MARK)) || '').split(MARK).join('<marker>').slice(0, 200)}`);
+});
+
+test('R33 the dashboard read, when reading its snapshot throws an error that holds the marker, answers the fallback and logs no marker', async () => {
+  writeOldSnapshot();
+  const before = fs.readFileSync;
+  fs.readFileSync = function readFileSync(p, ...rest) {
+    if (p === STATE_FILE) throw new Error(`fa snapshot unreadable ${MARK_TEXT}`);
+    return before.call(fs, p, ...rest);
+  };
+  let got;
+  try { got = await called([UPTIME], (req, res) => dashboard()(req, res)); } finally { fs.readFileSync = before; }
+  assert(got.res.body && got.res.body.error === 'State file not available', `the answer: ${got.text.slice(0, 200)}`);
+  assert(!got.text.includes(MARK), 'the answer holds the marker');
+  assert(!got.logged.includes(MARK), `a log line holds the marker: ${(got.logged.split(NL).find((l) => l.includes(MARK)) || '').split(MARK).join('<marker>').slice(0, 200)}`);
+  assert(/\[failure\] task dashboard snapshot: unexpected/.test(got.logged), `the failure was not logged: ${got.logged.slice(0, 200)}`);
 });
 
 test('R22 the dashboard read, when reading its configuration fails, answers a fixed sentence and logs no marker', async () => {

@@ -21,11 +21,12 @@
  *           'invalid' (Node refuses the arguments and throws before anything starts, as it does for a NUL byte); or
  *           null, for a call no rule answers to succeed with empty output.
  *   stderr  true: the child wrote the marker to stderr. false: it wrote nothing there.
- *   rules   [{ match, stdout } | { match, fail } | { match, events }]: the first rule whose `match` (a RegExp source)
+ *   rules   [{ match, stdout } | { match, fail } | { match, events } | { match, hang }]: the first rule whose `match` (a RegExp source)
  *           matches the call's text (its command line, then a newline and its stdin) answers it: with stdout, failing
  *           with that kind, or, for a `strfry scan`, with the events that match the call's filter (ids, kinds, authors,
  *           #<tag>, limit), one per line, or their number for `--count`. In the same process, stdout may be a
- *           function of the call (its `file` and `args`, or its `command`).
+ *           function of the call (its `file` and `args`, or its `command`). `hang: true` (spawn only): the child
+ *           writes nothing and never exits until it is killed, then closes with the signal it was sent.
  *
  * A failure is built as Node builds it, with the fields Node sets for that kind, and then carries the marker in each
  * of them: the command line and spawnargs end with the marker as one more argument, stdout holds it, stderr holds it
@@ -161,6 +162,16 @@ function throwIfRefused(call) {
   if (rule.fail === 'invalid') { call.outcome = 'fail invalid'; throw refusedArguments(call); }
 }
 
+/** The argument list, refused as Node refuses it: every argument must be a string (ERR_INVALID_ARG_TYPE). */
+function argList(args) {
+  const list = [...(args || [])];
+  const odd = list.findIndex((a) => typeof a !== 'string');
+  if (odd >= 0) {
+    throw Object.assign(new TypeError(`The "args[${odd}]" argument must be of type string. Received ${typeof list[odd]}`), { code: 'ERR_INVALID_ARG_TYPE' });
+  }
+  return list;
+}
+
 function record(fn, fields) {
   const store = context.getStore();
   const o = fields.options || {};
@@ -203,6 +214,16 @@ function asyncAnswer(call, options, cb) {
   const store = context.getStore();
   setImmediate(() => context.run(store, () => {
     const rule = answerFor(call);
+    if (rule.hang) {
+      call.outcome = 'hang';
+      child.kill = (signal = 'SIGTERM') => {
+        if (child.killed) return false;
+        child.killed = true;
+        setImmediate(() => { child.emit('exit', null, signal); child.emit('close', null, signal); });
+        return true;
+      };
+      return;
+    }
     call.outcome = rule.fail ? `fail ${rule.fail}` : 'ok';
     if (!rule.fail) { if (cb) cb(null, asText(rule.stdout || '', options), asText('', options)); return; }
     const f = failure(call, rule.fail, false);
@@ -241,7 +262,7 @@ standInExec[util.promisify.custom] = (command, options) => new Promise((resolve,
 function standInExecFile(file, args, a, b) {
   if (!Array.isArray(args)) { b = a; a = args; args = []; }
   const { options, cb } = splitArgs(a, b);
-  const call = record('execFile', { file: String(file), args: [...(args || [])].map(String), options });
+  const call = record('execFile', { file: String(file), args: argList(args), options });
   throwIfRefused(call);
   const child = fakeChild(call);
   asyncAnswer(call, options, (err, stdout, stderr) => {
@@ -265,7 +286,7 @@ function standInExecSync(command, options = {}) {
 
 function standInExecFileSync(file, args, options) {
   if (!Array.isArray(args)) { options = args; args = []; }
-  const call = record('execFileSync', { file: String(file), args: [...(args || [])].map(String), options: options || {} });
+  const call = record('execFileSync', { file: String(file), args: argList(args), options: options || {} });
   throwIfRefused(call);
   return syncAnswer(call, options || {});
 }
@@ -273,7 +294,7 @@ function standInExecFileSync(file, args, options) {
 function standInSpawnSync(file, args, options) {
   if (!Array.isArray(args)) { options = args; args = []; }
   const o = options || {};
-  const call = record('spawnSync', { file: String(file), args: [...(args || [])].map(String), options: o });
+  const call = record('spawnSync', { file: String(file), args: argList(args), options: o });
   throwIfRefused(call);
   if (o.input !== undefined) call.input = String(o.input);
   const rule = answerFor(call);
@@ -292,12 +313,22 @@ function standInSpawn(file, args, options) {
   if (!Array.isArray(args)) { options = args; args = []; }
   const fn = this === 'fork' ? 'fork' : 'spawn';
   const o = options || {};
-  const call = record(fn, { file: String(file), args: [...(args || [])].map(String), options: o });
+  const call = record(fn, { file: String(file), args: argList(args), options: o });
   throwIfRefused(call);
   const child = fakeChild(call);
   const store = context.getStore();
   setImmediate(() => context.run(store, () => {
     const rule = answerFor(call);
+    if (rule.hang) {
+      call.outcome = 'hang';
+      child.kill = (signal = 'SIGTERM') => {
+        if (child.killed) return false;
+        child.killed = true;
+        setImmediate(() => { child.emit('exit', null, signal); child.emit('close', null, signal); });
+        return true;
+      };
+      return;
+    }
     call.outcome = rule.fail ? `fail ${rule.fail}` : 'ok';
     if (!rule.fail) {
       if (rule.stdout) child.stdout.emit('data', Buffer.from(rule.stdout));
