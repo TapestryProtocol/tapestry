@@ -368,3 +368,17 @@ The check found one more count off by one. The story's "Three runs kept no log" 
 The code has not changed since round 2, so the scoped gate of round 5 stands. The verdict stays **PASS**.
 
 **At the gate (2026-12-11):** the owner ratified ADR 0003's Amendments 1 and 2 and accepted the corrected `heldBack` helper. The story ends Done on its branch.
+
+### The merge of staging and its fix (2026-12-11)
+
+Before the PR, `6820499f1` merged staging into the branch. Its one conflict was the catalog's "At a glance": staging adds `graph batch`, and the branch adds `graph list-sets` and `graph list-tapestries`, so it counts 77 operations, 14 graph reads and 31 graph writes. `docs/STACK.md` reads 57 built of 77 planned.
+
+The scoped gate on the merge, run `20261211T012021Z-4505-3856`, failed 8 tests. Staging's story `graph-operations-first-slice` #93 moved `firmwareUuid` onto the installed-firmware reader, and `list-tapestries` names `tapestry`, outside the reader's table of slugs code names. This is the failure the ledger row `2026-12-10-tapestries-read-needs-tapestry-in-kernel` foresaw. The owner ruled to add `tapestry` to that table, which is apart from the firmware's kernel of four concept headers. `9d0f9ab39` changes the tests that pin the table's size, and `b14f87d7f` adds the slug, ADR 0003's Amendment 3 and notes on ADRs 0080 and 0093, and closes the ledger row.
+
+One independent reviewer checked the merge and the fix:
+
+- The change is complete. `KERNEL.slugs` is read in `conceptAddress` alone, so `tapestry`'s address is the one answer that changes. No other suite pins the table's size, and the helper's added header and superset change no other suite's answer.
+- The merge's counts are right, by the catalog's rows and the declaration files.
+- The records' figures match their logs, apart from one sentence of the test plan. It grouped GN11's failure with IH3's, and said each failure names `tapestry`, where IF3's and IH2's print the table without it. The fix commit corrects the plan. `9d0f9ab39`'s message keeps the claim.
+
+The scoped gate on `b14f87d7f`, run `20261211T014628Z-21876-9000`, reads PASS: 4,707 passed, 0 failed, 163 skipped, 267 of 267 suites. The verdict stays **PASS**.

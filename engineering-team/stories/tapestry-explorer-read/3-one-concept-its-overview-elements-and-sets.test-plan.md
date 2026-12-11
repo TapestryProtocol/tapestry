@@ -414,8 +414,8 @@ The owner ruled to add `tapestry` to the reader's table, `KERNEL.slugs` in `src/
 |---|---|---|
 | `test/helpers/installedFirmwareGraph.js` | `SLUGS` | holds `tapestry`, seventeen slugs; the helper seeds seventeen headers and supersets |
 | `operations/installed-firmware` | IF2, IF3, IH1, IH3 | seventeen slugs, headers and supersets |
-| `operations/graph/names-from-reader` | GN3, GN5 | seventeen kernel slugs; 24 of firmware 1.0.0's 41 concepts outside them |
+| `operations/graph/names-from-reader` | GN3, GN5 | seventeen slugs in the reader's table; 24 of firmware 1.0.0's 41 concepts outside them |
 
-**Verification, before the change.** The five suites that read the table, with `list-tapestries`, read 87 passed, 14 failed (`tmp/explorer-3/review/kernel-red.log`). Each failure names `tapestry`: the seven LT tests and GN9 as above; IF2 and GN3, `tapestry`'s address null; IF3 and IH2, the table without it; IH3 and GN11, the refusal "no tapestry concept with a superset".
+**Verification, before the change.** The five suites that read the table, with `list-tapestries`, read 87 passed, 14 failed (`tmp/explorer-3/review/kernel-red.log`). Each failure comes from the table without `tapestry`: the seven LT tests and GN9 as above; IF2, GN3 and GN11, `tapestry`'s address null; IF3 and IH2, the table's slugs without it; IH3, the refusal "no tapestry concept with a superset".
 
-**After the change:** the five suites read 101 passed, 0 failed (`tmp/explorer-3/review/kernel-green.log`).
+**After the change:** the five suites read 101 passed, 0 failed (`tmp/explorer-3/review/kernel-green.log`). The scoped gate, run `20261211T014628Z-21876-9000` on `b14f87d7f`, derived from the branch's changes against staging, reads PASS: 4,707 passed, 0 failed, 163 skipped (live tests), 267 of 267 suites (`tmp/explorer-3/review/gate-kernel.log`).
