@@ -36,7 +36,8 @@
  *        read, and no other; one write holds the delete, the MERGE and the entry
  *   ME21–ME24 two moves of one node at once, a move beside remove-from-concept, another write before the delete
  *   ME25–ME27 an entry that can't be recorded, a node deleted meanwhile, a tag with no tapestryKey
- *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order
+ *   ME30–ME44 the refusals (REF and the keyless run), in Decision 14's order; the keyless one's sentence says what
+ *             makes the key (story 97)
  */
 
 const fs = require('fs');
@@ -865,6 +866,8 @@ test('ME44 [AC5, Decision 2]: with no assistant key a move is refused not-instal
   const { a } = runOn(file, [mv('ni', k.filer, k.beagleSuperset, k.showBeagles), mv('ni-same', k.filer, k.beagleSuperset, k.beagleSuperset)], { env: (dir) => { const env = S.childEnv(dir); delete env.TA_PUBKEY; return env; } });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, nor whose claim a membership is. ${S.MAKES_KEY} Nothing changed.`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const y = a.req('ni-same');
   assert(y.status === 400 && y.body.code === 'same-set', `same-set needs no graph, so it answers before not-installed; got ${y.status} ${show(y.body)}`);
   assert(same(graphOf(S.readState(file)), graphOf(before)), 'and nothing changes');

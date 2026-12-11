@@ -26,7 +26,8 @@
  *   MP5  flat JSON, with no dog section, loses its stale copy and is listed under skipped (Amendment 2.2)
  *   MP5b an element whose JSON can't be read (its LMDB entry missing, or no json tag) keeps its copy and is listed
  *        under skipped, in a call that changed other elements (Amendment 2.2)
- *   MP6  with no concept for neo4j properties it is refused not-installed, and a stray copy stays
+ *   MP6  with no concept for neo4j properties it is refused not-installed, and a stray copy stays; with no assistant
+ *        key too, its sentence saying what makes one and naming no install (story 97)
  *   MP7  above 10,000 elements it is refused too-many-elements, and nothing changes
  *   MP8  a concept that names nothing, or isn't a key, is refused
  *   MP9  nothing is signed; a visitor 401, a stranger 403, a text/plain body 415, none changing anything; an admin's
@@ -70,12 +71,14 @@ const SEED = {
   },
 };
 
-function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false } = {}) {
+function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false, keyless = false } = {}) {
   const dir = tmp('map-fields-');
   const seed = FG.seedFields(seedOpts);
   if (lmdb) FG.seedLmdb(dir, [[seed.lunaKey, FG.LUNA_JSON]]);
   const file = seed.file(dir);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: requests(seed.keys), cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir });
+  const env = S.childEnv(dir);
+  if (keyless) delete env.TA_PUBKEY; // the instance has no assistant key (story 97)
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: requests(seed.keys), cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir, env });
   return { r, a: S.answered(r), file, k: seed.keys };
 }
 
@@ -222,6 +225,14 @@ test('MP6: with no concept for neo4j properties it is refused not-installed, and
   assert(/firmware/i.test(x.body.error) && /install/i.test(x.body.error), `it says to install the firmware first; got ${show(x.body.error)}`);
   const c = FG.copiesOn(S.readState(r.file), r.k.rover, 'dog_');
   assert(c.dog_breed === 'goldenRetriever' && c.dog_retired === true, `rover's copies are untouched: with no concept, every copy would look like a stray; got ${show(c)}`);
+  // With no assistant key the first set has no address, so it is missing for want of the key (story 97).
+  const kl = runOver({ copies: { rover: { dog_breed: 'goldenRetriever', dog_retired: true } } }, (k) => [post('kl', 'owner', { concept: k.dog })], { keyless: true });
+  const kx = kl.a.req('kl');
+  assert(kx.status === 409 && kx.body.code === 'not-installed', `no assistant key: 409 not-installed; got ${kx.status} ${show(kx.body)}`);
+  assert(S.installAdviceIn(kx.body.error).length === 0, `no assistant key: it sends the caller to no install (story 97); got ${show(kx.body.error)}`);
+  assert(String(kx.body.error) === `This instance has no assistant key, so the set of neo4j properties that are also fields, which every mark starts from, has no address here. ${S.MAKES_KEY}`, `no assistant key: the whole sentence, character for character (story 97); got ${show(kx.body.error)}`);
+  const kc = FG.copiesOn(S.readState(kl.file), kl.k.rover, 'dog_');
+  assert(kc.dog_breed === 'goldenRetriever' && kc.dog_retired === true, `no assistant key: rover's copies are untouched; got ${show(kc)}`);
 });
 
 test('MP7: above 10,000 elements it is refused too-many-elements, and nothing changes', () => {

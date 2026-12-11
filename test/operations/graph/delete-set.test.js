@@ -456,6 +456,8 @@ test('DS25: more than 10,000 relationships is refused too-many-relationships; wi
   delete env.TA_PUBKEY;
   const x = G.runOn(bare.file, [del('ni', { set: p.set.flower })], { env }).req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed' && nodeOf(G.readState(bare.file), p.set.flower), `with no assistant key, 409 not-installed; got ${x.status} ${show(x.body)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `with no assistant key: it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own. ${S.MAKES_KEY} Nothing changed.`, `with no assistant key: the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const seed = await G.seedConcepts({ without: ['concept-header'] });
   const none = path.join(tmp('delete-set-bare-'), 'graph.json');
   G.writeState(none, seed.state);

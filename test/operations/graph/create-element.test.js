@@ -51,7 +51,8 @@
  *   CE28 inputs are checked: missing, the wrong type, unknown
  *   CE29 a visitor gets 401, a stranger 403, a text/plain body 415; the command's refusal is the route's
  *   CE30 the refusal run changed nothing and recorded nothing
- *   CE31 with no assistant key it is refused not-installed, and nothing changes
+ *   CE31 with no assistant key it is refused not-installed, its sentence saying what makes one (story 97), and
+ *        nothing changes
  *   CE32 a write whose entry can't be recorded keeps nothing
  *   CE33 (review round 1, ADR 0020 Amendment 1) a concept keyed word or graphContext is refused reserved-key before
  *        anything is built: firmware's word, with no schema or with its real one, another author's word, and graph
@@ -576,7 +577,6 @@ async function refused(id, status, code) {
   return x.body;
 }
 const err = (body) => String(body && body.error);
-const ADVICE = 'Install it first with lifecycle seed-firmware, then try again.'; // story 94 AC1
 
 test('CE20: fields that don\'t fit are refused invalid-fields by element-fits-schema, every problem named in words', async () => {
   const fido = await refused('fido', 400, 'invalid-fields');
@@ -700,8 +700,8 @@ test('CE31: with no assistant key it is refused not-installed, and nothing chang
   });
   const x = a.req('ni');
   assert(x.status === 409 && x.body.code === 'not-installed', `with no assistant, the would-be author, 409 not-installed; got ${x.status} ${show(x.body)}`);
-  assert(String(x.body.error).includes(ADVICE) && !String(x.body.error).includes('/api/firmware/install'), `the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(x.body.error)}`);
-  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. ${ADVICE}`, `the whole sentence, character for character (story 94 AC1); got ${show(x.body.error)}`);
+  assert(S.installAdviceIn(x.body.error).length === 0, `it sends the caller to no install (story 97 AC4); got ${show(x.body.error)}`);
+  assert(String(x.body.error) === `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made. ${S.MAKES_KEY}`, `the whole sentence, character for character (story 97 AC2); got ${show(x.body.error)}`);
   const after = S.readState(file);
   assert(show(after.nodes) === show(before.nodes), 'and nothing is made');
 });

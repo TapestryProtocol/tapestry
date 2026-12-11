@@ -177,6 +177,13 @@ function firmwareSetLinkOf(address) {
 const BAD_NAME = Object.freeze({ code: 'bad-name', status: 400, when: 'A name or a plural that is empty once trimmed, has no slug, has a control character, a text-direction control or an invisible character that draws nothing where it is, or is longer than 200 characters; the refusal names the input, and the character when one is the problem' });
 const BAD_DESCRIPTION = Object.freeze({ code: 'bad-description', status: 400, when: 'A description with a control character other than a line break or a tab' });
 const NOT_INSTALLED = Object.freeze({ code: 'not-installed', status: 409, when: "The firmware isn't installed: the graph lacks the concept-header concept, or a concept a new concept's nodes join, or the instance has no assistant key; the refusal names what is missing" });
+/**
+ * The sentence every refusal of the graph operations made for want of an assistant key ends with (story 97). No install
+ * makes the key, so it names the two things that do when an instance is set up, and the command that says when an
+ * instance has none. lifecycle restore isn't one of them: its safety backup reads the instance's key first, so it needs
+ * one already.
+ */
+const NO_ASSISTANT_KEY = "The assistant key is made when an instance is set up: setup/create_nostr_identity.sh makes one when a container starts with none in secure storage, and node scripts/run-from-checkout.js up makes one for each run from a checkout. lifecycle status says when an instance has none.";
 const NO_FREE_ADDRESS = Object.freeze({ code: 'no-free-address', status: 409, when: `Every address the name gives is held, its d-tag and each versioning nonce to ~${MAX_NONCE}` });
 const UNKNOWN_CONCEPT = Object.freeze({ code: 'unknown-concept', status: 404, when: 'A concept that names no concept header: a node labelled ConceptHeader, or ListHeader' });
 const NOT_OWN_CONCEPT = Object.freeze({ code: 'not-own-concept', status: 409, when: "A concept that isn't this instance's own: its header's author isn't the instance's assistant (another author's, or the owner's own key's); this write can't sign a new version of it" });
@@ -846,7 +853,10 @@ async function lock(tx) {
     `MATCH (n:${FIRMWARE_HEADER_LABELS} {uuid: $uuid}) SET n.tapestryLock = true REMOVE n.tapestryLock RETURN n.tapestryKey AS key`,
     { uuid },
   ) : { rows: [] };
-  if (!rows.length) throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed${assistant() ? '' : ', and the instance has no assistant key'}. Install it first with lifecycle seed-firmware, then try again.`);
+  if (rows.length) return;
+  // With no assistant key the concept-header concept's address can't be built, so it can't be found (story 97).
+  if (!assistant()) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, so the concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first, has no address here. ${NO_ASSISTANT_KEY}`);
+  throw refusal(NOT_INSTALLED.code, `This graph has no concept-header concept (${uuid || '39998:<assistant>:concept-header'}), whose header every concept write locks first: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`);
 }
 
 // ── the rename rule (Decision 9) ──
@@ -984,7 +994,7 @@ const SIMILAR = Object.freeze({
 
 module.exports = {
   ROLES, CORE, FIRMWARE_SLUGS, MEMBERSHIPS, MAX_NONCE, MAX_SIMILAR, WORD_CANDIDATES, MAX_WORD_CANDIDATES,
-  BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
+  BAD_NAME, BAD_DESCRIPTION, NOT_INSTALLED, NO_ASSISTANT_KEY, NO_FREE_ADDRESS, UNKNOWN_CONCEPT, NOT_OWN_CONCEPT, FIRMWARE_CONCEPT, NAME_KEYED, NOTHING_TO_CHANGE,
   KEY_IN_USE, RENAME_KEY_IN_USE, FIRMWARE_SLUG,
   CONCEPT, SIMILAR, NAMES,
   rel, assistant, firmwareUuid, isFirmware, firmwareNodeAddresses, isFirmwareNode, isFirmwareSetLink, isFirmwareOwn, firmwareSetLinkOf, LETTER_TAGS, MAX_RECORD, cleanInputs,

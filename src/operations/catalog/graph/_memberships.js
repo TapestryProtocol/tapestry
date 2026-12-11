@@ -100,7 +100,7 @@ const labelOf = N.labelOf;
 const say = {
   notInstalled({ add = false } = {}) {
     const what = add ? "nor where a node's section for the concept is kept" : 'nor whose claim a membership is';
-    return `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, ${what}: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again. Nothing changed.`;
+    return `This instance has no assistant key, so it can't tell its own nodes from another author's, or firmware's own, ${what}. ${K.NO_ASSISTANT_KEY} Nothing changed.`;
   },
   unknownNode(key) {
     return `No node of this graph has the tapestryKey ${key}, which node names (a change entry is not a node). Nothing changed.`;

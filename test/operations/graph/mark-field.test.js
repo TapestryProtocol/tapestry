@@ -23,7 +23,8 @@
  *        unknown-field, no-property-node (no node, only create-property's, no primary property), not-plain,
  *        unusable-name, property-taken, property-in-use, each with no rule; nothing changes, and each says in words what
  *        was wrong
- *   MF7  with no concept for neo4j properties, or no first set, it is refused not-installed
+ *   MF7  with no concept for neo4j properties, or no first set, it is refused not-installed; with no assistant key too,
+ *        its sentence saying what makes one and naming no install (story 97)
  *   MF8  above 10,000 elements it is refused too-many-elements and nothing changes; at 10,000 it marks
  *   MF9  inputs: a concept that isn't a tapestryKey, a field that isn't a plain name, a missing field
  *   MF10 nothing is signed; a visitor gets 401, a stranger 403, a text/plain body 415, and none changes anything; an
@@ -61,12 +62,14 @@ const post = (id, caller, body, extra = {}) => ({ id, method: 'POST', url: ROUTE
 const sameSet = (a, b) => show([...a].sort()) === show([...b].sort());
 
 /** One harness run over a fresh seed; { a, file, k, seed }. */
-function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false } = {}) {
+function runOver(seedOpts, requests, { cli = [], spy = false, lmdb = false, keyless = false } = {}) {
   const dir = tmp('mark-field-');
   const seed = FG.seedFields(seedOpts);
   if (lmdb) FG.seedLmdb(dir, [[seed.lunaKey, FG.LUNA_JSON]]);
   const file = seed.file(dir);
-  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: typeof requests === 'function' ? requests(seed.keys) : requests, cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir });
+  const env = S.childEnv(dir);
+  if (keyless) delete env.TA_PUBKEY; // the instance has no assistant key (story 97)
+  const r = S.runHarness({ spy, scenarios: [{ graphFake: { stateFile: file }, requests: typeof requests === 'function' ? requests(seed.keys) : requests, cli: typeof cli === 'function' ? cli(seed.keys) : cli }] }, { dir, env });
   return { r, a: S.answered(r), file, k: seed.keys, seed };
 }
 
@@ -286,6 +289,14 @@ test('MF7: with no concept for neo4j properties, or no first set, it is refused 
     const g = S.readState(r.file);
     assert(!('dog_breed' in FG.copiesOn(g, r.k.rover, 'dog_')) && S.entriesOf(g).length === 0, `${show(opts)}: nothing was copied or recorded`);
   }
+  // With no assistant key the first set has no address, so it is missing for want of the key (story 97).
+  const kl = runOver({}, (k) => [post('kl', 'owner', { concept: k.dog, field: 'breed' })], { keyless: true });
+  const kx = kl.a.req('kl');
+  assert(kx.status === 409 && kx.body.code === 'not-installed' && !Object.prototype.hasOwnProperty.call(kx.body, 'rule'), `no assistant key: 409 not-installed, with no rule; got ${kx.status} ${show(kx.body)}`);
+  assert(S.installAdviceIn(kx.body.error).length === 0, `no assistant key: it sends the caller to no install (story 97); got ${show(kx.body.error)}`);
+  assert(String(kx.body.error) === `This instance has no assistant key, so the set of neo4j properties that are also fields, which every mark starts from, has no address here. ${S.MAKES_KEY}`, `no assistant key: the whole sentence, character for character (story 97); got ${show(kx.body.error)}`);
+  const kg = S.readState(kl.file);
+  assert(!('dog_breed' in FG.copiesOn(kg, kl.k.rover, 'dog_')) && S.entriesOf(kg).length === 0, 'no assistant key: nothing was copied or recorded');
 });
 
 test('MF8: above 10,000 elements it is refused too-many-elements and nothing changes; at 10,000 it marks', () => {

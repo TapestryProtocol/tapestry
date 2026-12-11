@@ -24,7 +24,8 @@
  *   AP9   a lettered concept: its letter no longer matches
  *   AP10  the write locks the concept's header before it writes
  *   AP11  each refusal, and the graph as it was after them, a catch-up undone with them
- *   AP12  not-installed: no property concept, or no assistant key; its advice names lifecycle seed-firmware (story 94)
+ *   AP12  not-installed: no property concept, its advice naming lifecycle seed-firmware (story 94); or no assistant
+ *         key, its sentence saying what makes one and naming no install (story 97)
  *   AP13  nothing is signed; callers; an admin's add is the admin's; the command; the list and /docs
  *   AP14  the check of what a write wrote refuses only what the write breaks (ADR 0018 Amendment 2), over a seed with
  *         what an installed instance has: a concept whose schema the tree graph already fails
@@ -356,7 +357,7 @@ test('AP12: not-installed: the graph has no property concept, or the instance no
     `${what}: the advice names lifecycle seed-firmware, not the route (story 94 AC1); got ${show(body.error)}`);
   advice(n.req('n').body, 'no property concept');
   assert(String(n.req('n').body.error) === `This graph has no property concept with a superset (39998:${TA}:property), whose elements a concept's property nodes are: the firmware isn't installed. ${ADVICE} Nothing changed.`, `no property concept: the whole sentence, character for character (story 94 AC1); got ${show(n.req('n').body.error)}`);
-  // With no assistant key, the first thing requireInstalled checks (story 94, S1).
+  // With no assistant key, the first thing requireInstalled checks (story 94, S1; story 97, K1).
   const keyed = await P.seedProperties();
   const kFile = keyed.file(tmp('add-property-keyless-'));
   const dir = path.dirname(kFile);
@@ -365,8 +366,8 @@ test('AP12: not-installed: the graph has no property concept, or the instance no
   const kl = S.answered(S.runHarness({ scenarios: [{ graphFake: { stateFile: kFile }, requests: [add('kl', 'owner', { concept: keyed.keys.beagle, name: 'weight', type: 'number' })], cli: [] }] }, { dir, env }));
   const kb = refused(kl, 'kl', 409, 'not-installed');
   assert(/assistant key/.test(String(kb.error)), `with no assistant key, it says so; got ${show(kb.error)}`);
-  advice(kb, 'no assistant key');
-  assert(String(kb.error) === `This instance has no assistant key, the would-be author of every property node these writes make: the firmware isn't installed. ${ADVICE} Nothing changed.`, `no assistant key: the whole sentence, character for character (story 94 AC1); got ${show(kb.error)}`);
+  assert(S.installAdviceIn(kb.error).length === 0, `no assistant key: it sends the caller to no install (story 97 AC4); got ${show(kb.error)}`);
+  assert(String(kb.error) === `This instance has no assistant key, the would-be author of every property node these writes make. ${S.MAKES_KEY} Nothing changed.`, `no assistant key: the whole sentence, character for character (story 97 AC2); got ${show(kb.error)}`);
 });
 
 test('AP13: nothing is signed; callers; an admin\'s add is the admin\'s; the command; the list and /docs', async () => {

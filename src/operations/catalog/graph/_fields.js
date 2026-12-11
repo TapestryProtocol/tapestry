@@ -82,8 +82,14 @@ function firstSetAddress() {
 
 /** What each shared refusal says, in words. */
 const say = {
+  /**
+   * With no assistant key the first set has no address, so it is missing for want of the key, not of an install, and
+   * the sentence says what makes the key (story 97).
+   */
   notInstalled() {
-    return `This graph has no set of neo4j properties that are also fields (${firstSetAddress() || `39999:<TA>:${FIRST_SET_SLUG}`}), which every mark starts from: the firmware's concept of neo4j properties isn't installed. Install the firmware first with lifecycle seed-firmware, then try again.`;
+    const address = firstSetAddress();
+    if (!address) return `This instance has no assistant key, so the set of neo4j properties that are also fields, which every mark starts from, has no address here. ${require('./_concepts').NO_ASSISTANT_KEY}`;
+    return `This graph has no set of neo4j properties that are also fields (${address}), which every mark starts from: the firmware's concept of neo4j properties isn't installed. Install the firmware first with lifecycle seed-firmware, then try again.`;
   },
   unknownConcept(key) {
     return `No concept header has the tapestryKey ${key}. Name a concept by its header's tapestryKey: a node labelled ConceptHeader, or ListHeader for one the nostr import brought in.`;

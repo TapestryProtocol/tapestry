@@ -42,6 +42,7 @@ const dtag = require('../../../lib/dtag');
 const CN = require('../../../lib/conceptNames');
 const { refusal } = require('../../refusal');
 const S = require('./_sets');
+const K = require('./_concepts');
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const own = (o, k) => isObject(o) && Object.prototype.hasOwnProperty.call(o, k);
@@ -169,7 +170,7 @@ function conceptLabel(concept) {
 /** What each shared refusal says, in words. */
 const say = {
   notInstalled() {
-    return "This instance has no assistant key, the would-be author of every node a write makes, so no element can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.";
+    return `This instance has no assistant key, the would-be author of every node a write makes, so no element can be made. ${K.NO_ASSISTANT_KEY}`;
   },
   madeElsewhere(concept, { slug, operation }) {
     const label = conceptLabel(concept);

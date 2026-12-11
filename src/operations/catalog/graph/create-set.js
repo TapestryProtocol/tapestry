@@ -75,7 +75,7 @@ async function setConceptOf(read) {
   return { uuid, concept: typeof r.concept === 'string' ? r.concept : null, superset: typeof r.superset === 'string' ? r.superset : null };
 }
 
-/** What the refusal not-installed says, naming what is missing. */
+/** What the refusal not-installed says when the set concept is missing, naming it; the keyless one says its own. */
 function notInstalled(missing) {
   return `This instance has ${missing}, so no set can be made: the firmware isn't installed. Install it first with lifecycle seed-firmware, then try again.`;
 }
@@ -185,7 +185,7 @@ module.exports = {
     const slug = dtag.slug(name);
     const description = cleanDescription(inputs.description);
     const ta = K.assistant();
-    if (!ta) throw refusal(NOT_INSTALLED.code, notInstalled('no assistant key, the would-be author of every node a write makes'));
+    if (!ta) throw refusal(NOT_INSTALLED.code, `This instance has no assistant key, the would-be author of every node a write makes, so no set can be made. ${K.NO_ASSISTANT_KEY}`);
 
     // 2. The lock on the parent (Decision 5): every call that could make the same set names it, so they go one at a
     // time, and the second finds what the first made. Every read comes after it.
